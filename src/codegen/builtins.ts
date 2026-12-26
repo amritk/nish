@@ -545,18 +545,16 @@ const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
       )
     )
   }
+  if (info.isDense()) {
+    return value
+  }
   const values = info.distinctValues()
-  let dense = true
   let i = 0
   for (const v of values) {
     if (value === `${v}`) {
       return `${i}`
     }
-    dense = dense && v === i
     i = i + 1
-  }
-  if (dense) {
-    return value
   }
   if (values.length === 1) {
     return "0"

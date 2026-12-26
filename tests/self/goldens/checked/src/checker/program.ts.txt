@@ -4258,6 +4258,7 @@ struct EnumInfo (class) size=72 align=8 exported
   method memberValue -> @EnumInfo.memberValue
   method memberNameOf -> @EnumInfo.memberNameOf
   method distinctValues -> @EnumInfo.distinctValues
+  method isDense -> @EnumInfo.isDense
 struct DeferredInstance (class) size=24 align=8 exported
   field imp: ImportBinding index=0 offset=0
   field args: i32[] index=1 offset=8
@@ -4933,6 +4934,14 @@ function EnumInfo.distinctValues(this: EnumInfo): i32[] -> @EnumInfo.distinctVal
   callee +0:18 new StringSet -> @StringSet.constructor
   callee +1:12 filter<i32, (value) => ...> -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0
   callee +1:48 StringSet.add -> @StringSet.add
+function EnumInfo.isDense(this: EnumInfo): boolean -> @EnumInfo.isDense [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: EnumInfo.distinctValues nish_panic_overflow
+  pointer this: size=72 writesThrough=false captured=false passedTo=EnumInfo.distinctValues#0
+  stackSites=0 stackLocals=0
+  local +0:9 next: i32 (let)
+  local +1:16 value: i32 (const)
+  callee +1:25 EnumInfo.distinctValues -> @EnumInfo.distinctValues
 function DeferredInstance.constructor(this: DeferredInstance, imp: ImportBinding, args: i32[], at: Node): void -> @DeferredInstance.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: args at imp

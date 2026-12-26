@@ -5808,8 +5808,12 @@ const freshLength = (walk: BoundsWalk, value: Node): i32 => {
   }
   if (e.kind === NodeKind.New && e.children[2].children.length === 1) {
     const size = unwrapBoundsParens(e.children[2].children[0])
-    const k = size.kind === NodeKind.Call ? size.children[1] : size
-    return writesSomething(k) || callsSomething(k) ? -1 : writtenSize(ctx.program, size)
+    const written = writtenSize(ctx.program, size)
+    if (written < 0 || size.kind !== NodeKind.Call) {
+      return written
+    }
+    const k = size.children[1]
+    return writesSomething(k) || callsSomething(k) ? -1 : written
   }
   if (e.kind !== NodeKind.Array) {
     return -1

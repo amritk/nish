@@ -7210,14 +7210,15 @@ function freshLength(walk: BoundsWalk, value: Node): i32 -> @freshLength
   callee +2:8 TypeTable.isArray -> @TypeTable.isArray
   local +6:11 size: Node (const)
   callee +6:18 unwrapBoundsParens -> @unwrapBoundsParens
-  local +7:11 k: Node (const)
-  callee +8:12 writesSomething -> @writesSomething
-  callee +8:34 callsSomething -> @callsSomething
-  callee +8:59 writtenSize -> @writtenSize
-  local +13:9 effects: Effects (const)
-  callee +13:19 new Effects -> @Effects.constructor
-  callee +14:3 collectEffects -> @collectEffects
-  local +15:9 quiet: boolean (const)
+  local +7:11 written: i32 (const)
+  callee +7:21 writtenSize -> @writtenSize
+  local +11:11 k: Node (const)
+  callee +12:12 writesSomething -> @writesSomething
+  callee +12:34 callsSomething -> @callsSomething
+  local +17:9 effects: Effects (const)
+  callee +17:19 new Effects -> @Effects.constructor
+  callee +18:3 collectEffects -> @collectEffects
+  local +19:9 quiet: boolean (const)
 function storedLength(walk: BoundsWalk, target: Node, value: Node): i32 -> @storedLength
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via freshLength

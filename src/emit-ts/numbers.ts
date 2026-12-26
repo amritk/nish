@@ -1197,18 +1197,13 @@ const enumCall = (walk: Walk, node: Node, name: string, args: Node, operands: Op
     walk.fail(`--emit-ts: \`${walk.table.typeName(base)}\` is no enum of the program`)
     return null
   }
-  // A string enum's member is its text under Node.
-  const texts = info.memberStrings.map((text) => jsonQuote(text))
-  if (!info.isString) {
-    let dense = true
-    for (const value of info.distinctValues()) {
-      dense = dense && value === texts.length
-      texts.push(`${value}`)
-    }
-    if (dense) {
-      return `Number(${operands.at(1)})`
-    }
+  if (!info.isString && info.isDense()) {
+    return `Number(${operands.at(1)})`
   }
+  // A string enum's member is its text under Node.
+  const texts = info.isString
+    ? info.memberStrings.map((text) => jsonQuote(text))
+    : info.distinctValues().map((value) => `${value}`)
   return `Math.max(0, Array.of<unknown>(${texts.join(", ")}).indexOf(${operands.at(1)}))`
 }
 

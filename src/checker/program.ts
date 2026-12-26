@@ -1966,6 +1966,18 @@ export class EnumInfo {
     const seen = new StringSet()
     return this.memberValues.filter((value) => seen.add(`${value}`))
   }
+
+  /** Whether each value is its own ordinal: the distinct values are 0, 1, ... in order. */
+  isDense(): boolean {
+    let next = 0
+    for (const value of this.distinctValues()) {
+      if (value !== next) {
+        return false
+      }
+      next = next + 1
+    }
+    return true
+  }
 }
 
 /**
