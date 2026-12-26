@@ -1061,31 +1061,28 @@ const UNNAMED: string = ""
 /** The expression an array is read from, and the names it goes by. */
 class ArraySource {
   expr: Node
+  /** The element class: arrays of two classes are never one, however little is known of their names. */
+  elem: string
   /** `expr` as it is spelled, or `UNNAMED`. */
   root: string
-  /** The places `expr` may read, once `placed`: empty when it reads none. */
-  places: ArrayPath[]
-  /** A reference is asked about at every mutation after it, so its places are looked up once. */
-  placed: boolean
+  /** The places `expr` may read, looked up once: a reference is asked about at every mutation after it. */
+  places: ArrayPath[] | null
 
-  constructor(expr: Node) {
+  constructor(expr: Node, elem: string) {
     this.expr = expr
+    this.elem = elem
     this.root = referenceRoot(expr)
-    this.places = []
-    this.placed = false
+    this.places = null
   }
 }
 
 /** One array a call may change the length of, named for the message. */
 class Mutation {
   array: ArraySource
-  /** The element class, so an unnameable receiver cannot invalidate an unrelated array. */
-  elem: string
   what: string
 
-  constructor(array: Node, elem: string, what: string) {
-    this.array = new ArraySource(array)
-    this.elem = elem
+  constructor(array: ArraySource, what: string) {
+    this.array = array
     this.what = what
   }
 }
@@ -1094,7 +1091,6 @@ class Mutation {
 class ElementRef {
   local: Local
   array: ArraySource
-  elem: string
   arrayText: string
   /** The mutation that may have moved the storage, or the empty string while the reference is good. */
   invalidatedBy: string
@@ -1111,10 +1107,9 @@ class ElementRef {
    */
   inBounds: boolean
 
-  constructor(local: Local, array: ArraySource, elem: string, arrayText: string) {
+  constructor(local: Local, array: ArraySource, arrayText: string) {
     this.local = local
     this.array = array
-    this.elem = elem
     this.arrayText = arrayText
     this.invalidatedBy = ""
     this.overwrittenBy = null
@@ -1123,7 +1118,8 @@ class ElementRef {
 
   /** Whether a change to `root`'s `elem` slots may reach this reference. */
   reachedBy(root: string, elem: string): boolean {
-    return this.elem === elem && (root === UNNAMED || this.array.root === UNNAMED || this.array.root === root)
+    const array = this.array
+    return array.elem === elem && (root === UNNAMED || array.root === UNNAMED || array.root === root)
   }
 }
 
@@ -1223,7 +1219,12 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     const elem = inlineArrayElement(program, table, receiver)
     if ((method === "push" || method === "pop") && elem !== "") {
       const args = method === "push" ? "..." : ""
-      out.push(new Mutation(receiver, elem, `${rootText(program, table, receiver)}.${method}(${args})`))
+      out.push(
+        new Mutation(
+          new ArraySource(receiver, elem),
+          `${rootText(program, table, receiver)}.${method}(${args})`
+        )
+      )
     }
   }
   const callee = program.nodeCallees[call.id]
@@ -1238,7 +1239,7 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     const elem = inlineArrayElement(program, table, arg)
     const at = i + offset
     if (elem !== "" && at < callee.paramTypes.length && !table.isReadonlyArray(callee.paramTypes[at])) {
-      out.push(new Mutation(arg, elem, `${callee.sourceName}(...)`))
+      out.push(new Mutation(new ArraySource(arg, elem), `${callee.sourceName}(...)`))
     }
     i = i + 1
   }
@@ -1695,19 +1696,29 @@ class RefWalk {
     return names
   }
 
+  /** The array `expr` reads, with the class of its elements. */
+  sourceOf(expr: Node): ArraySource {
+    return new ArraySource(expr, inlineArrayElement(this.program, this.table, expr))
+  }
+
   placesOf(array: ArraySource): ArrayPath[] {
-    if (!array.placed) {
-      array.places = this.arrayNames().pathsOf(array.expr)
-      array.placed = true
+    const known = array.places
+    if (known !== null) {
+      return known
     }
-    return array.places
+    const places = this.arrayNames().pathsOf(array.expr)
+    array.places = places
+    return places
   }
 
   /**
-   * Whether `a` and `b`, arrays of one element type, may be one array: spelled
-   * alike, or two names the body may have given one value.
+   * Whether `a` and `b` may be one array: spelled alike, or two names the body
+   * may have given one value.
    */
   sameArray(a: ArraySource, b: ArraySource): boolean {
+    if (a.elem !== b.elem) {
+      return false
+    }
     if (a.root !== UNNAMED && a.root === b.root) {
       return true
     }
@@ -1716,22 +1727,21 @@ class RefWalk {
   }
 
   /**
-   * What, anywhere inside `node`, may grow or shorten `array`, whose elements
-   * are `elem` -- a call's or a `new`'s text, as `collectMutations` names it --
-   * or `""` when nothing does.
+   * What, anywhere inside `node`, may grow or shorten `array` -- a call's or a
+   * `new`'s text, as `collectMutations` names it -- or `""` when nothing does.
    */
-  mutationOf(node: Node, array: ArraySource, elem: string): string {
+  mutationOf(node: Node, array: ArraySource): string {
     if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
       const found: Mutation[] = []
       collectMutations(this.program, this.table, node, found)
       for (const m of found) {
-        if (m.elem === elem && this.sameArray(m.array, array)) {
+        if (this.sameArray(m.array, array)) {
           return m.what
         }
       }
     }
     for (const child of node.children) {
-      const what = this.mutationOf(child, array, elem)
+      const what = this.mutationOf(child, array)
       if (what !== "") {
         return what
       }
@@ -1843,7 +1853,7 @@ class RefWalk {
 
   /** Whether the mutation may move or reuse the slot `ref` points at. */
   movedBy(ref: ElementRef, m: Mutation): boolean {
-    return ref.reachedBy(m.array.root, m.elem) || (ref.elem === m.elem && this.sameArray(ref.array, m.array))
+    return ref.reachedBy(m.array.root, m.array.elem) || this.sameArray(ref.array, m.array)
   }
 
   /** Mark every live reference the mutation may have invalidated. */
@@ -1964,15 +1974,14 @@ class RefWalk {
       const operand = operands[i]
       const source = elementSource(this.program, this.table, operand)
       if (source !== null) {
-        const root = rootText(this.program, this.table, source)
-        const elem = inlineArrayElement(this.program, this.table, source)
+        const array = this.sourceOf(source)
         let j = i + 1
         while (j < operands.length) {
-          const what = this.mutationOf(operands[j], new ArraySource(source), elem)
+          const what = this.mutationOf(operands[j], array)
           if (what !== "") {
             this.report(
               operand,
-              `\`${what}\` runs after this reads an element of \`${root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+              `\`${what}\` runs after this reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
             )
             return
           }
@@ -2004,13 +2013,11 @@ class RefWalk {
     if (source === null) {
       return
     }
-    const root = rootText(this.program, this.table, source)
-    const elem = inlineArrayElement(this.program, this.table, source)
-    const what = this.mutationOf(node.children[1], new ArraySource(source), elem)
+    const what = this.mutationOf(node.children[1], this.sourceOf(source))
     if (what !== "") {
       this.report(
         target,
-        `\`${what}\` runs after this names an element of \`${root}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
+        `\`${what}\` runs after this names an element of \`${rootText(this.program, this.table, source)}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
       )
     }
   }
@@ -2075,7 +2082,7 @@ class RefWalk {
       }
       if (elem !== "" && local !== null) {
         this.live.push(
-          new ElementRef(local, new ArraySource(iterable), elem, rootText(this.program, this.table, iterable))
+          new ElementRef(local, new ArraySource(iterable, elem), rootText(this.program, this.table, iterable))
         )
       }
     }
@@ -2094,7 +2101,7 @@ class RefWalk {
       if (!this.reported) {
         for (const arg of node.children[1].children) {
           const source = elementSource(this.program, this.table, arg)
-          if (source !== null && !this.reported && this.movesSource(m, source)) {
+          if (source !== null && !this.reported && this.sameArray(this.sourceOf(source), m.array)) {
             this.report(
               arg,
               `\`${m.what}\` reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
@@ -2104,12 +2111,6 @@ class RefWalk {
       }
       this.invalidate(m)
     }
-  }
-
-  /** Whether the mutation may move the storage an element of `source` is read from. */
-  movesSource(m: Mutation, source: Node): boolean {
-    const elem = inlineArrayElement(this.program, this.table, source)
-    return elem === m.elem && this.sameArray(new ArraySource(source), m.array)
   }
 
   visitDeclaration(node: Node): void {
@@ -2177,8 +2178,7 @@ class RefWalk {
       if (elem !== "") {
         const ref = new ElementRef(
           local,
-          new ArraySource(source),
-          elem,
+          new ArraySource(source, elem),
           rootText(this.program, this.table, source)
         )
         ref.inBounds = inner.kind === NodeKind.Index
@@ -2208,7 +2208,7 @@ class RefWalk {
     }
     for (const ref of this.live) {
       if (ref.local === from) {
-        const alias = new ElementRef(local, ref.array, ref.elem, ref.arrayText)
+        const alias = new ElementRef(local, ref.array, ref.arrayText)
         alias.invalidatedBy = ref.invalidatedBy
         alias.inBounds = ref.inBounds
         out.push(alias)
