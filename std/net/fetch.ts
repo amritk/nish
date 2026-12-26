@@ -887,7 +887,7 @@ export class FetchSyncClient {
       }
     }
     if (conn.tls.alpn() === "h2") {
-      this.h2 = new HttpClientH2(this.options)
+      this.h2 = new HttpClientH2(this.options, false)
     }
     return true
   }
@@ -973,11 +973,11 @@ export class FetchSyncClient {
       return null
     }
     const res: HttpResponse = new HttpResponse(new HttpBodyReader(this, this.generation))
-    res.status = h2 !== null ? h2.status : this.parser.status
+    res.status = h2 !== null ? h2.only.status : this.parser.status
     res.reason = h2 !== null ? "" : this.parser.reason
     res.url = httpClientUrlText(url)
-    const heads: string[] = h2 !== null ? h2.names : this.parser.names
-    const vals: string[] = h2 !== null ? h2.values : this.parser.values
+    const heads: string[] = h2 !== null ? h2.only.names : this.parser.names
+    const vals: string[] = h2 !== null ? h2.only.values : this.parser.values
     for (let i: i32 = 0; i < toI32(heads.length) && i < toI32(vals.length); i += 1) {
       // Both read before either push, which the prover takes as a write to any array.
       const name: string = heads[i]
@@ -1009,12 +1009,12 @@ export class FetchSyncClient {
     body: u8[] | null
   ): boolean {
     const request: HttpClientH2Request = httpClientH2Request(url, method, names, values, body, this.options)
-    let id: i32 = h2.begin(request)
+    let id: i32 = h2.begin(h2.only, request)
     while (id === H2_CLIENT_AGAIN) {
       if (!(h2.conn.wantsWrite() ? this.flushH2(h2) : this.fill())) {
         return false
       }
-      id = h2.settle() ? h2.begin(request) : H2_CLIENT_CLOSED
+      id = h2.settle() ? h2.begin(h2.only, request) : H2_CLIENT_CLOSED
     }
     if (id > 0) {
       return true
@@ -1040,20 +1040,20 @@ export class FetchSyncClient {
 
   /** `pump` over HTTP/2: what `h2` has to send goes out before the socket is read. */
   private pumpH2(h2: HttpClientH2): i32 {
-    let event: i32 = h2.next()
-    this.gotByte = h2.answered
+    let event: i32 = h2.next(h2.only)
+    this.gotByte = h2.only.answered
     while (event === HTTP1_NEED_MORE) {
       if (!(h2.conn.wantsWrite() ? this.flushH2(h2) : this.fill())) {
         return -1
       }
-      event = h2.next()
+      event = h2.next(h2.only)
       // What the server says of the connection is no answer to the request.
-      this.gotByte = h2.answered
+      this.gotByte = h2.only.answered
     }
     if (event === HTTP1_ERROR || event === HTTP1_CLOSED) {
       const fault: HttpClientFault = new HttpClientFault()
-      this.lost = httpClientH2Fault(h2, event, this.options, fault)
-      this.unprocessed = h2.notProcessed
+      this.lost = httpClientH2Fault(h2.only, event, this.options, fault)
+      this.unprocessed = h2.only.notProcessed
       this.fail(fault.code, fault.message)
       return -1
     }
@@ -1624,9 +1624,9 @@ export class FetchSyncClient {
       }
       if (event === HTTP1_BODY) {
         const h2: HttpClientH2 | null = this.h2
-        this.pend = h2 !== null ? h2.body() : this.parser.body
-        this.pendOff = h2 !== null ? h2.bodyOff() : this.parser.bodyOff
-        this.pendLen = h2 !== null ? h2.bodyLen() : this.parser.bodyLen
+        this.pend = h2 !== null ? h2.only.body(h2.conn) : this.parser.body
+        this.pendOff = h2 !== null ? h2.only.bodyOff(h2.conn) : this.parser.bodyOff
+        this.pendLen = h2 !== null ? h2.only.bodyLen(h2.conn) : this.parser.bodyLen
       }
     }
     const take: i32 = n < this.pendLen ? n : this.pendLen
@@ -3288,14 +3288,16 @@ const httpClientHeaderCap = (options: HttpOptions): i32 =>
 /**
  * The HTTP/2 settings of a connection for `options`. HTTP/2 counts 32 bytes
  * more for every field than are in it (RFC 9113 §6.5.2), so its limits have
- * that room on top of `maxHeaderBytes`, and `HttpClientH2` counts the section
+ * that room on top of `maxHeaderBytes`, and `HttpClientH2Stream` counts the section
  * itself as HTTP/1.1 does.
  */
-const httpClientH2Config = (options: HttpOptions): Http2ClientConfig => {
+const httpClientH2Config = (options: HttpOptions, pooled: boolean): Http2ClientConfig => {
   const config: Http2ClientConfig = new Http2ClientConfig()
-  // One fetch at a time has the connection, so its stream may have all of
-  // the connection's window.
-  config.maxConcurrentStreams = 1
+  if (!pooled) {
+    config.maxConcurrentStreams = 1
+  }
+  // Every fetch takes in what comes for the others, so none holds a window
+  // back and one stream may have all of the connection's.
   config.initialWindow = config.connectionWindowSize
   const header: i32 = toI32(toI64(httpClientHeaderCap(options)) + HTTP_CLIENT_H2_OVERHEAD)
   config.maxHeaderListSize = header
@@ -3304,184 +3306,145 @@ const httpClientH2Config = (options: HttpOptions): Http2ClientConfig => {
 }
 
 /**
- * One request at a time over an HTTP/2 connection, answering the events and
- * the `status`, `names`, `values` and body window `Http1ResponseParser` does,
- * so the fetch above it is the same over either version. It does no I/O: the
- * blocking and the async client both feed it what TLS decrypted and send what
- * `conn` puts in its output.
+ * One request and its response over an HTTP/2 connection, which may carry
+ * others at the same time. `HttpClientH2.next` answers its events, and it has
+ * the `status`, `names`, `values` and body window `Http1ResponseParser` has, so
+ * the fetch above it is the same over either version.
  *
- * The request's body is written from inside `next`, as the server's flow
- * control windows open, so a server that answers before it has read the whole
- * body is heard at once.
+ * What the server sends for it while another request's fetch has the
+ * connection waits here: the head as `names` and `values`, the body in `inbox`,
+ * at most the body bytes the response may carry.
  */
-class HttpClientH2 {
-  /** The connection; its pending output is the caller's to send. */
-  conn: Http2ClientConnection
+class HttpClientH2Stream {
   /** The final response's fields, lowercase as HTTP/2 sends them. */
   names: string[] = []
   values: string[] = []
-  /** The bytes given to `feed` and not taken by `conn` yet: `input[inOff, inOff + inLen)`. */
-  private input: u8[] = []
   /** What is left to send of the request's body, from `outAt`; null once it is sent or given up. */
-  private outBody: u8[] | null = null
+  outBody: u8[] | null = null
   /** Why the response failed. */
   errorText: string = ""
+  /** The body bytes that came while nobody asked: `inbox[start, have)`, the first `given` of them given out. */
+  private inbox: u8[] = []
   /** How many more body bytes the response may carry. */
   private left: i64 = 0
-  private inOff: i32 = 0
-  private inLen: i32 = 0
-  private outAt: i32 = 0
+  /** The request's stream; 0 when it has none. */
+  id: i32 = 0
+  outAt: i32 = 0
   /** `maxHeaderBytes`, the most a header section or a trailer section may be. */
   private headerCap: i32
-  /** The request's stream; 0 before the first. */
-  private stream: i32 = 0
   private interims: i32 = 0
   /** How many fields the final response's head had. */
   private headFields: i32 = 0
   /** The final response's status. */
   status: i32 = 0
+  private start: i32 = 0
+  private have: i32 = 0
+  private given: i32 = 0
   /** Whether the server has sent anything for this request. */
   answered: boolean = false
   /** Whether the response is whole. */
   private ended: boolean = false
-  /** Whether the server closed its side. */
-  private finished: boolean = false
-  /** Whether a GOAWAY said that the server takes no more requests here. */
-  private going: boolean = false
-  private failed: boolean = false
+  failed: boolean = false
+  /** Whether the final head came while nobody asked. */
+  private headReady: boolean = false
   /** Whether the response failed for a body over the limit. */
   tooLarge: boolean = false
   /** Whether the server closed part way through the response. */
   truncated: boolean = false
   /** Whether the server said that it did nothing with the request, which makes sending it again safe. */
   notProcessed: boolean = false
+  /** Whether bytes of this exchange moved, either way, since its fetch last cleared it. */
+  moved: boolean = false
+  /** Whether some of the request may be in the connection's output still. */
+  sending: boolean = false
 
   constructor(options: HttpOptions) {
-    this.conn = new Http2ClientConnection(httpClientH2Config(options))
     this.headerCap = httpClientHeaderCap(options)
-    this.conn.start()
   }
 
-  /** Takes the window `buf[0, len)`, read when the last one was used up; it must stay as it is until the next. */
-  feed(buf: u8[], len: i32): void {
-    this.input = buf
-    this.inOff = 0
-    this.inLen = len
-  }
-
-  /** The server closed its side: nothing more will be fed. */
-  finish(): void {
-    this.finished = true
-  }
-
-  /** Whether another request may be sent on this connection. */
-  reusable(): boolean {
-    return !this.going && !this.finished && !this.failed
-  }
-
-  /** The array the body event's bytes are in, `bodyOff` and `bodyLen` their window. */
-  body(): u8[] {
-    return this.conn.data
-  }
-
-  bodyOff(): i32 {
-    return this.conn.dataStart
-  }
-
-  bodyLen(): i32 {
-    return this.conn.dataLength
-  }
-
-  /** Gives `conn` more of the window fed; false when it took none. */
-  private take(): boolean {
-    if (this.inLen <= 0) {
-      return false
-    }
-    const taken: i32 = this.conn.feed(this.input, this.inOff, this.inLen)
-    if (taken <= 0 || taken > this.inLen) {
-      return false
-    }
-    this.inOff = toI32(toI64(this.inOff) + toI64(taken))
-    this.inLen = toI32(toI64(this.inLen) - toI64(taken))
-    return true
-  }
-
-  /** Writes as much of the request's body as the windows and the output have room for. */
-  private push(): void {
-    const body: u8[] | null = this.outBody
-    if (body === null) {
-      return
-    }
-    const length: i32 = toI32(body.length)
-    while (this.outAt < length) {
-      const sent: i32 = this.conn.writeData(
-        this.stream,
-        body,
-        this.outAt,
-        toI32(toI64(length) - toI64(this.outAt)),
-        true
-      )
-      if (sent === H2_CLIENT_AGAIN || sent === 0) {
-        return
-      }
-      if (sent < 0) {
-        // The stream is closed; what the server sent for it says why.
-        this.outBody = null
-        return
-      }
-      this.outAt = toI32(toI64(this.outAt) + toI64(sent))
-    }
-    this.outBody = null
-  }
-
-  /**
-   * Between two requests, takes in what the server sent and answers whether
-   * the connection still serves another. Output it leaves is to be sent.
-   */
-  settle(): boolean {
-    for (;;) {
-      const event: i32 = this.conn.next()
-      if (event === H2_CLIENT_NEED_MORE) {
-        if (!this.take()) {
-          return this.reusable()
-        }
-      } else if (event === H2_CLIENT_GOAWAY) {
-        this.going = true
-      } else if (event === H2_CLIENT_ERROR) {
-        this.failed = true
-        return false
-      }
-    }
-  }
-
-  /**
-   * Starts `request`. Answers what `Http2ClientConnection.request` does: a
-   * stream above 0, or why not.
-   */
-  begin(request: HttpClientH2Request): i32 {
+  /** Takes `request`, now on stream `id`, forgetting the exchange before it. */
+  begin(id: i32, request: HttpClientH2Request): void {
     const body: u8[] | null = request.body
-    const length: i32 = body !== null ? toI32(body.length) : HTTP_CLIENT_ZERO
-    // HTTP/1.1 has no limit on a request head, so neither has this.
-    this.conn.reserveHead(request.names, request.values)
-    const id: i32 = this.conn.request(request.names, request.values, length === 0)
-    if (id <= 0) {
-      return id
-    }
-    this.stream = id
-    this.outBody = length > 0 ? body : null
+    this.id = id
+    this.outBody = body !== null && toI32(body.length) > 0 ? body : null
     this.outAt = 0
     this.left = request.limit
     this.interims = 0
     this.status = 0
     this.names = []
     this.values = []
+    this.start = 0
+    this.have = 0
+    this.given = 0
     this.answered = false
     this.ended = false
+    this.headReady = false
     this.notProcessed = false
-    return id
+    this.moved = true
+    this.sending = true
   }
 
-  private fail(text: string): i32 {
+  /** The array the body event's bytes are in, `bodyOff` and `bodyLen` their window. */
+  body(conn: Http2ClientConnection): u8[] {
+    return this.given > 0 ? this.inbox : conn.data
+  }
+
+  bodyOff(conn: Http2ClientConnection): i32 {
+    return this.given > 0 ? this.start : conn.dataStart
+  }
+
+  bodyLen(conn: Http2ClientConnection): i32 {
+    return this.given > 0 ? this.given : conn.dataLength
+  }
+
+  /** The next event of what waits here, `HTTP1_NEED_MORE` when nothing does. */
+  stored(): i32 {
+    if (this.given > 0) {
+      // All of what was kept is given at once.
+      this.given = 0
+      this.start = 0
+      this.have = 0
+    }
+    if (this.headReady) {
+      this.headReady = false
+      return HTTP1_HEAD
+    }
+    if (this.have > this.start) {
+      this.given = this.have
+      return HTTP1_BODY
+    }
+    if (this.failed) {
+      return HTTP1_ERROR
+    }
+    return this.ended ? HTTP1_END : HTTP1_NEED_MORE
+  }
+
+  /** Takes `event` while the fetch it is for does something else. */
+  keep(conn: Http2ClientConnection, event: i32): void {
+    if (event === HTTP1_HEAD) {
+      this.headReady = true
+    }
+    if (event !== HTTP1_BODY) {
+      return
+    }
+    const need: i64 = toI64(this.have) + toI64(conn.dataLength)
+    if (need > toI64(2147483647)) {
+      this.overLimit()
+      return
+    }
+    if (need > toI64(this.inbox.length)) {
+      const size: i32 = toI32(Math.min(Math.max(need, toI64(this.have) * toI64(2)), toI64(2147483647)))
+      const grown: u8[] = size > 0 ? new Array<u8>(size) : []
+      tryCopyBytes(grown, 0, this.inbox, 0, this.have)
+      this.inbox = grown
+    }
+    if (tryCopyBytes(this.inbox, this.have, conn.data, conn.dataStart, conn.dataLength)) {
+      this.have = toI32(need)
+    }
+  }
+
+  /** Fails the exchange, not the connection. */
+  fail(text: string): i32 {
     this.failed = true
     this.outBody = null
     this.errorText = text
@@ -3495,9 +3458,19 @@ class HttpClientH2 {
 
   /** Fails for a header or trailer section over `maxHeaderBytes` or `HTTP_CLIENT_MAX_HEADERS`. */
   private overHeaders(): i32 {
-    return this.fail(
-      `a header section over maxHeaderBytes (${this.headerCap}) or ${HTTP_CLIENT_MAX_HEADERS} fields`
-    )
+    return this.fail(this.headersText())
+  }
+
+  /** What a section over the limits is refused with. */
+  headersText(): string {
+    return `a header section over maxHeaderBytes (${this.headerCap}) or ${HTTP_CLIENT_MAX_HEADERS} fields`
+  }
+
+  /** The connection failed for `text`, and with it a response that is not whole. */
+  breakOff(text: string): void {
+    if (!this.ended && !this.failed) {
+      this.fail(text)
+    }
   }
 
   /**
@@ -3505,8 +3478,8 @@ class HttpClientH2 {
    * the line HTTP/1.1 has for it. `before` is how many fields count with its
    * own: the head's, for trailers, as they do over HTTP/1.1.
    */
-  private headersFit(before: i32): boolean {
-    const fields: HttpFields = this.conn.fields
+  private headersFit(conn: Http2ClientConnection, before: i32): boolean {
+    const fields: HttpFields = conn.fields
     if (toI64(before) + toI64(toI32(fields.names.length)) > toI64(HTTP_CLIENT_MAX_HEADERS)) {
       return false
     }
@@ -3519,18 +3492,17 @@ class HttpClientH2 {
   }
 
   /** The response is whole: a body it did not wait for is given up. */
-  private complete(): void {
+  private complete(conn: Http2ClientConnection): void {
     this.ended = true
     if (this.outBody !== null) {
       this.outBody = null
-      this.conn.reset(this.stream, H2_CANCEL)
+      conn.reset(this.id, H2_CANCEL)
     }
   }
 
   /** A response's header section: `HTTP1_HEAD` for the final one, `HTTP1_NEED_MORE` for an interim one. */
-  private head(): i32 {
-    const conn: Http2ClientConnection = this.conn
-    if (!this.headersFit(0)) {
+  private head(conn: Http2ClientConnection): i32 {
+    if (!this.headersFit(conn, 0)) {
       return this.overHeaders()
     }
     if (conn.status < 200) {
@@ -3553,7 +3525,7 @@ class HttpClientH2 {
     this.names = names
     this.values = values
     if (conn.endStream) {
-      this.complete()
+      this.complete(conn)
     } else if (conn.bodyLength > this.left) {
       return this.overLimit()
     }
@@ -3561,11 +3533,14 @@ class HttpClientH2 {
   }
 
   /** The next event of this request's stream, `HTTP1_NEED_MORE` for one that says nothing to the fetch. */
-  private event(kind: i32): i32 {
-    const conn: Http2ClientConnection = this.conn
+  event(conn: Http2ClientConnection, kind: i32): i32 {
+    if (this.ended || this.failed) {
+      return HTTP1_NEED_MORE
+    }
     this.answered = true
+    this.moved = true
     if (kind === H2_CLIENT_RESPONSE) {
-      return this.head()
+      return this.head(conn)
     }
     if (kind === H2_CLIENT_DATA) {
       const left: i64 = this.left
@@ -3575,7 +3550,7 @@ class HttpClientH2 {
       }
       this.left = left - length
       if (conn.endStream) {
-        this.complete()
+        this.complete(conn)
       }
       if (conn.dataLength > 0) {
         return HTTP1_BODY
@@ -3583,10 +3558,10 @@ class HttpClientH2 {
       return this.ended ? HTTP1_END : HTTP1_NEED_MORE
     }
     if (kind === H2_CLIENT_TRAILERS) {
-      if (!this.headersFit(this.headFields)) {
+      if (!this.headersFit(conn, this.headFields)) {
         return this.overHeaders()
       }
-      this.complete()
+      this.complete(conn)
       return HTTP1_END
     }
     if (kind === H2_CLIENT_RESET) {
@@ -3604,59 +3579,304 @@ class HttpClientH2 {
   }
 
   /** The end of the connection, once everything fed is used: what it means for the request. */
-  private closed(): i32 {
+  closed(): i32 {
     if (!this.answered) {
       return HTTP1_CLOSED
     }
     this.truncated = true
     return this.fail("the server closed the connection part way through the response")
   }
+}
+
+/**
+ * The exchanges of an HTTP/2 connection. It does no I/O: the blocking and the
+ * async client both feed it what TLS decrypted and send what `conn` puts in
+ * its output.
+ *
+ * Any exchange's `next` works the whole connection: it writes every request's
+ * body as the server's flow control windows open, so a server that answers
+ * before it has read the whole body is heard at once, and what came for
+ * another exchange is kept in that one.
+ */
+class HttpClientH2 {
+  /** The connection; its pending output is the caller's to send. */
+  conn: Http2ClientConnection
+  /** The one exchange of a client that has no more than one at a time. */
+  only: HttpClientH2Stream
+  /** The exchanges `begin` opened and `leave` has not closed. */
+  private streams: HttpClientH2Stream[] = []
+  /** The streams left while the output had no room for their RST_STREAM. */
+  private dropped: i32[] = []
+  /** The bytes given to `feed` and not taken by `conn` yet: `input[inOff, inOff + inLen)`. */
+  private input: u8[] = []
+  private inOff: i32 = 0
+  private inLen: i32 = 0
+  /** Which exchange's body is written first, a different one each time. */
+  private turn: i32 = 0
+  /** Whether the server closed its side. */
+  private finished: boolean = false
+  /** Whether a GOAWAY said that the server takes no more requests here. */
+  private going: boolean = false
+  private failed: boolean = false
+  /** Whether an exchange other than the asking one was given something since this was cleared. */
+  routed: boolean = false
+
+  constructor(options: HttpOptions, pooled: boolean) {
+    this.conn = new Http2ClientConnection(httpClientH2Config(options, pooled))
+    this.only = new HttpClientH2Stream(options)
+    this.conn.start()
+  }
+
+  /** Takes the window `buf[0, len)`, read when the last one was used up; it must stay as it is until the next. */
+  feed(buf: u8[], len: i32): void {
+    this.input = buf
+    this.inOff = 0
+    this.inLen = len
+  }
+
+  /** The server closed its side: nothing more will be fed. */
+  finish(): void {
+    this.finished = true
+  }
+
+  /** Whether another request may be sent on this connection. */
+  reusable(): boolean {
+    return !this.going && !this.finished && !this.failed && !this.only.failed
+  }
+
+  /** Whether some of what was fed is not used yet, so `feed` must wait. */
+  pending(): boolean {
+    return this.inLen > 0
+  }
+
+  /** How many exchanges the connection has. */
+  count(): i32 {
+    return toI32(this.streams.length)
+  }
+
+  /** Gives `conn` more of the window fed; false when it took none. */
+  private take(): boolean {
+    if (this.inLen <= 0) {
+      return false
+    }
+    const taken: i32 = this.conn.feed(this.input, this.inOff, this.inLen)
+    if (taken <= 0 || taken > this.inLen) {
+      return false
+    }
+    this.inOff = toI32(toI64(this.inOff) + toI64(taken))
+    this.inLen = toI32(toI64(this.inLen) - toI64(taken))
+    return true
+  }
+
+  /** Writes as much of the requests' bodies as the windows and the output have room for. */
+  private push(): void {
+    for (let i: i32 = 0; i < toI32(this.dropped.length); i += 1) {
+      const id: i32 = this.dropped[i]
+      if (id > 0 && this.conn.reset(id, H2_CANCEL) === H2_CLIENT_AGAIN) {
+        return
+      }
+      if (i < toI32(this.dropped.length)) {
+        this.dropped[i] = 0
+      }
+    }
+    while (this.dropped.length > 0) {
+      this.dropped.pop()
+    }
+    const count: i32 = toI32(this.streams.length)
+    const first: i32 = this.turn < count ? this.turn : HTTP_CLIENT_ZERO
+    for (let round: i32 = 0; round < 2; round += 1) {
+      for (let i: i32 = 0; i < toI32(this.streams.length); i += 1) {
+        if (i >= first === (round === 0)) {
+          this.pushOne(this.streams[i])
+        }
+      }
+    }
+    this.turn = first < count ? first + 1 : HTTP_CLIENT_ZERO
+  }
+
+  private pushOne(s: HttpClientH2Stream): void {
+    const body: u8[] | null = s.outBody
+    if (body === null) {
+      return
+    }
+    const length: i32 = toI32(body.length)
+    while (s.outAt < length) {
+      const sent: i32 = this.conn.writeData(s.id, body, s.outAt, toI32(toI64(length) - toI64(s.outAt)), true)
+      if (sent === H2_CLIENT_AGAIN || sent === 0) {
+        return
+      }
+      if (sent < 0) {
+        // The stream is closed; what the server sent for it says why.
+        s.outBody = null
+        return
+      }
+      s.outAt = toI32(toI64(s.outAt) + toI64(sent))
+      s.moved = true
+      s.sending = true
+    }
+    s.outBody = null
+  }
+
+  /** Some of the output went to the server: progress for every request that may have had bytes in it. */
+  wrote(): void {
+    const more: boolean = this.conn.wantsWrite()
+    for (const s of this.streams) {
+      s.moved = s.moved || s.sending
+      s.sending = s.sending && more
+    }
+  }
 
   /**
-   * The next event of the response, as `Http1ResponseParser.next` answers it.
-   * On `HTTP1_NEED_MORE`, send `conn`'s output when it has any, and only
+   * Takes in what the server sent, for whichever exchange it is, and answers
+   * whether the connection still serves another. Output it leaves is to be
+   * sent.
+   */
+  settle(): boolean {
+    for (;;) {
+      const event: i32 = this.conn.next()
+      if (event === H2_CLIENT_NEED_MORE) {
+        if (!this.take()) {
+          return this.reusable()
+        }
+      } else if (event === H2_CLIENT_GOAWAY) {
+        this.going = true
+      } else if (event === H2_CLIENT_ERROR) {
+        this.broken()
+        return false
+      } else if (event !== H2_CLIENT_WINDOW) {
+        this.route(event, HTTP_CLIENT_ZERO)
+      }
+    }
+  }
+
+  /**
+   * Starts `request` as the exchange `s`. Answers what
+   * `Http2ClientConnection.request` does: a stream above 0, or why not.
+   */
+  begin(s: HttpClientH2Stream, request: HttpClientH2Request): i32 {
+    this.leave(s)
+    const body: u8[] | null = request.body
+    // HTTP/1.1 has no limit on a request head, so neither has this.
+    this.conn.reserveHead(request.names, request.values)
+    const id: i32 = this.conn.request(
+      request.names,
+      request.values,
+      body === null || toI32(body.length) === 0
+    )
+    if (id > 0) {
+      s.begin(id, request)
+      this.streams.push(s)
+    }
+    return id
+  }
+
+  /** The exchange `s` is over, whole or not: the server is told to stop when it is not. */
+  leave(s: HttpClientH2Stream): void {
+    if (s.id === 0) {
+      return
+    }
+    // Answered `H2_CLIENT_CLOSED`, and nothing sent, for a stream that ended.
+    if (this.conn.reset(s.id, H2_CANCEL) === H2_CLIENT_AGAIN) {
+      this.dropped.push(s.id)
+    }
+    s.id = 0
+    s.outBody = null
+    if (this.streams.length === 0) {
+      return
+    }
+    const last: HttpClientH2Stream = this.streams.pop()
+    if (last === s) {
+      return
+    }
+    for (let i: i32 = 0; i < toI32(this.streams.length); i += 1) {
+      if (this.streams[i] === s) {
+        this.streams[i] = last
+        return
+      }
+    }
+    this.streams.push(last)
+  }
+
+  /** Gives the event `kind` to the exchange it is for, and answers it only when that has the stream `ask`. */
+  private route(kind: i32, ask: i32): i32 {
+    const conn: Http2ClientConnection = this.conn
+    for (const s of this.streams) {
+      if (s.id === conn.stream) {
+        const event: i32 = s.event(conn, kind)
+        if (s.id === ask) {
+          return event
+        }
+        if (event !== HTTP1_NEED_MORE) {
+          s.keep(conn, event)
+          this.routed = true
+        }
+        return HTTP1_NEED_MORE
+      }
+    }
+    return HTTP1_NEED_MORE
+  }
+
+  /** The connection failed, and every exchange on it, for what `conn` says or for `text`. */
+  private broken(text: string = ""): void {
+    const conn: Http2ClientConnection = this.conn
+    this.failed = true
+    for (const s of this.streams) {
+      if (text !== "") {
+        s.breakOff(text)
+      } else if (conn.headersTooLarge) {
+        s.breakOff(s.headersText())
+      } else {
+        s.breakOff(
+          conn.headersTooManyFrames
+            ? "a header section in more than 64 frames and one more for every 1024 bytes of it"
+            : `the connection failed (http2 error ${conn.errorCode})`
+        )
+      }
+    }
+    this.routed = true
+  }
+
+  /**
+   * The next event of `s`, as `Http1ResponseParser.next` answers it. On
+   * `HTTP1_NEED_MORE`, send `conn`'s output when it has any, and only
    * otherwise read and `feed`: output that has no room is what stops it.
    */
-  next(): i32 {
-    if (this.ended) {
-      return HTTP1_END
-    }
-    if (this.failed) {
-      return HTTP1_ERROR
+  next(s: HttpClientH2Stream): i32 {
+    const kept: i32 = s.stored()
+    if (kept !== HTTP1_NEED_MORE) {
+      return kept
     }
     const conn: Http2ClientConnection = this.conn
     for (;;) {
       this.push()
       const kind: i32 = conn.next()
       if (kind === H2_CLIENT_ERROR) {
-        if (conn.headersTooLarge) {
-          return this.overHeaders()
-        }
-        return this.fail(
-          conn.headersTooManyFrames
-            ? "a header section in more than 64 frames and one more for every 1024 bytes of it"
-            : `the connection failed (http2 error ${conn.errorCode})`
-        )
+        this.broken()
+        return s.stored()
       }
       if (kind === H2_CLIENT_NEED_MORE) {
         if (this.take()) {
           continue
         }
         if (!this.finished) {
-          return conn.wantsWrite() || this.inLen <= 0
-            ? HTTP1_NEED_MORE
-            : this.fail("a frame that cannot be read")
+          if (conn.wantsWrite() || this.inLen <= 0) {
+            return HTTP1_NEED_MORE
+          }
+          this.broken("a frame that cannot be read")
+          return s.stored()
         }
         if (!conn.wantsWrite()) {
-          return this.closed()
+          return s.closed()
         }
         // Nobody is left to send it to; without it the rest can be read.
-        this.outBody = null
+        for (const other of this.streams) {
+          other.outBody = null
+        }
         conn.consume(httpClientH2Pending(conn))
       } else if (kind === H2_CLIENT_GOAWAY) {
         this.going = true
-      } else if (kind !== H2_CLIENT_WINDOW && conn.stream === this.stream) {
-        const event: i32 = this.event(kind)
+      } else if (kind !== H2_CLIENT_WINDOW) {
+        const event: i32 = this.route(kind, s.id)
         if (event !== HTTP1_NEED_MORE) {
           return event
         }
@@ -3666,12 +3886,12 @@ class HttpClientH2 {
 }
 
 /**
- * The failure behind a `HttpClientH2`'s `HTTP1_ERROR` or `HTTP1_CLOSED`
+ * The failure behind a `HttpClientH2Stream`'s `HTTP1_ERROR` or `HTTP1_CLOSED`
  * `event`, in `fault`, as `httpClientParserFault` gives HTTP/1.1's: true when
  * the connection was lost.
  */
 const httpClientH2Fault = (
-  h2: HttpClientH2,
+  s: HttpClientH2Stream,
   event: i32,
   options: HttpOptions,
   fault: HttpClientFault
@@ -3680,12 +3900,12 @@ const httpClientH2Fault = (
     fault.fail(HTTP_E_IO, "the server closed the connection before it answered")
     return true
   }
-  if (h2.tooLarge) {
+  if (s.tooLarge) {
     fault.fail(HTTP_E_BODY_TOO_LARGE, `the body is larger than maxBodyBytes (${httpClientBodyCap(options)})`)
     return false
   }
-  fault.fail(HTTP_E_PROTOCOL, `the response broke HTTP/2: ${h2.errorText}`)
-  return h2.truncated
+  fault.fail(HTTP_E_PROTOCOL, `the response broke HTTP/2: ${s.errorText}`)
+  return s.truncated
 }
 
 /**
@@ -4503,7 +4723,7 @@ const httpClientSecureAsync = async (conn: HttpClientConn, host: string, early: 
     }
   }
   if (tls.tls.alpn() === "h2") {
-    conn.h2 = new HttpClientH2(conn.options)
+    conn.h2 = new HttpClientH2(conn.options, false)
   }
   return true
 }
@@ -4641,13 +4861,13 @@ const httpClientSendH2Async = async (
     hop.body,
     conn.options
   )
-  let id: i32 = h2.begin(request)
+  let id: i32 = h2.begin(h2.only, request)
   while (id === H2_CLIENT_AGAIN) {
     const turned = await httpClientTurnH2Async(conn, h2)
     if (!turned) {
       return false
     }
-    id = h2.settle() ? h2.begin(request) : H2_CLIENT_CLOSED
+    id = h2.settle() ? h2.begin(h2.only, request) : H2_CLIENT_CLOSED
   }
   if (id > 0) {
     return true
@@ -4658,20 +4878,20 @@ const httpClientSendH2Async = async (
 
 /** `httpClientPumpAsync` over HTTP/2: what `h2` has to send goes out before the socket is read. */
 const httpClientPumpH2Async = async (conn: HttpClientConn, h2: HttpClientH2): Promise<i32> => {
-  let event: i32 = h2.next()
-  conn.gotByte = h2.answered
+  let event: i32 = h2.next(h2.only)
+  conn.gotByte = h2.only.answered
   while (event === HTTP1_NEED_MORE) {
     const turned = await httpClientTurnH2Async(conn, h2)
     if (!turned) {
       return -1
     }
-    event = h2.next()
+    event = h2.next(h2.only)
     // What the server says of the connection is no answer to the request.
-    conn.gotByte = h2.answered
+    conn.gotByte = h2.only.answered
   }
   if (event === HTTP1_ERROR || event === HTTP1_CLOSED) {
-    conn.lost = httpClientH2Fault(h2, event, conn.options, conn.fault)
-    conn.unprocessed = h2.notProcessed
+    conn.lost = httpClientH2Fault(h2.only, event, conn.options, conn.fault)
+    conn.unprocessed = h2.only.notProcessed
     return -1
   }
   return event
@@ -5132,9 +5352,9 @@ const httpClientBodyAsync = async (
     if (event < 0) {
       return -1
     }
-    const from: u8[] = h2 !== null ? h2.body() : conn.parser.body
-    const at: i32 = h2 !== null ? h2.bodyOff() : conn.parser.bodyOff
-    const take: i32 = h2 !== null ? h2.bodyLen() : conn.parser.bodyLen
+    const from: u8[] = h2 !== null ? h2.only.body(h2.conn) : conn.parser.body
+    const at: i32 = h2 !== null ? h2.only.bodyOff(h2.conn) : conn.parser.bodyOff
+    const take: i32 = h2 !== null ? h2.only.bodyLen(h2.conn) : conn.parser.bodyLen
     if (event === HTTP1_BODY && decoder !== null) {
       if (!httpClientDecodeSpan(decoder, from, at, take, buf, chunk, conn.fault)) {
         return -1
@@ -5200,11 +5420,11 @@ const httpClientExchangeAsync = async (
     if (sent) {
       const h2: HttpClientH2 | null = conn.h2
       const res: FetchResponse = new FetchResponse()
-      res.status = h2 !== null ? h2.status : conn.parser.status
+      res.status = h2 !== null ? h2.only.status : conn.parser.status
       res.reason = h2 !== null ? "" : conn.parser.reason
       res.url = httpClientUrlText(url)
-      const heads: string[] = h2 !== null ? h2.names : conn.parser.names
-      const vals: string[] = h2 !== null ? h2.values : conn.parser.values
+      const heads: string[] = h2 !== null ? h2.only.names : conn.parser.names
+      const vals: string[] = h2 !== null ? h2.only.values : conn.parser.values
       for (let i: i32 = 0; i < toI32(heads.length) && i < toI32(vals.length); i += 1) {
         // Both read before either push, which the prover takes as a write to any array.
         const name: string = heads[i]
