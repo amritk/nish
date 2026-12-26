@@ -836,16 +836,23 @@ export const linkKeys = (): string[] => [
  * `manifestLinkProblem` found nothing wrong with it.
  */
 export class LinkRequest {
-  /** Beside `linkKeys()`: the list under each key. */
+  /** `linkKeys()`. */
+  keys: string[]
+  /** Beside `keys`: the list under each. */
   lists: ManifestList[]
 
   constructor() {
-    this.lists = linkKeys().map((_key) => new ManifestList())
+    this.keys = []
+    this.lists = []
+    for (const key of linkKeys()) {
+      this.keys.push(key)
+      this.lists.push(new ManifestList())
+    }
   }
 
   /** The list under the key `key`, or null for a key `nish.link` does not have. */
   list(key: string): ManifestList | null {
-    const at = linkKeys().indexOf(key)
+    const at = this.keys.indexOf(key)
     return at >= 0 && at < this.lists.length ? this.lists[at] : null
   }
 }

@@ -2639,7 +2639,7 @@ const linkVerb = (kind: string): string => {
   if (kind === "frameworks") {
     return "links the framework"
   }
-  return kind === "rpath" ? "sets the run path" : `asks under \`${kind}\` for`
+  return kind === "rpath" ? "sets the run path" : "asks its `nish.link` for"
 }
 
 /** NL3061 for each entry of `asked`'s list `kind` (the `nish.link` of the dependency `label` names) that `grant`'s does not name. */
