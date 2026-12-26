@@ -671,7 +671,8 @@ too. `npm run ci:local` runs what the change selects of the suite and records it
 on the unpushed commit, so CI's `test` shards do not run it again
 ([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
 rule). Commit, then start it once in the background with its output in a file,
-and push when it exits 0. See what the change selects first:
+and push when it exits 0. A one-line change to `src/analysis/` took 29 minutes in
+a 4-core cloud session, on 2026-12-26. See what the change selects first:
 
 ```bash
 git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
