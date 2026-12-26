@@ -1042,10 +1042,10 @@ Tests:
 
    **Checked (S4): open, as WH-13.** S2 made `nish_export_out` refuse a `hdr`
    the program did not lend. `nish_arena_release(0)` is still accepted while a
-   graph is kept, and a program export still follows any memory-0 address it
-   is given as an array, a string or a class instance, the exports and methods
-   the loader leaves out included, so checking the mark alone would not close
-   it.
+   graph is kept, and a program export with any parameter that lowers to a
+   pointer into memory 0 still follows the address it is given, whether or
+   not the loader offers that export, so checking the mark alone would not
+   close it.
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
    cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the
