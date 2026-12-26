@@ -1,0 +1,22 @@
+{
+  "name": "pkg-link-dep-rpath-ungranted",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_mul": [
+          "ffi"
+        ]
+      }
+    },
+    "link": {
+      "dependencies": {
+        "pkg_mul": {
+          "sources": [
+            "c/mul.c"
+          ]
+        }
+      }
+    }
+  }
+}
