@@ -91,7 +91,6 @@ docs/reference/language/semantics-decisions/writing-the-program-out-as-typescrip
 docs/reference/language/statements.md 8
 docs/reference/language/types.md 22
 docs/reference/math.md 1
-docs/reference/net/fetch.md 1
 docs/reference/net/handler.md 1
 docs/reference/net/http1-codec.md 2
 docs/reference/net/http1-server.md 2
@@ -139,7 +138,7 @@ docs/security/crypto-sha3.md 3
 docs/security/crypto-x509.md 3
 docs/security/ct-verification.md 12
 docs/security/dns.md 9
-docs/security/fetch.md 15
+docs/security/fetch.md 14
 docs/security/gfx.md 35
 docs/security/glob.md 1
 docs/security/grpc.md 8

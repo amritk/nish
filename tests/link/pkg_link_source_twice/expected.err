@@ -1,0 +1,1 @@
+`c/mul.c` is compiled for another package's `nish.link` with other `defines` or `includeDirs`, and one link holds it once
