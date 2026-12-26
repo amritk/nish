@@ -12,18 +12,23 @@ PASS  snow: new steps nearest to it, of 8
 PASS  water: new steps nearest to it, of 8
 PASS  carpet: new steps nearest to it, of 8
 PASS  glass: new steps nearest to it, of 8
-PASS  concrete: eight steps in a row all differ
-PASS  tile: eight steps in a row all differ
-PASS  wood: eight steps in a row all differ
-PASS  metal grate: eight steps in a row all differ
-PASS  metal plate: eight steps in a row all differ
-PASS  gravel: eight steps in a row all differ
-PASS  sand: eight steps in a row all differ
-PASS  grass: eight steps in a row all differ
-PASS  snow: eight steps in a row all differ
-PASS  water: eight steps in a row all differ
-PASS  carpet: eight steps in a row all differ
-PASS  glass: eight steps in a row all differ
+PASS  concrete: eight steps in a row all differ, for 20 seeds
+PASS  tile: eight steps in a row all differ, for 20 seeds
+PASS  wood: eight steps in a row all differ, for 20 seeds
+PASS  metal grate: eight steps in a row all differ, for 20 seeds
+PASS  metal plate: eight steps in a row all differ, for 20 seeds
+PASS  gravel: eight steps in a row all differ, for 20 seeds
+PASS  sand: eight steps in a row all differ, for 20 seeds
+PASS  grass: eight steps in a row all differ, for 20 seeds
+PASS  snow: eight steps in a row all differ, for 20 seeds
+PASS  water: eight steps in a row all differ, for 20 seeds
+PASS  carpet: eight steps in a row all differ, for 20 seeds
+PASS  glass: eight steps in a row all differ, for 20 seeds
+PASS  walk: two touches as far apart as they should be, of 8
+PASS  run: two touches as far apart as they should be, of 8
+PASS  crouch: two touches as far apart as they should be, of 8
+PASS  jump: two touches as far apart as they should be, of 8
+PASS  land: two touches as far apart as they should be, of 8
 PASS  concrete: crouch, walk, jump, run and land are each louder than the last
 PASS  concrete: more weight is louder
 PASS  tile: crouch, walk, jump, run and land are each louder than the last
@@ -48,7 +53,18 @@ PASS  carpet: crouch, walk, jump, run and land are each louder than the last
 PASS  carpet: more weight is louder
 PASS  glass: crouch, walk, jump, run and land are each louder than the last
 PASS  glass: more weight is louder
+PASS  concrete: more weight is lower
+PASS  tile: more weight is lower
+PASS  wood: more weight is lower
+PASS  metal grate: more weight is lower
+PASS  metal plate: more weight is lower
+PASS  gravel: more weight is lower
+PASS  sand: more weight is lower
+PASS  grass: more weight is lower
+PASS  snow: more weight is lower
+PASS  water: more weight is lower
 PASS  carpet: more weight is lower
+PASS  glass: more weight is lower
 PASS  concrete: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
 PASS  concrete: the same call gives the same step
 PASS  concrete: no step starts or ends with a click
@@ -86,7 +102,6 @@ PASS  glass: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
 PASS  glass: the same call gives the same step
 PASS  glass: no step starts or ends with a click
 PASS  a weight that is not a number is 80
-PASS  a rate out of range is 48,000
 PASS  half the rate is half the samples
 PASS  2 variants: how many are made
 PASS  2 variants: steps that are none of them
@@ -104,6 +119,9 @@ PASS  8 variants: played again before the rest
 PASS  8 variants: the order changes
 PASS  one variant is held to two
 PASS  a thousand variants are held to 32
+PASS  variants: compared with the step they are
+PASS  variants: of another surface, gait, weight, rate or seed
+PASS  variants: nextIndex is the place of the one next gives
 PASS  moved: walking 75 m, 0.01 m a frame
 PASS  moved: walking 75 m, 0.1 m a frame
 PASS  moved: running 130 m
@@ -159,25 +177,106 @@ PASS  shatter, earth: more force that was not louder
 PASS  shatter, earth: more force that was not brighter
 PASS  shatter, body: more force that was not louder
 PASS  shatter, body: more force that was not brighter
-PASS  wood: bigger is lower, of 8
-PASS  wood: bigger rings for longer, of 8
-PASS  metal: bigger is lower, of 8
-PASS  metal: bigger rings for longer, of 8
-PASS  glass: bigger is lower, of 8
-PASS  glass: bigger rings for longer, of 8
-PASS  concrete: bigger is lower, of 8
-PASS  concrete: bigger rings for longer, of 8
-PASS  plastic: bigger is lower, of 8
-PASS  plastic: bigger rings for longer, of 8
-PASS  earth: bigger is lower, of 8
-PASS  earth: bigger rings for longer, of 8
-PASS  body: bigger is lower, of 8
-PASS  body: bigger rings for longer, of 8
+PASS  impact, wood: bigger that was not lower
+PASS  impact, wood: bigger that was not longer
+PASS  impact, metal: bigger that was not lower
+PASS  impact, metal: bigger that was not longer
+PASS  impact, glass: bigger that was not lower
+PASS  impact, glass: bigger that was not longer
+PASS  impact, concrete: bigger that was not lower
+PASS  impact, concrete: bigger that was not longer
+PASS  impact, plastic: bigger that was not lower
+PASS  impact, plastic: bigger that was not longer
+PASS  impact, earth: bigger that was not lower
+PASS  impact, earth: bigger that was not longer
+PASS  impact, body: bigger that was not lower
+PASS  impact, body: bigger that was not longer
+PASS  scrape, wood: bigger that was not lower
+PASS  scrape, metal: bigger that was not lower
+PASS  scrape, glass: bigger that was not lower
+PASS  scrape, concrete: bigger that was not lower
+PASS  scrape, plastic: bigger that was not lower
+PASS  scrape, earth: bigger that was not lower
+PASS  scrape, body: bigger that was not lower
+PASS  shatter, wood: bigger that was not lower
+PASS  shatter, wood: bigger that was not longer
+PASS  shatter, metal: bigger that was not lower
+PASS  shatter, metal: bigger that was not longer
+PASS  shatter, glass: bigger that was not lower
+PASS  shatter, glass: bigger that was not longer
+PASS  shatter, concrete: bigger that was not lower
+PASS  shatter, concrete: bigger that was not longer
+PASS  shatter, plastic: bigger that was not lower
+PASS  shatter, plastic: bigger that was not longer
+PASS  shatter, earth: bigger that was not lower
+PASS  shatter, earth: bigger that was not longer
+PASS  shatter, body: bigger that was not lower
+PASS  shatter, body: bigger that was not longer
+PASS  scrape, wood: the thing rubbed rings at the pitch of its size
+PASS  scrape, metal: the thing rubbed rings at the pitch of its size
+PASS  scrape, glass: the thing rubbed rings at the pitch of its size
+PASS  scrape, concrete: the thing rubbed rings at the pitch of its size
+PASS  scrape, plastic: the thing rubbed rings at the pitch of its size
+PASS  scrape, earth: the thing rubbed rings at the pitch of its size
+PASS  scrape, body: the thing rubbed rings at the pitch of its size
+PASS  concrete: made of what it should be
+PASS  tile: made of what it should be
+PASS  wood: made of what it should be
+PASS  metal grate: made of what it should be
+PASS  metal plate: made of what it should be
+PASS  gravel: made of what it should be
+PASS  sand: made of what it should be
+PASS  grass: made of what it should be
+PASS  snow: made of what it should be
+PASS  water: made of what it should be
+PASS  carpet: made of what it should be
+PASS  glass: made of what it should be
+PASS  wood, run: made of what it should be
+PASS  wood, crouch: made of what it should be
+PASS  wood, jump: made of what it should be
+PASS  wood, land: made of what it should be
+PASS  impact, wood: made of what it should be
+PASS  impact, metal: made of what it should be
+PASS  impact, glass: made of what it should be
+PASS  impact, concrete: made of what it should be
+PASS  impact, plastic: made of what it should be
+PASS  impact, earth: made of what it should be
+PASS  impact, body: made of what it should be
+PASS  scrape, wood: made of what it should be
+PASS  scrape, metal: made of what it should be
+PASS  scrape, glass: made of what it should be
+PASS  scrape, concrete: made of what it should be
+PASS  scrape, plastic: made of what it should be
+PASS  scrape, earth: made of what it should be
+PASS  scrape, body: made of what it should be
+PASS  shatter, wood: made of what it should be
+PASS  shatter, metal: made of what it should be
+PASS  shatter, glass: made of what it should be
+PASS  shatter, concrete: made of what it should be
+PASS  shatter, plastic: made of what it should be
+PASS  shatter, earth: made of what it should be
+PASS  shatter, body: made of what it should be
+PASS  deeds compared with what they should be
+PASS  tile: every mode stands out
+PASS  wood: every mode stands out
+PASS  metal grate: every mode stands out
+PASS  metal plate: every mode stands out
+PASS  glass: every mode stands out
 PASS  water: bubbles go on after the splash
 PASS  glass: a mode above the rate is left out
 PASS  body: a big thud is not cut short
 PASS  wood: a break is still falling after the blow
+PASS  wood: more force makes more pieces
 PASS  glass: a break is still falling after the blow
+PASS  glass: more force makes more pieces
+PASS  concrete: a break is still falling after the blow
+PASS  concrete: more force makes more pieces
+PASS  plastic: a break is still falling after the blow
+PASS  plastic: more force makes more pieces
+PASS  earth: a break is still falling after the blow
+PASS  earth: more force makes more pieces
+PASS  body: a break is still falling after the blow
+PASS  body: more force makes more pieces
 PASS  impact, wood: in range, 0 at both ends and 3 seconds at most
 PASS  impact, wood: the same call gives the same sound
 PASS  impact, wood: no end clicks
@@ -220,8 +319,6 @@ PASS  impact, body: no end clicks
 PASS  impact, body: another seed is another sound
 PASS  impact, body: no force is silence
 PASS  impact, body: a force that is not a number is none
-PASS  impact: a rate out of range is 48,000
-PASS  impact: a low rate is in range too
 PASS  scrape, wood: in range, 0 at both ends and 3 seconds at most
 PASS  scrape, wood: the same call gives the same sound
 PASS  scrape, wood: no end clicks
@@ -264,8 +361,6 @@ PASS  scrape, body: no end clicks
 PASS  scrape, body: another seed is another sound
 PASS  scrape, body: no force is silence
 PASS  scrape, body: a force that is not a number is none
-PASS  scrape: a rate out of range is 48,000
-PASS  scrape: a low rate is in range too
 PASS  shatter, wood: in range, 0 at both ends and 3 seconds at most
 PASS  shatter, wood: the same call gives the same sound
 PASS  shatter, wood: no end clicks
@@ -308,10 +403,101 @@ PASS  shatter, body: no end clicks
 PASS  shatter, body: another seed is another sound
 PASS  shatter, body: no force is silence
 PASS  shatter, body: a force that is not a number is none
-PASS  shatter: a rate out of range is 48,000
-PASS  shatter: a low rate is in range too
 PASS  scrape: as long as it is told
 PASS  scrape: no shorter than 0.05 s
 PASS  scrape: no longer than 10 s
 PASS  scrape: a length that is not a number is 0.5 s
-sound_foley: 316 passed, 0 failed, 0 skipped
+PASS  impact: a size that is not a number is 0.3
+PASS  impact: a size goes down to 0.01
+PASS  impact: a size goes up to 10
+PASS  impact: a force goes up to 1
+PASS  impact: a force below 0 is none
+PASS  impact: a force just above 0 is some
+PASS  impact: a rate of -5 is 48,000
+PASS  impact: a rate of 999 is 48,000
+PASS  impact: a rate of 1000001 is 48,000
+PASS  impact: a rate of 1000 is as it is asked
+PASS  impact: at a rate of 1000 it keeps its promises
+PASS  impact: a rate of 1000000 is as it is asked
+PASS  impact: at a rate of 1000000 it keeps its promises
+PASS  impact, wood: every seed is a sound of its own
+PASS  impact, metal: every seed is a sound of its own
+PASS  impact, glass: every seed is a sound of its own
+PASS  impact, concrete: every seed is a sound of its own
+PASS  impact, plastic: every seed is a sound of its own
+PASS  impact, earth: every seed is a sound of its own
+PASS  impact, body: every seed is a sound of its own
+PASS  scrape: a size that is not a number is 0.3
+PASS  scrape: a size goes down to 0.01
+PASS  scrape: a size goes up to 10
+PASS  scrape: a force goes up to 1
+PASS  scrape: a force below 0 is none
+PASS  scrape: a force just above 0 is some
+PASS  scrape: a rate of -5 is 48,000
+PASS  scrape: a rate of 999 is 48,000
+PASS  scrape: a rate of 1000001 is 48,000
+PASS  scrape: a rate of 1000 is as it is asked
+PASS  scrape: at a rate of 1000 it keeps its promises
+PASS  scrape: a rate of 1000000 is as it is asked
+PASS  scrape: at a rate of 1000000 it keeps its promises
+PASS  scrape, wood: every seed is a sound of its own
+PASS  scrape, metal: every seed is a sound of its own
+PASS  scrape, glass: every seed is a sound of its own
+PASS  scrape, concrete: every seed is a sound of its own
+PASS  scrape, plastic: every seed is a sound of its own
+PASS  scrape, earth: every seed is a sound of its own
+PASS  scrape, body: every seed is a sound of its own
+PASS  shatter: a size that is not a number is 0.3
+PASS  shatter: a size goes down to 0.01
+PASS  shatter: a size goes up to 10
+PASS  shatter: a force goes up to 1
+PASS  shatter: a force below 0 is none
+PASS  shatter: a force just above 0 is some
+PASS  shatter: a rate of -5 is 48,000
+PASS  shatter: a rate of 999 is 48,000
+PASS  shatter: a rate of 1000001 is 48,000
+PASS  shatter: a rate of 1000 is as it is asked
+PASS  shatter: at a rate of 1000 it keeps its promises
+PASS  shatter: a rate of 1000000 is as it is asked
+PASS  shatter: at a rate of 1000000 it keeps its promises
+PASS  shatter, wood: every seed is a sound of its own
+PASS  shatter, metal: every seed is a sound of its own
+PASS  shatter, glass: every seed is a sound of its own
+PASS  shatter, concrete: every seed is a sound of its own
+PASS  shatter, plastic: every seed is a sound of its own
+PASS  shatter, earth: every seed is a sound of its own
+PASS  shatter, body: every seed is a sound of its own
+PASS  footstep: a weight goes down to 5
+PASS  footstep: a weight goes up to 500
+PASS  footstep: a rate of 0 is 48,000
+PASS  footstep: a rate of 999 is 48,000
+PASS  footstep: a rate of 1000001 is 48,000
+PASS  footstep: a rate of 1000 is as it is asked
+PASS  footstep: at a rate of 1000 it keeps its promises
+PASS  footstep: a rate of 1000000 is as it is asked
+PASS  footstep: at a rate of 1000000 it keeps its promises
+PASS  concrete: every seed is a step of its own
+PASS  concrete: every seed is a Footsteps of its own
+PASS  tile: every seed is a step of its own
+PASS  tile: every seed is a Footsteps of its own
+PASS  wood: every seed is a step of its own
+PASS  wood: every seed is a Footsteps of its own
+PASS  metal grate: every seed is a step of its own
+PASS  metal grate: every seed is a Footsteps of its own
+PASS  metal plate: every seed is a step of its own
+PASS  metal plate: every seed is a Footsteps of its own
+PASS  gravel: every seed is a step of its own
+PASS  gravel: every seed is a Footsteps of its own
+PASS  sand: every seed is a step of its own
+PASS  sand: every seed is a Footsteps of its own
+PASS  grass: every seed is a step of its own
+PASS  grass: every seed is a Footsteps of its own
+PASS  snow: every seed is a step of its own
+PASS  snow: every seed is a Footsteps of its own
+PASS  water: every seed is a step of its own
+PASS  water: every seed is a Footsteps of its own
+PASS  carpet: every seed is a step of its own
+PASS  carpet: every seed is a Footsteps of its own
+PASS  glass: every seed is a step of its own
+PASS  glass: every seed is a Footsteps of its own
+sound_foley: 502 passed, 0 failed, 0 skipped

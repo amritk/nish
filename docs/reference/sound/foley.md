@@ -131,7 +131,8 @@ how it lands
 <scalar-field name="weight" type="f64" required>
 
 the weight of the walker in kilograms; held to 5 to 500, and
-  80 when it is not a number. A heavier one is louder and lower
+  80 when it is not a number. A heavier one is louder, up to the 0.95 that no
+  sound here goes over, and its thud is lower
 
 </scalar-field>
 
@@ -183,7 +184,7 @@ how big it is, in metres across; held to 0.01 to 10, and 0.3 when
 <scalar-field name="force" type="f64" required>
 
 how hard, from 0, which is silent, to 1, as hard as it is ever
-  struck. More is louder and brighter
+  struck. More is louder, and brighter in all but the smallest things
 
 </scalar-field>
 
@@ -236,7 +237,7 @@ how big it is, in metres across, as for `impact`
 <scalar-field name="force" type="f64" required>
 
 how hard it is pressed and pulled, from 0, which is silent, to
-  1. More is louder and brighter
+  1. More is louder and brighter, as for `impact`
 
 </scalar-field>
 
@@ -295,7 +296,7 @@ how big it was, in metres across, as for `impact`. A bigger one
 <scalar-field name="force" type="f64" required>
 
 how hard it was struck, from 0, which is silent, to 1. More is
-  louder and brighter, and makes more pieces
+  louder and brighter, as for `impact`, and makes more pieces
 
 </scalar-field>
 
@@ -333,3 +334,4 @@ class Footsteps
 | `readonly sounds: f32[][]` | The variants, for a player that wants them all before the game starts. |
 | `moved(metres: f64): boolean` | Tell the walker how far it moved. |
 | `next(): readonly f32[]` | Choose the next step to play. |
+| `nextIndex(): i32` | Choose the next step to play, as `next` does, for a player that was given all of `sounds` beforehand and knows each by a number of its own. |

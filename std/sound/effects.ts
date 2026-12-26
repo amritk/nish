@@ -15,12 +15,12 @@
  *     laser.hzTo = 90.0;
  *     const deeper = laser.render(48000, 1);
  *
- * Each effect is up to four things added together under one swell and fall: a
- * tone that slides, a hiss between two pitches, something struck and something
- * rubbed. The whole of it may then come again, which is how a door slams and
- * its latch follows. Building a sound from its physical events this way is the
- * method of A. Farnell's *Designing Sound* (2010); the numbers and the code
- * here are our own.
+ * Each effect is up to four things added together: a tone that slides, a hiss
+ * between two pitches and something rubbed, all under one swell and fall, and
+ * something struck, which rings under its own. The whole of it may then come
+ * again, which is how a door slams and its latch follows. Building a sound from
+ * its physical events this way is the method of A. Farnell's *Designing Sound*
+ * (2010); the numbers and the code here are our own.
  *
  * `render` returns a new array of mono samples. Call it while the game loads,
  * a few seeds of each, and only play the results during it.
@@ -147,9 +147,9 @@ export class Effect {
   tone: f64 = 0.0
   /** The pitch the tone starts at, in Hz; held to 1 to 20,000. */
   hz: f64 = 440.0
-  /** The pitch the tone slides to, in Hz; held to 1 to 20,000. */
+  /** The pitch the tone slides to, in Hz; held to 1 to 20,000. Not used when `slide` is 0. */
   hzTo: f64 = 440.0
-  /** The seconds the slide takes, in even steps of pitch; held to 0 to 10. */
+  /** The seconds the slide takes, in even steps of pitch; held to 0 to 10, and at 0 the tone stays at `hz`. */
   slide: f64 = 0.0
   /** How far the pitch wavers either way, as a share of it; held to 0 to 0.5. */
   waver: f64 = 0.0
@@ -452,8 +452,8 @@ export class Effect {
   private once(rate: i32, chance: Rng, vary: f64): f32[] {
     const hz = toF64(rate)
     const stretch = near(chance, 1.0, vary)
-    // The first and last few samples are always a slope, however short the settings are.
-    const attack = Math.max(within(this.attack, 0.0, 5.0, 0.0) * stretch * hz, 0.0004 * hz)
+    // The first and last few samples are always a slope, however short the settings or slow the rate.
+    const attack = Math.max(within(this.attack, 0.0, 5.0, 0.0) * stretch * hz, Math.max(0.0004 * hz, 2.0))
     const full = attack + within(this.hold, 0.0, 5.0, 0.0) * stretch * hz
     const end = full + within(this.fall, 0.01, 10.0, 0.01) * stretch * hz
     const out = silence(toI32(end + 1.0))
@@ -496,8 +496,9 @@ export class Effect {
     }
     const { notes, shape } = this
     const from = within(this.hz, 1.0, 20000.0, 1.0) * tune
-    const change = Math.log((within(this.hzTo, 1.0, 20000.0, 1.0) * tune) / from)
     const slide = within(this.slide, 0.0, 10.0, 0.0) * stretch
+    // With no slide there is nowhere to go, and the tone stays where it starts.
+    const change: f64 = slide > 0.0 ? Math.log((within(this.hzTo, 1.0, 20000.0, 1.0) * tune) / from) : 0.0
     const each = within(this.noteSeconds, 0.005, 5.0, 0.005) * stretch
     const waver = within(this.waver, 0.0, 0.5, 0.0)
     const waverTurn = within(this.waverHz, 0.0, 100.0, 0.0) * TURN

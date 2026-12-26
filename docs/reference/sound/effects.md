@@ -33,12 +33,12 @@ any of its fields may then be changed, and `render` makes the sound:
 
 </scalar-callout>
 
-Each effect is up to four things added together under one swell and fall: a
-tone that slides, a hiss between two pitches, something struck and something
-rubbed. The whole of it may then come again, which is how a door slams and
-its latch follows. Building a sound from its physical events this way is the
-method of A. Farnell's *Designing Sound* (2010); the numbers and the code
-here are our own.
+Each effect is up to four things added together: a tone that slides, a hiss
+between two pitches and something rubbed, all under one swell and fall, and
+something struck, which rings under its own. The whole of it may then come
+again, which is how a door slams and its latch follows. Building a sound from
+its physical events this way is the method of A. Farnell's *Designing Sound*
+(2010); the numbers and the code here are our own.
 
 `render` returns a new array of mono samples. Call it while the game loads,
 a few seeds of each, and only play the results during it.
@@ -80,7 +80,7 @@ class Effect
 | `hissTo: f64` | The highest pitch in the hiss as it ends, in Hz; held to 10 to 20,000. |
 | `hold: f64` | The seconds it then stays full for; held to 0 to 5. |
 | `hz: f64` | The pitch the tone starts at, in Hz; held to 1 to 20,000. |
-| `hzTo: f64` | The pitch the tone slides to, in Hz; held to 1 to 20,000. |
+| `hzTo: f64` | The pitch the tone slides to, in Hz; held to 1 to 20,000. Not used when `slide` is 0. |
 | `level: f64` | The loudest sample of the finished sound; held to 0 to 0.95. |
 | `material: Material` | What the thing struck or rubbed is made of. |
 | `notes: f64[]` | The tone's tune: what its pitch is multiplied by, one after another. The last one stays. Each is held to 0.01 to 100, and is 1 when it is not a number. |
@@ -88,7 +88,7 @@ class Effect
 | `rubbed: f64` | How hard something is rubbed, for up to 10 seconds, as the force of `scrape`; held to 0 to 1. |
 | `shape: Shape` | The shape of the tone. |
 | `size: f64` | How big the thing struck or rubbed is, in metres across; held to 0.01 to 10, and 0.3 when it is not a number. |
-| `slide: f64` | The seconds the slide takes, in even steps of pitch; held to 0 to 10. |
+| `slide: f64` | The seconds the slide takes, in even steps of pitch; held to 0 to 10, and at 0 the tone stays at `hz`. |
 | `struck: f64` | How hard something is struck at the start, as the force of `impact`; held to 0 to 1. |
 | `times: i32` | How many times the whole of it sounds; held to 1 to 32. |
 | `tone: f64` | How loud the tone is; held to 0 to 1. |

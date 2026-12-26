@@ -1,16 +1,25 @@
 // nish/sound/effects, measured. Every named sound keeps the module's promises
 // (its level, its range, no click at either end, the same for the same seed),
 // each says what it is for (a laser falls, a jump rises), and every field of
-// `Effect` does what it says, from a plain tone with one thing changed.
+// `Effect` does what it says, from a plain tone with one thing changed. A field
+// is also held to its range at both ends, and everything a seed is said to move
+// is moved. `named` writes down what each named sound is made of, so that one
+// cannot lose a part unseen.
 import { Effect, Shape, Start } from "nish/sound/effects"
 import { Material } from "nish/sound/foley"
 import { Suite } from "nish/testing"
-import { badSamples, bandDb, clickSize, loudnessDb, peakOf, sampleAt, spectrum } from "../sound_measure"
+import { badSamples, bandDb, clickSize, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
 
 const RATE: i32 = 48000
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
 const INFINITE: f64 = 1.0 / ZERO
+/** The bands a sound is measured in, in Hz: from each edge to the next. */
+const EDGES: readonly f64[] = [20.0, 150.0, 400.0, 1000.0, 2500.0, 6000.0, 20000.0]
+/** How far a band may be from what it is written down to be, in dB. */
+const BAND_DB: f64 = 0.75
+/** How far everything else that is written down may be, in dB. A length has 10 dB for ten times as long. */
+const TRAIT_DB: f64 = 0.2
 /** The seeds each named sound is made with. */
 const SEEDS: i32 = 8
 /** The biggest jump allowed as a sound starts, as a share of its peak: a bare square wave is 1. */
@@ -102,6 +111,10 @@ const clean = (xs: readonly f32[]): boolean => {
   )
 }
 
+/** Whether a sound is in range and 0 at both ends, at any rate at all. */
+const safe = (xs: readonly f32[]): boolean =>
+  xs.length > 0 && badSamples(xs) === 0 && peakOf(xs) <= 0.95 && sampleAt(xs, 0) === 0.0 && sampleAt(xs, toI32(xs.length) - 1) === 0.0
+
 /** The pitch of a tone from `from` to `to` seconds, in Hz, by counting where it climbs through 0. */
 const pitchIn = (xs: readonly f32[], from: f64, to: f64): f64 => {
   let climbs: f64 = 0.0
@@ -143,9 +156,100 @@ const tilt = (xs: readonly f32[], split: f64): f64 => {
   return bandDb(power, RATE, split, 20000.0) - bandDb(power, RATE, 20.0, split)
 }
 
+/** The seeds a sound can be asked for by: small, far apart, negative and the ends. */
+const manySeeds = (): i32[] => [0, 1, 9, 1025, 65537, -1, -2, 2147483647, -2147483648]
+
+/** Whether every sound of a row differs from every other. */
+const allDiffer = (row: readonly f32[][]): boolean => {
+  for (let a: i32 = 0; a < toI32(row.length); a++) {
+    for (let b: i32 = 0; b < a && b < toI32(row.length); b++) {
+      if (same(row[a], row[b])) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+/** The spectrum of a sound of any length. Only the first 0.7 seconds of a longer one are measured. */
+const wholeSpectrum = (xs: readonly f32[]): f64[] => {
+  const padded = new Array<f32>(65536)
+  padded.fill(0.0)
+  // `spectrum` hears the middle of what it is given best, so the sound starts there.
+  let to: i32 = 30000
+  for (const x of xs) {
+    if (to >= 0 && to < toI32(padded.length)) {
+      padded[to] = x
+      to++
+    }
+  }
+  return spectrum(padded, 0)
+}
+
+const decibels = (x: f64): f64 => (10.0 * Math.log(x)) / Math.log(10.0)
+
+/** The brightness of a sound: its slope beside its level, as the pitch of a sine that has it, in Hz. */
+const brightness = (xs: readonly f32[]): f64 => {
+  let level: f64 = 0.0
+  let slope: f64 = 0.0
+  let before: f64 = 0.0
+  for (const x of xs) {
+    const now = toF64(x)
+    level += now * now
+    slope += (now - before) * (now - before)
+    before = now
+  }
+  return level > 0.0 ? (Math.sqrt(slope / level) * toF64(RATE)) / 6.283185307179586 : 0.0
+}
+
+/**
+ * What a sound is made of: its level in each of the six bands beside all of
+ * them, its length and its peak, how dense it is for that peak, and how much
+ * of it is in its first and its second half. Every one is in dB.
+ */
+const traits = (xs: readonly f32[]): f64[] => {
+  const power = wholeSpectrum(xs)
+  const all = bandDb(power, RATE, 20.0, 20000.0)
+  const got: f64[] = []
+  for (let i: i32 = 0; i < 6 && i + 1 < toI32(EDGES.length); i++) {
+    got.push(bandDb(power, RATE, EDGES[i], EDGES[i + 1]) - all)
+  }
+  const long = seconds(xs)
+  const whole = loudIn(xs, 0.0, long)
+  got.push(decibels(long))
+  got.push(2.0 * decibels(peakOf(xs)))
+  got.push(whole - 2.0 * decibels(peakOf(xs)))
+  got.push(loudIn(xs, 0.0, 0.25 * long) - whole)
+  got.push(loudIn(xs, 0.5 * long, long) - whole)
+  return got
+}
+
+/** What each named sound is made of, in the order of `starts`: the mean of its traits over the seeds. */
+const named = (): f64[][] => [
+  [-40.0, -30.54, -14.0, -2.0, -6.48, -10.14, -5.51, -6.02, -12.24, 5.82, -27.17],
+  [-1.41, -17.06, -14.12, -10.28, -9.91, -16.68, 2.22, -0.45, -11.76, 5.81, -26.18],
+  [-23.28, -0.92, -10.38, -12.14, -16.2, -20.41, -6.36, -7.96, -5.66, 5.46, -25.4],
+  [-40.0, -40.0, -6.3, -5.41, -9.29, -14.05, -4.42, -7.96, -6.61, 5.71, -26.71],
+  [-3.78, -3.52, -13.38, -13.18, -15.43, -25.35, -6.99, -1.94, -15.33, 6.0, -40.0],
+  [-40.0, -40.0, -39.41, 0.0, -12.12, -10.43, -12.92, -7.96, -17.17, 5.87, -27.09],
+  [-4.89, -7.07, -15.98, -6.04, -16.97, -19.32, -5.21, -1.41, -15.17, 5.97, -31.33],
+  [-40.0, -10.75, -1.58, -7.77, -23.69, -35.62, -0.94, -6.94, -8.46, 3.7, -18.42],
+  [-37.3, -29.96, -14.44, -5.31, -3.01, -7.89, -6.57, -6.02, -17.61, 3.71, -22.58],
+  [-1.42, -7.07, -12.17, -19.63, -29.75, -40.0, -4.74, -1.94, -16.89, 5.81, -34.79],
+  [-39.55, -19.12, -7.27, -2.85, -5.97, -16.65, -4.1, -13.98, -16.68, 3.19, -6.08],
+  [-28.69, -22.09, -16.76, -1.55, -6.71, -12.66, -3.77, -9.12, -20.41, 4.1, -7.46],
+  [-31.67, -20.66, 0.0, -17.66, -27.05, -38.39, -12.92, -12.04, -15.52, 5.87, -26.88],
+  [-40.0, -32.35, 0.0, -16.26, -25.11, -37.69, -6.97, -9.12, -10.5, 5.56, -25.82],
+  [-40.0, -26.24, 0.0, -19.03, -27.12, -39.09, -7.42, -10.46, -10.16, 5.41, -25.2],
+
+]
+
 /** What every named sound promises. */
 const testNamed = (t: Suite): void => {
-  for (const start of starts()) {
+  const rows = named()
+  const all = starts()
+  for (let at: i32 = 0; at < toI32(all.length); at++) {
+    const start = all[at]
     const name = startName(start)
     const effect = new Effect(start)
     let whole = true
@@ -153,6 +257,7 @@ const testNamed = (t: Suite): void => {
     let repeats = true
     let differ = true
     let last: f32[] = []
+    const sum: f64[] = []
     for (let seed: i32 = 0; seed < SEEDS; seed++) {
       const xs = effect.render(RATE, seed)
       whole = whole && clean(xs)
@@ -160,12 +265,35 @@ const testNamed = (t: Suite): void => {
       repeats = repeats && same(xs, new Effect(start).render(RATE, seed))
       differ = differ && !same(xs, last)
       last = xs
+      const row = traits(xs)
+      for (let i: i32 = 0; i < toI32(row.length); i++) {
+        if (i < toI32(sum.length)) {
+          sum[i] = sum[i] + row[i]
+        } else {
+          sum.push(row[i])
+        }
+      }
     }
     t.ok(`${name}: in range, and no click at either end`, whole)
     t.ok(`${name}: as loud as its level`, levelled)
     t.ok(`${name}: the same seed is the same sound`, repeats)
     t.ok(`${name}: another seed is another sound`, differ)
-    t.ok(`${name}: clean at 8,000 samples a second too`, badSamples(effect.render(8000, 1)) === 0 && peakOf(effect.render(8000, 1)) <= 0.95)
+    t.ok(`${name}: clean at 8,000 samples a second too`, safe(effect.render(8000, 1)))
+    const want: readonly f64[] = at < toI32(rows.length) ? rows[at] : []
+    let wrong = sum.length === want.length ? "" : "a trait is missing"
+    for (let i: i32 = 0; i < toI32(sum.length) && i < toI32(want.length); i++) {
+      // Nobody hears a band 40 dB under the rest, so it may lie anywhere down there.
+      const got = Math.max(sum[i] / toF64(SEEDS), -40.0)
+      const limit = i < 6 ? BAND_DB : TRAIT_DB
+      if (!(Math.abs(got - Math.max(want[i], -40.0)) <= limit)) {
+        wrong = `${wrong} trait ${i} is ${got}, not ${want[i]};`
+      }
+    }
+    if (wrong === "") {
+      t.pass(`${name}: made of what it should be`)
+    } else {
+      t.fail(`${name}: made of what it should be`, wrong)
+    }
   }
 }
 
@@ -177,6 +305,7 @@ const testCharacter = (t: Suite): void => {
   let powerUp = true
   let select = true
   let back = true
+  let move = true
   let blast = true
   let marker = true
   let door = true
@@ -195,6 +324,9 @@ const testCharacter = (t: Suite): void => {
     powerUp = powerUp && pitchIn(up, 0.4, 0.5) > 3.5 * pitchIn(up, 0.0, 0.05)
     const yes = new Effect(Start.MenuSelect).render(RATE, seed)
     select = select && pitchIn(yes, 0.06, 0.1) > 1.3 * pitchIn(yes, 0.0, 0.045)
+    const step = new Effect(Start.MenuMove).render(RATE, seed)
+    const first = pitchOf(wholeSpectrum(step), RATE, 300.0, 3000.0)
+    move = move && seconds(step) < 0.1 && first > 640.0 && first < 680.0
     const no = new Effect(Start.MenuBack).render(RATE, seed)
     back = back && pitchIn(no, 0.06, 0.1) < 0.8 * pitchIn(no, 0.0, 0.045)
     const boom = new Effect(Start.Explosion).render(RATE, seed)
@@ -220,6 +352,7 @@ const testCharacter = (t: Suite): void => {
   t.ok("pickup: its second note is higher", pickup)
   t.ok("power-up: climbs two octaves", powerUp)
   t.ok("menu select: rises", select)
+  t.ok("menu move: the first note of menu select, and short", move)
   t.ok("menu back: falls", back)
   t.ok("explosion: long and low", blast)
   t.ok("hit marker: short and high", marker)
@@ -255,6 +388,78 @@ const plainHiss = (): Effect => {
   return effect
 }
 
+/** Drives from hardly any to a lot. */
+const DRIVES: readonly f64[] = [1.0, 2.0, 3.0, 5.0, 8.0]
+
+/** Every sound `effect` makes, one for each of `manySeeds`. */
+const everySeed = (effect: Effect): f32[][] => {
+  const all: f32[][] = []
+  for (const seed of manySeeds()) {
+    all.push(effect.render(RATE, seed))
+  }
+  return all
+}
+
+/** Whether the least and the most of `xs` are within `share` of `middle`, and at least `share` of it apart. */
+const spread = (xs: readonly f64[], middle: f64, share: f64): boolean => {
+  let least: f64 = INFINITE
+  let most: f64 = 0.0
+  for (const x of xs) {
+    least = Math.min(least, x)
+    most = Math.max(most, x)
+  }
+  return least >= middle * (1.0 - share) && most <= middle * (1.0 + share) && most - least >= middle * share
+}
+
+/** What a seed moves: by `vary` the pitches and the times, and by itself all that is hiss, struck or rubbed. */
+const testSeeds = (t: Suite): void => {
+  const airy = plainHiss()
+  t.ok("a seed: is a hiss of its own, whatever vary is", allDiffer(everySeed(airy)))
+  const hit = plain()
+  hit.tone = 0.0
+  hit.struck = 0.6
+  t.ok("a seed: is a blow of its own, whatever vary is", allDiffer(everySeed(hit)))
+  hit.struck = 0.0
+  hit.rubbed = 0.6
+  t.ok("a seed: is a scrape of its own, whatever vary is", allDiffer(everySeed(hit)))
+  const tone = plain()
+  tone.vary = 0.4
+  t.ok("a seed: is a tone of its own, if vary is more than 0", allDiffer(everySeed(tone)))
+
+  const pair = plain()
+  pair.vary = 0.4
+  pair.hold = 0.02
+  pair.fall = 0.02
+  pair.times = 2
+  pair.gap = 0.3
+  pair.again = 1.0
+  airy.hissLow = 10.0
+  airy.hissHigh = 1000.0
+  airy.hissTo = 1000.0
+  const fixed = brightness(airy.render(RATE, 1))
+  airy.vary = 0.4
+  const lengths: f64[] = []
+  const gaps: f64[] = []
+  const pitches: f64[] = []
+  const heights: f64[] = []
+  for (let seed: i32 = 0; seed < 24; seed++) {
+    const one = tone.render(RATE, seed)
+    lengths.push(seconds(one))
+    pitches.push(pitchIn(one, 0.02, 0.2))
+    heights.push(brightness(airy.render(RATE, seed)))
+    const two = pair.render(RATE, seed)
+    let from: i32 = 2880
+    while (from < toI32(two.length) && sampleAt(two, from) === 0.0) {
+      from++
+    }
+    gaps.push(toF64(from) / toF64(RATE))
+  }
+  t.ok("vary: moves the length", spread(lengths, 0.5, 0.41))
+  t.ok("vary: moves the pitch of a tone", spread(pitches, 500.0, 0.42))
+  t.ok("vary: moves the gap", spread(gaps, 0.3, 0.41))
+  t.ok("vary: moves the pitch of a hiss", spread(heights, fixed, 0.5))
+}
+
 /** What each field of an `Effect` does. */
 const testFields = (t: Suite): void => {
   const steady = plain().render(RATE, 1)
@@ -288,6 +493,16 @@ const testFields = (t: Suite): void => {
   falling.fall = 1.0
   const fall = falling.render(RATE, 1)
   t.nearF64("fall: 30 dB down half way", loudIn(fall, 0.49, 0.51) - loudIn(fall, 0.0, 0.02), -29.4, 1.0)
+
+  const higher = plain()
+  higher.hz = 800.0
+  const steadier = higher.render(RATE, 1)
+  t.nearF64("hz: with no slide, the pitch all through", pitchIn(steadier, 0.0, 0.2), 800.0, 5.0)
+  t.nearF64("hz: still there at the end", pitchIn(steadier, 0.2, 0.4), 800.0, 5.0)
+  higher.hzTo = 3000.0
+  t.ok("hzTo: does nothing with no slide", same(steadier, higher.render(RATE, 1)))
+  higher.slide = 0.4
+  t.nearF64("hz: where a slide starts", pitchIn(higher.render(RATE, 1), 0.0, 0.01), 800.0, 101.0)
 
   const sliding = plain()
   sliding.hzTo = 2000.0
@@ -352,7 +567,53 @@ const testFields = (t: Suite): void => {
   both.rubbed = 0.8
   t.ok("rubbed: beside a tone", tilt(both.render(RATE, 1), 1000.0) > tilt(steady, 1000.0) + 10.0)
 
+  // Each is mixed in at its own level: a tenth is 20 dB down.
+  const mix = plainHiss()
+  mix.hissLow = 4000.0
+  mix.tone = 1.0
+  const even = tilt(mix.render(RATE, 1), 1500.0)
+  mix.hiss = 0.1
+  t.nearF64("hiss: a tenth of it is 20 dB less", tilt(mix.render(RATE, 1), 1500.0), even - 20.0, 0.5)
+  mix.hiss = 1.0
+  mix.tone = 0.1
+  t.nearF64("tone: a tenth of it is 20 dB less", tilt(mix.render(RATE, 1), 1500.0), even + 20.0, 0.5)
+
+  for (const rub of [false, true]) {
+    const name = rub ? "rubbed" : "struck"
+    const touched = (beside: f64, force: f64, material: Material, size: f64): f32[] => {
+      const effect = plain()
+      effect.tone = beside
+      effect.struck = rub ? 0.0 : force
+      effect.rubbed = rub ? force : 0.0
+      effect.material = material
+      effect.size = size
+      return effect.render(RATE, 3)
+    }
+    const soft = touched(1.0, 0.1, Material.Metal, 0.3)
+    const firm = touched(1.0, 1.0, Material.Metal, 0.3)
+    t.ok(`${name}: more is louder beside a tone`, tilt(firm, 1500.0) > tilt(soft, 1500.0) + 8.0)
+    const alone = touched(0.0, 1.0, Material.Metal, 0.3)
+    t.ok(`${name}: more is brighter`, brightness(alone) > 1.3 * brightness(touched(0.0, 0.1, Material.Metal, 0.3)))
+    t.ok(`${name}: a bigger thing is duller`, brightness(touched(0.0, 1.0, Material.Metal, 3.0)) < 0.8 * brightness(alone))
+    t.ok(`${name}: a body is duller than metal`, brightness(touched(0.0, 1.0, Material.Body, 0.3)) < 0.5 * brightness(alone))
+  }
+  const long = plain()
+  long.tone = 0.0
+  long.rubbed = 1.0
+  long.hold = 5.0
+  long.attack = 4.9
+  t.ok("rubbed: to the end of a long sound", loudIn(long.render(RATE, 1), 9.7, 9.9) > loudIn(long.render(RATE, 1), 5.0, 9.0) - 6.0)
+
   const thick = plainHiss()
+  let denser = true
+  let dense = loudIn(thick.render(RATE, 1), 0.0, 0.4)
+  for (const drive of DRIVES) {
+    thick.drive = drive
+    const now = loudIn(thick.render(RATE, 1), 0.0, 0.4)
+    denser = denser && now > dense + 0.4
+    dense = now
+  }
+  t.ok("drive: every step up is denser for the same peak", denser)
   thick.drive = 8.0
   t.ok("drive: denser for the same peak", loudIn(thick.render(RATE, 1), 0.0, 0.4) > loudIn(plainHiss().render(RATE, 1), 0.0, 0.4) + 3.0)
 
@@ -461,6 +722,84 @@ const everything = (): Effect => {
   return effect
 }
 
+/** The least and the most each field counts as, in the order of `spoil`, and what a number that is not one does. */
+const limits = (): f64[][] => [
+  [0.0, 0.95, 0.0],
+  [0.0, 5.0, 0.0],
+  [0.0, 5.0, 0.0],
+  [0.01, 10.0, 0.01],
+  [0.0, 1.0, 0.0],
+  [1.0, 20000.0, 1.0],
+  [1.0, 20000.0, 1.0],
+  [0.0, 10.0, 0.0],
+  [0.0, 0.5, 0.0],
+  [0.0, 100.0, 0.0],
+  [0.005, 5.0, 0.005],
+  [0.0, 1.0, 0.0],
+  [10.0, 20000.0, 10.0],
+  [10.0, 20000.0, 10.0],
+  [10.0, 20000.0, 10.0],
+  [0.0, 1.0, 0.0],
+  [0.0, 1.0, 0.0],
+  [0.01, 10.0, 0.3],
+  [0.0, 2.0, 0.0],
+  [0.0, 1.0, 0.0],
+  [0.0, 100.0, 0.0],
+  [0.0, 0.5, 0.0],
+  [0.01, 100.0, 1.0],
+]
+
+/** `everything`, long enough for its last note, with field `which` set to `x`. */
+const having = (which: i32, x: f64): f32[] => {
+  const effect = everything()
+  effect.gap = 0.02
+  effect.hold = which === 10 ? 5.0 : 0.05
+  effect.attack = 0.01
+  // A note at 100 times the pitch is only heard if the pitch is low.
+  effect.hz = which === 22 ? 100.0 : effect.hz
+  effect.hzTo = which === 22 ? 100.0 : effect.hzTo
+  spoil(effect, which, x)
+  return effect.render(RATE, 3)
+}
+
+/** Every field is held to its own range, and the whole of that range is in use. */
+const testLimits = (t: Suite): void => {
+  const ranges = limits()
+  for (let which: i32 = 0; which < toI32(ranges.length); which++) {
+    const row = ranges[which]
+    if (row.length !== 3) {
+      t.fail(`field ${which}: its range`, "not written down")
+      continue
+    }
+    const low = row[0]
+    const high = row[1]
+    const other = row[2]
+    const least = having(which, low)
+    const most = having(which, high)
+    t.ok(`field ${which}: held to ${low} from below`, same(having(which, low * 0.5 - 0.001), least) && same(having(which, -3.0), least))
+    t.ok(`field ${which}: ${low} is in reach`, !same(having(which, low * 1.5 + high * 0.0001), least))
+    t.ok(`field ${which}: held to ${high} from above`, same(having(which, high * 1.1), most) && same(having(which, high * 100.0), most))
+    t.ok(`field ${which}: ${high} is in reach`, !same(having(which, high * 0.95), most))
+    t.ok(`field ${which}: not a number is ${other}`, same(having(which, NAN), having(which, other)))
+  }
+  const again = (times: i32): f32[] => {
+    const effect = everything()
+    effect.gap = 0.02
+    effect.times = times
+    return effect.render(8000, 3)
+  }
+  t.ok("times: held to 1 from below", same(again(0), again(1)) && same(again(-2147483648), again(1)) && !same(again(2), again(1)))
+  t.ok("times: held to 32 from above", same(again(33), again(32)) && same(again(2147483647), again(32)) && !same(again(31), again(32)))
+  const at = (rate: i32): f32[] => plain().render(rate, 1)
+  t.ok("rate: 1,000 to 1,000,000 are as asked", at(1000).length < 520 && at(1000).length > 480 && at(1000000).length > 499000)
+  t.ok("rate: any other is 48,000", same(at(999), at(RATE)) && same(at(1000001), at(RATE)) && same(at(-48000), at(RATE)))
+  const square = plain()
+  square.shape = Shape.Square
+  square.hz = 100.0
+  const slow = square.render(1000, 1)
+  t.ok("attack: a slope even at 1,000 samples a second", Math.abs(sampleAt(slow, 1)) <= 0.55 * peakOf(slow))
+}
+
 /** No setting, however odd, breaks the promises. */
 const testOdd = (t: Suite): void => {
   const odd: f64[] = [NAN, INFINITE, -INFINITE, 0.0, -1.0, 1e300, 1e-300]
@@ -470,8 +809,7 @@ const testOdd = (t: Suite): void => {
       const effect = everything()
       spoil(effect, which, x)
       const xs = effect.render(8000, 3)
-      const n = toI32(xs.length)
-      whole = whole && n > 0 && badSamples(xs) === 0 && peakOf(xs) <= 0.95 && sampleAt(xs, 0) === 0.0 && sampleAt(xs, n - 1) === 0.0
+      whole = whole && safe(xs)
     }
     t.ok(`field ${which}: any number at all is safe`, whole)
   }
@@ -511,7 +849,7 @@ const testOdd = (t: Suite): void => {
     t.ok(`${name}: no swell and no fall is still no click`, clean(sharp.render(RATE, 1)))
   }
   t.ok("a rate out of range is 48,000", same(everything().render(0, 1), everything().render(RATE, 1)))
-  t.ok("the lowest rate is in range too", peakOf(everything().render(1000, 1)) <= 0.95 && sampleAt(everything().render(1000, 1), 0) === 0.0)
+  t.ok("the lowest rate is in range too", safe(everything().render(1000, 1)))
   const silent = plain()
   silent.tone = 0.0
   t.nearF64("nothing turned on is silence", peakOf(silent.render(RATE, 1)), 0.0, 0.0)
@@ -522,6 +860,8 @@ export const main = (): i32 => {
   testNamed(t)
   testCharacter(t)
   testFields(t)
+  testSeeds(t)
+  testLimits(t)
   testOdd(t)
   return t.done()
 }

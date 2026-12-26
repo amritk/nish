@@ -282,8 +282,12 @@ class Layers {
   /**
    * Fill the whole sound with one thing dragged over another: noise that
    * catches and lets go, by itself and through the three lowest modes.
+   *
+   * @param stuff what is dragged
+   * @param size how big it is, in metres across
+   * @param force how hard it is dragged, 0 to 1
    */
-  drag(stuff: Stuff, hz: f64, force: f64): void {
+  drag(stuff: Stuff, size: f64, force: f64): void {
     const { out } = this
     const n = toI32(out.length)
     new Noise(this.rate, this.chance.nextI32()).white(out)
@@ -302,7 +306,9 @@ class Layers {
       grip += (to - grip) * ease
       out[i] = out[i] * grip
     }
-    const top = stuff.knockHz * (0.15 + 0.85 * force)
+    const hz = this.near(stuff.pitchAt(size), 0.04)
+    // The rough places of a big thing are big too, and catch more slowly.
+    const top = stuff.knockHz * (0.15 + 0.85 * force) * Math.pow(size / 0.3, -0.3)
     const ceiling = new Filter(this.rate)
     ceiling.lowPass(top, 0.7)
     ceiling.run(out)
@@ -496,8 +502,8 @@ const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
       return
     case Surface.Carpet:
       // Little but the thud is heard, so the thud is what has to change from step to step.
-      s.ring(at, s.near(72.0, 0.16) * low, s.near(0.09, 0.3), 0.8 * thud)
-      s.ring(at + 0.008 * s.roll(), s.near(121.0, 0.15) * low, s.near(0.06, 0.3), s.near(0.4, 0.6) * thud)
+      s.ring(at, s.near(72.0, 0.22) * low, s.near(0.09, 0.35), 0.75 * thud)
+      s.ring(at + 0.012 * s.roll(), s.near(125.0, 0.2) * low, s.near(0.07, 0.35), s.near(0.5, 0.5) * thud)
       s.hiss(at, 0.006, 0.05, 150.0, 650.0 * bright, s.near(0.9, 0.3) * hard)
       return
     case Surface.Glass:
@@ -517,7 +523,8 @@ const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
  * @param surface what the foot lands on
  * @param gait how it lands
  * @param weight the weight of the walker in kilograms; held to 5 to 500, and
- *   80 when it is not a number. A heavier one is louder and lower
+ *   80 when it is not a number. A heavier one is louder, up to the 0.95 that no
+ *   sound here goes over, and its thud is lower
  * @param seed which step of the many alike; every value works
  * @returns a new array of samples, 0.28 to 0.8 of a second long
  */
@@ -649,7 +656,19 @@ export class Footsteps {
    * @returns the samples, which are one of `sounds` and not a copy
    */
   next(): readonly f32[] {
-    const { order, sounds } = this
+    const { sounds } = this
+    const pick = this.nextIndex()
+    return pick >= 0 && pick < toI32(sounds.length) ? sounds[pick] : this.nothing
+  }
+
+  /**
+   * Choose the next step to play, as `next` does, for a player that was given
+   * all of `sounds` beforehand and knows each by a number of its own.
+   *
+   * @returns where the step is in `sounds`
+   */
+  nextIndex(): i32 {
+    const { order } = this
     if (this.played >= toI32(order.length)) {
       this.shuffle()
       this.played = 0
@@ -657,12 +676,9 @@ export class Footsteps {
     const at = this.played
     if (at >= 0 && at < toI32(order.length)) {
       this.played = at + 1
-      const pick = order[at]
-      if (pick >= 0 && pick < toI32(sounds.length)) {
-        return sounds[pick]
-      }
+      return order[at]
     }
-    return this.nothing
+    return 0
   }
 
   /** A new order, whose first is not the last of the old one. */
@@ -818,7 +834,8 @@ const strike = (s: Layers, stuff: Stuff, size: f64, force: f64): void => {
     const low = s.near(56.0, 0.18) * (1.0 + 0.6 * force) * Math.pow(size, -0.3)
     s.ring(0.001, low, s.near(stuff.thudAt(size), 0.15), s.near(stuff.thud, 0.2))
   }
-  const top = stuff.knockHz * (0.12 + 0.88 * force)
+  // A big thing gives more where it is hit, so the blow lasts longer and is duller.
+  const top = stuff.knockHz * (0.12 + 0.88 * force) * Math.pow(Math.max(size, 0.3) / 0.3, -0.3)
   s.hiss(0.001, 0.0004, 0.012 + 0.02 * Math.sqrt(size), top * 0.12, top, stuff.knock * (0.5 + 1.5 * force))
 }
 
@@ -830,7 +847,7 @@ const strike = (s: Layers, stuff: Stuff, size: f64, force: f64): void => {
  * @param size how big it is, in metres across; held to 0.01 to 10, and 0.3 when
  *   it is not a number. A bigger thing is lower and rings longer
  * @param force how hard, from 0, which is silent, to 1, as hard as it is ever
- *   struck. More is louder and brighter
+ *   struck. More is louder, and brighter in all but the smallest things
  * @param seed which of the many blows alike; every value works
  * @returns a new array of samples, at most 3 seconds long
  */
@@ -853,7 +870,7 @@ export const impact = (rate: i32, material: Material, size: f64, force: f64, see
  * @param material what the dragged thing is made of
  * @param size how big it is, in metres across, as for `impact`
  * @param force how hard it is pressed and pulled, from 0, which is silent, to
- *   1. More is louder and brighter
+ *   1. More is louder and brighter, as for `impact`
  * @param seconds how long it lasts; held to 0.05 to 10, and 0.5 when it is not
  *   a number
  * @param seed which of the many scrapes alike; every value works
@@ -872,7 +889,7 @@ export const scrape = (
   const long = within(seconds, 0.05, 10.0, 0.5)
   const stuff = new Stuff(material)
   const s = new Layers(rate, long, seed)
-  s.drag(stuff, s.near(stuff.pitchAt(across), 0.04), hard)
+  s.drag(stuff, across, hard)
   return s.finish(0.6 * stuff.level * forceLevel(hard))
 }
 
@@ -884,7 +901,7 @@ export const scrape = (
  * @param size how big it was, in metres across, as for `impact`. A bigger one
  *   falls for longer
  * @param force how hard it was struck, from 0, which is silent, to 1. More is
- *   louder and brighter, and makes more pieces
+ *   louder and brighter, as for `impact`, and makes more pieces
  * @param seed which of the many breaks alike; every value works
  * @returns a new array of samples, at most 3 seconds long
  */

@@ -229,8 +229,46 @@ a short one. `Gait.Jump` and `Gait.Land` are not about distance, so `moved` is
 always false for them: play `next` when the jump or the landing happens.
 
 To play a step through `nish/gfx/audio`, add each of `steps.sounds` at start-up
-as the bell was added. `footstep` makes a single step, if you want to choose for
-yourself.
+as the bell was added, and keep the ids in the same order. `nextIndex` then
+chooses as `next` does, but says where the step is in `sounds`, which is also
+where its id is:
+
+<!-- nish:ok -->
+```ts
+import { gfxAddSound32, gfxPlaySound } from "nish/gfx/audio"
+import { Footsteps, Gait, Surface } from "nish/sound/foley"
+
+export const main = (): i32 => {
+  // Six steps on wood, and the id of each.
+  const steps = new Footsteps(48000, Surface.Wood, Gait.Walk, 80.0, 6, 1)
+  const ids: i32[] = []
+  for (const sound of steps.sounds) {
+    ids.push(gfxAddSound32(sound, 48000))
+  }
+
+  // In the frame loop, with how far the walker moved in this frame.
+  if (steps.moved(0.8)) {
+    const pick = steps.nextIndex()
+    if (pick >= 0 && pick < ids.length) {
+      gfxPlaySound(ids[pick], 0.6, 0.0)
+    }
+  }
+  console.log(`${ids.length} steps to choose from`)
+  return 0
+}
+```
+
+```
+6 steps to choose from
+```
+
+`nish/gfx/audio` holds at most 64 sounds, with 1,048,576 samples between them,
+about 22 seconds at 48,000 a second, and a sound once added stays. Eight walking
+steps for each of the twelve grounds are 96 sounds, and fewer than half of them
+fit. Add only the grounds your game walks on, or make fewer steps of each. A
+sound that did not fit has the id `GFX_NO_SOUND`.
+
+`footstep` makes a single step, if you want to choose for yourself.
 
 ## Hits, scrapes and breaks
 
@@ -269,8 +307,9 @@ tap 24 percent, clang 95 percent
 drag 72000 samples, smash 80 percent
 ```
 
-More force is louder and also brighter, as it is when you really hit something,
-so make a soft hit with less force instead of playing a hard one quietly. A
+More force is louder and, in all but the smallest things, also brighter, as it is
+when you really hit something. So make a soft hit with less force instead of
+playing a hard one quietly. A
 bigger thing sounds lower. In a game, make a soft, a middling and a hard hit of
 each thing at start-up, and choose by the speed of the collision.
 
@@ -312,7 +351,8 @@ export const main = (): i32 => {
 
 An effect is a tone, a hiss, something struck and something rubbed, added
 together. `tone`, `hiss`, `struck` and `rubbed` say how much there is of each,
-and 0 leaves it out. `times` and `gap` repeat the whole of it, which is how the
+and 0 leaves it out. The tone starts at `hz` and slides to `hzTo` in `slide`
+seconds. When `slide` is 0 it stays at `hz`, and `hzTo` is not used. `times` and `gap` repeat the whole of it, which is how the
 door slams and then its latch follows. `vary` is how far apart two seeds are.
 
 Every ready-made sound starts and ends in silence, so none of them clicks, and
