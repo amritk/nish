@@ -54,7 +54,7 @@ export interface GfxAudioOptions {
    * @returns the storage views by name
    */
   readonly storage: () => Record<string, ArrayLike<number>>;
-  /** The `AudioContext` class: the page's own by default. */
+  /** The `AudioContext` class: the page's own by default. Unused with `output`. */
   readonly Context?: unknown;
   /** The output to play into: one of its own by default. */
   readonly output?: GfxAudioOutput;

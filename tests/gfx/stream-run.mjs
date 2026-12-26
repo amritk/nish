@@ -363,10 +363,13 @@ for (const file of process.argv.slice(2)) {
   const answer = {}
   try {
     const { createGfxStream, createGfxAudioOutput } = await import(pathToFileURL(path.resolve(file)).href)
-    const cases = createGfxStream === undefined ? OUTPUT_CASES : CASES
+    const [cases, subject] =
+      createGfxStream === undefined
+        ? [OUTPUT_CASES, () => createGfxAudioOutput]
+        : [CASES, () => kitOf(createGfxStream)]
     for (const [name, holds] of Object.entries(cases)) {
       try {
-        answer[name] = holds(createGfxStream === undefined ? createGfxAudioOutput : kitOf(createGfxStream))
+        answer[name] = holds(subject())
       } catch (e) {
         answer[name] = String(e)
       }

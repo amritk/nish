@@ -169,6 +169,14 @@ const play = (exe, driver, env = {}) =>
     env: { ...process.env, SDL_AUDIO_DRIVER: driver, ...env },
   })
 
+/** An empty directory `name` in the suite's own. */
+const freshDir = (buildDir, name) => {
+  const dir = path.join(buildDir, name)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
 /** The lines of `wanted` that `ran` did not print. */
 const lost = (ran) => {
   const got = (ran?.stdout ?? "").split("\n")
@@ -177,9 +185,7 @@ const lost = (ran) => {
 
 const nativeChecks = (helpers, prefix) => {
   const { check, buildDir } = helpers
-  const from = path.join(buildDir, "gfx-stream-mutants")
-  fs.rmSync(from, { recursive: true, force: true })
-  fs.mkdirSync(from, { recursive: true })
+  const from = freshDir(buildDir, "gfx-stream-mutants")
   const env = { NISH_GFX_PREFIX: prefix }
   const program = path.join(from, "program.ts")
   fs.writeFileSync(program, PROGRAM)
@@ -264,7 +270,8 @@ const CAPTURE_RULES = [
 
 const HOLD = "v != v ? 0.0f : v > -AUDIO_SUM ? (v < AUDIO_SUM ? v : AUDIO_SUM) : -AUDIO_SUM"
 
-// Each edits one line of nish-gfx.c, and names the mode and the rule it breaks.
+// Each edits one expression of nish-gfx.c, and names the mode and the rule it
+// breaks. One build holds them all, each behind its index in NISH_GFX_MUTANT.
 const CAPTURE_MUTANTS = [
   ["the stream's share of the sum", "ramp", "in order at its own level", ["1.0f / AUDIO_SUM", "1.0f"]],
   ["the 0 for no number", "ramp", "bad held", [HOLD, HOLD.replace("v != v ? 0.0f : ", "")]],
@@ -284,9 +291,7 @@ const CAPTURE_MUTANTS = [
 ]
 
 const captureChecks = ({ check, root, buildDir }, prefix) => {
-  const dir = path.join(buildDir, "gfx-stream-capture")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const dir = freshDir(buildDir, "gfx-stream-capture")
   const shim = path.join(root, "runtime", "gfx")
   const source = fs.readFileSync(path.join(shim, "nish-gfx.c"), "utf8")
   // scripts/build.sh's list of what the two archives need.
@@ -300,17 +305,11 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
           "UniformTypeIdentifiers",
         ]
       : ["-pthread", "-ldl", "-lm"]
-  /** The harness built over the shim with `edit` made; the program, or why not. */
-  const buildShim = (name, edit) => {
-    if (edit !== null && source.split(edit[0]).length !== 2) {
-      return { exe: null, why: `"${edit[0]}" is not in nish-gfx.c once` }
-    }
+  /** The harness built over `text` as the shim; the program, or why not. */
+  const buildShim = (name, text) => {
     const at = path.join(dir, name)
     fs.mkdirSync(at)
-    fs.writeFileSync(
-      path.join(at, "nish-gfx.c"),
-      edit === null ? source : source.replace(edit[0], () => edit[1])
-    )
+    fs.writeFileSync(path.join(at, "nish-gfx.c"), text)
     const exe = path.join(at, "capture")
     const built = spawnSync(
       "clang",
@@ -324,16 +323,16 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
     )
     return built.status === 0 ? { exe, why: "" } : { exe: null, why: built.stderr }
   }
-  const run = (exe, ...args) =>
+  const run = (exe, args, env = {}) =>
     exe === null
       ? null
       : spawnSync(exe, args, {
           encoding: "utf8",
           timeout: 60000,
-          env: { ...process.env, SDL_AUDIO_DRIVER: "dummy" },
+          env: { ...process.env, SDL_AUDIO_DRIVER: "dummy", ...env },
         })
-  const shimmed = buildShim("shim", null)
-  const said = Object.fromEntries(["ramp", "refused"].map((mode) => [mode, run(shimmed.exe, mode)]))
+  const shimmed = buildShim("shim", source)
+  const said = Object.fromEntries(["ramp", "refused"].map((mode) => [mode, run(shimmed.exe, [mode])]))
   for (const [mode, line, rule] of CAPTURE_RULES) {
     const ran = said[mode]
     check(
@@ -348,7 +347,7 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
     ["0", 0, 0],
     ["nan", 0, 0],
   ]) {
-    const out = run(shimmed.exe, "level", gain)?.stdout ?? ""
+    const out = run(shimmed.exe, ["level", gain])?.stdout ?? ""
     const peak = Number(/^peak (.+)$/m.exec(out)?.[1] ?? "NaN")
     check(
       `gfx stream: opened at a gain of ${gain}, a tone at 0.5 peaks at ${low} to ${high}`,
@@ -356,9 +355,28 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
       shimmed.why || out
     )
   }
-  CAPTURE_MUTANTS.forEach(([guard, mode, line, edit], i) => {
-    const mutant = buildShim(`mutant-${i}`, edit)
-    const ran = run(mutant.exe, mode)
+  const missing = []
+  const edited = CAPTURE_MUTANTS.reduce(
+    (text, [, , , [was, becomes]], i) => {
+      if (text.split(was).length !== 2) {
+        missing.push(`"${was}" is not in nish-gfx.c once`)
+      }
+      return text.replace(was, () => `(mutant_is('${i}') ? (${becomes}) : (${was}))`)
+    },
+    `char *getenv(const char *);
+static int mutant_is(char n) { const char *v = getenv("NISH_GFX_MUTANT"); return v && *v == n; }
+${source}`
+  )
+  const mutant = missing.length === 0 ? buildShim("mutants", edited) : { exe: null, why: missing.join("; ") }
+  const pick = (mode, which) => run(mutant.exe, [mode], { NISH_GFX_MUTANT: which })
+  const baseline = ["ramp", "refused"].map((mode) => pick(mode, "none"))
+  check(
+    "gfx stream: the edited shim with no edit picked keeps every rule",
+    baseline.every((ran) => ran?.status === 0),
+    mutant.why || baseline.map((ran) => ran?.stdout).join("")
+  )
+  CAPTURE_MUTANTS.forEach(([guard, mode, line], i) => {
+    const ran = pick(mode, String(i))
     check(
       `gfx stream: a shim that drops ${guard} fails "${line}"`,
       ran?.status === 1 && ran.stdout.split("\n").includes(`${line} no`),
@@ -420,9 +438,7 @@ const OUTPUT_MUTANTS = [
 ]
 
 const pageChecks = ({ check, buildDir }) => {
-  const dir = path.join(buildDir, "gfx-stream-pages")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const dir = freshDir(buildDir, "gfx-stream-pages")
   const script = path.join(import.meta.dirname, "..", "stream-run.mjs")
   for (const [source, count, mutants] of [
     ["page-gfx-stream.mjs", 16, PAGE_MUTANTS],
@@ -467,9 +483,7 @@ const RENDER_MUTANTS = [
 ]
 
 const renderChecks = ({ check, skip, buildDir }) => {
-  const dir = path.join(buildDir, "gfx-stream-render")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const dir = freshDir(buildDir, "gfx-stream-render")
   const pages = [[], ...RENDER_MUTANTS.map(([, edit]) => [edit])].map((edits, i) =>
     writePage(dir, `page-${i}`, edits, "page-gfx-stream.mjs")
   )
