@@ -402,12 +402,13 @@ const JSON_SCHEMA_PROPERTY_WORK: i32 = 1024
 /** The steps the `\p{…}` and `\P{…}` of `p` add to compiling it, which `patternSize` counts by their text. */
 const propertyWork = (p: string): i32 => {
   let work: i32 = 0
-  for (let i: i32 = 0; i < toI32(p.length); i++) {
-    if (unitAt(p, i) === 92) {
-      i++
-      const e: i32 = unitAt(p, i)
-      work = e === 112 || e === 80 ? addSizes(work, JSON_SCHEMA_PROPERTY_WORK) : work
-    }
+  let i: i32 = 0
+  while (i < toI32(p.length)) {
+    const escaped: boolean = unitAt(p, i) === 92
+    i = addSizes(i, 1)
+    const e: i32 = escaped ? unitAt(p, i) : 0
+    i = escaped ? addSizes(i, 1) : i
+    work = e === 112 || e === 80 ? addSizes(work, JSON_SCHEMA_PROPERTY_WORK) : work
   }
   return work
 }
