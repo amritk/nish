@@ -4915,6 +4915,7 @@
     "crypto_wycheproof_rsa": 11.5,
     "crypto_x25519": 2.5,
     "crypto_x25519_f64": 1.2,
+    "crypto_x25519_ten_limbs": 1.2,
     "crypto_x509": 1.9,
     "crypto_x509_audit": 1,
     "crypto_x509_f64": 1,

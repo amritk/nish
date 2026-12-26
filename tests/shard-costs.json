@@ -613,6 +613,7 @@
     "crypto_wycheproof_rsa": 9.4,
     "crypto_x25519": 2.2,
     "crypto_x25519_f64": 0,
+    "crypto_x25519_ten_limbs": 2,
     "crypto_x509": 0,
     "crypto_x509_audit": 0,
     "crypto_x509_f64": 0,
