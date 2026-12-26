@@ -342,7 +342,7 @@ two packages that edit the checker do not run in parallel.
 2a. There is one compiler, so a construct is implemented once, in `src/`
    ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under the
    rolling freeze `src/` may not *use* it in its own source until the seed
-   compiles it, which is the next release; CI's `bootstrap` job, which builds
+   compiles it, which is the next release; CI's `test` job, which builds
    stage1 from the released seed, is what checks that. A new diagnostic is an
    entry added by hand to `src/diagnostics/codes.ts` with the next free number in its
    band, never a renumbered or reused one, and it needs a case that *reaches

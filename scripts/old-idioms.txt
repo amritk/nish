@@ -276,7 +276,7 @@ loop-push src/features/compat/overloads.ts 1
 loop-push src/features/failure/failure.ts 3
 loop-push src/features/fnrefs/emit.ts 2
 loop-push src/features/fnrefs/fnrefs.ts 1
-loop-push src/features/fnrefs/places.ts 6
+loop-push src/features/fnrefs/places.ts 5
 loop-push src/features/handles/handles.ts 8
 loop-push src/features/json/emit.ts 8
 loop-push src/features/json/typed.ts 7

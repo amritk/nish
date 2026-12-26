@@ -1290,6 +1290,27 @@ signs other bytes is refused with `decrypt_error`, which the server
 reads. An empty chain is `bad_certificate`, and so is a self-signed leaf
 with no extensions that the store does not hold.
 
+**The chain may be signed with ML-DSA-65** (RFC 9881), which this record
+says on the change that adds it, whose base is `d34466df`. A P-256 leaf under
+an ML-DSA-65 issuer connects ("ml-dsa issuer: opened", "chain: a P-256 leaf
+under an ML-DSA-65 issuer"), and is refused once that signature is altered
+("chain: its ML-DSA-65 signature altered").
+
+- **This does not protect a connection from a quantum attacker.** The server
+  still proves itself with a P-256, P-384 or RSA key, whatever signs its
+  chain, and whoever breaks that key can answer in its place. The hybrid key
+  exchange covers what is recorded today, not who the server is.
+- **A leaf whose own key is ML-DSA-65 is refused** with `bad_certificate`. The
+  client offers no scheme such a key can sign with, so no CertificateVerify
+  under it is accepted, even a sound one ("verify: an ML-DSA-65 leaf under no
+  scheme", "ml-dsa leaf: bad_certificate", which the server reads in "ml-dsa
+  leaf: the server reads it").
+- **Any server can make a client check ML-DSA-65 signatures**, before the
+  client knows who it is. `PKI_MAX_SIGNATURES` caps them at 64 and
+  `TLS_MAX_HANDSHAKE_MESSAGE` caps the chain at 64 KiB: a median of 11 ms of
+  work for the chain measured, about what RSA-2048 costs and far less than
+  RSA-8192 does ([crypto-pki.md](crypto-pki.md#bounds) has the table).
+
 **The async `fetch` is a second carrier** (`std/net/fetch.ts`,
 `httpClientSecureAsync`; its record is `docs/security/fetch.md`, HF-12). It
 drives a `TlsRecordClient` over its own non-blocking socket from a task,

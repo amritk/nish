@@ -24300,6 +24300,7 @@ import secret from "nish:secret" -> generic function secret
 import wipe from "nish:secret" -> generic function wipe
 import base64StdPadDecode from "nish/crypto/base64url" -> function @nish.base64StdPadDecode
 import base64StdPadEncode from "nish/crypto/base64url" -> function @nish.base64StdPadEncode
+import mldsa65Verify from "nish/crypto/mldsa" -> function @nish.mldsa65Verify
 import p256PublicKey from "nish/crypto/p256" -> function @nish.p256PublicKey
 import p256SignSha256 from "nish/crypto/p256" -> function @nish.p256SignSha256
 import p256VerifySha256 from "nish/crypto/p256" -> function @nish.p256VerifySha256
@@ -24316,11 +24317,13 @@ const X509_SIG_RSA_PKCS1_SHA512: i32 = 5 [exported]
 const X509_SIG_RSA_PSS: i32 = 6 [exported]
 const X509_SIG_ED25519: i32 = 7 [exported]
 const X509_SIG_RSA_PKCS1_SHA1: i32 = 8 [exported]
+const X509_SIG_ML_DSA_65: i32 = 9 [exported]
 const X509_KEY_UNKNOWN: i32 = 0 [exported]
 const X509_KEY_P256: i32 = 1 [exported]
 const X509_KEY_P384: i32 = 2 [exported]
 const X509_KEY_RSA: i32 = 3 [exported]
 const X509_KEY_ED25519: i32 = 4 [exported]
+const X509_KEY_ML_DSA_65: i32 = 5 [exported]
 const X509_HASH_SHA256: i32 = 1 [exported]
 const X509_HASH_SHA384: i32 = 2 [exported]
 const X509_HASH_SHA512: i32 = 3 [exported]
@@ -24331,6 +24334,8 @@ const X509_GN_OTHER: i32 = 4 [exported]
 const X509_KU_DIGITAL_SIGNATURE: i32 = 1 [exported]
 const X509_KU_KEY_CERT_SIGN: i32 = 32 [exported]
 const X509_KU_CRL_SIGN: i32 = 64 [exported]
+const X509_KU_ML_DSA_SIGNS: i32 = 99
+const X509_KU_ML_DSA_FORBIDS: i32 = 412
 const X509_MAX_COMMON_NAME: i32 = 64
 const X509_MAX_EXTENSIONS: i32 = 64
 const X509_NO_TIME: i64 = -1000000000000
@@ -24678,6 +24683,11 @@ function x509OidEd25519(): u8[] -> @nish.x509OidEd25519
   calls: nish.x509DerOidContents
   stackSites=1 stackLocals=0
   callee +0:36 x509DerOidContents -> @nish.x509DerOidContents
+function oidMlDsa65(): u8[] -> @nish.oidMlDsa65
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.x509DerOidContents
+  stackSites=1 stackLocals=0
+  callee +0:32 x509DerOidContents -> @nish.x509DerOidContents
 function x509OidNistHash(n: i32): u8[] -> @nish.x509OidNistHash
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -24789,10 +24799,10 @@ function x509PssParams(der: u8[], start: i32, end: i32): X509SigAlg -> @nish.x50
   callee +35:12 x509DerSmallInteger -> @nish.x509DerSmallInteger
 function x509SignatureAlgorithm(der: u8[], alg: X509DerElement): X509SigAlg -> @nish.x509SignatureAlgorithm
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=12
-  calls: nish.x509DerContentsAre nish.x509DerExpect nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcdsaSha256 nish.x509OidEcdsaSha384 nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509PssParams nish_alloc_struct
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerContentsAre#0 nish.x509DerExpect#0 nish.x509PssParams#0
-  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1
-  stackSites=3 stackLocals=0
+  calls: nish.oidMlDsa65 nish.x509DerContentsAre nish.x509DerExpect nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcdsaSha256 nish.x509OidEcdsaSha384 nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509PssParams nish_alloc_struct
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerContentsAre#0 nish.x509DerExpect#0 nish.x509PssParams#0
+  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1
+  stackSites=4 stackLocals=0
   local +0:9 out: X509SigAlg (const)
   callee +1:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +1:36 x509OidEcdsaSha256 -> @nish.x509OidEcdsaSha256
@@ -24808,19 +24818,21 @@ function x509SignatureAlgorithm(der: u8[], alg: X509DerElement): X509SigAlg -> @
   callee +11:47 x509OidPkcs1 -> @nish.x509OidPkcs1
   callee +13:14 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +13:43 x509OidEd25519 -> @nish.x509OidEd25519
-  local +16:11 id: X509DerElement | null (const)
-  callee +16:39 x509DerExpect -> @nish.x509DerExpect
-  callee +17:24 x509DerContentsAre -> @nish.x509DerContentsAre
-  callee +17:52 x509OidPkcs1 -> @nish.x509OidPkcs1
-  local +19:13 params: X509DerElement | null (const)
-  callee +19:45 x509DerExpect -> @nish.x509DerExpect
-  callee +21:16 x509PssParams -> @nish.x509PssParams
+  callee +15:14 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
+  callee +15:43 oidMlDsa65 -> @nish.oidMlDsa65
+  local +18:11 id: X509DerElement | null (const)
+  callee +18:39 x509DerExpect -> @nish.x509DerExpect
+  callee +19:24 x509DerContentsAre -> @nish.x509DerContentsAre
+  callee +19:52 x509OidPkcs1 -> @nish.x509OidPkcs1
+  local +21:13 params: X509DerElement | null (const)
+  callee +21:45 x509DerExpect -> @nish.x509DerExpect
+  callee +23:16 x509PssParams -> @nish.x509PssParams
 function x509KeyType(der: u8[], alg: X509DerElement): i32 -> @nish.x509KeyType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcPublicKey nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509OidPrime256v1 nish.x509OidSecp384r1 nish_arena_mark nish_arena_release
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0
-  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1
-  stackSites=1 stackLocals=0
+  calls: nish.oidMlDsa65 nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcPublicKey nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509OidPrime256v1 nish.x509OidSecp384r1 nish_arena_mark nish_arena_release
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0
+  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1
+  stackSites=2 stackLocals=0
   callee +0:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +0:36 x509OidEcPublicKey -> @nish.x509OidEcPublicKey
   callee +0:58 x509OidPrime256v1 -> @nish.x509OidPrime256v1
@@ -24831,6 +24843,8 @@ function x509KeyType(der: u8[], alg: X509DerElement): i32 -> @nish.x509KeyType
   callee +6:40 x509OidPkcs1 -> @nish.x509OidPkcs1
   callee +9:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +9:36 x509OidEd25519 -> @nish.x509OidEd25519
+  callee +12:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
+  callee +12:36 oidMlDsa65 -> @nish.oidMlDsa65
 function x509DerUnsignedPadded(der: u8[], e: X509DerElement, width: i32): u8[] | null -> @nish.x509DerUnsignedPadded
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerIntegerMinimal nish.x509DerOctet nish.x509DerSize nish_array_grow
@@ -25642,6 +25656,18 @@ function x509VerifySignature(cert: X509Certificate, issuer: X509Certificate): bo
   local +0:9 rs: u8[] | null (const)
   callee +0:27 x509DerSignatureRS -> @nish.x509DerSignatureRS
   callee +4:10 p256VerifySha256 -> @nish.p256VerifySha256
+function x509VerifyMlDsa65(cert: X509Certificate, issuer: X509Certificate): boolean -> @nish.x509VerifyMlDsa65 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mldsa65Verify
+  calls: nish.mldsa65Verify
+  pointer cert: size=184 writesThrough=false captured=false
+  pointer issuer: size=184 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  callee +0:3 mldsa65Verify -> @nish.mldsa65Verify
+function x509MlDsaKeyUsageSound(cert: X509Certificate): boolean -> @nish.x509MlDsaKeyUsageSound [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer cert: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function x509MintExtensions(): u8[] -> @nish.x509MintExtensions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -25928,6 +25954,224 @@ function base64StdPadDecodeRange(text: u8[], start: i32, length: i32, out: u8[],
   local +27:11 v: i32 (const)
   callee +27:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
   callee +34:11 base64Put -> @nish.base64Put
+module std/crypto/mldsa.ts [package nish]
+import Shake128 from "nish/crypto/sha3" -> struct Shake128
+import Shake256 from "nish/crypto/sha3" -> struct Shake256
+const MLDSA65_PUBLIC_KEY_SIZE: i32 = 1952 [exported]
+const MLDSA65_SIGNATURE_SIZE: i32 = 3309 [exported]
+const MLDSA_Q: u32 = 8380417
+const MLDSA_K: i32 = 6
+const MLDSA_L: i32 = 5
+const MLDSA_OMEGA: i32 = 55
+const MLDSA_BETA: u32 = 196
+const MLDSA_GAMMA1: u32 = 524288
+const MLDSA_GAMMA2: u32 = 261888
+const MLDSA_STEP: u32 = 523776
+const MLDSA_C_BYTES: i32 = 48
+const MLDSA_HINT_AT: i32 = 3248
+function zetaTable(): u32[] -> @nish.zetaTable
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function csub(r: u32): u32 -> @nish.csub
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: r
+  stackSites=0 stackLocals=0
+function reduce(p: u64): u32 -> @nish.reduce
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.csub
+  stackSites=0 stackLocals=0
+  local +0:9 m: u32 (const)
+  callee +1:10 csub -> @nish.csub
+function mul(a: u32, b: u32): u32 -> @nish.mul
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.reduce
+  stackSites=0 stackLocals=0
+  callee +0:38 reduce -> @nish.reduce
+function ntt(zetas: u32[], f: u32[], o: u32): void -> @nish.ntt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.csub nish.mul
+  pointer zetas: size=0 writesThrough=false captured=false
+  pointer f: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -11:7 i: u32 (let)
+  local -10:12 layer: u32 (let)
+  local -9:11 len: u32 (const)
+  local -8:14 start: u32 (let)
+  local -7:13 zeta: u32 (const)
+  local -5:16 j: u32 (let)
+  local -4:15 lo: u32 (const)
+  local -3:15 hi: u32 (const)
+  local -1:17 t: u32 (const)
+  callee -1:26 mul -> @nish.mul
+  callee +0:19 csub -> @nish.csub
+  callee +1:19 csub -> @nish.csub
+function invNtt(zetas: u32[], f: u32[]): void -> @nish.invNtt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.csub nish.mul
+  pointer zetas: size=0 writesThrough=false captured=false
+  pointer f: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:7 i: u32 (let)
+  local -9:12 layer: u32 (let)
+  local -8:11 len: u32 (const)
+  local -7:14 start: u32 (let)
+  local -6:13 zeta: u32 (const)
+  local -4:16 lo: u32 (let)
+  local -3:15 hi: u32 (const)
+  local -1:17 t: u32 (const)
+  callee +0:19 csub -> @nish.csub
+  callee +2:19 mul -> @nish.mul
+  local +7:12 j: i32 (let)
+  callee +8:12 mul -> @nish.mul
+function expandA(xof: Shake128, block: u8[], rho: u8[], row: i32, column: i32, out: u32[]): void -> @nish.expandA
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: nish.Shake128.absorb nish.Shake128.reset nish.Shake128.squeezeInto
+  pointer xof: size=8 writesThrough=false captured=false passedTo=nish.Shake128.reset#0 nish.Shake128.absorb#0 nish.Shake128.absorb#0 nish.Shake128.squeezeInto#0
+  pointer block: size=0 writesThrough=true captured=false passedTo=nish.Shake128.squeezeInto#1
+  pointer rho: size=0 writesThrough=false captured=false passedTo=nish.Shake128.absorb#1
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=0
+  callee -9:3 Shake128.reset -> @nish.Shake128.reset
+  callee -8:3 Shake128.absorb -> @nish.Shake128.absorb
+  callee -7:3 Shake128.absorb -> @nish.Shake128.absorb
+  local -6:7 n: i32 (let)
+  callee -4:5 Shake128.squeezeInto -> @nish.Shake128.squeezeInto
+  local -3:14 p: i32 (let)
+  local -2:13 v: u32 (const)
+function sampleInBall(xof: Shake256, cTilde: u8[]): u32[] -> @nish.sampleInBall
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Shake256.reset
+  calls: nish.Shake256.absorb nish.Shake256.reset nish.Shake256.squeezeInto
+  pointer xof: size=8 writesThrough=false captured=false passedTo=nish.Shake256.reset#0 nish.Shake256.absorb#0 nish.Shake256.squeezeInto#0 nish.Shake256.squeezeInto#0
+  pointer cTilde: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  stackSites=1 stackLocals=1
+  local +0:9 c: u32[] (const)
+  local +1:9 bytes: u8[] (const)
+  callee +2:3 Shake256.reset -> @nish.Shake256.reset
+  callee +3:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +4:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +5:7 signs: u64 (let)
+  local +6:7 shift: u64 (let)
+  local +7:14 byte: u8 (const)
+  local +11:7 i: u32 (let)
+  callee +13:5 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +14:16 byte: u8 (const)
+  local +15:13 j: u32 (const)
+function readHints(sig: u8[], hints: u8[]): boolean -> @nish.readHints
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  pointer sig: size=0 writesThrough=false captured=false
+  pointer hints: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -16:7 index: i32 (let)
+  local -15:12 row: i32 (let)
+  local -14:11 at: i32 (const)
+  local -13:11 limit: i32 (const)
+  local -9:9 last: i32 (let)
+  local -7:13 position: i32 (const)
+  local -2:13 flag: i32 (const)
+function readZ(sig: u8[], z: u32[]): boolean -> @nish.readZ
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.csub nish.zTooLarge
+  pointer sig: size=0 writesThrough=false captured=false
+  pointer z: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:7 p: i32 (let)
+  local -7:12 i: i32 (let)
+  local -6:11 mid: u32 (const)
+  local -5:11 a: u32 (const)
+  local -4:11 b: u32 (const)
+  callee -3:9 zTooLarge -> @nish.zTooLarge
+  callee -3:25 zTooLarge -> @nish.zTooLarge
+  callee +0:12 csub -> @nish.csub
+  callee +1:16 csub -> @nish.csub
+function zTooLarge(bits: u32): boolean -> @nish.zTooLarge
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function readT1(pub: u8[], row: i32, out: u32[]): void -> @nish.readT1
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer pub: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:7 p: i32 (let)
+  local -4:12 i: i32 (let)
+  local -3:11 b1: u32 (const)
+  local -2:11 b2: u32 (const)
+  local -1:11 b3: u32 (const)
+function useHint(hint: u8, r: u32): u32 -> @nish.useHint
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 r1: u32 (const)
+function mldsa65Verify(pub: u8[], msg: u8[], ctx: u8[], sig: u8[]): boolean -> @nish.mldsa65Verify [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sampleInBall
+  calls: nish.Shake128.constructor nish.Shake256.absorb nish.Shake256.constructor nish.Shake256.reset nish.Shake256.squeezeInto nish.expandA nish.invNtt nish.ntt nish.readHints nish.readT1 nish.readZ nish.reduce nish.sampleInBall nish.useHint nish.zetaTable
+  pointer pub: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1 nish.readT1#0
+  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  pointer ctx: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  pointer sig: size=0 writesThrough=false captured=false passedTo=nish.readHints#0 nish.readZ#0
+  stackSites=13 stackLocals=12
+  local +0:9 hints: u8[] (const)
+  local +1:9 z: u32[] (const)
+  callee +2:8 readHints -> @nish.readHints
+  callee +2:34 readZ -> @nish.readZ
+  local +5:9 cTilde: u8[] (const)
+  local +6:12 i: i32 (let)
+  local +9:9 zetas: u32[] (const)
+  callee +9:24 zetaTable -> @nish.zetaTable
+  local +10:9 hash: Shake256 (const)
+  callee +10:26 new Shake256 -> @nish.Shake256.constructor
+  local +11:9 c: u32[] (const)
+  callee +11:20 sampleInBall -> @nish.sampleInBall
+  callee +12:3 ntt -> @nish.ntt
+  local +13:12 s: i32 (let)
+  callee +14:5 ntt -> @nish.ntt
+  local +18:9 mu: u8[] (const)
+  callee +19:3 Shake256.reset -> @nish.Shake256.reset
+  callee +20:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +21:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  callee +22:3 Shake256.reset -> @nish.Shake256.reset
+  callee +23:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +24:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +25:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +26:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +27:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  callee +30:3 Shake256.reset -> @nish.Shake256.reset
+  callee +31:3 Shake256.absorb -> @nish.Shake256.absorb
+  local +32:9 xof: Shake128 (const)
+  callee +32:25 new Shake128 -> @nish.Shake128.constructor
+  local +33:9 block: u8[] (const)
+  local +34:9 rho: u8[] (const)
+  local +35:12 i: i32 (let)
+  local +38:9 a: u32[] (const)
+  local +39:9 w: u32[] (const)
+  local +40:9 packed: u8[] (const)
+  local +41:9 sums: u64[] (const)
+  local +42:12 r: i32 (let)
+  callee +43:5 readT1 -> @nish.readT1
+  callee +44:5 ntt -> @nish.ntt
+  local +47:14 j: i32 (let)
+  local +50:14 s: i32 (let)
+  callee +51:7 expandA -> @nish.expandA
+  local +52:11 at: u32 (let)
+  local +53:16 j: i32 (let)
+  local +58:14 j: i32 (let)
+  callee +59:14 reduce -> @nish.reduce
+  callee +61:5 invNtt -> @nish.invNtt
+  local +62:9 at: u32 (let)
+  local +63:14 j: i32 (let)
+  callee +64:14 useHint -> @nish.useHint
+  local +67:9 j: i32 (let)
+  local +68:14 b: i32 (let)
+  callee +72:5 Shake256.absorb -> @nish.Shake256.absorb
+  local +74:9 expected: u8[] (const)
+  callee +75:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +76:12 i: i32 (let)
 module std/net/tls/record.ts [package nish]
 import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
 import AesKey from "nish/crypto/aes" -> struct AesKey
