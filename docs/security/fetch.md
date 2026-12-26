@@ -27,7 +27,8 @@ gzip or deflate body is decoded as it is read, and `maxBodyBytes` caps the
 decoded bytes as well as the encoded ones ([Content codings](#content-codings)).
 
 A redirect is followed only when asked, never from https to http, and to
-another origin only when asked too, without the caller's credentials.
+another origin only when asked too, without the caller's credentials or the
+client certificate.
 `HTTP_PROXY` is ignored under CGI. A connection holding a byte past its last
 response is never used again, and an error names a URL without its password or
 query.
@@ -48,7 +49,7 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`, `trusted`, `kept`, `sendH2`, `flushH2`, `pumpH2`, `quietH2`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`, `httpClientSameHashes`); and HTTP/2 under both: `HttpClientH2` (every method), `httpClientH2Config`, `HttpClientH2Request`, `httpClientH2Request`, `httpClientH2Name`, `httpClientH2Drops`, `httpClientH2Value`, `httpClientIsBlank`, `httpClientH2Pending`, `httpClientH2Fault`, `httpClientH2Unsent`, `httpClientH2Close`, `httpClientAuthority`, `httpClientPathQuery`, `httpClientTurnH2Async`, `httpClientSendH2Async`, `httpClientPumpH2Async` |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `loadOwn`, `sameOwn`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`, `trusted`, `kept`, `sendH2`, `flushH2`, `pumpH2`, `quietH2`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`, `httpClientSameHashes`, `httpClientHasOwn`, `HttpClientOwn` (`current`, `load`, `wipe`)); and HTTP/2 under both: `HttpClientH2` (every method), `httpClientH2Config`, `HttpClientH2Request`, `httpClientH2Request`, `httpClientH2Name`, `httpClientH2Drops`, `httpClientH2Value`, `httpClientIsBlank`, `httpClientH2Pending`, `httpClientH2Fault`, `httpClientH2Unsent`, `httpClientH2Close`, `httpClientAuthority`, `httpClientPathQuery`, `httpClientTurnH2Async`, `httpClientSendH2Async`, `httpClientPumpH2Async` |
 
 Out of scope: the request writer and response parser of
 `std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the HTTP/2
@@ -79,13 +80,14 @@ nothing.
 A win is a fetch that never ends, memory a server can make the client
 spend without bound (a small compressed body that decodes to a huge one
 included), a caller's credential sent to an origin it was not meant
-for, a request split or rewritten by a value the server chose (a `Location`),
+for, the client certificate among them, a request split or rewritten by a value the server chose (a `Location`),
 a body cut short taken for a whole one, a POST sent twice, or a proxy setting
 the attacker controls (the CGI `Proxy:` header).
 
 The program driving the client, its options and its environment are trusted; so
 are the proxy variables outside CGI, the root files (`rootsPemPath`,
-`SSL_CERT_FILE`, `SSL_CERT_DIR`, the system bundle), and the wall clock a
+`SSL_CERT_FILE`, `SSL_CERT_DIR`, the system bundle), the client certificate and
+key files (`clientCertPemPath`, `clientKeyPemPath`), and the wall clock a
 certificate's validity is judged by. Over https, a win is also a connection to
 a server whose certificate the roots do not vouch for, for that host, now; a
 request sent before the server is authenticated; or a truncation by the path
@@ -544,7 +546,8 @@ another origin`).
 
 Allowed to another origin, the hop drops `Authorization`,
 `Proxy-Authorization` and `Cookie` and sends the new origin's `Host`
-(`without Authorization, Proxy-Authorization or Cookie`, `with the new origin's Host and the caller's other fields`). A hop
+(`without Authorization, Proxy-Authorization or Cookie`, `with the new origin's Host and the caller's other fields`), and offers no
+client certificate there or on any later hop (**Client certificates**, below). A hop
 from https to http is refused whatever the options say (`a redirect from
 https to http is refused even with crossOriginRedirects`, below).
 
@@ -696,6 +699,47 @@ carries the proxy URL's user and password`). Bytes the proxy sends in the
 segment of its `200` belong to the tunnel, so an alert there ends the handshake
 at once (`an alert the proxy sends in the same segment as its 200 is read by
 TLS, not lost`).
+
+**Client certificates.** `clientCertPemPath` and `clientKeyPemPath` name a
+chain and its P-256 key for an https server that asks for one; the handshake is
+[tls.md](tls.md)'s. The checks are `tests/link/net_http_fetch_tls_client_cert`,
+run as `link/net_http_fetch_tls_client_cert`, and the `fetch-client-cert:` ones
+in `tests/suite/net.js`.
+
+- **A pair that cannot be used fails the fetch before any connection.** One path
+  without the other, a file that cannot be read, an encrypted key, a key on
+  another curve and a key that is not the certificate's are each
+  `HTTP_E_CLIENT_CERT` from both clients, and the server sees no connection
+  (`a certificate with no key`, `a key with no certificate`, `no certificate
+  file`, `no key file`, `an encrypted key`, `a P-384 key`, `another
+  certificate's key`, each with `: and neither connected`). So a typing mistake
+  is never a fetch made without the certificate.
+- **A server that requires one gets it, and one that asks is told there is
+  none.** OpenSSL under `-Verify` takes the certificate from both clients
+  (`fetch-client-cert: openssl s_server -Verify takes the certificate from
+  fetchSync's client and from fetch`), refuses both with none configured (`…
+  -Verify refuses both clients with no certificate configured`), and under
+  `-verify` answers them (`… -verify answers both clients with no certificate
+  configured`).
+- **A redirect to another origin drops it**, and a later hop back does not
+  bring it back (`fetch-client-cert: Node sees the certificate on every hop but
+  one a redirect took to another origin`).
+- **A kept connection belongs to its pair.** `FetchSyncClient` uses one again
+  for the same two paths (`the same pair reuses the connection`) and opens a new
+  one for another pair or for none (`another pair opens a connection of its
+  own`, `and so does no pair, after one`), so a request is not sent as a client
+  its options no longer name. It compares the paths, not the files: a pair
+  replaced under the same names is read again after `close()` (`a closed client
+  reads its pair again`).
+- **An http fetch does not read the files** (`an http fetch does not read the
+  pair: FetchSyncClient`, `: fetch`).
+
+The key is held as a `Secret` and wiped with the client or the async fetch that
+read it. That wipe is read from the code: no check here can see the key. The
+PEM text it was parsed from is a string, which nothing can wipe
+([X509-7](crypto-x509.md)). A server learns the certificate, and so who the
+client is, whenever it asks, once it has proved itself: the TLS client sends it
+encrypted and only after the server is authenticated.
 
 **The async fetch's checks** are `link/net_fetch_async`,
 `link/net_fetch_async_overlap`, `link/net_fetch_async_policy`,

@@ -3758,6 +3758,21 @@
                               ]
                             }
                           },
+                          "/client-auth": {
+                            "type": "page",
+                            "title": "client-auth",
+                            "filepath": "docs/reference/net/tls/client-auth.md",
+                            "head": {
+                              "title": "client-auth · Nish",
+                              "meta": [{ "property": "og:title", "content": "client-auth" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/client-auth"
+                                }
+                              ]
+                            }
+                          },
                           "/codec": {
                             "type": "page",
                             "title": "codec",

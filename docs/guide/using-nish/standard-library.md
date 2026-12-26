@@ -4045,7 +4045,8 @@ keeps trickling, so keep your own for the whole request.
 TLS 1.3, sans-IO like the server. `nish/net/tls/verify` checks the server for
 them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
 blocking `tlsConnect` put the client on a TCP socket and check the server
-themselves, against the system's roots or ones you name.
+themselves, against the system's roots or ones you name. For a server that asks
+for a client certificate, `nish/net/tls/client-auth` reads yours from PEM.
 [TLS client](tls-client.md) shows them.
 
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
@@ -4103,7 +4104,9 @@ for command-line programs,
 `fetchSync(request, options)` answers the response with a reader for its
 body, and a `FetchSyncClient` keeps a connection alive between fetches. Every
 wait has a timeout, every body a cap, and redirects and proxies are followed
-only as `HttpOptions` says; [HTTP client](http-client.md) shows it.
+only as `HttpOptions` says; [HTTP client](http-client.md) shows it. Its
+`clientCertPemPath` and `clientKeyPemPath` name a client certificate and key
+([Client certificates](tls-client.md#client-certificates)).
 
 `nish/net/postgres` is a PostgreSQL client that leaves the socket to your
 loop: prepared statements, pipelined groups, SCRAM-SHA-256, and rows read in

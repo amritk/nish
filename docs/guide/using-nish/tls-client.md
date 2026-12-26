@@ -256,6 +256,87 @@ export const main = (): number => 0;
 has failed, both answer the alert that says why, never 0. A client that calls `authenticate(true)` without checking talks to
 whoever answered, so never skip it.
 
+## Client certificates
+
+Some servers ask the client to prove who it is as well, which is often called
+mutual TLS. Give the client a certificate chain and its key, and it answers
+such a server with them:
+
+<!-- nish:ok -->
+```ts
+import { readFileSync } from "nish:fs";
+import { netAddress } from "nish:net";
+import { tlsConnectWith } from "nish/net/tls-tcp";
+import { TlsClientConfig } from "nish/net/tls/client";
+import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth";
+import { tlsClientSystemTrust } from "nish/net/tls/verify";
+
+export const main = (): number => {
+  const chainPem = readFileSync("client.pem");
+  const keyPem = readFileSync("client.key");
+  if (chainPem.isErr() || keyPem.isErr()) {
+    console.log("client.pem or client.key cannot be read");
+    return 1;
+  }
+  const own = tlsClientCertificateFromPem(chainPem.value, keyPem.value);
+  if (own === null) {
+    console.log("not a certificate and its unencrypted P-256 key");
+    return 1;
+  }
+  const config = new TlsClientConfig("localhost", ["http/1.1"]);
+  config.clientCertificate = own;
+  const addr: u8[] = new Array<u8>(18);
+  netAddress(addr, "127.0.0.1", 8443);
+  const client = tlsConnectWith(addr, config, tlsClientSystemTrust(), 5000);
+  own.wipe();
+  console.log(client.open() ? "connected" : `no connection: ${client.failure()}`);
+  client.close();
+  return 0;
+};
+```
+
+`tlsClientCertificateFromPem` takes your certificate first and each issuer
+after it, and an unencrypted P-256 key. It answers `null` when the key is
+encrypted, is another kind of key or is not the first certificate's. It does
+not check the certificate's dates or issuer, which the server judges. The
+certificate is yours: one can serve many connections, and you call `wipe()`
+after the last handshake that may send it.
+
+A client with no certificate, or whose server accepts no signature it can make
+(`ecdsa_secp256r1_sha256` is the only one), says so, and the server decides
+whether to go on. The certificate is sent encrypted, and only after the server
+itself has been checked.
+
+**A refusal comes after the connection opens.** In TLS 1.3 the client is
+finished before the server has read its certificate, so `open()` can be true
+for a server that then refuses you. The next `readWait` answers `-104` and
+`failure()` is the server's alert: `116` (`certificate_required`) when you sent
+none and it insists.
+
+With [`nish/net/fetch`](http-client.md), set the two paths instead, always
+both. A file that cannot be read or a pair that does not match fails the fetch
+with `HTTP_E_CLIENT_CERT` before it connects, and a redirect to another origin
+is followed without the certificate:
+
+<!-- nish:ok -->
+```ts
+import { FetchSyncClient, HttpOptions, HttpRequest } from "nish/net/fetch";
+
+export const main = (): number => {
+  const options = new HttpOptions();
+  options.clientCertPemPath = "client.pem";
+  options.clientKeyPemPath = "client.key";
+  const client = new FetchSyncClient(options);
+  const res = client.fetch(new HttpRequest("GET", "https://localhost:8443/"));
+  console.log(res === null ? client.errorText : `status ${res.status}`);
+  client.close();
+  return 0;
+};
+```
+
+A `FetchSyncClient` reads the files once: after you replace them, `close()` it
+and the next fetch reads them again.
+
 ## What it offers and refuses
 
 The client offers the three TLS 1.3 cipher suites (AES-128-GCM, AES-256-GCM
@@ -274,7 +355,5 @@ alert:
 - **A bad key share.** An X25519 share that gives an all-zero secret, or a
   P-256 share that is not an uncompressed point on the curve, is
   `illegal_parameter`.
-- **Client certificates.** None is offered, so a CertificateRequest is
-  `unexpected_message`.
 - **Resumption.** A NewSessionTicket is checked and dropped; every connection
   is a full handshake.

@@ -14,6 +14,7 @@ import {
   HTTP_E_BODY_TOO_LARGE,
   HTTP_E_CANCELLED,
   HTTP_E_CERTIFICATE,
+  HTTP_E_CLIENT_CERT,
   HTTP_E_CONNECT_TIMEOUT,
   HTTP_E_CONTENT_CODING,
   HTTP_E_DNS,
@@ -235,9 +236,10 @@ head check first.
 fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
 error. "The same place" is the origin, the proxy with its credentials, and
-for https the trust roots and distrusted keys the server was checked against:
-a fetch that differs in any of them, in its outbound policy or in
-`maxHeaderBytes` or `maxBodyBytes`, opens its own.
+for https the trust roots and distrusted keys the server was checked against
+and the client certificate it was offered: a fetch that differs in any of
+them, in its outbound policy or in `maxHeaderBytes` or `maxBodyBytes`, opens
+its own.
 
 </scalar-detail>
 
@@ -251,11 +253,11 @@ did not process the first.
 
 **Redirects** are not followed unless `followRedirects` is set, and then
 only to the same origin unless `crossOriginRedirects` is set too. A hop to
-another origin drops `Authorization`, `Proxy-Authorization`, `Cookie` and
-the caller's `Host`; a hop from https to http is always refused; 303 turns
-any method but HEAD into a GET without a body, as do 301 and 302 after a
-POST, and 307 and 308 keep the method and the body (RFC 9110 §15.4). Past
-`maxRedirects` hops the fetch fails.
+another origin drops `Authorization`, `Proxy-Authorization`, `Cookie`, the
+caller's `Host` and the client certificate; a hop from https to http is
+always refused; 303 turns any method but HEAD into a GET without a body, as
+do 301 and 302 after a POST, and 307 and 308 keep the method and the body
+(RFC 9110 §15.4). Past `maxRedirects` hops the fetch fails.
 
 </scalar-detail>
 
@@ -656,6 +658,8 @@ class HttpOptions
 | Member | |
 | --- | --- |
 | `new HttpOptions()` |  |
+| `clientCertPemPath: string \| null` | A PEM file of the certificate an https server that asks for one is answered with, the client's own first and each issuer after it; null, the default, for none. It goes with `clientKeyPemPath`. A redirect to another origin is not given it. |
+| `clientKeyPemPath: string \| null` | A PEM file of that certificate's P-256 key, unencrypted. Anything wrong with the pair fails an https fetch with `HTTP_E_CLIENT_CERT` before it connects. |
 | `connectTimeoutMs: i32` | The budget for the lookup and the connect together; 0 or less for none but the total. |
 | `crossOriginRedirects: boolean` | Let a followed redirect go to another origin (see the module comment). |
 | `decodeContent: boolean` | Ask for gzip and deflate and decode the answer's body (see the module comment). A caller's own `Accept-Encoding` is sent as it is: an answer in gzip or deflate is still decoded, and one in any other coding fails with `HTTP_E_CONTENT_CODING`. |
@@ -775,6 +779,16 @@ The async fetch's task was cancelled (`nish:async`'s `cancel`, or a deadline set
 `HTTP_E_CERTIFICATE: i32`
 
 The server's certificate chain was not accepted for its host.
+
+</scalar-card>
+
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`HTTP_E_CLIENT_CERT: i32`
+
+`clientCertPemPath` and `clientKeyPemPath` give no certificate an https
+fetch can use: one is set without the other, a file does not read, or the
+key is encrypted, is not P-256, or is not the first certificate's.
 
 </scalar-card>
 

@@ -16,6 +16,7 @@ import {
   TLS_CLIENT_STATE_WAIT_FINISHED,
   TLS_CLIENT_STATE_WAIT_SERVER_HELLO,
   TlsClient,
+  TlsClientCertificate,
   TlsClientConfig,
   tlsClientIsIpLiteral,
 } from "nish/net/tls/client";
@@ -50,6 +51,12 @@ The client side of one TLS 1.3 handshake, sans-IO: it takes the server's handsha
 
 </scalar-card>
 
+<scalar-card title="Tls​Client​Certificate" icon="phosphor/regular/cube" href="#tlsclientcertificate">
+
+The certificate a client proves itself with: its chain and the P-256 key of the leaf.
+
+</scalar-card>
+
 <scalar-card title="Tls​Client​Config" icon="phosphor/regular/cube" href="#tlsclientconfig">
 
 What a client is configured with, the same for every connection.
@@ -71,7 +78,8 @@ it shares with the server are `nish/net/tls`'s.
 As the server does, the client reads and writes
 handshake *messages* tagged with their level — the ClientHello and the
 ServerHello at Initial, the rest of the server's flight and the client's
-Finished at Handshake — and its secrets are readable as they become known.
+Finished, with its Certificate and CertificateVerify before it when the
+server asked for one, at Handshake — and its secrets are readable as they become known.
 `nish/net/tls/record-client` puts it on a byte stream.
 
 </scalar-detail>
@@ -111,8 +119,19 @@ secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
 classical group instead. `signature_algorithms` lists ECDSA
 P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
 IP literal (RFC 6066 §3); ALPN is the configuration's. One
-HelloRetryRequest is answered (§4.1.4); resumption, 0-RTT and client
-certificates are not here, and a NewSessionTicket is read and dropped.
+HelloRetryRequest is answered (§4.1.4); resumption and 0-RTT are not
+here, and a NewSessionTicket is read and dropped.
+
+</scalar-detail>
+
+<scalar-detail title="Client certificates">
+
+A server's CertificateRequest (§4.3.2) is answered
+with the configuration's chain and an `ecdsa_secp256r1_sha256`
+CertificateVerify, and with an empty Certificate when there is no chain or
+the server does not list that scheme (§4.4.2). Whether an empty answer is
+enough is the server's choice, which reaches the client as an alert after
+its own handshake is done.
 
 </scalar-detail>
 
@@ -134,7 +153,9 @@ not pick are wiped when it picks, and all once the exchange is done. The
 ML-KEM decapsulation key lives only inside the exchange and is wiped there.
 The ECDHE secret (the 64-byte hybrid secret under X25519MLKEM768) is a `Secret`
 wiped on every path; the handshake, traffic and exporter secrets are the
-fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all.
+fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all. The key a
+client certificate is signed with stays in the configuration's
+`TlsClientCertificate`: it is borrowed for one signature, and its owner wipes it.
 
 </scalar-detail>
 
@@ -205,6 +226,24 @@ class TlsClient
 | `verifySignature(): u8[]` | The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS. |
 | `wipe(): void` | Wipes every secret the client holds, the private keys, the ML-KEM seed and both pools, and fails it: a wiped client has nothing left to go on with. `fail` calls it, and the carriers when a connection ends; wiped without a failure, it answers `internal_error` from then on. |
 
+### TlsClientCertificate
+
+The certificate a client proves itself with: its chain and the P-256 key
+of the leaf. `nish/net/tls/client-auth` reads one from PEM. It holds a
+copy of the key, so one certificate serves any number of connections; its
+owner calls `wipe` after the last.
+
+```ts
+class TlsClientCertificate
+```
+
+| Member | |
+| --- | --- |
+| `new TlsClientCertificate(chain: u8[][], key: Secret<u8[]>)` | A certificate to send. Nothing is checked here: `TlsClient`'s constructor refuses an empty chain, an empty certificate or a key that is not 32 bytes, and a key that is not the leaf's is left for the server to refuse. |
+| `chain: u8[][]` | The DER certificates, leaf first, as they are sent; kept, not copied. |
+| `readonly key: Secret<u8[]>` | The leaf's P-256 private key, 32 bytes big-endian. |
+| `wipe(): void` | Zeroes the key. A handshake that has yet to sign with it then fails. |
+
 ### TlsClientConfig
 
 What a client is configured with, the same for every connection. The
@@ -217,8 +256,9 @@ class TlsClientConfig
 
 | Member | |
 | --- | --- |
-| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, and an X25519MLKEM768 share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
+| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, an X25519MLKEM768 share and no client certificate. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
 | `alpn: string[]` | The ALPN protocols offered, most preferred first; empty sends no ALPN. Each is 1 to 255 bytes. |
+| `clientCertificate: TlsClientCertificate \| null` | What a server that asks for a client certificate is answered with; `null`, the default, sends an empty Certificate. It is borrowed: a `TlsClient` never wipes it, so its owner does, once no handshake under this configuration is running. |
 | `groups: i32[]` | The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. |
 | `serverName: string` | The host the client means to reach: sent as `server_name` unless it is an IP literal, and the name the caller authenticates. |
 | `shareGroup: i32` | The group of the one key share the first ClientHello carries; one of `groups`. |
@@ -266,8 +306,8 @@ not read.
 
 `TLS_CLIENT_STATE_WAIT_CERTIFICATE: i32`
 
-EncryptedExtensions is read; the server's Certificate comes next, at the Handshake level. A
-CertificateRequest here is `unexpected_message`: this client does not authenticate itself.
+EncryptedExtensions is read; the server's Certificate comes next, at the Handshake level, with at
+most one CertificateRequest before it.
 
 </scalar-card>
 
