@@ -66,6 +66,9 @@ PASS  all: {"dependentRequired":{"a":["b","c"]},"unevaluatedProperties":false} o
 PASS  all: {"dependentSchemas":{"a":{"properties":{"a":{"type":"null"}}}},"unevaluatedProperties":false} on {"a":1,"b":1}
 PASS  all: {"maximum":1,"not":{}} on 2
 PASS  all: {"type":"number","maximum":1,"enum":[0]} on "s"
+PASS  all: {"type":"number","format":"date","const":1} on "s"
+PASS  all: {"type":["number"],"format":"int32","not":{}} on "s"
+PASS  all: {"type":"integer","format":"int32","const":1} on "s"
 PASS  all: {"type":"object","maximum":1,"enum":[0]} on "s"
 PASS  all: {"multipleOf":2,"exclusiveMinimum":9,"exclusiveMaximum":1,"minimum":9,"maximum":1} on 5
 PASS  all: {"pattern":"^b","minLength":9,"maxLength":0} on "a"
@@ -169,6 +172,9 @@ PASS  compile: 4096 resources
 PASS  compile: 4097 resources
 PASS  compile: 1024 references in a chain
 PASS  compile: 1025 references in a chain
+PASS  compile: 128 distinct patterns, each twice
+PASS  compile: 129 distinct patterns
+PASS  compile: 129 distinct patterns, one in patternProperties
 PASS  compile: patterns of a fair size
 PASS  compile: patterns too large together
 PASS  compile: patterns of many groups
@@ -183,8 +189,8 @@ PASS  compile work: 60 consts, each in the last, around a short string
 PASS  compile work: 60 consts, each in the last, around a long string
 PASS  compile work: 100 $refs among 100 long names
 PASS  compile work: 1200 $refs among 1200 long names
-PASS  compile work: 16000 property classes
-PASS  compile work: 16500 property classes
+PASS  compile work: 1000 property classes
+PASS  compile work: 1030 property classes
 PASS  cycle: $ref to itself
 PASS  cycle: through allOf
 PASS  cycle: through anyOf
@@ -333,4 +339,4 @@ PASS  suite: the regular expressions nish/regex does not have
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 335 passed, 0 failed, 0 skipped
+std/json-schema: 341 passed, 0 failed, 0 skipped

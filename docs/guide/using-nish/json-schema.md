@@ -176,10 +176,15 @@ In whether the value is valid:
 - When stopping at the first failure, ajv accepts `[]` for a `contains` that
   stands beside `prefixItems`. Here it is invalid.
 - ajv compares numbers as doubles. Here they are compared by their digits.
-- ajv still applies the older keyword `dependencies`. Here it is ignored.
+- ajv still applies the older keyword `dependencies`. Here it is ignored, and
+  it does not move `type` in the order of errors as it does in ajv.
+- ajv can count a member that a failed branch of `anyOf` looked at as evaluated.
+  Here a failed branch evaluates nothing, as the draft says, so
+  `{"unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
+  refuses `{"b":[]}`.
 
-In whether the schema compiles: a `$ref` that leads back to itself without
-reaching a smaller value is refused here, and accepted by ajv.
+When stopping at the first failure, a branch of `anyOf` that is a `$ref` to
+another `$ref` can report one error more here than in ajv.
 
 ## What a schema may use
 
@@ -225,13 +230,17 @@ as the program has the memory a call takes (see below).
   (`JSON_SCHEMA_MAX_DEPTH`) and spends at most 16,777,216 steps
   (`JSON_SCHEMA_MAX_WORK`). Past either, the answer is `SCHEMA_UNUSABLE`.
 - `compile` refuses a schema of more than 100,000 subschemas, one with more
-  than 4,096 `$id`s (the whole schema counts as one), one whose patterns are
-  too large together, and one that takes too much work to compile, such as
+  than 4,096 `$id`s (the whole schema counts as one), one with more than 128
+  different patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), one whose patterns
+  are too large together, and one that takes too much work to compile, such as
   thousands of `$id`s under a very long one. It also refuses one whose
   references take more than 1,024 rounds to follow, where each round finds
   subschemas only a reference reaches.
-- A compiled pattern is kept in memory, and one with many groups is far larger
-  than its text. The patterns of one schema may take about 64 MB together.
+- A pattern takes far more memory than its text: a table made by `compile`, and
+  another that grows as values are matched. Both are kept as long as the
+  `Schema`. The largest schema we could write within these limits took a process
+  to about 480 MB, so give one from a stranger a process with that much to
+  spare.
 
 A step is a keyword, a member or an item, and a long string, number, pattern or
 comparison costs more steps the longer it is. `SchemaResult.work` holds what a
@@ -247,6 +256,6 @@ it uses its working lists again. Each call still takes memory for its answer
 and for some keywords, and that memory stays until the program or an enclosing
 scope ends. `minLength`, `maxLength`, `pattern` and `format` copy the string
 they check. `additionalProperties`, `patternProperties` and `propertyNames` copy
-each name. `uniqueItems` and a large `const` or `enum` take more than those. A
-thousand calls on one string of 100 KB take about 100 MB. `validate` cannot be
-called inside a `using a = arena()` block.
+each name. `uniqueItems`, `const` and `enum` take memory for large arrays and
+objects. A thousand calls on one string of 100 KB take about 100 MB. `validate`
+cannot be called inside a `using a = arena()` block.

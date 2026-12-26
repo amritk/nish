@@ -125,6 +125,9 @@ const jsuOrder = (t: Suite): void => {
 const jsuGroups = (t: Suite): void => {
   jsuAll(t, '{"maximum":1,"not":{}}', '2', 'not "" #/not {}; maximum "" #/maximum {"comparison":"<=","limit":1}');
   jsuAll(t, '{"type":"number","maximum":1,"enum":[0]}', '"s"', 'enum "" #/enum {"allowedValues":[0]}; type "" #/type {"type":"number"}');
+  jsuAll(t, '{"type":"number","format":"date","const":1}', '"s"', 'const "" #/const {"allowedValue":1}; type "" #/type {"type":"number"}');
+  jsuAll(t, '{"type":["number"],"format":"int32","not":{}}', '"s"', 'not "" #/not {}; type "" #/type {"type":["number"]}');
+  jsuAll(t, '{"type":"integer","format":"int32","const":1}', '"s"', 'type "" #/type {"type":"integer"}; const "" #/const {"allowedValue":1}');
   jsuAll(t, '{"type":"object","maximum":1,"enum":[0]}', '"s"', 'type "" #/type {"type":"object"}; enum "" #/enum {"allowedValues":[0]}');
   jsuAll(t, '{"multipleOf":2,"exclusiveMinimum":9,"exclusiveMaximum":1,"minimum":9,"maximum":1}', '5', 'maximum "" #/maximum {"comparison":"<=","limit":1}; minimum "" #/minimum {"comparison":">=","limit":9}; exclusiveMaximum "" #/exclusiveMaximum {"comparison":"<","limit":1}; exclusiveMinimum "" #/exclusiveMinimum {"comparison":">","limit":9}; multipleOf "" #/multipleOf {"multipleOf":2}');
   jsuAll(t, '{"pattern":"^b","minLength":9,"maxLength":0}', '"a"', 'maxLength "" #/maxLength {"limit":0}; minLength "" #/minLength {"limit":9}; pattern "" #/pattern {"pattern":"^b"}');

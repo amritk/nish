@@ -45,13 +45,24 @@ const jsuCompileCaps = (t: Suite): void => {
   const rounds: string = "#: more than 1024 references each found only through the one before";
   jsuSame(t, "compile: 1024 references in a chain", jsuRefusal(jsuRounds(1024)), "compiles");
   jsuSame(t, "compile: 1025 references in a chain", jsuRefusal(jsuRounds(1025)), rounds);
-  const one: string = '{"pattern":"a{900}';
+  // A pattern written twice is compiled once, and counts once.
+  const few: string = jsuEach(128, '{"pattern":"^k', '"}');
+  const distinct: string = "more than 128 distinct patterns";
+  jsuSame(t, "compile: 128 distinct patterns, each twice", jsuRefusal(`{"allOf":[${few},${few}]}`), "compiles");
+  jsuSame(t, "compile: 129 distinct patterns", jsuRefusal(`{"allOf":[${few},{"pattern":"b"}]}`), `#/allOf/128/pattern: ${distinct}`);
+  jsuSame(
+    t,
+    "compile: 129 distinct patterns, one in patternProperties",
+    jsuRefusal(`{"allOf":[${few},{"patternProperties":{"b":true}}]}`),
+    `#/allOf/128/patternProperties: ${distinct}`,
+  );
+  const one: string = `{"pattern":"${jsuTimes(5, "a{900}", "")}`;
   jsuSame(t, "compile: patterns of a fair size", jsuRefusal(`{"allOf":[${jsuEach(100, one, '"}')}]}`), "compiles");
   jsuSame(
     t,
     "compile: patterns too large together",
-    jsuRefusal(`{"allOf":[${jsuEach(3000, one, '"}')}]}`),
-    "#/allOf/553/pattern: the schema's patterns are too large together",
+    jsuRefusal(`{"allOf":[${jsuEach(128, one, '"}')}]}`),
+    "#/allOf/110/pattern: the schema's patterns are too large together",
   );
   // A pattern's tables have a row for each instruction and a column for each capture slot.
   const groups: string = `{"pattern":"${jsuTimes(500, "()", "")}a{`;
@@ -106,11 +117,11 @@ const jsuCompileWork = (t: Suite): void => {
   const far = (n: i32): string => `{"$defs":{${jsuEach(n, `"${name}`, '":true')}},"allOf":[${jsuEach(n, `{"$ref":"#/$defs/${name}`, '"}')}]}`;
   jsuSame(t, "compile work: 100 $refs among 100 long names", jsuRefusal(far(100)), "compiles");
   jsuSame(t, "compile work: 1200 $refs among 1200 long names", jsuRefusal(far(1200)), work);
-  // A regular expression's property class is charged 1024 steps, so the limit is 16384 of them.
-  const classes: string = jsuTimes(100, "\\\\p{L}", "");
+  // A regular expression's property class is charged 16384 steps, so the limit is 1024 of them.
+  const classes: string = jsuTimes(10, "\\\\p{L}", "");
   const patterns = (n: i32): string => `{"allOf":[${jsuEach(n, `{"pattern":"${classes}`, '"}')}]}`;
-  jsuSame(t, "compile work: 16000 property classes", jsuRefusal(patterns(160)), "compiles");
-  jsuSame(t, "compile work: 16500 property classes", jsuRefusal(patterns(165)), work);
+  jsuSame(t, "compile work: 1000 property classes", jsuRefusal(patterns(100)), "compiles");
+  jsuSame(t, "compile work: 1030 property classes", jsuRefusal(patterns(103)), work);
 };
 
 /** A reference that comes back with the same value is refused, and one that goes into the value is not. */
@@ -220,8 +231,8 @@ const jsuCharges = (t: Suite): void => {
   jsuCharged(t, "pattern by the text and the pattern", 5000, '{"pattern":"^(a|b|c|d)*$"}', '"abcd"', `"${jsuTimes(2000, "a", "")}"`);
   jsuCharged(t, "format reads a string", 500, '{"format":"uri-reference"}', '"a"', `"${long}"`);
   jsuCharged(t, "format regex by the pattern it names", 500, '{"format":"regex"}', '"a{2}"', '"a{900}"');
-  jsuCharged(t, "format regex by its property escapes", 2000, '{"format":"regex"}', '"\\\\p{L}"', '"\\\\p{L}\\\\P{L}"');
-  jsuCharged(t, "format regex by the property escapes of a class", 2000, '{"format":"regex"}', '"[\\\\p{L}]"', '"[\\\\p{L}\\\\p{N}]"');
+  jsuCharged(t, "format regex by its property escapes", 20000, '{"format":"regex"}', '"\\\\p{L}"', '"\\\\p{L}\\\\P{L}"');
+  jsuCharged(t, "format regex by the property escapes of a class", 20000, '{"format":"regex"}', '"[\\\\p{L}]"', '"[\\\\p{L}\\\\p{N}]"');
   jsuCharged(t, "uniqueItems reads the items", 500, '{"uniqueItems":true}', "[1,2]", `[${jsuEach(1000, "", "")}]`);
   jsuCharged(t, "uniqueItems reads inside the items", 500, '{"uniqueItems":true}', "[[1],[2]]", `[[${jsuEach(1000, "", "")}],1]`);
   jsuCharged(t, "enum reads a string it compares", 500, `{"enum":["a","${long}"]}`, '"a"', `"${long}"`);

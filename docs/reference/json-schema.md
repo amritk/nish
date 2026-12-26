@@ -8,6 +8,7 @@ JSON Schema draft 2020-12, for a schema that is only known when the program runs
 import {
   JSON_SCHEMA_COMPILE_WORK,
   JSON_SCHEMA_MAX_DEPTH,
+  JSON_SCHEMA_MAX_DISTINCT_PATTERNS,
   JSON_SCHEMA_MAX_NODES,
   JSON_SCHEMA_MAX_PATTERNS,
   JSON_SCHEMA_MAX_PATTERN_SLOTS,
@@ -120,7 +121,8 @@ the work `setMaxWork` allows is spent: a step is one keyword, member or
 item, and text, numbers, patterns and comparisons are charged by their
 size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
 `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
-`JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+`JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`,
+`JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
 
 </scalar-callout>
 
@@ -204,6 +206,17 @@ The most subschemas `validate` holds open at once.
 
 </scalar-card>
 
+<scalar-card title="128" icon="phosphor/regular/hash">
+
+`JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32`
+
+The most distinct patterns one schema may hold. `nish/regex` keeps for each
+the table its searches build, which is not one of the tables above and was
+measured at up to 3 MB. A schema written to fill every limit on patterns took
+a process to about 480 MB.
+
+</scalar-card>
+
 <scalar-card title="100,000" icon="phosphor/regular/hash">
 
 `JSON_SCHEMA_MAX_NODES: i32`
@@ -226,7 +239,7 @@ The most instructions, by an estimate made from their text, of a schema's distin
 
 The most capture slots all patterns of a schema have together, each pattern
 having two for every group at every instruction. `nish/regex` keeps a table of
-eight bytes for each, so patterns take about 64 MB at most.
+eight bytes for each, so those tables take about 64 MB at most.
 
 </scalar-card>
 

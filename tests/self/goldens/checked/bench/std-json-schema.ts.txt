@@ -51,6 +51,7 @@ const JSON_SCHEMA_MAX_NODES: i32 = 100000 [exported]
 const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096 [exported]
 const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000 [exported]
 const JSON_SCHEMA_MAX_PATTERN_SLOTS: i32 = 8388608 [exported]
+const JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32 = 128 [exported]
 const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024 [exported]
 const JSON_SCHEMA_COMPILE_WORK: i64 = 16777216 [exported]
 const JSON_SCHEMA_KEYWORDS: string = "false schema,type,maximum,minimum,exclusiveMaximum,exclusiveMinimum,multipleOf,maxLength,minLength,pattern,format,$dynamicRef,$ref,const,enum,not,anyOf,oneOf,allOf,if,maxItems,minItems,prefixItems,items,contains,uniqueItems,unevaluatedItems,maxProperties,minProperties,required,propertyNames,additionalProperties,properties,patternProperties,dependentRequired,dependentSchemas,unevaluatedProperties,then,else,minContains,maxContains,$defs,definitions,contentSchema,$id,$anchor,$dynamicAnchor"
@@ -115,7 +116,7 @@ const JSON_SCHEMA_FAILED: i32 = 4
 const JSON_SCHEMA_CHOICE: i32 = 8
 const JSON_SCHEMA_ENDING: i32 = 16
 const JSON_SCHEMA_FRAME: i32 = 9
-const JSON_SCHEMA_PROPERTY_WORK: i32 = 1024
+const JSON_SCHEMA_PROPERTY_WORK: i32 = 16384
 const JSON_SCHEMA_FORMAT_POINTER: i32 = 100
 const JSON_SCHEMA_FORMAT_RELATIVE: i32 = 101
 struct SchemaError (class) size=40 align=8 exported
@@ -943,12 +944,13 @@ function JsonSchemaBuilder.pattern(this: JsonSchemaBuilder, n: i32, kind: i32, p
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: kind n p
-  calls: nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.addSizes nish.jsonStringifyString nish.patternSize nish.patternSlots nish.propertyWork nish.regexCompile nish.timesSizes nish_array_grow nish_str_concat nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.fail#0
+  calls: nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.addSizes nish.jsonStringifyString nish.patternSize nish.patternSlots nish.propertyWork nish.regexCompile nish.timesSizes nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
-  local -6:11 known: i32 (const)
-  callee -6:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
-  local -2:11 t: JsonSchemaTables (const)
+  local -10:11 known: i32 (const)
+  callee -10:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  local -6:11 t: JsonSchemaTables (const)
+  callee -4:7 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
   local -1:11 size: i32 (const)
   callee -1:23 patternSize -> @nish.patternSize
   callee +0:25 addSizes -> @nish.addSizes
@@ -1254,17 +1256,18 @@ function JsonSchemaBuilder.lateType(this: JsonSchemaBuilder, mask: i32, group: i
 function JsonSchemaBuilder.typeGroup(this: JsonSchemaBuilder, mask: i32): i32 -> @nish.JsonSchemaBuilder.typeGroup [method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonSchemaBuilder.hasAny nish.kindBit
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0
   stackSites=0 stackLocals=0
-  callee +0:18 kindBit -> @nish.kindBit
-  callee +0:48 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
-  callee +3:18 kindBit -> @nish.kindBit
-  callee +3:48 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
-  callee +7:16 kindBit -> @nish.kindBit
-  callee +8:8 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
-  callee +9:9 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
-  callee +13:21 kindBit -> @nish.kindBit
-  callee +14:7 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +0:16 kindBit -> @nish.kindBit
+  callee +1:8 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +2:9 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +6:18 kindBit -> @nish.kindBit
+  callee +6:48 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +10:16 kindBit -> @nish.kindBit
+  callee +11:8 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +12:9 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
+  callee +16:21 kindBit -> @nish.kindBit
+  callee +17:7 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
 function JsonSchemaBuilder.read(this: JsonSchemaBuilder, n: i32): void -> @nish.JsonSchemaBuilder.read [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

@@ -47,7 +47,8 @@
  * item, and text, numbers, patterns and comparisons are charged by their
  * size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
  * `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
- * `JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+ * `JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`,
+ * `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
@@ -96,9 +97,16 @@ export const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000
 /**
  * The most capture slots all patterns of a schema have together, each pattern
  * having two for every group at every instruction. `nish/regex` keeps a table of
- * eight bytes for each, so patterns take about 64 MB at most.
+ * eight bytes for each, so those tables take about 64 MB at most.
  */
 export const JSON_SCHEMA_MAX_PATTERN_SLOTS: i32 = 8388608
+/**
+ * The most distinct patterns one schema may hold. `nish/regex` keeps for each
+ * the table its searches build, which is not one of the tables above and was
+ * measured at up to 3 MB. A schema written to fill every limit on patterns took
+ * a process to about 480 MB.
+ */
+export const JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32 = 128
 /** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
 /**
@@ -444,8 +452,12 @@ const patternSlots = (p: string): i32 => {
   return slots
 }
 
-/** The steps a `\p{…}` of a pattern is charged when the pattern is compiled: its class is a table of hundreds of ranges. */
-const JSON_SCHEMA_PROPERTY_WORK: i32 = 1024
+/**
+ * The steps a `\p{…}` of a pattern is charged when the pattern is compiled. Its
+ * class is a table of hundreds of ranges, and compiling it takes about 48 KB,
+ * so this also holds the memory of all of them together to about 50 MB.
+ */
+const JSON_SCHEMA_PROPERTY_WORK: i32 = 16384
 
 /** The steps the `\p{…}` and `\P{…}` of `p` add to compiling it, which `patternSize` counts by their text. */
 const propertyWork = (p: string): i32 => {
@@ -1003,6 +1015,10 @@ class JsonSchemaBuilder {
       return known
     }
     const t: JsonSchemaTables = this.t
+    if (toI32(t.regexes.length) >= JSON_SCHEMA_MAX_DISTINCT_PATTERNS) {
+      this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_DISTINCT_PATTERNS} distinct patterns`)
+      return 0
+    }
     const size: i32 = patternSize(p)
     this.patternTotal = addSizes(this.patternTotal, size)
     this.slotTotal = addSizes(this.slotTotal, timesSizes(size, patternSlots(p)))
@@ -1292,7 +1308,12 @@ class JsonSchemaBuilder {
 
   /** The kind whose keywords `type` is put off behind, or `0`: it names that one kind, and the node has such a keyword. */
   typeGroup(mask: i32): i32 {
-    if (mask === kindBit(JSON_VALUE_NUMBER) && this.hasAny(JSON_SCHEMA_MAXIMUM, JSON_SCHEMA_MULTIPLE_OF)) {
+    // ajv lists `format` among the keywords of numbers as well as those of strings.
+    if (
+      mask === kindBit(JSON_VALUE_NUMBER) &&
+      (this.hasAny(JSON_SCHEMA_MAXIMUM, JSON_SCHEMA_MULTIPLE_OF) ||
+        this.hasAny(JSON_SCHEMA_FORMAT, JSON_SCHEMA_FORMAT))
+    ) {
       return JSON_VALUE_NUMBER
     }
     if (mask === kindBit(JSON_VALUE_STRING) && this.hasAny(JSON_SCHEMA_MAX_LENGTH, JSON_SCHEMA_FORMAT)) {
