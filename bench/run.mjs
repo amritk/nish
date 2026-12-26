@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 105 programs, and the
+//     --instructions    count the instructions each of the 106 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1195,6 +1195,10 @@ const STD_COUNTED = [
   {
     name: "std-json-recover",
     what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
+  },
+  {
+    name: "std-json-schema",
+    what: "SchemaCompiler.compile of a 2020-12 schema and Schema.validate of 64 orders, a quarter of them invalid",
   },
   {
     name: "std-release",
