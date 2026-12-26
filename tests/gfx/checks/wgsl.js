@@ -5,7 +5,9 @@
 // formula and not from the WGSL. Then the properties a formula alone does not
 // show: a white surface gives back no more light than it receives, a flat
 // bump leaves a normal as it is, and a shadow's edge widens with its radius.
-// Last, a program that names one string must carry none of the others.
+// A program that names one string must carry none of the others. Last, the
+// program docs/guide/using-nish/gfx-shaders.md shows is taken out of the page
+// and drawn on both halves, and SEEN lists what its picture must hold.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -396,9 +398,137 @@ const carriedChecks = ({ check, has, nish, root, buildDir, shown, skip }) => {
   )
 }
 
+/** The page whose program is drawn. */
+const PAGE = path.join("docs", "guide", "using-nish", "gfx-shaders.md")
+/** The size a window opens at when a program sets none, so both halves draw the same picture. */
+const PICTURE = [960, 540]
+/** What is where in the page's picture, as shares of its width and height, and its colour within 12. */
+const SEEN = [
+  ["nothing, past the floor", 0.03, 0.05, [0, 0, 0]],
+  ["the floor in the light", 0.5, 0.72, [229, 227, 221]],
+  ["the floor in the red box's shadow", 0.476, 0.48, [38, 45, 53]],
+  ["the floor in the blue box's shadow", 0.703, 0.54, [38, 45, 53]],
+  ["the front of the red box", 0.39, 0.458, [165, 40, 21]],
+  ["the front of the blue box", 0.617, 0.542, [8, 36, 112]],
+]
+
+/**
+ * Checks the picture of the page's program.
+ *
+ * @param check the suite's check
+ * @param half "natively" or "in the browser"
+ * @param pixels its bytes, four a pixel, row by row
+ */
+const pictureChecks = (check, half, pixels) => {
+  const [width, height] = PICTURE
+  const at = (x, y) => (Math.floor(y * height) * width + Math.floor(x * width)) * 4
+  const wrong = SEEN.flatMap(([what, x, y, want]) => {
+    const got = pixels.slice(at(x, y), at(x, y) + 3)
+    return got.length === 3 && got.every((v, i) => Math.abs(v - want[i]) <= 12)
+      ? []
+      : [`${what} is ${got}, not ${want}`]
+  })
+  check(
+    `gfx: ${half}, the program of ${PAGE} draws two lit boxes and their shadows`,
+    pixels.length === width * height * 4 && wrong.length === 0,
+    `${pixels.length} bytes\n${wrong.join("\n")}`
+  )
+  const edge = []
+  for (let i = at(0.47, 0.514); i < at(0.53, 0.514); i += 4) {
+    edge.push(pixels[i + 1])
+  }
+  const between = edge.filter((v) => v > 50 && v < 220).length
+  check(
+    `gfx: ${half}, that program's shadow has a soft edge`,
+    between >= 3,
+    `${between} between in ${edge.join(" ")}`
+  )
+}
+
+/** Takes the program out of the guide page and draws it natively and in the browser. */
+const guideChecks = (helpers) => {
+  const { check, has, skip, root, buildDir } = helpers
+  const program = /<!-- nish:ok -->\n```ts\n([\s\S]*?)```/.exec(
+    fs.readFileSync(path.join(root, PAGE), "utf8")
+  )?.[1]
+  const cut = program?.indexOf("export const start") ?? -1
+  check(`gfx: ${PAGE} shows a program with a \`start\``, cut > 0)
+  if (cut <= 0) {
+    return
+  }
+  const dir = path.join(buildDir, "wgsl-guide")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const named = (file, text) => {
+    fs.writeFileSync(path.join(dir, file), text)
+    return path.relative(path.join(root, "tests", "gfx"), path.join(dir, file))
+  }
+
+  // The page's `start` opens a window, so the native half runs its hooks offscreen.
+  // Its picture goes to a file, past what a spawn keeps of a program's output.
+  const picture = path.join(dir, "picture.rgba")
+  named("scene.ts", program.slice(0, cut))
+  const native = named(
+    "native.ts",
+    `import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
+import { draw, post, setup } from "./scene"
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.offscreen = true
+  app.frames = 5
+  app.presentMode = GFX_PRESENT_FIFO
+  app.setup = setup
+  app.post = post
+  const status = runApp(app)
+  if (status !== 0) {
+    return status
+  }
+  return writeFileSync(${JSON.stringify(picture)}, app.pixels).ok ? 0 : 1
+}
+`
+  )
+  const ran = nativeRun(helpers, native, "wgsl-guide-native")
+  if (ran !== null) {
+    pictureChecks(check, "natively", [...fs.readFileSync(picture)])
+  }
+
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip(`gfx: clang or wasm-ld not on PATH, so the program of ${PAGE} is not built for the browser`)
+    return
+  }
+  // The page's program as it is, and the `counts` chromiumRead calls.
+  const web = pageBuild(
+    helpers,
+    named("page.ts", `${program}\nexport const counts = (): i32 => 0\n`),
+    "wgsl-guide-web"
+  )
+  if (web === null) {
+    return
+  }
+  const answer = chromiumRead(helpers, web)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    skip(
+      `gfx: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so the program of ${PAGE} is not drawn in the browser`
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  check(
+    `gfx: the program of ${PAGE} runs in the browser with no device error`,
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0,
+    JSON.stringify({ ...answer, pixels: pixels.length })
+  )
+  pictureChecks(check, "in the browser", pixels)
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   carriedChecks(helpers)
   nativeChecks(helpers)
   browserChecks(helpers)
+  guideChecks(helpers)
 }
