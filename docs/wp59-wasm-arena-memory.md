@@ -5,7 +5,9 @@
 and S4 is the security record. A module linked with `--memories 1`, the Safari
 fallback, still has one memory, exports it, and holds every pointer and length
 its kept graph traces to the arena ([security record](security/wasm-host.md),
-WH-10). The stages are in §9 and on
+WH-10). So do the other one-memory builds the record lists, except that a
+`--threads` build, which also has one exported memory, cannot link root
+storage and so keeps no graph. The stages are in §9 and on
 [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
 answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
@@ -973,10 +975,13 @@ Landed. What it holds:
   rewritten, since a window is now lent the exchange area or a mirror, not
   the program's memory;
 - §10.1's descriptor question is answered and recorded: open for
-  `--memories 1` (WH-12), and out of reach of `memory` over two memories;
+  a one-memory build with root storage (WH-12), and out of reach of `memory`
+  over two memories;
 - §10.2's raw exports are recorded open, as WH-13;
-- the single-memory fallback's residual is recorded where it stays: today's
-  WH-10 text, for that build.
+- the residual of a one-memory build is recorded where it stays: today's
+  WH-10 text, for each way `scripts/build.sh` links one. `--threads` is one of
+  them, but it cannot link root storage, so only the window's view of the
+  arena applies to it.
 
 Tests:
 
@@ -1038,7 +1043,9 @@ Tests:
    **Checked (S4): open, as WH-13.** S2 made `nish_export_out` refuse a `hdr`
    the program did not lend. `nish_arena_release(0)` is still accepted while a
    graph is kept, and a program export still follows any memory-0 address it
-   is given as an array, so checking the mark alone would not close it.
+   is given as an array, a string or a class instance, the exports and methods
+   the loader leaves out included, so checking the mark alone would not close
+   it.
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
    cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the

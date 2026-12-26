@@ -499,8 +499,9 @@ same world, pools and instance list.
 
 The rules keep the module's own stores from reaching the arena.
 [WP59](wp59-wasm-arena-memory.md) keeps the page's out too: the arena is in a
-memory the module does not export. Under `--memories 1` the page still holds
-the one memory, arena included.
+memory the module does not export. In a one-memory build (`--memories 1`,
+`--threads` and the others [the security record](security/wasm-host.md) lists)
+the page still holds the one memory, arena included.
 
 Together the two rules mean the arena's mark is the same at the end of every
 call as at its start. That is a property of the types, not of the program's

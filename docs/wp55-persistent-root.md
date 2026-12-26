@@ -284,6 +284,6 @@ points to), which would make a compaction cost what the call kept rather than
 the live graph; a root reachable from a page; the refused types of §3.1.
 
 [WP59](wp59-wasm-arena-memory.md) moved the kept graph into a memory the
-module does not export. Under `--memories 1` the page still holds the memory
-the graph lives in, so it can scramble that graph inside the arena (security
-record, WH-10).
+module does not export. In a one-memory build, such as `--memories 1`, the
+page still holds the memory the graph lives in, so it can scramble that graph
+inside the arena (security record, WH-10).

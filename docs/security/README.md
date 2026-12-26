@@ -565,10 +565,12 @@ the record that found it. The notes below the table name each such finding.
     cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
     offset that has the compaction write outside the arena, is open and
     untested, and the Total moves by it: open +1 Low. WP59's second memory
-    closes what WH-10 left for the default two-memory build, not for
-    `--memories 1`, and moves no count. WH-13 (Low), a page that calls the
-    module's raw exports round the loader still reaching memory 0, is open and
-    untested by the suite: open +1 Low. WH-11, a tag a page writes into a
+    closes what WH-10 left for a two-memory build, not for a one-memory build
+    with root storage (the record lists which builds link one memory), and
+    moves no count. WH-13 (Low), a page that calls the module's raw exports
+    round the loader still reaching memory 0, through any export that takes an
+    array, a string or a class instance, is open and untested by the suite:
+    open +1 Low. WH-11, a tag a page writes into a
     function-typed field of an `--emit-dts` or `--emit-napi` build, is a
     property checked and found to hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
