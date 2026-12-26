@@ -3893,6 +3893,7 @@ import declaredOrigin from "./generics" -> function @declaredOrigin
 import elementOrigin from "./generics" -> function @elementOrigin
 import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isMapOwner from "./generics" -> function @isMapOwner
+import reduceStartHint from "./generics" -> function @reduceStartHint
 import structOf from "./members" -> function @structOf
 import walkReaderOf from "./members" -> function @walkReaderOf
 import plainSignature from "./structs" -> function @plainSignature
@@ -4095,8 +4096,8 @@ function checkReturn(ctx: CheckContext, stmt: Node, scope: Scope): boolean -> @c
 function checkReturnValue(ctx: CheckContext, value: Node, scope: Scope): void -> @checkReturnValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause handsOkThrough nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 handsOkThrough#0 CheckContext.error#0 checkKeptCause#0
+  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause handsOkThrough nish_str_concat reduceStartHint
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 handsOkThrough#0 CheckContext.error#0 reduceStartHint#0 checkKeptCause#0
   pointer value: size=40 writesThrough=true captured=true passedTo=checkExpression#1 handsOkThrough#1 CheckContext.error#1 checkKeptCause#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkKeptCause#3
   stackSites=0 stackLocals=0
@@ -4109,6 +4110,7 @@ function checkReturnValue(ctx: CheckContext, value: Node, scope: Scope): void ->
   callee +9:5 CheckContext.error -> @CheckContext.error
   callee +11:49 TypeTable.typeName -> @TypeTable.typeName
   callee +11:95 TypeTable.typeName -> @TypeTable.typeName
+  callee +11:121 reduceStartHint -> @reduceStartHint
   callee +16:5 checkKeptCause -> @checkKeptCause
 function checkVoidConciseBody(ctx: CheckContext, body: Node, scope: Scope, written: boolean): void -> @checkVoidConciseBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

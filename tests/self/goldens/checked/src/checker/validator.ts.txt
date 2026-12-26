@@ -4141,8 +4141,8 @@ function isMaybeDeclaration(decl: Node): boolean -> @isMaybeDeclaration
   stackSites=0 stackLocals=0
   local +0:9 init: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
-  local +1:9 callsGet: boolean (const)
-  callee +5:22 isMaybeAnnotation -> @isMaybeAnnotation
+  local +1:9 answersMaybe: boolean (const)
+  callee +5:26 isMaybeAnnotation -> @isMaybeAnnotation
 function refuseUndefinedIn(ctx: CheckContext, node: Node): void -> @refuseUndefinedIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

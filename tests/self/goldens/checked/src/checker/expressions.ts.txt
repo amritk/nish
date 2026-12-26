@@ -3866,6 +3866,7 @@ import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
 import checkGenericCall from "./generics" -> function @checkGenericCall
 import outerFunctionMessage from "./generics" -> function @outerFunctionMessage
+import reduceStartHint from "./generics" -> function @reduceStartHint
 import refuseOnce from "./generics" -> function @refuseOnce
 import regionOuterFunction from "./generics" -> function @regionOuterFunction
 import thisCaptureMessageFor from "./generics" -> function @thisCaptureMessageFor
@@ -5060,8 +5061,8 @@ function checkOperator(ctx: CheckContext, expr: Node, op: string, leftNode: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: op want
-  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isFloat isInteger isNumeric isShift literalArithmetic literalHint literalOperand nish_str_concat nish_str_eq peekable simdCompareMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkExpression#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkEquality#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
+  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isFloat isInteger isNumeric isShift literalArithmetic literalHint literalOperand nish_str_concat nish_str_eq peekable reduceStartHint simdCompareMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkExpression#0 checkExpression#0 checkExpression#0 reduceStartHint#0 CheckContext.errorType#0 checkEquality#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=literalArithmetic#0 CheckContext.errorType#1 checkEquality#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer leftNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 checkExpression#1 checkEquality#5
   pointer rightNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 peekable#0 checkExpression#1 checkEquality#6
@@ -5084,6 +5085,7 @@ function checkOperator(ctx: CheckContext, expr: Node, op: string, leftNode: Node
   callee +25:44 literalHint -> @literalHint
   callee +37:10 isNumeric -> @isNumeric
   local +38:13 hint: string (const)
+  callee +41:13 reduceStartHint -> @reduceStartHint
   callee +42:14 CheckContext.errorType -> @CheckContext.errorType
   callee +44:94 TypeTable.typeName -> @TypeTable.typeName
   callee +44:126 TypeTable.typeName -> @TypeTable.typeName

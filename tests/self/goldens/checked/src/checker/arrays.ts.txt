@@ -3868,9 +3868,12 @@ import WANT_INFERRED from "./expressions" -> const WANT_INFERRED
 import isArrayWriteMethod from "../codegen/util" -> function @isArrayWriteMethod
 import storesInlineElements from "../codegen/util" -> function @storesInlineElements
 import unwrapParens from "../codegen/util" -> function @unwrapParens
-import checkGenericCall from "./generics" -> function @checkGenericCall
+import checkGenericCallBound from "./generics" -> function @checkGenericCallBound
 import genericCallSpelling from "./generics" -> function @genericCallSpelling
 import indexOfName from "./generics" -> function @indexOfName
+import isContextualLiteral from "./generics" -> function @isContextualLiteral
+import REDUCE_ACCUMULATOR from "./generics" -> const REDUCE_ACCUMULATOR
+import reduceAccumulatorText from "./generics" -> function @reduceAccumulatorText
 import checkIndexArgument from "./members" -> function @checkIndexArgument
 import isGlobalMapType from "./members" -> function @isGlobalMapType
 import mapReadSpelling from "./members" -> function @mapReadSpelling
@@ -3890,9 +3893,11 @@ import PAR_FROM from "./program" -> const PAR_FROM
 import PAR_MAP_NEW from "./program" -> const PAR_MAP_NEW
 import PAR_SPAWN from "./program" -> const PAR_SPAWN
 import arrayMethodLocal from "./std-modules" -> function @arrayMethodLocal
+import arrayMethodOfLocal from "./std-modules" -> function @arrayMethodOfLocal
 import arrayMethodTemplate from "./std-modules" -> function @arrayMethodTemplate
 import arrayMethodTemplateCount from "./std-modules" -> function @arrayMethodTemplateCount
 import collectionForEachLocal from "./std-modules" -> function @collectionForEachLocal
+import FIND_SCALAR from "./std-modules" -> const FIND_SCALAR
 import FOR_EACH_ELEMENT from "./std-modules" -> const FOR_EACH_ELEMENT
 import FOR_EACH_ENTRY from "./std-modules" -> const FOR_EACH_ENTRY
 import FOR_EACH_VALUE from "./std-modules" -> const FOR_EACH_VALUE
@@ -3904,10 +3909,13 @@ import Scope from "./symbols" -> struct Scope
 import sourceLocal from "./symbols" -> function @sourceLocal
 import isNumeric from "./types" -> function @isNumeric
 import T_ERROR from "./types" -> const T_ERROR
+import T_F64 from "./types" -> const T_F64
+import T_I32 from "./types" -> const T_I32
+import T_I64 from "./types" -> const T_I64
 import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
 import TypeTable from "./types" -> struct TypeTable
-const ARRAY_METHODS: string = "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice"
+const ARRAY_METHODS: string = "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice"
 const ARRAY_LEVEL: string = "[]" [exported]
 const MAP_LEVEL: string = "<>" [exported]
 const UNNAMED: string = ""
@@ -4251,16 +4259,16 @@ function checkSort(ctx: CheckContext, call: Node, access: Node, args: Node, scop
   stackSites=0 stackLocals=0
   callee +0:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
   callee +8:10 checkAsTemplateCall -> @checkAsTemplateCall
-function checkAsTemplateCall(ctx: CheckContext, call: Node, access: Node, args: Node, local: string, scope: Scope): i32 -> @checkAsTemplateCall
+function checkAsTemplateCall(ctx: CheckContext, call: Node, access: Node, args: Node, local: string, scope: Scope, preset: string, presetType: i32): i32 -> @checkAsTemplateCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  escaping: local
-  calls: CheckContext.errorType CheckContext.template Node.constructor checkGenericCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.template#0 CheckContext.errorType#0 checkGenericCall#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkGenericCall#1
+  escaping: local preset presetType
+  calls: CheckContext.errorType CheckContext.template Node.constructor checkGenericCallBound nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.template#0 CheckContext.errorType#0 checkGenericCallBound#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkGenericCallBound#1
   pointer access: size=40 writesThrough=false captured=false
   pointer args: size=40 writesThrough=true captured=false
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkGenericCall#3
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkGenericCallBound#3
   stackSites=0 stackLocals=0
   local -14:9 template: TemplateInfo | null (const)
   callee -14:20 CheckContext.template -> @CheckContext.template
@@ -4269,7 +4277,7 @@ function checkAsTemplateCall(ctx: CheckContext, call: Node, access: Node, args: 
   callee -7:16 new Node -> @Node.constructor
   local -4:9 moved: Node[] (const)
   local -3:14 arg: Node (const)
-  callee +10:10 checkGenericCall -> @checkGenericCall
+  callee +10:10 checkGenericCallBound -> @checkGenericCallBound
 function callbackArity(ctx: CheckContext, arg: Node, scope: Scope): i32 -> @callbackArity
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.signature FunctionBindings.get FunctionSig.writtenArity Scope.lookup nish_panic_index unwrapParens
@@ -4285,10 +4293,11 @@ function callbackArity(ctx: CheckContext, arg: Node, scope: Scope): i32 -> @call
   local +8:9 fn: FunctionSig | null (const)
   callee +8:23 CheckContext.signature -> @CheckContext.signature
   callee +9:29 FunctionSig.writtenArity -> @FunctionSig.writtenArity
-function checkCallbackMethod(ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 -> @checkCallbackMethod
+function checkCallbackMethod(ctx: CheckContext, call: Node, access: Node, args: Node, first: i32, scope: Scope): i32 -> @checkCallbackMethod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
-  calls: CheckContext.error arrayMethodLocal arrayMethodTemplate callbackArity checkAsTemplateCall checkBuiltinArity nish_panic_index nish_str_concat nish_str_from_i32
+  escaping: first
+  calls: CheckContext.error arrayMethodLocal arrayMethodTemplate callbackArity checkAsTemplateCall checkBuiltinArity nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 callbackArity#0 CheckContext.error#0 checkAsTemplateCall#0
   pointer call: size=40 writesThrough=true captured=true passedTo=checkBuiltinArity#1 checkAsTemplateCall#1
   pointer access: size=40 writesThrough=false captured=false passedTo=checkAsTemplateCall#2
@@ -4304,6 +4313,107 @@ function checkCallbackMethod(ctx: CheckContext, call: Node, access: Node, args: 
   callee +13:10 checkAsTemplateCall -> @checkAsTemplateCall
   callee +18:5 arrayMethodLocal -> @arrayMethodLocal
   callee +18:22 arrayMethodTemplate -> @arrayMethodTemplate
+function inlineArrayWrite(program: CheckedProgram, table: TypeTable, node: Node, elem: string): string -> @inlineArrayWrite
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via collectMutations
+  escaping: elem
+  calls: collectMutations inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq rootText slotStoreArray
+  pointer program: size=1120 writesThrough=false captured=false passedTo=slotStoreArray#0 inlineArrayElement#0 rootText#0 collectMutations#0 rootText#0 inlineArrayWrite#0
+  pointer table: size=248 writesThrough=true captured=true passedTo=slotStoreArray#1 inlineArrayElement#1 rootText#1 collectMutations#1 rootText#1 inlineArrayWrite#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=slotStoreArray#2 inlineArrayElement#2 rootText#2 collectMutations#2
+  stackSites=1 stackLocals=1
+  local +0:9 stored: Node | null (const)
+  callee +0:18 slotStoreArray -> @slotStoreArray
+  callee +1:26 inlineArrayElement -> @inlineArrayElement
+  callee +2:29 rootText -> @rootText
+  local +5:11 callee: Node (const)
+  local +8:11 sorts: boolean (const)
+  local +9:11 found: Mutation[] (const)
+  callee +10:5 collectMutations -> @collectMutations
+  local +11:16 m: Mutation (const)
+  callee +14:24 rootText -> @rootText
+  local +19:14 child: Node (const)
+  local +20:11 inside: string (const)
+  callee +20:20 inlineArrayWrite -> @inlineArrayWrite
+function spelledArrayWrite(node: Node): string -> @spelledArrayWrite
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isArrayWriteMethod nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite src_checker_arrays$.writesLeft unwrapParens
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:40 writesLeft -> @src_checker_arrays$.writesLeft
+  local +1:11 target: Node (const)
+  callee +1:20 unwrapParens -> @unwrapParens
+  local +7:11 method: string (const)
+  callee +8:9 isArrayWriteMethod -> @isArrayWriteMethod
+  local +12:14 child: Node (const)
+  local +13:11 inside: string (const)
+  callee +13:20 spelledArrayWrite -> @spelledArrayWrite
+function checkFind(ctx: CheckContext, call: Node, access: Node, args: Node, receiver: i32, scope: Scope): i32 -> @checkFind
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.errorAtProperty
+  escaping: receiver
+  calls: CheckContext.error CheckContext.errorAtProperty TypeTable.isPointer TypeTable.maybeOf TypeTable.refOf TypeTable.scalarPayload TypeTable.typeName checkCallbackMethod inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorAtProperty#0 checkCallbackMethod#0 CheckContext.error#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=checkCallbackMethod#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1 checkCallbackMethod#2
+  pointer args: size=40 writesThrough=true captured=false passedTo=checkCallbackMethod#3
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkCallbackMethod#5
+  stackSites=0 stackLocals=0
+  local +0:9 elem: i32 (const)
+  callee +0:16 TypeTable.refOf -> @TypeTable.refOf
+  local +1:9 byReference: boolean (const)
+  callee +1:23 TypeTable.isPointer -> @TypeTable.isPointer
+  callee +2:24 TypeTable.scalarPayload -> @TypeTable.scalarPayload
+  local +3:11 spelled: string (const)
+  callee +3:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +4:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  local +10:9 array: Node (const)
+  local +11:9 got: i32 (const)
+  callee +11:15 checkCallbackMethod -> @checkCallbackMethod
+  local +15:9 inline: string (const)
+  callee +15:18 inlineArrayElement -> @inlineArrayElement
+  local +16:9 callee: FunctionSig | null (const)
+  local +17:9 instance: Instantiation | null (const)
+  local +19:16 fn: FunctionSig (const)
+  local +20:13 write: string (const)
+  callee +22:13 inlineArrayWrite -> @inlineArrayWrite
+  callee +23:13 spelledArrayWrite -> @spelledArrayWrite
+  callee +25:9 CheckContext.error -> @CheckContext.error
+  callee +33:10 TypeTable.maybeOf -> @TypeTable.maybeOf
+function builtInitialValue(init: Node): string -> @builtInitialValue
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer init: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function checkReduce(ctx: CheckContext, call: Node, access: Node, args: Node, receiver: i32, scope: Scope): i32 -> @checkReduce
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  escaping: receiver
+  calls: CheckContext.error TypeTable.refOf arrayMethodLocal arrayMethodTemplate builtInitialValue callbackArity checkAsTemplateCall checkBuiltinArity isContextualLiteral nish_panic_index nish_str_concat nish_str_from_i32 reduceAccumulatorText unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 checkBuiltinArity#0 callbackArity#0 CheckContext.error#0 CheckContext.error#0 checkAsTemplateCall#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 checkBuiltinArity#1 checkAsTemplateCall#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=checkAsTemplateCall#2
+  pointer args: size=40 writesThrough=true captured=false passedTo=checkBuiltinArity#3 checkAsTemplateCall#3
+  pointer scope: size=56 writesThrough=true captured=true passedTo=callbackArity#2 checkAsTemplateCall#5
+  stackSites=0 stackLocals=0
+  callee +0:5 CheckContext.error -> @CheckContext.error
+  callee +6:8 checkBuiltinArity -> @checkBuiltinArity
+  local +9:9 arity: i32 (const)
+  callee +9:17 callbackArity -> @callbackArity
+  callee +11:5 CheckContext.error -> @CheckContext.error
+  local +17:9 init: Node (const)
+  local +18:9 built: string (const)
+  callee +18:17 builtInitialValue -> @builtInitialValue
+  callee +18:35 unwrapParens -> @unwrapParens
+  callee +20:5 CheckContext.error -> @CheckContext.error
+  callee +20:21 reduceAccumulatorText -> @reduceAccumulatorText
+  local +23:9 elem: i32 (const)
+  callee +23:16 TypeTable.refOf -> @TypeTable.refOf
+  local +24:9 adopts: boolean (const)
+  callee +24:18 isContextualLiteral -> @isContextualLiteral
+  local +25:9 template: string (const)
+  callee +25:20 arrayMethodTemplate -> @arrayMethodTemplate
+  callee +26:10 checkAsTemplateCall -> @checkAsTemplateCall
+  callee +31:5 arrayMethodLocal -> @arrayMethodLocal
 function checkCollectionForEach(ctx: CheckContext, call: Node, access: Node, args: Node, isMap: boolean, scope: Scope): i32 -> @checkCollectionForEach [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
@@ -4340,12 +4450,12 @@ function checkArrayMethod(ctx: CheckContext, call: Node, access: Node, args: Nod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: receiver
-  calls: CheckContext.error CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType TypeTable.assignable TypeTable.baseOf TypeTable.isEntered TypeTable.isReadonlyArray TypeTable.refOf TypeTable.typeName arrayMethodTemplateCount checkArraySlice checkBuiltinArity checkBulkMethod checkCallbackMethod checkExpression checkSort isArgvExpression isArrayWriteMethod nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 readonlyWriteMessage typedArrayElement typedArraySpelling unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=isArgvExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 readonlyWriteMessage#0 checkSort#0 checkArraySlice#0 checkCallbackMethod#0 CheckContext.errorAtProperty#0 typedArraySpelling#0 CheckContext.errorAtProperty#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 CheckContext.errorAtProperty#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 checkBulkMethod#0 CheckContext.errorAtProperty#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkSort#1 checkArraySlice#1 checkCallbackMethod#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 CheckContext.error#1 checkBulkMethod#1
-  pointer access: size=40 writesThrough=false captured=false passedTo=checkSort#2 checkArraySlice#2 checkCallbackMethod#2 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 checkBulkMethod#2 CheckContext.errorAtProperty#1
-  pointer args: size=40 writesThrough=true captured=false passedTo=checkSort#3 checkArraySlice#3 checkCallbackMethod#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBulkMethod#3
-  pointer scope: size=56 writesThrough=true captured=true passedTo=isArgvExpression#2 checkSort#4 checkArraySlice#4 checkCallbackMethod#4 typedArraySpelling#2 checkExpression#2 checkExpression#2 checkExpression#2 checkBulkMethod#5
+  calls: CheckContext.error CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType TypeTable.assignable TypeTable.baseOf TypeTable.isEntered TypeTable.isReadonlyArray TypeTable.refOf TypeTable.typeName arrayMethodTemplateCount checkArraySlice checkBuiltinArity checkBulkMethod checkCallbackMethod checkExpression checkFind checkReduce checkSort isArgvExpression isArrayWriteMethod nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 readonlyWriteMessage typedArrayElement typedArraySpelling unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=isArgvExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 readonlyWriteMessage#0 checkSort#0 checkArraySlice#0 checkReduce#0 checkFind#0 checkCallbackMethod#0 CheckContext.errorAtProperty#0 typedArraySpelling#0 CheckContext.errorAtProperty#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 CheckContext.errorAtProperty#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 checkBulkMethod#0 CheckContext.errorAtProperty#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkSort#1 checkArraySlice#1 checkReduce#1 checkFind#1 checkCallbackMethod#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 CheckContext.error#1 checkBulkMethod#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=checkSort#2 checkArraySlice#2 checkReduce#2 checkFind#2 checkCallbackMethod#2 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 checkBulkMethod#2 CheckContext.errorAtProperty#1
+  pointer args: size=40 writesThrough=true captured=false passedTo=checkSort#3 checkArraySlice#3 checkReduce#3 checkFind#3 checkCallbackMethod#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBulkMethod#3
+  pointer scope: size=56 writesThrough=true captured=true passedTo=isArgvExpression#2 checkSort#4 checkArraySlice#4 checkReduce#5 checkFind#5 checkCallbackMethod#5 typedArraySpelling#2 checkExpression#2 checkExpression#2 checkExpression#2 checkBulkMethod#5
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
   callee +3:5 isArgvExpression -> @isArgvExpression
@@ -4357,49 +4467,51 @@ function checkArrayMethod(ctx: CheckContext, call: Node, access: Node, args: Nod
   callee +8:32 readonlyWriteMessage -> @readonlyWriteMessage
   callee +11:12 checkSort -> @checkSort
   callee +14:12 checkArraySlice -> @checkArraySlice
-  callee +16:7 arrayMethodTemplateCount -> @arrayMethodTemplateCount
-  callee +17:12 checkCallbackMethod -> @checkCallbackMethod
-  callee +20:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  local +27:11 alias: string (const)
-  callee +27:19 typedArraySpelling -> @typedArraySpelling
-  callee +28:9 typedArrayElement -> @typedArrayElement
-  callee +29:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee +31:93 TypeTable.typeName -> @TypeTable.typeName
-  local +36:9 elem: i32 (const)
-  callee +36:16 TypeTable.refOf -> @TypeTable.refOf
-  local +37:9 spelled: string (const)
-  callee +37:19 TypeTable.typeName -> @TypeTable.typeName
-  local +47:9 elemContext: i32 (const)
-  callee +47:69 TypeTable.isEntered -> @TypeTable.isEntered
-  callee +49:10 checkBuiltinArity -> @checkBuiltinArity
-  callee +50:14 CheckContext.numberType -> @CheckContext.numberType
-  local +52:11 got: i32 (const)
-  callee +52:17 checkExpression -> @checkExpression
-  callee +53:29 TypeTable.assignable -> @TypeTable.assignable
-  callee +54:7 CheckContext.error -> @CheckContext.error
-  callee +54:50 TypeTable.typeName -> @TypeTable.typeName
-  callee +56:12 CheckContext.numberType -> @CheckContext.numberType
-  callee +61:5 checkBuiltinArity -> @checkBuiltinArity
-  callee +65:10 checkBuiltinArity -> @checkBuiltinArity
-  callee +66:14 CheckContext.numberType -> @CheckContext.numberType
-  local +70:11 probe: i32 (const)
-  callee +70:19 TypeTable.baseOf -> @TypeTable.baseOf
-  local +71:11 got: i32 (const)
-  callee +71:17 checkExpression -> @checkExpression
-  callee +77:29 TypeTable.assignable -> @TypeTable.assignable
-  local +78:13 want: string (const)
-  callee +78:20 TypeTable.typeName -> @TypeTable.typeName
-  callee +79:7 CheckContext.error -> @CheckContext.error
-  callee +81:78 TypeTable.typeName -> @TypeTable.typeName
-  callee +84:12 CheckContext.numberType -> @CheckContext.numberType
-  callee +91:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee +98:7 CheckContext.error -> @CheckContext.error
-  local +100:13 got: i32 (const)
-  callee +100:19 checkExpression -> @checkExpression
-  callee +102:9 CheckContext.error -> @CheckContext.error
-  callee +102:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +108:12 checkBulkMethod -> @checkBulkMethod
-  callee +110:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +17:12 checkReduce -> @checkReduce
+  callee +20:12 checkFind -> @checkFind
+  callee +22:7 arrayMethodTemplateCount -> @arrayMethodTemplateCount
+  callee +23:12 checkCallbackMethod -> @checkCallbackMethod
+  callee +26:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  local +33:11 alias: string (const)
+  callee +33:19 typedArraySpelling -> @typedArraySpelling
+  callee +34:9 typedArrayElement -> @typedArrayElement
+  callee +35:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +37:93 TypeTable.typeName -> @TypeTable.typeName
+  local +42:9 elem: i32 (const)
+  callee +42:16 TypeTable.refOf -> @TypeTable.refOf
+  local +43:9 spelled: string (const)
+  callee +43:19 TypeTable.typeName -> @TypeTable.typeName
+  local +53:9 elemContext: i32 (const)
+  callee +53:69 TypeTable.isEntered -> @TypeTable.isEntered
+  callee +55:10 checkBuiltinArity -> @checkBuiltinArity
+  callee +56:14 CheckContext.numberType -> @CheckContext.numberType
+  local +58:11 got: i32 (const)
+  callee +58:17 checkExpression -> @checkExpression
+  callee +59:29 TypeTable.assignable -> @TypeTable.assignable
+  callee +60:7 CheckContext.error -> @CheckContext.error
+  callee +60:50 TypeTable.typeName -> @TypeTable.typeName
+  callee +62:12 CheckContext.numberType -> @CheckContext.numberType
+  callee +67:5 checkBuiltinArity -> @checkBuiltinArity
+  callee +71:10 checkBuiltinArity -> @checkBuiltinArity
+  callee +72:14 CheckContext.numberType -> @CheckContext.numberType
+  local +76:11 probe: i32 (const)
+  callee +76:19 TypeTable.baseOf -> @TypeTable.baseOf
+  local +77:11 got: i32 (const)
+  callee +77:17 checkExpression -> @checkExpression
+  callee +83:29 TypeTable.assignable -> @TypeTable.assignable
+  local +84:13 want: string (const)
+  callee +84:20 TypeTable.typeName -> @TypeTable.typeName
+  callee +85:7 CheckContext.error -> @CheckContext.error
+  callee +87:78 TypeTable.typeName -> @TypeTable.typeName
+  callee +90:12 CheckContext.numberType -> @CheckContext.numberType
+  callee +97:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +104:7 CheckContext.error -> @CheckContext.error
+  local +106:13 got: i32 (const)
+  callee +106:19 checkExpression -> @checkExpression
+  callee +108:9 CheckContext.error -> @CheckContext.error
+  callee +108:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +114:12 checkBulkMethod -> @checkBulkMethod
+  callee +116:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
 function checkBulkMethod(ctx: CheckContext, call: Node, access: Node, args: Node, receiver: i32, scope: Scope): i32 -> @checkBulkMethod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4611,18 +4723,26 @@ function rootText(program: CheckedProgram, table: TypeTable, expr: Node): string
   callee +0:16 referenceRoot -> @referenceRoot
   local +4:9 type: i32 (const)
   callee +5:35 TypeTable.typeName -> @TypeTable.typeName
+function isFindCall(call: Node): boolean -> @isFindCall [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: arrayMethodOfLocal nish_arena_mark nish_arena_release nish_panic_index nish_str_eq
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 arrayMethodOfLocal -> @arrayMethodOfLocal
 function elementSource(program: CheckedProgram, table: TypeTable, expr: Node): Node | null -> @elementSource
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: inlineArrayElement nish_panic_index nish_str_eq unwrapParens
-  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineArrayElement#0 inlineArrayElement#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=inlineArrayElement#1 inlineArrayElement#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: inlineArrayElement isFindCall nish_panic_index nish_str_eq unwrapParens
+  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineArrayElement#0 inlineArrayElement#0 inlineArrayElement#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=inlineArrayElement#1 inlineArrayElement#1 inlineArrayElement#1
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isFindCall#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
   callee +0:17 unwrapParens -> @unwrapParens
   callee +1:40 inlineArrayElement -> @inlineArrayElement
   local +9:11 receiver: Node (const)
   callee +10:9 inlineArrayElement -> @inlineArrayElement
+  callee +14:7 isFindCall -> @isFindCall
+  callee +14:28 inlineArrayElement -> @inlineArrayElement
 function collectMutations(program: CheckedProgram, table: TypeTable, call: Node, out: Mutation[]): void -> @collectMutations
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4979,10 +5099,10 @@ function RefWalk.bind(this: RefWalk, local: Local, value: Node, replaceFrom: i32
 function RefWalk.referencesOf(this: RefWalk, local: Local, value: Node, out: ElementRef[]): void -> @RefWalk.referencesOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: ElementRef.constructor RefWalk.aliasesOf RefWalk.referencesOf elementSource inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq referenceRoot rootText sourceLocal unwrapParens
+  calls: ElementRef.constructor RefWalk.aliasesOf RefWalk.referencesOf elementSource inlineArrayElement isFindCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq referenceRoot rootText sourceLocal unwrapParens
   pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.aliasesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0
   pointer local: size=64 writesThrough=true captured=true passedTo=ElementRef.constructor#1 RefWalk.aliasesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2 inlineArrayElement#2 referenceRoot#0 rootText#2
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2 inlineArrayElement#2 referenceRoot#0 rootText#2 isFindCall#0
   pointer out: size=0 writesThrough=true captured=false passedTo=RefWalk.aliasesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3
   stackSites=0 stackLocals=0
   local -12:11 inner: Node (const)
@@ -4995,6 +5115,7 @@ function RefWalk.referencesOf(this: RefWalk, local: Local, value: Node, out: Ele
   callee -7:21 new ElementRef -> @ElementRef.constructor
   callee -5:11 referenceRoot -> @referenceRoot
   callee -3:11 rootText -> @rootText
+  callee -1:57 isFindCall -> @isFindCall
   callee +5:7 RefWalk.aliasesOf -> @RefWalk.aliasesOf
   callee +5:29 sourceLocal -> @sourceLocal
   callee +9:7 RefWalk.referencesOf -> @RefWalk.referencesOf

@@ -4164,13 +4164,33 @@ holds for the callback methods below too.
   `reject_arr_map_capture_let`.
 
 **`a.filter(pred)`, `a.some(pred)`, `a.every(pred)`, `a.findIndex(pred)`**:
-`pred` answers `boolean` (`reject_arr_filter_not_boolean`). There is **no
-`find`**
-(`` `find` is not supported: TypeScript types its answer `T | undefined` … ``,
-NL2697).
+`pred` answers `boolean` (`reject_arr_filter_not_boolean`).
 
 - *Tests:* `arr_filter`, `arr_some_every`, `arr_find_index`;
-  `reject_arr_filter_not_boolean`, `reject_arr_find`.
+  `reject_arr_filter_not_boolean`.
+
+**`a.find(pred)`** answers `T | undefined`, a *maybe*: it stands where the
+answer of [`m.get(k)`](#map-and-set) may stand and is refused everywhere
+else in the same words. See [`find`](#find).
+
+- *Lowering:* compiled to `std/array.ts`'s `find` or `findIndexed`, or for an
+  element that is a number, a `boolean` or an enum member `findScalar` or
+  `findScalarIndexed`, called directly.
+- *Tests:* `arr_find`, `arr_find_widths`, `arr_find_inline`,
+  `arr_find_callback_writes`, `arr_find_in_loop`; `reject_arr_find_*`.
+
+**`a.reduce(f, init)`** folds the array into one number or `boolean`. `init`
+is required. See [`reduce`](#reduce).
+
+- *Lowering:* compiled to `std/array.ts`'s `reduce` or `reduceIndexed`, called
+  directly.
+- *Tests:* `arr_reduce`, `arr_reduce_resize`, `arr_reduce_functions`;
+  `reject_arr_reduce_*`.
+
+**`reduceRight`, `findLast` and `findLastIndex`** are refused
+(`` `reduceRight` walks the array from its last element … ``, NL2941,
+`reject_arr_reduce_right`, `reject_arr_find_last`,
+`reject_arr_find_last_index`): write the loop that counts down.
 
 **`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
@@ -4370,8 +4390,9 @@ and parameters (`arr_sort_capture`), under the rule in [Function parameters](dec
 
 ### Callback methods and `slice`
 
-`xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)`,
-`xs.forEach(f)` and `xs.slice(...)` are lowered as `sort` is: the checker
+`xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+`xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and `xs.slice(...)`
+are lowered as `sort` is: the checker
 rewrites the call to a template of `std/array.ts`, which a call of one of those
 names loads, and the callback is a compile-time function parameter, so each
 callback gets an instantiation of its own whose loop calls it directly.
@@ -4392,8 +4413,8 @@ the `walk` function measured in
 [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#map-and-set-iteration). An arrow argument
 never assigns a name of the function it is written in (NL2586), and a
 `forEach` callback is no exception, so a running total is a `for...of` loop,
-whose body may assign it; the refusal says so (`reject_foreach_capture_sum`):
-`for (const x of xs) { sum += x }`.
+whose body may assign it, or a [`reduce`](#reduce); the refusal names the loop
+(`reject_foreach_capture_sum`): `for (const x of xs) { sum += x }`.
 
 The callback takes the element, or the element and its index, as TypeScript
 allows. JavaScript passes a third argument, the array itself; Nish refuses a
@@ -4407,8 +4428,8 @@ is written in (`reject_arr_map_capture_let`).
 
 Each method walks the array from index 0 and calls the callback once per
 element, in order, up to the length the array had when the call began, as
-`Array.prototype` does; `some`, `every` and `findIndex` stop at the first
-element that decides. A callback that shrinks the array ends the walk at the
+`Array.prototype` does; `some`, `every`, `find` and `findIndex` stop at the
+first element that decides. A callback that shrinks the array ends the walk at the
 new length, where JavaScript goes on and skips the missing indices. So a
 `forEach` callback that pushes onto its receiver does not visit what it
 pushed, one that stores ahead of the walk is handed the stored value, and one
@@ -4418,11 +4439,74 @@ an element that is an `interface` record is stored inline and copied, so
 `filter(...)[0].id = 10` leaves the receiver's record as it was, as it would
 under Node (`arr_filter`).
 
-**There is no `find`.** TypeScript types `xs.find(f)` as `T | undefined`, and
-Nish has no `undefined`: a program testing `r !== null` would pass `tsc` and
-mean something else under Node. The call is refused with a message that
-points to `findIndex` (NL2697, `reject_arr_find`):
-`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
+#### `reduce`
+
+`xs.reduce(f, init)` starts an accumulator at `init`, replaces it with
+`f(acc, x)` for each element and answers the last one; on an empty array it
+answers `init`. The callback takes the accumulator and the element, and the
+index if it names a third parameter; JavaScript's fourth, the array, is refused
+(NL2942, `reject_arr_reduce_fourth_param`).
+
+**`init` is required** (NL2939, `reject_arr_reduce_no_init`). Without one
+JavaScript starts from element 0 and throws a `TypeError` on an empty array,
+which nothing in the type says.
+
+**The accumulator is a number type or `boolean`**, and its type is `init`'s. An
+array, an object, a `string` or an enum member is refused (NL2940,
+`reject_arr_reduce_array_init`, `_object_init`, `_string_init`,
+`_enum_accumulator`, `_record_accumulator`): every step would build a new one or
+write to one the call hides, so write the loop. A bare numeric literal takes its
+type from the array when the elements are `f64`, `i32` or `i64`, and is the
+[number mode](semantics-decisions/the-compatibility-dialect.md#what-number-means)'s type otherwise, so a sum of `f64` fields over
+an array of records starts from a typed constant, `const zero: f64 = 0`
+(`reject_arr_reduce_literal_over_records`, `_narrow_literal`). A callback that
+answers another type is refused with that rewrite in the message
+(`reject_arr_reduce_answer_type`).
+
+`reduce` adds no [panic site](semantics-decisions/panic-sites.md). The arithmetic in the callback
+keeps its own: an `i32` sum can overflow, at the callback's `+`.
+
+#### `find`
+
+`xs.find(f)` answers the first element for which `f` answers `true`, or
+`undefined`. The answer is a *maybe*, the type `m.get(k)` answers
+([`Map` and `Set`](#map-and-set)): bind it to a `const` and test it against
+`undefined`, or give it a default with `??` (`arr_find`). It may be annotated,
+`const p: P | undefined = ps.find(f)`. In every other place it is refused with
+the codes of `get`, NL2361 to NL2371, and the message names `` `xs.find(...)` ``
+(`reject_arr_find_let`, `_argument`, `_return`, `_field`, `_element`,
+`_template`, `_arithmetic`, `_default`, `_annotated`, `_statement` and the
+rest).
+
+The element is read once, before the callback runs, and that value is the
+answer. A callback that stores into the array it searches does not change
+what comes back (`arr_find_callback_writes`), as under Node.
+
+**An array of records answers a reference to the element**, since such an array
+[stores its records inline](expressions.md#arrays-of-records-are-contiguous). Writing a
+field of the answer writes the array's record, as under Node
+(`arr_find_inline`), and holding the answer across a `push` or `pop` of the
+array is refused as for `ps[i]` (`reject_arr_find_held_push`,
+`_default_held_push`).
+
+For the same reason the callback of a `find` over an array of records `P` may not
+replace one (NL2944). Nothing in its body, nested arrows included, may store to
+an element of a `P[]`, call a method that resizes, sorts or fills one, or pass
+one to a parameter that is not `readonly` (`reject_arr_find_inline_store`,
+`_inline_push`, `_inline_sort`, `_inline_alias`, `_inline_nested`,
+`_inline_passed`, `_inline_named`). The test is on the element type, so another
+array of the same type counts. Writing a field of a record is allowed.
+What a function called by the callback does to an array it was not handed is
+not seen ([codegen.md](../../security/codegen.md), CG-15).
+
+**An element type with a `null` of its own is refused** (NL2943,
+`reject_arr_find_nullable`), and so is a function value
+(`reject_arr_find_function`): a found `null` could not be told from nothing
+found. Use `findIndex` and index the array.
+
+`find` adds no panic site and no bounds check.
+
+#### Ranges and Node
 
 **`slice` panics where JavaScript clamps.** The bounds rule is string
 `slice`'s: `0 <= start <= end <= xs.length`, and anything else exits 1 with
@@ -4448,7 +4532,7 @@ and the no-panic scope refuses one nothing bounds
 (`reject_deny_panics_arr_slice`). Under Node and `--emit-ts` the call
 is the runtime's `sliceArray`, which applies the same check with the same
 words, so the two agree on every input; `map`, `filter`, `some`, `every`,
-`findIndex` and `forEach` are the platform's own `Array.prototype` methods
+`find`, `findIndex`, `forEach` and `reduce` are the platform's own `Array.prototype` methods
 there, and an answer that holds records inline is copied with the runtime's
 `copyRecords`, as the native `push` copies.
 
@@ -4607,7 +4691,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `process.argv` is read-only under a rule of its own rather than this type:
 `` `process.argv` is read-only ``.
 
-There are no other array or string methods (`shift`, `find`, `reduce`,
+There are no other array or string methods (`shift`, `concat`,
 `toUpperCase`, `charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare
@@ -5023,6 +5107,8 @@ and across loop arena scopes like any other object
 It is one probe, and a maybe is read in one of three ways
 ([wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md) §3):
 
+  `xs.find(f)` answers a maybe too, under every rule here ([`find`](#find)).
+
 **Where a maybe may stand**: the initialiser of a `const`, unannotated or
 annotated with the maybe type; the left operand of `??`; and an operand of
 `=== undefined` or `!== undefined`, either way round
@@ -5030,7 +5116,7 @@ annotated with the maybe type; the left operand of `??`; and an operand of
 `V | undefined` or `undefined | V`, and `Node | null | undefined` for a
 nullable `V` (a scalar is no more nullable here than anywhere,
 `reject_map_get_nullable_scalar`), and only as the annotation of a `const`
-initialised from a call of `get`. On a `let` initialised from `get` it is
+initialised from a call of `get` or `find`. On a `let` initialised from `get` it is
 refused as the unannotated `let` is (NL2361, `reject_map_get_let_annotated`),
 and anywhere else it is the union it looks like (`reject_union_undefined`), and
 `undefined` as a value is refused as it always was

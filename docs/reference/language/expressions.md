@@ -766,8 +766,8 @@ change the other (`tests/cases/arr_struct_push_copy`).
 `push` may move the block (`nish_array_grow` bumps a fresh one and copies)
 and `pop` hands the slot back to the next `push`, so a pointer taken before
 either names memory that is no longer the element. A `const` bound to `a[i]`
-or `a.pop()`, and the variable of a `for (const p of a)`, are element
-references; using one after a `push` or `pop` on the same array — or after a
+or `a.pop()`, or to `a.find(f)`, and the variable of a `for (const p of a)`,
+are element references; using one after a `push` or `pop` on the same array — or after a
 call that could push through it, which is any call handed the array as a
 non-`readonly` parameter — is
 `` `p` refers to an element of `ps`, and `ps.push(...)` may move or reuse
