@@ -296,6 +296,7 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
+| [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
@@ -4028,7 +4029,7 @@ still takes grows with it: the tables sized from the cap, such as an
 
 `nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
 `Http2ClientConnection` runs many requests at once over whatever carries its
-bytes. `start` queues its preface, `request` opens a stream and answers its
+bytes; `nish/net/fetch` drives one for you. `start` queues its preface, `request` opens a stream and answers its
 id, and `writeData` sends a body as far as the server's windows and the output
 buffer let it. Hand `feed` what the server sent and call `next` until it
 answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
@@ -4096,7 +4097,9 @@ writes a request's head and `Http1ResponseParser` reads the response, fed
 any slice, refusing every response-smuggling shape RFC 9112 names; [HTTP client](http-client.md)
 shows it.
 
-`nish/net/fetch` is a blocking client for command-line programs:
+`nish/net/fetch` is an HTTP client, over HTTP/2 when an https server picks it
+and HTTP/1.1 otherwise. `await fetch(url)` waits without blocking the process;
+for command-line programs,
 `fetchSync(request, options)` answers the response with a reader for its
 body, and a `FetchSyncClient` keeps a connection alive between fetches. Every
 wait has a timeout, every body a cap, and redirects and proxies are followed

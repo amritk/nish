@@ -1,0 +1,14 @@
+{
+  "name": "pkg-link-frameworks-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "frameworks": [
+        "-lx",
+        "../Evil",
+        "A,B",
+        "Metal Kit"
+      ]
+    }
+  }
+}
