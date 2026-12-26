@@ -22,6 +22,9 @@ const PROGRAM = `import { monotonicNanos } from "nish:process"
 import { gfxMasterVolume, gfxMute } from "nish/gfx/audio"
 import { gfxStreamClose, gfxStreamLead, gfxStreamNeeds, gfxStreamPush, gfxStreamRefused, gfxStreamUnderruns } from "nish/gfx/stream"
 
+// At module level, where a game keeps the block it fills each step.
+const small = new Float32Array(256)
+
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_audio_peak(): f64
 
@@ -58,7 +61,6 @@ export const main = (): i32 => {
   }
   console.log(\`new needs \${gfxStreamNeeds()} lead \${gfxStreamLead()} dry \${gfxStreamUnderruns()}\`)
   const wide = new Float32Array(20000)
-  const small = new Float32Array(256)
   console.log(\`none \${gfxStreamPush(small, 0)} \${gfxStreamPush(small, -1)}\`)
   console.log(\`past the samples \${gfxStreamPush(small, 129)}\`)
   console.log(\`past the queue \${gfxStreamPush(wide, 8193)}\`)

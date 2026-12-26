@@ -157,7 +157,7 @@ export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
 }
 
 /**
- * `gfxAddSound` for 32-bit samples, which a `Float32Array` also is: the same
+ * `gfxAddSound` for samples held as `f32[]`: the same
  * sound stores the same samples and is refused for the same reasons.
  *
  * @param samples the sound, one channel

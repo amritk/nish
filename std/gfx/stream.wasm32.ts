@@ -40,7 +40,7 @@ const heldSample = (v: f64): f64 => {
 const queuedFrames = (): i32 => toI32(GFX_STREAM[0] - GFX_STREAM[1] + GFX_STREAM[2])
 
 /** Copies `frames` frames into the ring; whether they fitted. */
-const queueFrames = (samples: readonly f32[], frames: i32): boolean => {
+const queueFrames = (samples: Float32Array, frames: i32): boolean => {
   const first: i32 = toI32(GFX_STREAM[0] % toF64(GFX_STREAM_QUEUE_MAX))
   if (first < 0 || first >= GFX_STREAM_QUEUE_MAX || frames < 1 || frames > GFX_STREAM_QUEUE_MAX) {
     return false
@@ -91,7 +91,7 @@ export const gfxStreamNeeds = (): i32 => {
  * @returns `frames`, or 0 with nothing queued for fewer than one frame, more
  *   than `samples` holds or more than `GFX_STREAM_QUEUE_MAX` has room for
  */
-export const gfxStreamPush = (samples: readonly f32[], frames: i32): i32 => {
+export const gfxStreamPush = (samples: Float32Array, frames: i32): i32 => {
   const ahead: i32 = queuedFrames()
   if (
     frames < 1 ||

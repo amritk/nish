@@ -19,8 +19,8 @@ draws its own pixels instead of sprites can still use the loop, through
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
-`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh` and
-`nish/gfx/clock`.
+`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
+`nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -1987,6 +1987,9 @@ gfxPlaySoundWith(COIN, 0.8, 0.0, 2.0, 20000.0)
 gfxMasterVolume(0.5)
 ```
 
+Samples held as `f32[]` are added with `gfxAddSound32`,
+which is `gfxAddSound` in every other way.
+
 The rate runs from 0.25 to 4 times the sound's own speed, and the cutoff of
 the low-pass filter from 20 to 20000 Hz, where 20000 is no filter. Both are
 set when the sound starts and hold until it ends. For distance, work out the
@@ -2021,3 +2024,58 @@ it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
 canvas, and every play before that is silent. `startGfx(canvas, url, {
 AudioContext })` takes another context class, for a test or a page that
 routes sound its own way.
+
+### Sound made while the game runs
+
+`nish/gfx/stream` plays stereo sound the game computes as it goes: an engine
+that follows the throttle, or music that follows the play. Each step, ask how
+many frames it needs, make that many and push them. They play one after
+another with no gap:
+
+```ts
+import { gfxStreamNeeds, gfxStreamPush, GFX_STREAM_QUEUE_MAX, GFX_STREAM_RATE } from "nish/gfx/stream"
+
+const block = new Float32Array(2 * GFX_STREAM_QUEUE_MAX) // left, right, left, right, ...
+const phase = new Float64Array(1) // how far through its wave the sound is, from 0 to 1
+
+// In the step hook: a saw wave at `hz`, a little louder on the left.
+const engine = (hz: f64): void => {
+  const frames = gfxStreamNeeds()
+  let turn = phase[0]
+  for (let i = 0; i < frames && i < GFX_STREAM_QUEUE_MAX; i++) {
+    turn += hz / toF64(GFX_STREAM_RATE)
+    turn -= Math.floor(turn)
+    block[2 * i] = toF32(0.3 * (turn - 0.5))
+    block[2 * i + 1] = toF32(0.2 * (turn - 0.5))
+  }
+  phase[0] = turn
+  if (frames > 0) {
+    gfxStreamPush(block, frames)
+  }
+}
+```
+
+A frame is a left and a right sample, at 48000 frames a second.
+`gfxStreamNeeds` answers a multiple of 128, or 0 when enough is queued. Keep
+what the sound depends on, like `phase` here, from one block to the next, and
+move a volume over a block instead of at its edge: a jump is heard as a click.
+
+The stream keeps itself 32 ms ahead at first (`gfxStreamLead`, in frames).
+When a slow step lets it run dry the player hears silence,
+`gfxStreamUnderruns` goes up by one however long the silence lasts, and the
+lead grows by about 11 ms, up to 99 ms. It does not shrink again.
+
+`gfxStreamPush` answers the frames it queued: all of them, or 0 when it
+refuses. It refuses fewer than one frame, more than the samples hold, and more
+than fit in the queue of 8192 frames; `gfxStreamRefused` counts those. A sample
+past -4 to 4 is held to the nearest end, and a NaN is played as 0. The stream
+is added to the voices, so `gfxMute`, `gfxMasterVolume` and the limit on loud
+sums reach it too.
+
+To stop, fade to 0 and call `gfxStreamClose`, which drops what is queued. A
+game that only stops pushing counts an underrun.
+
+With no audio device, and on a page before the first key, pointer or touch,
+the blocks are dropped in the time they would have played for, so the game
+makes the same ones. A browser stops the frames of a hidden tab, so the sound
+stops with the game, and one underrun is counted when the player comes back.

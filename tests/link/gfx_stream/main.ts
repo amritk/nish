@@ -20,6 +20,9 @@ import {
   gfxStreamUnderruns,
 } from "../../../std/gfx/stream.wasm32"
 
+// At module level, where a game keeps the block it fills each step.
+const block = new Float32Array(16386) // one frame more than GFX_STREAM_QUEUE_MAX
+
 const check = (name: string, got: f64, want: f64): void => {
   console.log(got === want ? `ok ${name}` : `FAIL ${name}: got ${got}, want ${want}`)
 }
@@ -27,7 +30,6 @@ const check = (name: string, got: f64, want: f64): void => {
 const count = (name: string, got: i32, want: i32): void => check(name, toF64(got), toF64(want))
 
 export const main = (): i32 => {
-  const block = new Float32Array(16386) // one frame more than GFX_STREAM_QUEUE_MAX
   // The lead: 20 to 33 ms at first, a step an underrun, never past 100 ms.
   count("first lead", gfxStreamLead(), GFX_STREAM_LEAD_MIN)
   check("first lead is 32 ms", (toF64(gfxStreamLead()) * 1000.0) / toF64(GFX_STREAM_RATE), 32.0)
