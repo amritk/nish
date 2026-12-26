@@ -11,6 +11,7 @@
 // than the six `try`/`catch` sites stage0's `src/` uses.
 
 import { attachOverloads } from "../features/compat/overloads"
+import { isBoundedWait } from "../features/async/check"
 import { recordAccumulation } from "../features/accumulate/check"
 import { removedFileBuiltin } from "./builtins"
 import {
@@ -857,7 +858,7 @@ export class Checker {
       } else if (imp.specifier === ASYNC_SPECIFIER) {
         if (imp.importedName === "WaitOutcome") {
           imp.specifier = ASYNC_STD_SPECIFIER
-        } else if (imp.importedName === "readableWithin" || imp.importedName === "writableWithin") {
+        } else if (isBoundedWait(imp.importedName)) {
           bounded = true
         }
       }
@@ -2035,7 +2036,10 @@ export class Checker {
     // duplicate-import mistake whatever it names, a builtin included.
     const typeImport = this.importedType(imp.localName)
     if (typeImport !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${writtenSpecifier(typeImport.specifier)}\``)
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already imported from \`${writtenSpecifier(typeImport.specifier)}\``
+      )
       return
     }
     // A `nish:` import names a builtin, so it never looks at `target`: there is

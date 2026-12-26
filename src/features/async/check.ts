@@ -168,7 +168,7 @@ const isKernelWait = (name: string): boolean =>
   name === "writableWithin"
 
 /** Whether `name` is a `nish:async` wait that also takes a deadline. */
-const isBoundedWait = (name: string): boolean => name === "readableWithin" || name === "writableWithin"
+export const isBoundedWait = (name: string): boolean => name === "readableWithin" || name === "writableWithin"
 
 /** Whether `name` is one of `nish:async`'s cancellation calls, plain calls written anywhere. */
 const isTaskCall = (name: string): boolean =>
