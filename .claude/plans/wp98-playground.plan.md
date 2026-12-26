@@ -1,6 +1,6 @@
 ---
 name: WP98 — a browser playground at playground.nishlang.com
-overview: A page where a visitor edits a Nish program and presses Run, and the real compiler, LLVM and the linker, all as wasm, build it to a wasm32 program that runs in a worker. It is the wasm32 build of `nish run`, served from Cloudflare Pages out of `playground/` in this repo.
+overview: A page where a visitor edits a Nish program and presses Run, and the real compiler, LLVM and the linker, all as wasm, build it to a wasm32 program that runs in a worker. It is the wasm32 build of `nish run`, served from Cloudflare out of `playground/` in this repo.
 priority: 80
 labels: [ready]
 issue: 2782
@@ -67,9 +67,9 @@ stages:
         content: Add the Chromium checks to the playground section of tests/run.js for hello, a diagnostic, stdin and Stop — see WP98 S3
         status: completed
   - id: s4-deploy
-    title: WP98 S4 — playground.nishlang.com on Cloudflare Pages, deployed from each release
-    goal: Each release deploys playground/dist to Cloudflare Pages at playground.nishlang.com with COOP and COEP headers, and every PR that touches its inputs builds it.
-    verification: The deploy workflow's run on a release is green, the live page runs hello, and its response headers carry COOP and COEP
+    title: WP98 S4 — playground.nishlang.com on Cloudflare, deployed from main
+    goal: Cloudflare builds playground/dist from main and serves it at playground.nishlang.com with COOP and COEP headers, and every PR that touches its inputs runs the same build.
+    verification: Cloudflare's build of main is green, the live page runs hello, and its response headers carry COOP and COEP
     status: pending
     issue: 2786
     todos:
@@ -77,10 +77,10 @@ stages:
         content: Add playground/_headers with COOP, COEP and cache lifetimes for dist — see WP98 S4
         status: pending
       - id: s4-workflow
-        content: Add the playground workflow that builds on PRs touching its inputs and deploys with wrangler pages deploy on release — see WP98 S4
+        content: Add playground/cloudflare.sh and playground/wrangler.jsonc, which Cloudflare builds and deploys with, and the workflow that runs the script on PRs touching its inputs — see WP98 S4
         status: pending
       - id: s4-owner-setup
-        content: Owner creates the Pages project, the playground.nishlang.com domain and the deploy token secret — see WP98 S4
+        content: Owner connects the repository to a Worker in Cloudflare and adds the playground.nishlang.com domain — see WP98 S4
         status: pending
   - id: s5-docs
     title: WP98 S5 — the playground in the docs, the guide and the notices
@@ -152,7 +152,7 @@ What exists:
 - **Two commands build a program,** taken from what `nish --profile wasi` runs: `clang --target=wasm32-wasi -Oz -DNDEBUG -ffp-contract=off -ffunction-sections -fdata-sections -c main.ll`, then `wasm-ld` with `--gc-sections --strip-all` over `main.o`, the precompiled runtime objects, wasi-libc and compiler-rt's builtins. The runtime is compiled ahead of time; the page never compiles C.
 - **`--allow-panics` is on by default** in the page, with a toggle for the strict rule. A playground that refuses most beginner programs teaches the wrong lesson first.
 - **One file in v1.** The engine already reads multi-module programs; tabs are a UI addition for later.
-- **Its own host.** `playground.nishlang.com` on Cloudflare Pages, so the page sets COOP and COEP (for `SharedArrayBuffer` stdin) and long cache lifetimes for the toolchain, apart from the docs build.
+- **Its own host.** `playground.nishlang.com` on Cloudflare, so the page sets COOP and COEP (for `SharedArrayBuffer` stdin) and long cache lifetimes for the toolchain, apart from the docs build.
 - **Code in `playground/`,** built from this repo's `src/`, `std/` and `runtime/`, so CI catches a change that breaks it. The page's JS dependencies (CodeMirror 6, xterm.js) are pinned dev dependencies bundled at build time under `.claude/node.md`'s rules.
 
 ## WP98 S0 — the browser compiler reads the standard library
@@ -218,9 +218,9 @@ Size M.
 
 Size S.
 
-- `playground/_headers`: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every path, and immutable cache lifetimes for the hashed toolchain files.
-- `.github/workflows/playground.yml`: on pull requests whose paths include `playground/`, `web/`, `src/`, `std/` or `runtime/`, run `playground/build.mjs`; on `release: published`, build the same and deploy `playground/dist` with `wrangler pages deploy`. Deploying per release keeps the page on the version npm ships. Check `scripts/ci-scope.mjs` covers the new workflow's inputs ("A CI lane reads what its commands read").
-- **Owner setup, once:** create the Cloudflare Pages project, point `playground.nishlang.com` at it, and add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. An agent cannot do these; the stage's PR says so and the workflow's deploy step fails clearly without them.
+- `playground/_headers`: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every path, and a cache lifetime that revalidates, because no file of `dist/` has a hash in its name.
+- `.github/workflows/playground.yml`: on pull requests whose paths include `playground/`, `web/`, `src/`, `std/` or `runtime/`, run `playground/cloudflare.sh`, the command Cloudflare builds the site with on a push to `main`. The repository deploys nothing itself and holds no Cloudflare token. Check `scripts/ci-scope.mjs` covers the new workflow's inputs ("A CI lane reads what its commands read").
+- **Owner setup, once:** connect the repository to a Worker named `nish-playground` with the settings in `playground/README.md`, and point `playground.nishlang.com` at it. An agent cannot do these; the stage's PR says so.
 
 ## WP98 S5 — docs, guide and notices
 
