@@ -15,11 +15,13 @@
 //
 // Some lanes are deferred instead (`pullRequests: false`): the jobs that run
 // one platform's code no other job runs (NEON and the ARMv8 kernels, Apple's
-// detection, Windows, the graphics drivers) and a live server. A pull request
-// runs one only when it changes a path of the lane's `pullRequestPaths`, the
-// code that platform path or that server exchange is in (`cross_macos` lists
-// none, so no file a pull request changes there runs it), and otherwise leaves
-// it, with the other platforms' `bootstrap` and `nish-cmp-elision` rows
+// detection, Windows, the graphics drivers), a live server, and the two
+// compiler checks that never failed on a pull request by themselves
+// (`bootstrap`, `nish-cmp-elision`). A pull request runs one only when it
+// changes a path of the lane's `pullRequestPaths`, the code that platform path,
+// that server exchange or that check is in (`cross_macos` lists none, so no
+// file a pull request changes there runs it), and otherwise leaves it, with
+// the other platforms' `bootstrap`, `nish-cmp` and `nish-cmp-elision` rows
 // (`rows=native`), to the Release PR's dispatched run and the release, which
 // run every lane. `ci:full` and NISH_CI_SCOPE=full run them on a pull request
 // too, and so does every change this script fails closed on: a deleted file
@@ -30,8 +32,10 @@
 // The suite runs what reads a changed file (`relatedChecks`): the sections
 // `tests/section-reads.json` records as reading it, and the link programs and
 // golden cases that import it, over one to nine shards by their cost
-// (`dealRelated`). A file no row names runs all of it, and so does a checkout
-// this script cannot read. The jobs that build or compare the compiler are off
+// (`dealRelated`). A change to the compiler or the runtime, which every section
+// runs, is given a core that has caught what such changes broke (`coreOf`), and
+// the Release PR the rest. A file no row names runs all of it, and so does a
+// checkout this script cannot read. The jobs that build or compare the compiler are off
 // for a change outside `src/` and `runtime/` that they are not themselves the
 // test of (`COMPILER_FREE`).
 //
@@ -212,6 +216,16 @@ export const LANES = [
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched verbatim
     names: ["nish-cmp elision (${{ matrix.seed.asset }})"],
     minutes: 7.1,
+    // It failed on six recorded pull requests and never as the only job, so
+    // one runs it only for the pass whose elisions it checks, for the check,
+    // and for the list of rows it is built from.
+    pullRequests: false,
+    pullRequestPaths: [
+      ...SEED_FILES,
+      "src/analysis/bounds.ts",
+      "src/analysis/ranges.ts",
+      "tests/differential/soundness.js",
+    ],
     // tests/differential/soundness.js over tests/cases and the differential corpus.
     reads: [...COMPILER, ...CORPUS],
     inert: [...INERT, "tests/**"],
@@ -224,6 +238,21 @@ export const LANES = [
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched verbatim
     names: ["bootstrap (${{ matrix.seed.asset }})"],
     minutes: 6.4,
+    // No recorded pull request failed it: the `test` job builds the compiler
+    // from the seed too, and for a change to `src/` or `std/` runs the fixed
+    // point itself while this is off (`delegateFlags`). A pull request runs it for its own scripts and
+    // contract, and for the list of rows it is built from.
+    pullRequests: false,
+    pullRequestPaths: [
+      ...SEED_FILES,
+      "scripts/bootstrap.sh",
+      "scripts/check-hardening.mjs",
+      "scripts/fetch-seed.sh",
+      "scripts/nish-compiler.sh",
+      "scripts/verify-binaries.sh",
+      "tests/nish/**",
+      "tests/self/bootstrap.js",
+    ],
     // scripts/bootstrap.sh --verify, scripts/check-hardening.mjs and the
     // tests/nish/cli.ts contract, whose built binary compiles fixtures from
     // tests/cases and tests/link. The `test` job's fixed point is delegated
@@ -577,13 +606,13 @@ export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false)
 
 /**
  * The matrix jobs whose other platforms' rows a pull request leaves to the
- * Release PR
- * under `rows=native`: the seed rows of `bootstrap` and `nish-cmp-elision`,
- * of which only x86_64-linux's runs. `nish-cmp` keeps every row: its
- * aarch64-linux row failed alone on two of the recorded pull requests
- * (#1658, #1714), a difference that pull request had to declare.
+ * Release PR under `rows=native`: the jobs with a row per seed, of which only
+ * x86_64-linux's runs. `nish-cmp`'s aarch64-linux row failed alone on two early
+ * pull requests (#1658, #1714), a difference each had to declare; on the next
+ * 145 it failed on, the x86_64-linux row failed with it every time
+ * (docs/wp10-ci.md, "Scoped lanes").
  */
-export const NATIVE_ROW_JOBS = ["bootstrap", "nish-cmp-elision"]
+export const NATIVE_ROW_JOBS = ["bootstrap", "nish-cmp", "nish-cmp-elision"]
 
 /** The one seed asset a `rows=native` run keeps. */
 export const NATIVE_ASSET = "x86_64-linux"
@@ -595,7 +624,7 @@ export const NATIVE_ASSET = "x86_64-linux"
  * @returns {boolean} true for a non-x86_64-linux row of a `NATIVE_ROW_JOBS` job
  */
 export const otherPlatformRow = (display) => {
-  const m = /^(bootstrap|nish-cmp elision) \(([^()]+)\)$/.exec(display)
+  const m = /^(bootstrap|nish-cmp|nish-cmp elision) \(([^()]+)\)$/.exec(display)
   return m !== null && m[2] !== NATIVE_ASSET
 }
 
@@ -874,6 +903,9 @@ export const IMPLICIT_MODULES = [
 /** The `nish:` modules that are a file of `std/`; every other one is the compiler's own. */
 const NISH_FILES = { "nish:region": "std/region.ts", "nish:secret": "std/secret.ts" }
 
+/** The suite's own machinery, whose imports are in every run. */
+const HARNESS = ["tests/suite/harness.js", "tests/suite/sections.js"]
+
 /** The files a module takes in with no import statement: `std/temporal-tzdata.ts` is swapped for the embedded one, which holds the zones. */
 const UNSEEN_EDGES = [
   ["std/temporal-tzdata.ts", "std/temporal-tzdata-embedded.ts"],
@@ -1015,6 +1047,28 @@ const areaKeys = (text, sections) => {
 }
 
 /**
+ * The files each file loads by a static import, itself first.
+ *
+ * @param {string} dir the repository's root
+ * @param {string[]} starts the files to begin at
+ * @param {(file: string) => boolean} within whether to go on through a file
+ * @returns {Set<string>} each file once
+ */
+const loads = (dir, starts, within = () => true) => {
+  const seen = new Set(starts)
+  for (const file of seen) {
+    const at = path.join(dir, file)
+    if (!/\.m?js$/.test(file) || !within(file) || !fs.existsSync(at)) {
+      continue
+    }
+    for (const spec of importsOf(fs.readFileSync(at, "utf8")).filter((s) => s.startsWith("."))) {
+      seen.add(path.posix.join(path.posix.dirname(file), spec))
+    }
+  }
+  return seen
+}
+
+/**
  * What the selection reads of a checkout. It throws on whatever it cannot
  * read, and `decide` then runs everything.
  *
@@ -1037,6 +1091,21 @@ export const readTree = (dir = root) => {
     }
   }
   const sections = sectionKeys(dir)
+  const areas = Object.fromEntries(
+    files
+      .filter((f) => /^tests\/suite\/[^/]+\.js$/.test(f))
+      .map((f) => [f, areaKeys(fs.readFileSync(path.join(dir, f), "utf8"), sections)])
+  )
+  // A file the harness loads is in every run; one an area loads is that area's.
+  const harness = loads(dir, HARNESS)
+  const helpers = new Map()
+  for (const [area, keys] of Object.entries(areas)) {
+    for (const file of harness.has(area) ? [] : loads(dir, [area], (f) => !harness.has(f))) {
+      if (file !== area && !harness.has(file)) {
+        helpers.set(file, [...(helpers.get(file) ?? []), ...keys])
+      }
+    }
+  }
   const stems = (re) => new Set(files.flatMap((f) => re.exec(f)?.[1] ?? []))
   const tree = {
     files: new Set(files),
@@ -1044,19 +1113,13 @@ export const readTree = (dir = root) => {
     rows: reads.sections,
     costs,
     sections,
-    areas: Object.fromEntries(
-      files
-        .filter((f) => /^tests\/suite\/[^/]+\.js$/.test(f))
-        .map((f) => [f, areaKeys(fs.readFileSync(path.join(dir, f), "utf8"), sections)])
-    ),
+    areas,
+    harness,
+    helpers,
     cases: stems(/^tests\/cases\/([^/]+)\.ts$/),
     links: stems(/^tests\/link\/([^/]+)\/main\.ts$/),
     refused: stems(/^tests\/link\/([^/]+)\/expected\.err$/),
     importers,
-    compiler: reached(
-      files.filter((f) => f.startsWith("src/")),
-      edges
-    ),
     implicit: reached(
       IMPLICIT_MODULES.map((m) => `std/${m}.ts`),
       edges
@@ -1071,29 +1134,239 @@ export const readTree = (dir = root) => {
 }
 
 /** What every section reads or runs through, so a change to one runs everything. */
-const SUITE_WIDE = [
-  "src/**",
-  "runtime/**",
-  "tests/run.js",
-  "tests/suite/harness.js",
-  "tests/suite/sections.js",
-  "tests/pool.js",
-  "tests/suite-source.js",
-  "tests/link-results.js",
-]
+const SUITE_WIDE = ["tests/run.js", ...HARNESS, "tests/link-results.js"]
 
 /** What the suite's start-up reads that is chosen by a rule of its own: a program, a module or a section. */
 const STARTUP_APART = ["std/**", "tests/cases/**", "tests/link/**", "tests/suite/*.js"]
 
-/** The files that hold a loop over every case and over every link program: a change to one runs them all. */
+/**
+ * The sections that only scan text. A start-up file that no other section
+ * reads and no file of the suite imports has no reader this script can name.
+ */
+const SCANNERS = ["arrowCorpus", "ciScope", "licences", "workflowPermissions"]
+
+/** The compiler's own sources, and the native runtime's. */
+const COMPILER_SOURCE = "src/**/*.ts"
+const RUNTIME_SOURCE = ["runtime/**/*.c", "runtime/**/*.h"]
+
+/**
+ * What a change to the compiler runs: every golden case, and the sections that
+ * hold its output, its diagnostics, its own build and its costs. Nearly every
+ * section and link program compiles something, so "whatever reads it" is the
+ * whole suite; these are the ones that failed on the pull requests that
+ * changed `src/` (docs/wp10-ci.md, "What a change to the compiler runs"). The
+ * link programs are left to `nish-cmp`, which compiles each with the released
+ * compiler and this one and compares the two, and to the Release PR's run.
+ */
+export const COMPILER_CORE = [
+  "arrowCorpus",
+  "bench",
+  "cSymbols",
+  "classPrivate",
+  "cliChecks",
+  "diagnostics",
+  "gatheredGuard",
+  "panicKinds",
+  "performance",
+  "releaseChecks",
+  "selfHosting",
+  "sizeBudgets",
+  "stdPanics",
+  "wasiLinks",
+]
+
+/** The part of the compiler one more section is the test of. */
+const COMPILER_AREAS = [{ files: ["src/emit-ts/**"], sections: ["emitTs"] }]
+
+/** What a change to a C unit every native program links runs, beside its own area: every golden case, and these. */
+const RUNTIME_CORE = [
+  "bench",
+  "cSymbols",
+  "hardening",
+  "runtimeChecks",
+  "sanitizers",
+  "sizeBudgets",
+  "wasiLinks",
+]
+
+/** The sections that open sockets, and those that run threads. */
+const NET_SECTIONS = [
+  ...[
+    "hostSocket",
+    "netDualStack",
+    "netHttp2TlsClock",
+    "netHttpServerFlush",
+    "netLimits",
+    "netLoop",
+    "netMss",
+  ],
+  ...[
+    "netReadSplit",
+    "netSetOption",
+    "netStartup",
+    "netTcp",
+    "netTcpConnect",
+    "netTlsTcp",
+    "netUdp",
+    "netUnix",
+  ],
+]
+const THREAD_SECTIONS = [
+  ...["fsExistsSyncThreadsLl", "histogramAtomic", "parDstShort", "parMapVector", "threadChannelStringMany"],
+  "threadWasi",
+]
+
+/**
+ * What each file of `runtime/` is the code of: the sections that test it and
+ * the first words of the link programs that do. A C unit is in almost every
+ * section's row, because almost every section links a native program, so the
+ * rows cannot say. `core` adds {@link RUNTIME_CORE} and the golden cases, and
+ * `cases` the golden cases alone. A C file this names none of runs the core
+ * and every link program; any other file's readers are its rows', and what this
+ * adds to them.
+ */
+export const RUNTIME_AREAS = [
+  {
+    files: ["runtime/runtime.c", "runtime/nish.h"],
+    core: true,
+    sections: ["arenaUsingExitPaths", "arrayChecks", "builderRuntime", "gfxDemos", "simd"],
+    links: ["arena", "arr", "builder", "closure", "region", "rt", "struct"],
+  },
+  {
+    files: ["runtime/runtime-text.c"],
+    core: true,
+    sections: ["builderRuntime", "stdTextIndexOf"],
+    links: ["builder", "json", "std_bytes", "std_json", "std_text"],
+  },
+  {
+    files: ["runtime/runtime-net.c", "runtime/runtime-uring.c"],
+    core: true,
+    sections: NET_SECTIONS,
+    links: ["httparena", "net", "std_dns", "std_http", "std_http1", "tfb"],
+  },
+  { files: ["runtime/runtime-async.c"], core: true, sections: NET_SECTIONS, links: ["async", "net"] },
+  {
+    files: ["runtime/runtime-parallel.c", "runtime/runtime-cross.c"],
+    core: true,
+    sections: ["gfxDemos", ...THREAD_SECTIONS],
+    links: ["atomic", "par", "parallel", "sync", "thread"],
+  },
+  {
+    files: ["runtime/runtime-os.c"],
+    core: true,
+    sections: ["osHost", "rt4Nofollow", "spawnFds"],
+    links: ["cli", "fs", "spawn", "std_cli", "std_host"],
+  },
+  {
+    files: ["runtime/runtime-host.c"],
+    core: true,
+    sections: ["hostSocket", "osHost"],
+    links: ["std_host", "std_temporal", "temporal"],
+  },
+  {
+    files: ["runtime/runtime-region.c"],
+    core: true,
+    sections: ["arenaRemoved", "arenaUsingExitPaths"],
+    links: ["arena", "region"],
+  },
+  {
+    files: ["runtime/runtime-sandbox.c"],
+    core: true,
+    sections: ["capabilities", "sandbox", "sandboxGrants"],
+    links: ["caps", "sandbox"],
+  },
+  { files: ["runtime/runtime-shm.c"], core: true, sections: [], links: ["std_shm", "sync"] },
+  {
+    files: ["runtime/runtime-term.c"],
+    core: true,
+    sections: ["stdTerm", "term", "termIo", "termWasi"],
+    links: ["std_term"],
+  },
+  {
+    files: ["runtime/runtime-aes.c", "runtime/runtime-chacha20.c", "runtime/runtime-sha256.c"],
+    core: true,
+    sections: ["cryptoChecks", "simd"],
+    links: ["chacha20", "crypto", "sha256"],
+  },
+  {
+    files: ["runtime/runtime-checksum.c"],
+    core: true,
+    sections: ["simd"],
+    links: ["compress", "std_compress", "std_gzip"],
+  },
+  {
+    files: ["runtime/runtime-bytes.c"],
+    core: true,
+    sections: ["jsonTokLanes", "nishSimd", "simd", "stdJsonTokenizer"],
+    links: ["json", "std_bytes", "std_json"],
+  },
+  {
+    files: ["runtime/runtime-simd.c"],
+    core: true,
+    sections: ["cpuLevel", "nishSimd", "simd"],
+    links: ["simd"],
+  },
+  // Linked by nothing but its own programs, so its rows are its readers.
+  { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks"], links: ["wasm"] },
+  {
+    files: ["runtime/sqlite/*"],
+    sections: ["sqliteObjects", "sqliteWalFull"],
+    links: ["sqlite", "std_sqlite"],
+  },
+  {
+    files: ["runtime/gfx/*"],
+    sections: ["gfx", "gfxDemos", "gfxMat4Alloc", "gfxPageScope", "uiPrograms"],
+    links: ["gfx"],
+  },
+  // The declarations `tsc` holds every case to, and what a case runs under Node on.
+  { files: ["runtime/**/*.d.ts", "runtime/**/*.d.mts"], sections: ["releaseChecks"], links: [] },
+  {
+    files: [
+      "runtime/nish.mjs",
+      "runtime/shim.mjs",
+      "runtime/core.mjs",
+      "runtime/node.mjs",
+      "runtime/core/*.mjs",
+    ],
+    cases: true,
+    sections: [],
+    links: [],
+  },
+]
+
+/**
+ * The files that hold the loop over every golden case and the loop over every
+ * link program. A change to the first runs every case, which is four minutes
+ * of one machine. The programs are most of an hour, and a change to
+ * their file is nearly always to a section beside the loop, so it runs one in
+ * {@link LINK_SAMPLE}: enough to fail on a loop that is broken.
+ */
 const CASES_AREA = "tests/suite/cases.js"
 const LINK_AREA = "tests/suite/link.js"
+const LINK_SAMPLE = 10
+
+/** The section that fails when a file's sections are not called from `tests/run.js`. */
+const CALLS_CHECKED = "ciScope"
+
+/**
+ * Whether a change to `tests/run.js` comes with one to a file of sections. The
+ * file is the list of calls that starts each section in its order, and a new
+ * section adds its import and its call there, so the sections of the other
+ * file are what it changes, with {@link CALLS_CHECKED}. A change to the list
+ * alone runs everything, and so does one with the harness, by a rule of its own.
+ */
+const callsSection = (files) =>
+  files.some((f) => /^tests\/suite\/[^/]+\.js$/.test(f.path) && f.status !== "removed")
 
 /** The self-hosting section, whose row is `everything`, so it is chosen by {@link SELF_HOSTED} instead. */
 const SELF_HOSTING = "selfHosting"
 
 /** The self-hosting section's own files, which its `everything` row cannot name. */
-const SELF_HOSTED_OWN = ["tests/self/**", "tests/lexer/**", "tests/parser/**"]
+const SELF_HOSTED_OWN = [
+  ...["tests/self/**", "tests/lexer/**", "tests/parser/**"],
+  // The comparison with the last release and its declared differences, whose own checks this section runs.
+  ...["tests/nish-cmp*.js", "tests/nish-cmp/*.js"],
+]
 
 /**
  * What else changes an answer of the self-hosting section: the corpus its
@@ -1123,6 +1396,9 @@ const EXAMPLES_READS = [
   "scripts/**",
   "tests/smoke/**",
   "tests/allow-panics.js",
+  // What every one of them is compiled by, and links or runs on.
+  "src/**",
+  "runtime/**",
 ]
 
 /** The statuses under which a file is new, so the directory it is in lists differently. */
@@ -1142,6 +1418,47 @@ const programOf = (file, tree) => {
     }
   }
   return tree.links.has(link) ? ["links", link] : null
+}
+
+/**
+ * What a change to the compiler or the runtime runs whatever its rows say, as
+ * the lists of a {@link Selection}; empty for any other file. A module of
+ * {@link IMPLICIT_MODULES} is part of programs that do not import it, so it is
+ * tested as the compiler is.
+ */
+const coreOf = (file, tree) => {
+  const own = { sections: [], links: [], cases: [] }
+  if (matches(file, [COMPILER_SOURCE]) || tree.implicit.has(file)) {
+    own.sections.push(...COMPILER_CORE)
+    own.cases.push(...tree.cases)
+    own.sections.push(...COMPILER_AREAS.filter((a) => matches(file, a.files)).flatMap((a) => a.sections))
+  }
+  const areas = RUNTIME_AREAS.filter((a) => matches(file, a.files))
+  const unknown = areas.length === 0 && matches(file, RUNTIME_SOURCE)
+  for (const area of unknown ? [{ core: true, sections: [], links: null }] : areas) {
+    const ofArea = (name) => area.links === null || area.links.some((word) => name.startsWith(`${word}_`))
+    own.sections.push(...(area.core ? RUNTIME_CORE : []), ...area.sections)
+    own.links.push(...[...tree.links].filter(ofArea))
+    own.cases.push(...(area.core || area.cases ? tree.cases : []))
+  }
+  own.sections = own.sections.filter((key) => tree.sections.includes(key))
+  return own
+}
+
+/**
+ * The sections whose row names a file, less `selfHosting`. A row that holds
+ * all of `src/` or `runtime/`, or a directory of it, only says that the
+ * section compiles or links something, so for a file of those a row counts
+ * when it names the file closer than by `**`; and none does for a C unit of
+ * {@link RUNTIME_CORE}'s.
+ */
+const readersOf = (file, tree) => {
+  if (RUNTIME_AREAS.some((a) => a.core && matches(file, a.files))) {
+    return []
+  }
+  const wide = (glob) => /^(?:src|runtime)\/(?:.*\/)?\*\*$/.test(glob)
+  const near = (row) => ({ ...row, files: row.files?.filter((glob) => !wide(glob)) })
+  return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(near(tree.rows[key]), file))
 }
 
 /** Every directory that holds one of `files`, at any depth. */
@@ -1184,7 +1501,6 @@ const wholeSuite = (reason, closed = false) => ({
   cases: [],
   words: [],
   examples: true,
-  bootstrap: closed,
   why: [],
 })
 
@@ -1205,7 +1521,6 @@ const wholeSuite = (reason, closed = false) => ({
  * @property {string[]} cases the golden cases
  * @property {string[]} words the `FOCUS` filters, when a file of `CONTROL` changed
  * @property {boolean} examples whether the `examples` job runs
- * @property {boolean} bootstrap whether the compiler may build differently, so `bootstrap` runs
  * @property {string[]} why one line per changed file that chose something
  *
  * @param {{path: string, status?: string, previous?: string}[]} files the changed files
@@ -1219,7 +1534,6 @@ const relatedChecks = (files, tree) => {
   const why = []
   let words = []
   let examples = false
-  let bootstrap = false
   for (const file of files) {
     const p = file.path
     if (suiteUnread(file)) {
@@ -1233,22 +1547,18 @@ const relatedChecks = (files, tree) => {
     if (file.status === "removed" || file.status === "renamed" || file.previous) {
       return wholeSuite(`${p} is ${file.status === "removed" ? "deleted" : "renamed"}`, true)
     }
-    if (matches(p, SUITE_WIDE)) {
+    const calls = p === "tests/run.js" && callsSection(files)
+    if (!calls && (matches(p, SUITE_WIDE) || tree.harness.has(p))) {
       return wholeSuite(`${p} is read by the whole suite`)
     }
-    if (tree.implicit.has(p)) {
-      return { ...wholeSuite(`${p} is compiled into programs that do not import it`), bootstrap: true }
-    }
-    if (!matches(p, STARTUP_APART) && readsFile(tree.startup, p)) {
-      return wholeSuite(`${p} is read before the first section`)
-    }
-    const own = { sections: [], links: [], cases: [] }
+    const own = coreOf(p, tree)
     const program = programOf(p, tree)
-    own.sections.push(...(tree.areas[p] ?? []))
-    for (const key of tree.sections) {
-      if (key !== SELF_HOSTING && readsFile(tree.rows[key], p)) {
-        own.sections.push(key)
-      }
+    if (calls) {
+      own.sections.push(CALLS_CHECKED)
+    }
+    own.sections.push(...(tree.areas[p] ?? []), ...readersOf(p, tree))
+    if (!matches(p, SELF_HOSTED_OWN)) {
+      own.sections.push(...(tree.helpers.get(p) ?? []))
     }
     // Its own program, and what reads it through imports: its importers, and theirs.
     for (const user of reached([p], tree.importers)) {
@@ -1263,25 +1573,28 @@ const relatedChecks = (files, tree) => {
       own.cases.push(...tree.cases)
     }
     if (p === LINK_AREA) {
-      own.links.push(...tree.links)
+      own.links.push(...[...tree.links].sort().filter((_, i) => i % LINK_SAMPLE === 0))
     }
     if (p.startsWith("tests/suite/") && tree.areas[p]?.length === 0) {
       return wholeSuite(`${p} holds no section this script can name`, true)
+    }
+    const early = !calls && !matches(p, [...STARTUP_APART, COMPILER_SOURCE]) && readsFile(tree.startup, p)
+    if (early && own.links.length === 0 && own.sections.every((key) => SCANNERS.includes(key))) {
+      return wholeSuite(`${p} is read before the first section`)
     }
     if (Object.values(own).every((names) => names.length === 0)) {
       return wholeSuite(`no row of tests/section-reads.json names ${p}`, true)
     }
     // Read by their whole directories, so this names no file.
     const refusal = program?.[0] === "links" && tree.refused.has(program[1])
-    if (matches(p, SELF_HOSTED) || refusal) {
+    if ((!calls && matches(p, SELF_HOSTED)) || refusal) {
       own.sections.push(SELF_HOSTING)
     }
     if (added.has(p)) {
       const dirs = changedListings(p, old)
       own.sections.push(...tree.sections.filter((key) => dirs.some((d) => listsDirectory(tree.rows[key], d))))
     }
-    examples ||= matches(p, EXAMPLES_READS)
-    bootstrap ||= p.startsWith("std/") && tree.compiler.has(p)
+    examples ||= matches(p, EXAMPLES_READS) || tree.implicit.has(p)
     for (const [list, names] of Object.entries(own)) {
       for (const name of names) {
         picked[list].add(name)
@@ -1297,7 +1610,6 @@ const relatedChecks = (files, tree) => {
     cases: [...picked.cases].sort(),
     words,
     examples,
-    bootstrap,
     why,
   }
 }
@@ -1358,7 +1670,7 @@ export const decide = (change) => {
     if (lane.jobs.some((j) => jobs.includes(j)) || (lane.control === SEED_FILES && jobs.includes("seeds"))) {
       lanes[lane.name] = true
     } else if (lane.harness && !suite.closed && paths.every(spare)) {
-      lanes[lane.name] = lane.name === "bootstrap" && suite.bootstrap
+      lanes[lane.name] = false
     } else if (
       lane.pullRequests === false &&
       lanes[lane.name] &&
@@ -1860,9 +2172,9 @@ export const voidedBy = (files) => {
     if (matches(p, RECEIPT_VOIDS)) {
       return `the change touches ${p}, which the suite's own running depends on`
     }
-    // Apart from the list, since most of the file is sections and not harness.
-    if (p === "tests/run.js") {
-      return "the change touches tests/run.js, which holds the suite's harness beside its sections"
+    // Apart from the list, since a new section adds its call to the file.
+    if (p === "tests/run.js" && !callsSection(files)) {
+      return "the change touches tests/run.js, which runs the suite's sections, and no file of sections"
     }
     const lane = LANES.find((l) => PLATFORM_LANES.includes(l.name) && matches(p, l.pullRequestPaths ?? []))
     if (lane) {
@@ -2199,7 +2511,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
   }
   if (deferredOff.length > 0 || rows === "native") {
     parts.push(
-      `deferred: ${[...deferredOff, ...(rows === "native" ? ["the other platforms' bootstrap and nish-cmp elision rows"] : [])].join(", ")}; ${DEFERRED}`
+      `deferred: ${[...deferredOff, ...(rows === "native" ? ["the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"] : [])].join(", ")}; ${DEFERRED}`
     )
   }
   if (suite.everything !== null && suite.everything !== full) {

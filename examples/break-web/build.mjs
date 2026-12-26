@@ -10,11 +10,17 @@
 // <out>/game.mjs       its generated loader
 // <out>/break.mjs      the page side, which docs/site/site.js imports on demand
 // <out>/shell.mjs      what the hero terminal answers, with the compiler's own
-//                      --help and --version written in; site.js imports it on
-//                      the terminal's first key
+//                      --help written in, less its version; site.js imports it
+//                      on the terminal's first key
+// <out>/version.mjs    the compiler's version, the one file a release changes:
+//                      release-pr.yml writes it, with no build
 // <out>/nish/          nish/page/game and the two files it imports, as they ship
-// <out>/manifest.json  a hash of every input and every served file, and the
-//                      compiler's version
+// <out>/manifest.json  a hash of every input and of every served file but
+//                      version.mjs
+//
+// The version is in version.mjs and nowhere else. An approved Release PR stays
+// at one commit while main moves on, so a file that both it and a rebuild on
+// main write is a merge conflict on the release.
 //
 // The compiler is asked as a user would see it, whoever builds: with
 // NISH_AGENT=0 (no agent's section, so no path on this machine) and
@@ -27,14 +33,15 @@
 // asked again, so a page that answers differently from the CLI is too; and
 // every served file is hashed against the manifest, so an edited or
 // half-written output is refused. A known limit: a compiler whose code
-// generation changed under the same version string is not caught, since
-// --check compiles nothing.
+// generation changed is not caught, since --check compiles nothing; the
+// committed module is then the older compiler's, until the next rebuild.
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { helpAt } from "./shell.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..")
@@ -86,12 +93,19 @@ const PAGE = [
 ]
 
 /** What a build serves: the module, its loader, the page and the shell, and PAGE under nish/. */
-const SERVED = ["game.wasm", "game.mjs", "break.mjs", "shell.mjs", ...PAGE.map((f) => `nish/${f}`)]
+const SERVED = [
+  "game.wasm",
+  "game.mjs",
+  "break.mjs",
+  "shell.mjs",
+  "version.mjs",
+  ...PAGE.map((f) => `nish/${f}`),
+]
 
 /**
  * Every source the module is built from: game.ts and each file it imports,
  * followed through relative and `nish/…` (std/) specifiers. `nish:` modules
- * are the compiler's own and move with its version.
+ * are the compiler's own, and no file here.
  */
 const sources = () => {
   const seen = new Map()
@@ -127,6 +141,7 @@ const inputs = () => {
     path.join(here, "break.mjs"),
     path.join(here, "build.mjs"),
     path.join(here, "shell.mjs"),
+    path.join(here, "version.mjs"),
     path.join(root, "runtime", "runtime-wasm.c"),
     path.join(root, "scripts", "build.sh"),
     path.join(root, "runtime", "wasm-memories.mjs"),
@@ -183,13 +198,35 @@ const ANY_PATH = /\/home\/|\/Users\/|\/root\/|\/tmp\/|\b[A-Za-z]:\\|file:\/\//
 const localPath = (text) =>
   [...LOCAL, "docs/AI.md"].find((p) => text.includes(p)) ?? ANY_PATH.exec(text)?.[0] ?? null
 
-/** The compiler's `--help`; a page must not show or hash a path on the machine that built it. */
-const askHelp = () => {
+/** The compiler's version, without the name `--version` puts before it. */
+const askVersion = () => {
+  const text = ask("--version")
+  if (!/^nish \S+$/.test(text)) {
+    fail(
+      `${nish} --version printed ${JSON.stringify(text)}, not nish and a version; update shell.mjs to match`
+    )
+  }
+  return text.slice("nish ".length)
+}
+
+/**
+ * The compiler's `--help` as shell.mjs holds it: with a mark for `version` in
+ * the title, and one for the wall under it. A page must not show or hash a path
+ * on the machine that built it, and only version.mjs may hold the version.
+ */
+const askTemplate = (version) => {
   const text = ask("--help")
   if (localPath(text) !== null) {
     fail(`${nish} --help names ${localPath(text)} under NISH_AGENT=0; build.mjs must not publish it`)
   }
-  return text
+  const [title, , ...rest] = text.split("\n")
+  const template = [title.replace(version, "{version}"), "{wall}", ...rest].join("\n")
+  if (helpAt(template, version) !== text || template.includes(version)) {
+    fail(
+      `${nish} --help is not its title with the version in it once, its wall, and lines without the version: update helpAt in shell.mjs to match src/driver/cli-style.ts, so that a release still changes version.mjs alone`
+    )
+  }
+  return template
 }
 
 /** The served module, loader and shell that name a path, each with the path. */
@@ -210,18 +247,34 @@ const builtFiles = (dir = out, under = "") =>
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex")
 
-/** The shell's two answers, as build.mjs writes them over its empty ones. */
-const shellHelp = (text) => `export const HELP = ${JSON.stringify(text)}`
-const shellVersion = (text) => `export const VERSION = ${JSON.stringify(text)}`
+/** The compiler's two answers, as build.mjs writes them over the sources' empty ones. */
+const templateLine = (text) => `const TEMPLATE = ${JSON.stringify(text)}`
+const versionLine = (text) => `export const version = ${JSON.stringify(text)}`
 
-/** Each served file's hash, in SERVED's order. */
+/** The served files the manifest hashes: all but the one a release rewrites. */
+const HASHED = SERVED.filter((name) => name !== "version.mjs")
+
+/** Each hashed file's hash, in SERVED's order. */
 const outputs = () =>
-  Object.fromEntries(SERVED.map((name) => [name, sha256(fs.readFileSync(path.join(out, name)))]))
+  Object.fromEntries(HASHED.map((name) => [name, sha256(fs.readFileSync(path.join(out, name)))]))
 
-/** The record --check compares: the compiler's answers, the memory, and every input's hash. */
-const manifest = (helpText) => ({
-  compiler: ask("--version"),
-  help: sha256(helpText),
+/**
+ * `name`'s source with `line` over its empty one, `empty`: what is served, and
+ * what --check holds the served copy to.
+ */
+const filled = (name, empty, line) => {
+  const text = fs.readFileSync(path.join(here, name), "utf8")
+  if (!text.includes(empty)) {
+    fail(`${name} no longer holds ${empty}; update build.mjs to match`)
+  }
+  return text.replace(empty, () => line)
+}
+const shellText = (template) => filled("shell.mjs", templateLine(""), templateLine(template))
+const versionText = (version) => filled("version.mjs", versionLine(""), versionLine(version))
+
+/** The record --check compares: the compiler's help, the memory, and every input's hash. */
+const manifest = (template) => ({
+  help: sha256(template),
   memory,
   inputs: inputs(),
 })
@@ -234,12 +287,10 @@ if (checking) {
     fail(`${path.relative(root, file)} is missing: run node examples/break-web/build.mjs`)
   }
   const was = JSON.parse(fs.readFileSync(file, "utf8"))
-  const help = askHelp()
-  const now = manifest(help)
+  const version = askVersion()
+  const template = askTemplate(version)
+  const now = manifest(template)
   const changed = []
-  if (was.compiler !== now.compiler) {
-    changed.push(`the compiler (${was.compiler} → ${now.compiler})`)
-  }
   if (was.help !== now.help) {
     changed.push("the compiler's --help")
   }
@@ -261,7 +312,7 @@ if (checking) {
     const served = path.join(out, name)
     if (!fs.existsSync(served)) {
       changed.push(`${path.relative(root, served)} (missing from the build)`)
-    } else if (was.outputs?.[name] !== sha256(fs.readFileSync(served))) {
+    } else if (HASHED.includes(name) && was.outputs?.[name] !== sha256(fs.readFileSync(served))) {
       changed.push(`${path.relative(root, served)} (not the file this build wrote)`)
     }
   }
@@ -272,11 +323,13 @@ if (checking) {
   }
   changed.push(...leaks())
   // The shell answers as the compiler does now, not only as it did when built.
-  const shellFile = path.join(out, "shell.mjs")
-  if (fs.existsSync(shellFile)) {
-    const built = fs.readFileSync(shellFile, "utf8")
-    if (!built.includes(shellHelp(help)) || !built.includes(shellVersion(now.compiler))) {
-      changed.push(`${path.relative(root, shellFile)} (its --help or --version is not the compiler's)`)
+  for (const [name, wanted, option] of [
+    ["shell.mjs", shellText(template), "--help"],
+    ["version.mjs", versionText(version), "--version"],
+  ]) {
+    const served = path.join(out, name)
+    if (fs.existsSync(served) && fs.readFileSync(served, "utf8") !== wanted) {
+      changed.push(`${path.relative(root, served)} (its ${option} is not the compiler's)`)
     }
   }
   if (changed.length > 0) {
@@ -336,16 +389,10 @@ if (!page.includes(PAGE_FROM)) {
   fail(`break.mjs no longer imports ${PAGE_FROM}; update build.mjs to match`)
 }
 
-// The shell's two answers the compiler gives, written over its empty ones.
-const SHELL_HELP = shellHelp("")
-const SHELL_VERSION = shellVersion("")
-const shell = fs.readFileSync(path.join(here, "shell.mjs"), "utf8")
-if (!shell.includes(SHELL_HELP) || !shell.includes(SHELL_VERSION)) {
-  fail(`shell.mjs no longer holds ${SHELL_HELP} and ${SHELL_VERSION}; update build.mjs to match`)
-}
-
-const help = askHelp()
-const record = manifest(help)
+const nishVersion = askVersion()
+const helpTemplate = askTemplate(nishVersion)
+const answers = { "shell.mjs": shellText(helpTemplate), "version.mjs": versionText(nishVersion) }
+const record = manifest(helpTemplate)
 const ll = path.join(out, "ll")
 // Every output goes first, so a failed step cannot leave an older one to be served.
 fs.rmSync(out, { recursive: true, force: true })
@@ -387,10 +434,9 @@ for (const file of PAGE) {
   fs.copyFileSync(path.join(root, "runtime", file), path.join(out, "nish", file))
 }
 fs.writeFileSync(path.join(out, "break.mjs"), page.replace(PAGE_FROM, '"./nish/page-game.mjs"'))
-fs.writeFileSync(
-  path.join(out, "shell.mjs"),
-  shell.replace(SHELL_HELP, () => shellHelp(help)).replace(SHELL_VERSION, () => shellVersion(record.compiler))
-)
+for (const [name, text] of Object.entries(answers)) {
+  fs.writeFileSync(path.join(out, name), text)
+}
 if (leaks().length > 0) {
   fail(
     `the build names a path of this machine; nothing it holds may be published:\n  ${leaks().join("\n  ")}`

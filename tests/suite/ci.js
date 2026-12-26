@@ -987,7 +987,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       // An edit whose jobs it could not read fails closed.
       "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
       "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
-      "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", "all"],
+      "package.json and src/": [
+        on(["package.json", "src/compile.ts"]),
+        prLanes.join(),
+        "native",
+        "focus and related",
+      ],
       "package.json and a note the suite reads": [
         on(["package.json", "docs/LANGUAGE.md"]),
         "",
@@ -1125,6 +1130,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       gfxMacos: on(["runtime/gfx/nish-gfx.c"]),
       gfxWindows: on(["runtime/gfx/nish-gfx.c"]),
       windows: on(["tests/link/windows_paths/main.ts"]),
+      elision: on(["src/analysis/bounds.ts"]),
+      bootstrap: on(["scripts/bootstrap.sh"]),
     })
     // std/gfx and nish/page/gfx are the Metal row's own paths too: their
     // sprites example draws there.
@@ -1163,7 +1170,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     check(
       "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
       deferred.join() ===
-        "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
+        "elision,bootstrap,simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
         deferred.every((l) => srcByReads.lanes[l] === true) &&
         srcDecision.deferred.join() === deferred.join() &&
         ownPathWrong.length === 0 &&
@@ -1178,12 +1185,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         ciScope.LANES.filter((l) => l.pullRequests === false).every(
           (l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")
         ) &&
-        ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
+        ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp,nish-cmp-elision" &&
         ciScope.NATIVE_ASSET === "x86_64-linux" &&
         ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
         ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
+        ciScope.otherPlatformRow("nish-cmp (aarch64-linux)") &&
         !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
-        !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
+        !ciScope.otherPlatformRow("nish-cmp (x86_64-linux)"),
       JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, gfxWindowsOwn, simdOnly })
     )
 
@@ -1201,9 +1209,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify({ docsOnly, srcChange, inertRename })
     )
     // `rows=native` in ci.yml: the seeds job writes the x86_64-linux row of
-    // each list, bootstrap and nish-cmp-elision take it under `rows=native` and
-    // every row otherwise (and every row when it is empty), and nish-cmp,
-    // whose aarch64 row a pull request still needs, takes every row always.
+    // each list, and bootstrap, nish-cmp and nish-cmp-elision take it under
+    // `rows=native` and every row otherwise (and every row when it is empty).
     const seedsJob = ciJob(ciYmlText, "seeds")
     const matrixOf = (job) => /^ {8}seed: (.*)$/m.exec(ciJob(ciYmlText, job))?.[1] ?? ""
     const nativeMatrix = (list) =>
@@ -1215,10 +1222,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           `${from}")" >> "$GITHUB_OUTPUT"`
       )
     check(
-      "ci.yml: under rows=native bootstrap and nish-cmp-elision take the seeds job's x86_64-linux row, and nish-cmp takes every row",
+      "ci.yml: under rows=native bootstrap, nish-cmp and nish-cmp-elision take the seeds job's x86_64-linux row",
       matrixOf("bootstrap") === nativeMatrix("rows") &&
         matrixOf("nish-cmp-elision") === nativeMatrix("cmp") &&
-        matrixOf("nish-cmp") === "${{ fromJSON(needs.seeds.outputs.cmp) }}" &&
+        matrixOf("nish-cmp") === nativeMatrix("cmp") &&
         nativeSelect("rows", "ROWS") &&
         nativeSelect("cmp", "CMP") &&
         /^ {6}rows_native: \$\{\{ steps\.linux\.outputs\.rows_native \}\}$/m.test(seedsJob) &&
@@ -1747,14 +1754,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ).join("; ")}`.trim()
     const written = {
       plans: suiteOf(plan, "pull_request").said,
-      src: suiteOf(["src/compile.ts"], "pull_request").said,
+      harness: suiteOf(["tests/suite/harness.js"], "pull_request").said,
       ci: suiteOf(["package.json"], "pull_request").said,
     }
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
-      "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
+      "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
       written.plans === "0 [] false" &&
-        written.src === nine &&
+        written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
     )
@@ -2063,8 +2070,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const allOn = runScope(["src/x.ts"], { PR_LABELS: "[]" })
     const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
     const unread = "no changed path is one they are for"
-    const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-    const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+    const rowsWhy = "the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"
+    const deferredWhy = `deferred: elision, bootstrap, simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
     check(
       "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
       someOff.ran.status === 0 &&
@@ -2079,14 +2086,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify(goodLabels.lines)
     )
     check(
-      "ci-scope: the why= output of a change every lane reads names only what is deferred, and a full-run reason replaces it",
+      "ci-scope: the why= output of a change every lane reads names only what is deferred, then the compiler's core, and a full-run reason replaces it",
       allOn.ran.status === 0 &&
         laneLines(allOn.lines).length === lanes.length &&
         laneLines(allOn.lines).every((l) =>
           l.endsWith(deferred.includes(l.split("=")[0]) ? "=false" : "=true")
         ) &&
         whyOf(allOn) ===
-          `why=${deferredWhy}; the test shards run the whole suite: src/x.ts is read by the whole suite` &&
+          `why=${deferredWhy}; the test shards run only what reads a changed path: ${ciScope.COMPILER_CORE.length} sections; ${tree.cases.size} golden cases` &&
         whyOf(badLabels) === "why=the pull request has the `ci:full` label",
       JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
     )
@@ -2475,13 +2482,32 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const suiteVoid = voidedWrongly([
       [
         "tests/run.js",
-        "the change touches tests/run.js, which holds the suite's harness beside its sections",
+        "the change touches tests/run.js, which runs the suite's sections, and no file of sections",
       ],
     ])
+    // With a file of sections the change is that file's; with the harness it is not.
+    const withRunJs = (area, status = "modified") =>
+      judged({
+        files: [
+          { path: "tests/run.js", status: "modified" },
+          { path: area, status },
+        ],
+      })
+    const withArea = withRunJs("tests/suite/link.js")
+    const withHarness = withRunJs("tests/suite/harness.js")
+    const withDeleted = withRunJs("tests/suite/gone.js", "removed")
     check(
-      "ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own",
-      suiteVoid.length === 0,
-      suiteVoid.join("\n")
+      "ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own, unless a file of sections changes with it",
+      suiteVoid.length === 0 &&
+        withArea.rest !== null &&
+        withHarness.rest === null &&
+        withDeleted.rest === null,
+      [
+        ...suiteVoid,
+        `with link.js: ${withArea.note}`,
+        `with harness.js: ${withHarness.note}`,
+        `with a deleted file: ${withDeleted.note}`,
+      ].join("\n")
     )
     const absent = ciScope.RECEIPT_VOIDS.filter(
       (p) => !p.includes("*") && !p.startsWith("tests/suite/") && !fs.existsSync(path.join(root, p))
@@ -2492,10 +2518,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [...covered, ...absent.map((p) => `RECEIPT_VOIDS names ${p}, which is not there`)].join("\n")
     )
     // A lane added for another platform has to join PLATFORM_LANES: the author's
-    // machine cannot run its job.
+    // machine cannot run its job. A lane with a Linux x64 row runs that row on
+    // the pull request, whatever a receipt says.
     const elsewhere = ciScope.LANES.filter(
       (l) =>
         l.pullRequestPaths &&
+        !l.jobs.some((job) => ciScope.NATIVE_ROW_JOBS.includes(job)) &&
         l.jobs.some((job) => /^ {4}runs-on: (?!ubuntu-latest$)/m.test(ciJob(workflow, job)))
     ).map((l) => l.name)
     check(
@@ -2534,11 +2562,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       takes.join("\n")
     )
 
+    // A path no rule knows, which selects the whole suite and voids no receipt.
+    const UNKNOWN = "no-such-area/x.txt"
     const many = Array.from({ length: 12 }, (_, i) => `n${i}`)
     const change = (...paths) =>
       ciScope.decide({ event: "pull_request", files: paths.map((p) => ({ path: p })), jobs: new Set() }).suite
-    const [compiler, focus, unread, guide] = [
-      change("src/x.ts"),
+    const [whole, focus, unread, guide] = [
+      change(UNKNOWN),
       change("package.json"),
       change(".claude/plans/x.plan.md"),
       change("docs/guide/index.md"),
@@ -2550,21 +2580,21 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       needs: needsOfShard(i + 1),
     }))
     const plans = [
-      ["a receipt", compiler, false, [], []],
-      ["a receipt and the Windows job", compiler, true, [], [wordy(["windows"], ["wine"])]],
+      ["a receipt", whole, false, [], []],
+      ["a receipt and the Windows job", whole, true, [], [wordy(["windows"], ["wine"])]],
       ["a receipt for ci.yml's words", focus, true, [], []],
-      ["simd left", compiler, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
-      ["windows left", compiler, true, ["windows"], [wordy(["windows"], ["wine"])]],
+      ["simd left", whole, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
+      ["windows left", whole, true, ["windows"], [wordy(["windows"], ["wine"])]],
       ["a guide's receipt with gdb left", guide, false, ["gdb"], [wordy(["gdb"])]],
       ["one of the words left", focus, false, ["wp12"], [wordy(["wp12"])]],
       [
         "more than a shard's words",
-        compiler,
+        whole,
         false,
         [...many, "sandbox", "playground"],
         [wordy(many.slice(0, 10)), wordy(["n10", "n11", "sandbox", "playground"], ["browser", "landlock"])],
       ],
-      ["no receipt", compiler, true, null, nineShards],
+      ["no receipt", whole, true, null, nineShards],
       ["no receipt for ci.yml's words", focus, false, null, [wordy(ciScope.FOCUS)]],
       ["nothing to run", unread, false, null, []],
       ["nothing to run, and a receipt", unread, false, ["gdb"], []],
@@ -2618,7 +2648,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
             TRIGGERING_ACTOR: "owner",
             NISH_RECEIPT_LOGINS: "owner",
             STUB_COMMIT: JSON.stringify({ sha, message, tree: { sha: tree } }),
-            STUB_FILES: JSON.stringify([{ filename: "src/checker/x.ts", status: "modified" }]),
+            STUB_FILES: JSON.stringify([{ filename: UNKNOWN, status: "modified" }]),
             ...changes,
             GITHUB_OUTPUT: output,
             GITHUB_STEP_SUMMARY: summary,
@@ -2725,6 +2755,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       `ci-receipt: each of the ${alone.length} steps only some shards have is answered for in SHARD_STEPS`,
       alone.length > 0 && stepProblems.length === 0,
       stepProblems.join("\n")
+    )
+    // A skip nothing is left to CI for has to be one CI's own run makes.
+    const suiteText = ciScope
+      .suiteFiles(root)
+      .map((f) => f.text)
+      .join("\n")
+    const skipProblems = [
+      ...ciLocal.CI_SKIPS.filter((start) => !suiteText.includes(`"${start}`)).map(
+        (start) => `no skip of the suite starts "${start}"`
+      ),
+      ...(/^\s*NISH_BOOTSTRAP:|NISH_BOOTSTRAP=/m.test(
+        [workflow.slice(0, workflow.indexOf("\njobs:")), ciJob(workflow, "test")].join("\n")
+      )
+        ? ["the `test` job sets NISH_BOOTSTRAP, so its suite makes no such skip"]
+        : []),
+    ]
+    check(
+      "ci-receipt: each skip in CI_SKIPS is one the suite makes and CI's `test` job makes too",
+      skipProblems.length === 0,
+      skipProblems.join("\n")
     )
     const flags = ciLocal.suiteArgs(steps).join(" ")
     let shapeless = ""
@@ -2897,6 +2947,10 @@ const debug = () => skip("gdb is not installed")
 if (selects("compact debugger")) { if (stub === "tools") debug() }
 if (selects("wine") && stub === "tools") skip("wine is not installed")
 if (stub === "nameless") skip("nobody's")
+if (stub === "released") {
+  if (process.env.NISH_BOOTSTRAP) throw new Error("NISH_BOOTSTRAP reached the suite")
+  skip(ciLocal.CI_SKIPS[0] + ", so it did not run")
+}
 ${lots.join("\n")}
 const root = process.cwd()
 const NISH = root
@@ -2991,7 +3045,7 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
     const local = (
       branch,
       {
-        file = "src/x.ts",
+        file = UNKNOWN,
         text = branch,
         message = subject,
         stub = "",
@@ -3065,6 +3119,13 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
           want: 0,
           says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here',
           rest: ["simd"],
+        }),
+        ...local("released", {
+          stub: "released",
+          env: { NISH_BOOTSTRAP: "/seed" },
+          want: 0,
+          says: "wrote to",
+          rest: [],
         }),
         ...local("focused", {
           file: ".github/dependabot.yml",
@@ -3219,11 +3280,11 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
         ...(fs.rmSync(exclude), fs.rmSync(path.join(repo, "loose.txt")), []),
         ...["assume-unchanged", "skip-worktree"].flatMap((flag) => {
           const before = () => {
-            git("update-index", `--${flag}`, "src/x.ts")
-            write("src/x.ts", "not what was committed")
+            git("update-index", `--${flag}`, UNKNOWN)
+            write(UNKNOWN, "not what was committed")
           }
-          const wrong = local(flag, { before, want: 2, says: "Commit or remove:\n  src/x.ts", runs: [] })
-          git("update-index", `--no-${flag}`, "src/x.ts")
+          const wrong = local(flag, { before, want: 2, says: `Commit or remove:\n  ${UNKNOWN}`, runs: [] })
+          git("update-index", `--no-${flag}`, UNKNOWN)
           return wrong
         }),
         ...[
@@ -4658,9 +4719,10 @@ export const workflowPermissionsSections = async () => {
     )
 
     // The compiler's own lanes are off for a change to a program, so the check
-    // above asks only half their decision. `decide` must still turn each on for
-    // every other file its commands open. A section run by tests/run.js is left
-    // out: a shard runs it when the lane is off.
+    // above asks only half their decision. `decide` must still turn each on, or
+    // defer it to the Release PR by name, for every other file its commands
+    // open. A section run by tests/run.js is left out: a shard runs it when the
+    // lane is off.
     const tree = ciScope.readTree(root)
     const PROGRAM = /^(std|tests\/cases|tests\/link|tests\/differential\/corpus)\//
     const harnessGaps = ciScope.LANES.filter((l) => l.harness).flatMap(({ name }) =>
@@ -4669,20 +4731,16 @@ export const workflowPermissionsSections = async () => {
         .flatMap(([command, files]) =>
           files
             .filter((f) => !PROGRAM.test(f))
-            .filter(
-              (f) =>
-                !ciScope.decide({
-                  event: "pull_request",
-                  files: [{ path: f, status: "modified" }],
-                  jobs: [],
-                  tree,
-                }).lanes[name]
-            )
+            .filter((f) => {
+              const changed = [{ path: f, status: "modified" }]
+              const r = ciScope.decide({ event: "pull_request", files: changed, jobs: [], tree })
+              return !r.lanes[name] && !r.deferred.includes(name)
+            })
             .map((f) => `${name}: ${command}: ${f} leaves it off`)
         )
     )
     check(
-      "ci-scope: a compiler lane comes on for every file its own commands open that is not a program",
+      "ci-scope: a compiler lane comes on, or is deferred by name, for every file its own commands open that is not a program",
       harnessGaps.length === 0,
       harnessGaps.join("\n")
     )
@@ -4854,11 +4912,12 @@ export const workflowPermissionsSections = async () => {
       }
       // The flag has to go with a run of everything, or runtime-net never saves the work.
       const plans = {
-        "a change to the compiler": [planOf("src/cli.ts"), true],
+        "a change to the suite's harness": [planOf("tests/suite/harness.js"), true],
+        "a change to the compiler": [planOf("src/cli.ts"), false],
         "a page of the guide": [planOf("docs/guide/index.md"), false],
         "one link program": [planOf(`tests/link/${net[0]}/main.ts`), false],
         "a library module": [planOf("std/net/http.ts"), false],
-        "a receipt": [planOf("src/cli.ts", "ci-receipt"), false],
+        "a receipt": [planOf("tests/suite/harness.js", "ci-receipt"), false],
       }
       const wrongPlans = Object.entries(plans).flatMap(([name, [planned, want]]) => {
         const flag = ciScope.delegateIr(planned)

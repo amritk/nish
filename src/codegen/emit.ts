@@ -118,6 +118,7 @@ import {
   lowerWideDispatcher,
 } from "../features/fnrefs/emit"
 import { WIDE_SET } from "../features/fnrefs/fnrefs"
+import { emitDynConversion, emitDynTag, emitDynTagCheck } from "../features/dyn/emit"
 import {
   emitBreak,
   emitConditional,
@@ -951,8 +952,11 @@ export class Emitter {
     if (sig.dispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitTagCheck(this, sig) // WP51 §6
     }
-    if (sig.dispatcher && sig.refMembers.length === 0) {
-      emitEmptyDispatcher(this) // WP51 §2.3
+    if (sig.dynDispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
+      emitDynTagCheck(this, sig) // WP60 §2.3
+    }
+    if (sig.isDispatcher() && sig.refMembers.length === 0) {
+      emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
     } else if (secretRoleOf(sig) === SECRET_WIPE) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
@@ -2176,6 +2180,8 @@ export class Emitter {
       if (checkRange && !this.program.nodeProvenRange[expr.id]) {
         emitRangeEntry(this, value, from, to)
       }
+    } else if (from >= 0 && this.table.hasDyn && (this.table.isDyn(from) || this.table.isDyn(to))) {
+      result = emitDynConversion(this, value, from, to)
     } else if (from >= 0) {
       result = this.fn.emitValue(`bitcast ${this.llvm(from)} ${value} to ${this.llvm(this.typeOf(expr))}`)
     }
@@ -2432,6 +2438,10 @@ export class Emitter {
     }
     if (this.table.isResult(this.typeOf(expr.children[0]))) {
       return emitResultProperty(this, expr, this.typeOf(expr.children[0])) // WP16
+    }
+    if (this.table.hasDyn && this.table.isDyn(this.typeOf(expr.children[0]))) {
+      // A dispatcher's `$d.$tag`, the one member of a `Dyn<I>` (WP60 §2.3).
+      return emitDynTag(this, this.emitExpression(expr.children[0]), this.typeOf(expr.children[0]))
     }
     return emitPropertyAccess(this, expr)
   }

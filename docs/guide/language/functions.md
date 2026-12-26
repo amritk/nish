@@ -360,7 +360,8 @@ The copy decides the rules:
   field it needs, first.
 - **It carries at most four values** (`NL2886`), each a number, a `boolean`, a
   string, an array or an object (`NL2888`); capture one object that holds the
-  rest. It may not carry another function reference, or a scope, lock, guard
+  rest. It may not carry another function reference, a
+  [`Dyn`](dynamic-dispatch.md), or a scope, lock, guard
   or channel (`NL2892`).
 - **Two such references cannot be compared** with `===` (`NL2887`): one arrow
   with different captures is a different function each time. Compare each

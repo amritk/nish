@@ -172,6 +172,7 @@ crosses to C, then the exact rules.
 | One of several kinds of record | `A \| B`, a [tagged union](#discriminated-unions) |
 | A value or an error | `Result<T, E>` |
 | A function the caller picks | `(x: T) => U` on a parameter |
+| Any class that implements an interface, picked at run time | `Dyn<I>`, from `nish:dyn` ([Dynamic dispatch](#dynamic-dispatch-dyni)) |
 | No value | `void`, as a return type |
 
 ### Coming from TypeScript
@@ -3801,8 +3802,9 @@ class Point {
   `super(...)`, `super.m()`, a bare `super` — is
   `` `super` is not supported: Nish has no inheritance ``
   (`reject_cls_super`). A class is never a subtype of another class, so
-  every method call in a program names exactly one symbol and there is
-  nothing for a vtable to decide. The widening `extends` used to provide is
+  a method call names exactly one symbol unless its receiver is a
+  [`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
+  the classes that reach it, never a vtable. For the widening of `extends`, use
   `implements`, below: repeat the fields you were going to inherit as the
   class's first fields and name an interface that declares them. Shared
   behaviour is a free function over that interface.
@@ -4844,8 +4846,8 @@ export const main = (): void => {
   (NL2891, `closure_reject_this`).
 - **Four slots of 8 bytes.** More than four captures is NL2886
   (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
-  array or an object; anything else, a function reference among them, is
-  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  array or an object; anything else, a function reference or a `Dyn<I>` among
+  them, is NL2888 (`closure_reject_slot`, `reject_dyn_closure_capture`), and a scope, lock, guard or channel is
   NL2892 (`closure_reject_guard`).
 - **It is not compared.** `===` and `!==` on a function type some closure is
   stored as are NL2887 (`closure_reject_compare`); a test against `null` is
@@ -7795,9 +7797,10 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
   class at each instantiation, so `s.area()` is a direct call of
   `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
   has no class to run and is refused:
-  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them ``
   (NL2907; `tests/cases/reject_iface_method_on_plain`,
-  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+  `tests/link/iface_method_call`; `Dyn<Shape>` is
+  [below](#dynamic-dispatch-dyni)). Its fields still read on a plain `Shape`.
 - **A `Shape` with methods is made only by `new` of a class.** An object
   literal typed `Shape` would be a plain object under Node, with none of the
   methods:
@@ -7812,6 +7815,123 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
 - **`nish --emit-ts` prints a signature unchanged.** It is already
   TypeScript, so Node and `tsc` hold the implementing classes to it the same
   way.
+
+### Dynamic dispatch: `Dyn<I>`
+
+`Dyn<I>`, from `nish:dyn`, holds an instance of any class that implements the
+interface `I`, chosen at run time, and calls `I`'s methods on it. It is what
+a plain `I` cannot do (NL2907, above): the value carries which class it is.
+
+```ts
+import { Dyn } from "nish:dyn";
+
+const areaOf = (s: Dyn<Shape>): i32 => s.area();
+
+let s: Dyn<Shape> = new Square(3);
+if (wide) {
+  s = new Rect(2, 5);
+}
+areaOf(s);
+```
+
+- **A class instance converts where it is made or held.** A `Square` that
+  `implements Shape` is assignable to `Dyn<Shape>`; the value is the pair
+  `{ i32 tag, %struct.Shape* object }`, the tag being the class's place
+  among the classes the program converts to `Dyn<Shape>`, numbered from 1 in
+  the order they are declared, generic instances last
+  (`tests/cases/dyn_declared_order`). A class that does
+  not declare `implements Shape` is
+  `` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
+  (NL2933; `tests/cases/reject_dyn_not_implemented`,
+  `tests/link/dyn_not_implemented`).
+- **A call is one switch on the tag.** `s.area()` calls
+  `$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
+  direct call of each class's `area` and the last class as its `default`
+  arm, so LLVM can inline each arm as it does a direct call
+  (`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
+  A module may hold and call a `Dyn<Shape>` whose classes it neither imports
+  nor could, private ones included, and use a class its methods take or
+  return that it does not import either (`tests/link/dyn_unnamed_class`,
+  `dyn_unnamed_signature`, `dyn_unnamed_in_template`).
+  A method call on a class instance is still a direct call, `Dyn` elsewhere or
+  not (`dyn_member_direct`).
+- **The set is the place's.** The classes a dispatcher switches over are the
+  ones the program puts in the value it is called on, not every class that
+  implements the interface: a local holds what its initialiser and its
+  assignments give it, a parameter what the calls pass, a return what the body
+  returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
+  One function body that serves two function arguments takes the classes of
+  both (`dyn_shared_instance`).
+- **A place it cannot follow has every class.** Where the value came by a way
+  the compiler does not follow (an `await`, a parameter of a function also used
+  as a value), the set is every class the program converts to `Dyn<Shape>`
+  (`dyn_unfollowed`, `dyn_async`), and so it is where no class is stored into
+  the place at all (`dyn_no_store`).
+- **A program that converts one class pays nothing.** When `Square` is the only
+  class converted to `Dyn<Shape>`, `Dyn<Shape>` is `%struct.Square*` with no
+  tag, and the call is the direct call of `@Square.area`, byte for byte the IR
+  of the program that names `Square` (`dyn_set_of_one`,
+  `dyn_set_of_one_direct`, `dyn_eq_one`). A place with one class in a program
+  that converts several has a dispatcher with one arm and no `switch`.
+- **A program that converts no class still compiles.** No value of
+  `Dyn<Shape>` exists, so a call on one cannot run, and its dispatcher is a
+  trap (`dyn_no_conversion`).
+- **More than eight classes at one call is warning NL9031**, a choice at run
+  time where a direct call makes none (`tests/wordings/nl9031_dyn_wide_set`).
+- **The debug profile checks the tag.** Under `--profile debug` each dispatcher
+  first checks that the tag is one of its set's and panics with
+  `` a `Dyn<Shape>` holds a class outside its place's set `` otherwise. No
+  program should reach it; the speed profile emits no check (`tests/run.js`,
+  "dyn_debug").
+- **`===` is identity**: two `Dyn<Shape>` values are equal when they hold
+  the same object (`dyn_eq`). The objects and their classes are both compared,
+  so two values of different classes are never equal, even when neither class
+  has a field and the two objects share an address (`dyn_eq_no_fields`).
+- **The arena sees every member.** An argument the dispatcher hands on is
+  kept wherever one member keeps it, so a loop that passes a fresh object to
+  a `Dyn` call stays on the stack only when no member of the set keeps it
+  (`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When every
+  member keeps it, the call compiles and the object is in the arena, as for a
+  direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
+- **Members that disagree on keeping an argument are refused.** When one
+  member keeps it and another does not, the call would allocate for both:
+  `` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
+  (NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`).
+- **A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
+  any object of the spawner's region (`reject_dyn_spawn`).
+- **`Dyn<I>` takes one interface that declares a method.** Any other
+  argument count is
+  `` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
+  (NL2931, `tests/link/dyn_arity`), and an interface with no method is
+  `` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
+  (NL2932; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
+- **Only a class instance becomes a `Dyn`.** A plain `Shape` names no class to
+  tag, and the tag of a `Dyn<Shape>` means nothing to another interface's `Dyn`:
+  `` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
+  (NL2934; `reject_dyn_from_plain`, `reject_dyn_widen`,
+  `tests/link/dyn_from_plain`).
+- **A `Dyn` lives in locals, parameters and returns.** A field, an array
+  element, a `Map` type argument or a `Result` arm of type `Dyn<I>` is
+  `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
+  (NL2935; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
+  `reject_dyn_stored_map`, `reject_dyn_stored_result`,
+  `tests/link/dyn_stored_field`). An arrow stored as a value cannot read one
+  either, however few classes the program converts (NL2888,
+  `reject_dyn_closure_capture`; [Closures](#closures)).
+- **A `Dyn` does not cross C or the host.** Its tag is an index this
+  program's dispatchers read, so a host-visible function that takes or
+  returns one is
+  `` Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name ``
+  (NL2936; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
+  `declare function` parameter refuses it as it does any other struct
+  (`reject_dyn_ffi`).
+- **Only methods are read through a `Dyn`.** A field, even one the
+  interface declares, is
+  `` a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead ``
+  (NL2937; `reject_dyn_field_declared`, `tests/link/dyn_field`).
+- **`nish --emit-ts` writes the import as `type Dyn<I> = I;`**, so under Node
+  a `Dyn<Shape>` is the object itself and the call is JavaScript's own
+  (`tests/emit-ts/imports/dyn`).
 
 ### Calling C
 
@@ -11003,6 +11123,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:async`](reference/nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](reference/nish-simd.md) | sixteen-byte vectors |
 | [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
+| [`nish:dyn`](reference/nish-dyn.md) | `Dyn<I>`, a class instance chosen at run time |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
@@ -17495,11 +17616,13 @@ read (`tests/cases/arr_push`).
 
 #### Functions and methods
 
-- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-  type, decided at compile time. There is no vtable and no virtual dispatch,
-  and since WP25 there is no inheritance either, so there is no override for
-  one to disagree about: every method call in a program names one symbol
-  (see [Classes](#classes)).
+- **Method dispatch is static unless it is written `Dyn<I>`.** `x.m()`
+  calls the `m` declared by `x`'s type, decided at compile time. There is no
+  vtable, and since WP25 there is no inheritance either, so there is no
+  override for one to disagree about (see [Classes](#classes)). The one
+  choice at run time is a call on a [`Dyn<I>`](#dynamic-dispatch-dyni): a
+  `switch` on the value's tag with a direct call per class in its set, and
+  no switch at all when the set has one class.
 - **Parameters are immutable** and used as SSA values; locals use
   `alloca`/`load`/`store` and are promoted by `mem2reg`.
 - **Only an `export`ed function is an external C symbol**; the rest are
