@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "ca2401e34c74339e268f552af084a7eee3457bd8fb333c598e98542589265d04"
+    "sha256": "8c94c422d93debeb2e9ec9610be66d88ab8f2620b2c6e2ddfff7c26d196280b4"
   },
   "sources": [
     {
@@ -1483,6 +1483,28 @@
             "hex": "616263"
           }
         ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCES-2-TO-16",
+      "title": "35 bytes copied from each distance from 2 to 16, longer than the distance, with input left over after them",
+      "covers": ["R-INFLATE", "R-OVERLAP", "R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"f30a2502e657b5128158f8a55489c09a26f65ea144107e9129f955ad4490c5759d2cfc52aa44501cc2729a26f65ea144d0ba16ce7e9129f955ad44308262338aeb3a59f8a55489609537f57208cb699ad87b8512c1e41157d2b570f68b4cc9af6a25826d68e31e149b515cd7c9c22fa54a04272c31a7bca99743584ed3c4de2b94085e751b238fb892ae85b35f644a7e552b115c016935431bf7a0d88ce2ba4e167e295522f8068646c626a666e6169600\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "f30a2502e657b5128158f8a55489c09a26f65ea144107e9129f955ad4490c5759d2cfc52aa44501cc2729a26f65ea144d0ba16ce7e9129f955ad44308262338aeb3a59f8a55489609537f57208cb699ad87b8512c1e41157d2b570f68b4cc9af6a25826d68e31e149b515cd7c9c22fa54a04272c31a7bca99743584ed3c4de2b94085e751b238fb892ae85b35f644a7e552b115c016935431bf7a0d88ce2ba4e167e295522f8068646c626a666e6169600"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "4a554a554a554a554a554a554a554a554a554a554a554a554a554a554a554a554a554a554a6f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a856f7a040f1a25040f1a25040f1a25040f1a25040f1a25040f1a25040f1a25040f1a25040f1a25040f1a29343f4a5529343f4a5529343f4a5529343f4a5529343f4a5529343f4a5529343f4a5529343f4a554e59646f7a854e59646f7a854e59646f7a854e59646f7a854e59646f7a854e59646f7a854e59646f7a737e89040f1a25737e89040f1a25737e89040f1a25737e89040f1a25737e89040f1a25737e89040f1a2508131e29343f4a5508131e29343f4a5508131e29343f4a5508131e29343f4a5508131e29343f4a5508131e2d38434e59646f7a852d38434e59646f7a852d38434e59646f7a852d38434e59646f7a852d38434e59646f7a525d68737e89040f1a25525d68737e89040f1a25525d68737e89040f1a25525d68737e89040f1a25525d68737e77828d08131e29343f4a5577828d08131e29343f4a5577828d08131e29343f4a5577828d08131e29343f4a5577820c17222d38434e59646f7a850c17222d38434e59646f7a850c17222d38434e59646f7a850c17222d38434e59646f7a313c47525d68737e89040f1a25313c47525d68737e89040f1a25313c47525d68737e89040f1a25313c47525d68737e8956616c77828d08131e29343f4a5556616c77828d08131e29343f4a5556616c77828d08131e29343f4a5556616c77828d087b86010c17222d38434e59646f7a857b86010c17222d38434e59646f7a857b86010c17222d38434e59646f7a857b86010c17101b26313c47525d68737e89040f1a25101b26313c47525d68737e89040f1a25101b26313c47525d68737e89040f1a25101b2630313233343536373839"
       }
     },
     {
@@ -7198,6 +7220,1633 @@
                 },
                 {
                   "var": "m3"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 12
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-DISTANCES",
+      "title": "the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "r",
+          "type": "bytes",
+          "minLen": 4096,
+          "maxLen": 4096
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m0",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 97
+                                                    },
+                                                    {
+                                                      "int": 101
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 97
+                                                    },
+                                                    {
+                                                      "int": 101
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 194
+                                                },
+                                                {
+                                                  "int": 199
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 194
+                                            },
+                                            {
+                                              "int": 199
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 291
+                                        },
+                                        {
+                                          "int": 298
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 291
+                                    },
+                                    {
+                                      "int": 298
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 388
+                                },
+                                {
+                                  "int": 396
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 388
+                            },
+                            {
+                              "int": 396
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 485
+                        },
+                        {
+                          "int": 494
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 485
+                    },
+                    {
+                      "int": 494
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m1",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m0"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 582
+                                                        },
+                                                        {
+                                                          "int": 594
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 582
+                                                    },
+                                                    {
+                                                      "int": 594
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 679
+                                                },
+                                                {
+                                                  "int": 692
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 679
+                                            },
+                                            {
+                                              "int": 692
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 776
+                                        },
+                                        {
+                                          "int": 792
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 776
+                                    },
+                                    {
+                                      "int": 792
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 873
+                                },
+                                {
+                                  "int": 890
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 873
+                            },
+                            {
+                              "int": 890
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 70
+                        },
+                        {
+                          "int": 94
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 70
+                    },
+                    {
+                      "int": 90
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m2",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m1"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 167
+                                                        },
+                                                        {
+                                                          "int": 192
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 167
+                                                    },
+                                                    {
+                                                      "int": 187
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 264
+                                                },
+                                                {
+                                                  "int": 296
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 264
+                                            },
+                                            {
+                                              "int": 284
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 361
+                                        },
+                                        {
+                                          "int": 394
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 361
+                                    },
+                                    {
+                                      "int": 381
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 458
+                                },
+                                {
+                                  "int": 506
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 458
+                            },
+                            {
+                              "int": 478
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 555
+                        },
+                        {
+                          "int": 604
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 555
+                    },
+                    {
+                      "int": 575
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m3",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m2"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 652
+                                                        },
+                                                        {
+                                                          "int": 716
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 652
+                                                    },
+                                                    {
+                                                      "int": 672
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 749
+                                                },
+                                                {
+                                                  "int": 814
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 749
+                                            },
+                                            {
+                                              "int": 769
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 846
+                                        },
+                                        {
+                                          "int": 942
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 846
+                                    },
+                                    {
+                                      "int": 866
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 43
+                                },
+                                {
+                                  "int": 140
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 43
+                            },
+                            {
+                              "int": 63
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 140
+                        },
+                        {
+                          "int": 268
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 140
+                    },
+                    {
+                      "int": 160
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m4",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m3"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 237
+                                                        },
+                                                        {
+                                                          "int": 366
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 237
+                                                    },
+                                                    {
+                                                      "int": 257
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 334
+                                                },
+                                                {
+                                                  "int": 526
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 334
+                                            },
+                                            {
+                                              "int": 354
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 431
+                                        },
+                                        {
+                                          "int": 624
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 431
+                                    },
+                                    {
+                                      "int": 451
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 528
+                                },
+                                {
+                                  "int": 784
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 528
+                            },
+                            {
+                              "int": 548
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 625
+                        },
+                        {
+                          "int": 882
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 625
+                    },
+                    {
+                      "int": 645
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m5",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m4"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 722
+                                                        },
+                                                        {
+                                                          "int": 1106
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 722
+                                                    },
+                                                    {
+                                                      "int": 742
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 819
+                                                },
+                                                {
+                                                  "int": 1204
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 819
+                                            },
+                                            {
+                                              "int": 839
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 16
+                                        },
+                                        {
+                                          "int": 528
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 16
+                                    },
+                                    {
+                                      "int": 36
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 113
+                                },
+                                {
+                                  "int": 626
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 113
+                            },
+                            {
+                              "int": 133
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 210
+                        },
+                        {
+                          "int": 978
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 210
+                    },
+                    {
+                      "int": 230
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m6",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "op": "concat",
+                                                  "args": [
+                                                    {
+                                                      "var": "m5"
+                                                    },
+                                                    {
+                                                      "op": "slice",
+                                                      "args": [
+                                                        {
+                                                          "var": "r"
+                                                        },
+                                                        {
+                                                          "int": 307
+                                                        },
+                                                        {
+                                                          "int": 1076
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "op": "slice",
+                                                  "args": [
+                                                    {
+                                                      "var": "r"
+                                                    },
+                                                    {
+                                                      "int": 307
+                                                    },
+                                                    {
+                                                      "int": 327
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 404
+                                                },
+                                                {
+                                                  "int": 1428
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 404
+                                            },
+                                            {
+                                              "int": 424
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 501
+                                        },
+                                        {
+                                          "int": 1526
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 501
+                                    },
+                                    {
+                                      "int": 521
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 598
+                                },
+                                {
+                                  "int": 2134
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 598
+                            },
+                            {
+                              "int": 618
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 695
+                        },
+                        {
+                          "int": 2232
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 695
+                    },
+                    {
+                      "int": 715
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m7",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "var": "m6"
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 792
+                                                },
+                                                {
+                                                  "int": 2840
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 792
+                                            },
+                                            {
+                                              "int": 812
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 889
+                                        },
+                                        {
+                                          "int": 2938
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 889
+                                    },
+                                    {
+                                      "int": 909
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 86
+                                },
+                                {
+                                  "int": 3158
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 86
+                            },
+                            {
+                              "int": 106
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 183
+                        },
+                        {
+                          "int": 3256
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 183
+                    },
+                    {
+                      "int": 203
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "m7"
+                },
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 300
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "x"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "x"
                 }
               ]
             }
