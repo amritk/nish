@@ -68,6 +68,15 @@ export const coalescesMaybe = (program: CheckedProgram, table: TypeTable, coales
 }
 
 /**
+ * Whether `call` answers a maybe (`m.get(k)`, `xs.find(f)`). A `find` over
+ * scalars calls a template that answers a `Result`, but the call reads that
+ * answer where it stands (`emitMaybe`), so no analysis may count an object the
+ * caller builds for it as it does for any other `Result` in a register.
+ */
+export const answersMaybe = (program: CheckedProgram, table: TypeTable, call: Node): boolean =>
+  table.isMaybe(program.nodeTypes[call.id])
+
+/**
  * Whether `expr` is an optional chain: a member read, a call or an element
  * read whose receivers, followed down until a parenthesis ends the chain as
  * TypeScript ends it, include a link written with `?.`. Phase 0, the checker,

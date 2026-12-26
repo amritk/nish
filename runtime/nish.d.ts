@@ -36,8 +36,8 @@
  * `nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
  * over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
  * values — with `keys()` and `values()` admitted
- * only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
- * `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
+ * only as the iterable of a `for...of`, and the `T | undefined` of `get` and of
+ * an array's `find` only as a `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
  * none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
  *
  *  `nish/map`'s `reserve` and `getOrInsert` are not declared here: they are
@@ -6750,7 +6750,7 @@ interface Math {
  * there. A numeric literal argument to `push`, `indexOf` or `fill` takes the
  * element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
  * unknown method is refused with the supported list: "Unknown method `shift` on
- * i32[]"; there is no `shift`, `find` or `toString` on an array.
+ * i32[]"; there is no `shift`, `concat` or `toString` on an array.
  */
 interface Array<T> {
   /** The element count, read-only: assigning to it is refused. */
@@ -6948,14 +6948,27 @@ interface Array<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate may not replace a record
+   * (NL2944). Elements that may be `null` are refused (NL2943): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -6972,6 +6985,22 @@ interface Array<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2939); an array, object or string is
+   * refused (NL2940). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2942). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=
@@ -7074,14 +7103,27 @@ interface ReadonlyArray<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate may not replace a record
+   * (NL2944). Elements that may be `null` are refused (NL2943): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -7098,6 +7140,22 @@ interface ReadonlyArray<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2939); an array, object or string is
+   * refused (NL2940). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2942). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=

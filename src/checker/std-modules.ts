@@ -384,8 +384,8 @@ export const isSortModule = (packageName: string, name: string): boolean =>
 
 /**
  * `nish/array`: the loops `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`,
- * `xs.every(f)`, `xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and
- * `xs.slice(a, b)` compile to. Like
+ * `xs.every(f)`, `xs.find(f)`, `xs.findIndex(f)`, `xs.forEach(f)`,
+ * `xs.reduce(f, init)` and `xs.slice(a, b)` compile to. Like
  * `nish/sort` a call of one of those methods is what loads it (the checker's
  * `importArrayMethods`), and the call is checked as one to its template,
  * instantiated per callback; a program may import the templates by name too.
@@ -398,19 +398,30 @@ const isArrayMethod = (name: string): boolean =>
   name === "filter" ||
   name === "some" ||
   name === "every" ||
+  name === "find" ||
   name === "findIndex" ||
   name === "forEach" ||
   name === "reduce" ||
   name === "slice"
 
 /**
+ * The index of `findScalar` among the templates of `find`: the pair for an
+ * array of scalars follows the pair for elements held by reference.
+ */
+export const FIND_SCALAR: i32 = 2
+
+/**
  * How many templates of `nish/array` a method `name` may become: a callback
  * method has one for a callback that takes no index and one, `<name>Indexed`,
- * for one that does; `slice` has one per argument count. 0 for any other name.
+ * for one that does; `find` has that pair twice, for elements held by reference
+ * and for scalars; `slice` has one per argument count. 0 for any other name.
  */
 export const arrayMethodTemplateCount = (name: string): i32 => {
   if (name === "slice") {
     return 3
+  }
+  if (name === "find") {
+    return FIND_SCALAR + 2
   }
   return isArrayMethod(name) ? 2 : 0
 }
@@ -448,6 +459,12 @@ export const arrayMethodTemplate = (name: string, k: i32): string => {
   }
   if (name === "findIndex") {
     return "findIndexIndexed"
+  }
+  if (name === "find") {
+    if (k === FIND_SCALAR) {
+      return "findScalar"
+    }
+    return k === 1 ? "findIndexed" : "findScalarIndexed"
   }
   return name === "reduce" ? "reduceIndexed" : ""
 }
@@ -519,6 +536,9 @@ export const arrayMethodOfLocal = (local: string): string => {
   const method = template.endsWith(INDEXED_SUFFIX)
     ? template.substring(0, template.length - INDEXED_SUFFIX.length)
     : template
+  if (method === "findScalar") {
+    return "find"
+  }
   return method !== "slice" && isArrayMethod(method) ? method : ""
 }
 

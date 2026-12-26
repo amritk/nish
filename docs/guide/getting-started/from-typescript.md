@@ -375,8 +375,11 @@ These come up often enough to know before you meet them:
 | --- | --- | --- |
 | `if (xs.length)` | `NL2188`: a condition must be a `boolean` | `if (xs.length !== 0)` |
 | `a == b` | `NL1047`: loose equality | `a === b` |
-| `xs.reduce(f)` | `NL2249`: unknown method | a `for...of` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work ([Arrays and strings](../language/arrays-and-strings.md)) |
-| `xs.find(f)` | `NL2697`: `find` answers `T \| undefined` | `const i = xs.findIndex(f)`, then `xs[i]` when `i >= 0` |
+| `xs.concat(ys)` | `NL2249`: unknown method | a `for...of` loop that pushes; the methods there are, are in [Arrays and strings](../language/arrays-and-strings.md) |
+| `xs.reduce(f)` | `NL2939`: no first value | `xs.reduce(f, 0)` |
+| `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2940`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2941`: it walks from the last element | a `for` loop that counts down |
+| `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |
 | `String(n)`, `n.toString()` | `NL2247`: unknown function, `NL2249`: unknown method | `` `${n}` `` |
 | `promise.then(f)`, `Promise.all`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` ([Async functions](../language/async.md)) |
 

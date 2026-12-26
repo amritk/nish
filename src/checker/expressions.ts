@@ -4066,7 +4066,7 @@ export const linkedParent = (parents: ParentTable, node: Node): Node | null => {
 /**
  * The type a `const` annotated `V | undefined` is declared with: the maybe of
  * `V`. The validator admits that spelling only on a `const` initialised from a
- * call of `get`, and only with one `V` beside `undefined` (and a `null`, for a
+ * call of `get` or `find`, and only with one `V` beside `undefined` (and a `null`, for a
  * nullable `V`), so this resolves `V` and wraps it.
  */
 export const resolveMaybeAnnotation = (ctx: CheckContext, annotation: Node): i32 => {

@@ -44,9 +44,8 @@ export const main = (): i32 => {
 
 Those — `length` (read-only), `push`, `pop`, `indexOf` and `join` (on a
 `string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
-`map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` (below),
-are every array method there is. There is no `find` or `reduce`, and no
-spread. Write the loop, or a function that takes
+`map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex`, `reduce` and
+`slice` (below), are every array method there is. There is no spread. Write the loop, or a function that takes
 [a function argument](functions.md#passing-a-function-to-a-function).
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
@@ -119,8 +118,9 @@ memory.
 
 ### `map`, `filter` and `slice`
 
-`map`, `filter`, `forEach`, `some`, `every` and `findIndex` take a callback,
-which gets the element, or the element and its index, as in TypeScript.
+`map`, `filter`, `forEach`, `some`, `every`, `find` and `findIndex` take a
+callback, which gets the element, or the element and its index, as in
+TypeScript. [`reduce`](#reduce) and [`find`](#find) have sections below.
 `slice` copies a range into a new array.
 
 <!-- nish:ok -->
@@ -141,11 +141,7 @@ export const main = (): i32 => {
 
 The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
-its own loop that calls it directly. Three things differ from JavaScript:
-
-**There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
-has no `undefined`. Use `findIndex` and index the array:
-`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
+its own loop that calls it directly. Two things differ from JavaScript:
 
 **A callback takes at most two parameters.** JavaScript passes the array as
 a third; read the array you called the method on instead.
@@ -178,6 +174,87 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   `xs`, sorts all of the same array again on every pass. Sort it once after
   the loop, or keep it in order as it grows by inserting each element where a
   binary search puts it.
+
+### `reduce`
+
+`xs.reduce(f, init)` folds an array into one number or one `boolean`. It starts
+from `init`, and each answer of the callback becomes the accumulator that the
+next call gets:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  const prices: f64[] = [1.5, 2.25, 4];
+  const total = prices.reduce((sum, p) => sum + p, 0);
+  const weighted = prices.reduce((sum, p, i) => sum + p * toF64(i), 0);
+  const allPaid = prices.reduce((ok, p) => ok && p > 0, true);
+  console.log(`${total} ${weighted} ${allPaid}`);  // 7.75 10.25 true
+  return 0;
+};
+```
+
+- **The first value is required** (NL2939). Without one, JavaScript throws on an
+  empty array. Here an empty array answers `init`.
+- **The accumulator is a number or a `boolean`** (NL2940). To build a string, an
+  array or an object, write a `for...of` loop.
+- **The accumulator has the type of `init`.** A literal such as `0` takes the
+  element type of an `f64[]`, an `i32[]` or an `i64[]`. Over any other array it
+  is a plain `number`, so to sum an `f64` field of records, start from a typed
+  constant: `const zero: f64 = 0`.
+- **The callback takes at most three parameters**: the accumulator, the element
+  and the index (NL2942).
+
+The sum above is `f64`, which does not overflow. An `i32` sum can, and that
+check is at the `+` in your callback, as it is in a loop.
+
+There is no `reduceRight`, `findLast` or `findLastIndex` (NL2941). Write the
+loop that counts down.
+
+### `find`
+
+`xs.find(f)` answers the first element the callback accepts, or `undefined`.
+Read the answer as you read
+[the answer of a map's `get`](maps-and-sets.md): bind it to a `const` and test
+it, or give it a default with `??`.
+
+<!-- nish:ok -->
+```ts
+interface Item {
+  id: i32;
+  stock: i32;
+}
+
+export const main = (): i32 => {
+  const items: Item[] = [{ id: 1, stock: 0 }, { id: 2, stock: 5 }];
+  const available = items.find((item) => item.stock > 0);
+  if (available !== undefined) {
+    available.stock = 4;
+    console.log(`item ${available.id}`);  // item 2
+  }
+
+  const sizes: i32[] = [3, 8, 11];
+  console.log(`${sizes.find((n) => n > 5) ?? 0}`);   // 8
+  console.log(`${sizes.find((n) => n > 50) ?? 0}`);  // 0
+  return 0;
+};
+```
+
+An array of `interface` records holds the records themselves, so the answer
+is a reference into the array: writing `available.stock` above writes the
+array's record. Two rules follow.
+
+- **Do not hold the answer across a `push` or `pop`** of the array. The compiler
+  refuses it, as it does for `const p = items[0]`.
+- **The callback may not replace a record** (NL2944). It may not store to an
+  element of an array of that record type, nor push to one, sort one, or pass
+  one to a parameter that is not `readonly`. It may write a record's fields.
+
+The compiler looks at the callback itself, not inside the functions it calls. If
+a function it calls replaces a record in a module-level array, or you store
+to that slot later, the answer reads the new record.
+
+An array whose elements may be `null` has no `find` (NL2943), since a `null` that
+was found would look like nothing found. Use `findIndex`, then index the array.
 
 ### Walking an array
 

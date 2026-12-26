@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1140
+export const RULE_COUNT: i32 = 1142
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1089,6 +1089,8 @@ const diagnosticRules = (): string[] => [
   "NL2114",
   "`: a fixed-length array inside a `declare class` is written element by element (`",
   "NL2816",
+  "and the array holds its records inline: `find` answers a reference to the element",
+  "NL2944",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
   ": --emit-napi-async requires --threads (its exports allocate on a worker thread)",
@@ -1670,6 +1672,8 @@ const diagnosticRules = (): string[] => [
   "NL2096",
   "` takes no type arguments: only a generic ",
   "NL2325",
+  "`find` is not supported over an array of `",
+  "NL2943",
   "`Math.clz32` expects an i32 or a u32, got ",
   "NL2460",
   "`Math.clz64` expects an i64 or a u64, got ",

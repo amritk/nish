@@ -10,24 +10,24 @@
  *     };
  *
  * **A program does not need to import this module.** A `.map(...)`,
- * `.filter(...)`, `.some(...)`, `.every(...)`, `.findIndex(...)`, `.forEach(...)`,
- * `.reduce(...)` or `.slice(...)` call on an array is what loads it (the checker's
+ * `.filter(...)`, `.some(...)`, `.every(...)`, `.find(...)`, `.findIndex(...)`,
+ * `.forEach(...)`, `.reduce(...)` or `.slice(...)` call on an array is what loads it (the checker's
  * `importArrayMethods`), and the checker routes the call to the template here
  * that matches it: `xs.map(f)` is `map(xs, f)` when `f` takes one parameter
  * and `mapIndexed(xs, f)` when it takes two. `f` is a compile-time function
  * parameter, so each callback is an instantiation of its own whose body calls
  * it directly — there is no function pointer, and importing a template here
  * by name and calling it gives the same code as the method. Under Node,
- * `--emit-ts` leaves `map`, `filter`, `some`, `every`, `findIndex`,
- * `forEach` and `reduce` as the
+ * `--emit-ts` leaves `map`, `filter`, `some`, `every`, `find`,
+ * `findIndex`, `forEach` and `reduce` as the
  * platform's own `Array.prototype` methods, writes `slice` as the runtime's
  * checked `sliceArray`, and copies an answer that holds records inline with
  * `copyRecords`, so nothing here runs there.
  *
  * **Same answers as Node.** Each walks the array from index 0 upward and
  * calls the callback once per element, in order, until the length it had when
- * the call began, as `Array.prototype` does; `some`, `every` and `findIndex`
- * stop at the first element that decides the answer. A callback that shrinks
+ * the call began, as `Array.prototype` does; `some`, `every`, `find` and
+ * `findIndex` stop at the first element that decides the answer. A callback that shrinks
  * the array ends the walk at the new length, where JavaScript goes on and
  * skips the missing indices.
  */
@@ -409,4 +409,91 @@ export const reduceIndexed = <T, A>(
     acc = f(acc, xs[i], i)
   }
   return acc
+}
+
+/**
+ * The first element of `xs` for which `pred` answers `true`: what
+ * `xs.find(pred)` compiles to when `pred` takes one parameter and an element
+ * is held by reference (a string, an array, a class, a record). The element is
+ * read once, before `pred` runs, and that same value is the answer, so what
+ * `pred` stores in the array afterwards is not what comes back.
+ *
+ * The method answers `T | undefined`, as JavaScript's does. Called by name,
+ * this answers `T | null`.
+ *
+ * @param xs the array read; it is not changed.
+ * @param pred called in order until it answers `true`.
+ * @returns the first such element, or `null` when there is none.
+ */
+export const find = <T>(xs: readonly T[], pred: (x: T) => boolean): T | null => {
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    const x = xs[i]
+    if (pred(x)) {
+      return x
+    }
+  }
+  return null
+}
+
+/**
+ * `find` for a callback that takes the index too: what `xs.find(pred)`
+ * compiles to when `pred` takes two parameters and an element is held by
+ * reference.
+ *
+ * @param xs the array read; it is not changed.
+ * @param pred called in order, with the element and its index, until it answers `true`.
+ * @returns the first such element, or `null` when there is none.
+ */
+export const findIndexed = <T>(xs: readonly T[], pred: (x: T, i: number) => boolean): T | null => {
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    const x = xs[i]
+    if (pred(x, i)) {
+      return x
+    }
+  }
+  return null
+}
+
+/**
+ * `find` for an array of numbers, booleans or enum members: what
+ * `xs.find(pred)` compiles to when `pred` takes one parameter and an element
+ * is a scalar, which has no `null` to answer with.
+ *
+ * @param xs the array read; it is not changed.
+ * @param pred called in order until it answers `true`.
+ * @returns `Ok` of the first such element, or `Err(false)` when there is none.
+ */
+export const findScalar = <T>(xs: readonly T[], pred: (x: T) => boolean): Result<T, boolean> => {
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    const x = xs[i]
+    if (pred(x)) {
+      return Ok(x)
+    }
+  }
+  return Err(false)
+}
+
+/**
+ * `findScalar` for a callback that takes the index too: what `xs.find(pred)`
+ * compiles to when `pred` takes two parameters and an element is a scalar.
+ *
+ * @param xs the array read; it is not changed.
+ * @param pred called in order, with the element and its index, until it answers `true`.
+ * @returns `Ok` of the first such element, or `Err(false)` when there is none.
+ */
+export const findScalarIndexed = <T>(
+  xs: readonly T[],
+  pred: (x: T, i: number) => boolean
+): Result<T, boolean> => {
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    const x = xs[i]
+    if (pred(x, i)) {
+      return Ok(x)
+    }
+  }
+  return Err(false)
 }

@@ -2736,6 +2736,13 @@ export class Emitter {
     // WP17: a small `Result` comes back in a register; unpack it into the
     // caller's own object, which is what every other construct reads.
     if (this.table.passesResultByValue(sig.returnType, calleeAbi)) {
+      // WP105: `xs.find(f)` reads the register itself (`emitFind`,
+      // `src/features/collections/emit.ts`), so it is given no object.
+      if (this.table.isMaybe(this.program.nodeTypes[expr.id])) {
+        const raw = this.fn.emitValue(call)
+        countCallbacks(this, callbacks, -1)
+        return raw
+      }
       return emitResultReturningCall(this, call, sig.returnType, expr, calleeAbi)
     }
     let answer = this.fn.emitValue(call)

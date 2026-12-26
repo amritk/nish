@@ -59,7 +59,9 @@ import {
   MAP_RESERVE,
   StructInfo,
 } from "../../checker/program"
-import { packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { declareResultTypes, packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { resultLayout } from "../../checker/result"
+import { isFindCall } from "../../checker/arrays"
 import { referenceTag } from "../fnrefs/emit"
 import { isMapOwner } from "../../checker/generics"
 import { Local, STORAGE_PARAM } from "../../checker/symbols"
@@ -579,7 +581,7 @@ export const emitLibraryCopies = (emitter: Emitter, library: CheckedProgram, sig
   emitter.program = own
 }
 
-// ---- `m.get(k)`: a maybe, as two SSA values --------------------------------------
+// ---- `m.get(k)` and `xs.find(f)`: a maybe, as two SSA values --------------------------------------
 
 /**
  * A maybe as the emitter holds it: two SSA values, the probe's found bit and
@@ -587,7 +589,8 @@ export const emitLibraryCopies = (emitter: Emitter, library: CheckedProgram, sig
  * (`loadMaybeValue`), which is emitted only where the found bit is set, since
  * `valueAt` of an absent probe's index is not an entry; it keeps the map, the
  * packed answer and `valueAt` for that. A `const` bound to a `get` has read
- * its value already, under its own found test, and has no `read`.
+ * its value already, under its own found test, and has no `read`; nor has a
+ * `find`, whose template answers the element with the found bit.
  */
 export class MaybeParts {
   found: string
@@ -617,9 +620,78 @@ export const valueReaderOf = (probe: FunctionSig): FunctionSig | null => {
 }
 
 /**
- * Lower a maybe: `m.get(k)`, or a `const` bound to one, in parentheses or
- * not. A `get` is one call of the instance's `probe`, whose packed answer is
- * `>= 0` exactly when the key is there.
+ * `xs.find(f)`: a call of its template, whose answer is read as a maybe with
+ * no branch. An element held by reference comes back as a pointer, null for
+ * "none", since the checker refuses an element that may itself be null. A
+ * scalar comes back as a `Result`: two registers or one word where the ABI has
+ * them (`passesResultByValue`), and otherwise the object, whose value slot is
+ * there to load on either arm.
+ */
+const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
+  const fn = emitter.fn
+  const table = emitter.table
+  const answer = emitter.emitExpression(call)
+  const elem = table.refOf(emitter.program.nodeTypes[call.id])
+  const callee = emitter.program.nodeCallees[call.id]
+  if (callee === null) {
+    process.exit(internalErrorFor("emitter: a `find` with no template", emitter.opts.json))
+  }
+  if (table.isPointer(elem)) {
+    const present = fn.emitValue(`icmp ne ${emitter.llvm(elem)} ${answer}, null`)
+    return new MaybeParts(present, answer, "", "", null)
+  }
+  const type = callee.returnType
+  const abi = callee.resultAbi(table)
+  if (table.travelsAsArms(type, abi)) {
+    const slot = table.resultByValue(type) ? "i32" : "i64"
+    const arms = emitter.llvmAbi(type, abi)
+    const ok = fn.emitValue(`extractvalue ${arms} ${answer}, 0`)
+    const bits = fn.emitValue(`extractvalue ${arms} ${answer}, 1`)
+    return new MaybeParts(ok, payloadOf(emitter, elem, bits, slot), "", "", null)
+  }
+  if (table.passesResultByValue(type, abi)) {
+    const ok = fn.emitValue(`trunc i64 ${answer} to i1`)
+    const high = fn.emitValue(`lshr i64 ${answer}, 32`)
+    return new MaybeParts(ok, payloadOf(emitter, elem, high, "i64"), "", "", null)
+  }
+  declareResultTypes(emitter, type)
+  const layout = resultLayout(table, type, emitter.pointerBytes())
+  const ok = loadResultField(emitter, answer, layout.name, layout.okIndex, T_BOOL)
+  const value = loadResultField(emitter, answer, layout.name, layout.valueIndex, elem)
+  return new MaybeParts(ok, value, "", "", null)
+}
+
+/** The scalar of type `type` held in the low bits of `bits`, an integer of LLVM type `slot`. */
+const payloadOf = (emitter: Emitter, type: i32, bits: string, slot: string): string => {
+  const llvm = emitter.llvm(type)
+  let to = llvm
+  if (isFloat(type)) {
+    to = llvm === "float" ? "i32" : "i64"
+  }
+  const low = to === slot ? bits : emitter.fn.emitValue(`trunc ${slot} ${bits} to ${to}`)
+  return isFloat(type) ? emitter.fn.emitValue(`bitcast ${to} ${low} to ${llvm}`) : low
+}
+
+/** Field `index`, of type `type`, of the `Result` object `receiver` points to. */
+const loadResultField = (
+  emitter: Emitter,
+  receiver: string,
+  struct: string,
+  index: i32,
+  type: i32
+): string => {
+  const ty = `%struct.${struct}`
+  const llvm = emitter.llvm(type)
+  const ptr = emitter.fn.emitValue(
+    `getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`
+  )
+  return emitter.fn.emitValue(`load ${llvm}, ${llvm}* ${ptr}${emitter.alignSuffix(type)}`)
+}
+
+/**
+ * Lower a maybe: `m.get(k)`, `xs.find(f)`, or a `const` bound to one, in
+ * parentheses or not. A `get` is one call of the instance's `probe`, whose
+ * packed answer is `>= 0` exactly when the key is there.
  */
 const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
   const expr = unwrapParens(maybe)
@@ -639,9 +711,12 @@ const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
       tableMethod(emitter, probe.owner, "valueAt")
     )
   }
+  if (isFindCall(expr)) {
+    return emitFind(emitter, expr)
+  }
   const probe = emitter.program.nodeCallees[expr.id]
   if (expr.kind !== NodeKind.Call || probe === null) {
-    process.exit(internalErrorFor("emitter: a maybe that is neither `get` nor a `const`", emitter.opts.json))
+    process.exit(internalErrorFor("emitter: a maybe that is neither `get`, `find` nor a `const`", emitter.opts.json))
   }
   const receiver = emitter.emitExpression(expr.children[0].children[0])
   const key = emitter.emitExpression(expr.children[1].children[0])
