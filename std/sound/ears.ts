@@ -118,12 +118,12 @@ const silence = (frames: i32): f32[] => {
 }
 
 /**
- * Run a shelf over `h`: 1 at the bottom, `high` at the top, and halfway at
- * twice the angular frequency `corner`. Both the head and the flap of the ear
- * are one of these.
+ * Run a shelf over `h`: 1 at the bottom and `high` at the top. It turns at the
+ * angular frequency `pole`, where its one pole is. Both the head and the flap
+ * of the ear are one of these.
  */
-const shelve = (h: f64[], corner: f64, high: f64): void => {
-  const k = RATE / corner
+const shelve = (h: f64[], pole: f64, high: f64): void => {
+  const k = (2.0 * RATE) / pole
   const b0 = (1.0 + high * k) / (1.0 + k)
   const b1 = (1.0 - high * k) / (1.0 + k)
   const a1 = (1.0 - k) / (1.0 + k)
@@ -192,8 +192,9 @@ export class Ears {
         for (let i: i32 = 0; i < 5; i++) {
           tapAt(h, ((ECHO_SWING[i] * low + ECHO_BASE[i]) * RATE) / 44100.0, ECHO_GAIN[i] * strength)
         }
+        // The paper's beta, 2c/a, which is about 1.25 kHz.
         shelve(h, (2.0 * SOUND_SPEED) / HEAD, 1.05 + 0.95 * Math.cos(angle * 1.2))
-        shelve(h, 2.0 * HALF_TURN * 4000.0, 0.725 + 0.275 * ahead)
+        shelve(h, 2.0 * HALF_TURN * 8000.0, 0.725 + 0.275 * ahead)
 
         // The last six taps are eased to nothing, so the cut end does not ring,
         // and the sum is brought to 1, so no direction is louder at the bottom.
@@ -228,7 +229,8 @@ export class Ears {
    * @param z how far behind; ahead is below 0, as in `nish/gfx/mat4`. All
    *   zero, or a value that is not a finite number, is straight ahead
    * @param into the block that gets the filter, last tap first: its first 24
-   *   samples are overwritten, and fewer than that leaves it alone
+   *   samples are overwritten. One with fewer is left alone, and the answer
+   *   is then 0
    * @returns the delay in samples, 0 when the ear faces the sound and at most
    *   31.5 when the head is between them
    */
@@ -244,8 +246,8 @@ export class Ears {
     const height: f64 = (e + 1.0) * 4.0
     const ring: i32 = Math.min(toI32(height), LAST_RING)
     const spoke: i32 = Math.min(toI32(turn), LAST_SPOKE)
-    // Neither can happen. The tests are what proves the arithmetic below.
-    if (ring < 0 || ring > LAST_RING || spoke < 0 || spoke > LAST_SPOKE) {
+    // No ring or spoke is out of the table. The tests are what proves the arithmetic below.
+    if (ring < 0 || ring > LAST_RING || spoke < 0 || spoke > LAST_SPOKE || toI32(into.length) < TAPS) {
       return 0.0
     }
     const beside: i32 = spoke < LAST_SPOKE ? spoke + 1 : 0

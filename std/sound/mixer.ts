@@ -376,6 +376,8 @@ class Voice {
   stopping: boolean = false
   /** Whether it has anything to say in this block. */
   wanted: boolean = false
+  /** Whether it has had a slot since it started. */
+  met: boolean = false
 }
 
 /** What a voice needs while it is heard. */
@@ -1006,8 +1008,8 @@ export class SoundWorld {
    * @param x how far right, in metres, to a million either way
    * @param y how far up
    * @param z how far back
-   * @param fx the way the listener looks, of any length but 0, each part to
-   *   a million either way
+   * @param fx the way the listener looks, of any length above a millionth,
+   *   each part to a million either way
    * @param fy its part up
    * @param fz its part back
    * @param ux the way that is up for the listener, which need not be at right
@@ -1033,6 +1035,13 @@ export class SoundWorld {
       this.forward.put(fx / f, fy / f, fz / f, now)
       this.up.put(ux / u, uy / u, uz / u, now)
       this.face()
+      // What was started before this was measured from somewhere else.
+      for (let i: i32 = 0; i < this.liveCount && i < toI32(this.live.length); i++) {
+        const at: i32 = this.live[i]
+        if (at >= 0 && at < toI32(this.voices.length) && this.voices[at].start >= now) {
+          this.launch(this.voices[at])
+        }
+      }
       return
     }
     this.place.go(x, y, z, now)
@@ -1067,18 +1076,21 @@ export class SoundWorld {
    * Choose between headphones and speakers. Headphones, which a world starts
    * with, use the ears. Speakers only share a sound out between left and
    * right, because the listener's own ears do the rest. The mix dips for a few
-   * milliseconds as it changes.
+   * milliseconds as it changes, unless nothing has been mixed yet.
    *
    * @param on whether the listener wears headphones
    */
   headphones(on: boolean): void {
     this.wantEars = on
+    if (this.clock <= 0.0) {
+      this.useEars = on
+    }
   }
 
   /**
    * Say how far ahead of the ears the mix is made. A sound that has a way to
    * travel starts that much sooner, so it is not late twice. It holds for the
-   * voices that are started after it.
+   * voices that start after it.
    *
    * @param frames the lead, 0 to 48,000; a world starts with 1,200, which is
    *   about what `nish/gfx/stream` keeps
@@ -1242,12 +1254,18 @@ export class SoundWorld {
     v.playing = true
     v.stopping = false
     v.wanted = false
+    v.met = false
+    this.launch(v)
+    return age * HANDLES + at
+  }
+
+  /** Work out when a voice that has not left its place yet is first heard. */
+  private launch(v: Voice): void {
     this.sight(v)
     const travel = this.travelOf(v)
     v.head = Math.min(travel, this.lead)
-    v.from = (now - v.start - travel + v.head) * rate
+    v.from = (this.clock - v.start - travel + v.head) * v.rate
     v.to = v.from
-    return age * HANDLES + at
   }
 
   /** The frames a voice's sound is on its way. */
@@ -1574,7 +1592,7 @@ export class SoundWorld {
         this.advance(this.live[i], i, frames)
       }
     }
-    this.choose()
+    this.choose(frames)
     for (const s of this.slots) {
       if (s.voice >= 0) {
         this.render(s, n)
@@ -1626,11 +1644,20 @@ export class SoundWorld {
       const s = this.sounds[sound]
       const natural = frames * v.rate
       const travel = this.travelOf(v)
+      const waiting = this.clock < v.start
+      if (waiting) {
+        v.head = Math.min(travel, this.lead)
+      }
       const place = this.clock + frames - v.start - travel
       let to = (place + v.head) * v.rate - v.back
       if (Math.abs(to - v.from - natural) > natural * 0.5) {
-        to = v.from + natural
-        v.head = (to + v.back) / v.rate - place
+        if (waiting) {
+          // It has not left yet, so it has the whole of the new way to go.
+          v.from = to - natural
+        } else {
+          to = v.from + natural
+          v.head = (to + v.back) / v.rate - place
+        }
       }
       v.to = to
       peak = toF64(s.peak)
@@ -1681,12 +1708,12 @@ export class SoundWorld {
   }
 
   /**
-   * How loud a voice that is not heard counts as. One that is under way has to
-   * be a good deal louder than the one it replaces, or two that are much the
-   * same would take turns.
+   * How loud a voice that is not heard counts as. One that has been heard has
+   * to be a good deal louder than the one it replaces, or two that are much
+   * the same would take turns. One that never has takes no turn from it.
    */
   private claim(v: Voice): f64 {
-    return v.from <= 0.0 ? v.loud : v.loud / 1.5
+    return v.met ? v.loud / 1.5 : v.loud
   }
 
   /** Whether voice `a`, which is not heard, is to be heard in place of `b`. */
@@ -1695,7 +1722,7 @@ export class SoundWorld {
   }
 
   /** Give the slots to the voices that matter most. */
-  private choose(): void {
+  private choose(frames: f64): void {
     const slots = this.slots
     let heard: i32 = 0
     for (const s of slots) {
@@ -1708,12 +1735,25 @@ export class SoundWorld {
         }
       }
     }
+    // One that had nothing to say, and has again, stays when there is room.
+    for (const s of slots) {
+      const index: i32 = s.voice
+      if (s.leaving && heard < SOUND_HEARD && index >= 0 && index < toI32(this.voices.length)) {
+        if (this.voices[index].wanted) {
+          s.leaving = false
+          s.fade = 1.0
+          heard += 1
+        }
+      }
+    }
     let swaps: i32 = 0
+    let full = true
     while (swaps < SWAPS) {
       const free = this.freeSlot()
       if (free < 0 || free >= toI32(slots.length)) {
         break
       }
+      full = false
       const next = this.loudest()
       if (next < 0 || next >= toI32(this.voices.length)) {
         break
@@ -1734,8 +1774,44 @@ export class SoundWorld {
         swaps += 1
       }
       this.seat(slots[free], free, v, next)
+      full = true
     }
     this.heardCount = heard
+    if (full) {
+      this.hold(frames, heard)
+    }
+  }
+
+  /**
+   * Keep back the voices that start in this block, and that would be heard if
+   * the ones giving way were gone: they start a block later, and keep their
+   * attack. One that repeats is not kept back, because it may have others to
+   * keep time with.
+   */
+  private hold(frames: f64, heard: i32): void {
+    let last: i32 = -1
+    if (heard >= SOUND_HEARD) {
+      last = this.quietest()
+    }
+    const loser: i32 = last >= 0 && last < toI32(this.slots.length) ? this.slots[last].voice : -1
+    for (let i: i32 = 0; i < this.liveCount && i < toI32(this.live.length); i++) {
+      const at: i32 = this.live[i]
+      if (at < 0 || at >= toI32(this.voices.length)) {
+        continue
+      }
+      const v = this.voices[at]
+      const sound: i32 = v.sound
+      if (!v.wanted || v.slot >= 0 || v.from > 0.0 || v.kind === LIVE) {
+        continue
+      }
+      if (sound < 0 || sound >= toI32(this.sounds.length) || this.sounds[sound].loop >= 0) {
+        continue
+      }
+      if (loser < 0 || loser >= toI32(this.voices.length) || this.beats(v, this.voices[loser])) {
+        v.head -= frames
+        v.to = v.from
+      }
+    }
   }
 
   /** The voice that most ought to be heard and is not, or -1. */
@@ -1796,6 +1872,7 @@ export class SoundWorld {
   private seat(s: Slot, slot: i32, v: Voice, index: i32): void {
     s.voice = index
     v.slot = slot
+    v.met = true
     s.leaving = false
     s.fresh = true
     s.fade = 1.0

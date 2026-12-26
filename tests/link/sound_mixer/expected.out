@@ -87,6 +87,7 @@ PASS  it runs out and comes back without a click
 PASS  and so does one that was too quiet
 PASS  a live voice has nothing waiting
 PASS  and dies away when it is stopped
+PASS  one that gives its slot up loses each block once
 PASS  silence that follows a gap is silence
 PASS  a mix up to 0.79 is not touched
 PASS  one of eighty times full scale stays within it
@@ -99,7 +100,7 @@ PASS  a change to speakers or headphones dips first, however small the mix
 PASS  back on headphones a sound is where it has gone to
 PASS  a rate a thousandth up is a clean tone
 PASS  as loud as it was
-PASS  a voice under way takes no slot by being a little louder
+PASS  a voice that has been heard takes no slot by being a little louder
 PASS  it does by being half as loud again
 PASS  one that starts needs only be louder
 PASS  or of a higher priority
@@ -121,5 +122,31 @@ PASS  a place that is not one is refused
 PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
-PASS  the names are as they were
-nish/sound/mixer: 124 passed, 0 failed, 0 skipped
+PASS  the head shades the far ear from 1 kHz up
+PASS  a filter that does not fit is not written
+PASS  of nine that start at once, the ninth is heard too
+PASS  and one that starts while eight take their slots
+PASS  and the last of thirty
+PASS  a short sound that has to wait keeps its attack
+PASS  the first of them do not wait
+PASS  and the rest are not 10 ms late
+PASS  one that is too quiet for a slot does not wait for one
+PASS  a sound that repeats keeps its time however late it is heard
+PASS  a voice on a bus that is down takes no slot
+PASS  a live voice is heard by two ears
+PASS  a live voice at 4 m is 12 dB quieter
+PASS  and duller
+PASS  a wall makes a live voice quieter, and duller
+PASS  so do they through speakers
+PASS  a live voice that misses a block is back in the next
+PASS  the effects bus fades
+PASS  and goes down under another
+PASS  the ambience bus fades
+PASS  and goes down under another
+PASS  a sound that is moved before it starts is as late as where it is
+PASS  a sound started before the first listen is as late as one after it
+PASS  the last of a sound is heard in both ears
+PASS  speakers chosen before the first mix need no dip
+PASS  through speakers a sound that is very near is near the middle
+PASS  the last layer is one
+nish/sound/mixer: 151 passed, 0 failed, 0 skipped
