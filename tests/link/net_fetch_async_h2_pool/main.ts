@@ -4,173 +4,17 @@
 // servers count connections and write down every request that arrives, so
 // "one connection" and "sent once" are their answer, not the client's.
 import { awaitAll, sleep } from "nish:async"
-import { readdirSync, writeFileSync } from "nish:fs"
+import { writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { monotonicNanos, spawn as spawnProcess } from "nish:process"
-import { FetchPool, HTTP_E_REFUSED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HTTP_E_TOTAL_TIMEOUT, HttpOptions, RequestInit, fetch } from "nish/net/fetch"
+import { FetchPool, HTTP_E_REFUSED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HTTP_E_TOTAL_TIMEOUT, HttpOptions } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
 import { trusting } from "../net_http_fetch_tls/client"
 import { Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers"
+import { Batch, arrived, ask, descriptors, one, only, said, small, timesIn, together } from "./batch"
+import { edges } from "./edges"
 import { PoolServers } from "./pool-site"
-
-/** Fetches of `${url}${i}` made together, and what each was answered. */
-class Batch {
-  url: string
-  options: HttpOptions
-  pool: FetchPool | null
-  method: string = "GET"
-  body: u8[] | null = null
-  codes: i32[] = []
-  conns: string[] = []
-  texts: string[] = []
-  /** Asked for, unpooled, once `releaseAt` of them were refused; empty for never. */
-  release: string = ""
-  releaseAt: i32 = 0
-  refused: i32 = 0
-  /** How many the batch has: a lane past it does nothing. */
-  count: i32 = 1
-
-  constructor(url: string, options: HttpOptions, pool: FetchPool | null) {
-    this.url = url
-    this.options = options
-    this.pool = pool
-  }
-
-  /** Makes room for the answers of `count` fetches. */
-  clear(count: i32): void {
-    this.codes = []
-    this.conns = []
-    this.texts = []
-    this.refused = 0
-    for (let i: i32 = 0; i < count; i += 1) {
-      this.codes.push(toI32(-1))
-      this.conns.push("")
-      this.texts.push("")
-    }
-    this.count = count
-  }
-
-  /** How many ended with `code`. */
-  ended(code: i32): i32 {
-    let n: i32 = 0
-    for (const c of this.codes) {
-      n += c === code ? 1 : 0
-    }
-    return n
-  }
-
-  /** How many different connections answered. */
-  links(): i32 {
-    const seen: string[] = []
-    for (const c of this.conns) {
-      if (c !== "" && seen.indexOf(c) < 0) {
-        seen.push(c)
-      }
-    }
-    return toI32(seen.length)
-  }
-}
-
-/** The body a GET of `url` on a connection of its own is answered. */
-async function ask(url: string, options: HttpOptions): Promise<string> {
-  const init: RequestInit = new RequestInit()
-  init.options = options
-  const r = await fetch(url, init)
-  if (r.isErr()) {
-    return `error ${r.error.code}: ${r.error.text}`
-  }
-  return r.value.text()
-}
-
-async function one(b: Batch, i: i32): Promise<i32> {
-  if (i >= b.count) {
-    return 0
-  }
-  const init: RequestInit = new RequestInit()
-  init.options = b.options
-  init.pool = b.pool
-  init.method = b.method
-  init.body = b.body
-  const r = await fetch(`${b.url}${i}`, init)
-  if (r.isErr()) {
-    b.codes[i] = r.error.code
-    b.texts[i] = r.error.text
-    if (r.error.code === HTTP_E_POOL_FULL) {
-      b.refused += 1
-      if (b.refused === b.releaseAt) {
-        await ask(b.release, b.options)
-      }
-    }
-    return 0
-  }
-  const id: string | null = r.value.header("x-conn")
-  b.codes[i] = HTTP_E_NONE
-  b.conns[i] = id !== null ? id : "none"
-  b.texts[i] = r.value.text()
-  return 1
-}
-
-/** Fetches `from` to `from + 7` of `b` at once, less those from `b.count` on. */
-async function eight(b: Batch, from: i32): Promise<i32> {
-  const [p, q, r, s, t, u, v, w] = await awaitAll(
-    one(b, from), one(b, from + 1), one(b, from + 2), one(b, from + 3),
-    one(b, from + 4), one(b, from + 5), one(b, from + 6), one(b, from + 7),
-  )
-  return p + q + r + s + t + u + v + w
-}
-
-/** Makes `count` fetches of `b` at once, 64 at most; how many were answered. */
-async function together(b: Batch, count: i32): Promise<i32> {
-  b.clear(count)
-  const [p, q, r, s, t, u, v, w] = await awaitAll(
-    eight(b, 0), eight(b, 8), eight(b, 16), eight(b, 24),
-    eight(b, 32), eight(b, 40), eight(b, 48), eight(b, 56),
-  )
-  return p + q + r + s + t + u + v + w
-}
-
-const small = (): u8[] => {
-  const b: u8[] = [toU8(1), toU8(2), toU8(3)]
-  return b
-};
-
-/** How many lines of `log` are exactly `line`. */
-const times = (log: string, line: string): i32 => {
-  const row: string = `${line}\n`
-  let n: i32 = 0
-  let rest: string = log
-  let at: i32 = rest.indexOf(row)
-  while (at >= 0) {
-    n += at === 0 || rest.charCodeAt(at - 1) === 10 ? 1 : 0
-    rest = rest.slice(at + toI32(row.length) - 1)
-    at = rest.indexOf(row)
-  }
-  return n
-};
-
-/** How often `log` has each of `count` requests of `b`: `twos` of them twice, the rest once. */
-const arrived = (log: string, b: Batch, path: string, count: i32, twos: i32): boolean => {
-  let once: i32 = 0
-  let twice: i32 = 0
-  for (let i: i32 = 0; i < count; i += 1) {
-    const n: i32 = times(log, `${b.method} ${path}${i}`)
-    once += n === 1 ? 1 : 0
-    twice += n === 2 ? 1 : 0
-  }
-  const ok: boolean = once === count - twos && twice === twos
-  if (!ok) {
-    console.log(`  ${once} arrived once and ${twice} twice, of ${count}`)
-  }
-  return ok
-};
-
-const said = (what: string, ok: boolean): boolean => {
-  if (!ok) {
-    console.log(`  ${what}`)
-  }
-  return ok
-};
 
 async function sharing(t: Tally, wide: string, narrow: string, options: HttpOptions): Promise<void> {
   const b: Batch = new Batch(`${wide}/hold-50/`, options, new FetchPool())
@@ -204,7 +48,7 @@ async function parking(t: Tally, narrow: string, options: HttpOptions): Promise<
   const log: string = await ask(`${narrow}/log`, options)
   let unsent: i32 = 0
   for (let i: i32 = 0; i < 9; i += 1) {
-    unsent += b.codes[i] === HTTP_E_POOL_FULL && times(log, `GET /hold-99/${i}`) === 0 ? 1 : 0
+    unsent += b.codes[i] === HTTP_E_POOL_FULL && timesIn(log, `GET /hold-99/${i}`) === 0 ? 1 : 0
   }
   t.check(unsent === 3, "the 3 refused were never sent")
   const again: i32 = await together(first, 1)
@@ -212,19 +56,17 @@ async function parking(t: Tally, narrow: string, options: HttpOptions): Promise<
 
   const more: FetchPool = new FetchPool()
   more.maxParked = 2
-  const c: Batch = new Batch(`${narrow}/echo/`, options, more)
-  await together(c, 1)
+  const c: Batch = new Batch(`${narrow}/stay/`, options, more)
+  await together(new Batch(`${narrow}/echo/`, options, more), 1)
+  // The server answers none of the 4 it has before the other 22 are refused.
+  c.release = `${narrow}/free`
+  c.releaseAt = 22
   await together(c, 28)
   const turned: i32 = c.ended(HTTP_E_POOL_FULL)
   more.maxParked = 40
   const all: i32 = await together(c, 28)
-  t.check(turned > 0 && all === 28 && c.links() === 1, "a maxParked raised on a pool in use counts from the next fetch on")
-}
-
-/** How many descriptors this process has open. */
-const descriptors = (): i32 => {
-  const all = readdirSync("/proc/self/fd")
-  return all.ok ? toI32(all.value.length) : -1
+  await ask(`${narrow}/keep`, options)
+  t.check(said(`${turned} refused, then ${all} answered`, turned === 22 && all === 28 && c.links() === 1), "a maxParked raised on a pool in use counts from the next fetch on")
 }
 
 /** A pool with no connection yet: the fetches behind the one that opens it wait too. */
@@ -322,7 +164,7 @@ async function keys(t: Tally, port: i32, narrow: string, pem: string, otherPem: 
   await together(here, 1)
   await together(there, 1)
   const log: string = await ask(`${narrow}/log`, trusting(pem))
-  t.check(there.codes[0] === HTTP_E_NONE && times(log, "GET /origin/0") === 1 && pool.idle() === 2, "origin: another port opens its own connection")
+  t.check(there.codes[0] === HTTP_E_NONE && timesIn(log, "GET /origin/0") === 1 && pool.idle() === 2, "origin: another port opens its own connection")
   await apart(t, url, "trust roots", trusting(pem), trusting(otherPem))
   const distrusting: HttpOptions = trusting(pem)
   distrusting.distrustSpkiSha256 = [new Array<u8>(32)]
@@ -436,8 +278,11 @@ async function splitting(t: Tally, wide: string, pem: string): Promise<void> {
   const start: i64 = monotonicNanos()
   const [done, _] = await awaitAll(together(b, 2), rest(`${wide}/rest`, options))
   const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
-  const whole: i32 = toI32(b.texts[0].length) + toI32(b.texts[1].length)
-  t.check(said(`${done} answered, ${whole} bytes, ${ms} ms`, done === 2 && whole === 24365 && ms < toI64(3000)), "an answer read by the fetch that leaves wakes the one it is for")
+  const [first, second] = [b.texts[0], b.texts[1]]
+  // Which of the two came first is the server's to say.
+  const mine: boolean = only(first, 97) && only(second, 98)
+  const whole: i32 = toI32(first.length) + toI32(second.length)
+  t.check(said(`${done} answered, ${whole} bytes, ${ms} ms`, done === 2 && whole === 24365 && mine && ms < toI64(3000)), "an answer read by the fetch that leaves wakes the one it is for")
 }
 
 /** Asks for `url` on a connection of its own, once a fetch with a shorter deadline has given up. */
@@ -469,10 +314,15 @@ async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<voi
   const b: Batch = new Batch(`${wide}/big-1000000/`, options, new FetchPool())
   const done: i32 = await together(b, 8)
   let whole: i32 = 0
-  for (const text of b.texts) {
-    whole += toI32(text.length) === 1000000 ? 1 : 0
+  for (let k: i32 = 0; k < 8; k += 1) {
+    const text: string = b.texts[k]
+    let right: i32 = 0
+    for (let i: i32 = 0; i < toI32(text.length); i += 1) {
+      right += text.charCodeAt(i) === 33 + (i + k) % 89 ? 1 : 0
+    }
+    whole += right === 1000000 && toI32(text.length) === 1000000 ? 1 : 0
   }
-  t.check(done === 8 && whole === 8 && b.links() === 1, "8 bodies of 1 MB arrive whole over one connection")
+  t.check(done === 8 && whole === 8 && b.links() === 1, "8 bodies of 1 MB, no two alike, arrive whole over one connection")
 
   const up: Batch = new Batch(`${wide}/echo/`, options, new FetchPool())
   const sent: u8[] = []
@@ -491,7 +341,7 @@ async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<voi
   t.check(echoed === 8 && right === 8 && up.links() === 1, "8 POST bodies of 300 kB arrive whole over one connection")
 }
 
-async function client(widePort: i32, narrowPort: i32, pem: string, otherPem: string): Promise<i32> {
+async function client(widePort: i32, narrowPort: i32, singlePort: i32, pem: string, otherPem: string): Promise<i32> {
   const t: Tally = new Tally()
   const wide: string = `https://127.0.0.1:${widePort}`
   const narrow: string = `https://127.0.0.1:${narrowPort}`
@@ -512,14 +362,16 @@ async function client(widePort: i32, narrowPort: i32, pem: string, otherPem: str
   await stalling(t, wide, pem)
   await splitting(t, wide, pem)
   await abandoning(t, wide, pem)
+  await edges(t, wide, narrow, `https://127.0.0.1:${singlePort}`, pem)
+  options.totalTimeoutMs = 60000
   await bodies(t, wide, options)
   console.log(`${t.passed} checks passed, ${t.failed} failed`)
   return t.failed === 0 ? 0 : 1
 }
 
 export async function main(): Promise<i32> {
-  if (process.argv.length > 5 && process.argv[1] === "client") {
-    const code: i32 = await client(parsePort(process.argv[2]), parsePort(process.argv[3]), process.argv[4], process.argv[5])
+  if (process.argv.length > 6 && process.argv[1] === "client") {
+    const code: i32 = await client(parsePort(process.argv[2]), parsePort(process.argv[3]), parsePort(process.argv[4]), process.argv[5], process.argv[6])
     return code
   }
   const self: string = selfPath()
@@ -531,7 +383,7 @@ export async function main(): Promise<i32> {
   const proxy: string = `http://127.0.0.1:${servers.proxyPort}`
   const pid: i32 = spawnProcess([
     "/usr/bin/env", `https_proxy=${proxy}`, "no_proxy=127.0.0.1",
-    self, "client", `${servers.sites[0].port}`, `${servers.sites[1].port}`, pem, otherPem,
+    self, "client", `${servers.sites[0].port}`, `${servers.sites[1].port}`, `${servers.sites[2].port}`, pem, otherPem,
   ])
   return servers.serve(pid)
 }

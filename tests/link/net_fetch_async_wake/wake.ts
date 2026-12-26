@@ -29,7 +29,7 @@ export class Wire {
 }
 
 /** Wakes every task parked on the pair. */
-export function ring(w: Wire): void {
+export const ring = (w: Wire): void => {
   if (w.waiters <= 0 || !w.handOff) {
     return
   }

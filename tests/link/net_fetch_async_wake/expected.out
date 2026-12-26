@@ -4,4 +4,5 @@ the reader times out: answered 299, gone 1, ran while idle 0, settled true
 the reader and half the rest are cancelled: answered 150, gone 150, ran while idle 0, settled true
 two are cancelled as the wake goes out: answered 298, gone 2, ran while idle 0, settled true
 four are lanes of a cancelled awaitAll: answered 296, gone 4, ran while idle 0, settled true
+  and all four lanes gave up: true
 no wake at all: answered 1, gone 299, ran while idle 0, settled true

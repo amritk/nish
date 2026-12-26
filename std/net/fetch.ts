@@ -50,7 +50,9 @@
  * redirects and body included. Only the last of them ends a fetch whose
  * server drips one byte a second, or answers with HTTP/2 PING frames alone:
  * each byte starts `readTimeoutMs` again. On a connection that several async
- * fetches share, only a fetch's own frames do.
+ * fetches share, only a fetch's own frames do; one still waiting for a stream
+ * of it starts again with every byte that comes while another's request is on
+ * it, and when that request ends.
  *
  * **HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
  * and spoken when the server picks it (`nish/net/http2-client`): one stream
@@ -2008,6 +2010,28 @@ const httpClientTotalMs = (options: HttpOptions): i32 => {
   return own > 0 && own < policy.totalTimeoutMs ? own : policy.totalTimeoutMs
 }
 
+/** A copy that later changes to `options` do not reach; the policy and the DNS settings stay the same objects. */
+const httpClientOptionsCopy = (options: HttpOptions): HttpOptions => {
+  const copy: HttpOptions = new HttpOptions()
+  const distrusted: u8[][] | null = options.distrustSpkiSha256
+  copy.maxBodyBytes = options.maxBodyBytes
+  copy.rootsPemPath = options.rootsPemPath
+  copy.distrustSpkiSha256 = distrusted === null ? null : distrusted.map((hash) => hash.slice())
+  copy.outbound = options.outbound
+  copy.dns = options.dns
+  copy.connectTimeoutMs = options.connectTimeoutMs
+  copy.readTimeoutMs = options.readTimeoutMs
+  copy.totalTimeoutMs = options.totalTimeoutMs
+  copy.maxRedirects = options.maxRedirects
+  copy.maxHeaderBytes = options.maxHeaderBytes
+  copy.followRedirects = options.followRedirects
+  copy.crossOriginRedirects = options.crossOriginRedirects
+  copy.useEnvProxy = options.useEnvProxy
+  copy.decodeContent = options.decodeContent
+  copy.http2 = options.http2
+  return copy
+}
+
 /** `maxRedirects`, or the outbound policy's limit when it is lower. */
 const httpClientMaxRedirects = (options: HttpOptions): i32 => {
   const policy: OutboundPolicy | null = options.outbound
@@ -3663,7 +3687,14 @@ class HttpClientH2 {
 
   /** Whether another request may be sent on this connection. */
   reusable(): boolean {
-    return !this.going && !this.finished && !this.failed && !this.only.failed
+    return (
+      !this.going &&
+      !this.finished &&
+      !this.failed &&
+      !this.only.failed &&
+      // Past the last stream id there is, no request can be sent.
+      this.conn.lastOpened < HTTP_CLIENT_LAST_STREAM
+    )
   }
 
   /** Whether some of what was fed is not used yet, so `feed` must wait. */
@@ -4251,8 +4282,17 @@ export class FetchResponse {
   }
 }
 
+/** The highest stream id HTTP/2 has. */
+const HTTP_CLIENT_LAST_STREAM: i32 = 2147483647
+
 /** Which way `netShutdown` ends a socket: both. */
 const HTTP_CLIENT_SHUT_BOTH: i32 = 2
+
+/** How long a server may be silent on a shared connection when the options set no limit at all. */
+const HTTP_CLIENT_SILENCE_MS: i32 = 30000
+
+/** How many may wait in line for a shared connection when `maxParked` does not count: any number. */
+const HTTP_CLIENT_ANY_PARKED: i32 = 2147483647
 
 /** How often one task feeds or drains a shared connection before the other tasks run. */
 const HTTP_CLIENT_TURN_ROUNDS: i32 = 16
@@ -4287,6 +4327,10 @@ class HttpClientBell {
     if (unixSocketPair(NET_UNIX_STREAM, pair) < 0) {
       return false
     }
+    // The call keeps the length; the test restates it for the bounds proof.
+    if (toI32(pair.length) < 2) {
+      return false
+    }
     this.readEnd = pair[0]
     this.writeEnd = pair[1]
     return true
@@ -4302,12 +4346,16 @@ class HttpClientBell {
     if (this.waiters <= 0) {
       return
     }
-    if (!this.pending && netWrite(this.writeEnd, this.scratch, 0, 1) !== 1) {
-      return
+    if (!this.pending) {
+      const { scratch } = this
+      if (toI32(scratch.length) < 1 || netWrite(this.writeEnd, scratch, 0, 1) !== 1) {
+        return
+      }
     }
     this.pending = true
     this.unseen = this.waiters
-    this.rings = this.rings >= 1000000000 ? HTTP_CLIENT_ZERO : this.rings + 1
+    const { rings } = this
+    this.rings = rings >= 0 && rings < 1000000000 ? rings + 1 : HTTP_CLIENT_ZERO
   }
 
   /** Counts a task in before it parks, and answers what it hands to `left`. */
@@ -4318,14 +4366,15 @@ class HttpClientBell {
 
   /** Counts a task out, whether a ring, a timeout or a cancellation woke it. */
   left(rings: i32): void {
-    this.waiters = this.waiters > 0 ? this.waiters - 1 : HTTP_CLIENT_ZERO
+    const { waiters, unseen, scratch } = this
+    this.waiters = waiters > 0 ? waiters - 1 : HTTP_CLIENT_ZERO
     if (this.rings === rings) {
       return
     }
-    this.unseen = this.unseen > 0 ? this.unseen - 1 : HTTP_CLIENT_ZERO
-    if (this.unseen === 0 && this.pending) {
+    this.unseen = unseen > 0 ? unseen - 1 : HTTP_CLIENT_ZERO
+    if (this.unseen === 0 && this.pending && toI32(scratch.length) >= 8) {
       this.pending = false
-      netRead(this.readEnd, this.scratch, 0, 8)
+      netRead(this.readEnd, scratch, 0, 8)
     }
   }
 
@@ -4351,7 +4400,9 @@ class HttpClientBell {
 class HttpClientMux {
   /** When the server was last heard from. */
   heard: i64
-  /** When the first request since then was sent, or 0 if none was. */
+  /** When it was opened, or a fetch last left it. */
+  private moved: i64
+  /** When the first request since `heard` was sent, or 0 if none was. */
   asked: i64 = 0
   tls: TlsRecordClient
   h2: HttpClientH2
@@ -4387,6 +4438,21 @@ class HttpClientMux {
     this.bell = new HttpClientBell()
     this.fault = new HttpClientFault()
     this.heard = monotonicNanos()
+    this.moved = this.heard
+  }
+
+  /**
+   * When it last did something for the fetches in line. With no request on
+   * it, what the server sends, a PING say, brings none of them nearer.
+   */
+  alive(): i64 {
+    return this.h2.count() > 0 ? this.heard : this.moved
+  }
+
+  /** `HttpClientH2.leave`: `s` is over. */
+  leave(s: HttpClientH2Stream): void {
+    this.h2.leave(s)
+    this.moved = monotonicNanos()
   }
 
   /** Seals and sends what waits, until the socket is full; true when anything moved. */
@@ -4404,7 +4470,12 @@ class HttpClientMux {
           any = true
           continue
         }
-        const n: i32 = netWrite(this.fd, this.tls.output, this.tls.outputStart, sealed)
+        const { output, outputStart: start, outputEnd: end } = this.tls
+        // Measured by `httpClientTlsPending` already; said again for the prover.
+        if (start < 0 || start >= end || end > toI32(output.length)) {
+          return any
+        }
+        const n: i32 = netWrite(this.fd, output, start, end - start)
         if (n > 0 && n <= sealed) {
           this.tls.consume(n)
           this.h2.wrote(n < sealed)
@@ -4457,13 +4528,14 @@ class HttpClientMux {
         return false
       }
       const space: i32 = this.tls.space()
-      const size: i32 = toI32(this.rbuf.length)
+      const { rbuf } = this
+      const size: i32 = toI32(rbuf.length)
       const room: i32 = space < size ? space : size
-      if (room <= 0) {
+      if (room <= 0 || room > toI32(rbuf.length)) {
         this.die(HTTP_E_TLS, "the TLS connection has no room for the server's next record")
         return false
       }
-      const n: i32 = netRead(this.fd, this.rbuf, 0, room)
+      const n: i32 = netRead(this.fd, rbuf, 0, room)
       if (n === HTTP_CLIENT_WOULD_BLOCK) {
         return false
       }
@@ -4476,7 +4548,7 @@ class HttpClientMux {
       } else {
         this.heard = monotonicNanos()
         this.asked = 0
-        this.tls.receive(this.rbuf, 0, n)
+        this.tls.receive(rbuf, 0, n)
       }
     }
     return true
@@ -4618,6 +4690,9 @@ class HttpClientOrigin {
   plain: boolean = false
   /** Whether the pool keeps the connection while no fetch uses it. */
   keeps: boolean = true
+  /** Why a fetch last failed to open the connection, and when; 0 while none has. */
+  private failure: HttpClientFault
+  private failedAt: i64 = 0
 
   constructor(route: string, proxy: string, options: HttpOptions) {
     this.route = route
@@ -4628,6 +4703,23 @@ class HttpClientOrigin {
     this.headerCap = httpClientHeaderCap(options)
     this.gate = new HttpClientBell()
     this.tickets = []
+    this.failure = new HttpClientFault()
+  }
+
+  /** Ends the opening of the connection, which `why` stopped if anything did, and wakes the line. */
+  opened(why: HttpClientFault | null): void {
+    this.opening = false
+    // How one fetch ran out of its own time says nothing to another.
+    if (why !== null && why.code !== HTTP_E_CANCELLED && why.code !== HTTP_E_TOTAL_TIMEOUT) {
+      this.failure.fail(why.code, why.message)
+      this.failedAt = monotonicNanos()
+    }
+    this.gate.ring()
+  }
+
+  /** What stopped a fetch from opening the connection since `from`; null when nothing did. */
+  failedSince(from: i64): HttpClientFault | null {
+    return this.failedAt > from ? this.failure : null
   }
 
   /** Whether a fetch under these may use the connection. */
@@ -4660,7 +4752,8 @@ class HttpClientOrigin {
     if (at >= max || at < 0) {
       return toI64(0)
     }
-    this.lastTicket = this.lastTicket < HTTP_CLIENT_NEVER ? this.lastTicket + toI64(1) : toI64(1)
+    // The mask is for the bounds proof, as in `httpClientAfter`: no process reaches ticket 2^62.
+    this.lastTicket = (this.lastTicket & HTTP_CLIENT_LOW62) + toI64(1)
     if (at < toI32(this.tickets.length)) {
       this.tickets[at] = this.lastTicket
     } else {
@@ -4693,12 +4786,13 @@ class HttpClientOrigin {
   /** Gives up `ticket`'s place, if it has one. */
   leave(ticket: i64): void {
     const at: i32 = this.place(ticket)
-    if (at >= this.queued) {
+    const { queued, tickets } = this
+    if (at < 0 || queued <= 0 || at >= queued) {
       return
     }
-    const last: i32 = this.queued - 1
-    for (let i: i32 = at; i < last && i + 1 < toI32(this.tickets.length); i += 1) {
-      this.tickets[i] = this.tickets[i + 1]
+    const last: i32 = queued - 1
+    for (let i: i32 = at + 1; i > 0 && i < queued && i < toI32(tickets.length); i += 1) {
+      tickets[i - 1] = tickets[i]
     }
     this.queued = last
     if (last === 0 && this.gate.waiters === 0) {
@@ -4715,6 +4809,15 @@ class HttpClientOrigin {
     this.gate.ring()
     mux.retire()
   }
+
+  /** Lets go of the connection: those on it or in line finish, and the last to leave closes it. */
+  detach(): void {
+    this.keeps = false
+    const { mux } = this
+    if (mux !== null) {
+      this.retire(mux)
+    }
+  }
 }
 
 /**
@@ -4730,9 +4833,10 @@ class HttpClientOrigin {
  * one origin run on it at the same time, as many as the server allows and no
  * more than 100. A fetch past that waits until another ends, and so does one
  * that finds the connection still being opened; `maxParked` bounds how many
- * wait. When a fetch on it times out and the server has been silent for that
- * fetch's `readTimeoutMs` with a request to answer, the connection takes no
- * more fetches.
+ * wait. When a fetch on it times out or is cancelled, and the server has left
+ * a request unanswered without a word for that fetch's `readTimeoutMs`, the
+ * connection takes no more fetches. With `readTimeoutMs` 0 that is half its
+ * `totalTimeoutMs`, or 30 seconds when that is 0 too.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy and response header limit are all the same.
@@ -4748,9 +4852,14 @@ export class FetchPool {
   maxIdlePerOrigin: i32
   /**
    * The most fetches that wait for one shared HTTP/2 connection, 1024 unless
-   * set; the next is answered `HTTP_E_POOL_FULL`. Each that waits uses a file
-   * descriptor, so a process allowed fewer runs out of those first, and the
-   * fetch is answered `HTTP_E_IO`.
+   * set; the next is answered `HTTP_E_POOL_FULL`. A request the server sent
+   * back unprocessed is not refused: it waits even when that makes more. The
+   * first fetches to an https origin wait for its connection as well, before
+   * anyone knows whether the server speaks HTTP/2.
+   *
+   * Each that waits uses a file descriptor, and each shared connection five,
+   * so a process allowed fewer runs out of those first, and the fetch is
+   * answered `HTTP_E_IO`.
    */
   maxParked: i32 = 1024
   private origins: HttpClientOrigin[]
@@ -4800,18 +4909,18 @@ export class FetchPool {
 
   /**
    * Closes every idle connection; the pool can still keep new ones. A shared
-   * connection in use takes no further fetch, and closes when its last ends.
+   * connection in use, or still being opened, takes no further fetch, and
+   * closes when its last ends.
    */
   close(): void {
     for (let i: i32 = 0; i < FETCH_POOL_SLOTS; i += 1) {
       this.drop(i)
     }
     for (const origin of this.origins) {
-      const mux: HttpClientMux | null = origin.mux
-      if (mux !== null) {
-        origin.retire(mux)
-      }
+      origin.detach()
     }
+    // One whose connection is still being opened is let go of as well.
+    this.origins = []
   }
 
   /**
@@ -4845,10 +4954,7 @@ export class FetchPool {
       return null
     }
     const old: HttpClientOrigin = this.origins[quiet]
-    const mux: HttpClientMux | null = old.mux
-    if (mux !== null) {
-      old.retire(mux)
-    }
+    old.detach()
     const fresh: HttpClientOrigin = new HttpClientOrigin(route, proxy, options)
     if (quiet < toI32(this.origins.length)) {
       this.origins[quiet] = fresh
@@ -5031,6 +5137,20 @@ const httpClientAsyncWaitText = (code: i32, options: HttpOptions, text: string):
   return httpClientWaitText(code, options, text)
 }
 
+/**
+ * How long a server may leave a request on a shared connection unanswered
+ * before a fetch that gives up takes the connection for dead: `readTimeoutMs`,
+ * or, without one, half of `totalTimeoutMs`, as the fetch spent some of that
+ * before it sent the request.
+ */
+const httpClientSilenceMs = (options: HttpOptions): i32 => {
+  if (options.readTimeoutMs > 0) {
+    return options.readTimeoutMs
+  }
+  const total: i32 = httpClientTotalMs(options)
+  return total > 0 ? total / 2 : HTTP_CLIENT_SILENCE_MS
+}
+
 /** One connection an async fetch drives, and the state of the exchange on it. */
 class HttpClientConn {
   deadline: i64
@@ -5102,7 +5222,7 @@ class HttpClientConn {
     let refused: boolean = false
     if (s !== null) {
       refused = s.notProcessed
-      mux.h2.leave(s)
+      mux.leave(s)
     }
     if (!mux.dead) {
       // What this fetch read and never looked at may hold another's answer.
@@ -5118,16 +5238,14 @@ class HttpClientConn {
       return
     }
     const last: boolean = origin.queued === 0 && mux.h2.count() === 0
-    // A server silent for `readTimeoutMs` may be gone: no other fetch should find out by waiting.
+    // A server silent for `httpClientSilenceMs` may be gone: no other fetch should find out by waiting.
     // A deadline that ended sooner says nothing of the server, unless earlier fetches got no answer either.
     const { code } = this.fault
-    const ms: i32 = this.options.readTimeoutMs
     const silent: boolean =
       (code === HTTP_E_READ_TIMEOUT && mux.heard <= this.heard) ||
-      (code === HTTP_E_TOTAL_TIMEOUT &&
-        ms > 0 &&
+      ((code === HTTP_E_TOTAL_TIMEOUT || code === HTTP_E_CANCELLED) &&
         mux.asked !== 0 &&
-        monotonicNanos() >= httpClientAfter(mux.asked, ms))
+        monotonicNanos() >= httpClientAfter(mux.asked, httpClientSilenceMs(this.options)))
     if (refused || silent || !mux.usable() || (last && !origin.keeps)) {
       origin.retire(mux)
     }
@@ -5885,7 +6003,8 @@ const HTTP_CLIENT_ALONE: i32 = 3
  * Starts `request` on the connection `origin` shares, waiting in its line for
  * a stream, or for the fetch that opens the connection: one of
  * `HTTP_CLIENT_JOINED`, `HTTP_CLIENT_OPENS` and `HTTP_CLIENT_ALONE`, or -1
- * with the fault set. At most `maxParked` wait.
+ * with the fault set. A fetch that finds `maxParked` waiting is refused; one
+ * sent back unprocessed is passed `HTTP_CLIENT_ANY_PARKED`, and is not.
  */
 const httpClientJoinAsync = async (
   conn: HttpClientConn,
@@ -5897,6 +6016,8 @@ const httpClientJoinAsync = async (
   request: HttpClientH2Request
 ): Promise<i32> => {
   const start: i64 = monotonicNanos()
+  // When it began to wait for a fetch that opens the connection; 0 while there is one.
+  let opener: i64 = 0
   let ticket: i64 = 0
   let answer: i32 = 0
   while (answer === 0) {
@@ -5916,6 +6037,11 @@ const httpClientJoinAsync = async (
         continue
       }
       if (origin.among(ticket, mux.h2.conn.openable())) {
+        // Its time may have run out as its turn came, and then it is not sent.
+        if (conn.overdue()) {
+          answer = -1
+          continue
+        }
         const id: i32 = mux.begin(s, request)
         if (id > 0) {
           conn.mux = mux
@@ -5957,11 +6083,16 @@ const httpClientJoinAsync = async (
     // open one only has to go on answering somebody.
     let ms: i32 = conn.options.connectTimeoutMs
     let code: i32 = HTTP_E_CONNECT_TIMEOUT
-    let from: i64 = start
+    if (mux !== null) {
+      opener = 0
+    } else if (opener === toI64(0)) {
+      opener = monotonicNanos()
+    }
+    let from: i64 = opener
     if (mux !== null) {
       ms = conn.options.readTimeoutMs
       code = HTTP_E_READ_TIMEOUT
-      from = mux.heard > start ? mux.heard : start
+      from = mux.alive() > start ? mux.alive() : start
     }
     let until: i64 = ms > 0 ? httpClientAfter(from, ms) : HTTP_CLIENT_NEVER
     if (conn.deadline < until) {
@@ -5973,13 +6104,19 @@ const httpClientJoinAsync = async (
       // Nobody is on the connection to drive it, so the wait is on its socket.
       late = await httpClientMuxTurnAsync(mux, until, code)
       mux.tidy()
+      // One that came meanwhile may have started a request, and left the reading to this task.
+      mux.pass()
     } else {
       late = await httpClientBellAsync(origin.gate, until, code)
     }
     // The others may have heard from the server since `until` was worked out.
     const heard: boolean =
-      late === HTTP_E_READ_TIMEOUT && mux !== null && mux.heard > from && origin.mux !== null
-    if (late !== HTTP_E_NONE && !heard) {
+      late === HTTP_E_READ_TIMEOUT && mux !== null && mux.alive() > from && origin.mux !== null
+    const why: HttpClientFault | null = late === HTTP_E_CONNECT_TIMEOUT ? origin.failedSince(from) : null
+    if (why !== null) {
+      conn.fault.fail(why.code, why.message)
+      answer = -1
+    } else if (late !== HTTP_E_NONE && !heard) {
       conn.fault.fail(
         late,
         httpClientAsyncWaitText(late, conn.options, `no stream to ${url.host} came free in ${ms} ms`)
@@ -5993,6 +6130,9 @@ const httpClientJoinAsync = async (
     const left: HttpClientMux | null = origin.mux
     if (left !== null) {
       left.pass()
+      if (!origin.keeps && origin.queued === 0 && left.h2.count() === 0) {
+        origin.retire(left)
+      }
     }
     if (origin.queued > 0) {
       origin.gate.ring()
@@ -6146,7 +6286,9 @@ const httpClientOpenAsync = async (
   }
   let mine: boolean = false
   if (origin !== null && pool !== null) {
-    const joined: i32 = await httpClientJoinAsync(conn, url, hop, origin, pool.maxParked, s, request)
+    // A request the server left undone had its place already, and does not lose it to a full line.
+    const line: i32 = fresh ? HTTP_CLIENT_ANY_PARKED : pool.maxParked
+    const joined: i32 = await httpClientJoinAsync(conn, url, hop, origin, line, s, request)
     if (joined < 0 || joined === HTTP_CLIENT_JOINED) {
       return joined > 0
     }
@@ -6155,8 +6297,7 @@ const httpClientOpenAsync = async (
   const opened = await httpClientConnectAsync(conn, url, way)
   if (mine && origin !== null) {
     // Those in line run only once this task parks, so its own request goes first.
-    origin.opening = false
-    origin.gate.ring()
+    origin.opened(opened ? null : conn.fault)
   }
   const mux: HttpClientMux | null = opened ? httpClientAdoptMux(conn, origin) : null
   if (mux === null) {
@@ -6423,7 +6564,9 @@ const httpClientFetchAsync = async (
   init: RequestInit,
   fault: HttpClientFault
 ): Promise<FetchResponse | null> => {
-  const options: HttpOptions = init.options
+  // The caller may change its options while the fetch waits. What the fetch
+  // checks, and what the connection it opens is shared under, must not follow.
+  const options: HttpOptions = httpClientOptionsCopy(init.options)
   const conn: HttpClientConn = new HttpClientConn(options)
   conn.fault = fault
   let url: Url | null = httpClientTarget(text, options, fault)

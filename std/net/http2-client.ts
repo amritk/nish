@@ -736,9 +736,11 @@ export class Http2ClientConnection {
     if (this.state === H2_CLIENT_STATE_FAILED || this.leaving() || this.lastOpened >= H2_CLIENT_LAST_ID) {
       return 0
     }
-    const slots: i64 = toI64(this.streams.length)
-    const cap: i64 = this.state === H2_CLIENT_STATE_SETTINGS ? toI64(1) : Math.min(this.peerMaxStreams, slots)
-    return toI32(Math.max(toI64(0), cap - toI64(this.active)))
+    const slots: i32 = toI32(this.streams.length)
+    const peer: i32 = toI32(Math.min(this.peerMaxStreams, toI64(slots)))
+    const cap: i32 = this.state === H2_CLIENT_STATE_SETTINGS ? 1 : peer
+    const { active } = this
+    return active >= 0 && active < cap ? cap - active : 0
   }
 
   /**

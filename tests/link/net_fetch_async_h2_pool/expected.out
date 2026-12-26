@@ -51,6 +51,24 @@ PASS  a fetch whose own deadline is short leaves the connection to the others
 PASS  short deadlines give up a connection silent for readTimeoutMs
 PASS  an answer read by the fetch that leaves wakes the one it is for
 PASS  a fetch that gives up its wait on the socket hands it to one that is parked
-PASS  8 bodies of 1 MB arrive whole over one connection
+PASS  8 lanes of 5 fetches over one stream, round 0: all are answered, by one connection
+PASS  8 lanes of 5 fetches over one stream, round 1: all are answered, by one connection
+PASS  8 lanes of 5 fetches over one stream, round 2: all are answered, by one connection
+PASS  fetches in line for longer than connectTimeoutMs are answered when a GOAWAY replaces the connection
+PASS  and when close() lets go of it
+PASS  with the line full, a GOAWAY that processed nothing has all 8 answered, none HTTP_E_POOL_FULL
+PASS  and only the 4 it left were sent again
+PASS  a connection that dies after its GOAWAY fails the 2 requests it had processed
+PASS  and only the other 2 were sent again
+PASS  close() lets go of a connection that is still being opened
+PASS  only the one opened since is idle in the pool
+PASS  and neither leaves a descriptor open
+PASS  with only totalTimeoutMs, a connection that went silent takes no further fetch
+PASS  nor when the fetch it left unanswered was cancelled
+PASS  options changed while a fetch waits do not reach the connection it opens
+PASS  a request whose turn comes after its totalTimeoutMs is not sent
+PASS  with no stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs arrive
+PASS  a proxy's credentials are part of what a connection is shared under
+PASS  8 bodies of 1 MB, no two alike, arrive whole over one connection
 PASS  8 POST bodies of 300 kB arrive whole over one connection
-55 checks passed, 0 failed
+73 checks passed, 0 failed

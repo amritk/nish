@@ -27,6 +27,7 @@ export const declared = [
       "http2-tls.ll",
       "main.h",
       "main.ll",
+      "mldsa.ll",
       "net_http_fetch_tls_client.ll",
       "pool-site.ll",
       "servers.ll",

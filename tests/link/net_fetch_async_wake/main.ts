@@ -67,7 +67,7 @@ async function lanes(w: Wire): Promise<void> {
 }
 
 /** The peer sends task `id` its frame. */
-function send(w: Wire, id: i32): void {
+const send = (w: Wire, id: i32): void => {
   const frame: u8[] = [toU8(id % 256), toU8(id / 256)]
   netWrite(w.far, frame, 0, 2)
 }
@@ -131,6 +131,9 @@ async function trial(name: string, mode: i32): Promise<void> {
   }
   const settled: boolean = w.waiters === 0 && !w.reading && !w.pending
   console.log(`${name}: answered ${w.answered}, gone ${w.gone}, ran while idle ${idle}, settled ${settled}`)
+  if (mode === LANES_CANCELLED) {
+    console.log(`  and all four lanes gave up: ${w.lanesLeft}`)
+  }
   netClose(w.near)
   netClose(w.far)
   netClose(w.wakeRead)

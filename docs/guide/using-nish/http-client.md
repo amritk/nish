@@ -213,19 +213,23 @@ opens a connection of its own.
 
 - A connection runs up to 100 fetches at once, or fewer when the server says
   so. The rest wait their turn, up to `pool.maxParked` of them (1,024); one
-  more fails with `HTTP_E_POOL_FULL` and is not sent.
+  more fails with `HTTP_E_POOL_FULL` and is not sent. The first fetches to a
+  server wait this way while the connection opens, so the limit can also be met
+  with a server that turns out to speak only HTTP/1.1.
 - When the server closes the connection or refuses a request without having
   processed it, that request is sent once more on a fresh connection, a POST
   included. If the connection is simply lost, its fetches fail.
 - `dns` is not compared: a fetch with other resolver settings uses the
   connection already open.
 - A fetch that waits uses one file descriptor of its process until it is
-  answered, so with `ulimit -n` at 1024 fewer than 1,024 can wait: the rest
-  fail with `HTTP_E_IO`.
-- When a fetch on the connection times out and the server has been silent for
-  that fetch's `readTimeoutMs` with a request to answer, the connection takes no
-  more fetches. The next opens a new one. A shorter `totalTimeoutMs` ends its
-  own fetch and leaves the connection in use.
+  answered, and each shared connection uses five, so with `ulimit -n` at 1024
+  fewer than 1,024 can wait: the rest fail with `HTTP_E_IO`.
+- When a fetch on the connection times out or is cancelled and the server has
+  been silent for that fetch's `readTimeoutMs` with a request to answer, the
+  connection takes no more fetches. The next opens a new one. With
+  `readTimeoutMs` at 0 the silence is half of `totalTimeoutMs`, or 30 seconds
+  with neither set. A shorter `totalTimeoutMs` ends its own fetch and leaves the
+  connection in use.
 
 An https server that picks HTTP/1.1 gets one connection for each fetch, closed
 once the body is read.
@@ -239,8 +243,8 @@ drops before a byte of the answer is sent once more on a fresh one, as
 `fetchSync` does. A fetch under an outbound policy neither keeps nor takes one.
 
 `pool.idle()` counts the idle connections of both kinds and `pool.close()`
-closes them. A shared connection still in use takes no more fetches and closes
-after its last.
+closes them. A shared connection still in use, or still being opened, takes no
+new fetches and closes after its last.
 
 Each fetch made with a pool keeps some memory (about 6 KB over HTTP/2 and 21 KB
 over plain http) until the function that made the pool returns. In a program

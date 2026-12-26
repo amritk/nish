@@ -14,7 +14,17 @@
 // connection answering anything again. `/big-N/…` is N bytes. Two `/split/…`
 // are answered in two TLS records: the first ends inside the first one's body,
 // and the second, sent when `/rest` is asked for (`-` while none is owed),
-// holds the end of that body and the whole of the other answer. Any other path
+// holds the end of that body and the whole of the other answer. The bytes of a
+// `/big-N/` or `/split/` answer follow the test's mark, so no two are alike.
+//
+// `/stay/…` waits until its connection is told what to do, on another one:
+// `/free` answers them, `/free-MS` does so MS later, `/goaway-N` sends a GOAWAY
+// that names the Nth of them as the last processed and answers up to it, and
+// `/quit-N` sends that GOAWAY, answers none and closes. From then on every
+// `/stay/` is answered at once, until `/keep`. Those orders are carried out, and
+// answered, once as many `/stay/` wait as a connection may have streams, however
+// slow the machine is. After `/none/…` its connection
+// allows no stream at all and sends a PING every few milliseconds. Any other path
 // answers its request line and what its body summed to.
 //
 // `/log` answers the requests written down since the last time it was asked,
@@ -55,7 +65,13 @@ const numberOf = (path: string): i32 => {
     n = (n * 10 + c) % 100000000
   }
   return n
-};
+}
+
+/** The digit a path ends in, 0 for none. */
+const markOf = (path: string): i32 => {
+  const c: i32 = path.length === 0 ? 48 : path.charCodeAt(toI32(path.length) - 1)
+  return c >= 48 && c <= 57 ? c - 48 : 0
+}
 
 /** One request a connection is answering. */
 class Exchange {
@@ -86,6 +102,9 @@ class Link {
   last: i32 = 0x7fffffff
   /** Set by `/mute`. */
   mute: boolean = false
+  /** Set by `/none`; `barred` once it has told the client. */
+  none: boolean = false
+  barred: boolean = false
 }
 
 export class PoolSite {
@@ -105,6 +124,15 @@ export class PoolSite {
   peak: i32 = 0
   left: boolean = false
   freed: boolean = false
+  /** Whether a `/stay` waits. */
+  staying: boolean = true
+  /** An order given before enough of them waited, and the slot it came on. */
+  order: Exchange | null = null
+  orderSlot: i32 = 0
+  /** The streams a connection may have. */
+  streams: i32
+  /** When `/free-MS` frees them, 0 for never. */
+  freeAt: i64 = 0
   /** The slot that owes the second record of `/split`, and that record. */
   splitSlot: i32 = -1
   splitRest: u8[] = []
@@ -121,6 +149,7 @@ export class PoolSite {
     }
     this.loop = loop
     this.index = index
+    this.streams = streams
     this.listener = tcpListenFlags("127.0.0.1", 0, 64, 2)
     this.port = netLocalPort(this.listener)
     const settings: Http2Config = new Http2Config()
@@ -179,6 +208,10 @@ export class PoolSite {
         this.take(slot, link, conn, event)
       }
     }
+    this.settleAll()
+  }
+
+  settleAll(): void {
     for (let i: i32 = 0; i < SLOTS; i += 1) {
       if (this.server.holds(i)) {
         this.settle(i)
@@ -263,6 +296,71 @@ export class PoolSite {
     return n
   }
 
+  /** The slot that has a `/stay` waiting, -1 for none. */
+  stayed(): i32 {
+    for (let i: i32 = 0; i < SLOTS; i += 1) {
+      for (const e of this.links[i].open) {
+        if (this.server.holds(i) && e.held && e.path.startsWith("/stay/")) {
+          return i
+        }
+      }
+    }
+    return -1
+  }
+
+  /** What a site does without being asked: `/free-MS`, and the PINGs of `/none`. */
+  tick(): void {
+    const order: Exchange | null = this.order
+    if (order !== null && this.waiting("/stay/") >= this.streams) {
+      this.order = null
+      this.told(order.path)
+      if (this.server.holds(this.orderSlot)) {
+        this.echo(this.orderSlot, order)
+      }
+      this.settleAll()
+    }
+    if (this.freeAt !== toI64(0) && monotonicNanos() >= this.freeAt) {
+      this.freeAt = 0
+      this.staying = false
+      this.release()
+      this.settleAll()
+    }
+    for (let i: i32 = 0; i < SLOTS; i += 1) {
+      const link: Link = this.links[i]
+      if (link.none && link.open.length === 0 && this.server.holds(i)) {
+        if (!link.barred) {
+          link.barred = true
+          this.raw(i, [0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0])
+        }
+        this.raw(i, [0, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      }
+    }
+  }
+
+  /** `/free`, `/free-MS`, `/goaway-N`, `/quit-N` and `/keep`; whether `path` is one. */
+  told(path: string): boolean {
+    const slot: i32 = this.stayed()
+    if (path === "/keep") {
+      this.staying = true
+    } else if (path === "/free") {
+      this.staying = false
+      this.release()
+    } else if (path.startsWith("/free-")) {
+      this.freeAt = monotonicNanos() + toI64(numberOf(path)) * toI64(1000000)
+    } else if (path.startsWith("/goaway-") || path.startsWith("/quit-")) {
+      this.staying = false
+      if (slot >= 0) {
+        this.leave(slot, this.links[slot], numberOf(path), path.startsWith("/goaway-"))
+        if (path.startsWith("/quit-")) {
+          netShutdown(this.server.fd(slot), 1)
+        }
+      }
+    } else {
+      return false
+    }
+    return true
+  }
+
   /** Answers every request that waits. */
   release(): void {
     for (let i: i32 = 0; i < SLOTS; i += 1) {
@@ -299,9 +397,19 @@ export class PoolSite {
       this.echo(slot, e)
       return
     }
+    if (path.startsWith("/free") || path.startsWith("/goaway-") || path.startsWith("/quit-")) {
+      this.order = e
+      this.orderSlot = slot
+      return
+    }
+    if (this.told(path)) {
+      this.echo(slot, e)
+      return
+    }
     if (path !== "/flat") {
       this.log = `${this.log}${e.method} ${path}\n`
     }
+    link.none = link.none || path.startsWith("/none/")
     link.mute = link.mute || path.startsWith("/mute/")
     if (e.stream > link.last || link.mute || path.startsWith("/silent")) {
       return
@@ -321,7 +429,9 @@ export class PoolSite {
       this.raw(this.splitSlot, this.splitRest)
       this.splitSlot = -1
     }
-    if (path.startsWith("/hold-") && !this.freed) {
+    if (path.startsWith("/stay/") && this.staying) {
+      e.held = true
+    } else if (path.startsWith("/hold-") && !this.freed) {
       e.held = true
       if (this.waiting("/hold-") >= numberOf(path)) {
         this.release()
@@ -330,7 +440,7 @@ export class PoolSite {
       e.held = true
       if (this.waiting("/leave-") >= numberOf(path)) {
         this.left = true
-        this.leave(slot, link, numberOf(path) / 2)
+        this.leave(slot, link, numberOf(path) / 2, true)
       }
     } else if (path.startsWith("/drop-")) {
       e.held = true
@@ -345,8 +455,9 @@ export class PoolSite {
       this.reset(conn, e, INTERNAL_ERROR)
     } else if (path.startsWith("/big-")) {
       const big: u8[] = new Array<u8>(numberOf(path))
+      const mark: i32 = markOf(path)
       for (let i: i32 = 0; i < toI32(big.length); i += 1) {
-        big[i] = toU8(i % 251)
+        big[i] = toU8(33 + (i + mark) % 89)
       }
       this.reply(slot, e, big)
     } else {
@@ -354,12 +465,14 @@ export class PoolSite {
     }
   }
 
-  /** Sends a GOAWAY that names the `processed`th open request as the last, and answers up to it. */
-  leave(slot: i32, link: Link, processed: i32): void {
+  /** Sends a GOAWAY that names the `processed`th open request as the last, and answers up to it if `answers`. */
+  leave(slot: i32, link: Link, processed: i32, answers: boolean): void {
     let last: i32 = 0
     for (let i: i32 = 0; i < processed && i < toI32(link.open.length); i += 1) {
       last = link.open[i].stream
-      this.echo(slot, link.open[i])
+      if (answers) {
+        this.echo(slot, link.open[i])
+      }
     }
     link.last = last
     // Behind the server's back: its own `goaway` names the last it read.
@@ -389,7 +502,7 @@ export class PoolSite {
           both.push(toU8(b))
         }
         for (let i: i32 = 0; i < length; i += 1) {
-          both.push(toU8(120))
+          both.push(toU8(97 + markOf(e.path)))
         }
         e.held = false
         e.done = true
@@ -401,7 +514,7 @@ export class PoolSite {
   }
 }
 
-/** Two sites, of 100 streams a connection and of 4, and a proxy to the first that carries one tunnel. */
+/** Three sites, of 100 streams a connection, of 4 and of 1, and a proxy to the first that carries one tunnel. */
 export class PoolServers {
   loop: i32
   sites: PoolSite[] = []
@@ -416,6 +529,7 @@ export class PoolServers {
     this.loop = pollCreate()
     this.sites.push(new PoolSite(this.loop, 0, 100))
     this.sites.push(new PoolSite(this.loop, 1, 4))
+    this.sites.push(new PoolSite(this.loop, 2, 1))
     this.listener = tcpListen("127.0.0.1", 0, 8)
     this.proxyPort = netLocalPort(this.listener)
     pollAdd(this.loop, this.listener, 1, PROXY_LISTEN)
@@ -500,6 +614,9 @@ export class PoolServers {
         waitPid(pid, 0)
         console.log("FAIL  the client ran past 100 s")
         return 99
+      }
+      for (const site of this.sites) {
+        site.tick()
       }
       const count: i32 = pollWait(this.loop, ready, 20)
       for (let i: i32 = 0; i < count; i += 1) {
