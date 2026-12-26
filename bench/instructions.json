@@ -105,7 +105,7 @@
     "std-term-rate": { "n": 400000, "instructions": 178958372, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-term-probe": { "n": 25000, "instructions": 168601869, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-gfx-scale": { "n": 2000000, "instructions": 152489603, "commit": "bd9c05181", "valgrind": "valgrind-3.22.0" },
-    "std-gfx-math": { "n": 4000, "instructions": 280964786, "commit": "41e66aaeb", "valgrind": "valgrind-3.22.0" },
+    "std-gfx-math": { "n": 4000, "instructions": 281434428, "commit": "6fc05558", "valgrind": "valgrind-3.22.0" },
     "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "std-ui-node": { "n": 2000, "instructions": 142807737, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
     "std-ui-layout": { "n": 2000, "instructions": 96206699, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
@@ -136,6 +136,7 @@
     { "row": "std-ui-node", "from": 96382610, "to": 142807737, "why": "Ui.frame now computes the flexbox layout, which was a stub that measured nothing: Layout.run is 43,668,298 of the program's instructions, 94% of the rise, over 2,000 frames of a 64-row page whose gap changes one round in 16. The signals work around it is unchanged.", "pr": 3836 },
     { "row": "std-ui-app", "from": 16852808, "to": 333866986, "why": "Ui.frame now computes the flexbox layout, which was a stub that measured nothing: Layout.run is 313,018,297 of the program's instructions, 98.7% of the rise, over 5,000 frames that lay out a 17-node column, about 62,600 instructions each. The event loop around it is unchanged.", "pr": 3836 },
     { "row": "std-ui-paint", "from": 239903391, "to": 240541091, "why": "DisplayList's getters check the op and the byte against what is recorded, so a read after clear or cut answers nothing: 629,609 of the 637,700 instructions of the rise, measured in one container with the checks taken out (239,911,482)", "pr": 4087 },
-    { "row": "std-ui-app", "from": 333866986, "to": 334490918, "why": "A UiNode has a font and a line limit and a Ui has the scratch its texts break into lines in, and layout asks each text whether it has a font. The same container counts 334,128,800 with the std/ui of main and 334,490,918 with this one, which is 362,118 more, 72 a frame, 140,538 of them in the layout run. The other 261,814 of the raise is the distance between the old baseline and that container.", "pr": 4120 }
+    { "row": "std-ui-app", "from": 333866986, "to": 334490918, "why": "A UiNode has a font and a line limit and a Ui has the scratch its texts break into lines in, and layout asks each text whether it has a font. The same container counts 334,128,800 with the std/ui of main and 334,490,918 with this one, which is 362,118 more, 72 a frame, 140,538 of them in the layout run. The other 261,814 of the raise is the distance between the old baseline and that container.", "pr": 4120 },
+    { "row": "std-gfx-math", "from": 280964786, "to": 281434428, "why": "The program does more work: it now builds one of each of the six shapes of nish/gfx/shapes once, before its first frame, and gives one shader description their layout, so that the count covers that module. The frame loop is unchanged. In one container, valgrind-3.22.0, n=4000, the program without the shapes reads 280,964,772 and with them 281,434,428 (+469,656, +0.167%).", "pr": null }
   ]
 }

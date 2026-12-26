@@ -1,0 +1,151 @@
+PASS box: 24 vertices and 36 indices
+PASS box: places
+PASS box: normals
+PASS box: triangles
+PASS box: picture coordinates
+PASS box: edges
+PASS plane 1 by 1: 4 vertices and 6 indices
+PASS plane 1 by 1: places
+PASS plane 1 by 1: normals
+PASS plane 1 by 1: triangles
+PASS plane 1 by 1: picture coordinates
+PASS plane 1 by 1: edges
+PASS plane 3 by 2: 12 vertices and 36 indices
+PASS plane 3 by 2: places
+PASS plane 3 by 2: normals
+PASS plane 3 by 2: triangles
+PASS plane 3 by 2: picture coordinates
+PASS plane 3 by 2: edges
+PASS sphere 3 by 2: 10 vertices and 18 indices
+PASS sphere 3 by 2: places
+PASS sphere 3 by 2: normals
+PASS sphere 3 by 2: triangles
+PASS sphere 3 by 2: picture coordinates
+PASS sphere 3 by 2: edges
+PASS sphere 7 by 3: 30 vertices and 84 indices
+PASS sphere 7 by 3: places
+PASS sphere 7 by 3: normals
+PASS sphere 7 by 3: triangles
+PASS sphere 7 by 3: picture coordinates
+PASS sphere 7 by 3: edges
+PASS sphere 8 by 5: 52 vertices and 192 indices
+PASS sphere 8 by 5: places
+PASS sphere 8 by 5: normals
+PASS sphere 8 by 5: triangles
+PASS sphere 8 by 5: picture coordinates
+PASS sphere 8 by 5: edges
+PASS cylinder of 3: 16 vertices and 36 indices
+PASS cylinder of 3: places
+PASS cylinder of 3: normals
+PASS cylinder of 3: triangles
+PASS cylinder of 3: picture coordinates
+PASS cylinder of 3: edges
+PASS cylinder that narrows of 7: 32 vertices and 84 indices
+PASS cylinder that narrows of 7: places
+PASS cylinder that narrows of 7: normals
+PASS cylinder that narrows of 7: triangles
+PASS cylinder that narrows of 7: picture coordinates
+PASS cylinder that narrows of 7: edges
+PASS cylinder that widens of 8: 36 vertices and 96 indices
+PASS cylinder that widens of 8: places
+PASS cylinder that widens of 8: normals
+PASS cylinder that widens of 8: triangles
+PASS cylinder that widens of 8: picture coordinates
+PASS cylinder that widens of 8: edges
+PASS cone of 3: 11 vertices and 18 indices
+PASS cone of 3: places
+PASS cone of 3: normals
+PASS cone of 3: triangles
+PASS cone of 3: picture coordinates
+PASS cone of 3: edges
+PASS cone of 8: 26 vertices and 48 indices
+PASS cone of 8: places
+PASS cone of 8: normals
+PASS cone of 8: triangles
+PASS cone of 8: picture coordinates
+PASS cone of 8: edges
+PASS torus 3 by 3: 16 vertices and 54 indices
+PASS torus 3 by 3: places
+PASS torus 3 by 3: normals
+PASS torus 3 by 3: triangles
+PASS torus 3 by 3: picture coordinates
+PASS torus 3 by 3: edges
+PASS torus 7 by 5: 48 vertices and 210 indices
+PASS torus 7 by 5: places
+PASS torus 7 by 5: normals
+PASS torus 7 by 5: triangles
+PASS torus 7 by 5: picture coordinates
+PASS torus 7 by 5: edges
+PASS plane: 0 and 257 columns are held to 1 and 256
+PASS plane: 0 and 257 rows are held to 1 and 256
+PASS sphere: 0 and 257 around are held to 3 and 256
+PASS sphere: 0 and 257 down are held to 2 and 256
+PASS cylinder: 0 and 257 around are held to 3 and 256
+PASS cone: 0 and 257 around are held to 3 and 256
+PASS torus: 0 and 257 around are held to 3 and 256
+PASS torus: 0 and 257 along are held to 3 and 256
+PASS plane: -2147483648 and 2147483647 columns are held to 1 and 256
+PASS plane: -2147483648 and 2147483647 rows are held to 1 and 256
+PASS sphere: -2147483648 and 2147483647 around are held to 3 and 256
+PASS sphere: -2147483648 and 2147483647 down are held to 2 and 256
+PASS cylinder: -2147483648 and 2147483647 around are held to 3 and 256
+PASS cone: -2147483648 and 2147483647 around are held to 3 and 256
+PASS torus: -2147483648 and 2147483647 around are held to 3 and 256
+PASS torus: -2147483648 and 2147483647 along are held to 3 and 256
+PASS plane: 256 columns or rows are not held to fewer
+PASS sphere: 256 around or down are not held to fewer
+PASS cylinder: 256 around are not held to fewer
+PASS cone: 256 around are not held to fewer
+PASS torus: 256 around or along are not held to fewer
+PASS box: a size of 0 gives no shape
+PASS plane: a size of 0 gives no shape
+PASS sphere: a size of 0 gives no shape
+PASS cylinder: a size of 0 gives no shape
+PASS cone: a size of 0 gives no shape
+PASS torus: a size of 0 gives no shape
+PASS box: a size below 0 gives no shape
+PASS plane: a size below 0 gives no shape
+PASS sphere: a size below 0 gives no shape
+PASS cylinder: a size below 0 gives no shape
+PASS cone: a size below 0 gives no shape
+PASS torus: a size below 0 gives no shape
+PASS box: NaN gives no shape
+PASS plane: NaN gives no shape
+PASS sphere: NaN gives no shape
+PASS cylinder: NaN gives no shape
+PASS cone: NaN gives no shape
+PASS torus: NaN gives no shape
+PASS box: infinity gives no shape
+PASS plane: infinity gives no shape
+PASS sphere: infinity gives no shape
+PASS cylinder: infinity gives no shape
+PASS cone: infinity gives no shape
+PASS torus: infinity gives no shape
+PASS cylinder: a top below 0, NaN or infinity gives no shape
+PASS torus: a tube as wide as its ring gives no shape
+PASS torus: a tube wider than its ring gives no shape
+PASS torus: a ring and a tube past f32 give no shape
+PASS torus: a ring and a tube within f32 give one
+PASS box: a size of 1e38 changes only the places
+PASS plane: a size of 1e38 changes only the places
+PASS sphere: a size of 1e38 changes only the places
+PASS cylinder: a size of 1e38 changes only the places
+PASS cone: a size of 1e38 changes only the places
+PASS torus: a size of 1e38 changes only the places
+PASS box: a size of 1e-30 changes only the places
+PASS plane: a size of 1e-30 changes only the places
+PASS sphere: a size of 1e-30 changes only the places
+PASS cylinder: a size of 1e-30 changes only the places
+PASS cone: a size of 1e-30 changes only the places
+PASS torus: a size of 1e-30 changes only the places
+PASS sphere 32 by 16 has 559 vertices and 2880 indices
+PASS cylinder of 32 has 132 vertices and 384 indices
+PASS cone of 32 has 98 vertices and 192 indices
+PASS torus 32 by 16 has 561 vertices and 3072 indices
+PASS gfxMesh refuses an empty shape
+PASS sphere 106 by 53 has 5776 vertices and 33072 indices
+PASS gfxMesh refuses it, with nothing else in the pool
+PASS sphere 104 by 52 has 5563 vertices and 31824 indices
+PASS gfxMesh takes it
+PASS shapeAttributes: 32 bytes a vertex, at 0, 12 and 24
+all checks passed

@@ -1,0 +1,105 @@
+/**
+ * The shapes of `nish/gfx/shapes` as a screen shows them (WP113 S4):
+ * tests/gfx/shapes.ts draws each with `GFX_CULL_BACK` from two opposite ends of
+ * one line, over the same mesh in magenta with no culling.
+ *
+ * A triangle wound clockwise is culled where it should be seen, so magenta
+ * shows through it. The native leg asks for none, then winds one triangle the
+ * other way at a time and asks each shape that has it to show some: that is
+ * what says the first answer means something. Both legs are held to
+ * tests/gfx/grids/shapes.txt, whose colours are the normals and the picture
+ * coordinates.
+ */
+import { spawnSync } from "node:child_process"
+import path from "node:path"
+import { matchGrid } from "../grid.js"
+import { browserGrid, gridCell, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
+
+/** Each shape drawn from both ends, in the order of tests/gfx/shapes.ts, and its triangles. */
+const SHAPES = [
+  ["the box", 12],
+  ["the plane", 8],
+  ["the sphere", 42],
+  ["the cylinder", 28],
+  ["the cone", 14],
+  ["the torus", 56],
+  ["the cylinder wider at its top", 28],
+]
+
+/** The nine cells of slot `id`, a square of 24 pixels, five to a row. */
+const slotCells = (grid, id) => {
+  const [column, row] = [(id % 5) * 3, Math.floor(id / 5) * 3]
+  return Array.from({ length: 9 }, (_, i) =>
+    gridCell(grid, [column + (i % 3), row + Math.floor(i / 3)])
+  ).join(" ")
+}
+
+const nativeChecks = (helpers) => {
+  const { check, shown, buildDir } = helpers
+  const ran = nativeRun(helpers, "shapes-native.ts", "gfx-shapes")
+  if (ran === null) {
+    return
+  }
+  const [frames, holes, ...rows] = ran.stdout.trimEnd().split("\n")
+  const grid = rows.join("\n")
+  const off = matchGrid("shapes", grid, TOLERANCE)
+  check("gfx shapes: natively, tests/gfx/shapes.ts draws its reference grid", off === null, off ?? "")
+  check("gfx shapes: natively, 3 frames are all drawn", frames === "frames 3 unready 0 leftover 0", frames)
+  check(
+    "gfx shapes: natively, no shape has a hole under GFX_CULL_BACK, from either end",
+    holes === "holes 0 0 0 0 0 0 0 0",
+    holes
+  )
+
+  const again = (...args) =>
+    spawnSync(path.join(buildDir, "gfx-shapes", "gfx-shapes"), args, { encoding: "utf8", timeout: 120000 })
+  const long = again("--long")
+  check(
+    "gfx shapes: natively, 600 frames allocate nothing after the first",
+    long.status === 0 && long.stdout.split("\n")[0] === "frames 600 unready 0 leftover 0",
+    shown(long)
+  )
+
+  // For each triangle, the holes every shape shows with it flipped; none for a run that failed.
+  const holesWith = Array.from({ length: Math.max(...SHAPES.map(([, count]) => count)) }, (_, triangle) => {
+    const flipped = again("--flip", String(triangle))
+    return flipped.status === 0 ? flipped.stdout.split("\n")[1].split(" ").slice(1).map(Number) : []
+  })
+  for (const [i, [what, count]] of SHAPES.entries()) {
+    const missed = holesWith.slice(0, count).flatMap((seen, triangle) => (seen[i] > 0 ? [] : [triangle]))
+    check(
+      `gfx shapes: ${what} shows a hole when any one of its ${count} triangles is flipped`,
+      missed.length === 0,
+      `no hole for ${missed.join(", ")}`
+    )
+  }
+
+  const inside = again("--flip", "-2")
+  const turned = inside.stdout.trimEnd().split("\n").slice(2).join("\n")
+  const same = SHAPES.filter((_, i) => slotCells(turned, i * 2) === slotCells(grid, i * 2)).map(
+    ([what]) => what
+  )
+  check(
+    "gfx shapes: every shape draws another grid when all its triangles are flipped",
+    inside.status === 0 && same.length === 0,
+    `${same.join(", ")}\n${shown(inside)}`
+  )
+}
+
+const browserChecks = (helpers) => {
+  const { has, skip } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx shapes: clang or wasm-ld not on PATH, so tests/gfx/shapes.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "shapes.ts", "gfx-shapes-page")
+  if (dir !== null) {
+    browserGrid(helpers, { label: "gfx shapes", file: "shapes", dir })
+  }
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  nativeChecks(helpers)
+  browserChecks(helpers)
+}
