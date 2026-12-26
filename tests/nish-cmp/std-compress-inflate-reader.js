@@ -17,6 +17,8 @@ const COMPRESSING = [
   "net_http3_file_date",
   "net_http3_file_date_f64",
   "net_serve_slow_handlers",
+  "net_static_slow_reader",
+  "std_postgres_async_reconnect",
   "std_postgres_async_tls_panic",
 ]
 
