@@ -242,14 +242,14 @@ export const main = (): number => {
   ];
   const reader = new InflateReader(toI64(1048576)); // at most 1 MiB decoded
   const out: u8[] = new Array<u8>(4096);
-  let text: string = "";
+  const parts: string[] = [];
   let used: i32 = 0;
   reader.startGzip();
   let n: i32 = reader.read(out, 0, 4096);
   while (n === GZIP_NEED_INPUT || n > 0) {
     if (n > 0) {
       for (let i: i32 = 0; i < n && i < out.length; i++) {
-        text = `${text}${String.fromCharCode(out[i])}`;
+        parts.push(String.fromCharCode(out[i]));
       }
     } else if (used >= 0 && used < toI32(body.length)) {
       // Ten bytes at a time, as a slow connection might deliver them.
@@ -264,7 +264,7 @@ export const main = (): number => {
     }
     n = reader.read(out, 0, 4096);
   }
-  console.log(n === GZIP_END ? text : `error ${n}`);
+  console.log(n === GZIP_END ? parts.join("") : `error ${n}`);
   return 0;
 };
 ```
