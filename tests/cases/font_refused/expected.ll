@@ -39,81 +39,85 @@
 @.str.27 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"version 2\00" }, align 8
 @.str.28 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the most bytes\00" }, align 8
 @.str.29 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a byte more\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kern\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"em\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"offsets\00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"no glyphs\00" }, align 8
-@.str.34 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"no widths\00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"more widths than glyphs\00" }, align 8
-@.str.36 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"platform\00" }, align 8
-@.str.37 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"symbols\00" }, align 8
-@.str.38 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Unicode\00" }, align 8
-@.str.39 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"format\00" }, align 8
-@.str.40 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"no segments\00" }, align 8
-@.str.41 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"odd segments\00" }, align 8
-@.str.42 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"segments past the end\00" }, align 8
-@.str.43 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"no Unicode but format 4\00" }, align 8
-@.str.44 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"groups past the end\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"more groups than bytes\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"version\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"subtables past the end\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"size\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"pairs past the end\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"format 2\00" }, align 8
-@.str.51 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"across the line\00" }, align 8
-@.str.52 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"300 subtables\00" }, align 8
-@.str.53 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"256 subtables\00" }, align 8
-@.str.54 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the table\00" }, align 8
-@.str.55 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no scripts\00" }, align 8
-@.str.56 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"scripts past the end\00" }, align 8
-@.str.57 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"no default language\00" }, align 8
-@.str.58 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"another feature\00" }, align 8
-@.str.59 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"language past the end\00" }, align 8
-@.str.60 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"feature past the end\00" }, align 8
-@.str.61 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"two lookups\00" }, align 8
-@.str.62 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"lookups past the end\00" }, align 8
-@.str.63 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"lookup of another kind\00" }, align 8
-@.str.64 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"extension of another kind\00" }, align 8
-@.str.65 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"extension that is not there\00" }, align 8
-@.str.66 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"extension past the end\00" }, align 8
-@.str.67 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"pairs of format 3\00" }, align 8
-@.str.68 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"sets past the end\00" }, align 8
-@.str.69 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"coverage past the end\00" }, align 8
-@.str.70 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"set past the end\00" }, align 8
-@.str.71 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"more pairs than bytes\00" }, align 8
-@.str.72 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"latn\00" }, align 8
-@.str.73 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"256 subtables of pairs\00" }, align 8
-@.str.74 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"257 subtables of pairs\00" }, align 8
-@.str.75 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"65536 names of lookups\00" }, align 8
-@.str.76 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"65538 names of lookups\00" }, align 8
-@.str.77 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"kern cut before its coverage\00" }, align 8
-@.str.78 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"GPOS cut before its subtables\00" }, align 8
-@.str.79 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a table size cut in half\00" }, align 8
-@.str.80 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"the square\00" }, align 8
-@.str.81 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"contours\00" }, align 8
-@.str.82 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"instructions past the end\00" }, align 8
-@.str.83 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"one point more\00" }, align 8
-@.str.84 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"all the points\00" }, align 8
-@.str.85 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"contour ends that go down\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a longer packed one\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a part that is not there\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a third part\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"a point to put on past the end\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a point to put past the end\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"the same with words\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"the other with words\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"the end of a glyph past the table\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"a glyph that ends before it starts\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"no contours\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a header of 8 bytes\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"one point\00" }, align 8
-@.str.98 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"the most points\00" }, align 8
-@.str.99 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"the most points in a part\00" }, align 8
-@.str.100 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"twice the most points\00" }, align 8
-@.str.101 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the most parts\00" }, align 8
-@.str.102 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a part more\00" }, align 8
-@.str.103 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the most depth\00" }, align 8
-@.str.104 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"one deeper\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"long offsets\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"long offsets of 51 bytes\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kern\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"em\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"offsets\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"no glyphs\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"no widths\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"more widths than glyphs\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"platform\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"symbols\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Unicode\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"format\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"no segments\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"odd segments\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"segments past the end\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"no Unicode but format 4\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"groups past the end\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"more groups than bytes\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"version\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"subtables past the end\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"size\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"pairs past the end\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"format 2\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"across the line\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"300 subtables\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"256 subtables\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the table\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no scripts\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"scripts past the end\00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"no default language\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"another feature\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"language past the end\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"feature past the end\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"two lookups\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"lookups past the end\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a lookup that is not there\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"lookup of another kind\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"extension of another kind\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"extension that is not there\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"extension past the end\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"pairs of format 3\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"sets past the end\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"coverage past the end\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"set past the end\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"more pairs than bytes\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"latn\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"256 subtables of pairs\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"257 subtables of pairs\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"65536 names of lookups\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"65538 names of lookups\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a script that reads as a language\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"kern cut before its coverage\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"GPOS cut before its subtables\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a table size cut in half\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"the square\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"contours\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"instructions past the end\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"one point more\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"all the points\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"contour ends that go down\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a longer packed one\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a part that is not there\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a third part\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"a point to put on past the end\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a point to put past the end\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"the same with words\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"the other with words\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"the end of a glyph past the table\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"a glyph that ends before it starts\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"no contours\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a header of 8 bytes\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"one point\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"the most points\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"the most points in a part\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"twice the most points\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the most parts\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a part more\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"the most depth\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"one deeper\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -1003,6 +1007,7 @@ ovf.fail:
 define internal void @files() #0 {
 entry:
   %magic.addr = alloca i32, align 4
+  %long.addr = alloca %struct.nish_array*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_array* @madeFont(i1 false, i1 false)
   call void @line(i8* bitcast ({ i64, [9 x i8] }* @.str.21 to i8*), %struct.nish_array* %0)
@@ -1069,32 +1074,43 @@ entry:
   call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.20 to i8*), i32 16)
   call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.13 to i8*), i32 26)
   call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.14 to i8*), i32 1)
+  %34 = call %struct.nish_array* @madeFont(i1 false, i1 true)
+  store %struct.nish_array* %34, %struct.nish_array** %long.addr, align 8
+  %35 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
+  call void @line(i8* bitcast ({ i64, [13 x i8] }* @.str.30 to i8*), %struct.nish_array* %35)
+  %36 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
+  %37 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
+  %38 = call i32 @entryOf(%struct.nish_array* %37, i8* bitcast ({ i64, [5 x i8] }* @.str.13 to i8*))
+  %39 = add nsw i32 %38, 14
+  call void @write16(%struct.nish_array* %36, i32 %39, i32 51)
+  %40 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
+  call void @line(i8* bitcast ({ i64, [25 x i8] }* @.str.31 to i8*), %struct.nish_array* %40)
   call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 4)
-  call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 4)
+  call void @without(i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 4)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
 define internal void @tables() #0 {
 entry:
-  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.31 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 15)
-  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.31 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16)
-  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.31 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16384)
-  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.31 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16385)
-  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.32 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 50, i32 2)
-  call void @spoil(i8* bitcast ({ i64, [10 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.19 to i8*), i32 4, i32 0)
-  call void @spoil(i8* bitcast ({ i64, [10 x i8] }* @.str.34 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*), i32 34, i32 0)
-  call void @spoil(i8* bitcast ({ i64, [24 x i8] }* @.str.35 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*), i32 34, i32 13)
-  call void @spoil(i8* bitcast ({ i64, [9 x i8] }* @.str.36 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 4, i32 1)
-  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.37 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 6, i32 0)
-  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.38 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 4, i32 0)
-  call void @spoil(i8* bitcast ({ i64, [7 x i8] }* @.str.39 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 12, i32 6)
-  call void @spoil(i8* bitcast ({ i64, [12 x i8] }* @.str.40 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 0)
-  call void @spoil(i8* bitcast ({ i64, [13 x i8] }* @.str.41 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 7)
-  call void @spoil(i8* bitcast ({ i64, [22 x i8] }* @.str.42 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 14)
-  call void @spoilWide(i8* bitcast ({ i64, [24 x i8] }* @.str.43 to i8*), i32 20, i32 1)
-  call void @spoilWide(i8* bitcast ({ i64, [20 x i8] }* @.str.44 to i8*), i32 90, i32 3)
-  call void @spoilWide(i8* bitcast ({ i64, [23 x i8] }* @.str.45 to i8*), i32 88, i32 32768)
+  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 15)
+  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16)
+  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16384)
+  call void @spoil(i8* bitcast ({ i64, [3 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 18, i32 16385)
+  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.34 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i32 50, i32 2)
+  call void @spoil(i8* bitcast ({ i64, [10 x i8] }* @.str.35 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.19 to i8*), i32 4, i32 0)
+  call void @spoil(i8* bitcast ({ i64, [10 x i8] }* @.str.36 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*), i32 34, i32 0)
+  call void @spoil(i8* bitcast ({ i64, [24 x i8] }* @.str.37 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.18 to i8*), i32 34, i32 13)
+  call void @spoil(i8* bitcast ({ i64, [9 x i8] }* @.str.38 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 4, i32 1)
+  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.39 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 6, i32 0)
+  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.40 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 4, i32 0)
+  call void @spoil(i8* bitcast ({ i64, [7 x i8] }* @.str.41 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 12, i32 6)
+  call void @spoil(i8* bitcast ({ i64, [12 x i8] }* @.str.42 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 0)
+  call void @spoil(i8* bitcast ({ i64, [13 x i8] }* @.str.43 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 7)
+  call void @spoil(i8* bitcast ({ i64, [22 x i8] }* @.str.44 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), i32 18, i32 14)
+  call void @spoilWide(i8* bitcast ({ i64, [24 x i8] }* @.str.45 to i8*), i32 20, i32 1)
+  call void @spoilWide(i8* bitcast ({ i64, [20 x i8] }* @.str.46 to i8*), i32 90, i32 3)
+  call void @spoilWide(i8* bitcast ({ i64, [23 x i8] }* @.str.47 to i8*), i32 88, i32 32768)
   ret void
 }
 
@@ -1104,12 +1120,12 @@ entry:
   %i.addr = alloca i32, align 4
   %full.addr = alloca %struct.nish_array*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.46 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 0, i32 1)
-  call void @spoil(i8* bitcast ({ i64, [23 x i8] }* @.str.47 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 2, i32 4)
-  call void @spoil(i8* bitcast ({ i64, [5 x i8] }* @.str.48 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 6, i32 5)
-  call void @spoil(i8* bitcast ({ i64, [19 x i8] }* @.str.49 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 30, i32 6)
-  call void @spoil(i8* bitcast ({ i64, [9 x i8] }* @.str.50 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 28, i32 513)
-  call void @spoil(i8* bitcast ({ i64, [16 x i8] }* @.str.51 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 28, i32 5)
+  call void @spoil(i8* bitcast ({ i64, [8 x i8] }* @.str.48 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 0, i32 1)
+  call void @spoil(i8* bitcast ({ i64, [23 x i8] }* @.str.49 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 2, i32 4)
+  call void @spoil(i8* bitcast ({ i64, [5 x i8] }* @.str.50 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 6, i32 5)
+  call void @spoil(i8* bitcast ({ i64, [19 x i8] }* @.str.51 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 30, i32 6)
+  call void @spoil(i8* bitcast ({ i64, [9 x i8] }* @.str.52 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 28, i32 513)
+  call void @spoil(i8* bitcast ({ i64, [16 x i8] }* @.str.53 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i32 28, i32 5)
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Bytes*
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -1222,14 +1238,14 @@ for.end:
   store %struct.nish_array* %66, %struct.nish_array** %70, align 8, !tbaa !26
   %71 = call %struct.Tables* @Tables.add(%struct.Tables* %62, i8* bitcast ({ i64, [5 x i8] }* @.str.14 to i8*), %struct.Bytes* %64)
   %72 = load %struct.Bytes*, %struct.Bytes** %tables.addr, align 8
-  %73 = call %struct.Tables* @Tables.add(%struct.Tables* %71, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), %struct.Bytes* %72)
+  %73 = call %struct.Tables* @Tables.add(%struct.Tables* %71, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), %struct.Bytes* %72)
   %74 = call %struct.nish_array* @Tables.file(%struct.Tables* %73)
   store %struct.nish_array* %74, %struct.nish_array** %full.addr, align 8
   %75 = load %struct.nish_array*, %struct.nish_array** %full.addr, align 8
-  call void @line(i8* bitcast ({ i64, [14 x i8] }* @.str.52 to i8*), %struct.nish_array* %75)
+  call void @line(i8* bitcast ({ i64, [14 x i8] }* @.str.54 to i8*), %struct.nish_array* %75)
   %76 = load %struct.nish_array*, %struct.nish_array** %full.addr, align 8
   %77 = load %struct.nish_array*, %struct.nish_array** %full.addr, align 8
-  %78 = call i32 @tableAt(%struct.nish_array* %77, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
+  %78 = call i32 @tableAt(%struct.nish_array* %77, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   %79 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %78, i32 2)
   %80 = extractvalue { i32, i1 } %79, 0
   %81 = extractvalue { i32, i1 } %79, 1
@@ -1238,7 +1254,7 @@ for.end:
 ovf.ok:
   call void @write16(%struct.nish_array* %76, i32 %80, i32 256)
   %82 = load %struct.nish_array*, %struct.nish_array** %full.addr, align 8
-  call void @line(i8* bitcast ({ i64, [14 x i8] }* @.str.53 to i8*), %struct.nish_array* %82)
+  call void @line(i8* bitcast ({ i64, [14 x i8] }* @.str.55 to i8*), %struct.nish_array* %82)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 
@@ -1249,26 +1265,27 @@ ovf.fail:
 
 define internal void @lookups() #0 {
 entry:
-  call void @spoilGpos(i8* bitcast ({ i64, [10 x i8] }* @.str.54 to i8*), i32 2, i32 0)
-  call void @spoilGpos(i8* bitcast ({ i64, [8 x i8] }* @.str.46 to i8*), i32 0, i32 2)
-  call void @spoilGpos(i8* bitcast ({ i64, [11 x i8] }* @.str.55 to i8*), i32 10, i32 0)
-  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.56 to i8*), i32 4, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [20 x i8] }* @.str.57 to i8*), i32 18, i32 0)
-  call void @spoilGpos(i8* bitcast ({ i64, [16 x i8] }* @.str.58 to i8*), i32 32, i32 0)
-  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.59 to i8*), i32 18, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.60 to i8*), i32 36, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [12 x i8] }* @.str.61 to i8*), i32 40, i32 2)
-  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.62 to i8*), i32 8, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.63 to i8*), i32 48, i32 4)
-  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.47 to i8*), i32 52, i32 2)
-  call void @spoilGpos(i8* bitcast ({ i64, [26 x i8] }* @.str.64 to i8*), i32 58, i32 4)
-  call void @spoilGpos(i8* bitcast ({ i64, [28 x i8] }* @.str.65 to i8*), i32 54, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.66 to i8*), i32 62, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [18 x i8] }* @.str.67 to i8*), i32 64, i32 3)
-  call void @spoilGpos(i8* bitcast ({ i64, [18 x i8] }* @.str.68 to i8*), i32 72, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.69 to i8*), i32 66, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [17 x i8] }* @.str.70 to i8*), i32 74, i32 60000)
-  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.71 to i8*), i32 76, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [10 x i8] }* @.str.56 to i8*), i32 2, i32 0)
+  call void @spoilGpos(i8* bitcast ({ i64, [8 x i8] }* @.str.48 to i8*), i32 0, i32 2)
+  call void @spoilGpos(i8* bitcast ({ i64, [11 x i8] }* @.str.57 to i8*), i32 10, i32 0)
+  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.58 to i8*), i32 4, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [20 x i8] }* @.str.59 to i8*), i32 18, i32 0)
+  call void @spoilGpos(i8* bitcast ({ i64, [16 x i8] }* @.str.60 to i8*), i32 32, i32 0)
+  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.61 to i8*), i32 18, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.62 to i8*), i32 36, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [12 x i8] }* @.str.63 to i8*), i32 40, i32 2)
+  call void @spoilGpos(i8* bitcast ({ i64, [21 x i8] }* @.str.64 to i8*), i32 8, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [27 x i8] }* @.str.65 to i8*), i32 42, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.66 to i8*), i32 48, i32 4)
+  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.49 to i8*), i32 52, i32 2)
+  call void @spoilGpos(i8* bitcast ({ i64, [26 x i8] }* @.str.67 to i8*), i32 58, i32 4)
+  call void @spoilGpos(i8* bitcast ({ i64, [28 x i8] }* @.str.68 to i8*), i32 54, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [23 x i8] }* @.str.69 to i8*), i32 62, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [18 x i8] }* @.str.70 to i8*), i32 64, i32 3)
+  call void @spoilGpos(i8* bitcast ({ i64, [18 x i8] }* @.str.71 to i8*), i32 72, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.72 to i8*), i32 66, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [17 x i8] }* @.str.73 to i8*), i32 74, i32 60000)
+  call void @spoilGpos(i8* bitcast ({ i64, [22 x i8] }* @.str.74 to i8*), i32 76, i32 60000)
   ret void
 }
 
@@ -1336,7 +1353,7 @@ cond.end:
   store i32 32, i32* %21, align 4, !alias.scope !4, !noalias !3, !tbaa !28
   %22 = call %struct.Bytes* @Bytes.u16s(%struct.Bytes* %3, %struct.nish_array* %arr.hdr)
   %23 = call %struct.Bytes* @Bytes.u16(%struct.Bytes* %22, i32 1)
-  %24 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %23, i8* bitcast ({ i64, [5 x i8] }* @.str.72 to i8*))
+  %24 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %23, i8* bitcast ({ i64, [5 x i8] }* @.str.75 to i8*))
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
   store i64 8, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
@@ -1443,7 +1460,7 @@ for.end:
   store i32 0, i32* %79, align 4, !alias.scope !4, !noalias !3, !tbaa !28
   %80 = call %struct.Bytes* @Bytes.u16s(%struct.Bytes* %65, %struct.nish_array* %arr.hdr.4)
   %81 = call %struct.Bytes* @Bytes.u16(%struct.Bytes* %80, i32 1)
-  %82 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %81, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
+  %82 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %81, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   %83 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 0
   store i64 3, i64* %83, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %84 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.5, i64 0, i32 1
@@ -1495,9 +1512,9 @@ entry:
   %2 = call %struct.nish_array* @Tables.file(%struct.Tables* %1)
   store %struct.nish_array* %2, %struct.nish_array** %font.addr, align 8
   %3 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
-  %4 = call i32 @entryOf(%struct.nish_array* %3, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
+  %4 = call i32 @entryOf(%struct.nish_array* %3, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   store i32 %4, i32* %old.addr, align 4
-  %5 = call zeroext i1 @nish_str_eq(i8* %tag, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
+  %5 = call zeroext i1 @nish_str_eq(i8* %tag, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   br i1 %5, label %if.then, label %if.end
 
 if.then:
@@ -1531,15 +1548,65 @@ define internal void @lookupLimits() #0 {
 entry:
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_array* @gposOf(i32 256, i32 1)
-  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.73 to i8*), %struct.nish_array* %0)
+  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.76 to i8*), %struct.nish_array* %0)
   %1 = call %struct.nish_array* @gposOf(i32 257, i32 1)
-  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.74 to i8*), %struct.nish_array* %1)
+  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.77 to i8*), %struct.nish_array* %1)
   %2 = call %struct.nish_array* @gposOf(i32 0, i32 32768)
-  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.75 to i8*), %struct.nish_array* %2)
+  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.78 to i8*), %struct.nish_array* %2)
   %3 = call %struct.nish_array* @gposOf(i32 0, i32 32769)
-  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.76 to i8*), %struct.nish_array* %3)
+  call void @line(i8* bitcast ({ i64, [23 x i8] }* @.str.79 to i8*), %struct.nish_array* %3)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
+}
+
+define internal void @noLanguage() #0 {
+entry:
+  %font.addr = alloca %struct.nish_array*, align 8
+  %script.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call %struct.Tables* @madeTables(i1 false, i1 false)
+  %1 = call %struct.Bytes* @madeGpos()
+  %2 = call %struct.Tables* @Tables.add(%struct.Tables* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*), %struct.Bytes* %1)
+  %3 = call %struct.nish_array* @Tables.file(%struct.Tables* %2)
+  store %struct.nish_array* %3, %struct.nish_array** %font.addr, align 8
+  %4 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
+  %5 = call i32 @tableAt(%struct.nish_array* %4, i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*))
+  %6 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %5, i32 18)
+  %7 = extractvalue { i32, i1 } %6, 0
+  %8 = extractvalue { i32, i1 } %6, 1
+  br i1 %8, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %7, i32* %script.addr, align 4
+  %9 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
+  %10 = load i32, i32* %script.addr, align 4
+  call void @write16(%struct.nish_array* %9, i32 %10, i32 0)
+  %11 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
+  %12 = load i32, i32* %script.addr, align 4
+  %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 4)
+  %14 = extractvalue { i32, i1 } %13, 0
+  %15 = extractvalue { i32, i1 } %13, 1
+  br i1 %15, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  call void @write16(%struct.nish_array* %11, i32 %14, i32 1)
+  %16 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
+  %17 = load i32, i32* %script.addr, align 4
+  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %17, i32 6)
+  %19 = extractvalue { i32, i1 } %18, 0
+  %20 = extractvalue { i32, i1 } %18, 1
+  br i1 %20, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  call void @write16(%struct.nish_array* %16, i32 %19, i32 0)
+  %21 = load %struct.nish_array*, %struct.nish_array** %font.addr, align 8
+  call void @line(i8* bitcast ({ i64, [34 x i8] }* @.str.80 to i8*), %struct.nish_array* %21)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
 }
 
 define internal void @cuts() #0 {
@@ -1590,8 +1657,8 @@ entry:
   %16 = getelementptr inbounds i32, i32* %12, i64 3
   store i32 8, i32* %16, align 4, !alias.scope !4, !noalias !3, !tbaa !28
   %17 = call %struct.Bytes* @Bytes.u16s(%struct.Bytes* %1, %struct.nish_array* %arr.hdr)
-  %18 = call %struct.nish_array* @madeWith(i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), %struct.Bytes* %17)
-  call void @line(i8* bitcast ({ i64, [29 x i8] }* @.str.77 to i8*), %struct.nish_array* %18)
+  %18 = call %struct.nish_array* @madeWith(i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), %struct.Bytes* %17)
+  call void @line(i8* bitcast ({ i64, [29 x i8] }* @.str.81 to i8*), %struct.nish_array* %18)
   %19 = call i8* @nish_alloc_struct(i64 8)
   %20 = bitcast i8* %19 to %struct.Bytes*
   %21 = call i8* @nish_alloc_struct(i64 24)
@@ -1624,7 +1691,7 @@ entry:
   store i32 44, i32* %36, align 4, !alias.scope !4, !noalias !3, !tbaa !28
   %37 = call %struct.Bytes* @Bytes.u16s(%struct.Bytes* %20, %struct.nish_array* %arr.hdr.1)
   %38 = call %struct.Bytes* @Bytes.u16(%struct.Bytes* %37, i32 1)
-  %39 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %38, i8* bitcast ({ i64, [5 x i8] }* @.str.72 to i8*))
+  %39 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %38, i8* bitcast ({ i64, [5 x i8] }* @.str.75 to i8*))
   %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 0
   store i64 7, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 1
@@ -1649,7 +1716,7 @@ entry:
   store i32 0, i32* %51, align 4, !alias.scope !4, !noalias !3, !tbaa !28
   %52 = call %struct.Bytes* @Bytes.u16s(%struct.Bytes* %39, %struct.nish_array* %arr.hdr.2)
   %53 = call %struct.Bytes* @Bytes.u16(%struct.Bytes* %52, i32 1)
-  %54 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %53, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
+  %54 = call %struct.Bytes* @Bytes.tag(%struct.Bytes* %53, i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*))
   %55 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 0
   store i64 4, i64* %55, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %56 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 1
@@ -1696,7 +1763,7 @@ entry:
   store %struct.Bytes* %80, %struct.Bytes** %lookup.addr, align 8
   %81 = load %struct.Bytes*, %struct.Bytes** %lookup.addr, align 8
   %82 = call %struct.nish_array* @madeWith(i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*), %struct.Bytes* %81)
-  call void @line(i8* bitcast ({ i64, [30 x i8] }* @.str.78 to i8*), %struct.nish_array* %82)
+  call void @line(i8* bitcast ({ i64, [30 x i8] }* @.str.82 to i8*), %struct.nish_array* %82)
   %83 = call %struct.nish_array* @madeFont(i1 false, i1 false)
   store %struct.nish_array* %83, %struct.nish_array** %long.addr, align 8
   %84 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
@@ -1826,7 +1893,7 @@ forof.inc:
 
 forof.end:
   %155 = load %struct.nish_array*, %struct.nish_array** %long.addr, align 8
-  call void @line(i8* bitcast ({ i64, [25 x i8] }* @.str.79 to i8*), %struct.nish_array* %155)
+  call void @line(i8* bitcast ({ i64, [25 x i8] }* @.str.83 to i8*), %struct.nish_array* %155)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
@@ -1842,19 +1909,19 @@ entry:
   %arr.hdr.2 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [3 x %struct.Bytes*], align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @glyph(i8* bitcast ({ i64, [11 x i8] }* @.str.80 to i8*), i32 1, i32 0, i32 1)
-  call void @glyph(i8* bitcast ({ i64, [9 x i8] }* @.str.81 to i8*), i32 1, i32 0, i32 32767)
-  call void @glyph(i8* bitcast ({ i64, [26 x i8] }* @.str.82 to i8*), i32 1, i32 12, i32 60000)
-  call void @glyph(i8* bitcast ({ i64, [15 x i8] }* @.str.83 to i8*), i32 1, i32 10, i32 4)
-  call void @glyph(i8* bitcast ({ i64, [15 x i8] }* @.str.84 to i8*), i32 1, i32 10, i32 65535)
-  call void @glyph(i8* bitcast ({ i64, [26 x i8] }* @.str.85 to i8*), i32 0, i32 12, i32 3)
-  call void @glyph(i8* bitcast ({ i64, [20 x i8] }* @.str.86 to i8*), i32 3, i32 10, i32 5)
-  call void @glyph(i8* bitcast ({ i64, [25 x i8] }* @.str.87 to i8*), i32 5, i32 12, i32 12)
-  call void @glyph(i8* bitcast ({ i64, [13 x i8] }* @.str.88 to i8*), i32 5, i32 16, i32 43)
-  call void @glyph(i8* bitcast ({ i64, [31 x i8] }* @.str.89 to i8*), i32 8, i32 20, i32 1024)
-  call void @glyph(i8* bitcast ({ i64, [28 x i8] }* @.str.90 to i8*), i32 8, i32 20, i32 516)
-  call void @glyph(i8* bitcast ({ i64, [20 x i8] }* @.str.91 to i8*), i32 11, i32 20, i32 4)
-  call void @glyph(i8* bitcast ({ i64, [21 x i8] }* @.str.92 to i8*), i32 11, i32 22, i32 4)
+  call void @glyph(i8* bitcast ({ i64, [11 x i8] }* @.str.84 to i8*), i32 1, i32 0, i32 1)
+  call void @glyph(i8* bitcast ({ i64, [9 x i8] }* @.str.85 to i8*), i32 1, i32 0, i32 32767)
+  call void @glyph(i8* bitcast ({ i64, [26 x i8] }* @.str.86 to i8*), i32 1, i32 12, i32 60000)
+  call void @glyph(i8* bitcast ({ i64, [15 x i8] }* @.str.87 to i8*), i32 1, i32 10, i32 4)
+  call void @glyph(i8* bitcast ({ i64, [15 x i8] }* @.str.88 to i8*), i32 1, i32 10, i32 65535)
+  call void @glyph(i8* bitcast ({ i64, [26 x i8] }* @.str.89 to i8*), i32 0, i32 12, i32 3)
+  call void @glyph(i8* bitcast ({ i64, [20 x i8] }* @.str.90 to i8*), i32 3, i32 10, i32 5)
+  call void @glyph(i8* bitcast ({ i64, [25 x i8] }* @.str.91 to i8*), i32 5, i32 12, i32 12)
+  call void @glyph(i8* bitcast ({ i64, [13 x i8] }* @.str.92 to i8*), i32 5, i32 16, i32 43)
+  call void @glyph(i8* bitcast ({ i64, [31 x i8] }* @.str.93 to i8*), i32 8, i32 20, i32 1024)
+  call void @glyph(i8* bitcast ({ i64, [28 x i8] }* @.str.94 to i8*), i32 8, i32 20, i32 516)
+  call void @glyph(i8* bitcast ({ i64, [20 x i8] }* @.str.95 to i8*), i32 11, i32 20, i32 4)
+  call void @glyph(i8* bitcast ({ i64, [21 x i8] }* @.str.96 to i8*), i32 11, i32 22, i32 4)
   %0 = call %struct.nish_array* @madeFont(i1 false, i1 false)
   store %struct.nish_array* %0, %struct.nish_array** %outside.addr, align 8
   %1 = load %struct.nish_array*, %struct.nish_array** %outside.addr, align 8
@@ -1868,9 +1935,9 @@ entry:
 ovf.ok:
   call void @write16(%struct.nish_array* %1, i32 %5, i32 60000)
   %7 = load %struct.nish_array*, %struct.nish_array** %outside.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [34 x i8] }* @.str.93 to i8*), %struct.nish_array* %7, i32 1)
+  call void @outline(i8* bitcast ({ i64, [34 x i8] }* @.str.97 to i8*), %struct.nish_array* %7, i32 1)
   %8 = load %struct.nish_array*, %struct.nish_array** %outside.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [35 x i8] }* @.str.94 to i8*), %struct.nish_array* %8, i32 2)
+  call void @outline(i8* bitcast ({ i64, [35 x i8] }* @.str.98 to i8*), %struct.nish_array* %8, i32 2)
   %9 = call i8* @nish_alloc_struct(i64 8)
   %10 = bitcast i8* %9 to %struct.Bytes*
   %11 = call i8* @nish_alloc_struct(i64 24)
@@ -1949,11 +2016,11 @@ ovf.ok:
   %55 = call %struct.nish_array* @fontOf(%struct.nish_array* %arr.hdr.2)
   store %struct.nish_array* %55, %struct.nish_array** %small.addr, align 8
   %56 = load %struct.nish_array*, %struct.nish_array** %small.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [12 x i8] }* @.str.95 to i8*), %struct.nish_array* %56, i32 0)
+  call void @outline(i8* bitcast ({ i64, [12 x i8] }* @.str.99 to i8*), %struct.nish_array* %56, i32 0)
   %57 = load %struct.nish_array*, %struct.nish_array** %small.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [20 x i8] }* @.str.96 to i8*), %struct.nish_array* %57, i32 1)
+  call void @outline(i8* bitcast ({ i64, [20 x i8] }* @.str.100 to i8*), %struct.nish_array* %57, i32 1)
   %58 = load %struct.nish_array*, %struct.nish_array** %small.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [10 x i8] }* @.str.97 to i8*), %struct.nish_array* %58, i32 2)
+  call void @outline(i8* bitcast ({ i64, [10 x i8] }* @.str.101 to i8*), %struct.nish_array* %58, i32 2)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 
@@ -2002,9 +2069,9 @@ entry:
   %13 = call %struct.nish_array* @fontOf(%struct.nish_array* %arr.hdr)
   store %struct.nish_array* %13, %struct.nish_array** %limits.addr, align 8
   %14 = load %struct.nish_array*, %struct.nish_array** %limits.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [16 x i8] }* @.str.98 to i8*), %struct.nish_array* %14, i32 0)
+  call void @outline(i8* bitcast ({ i64, [16 x i8] }* @.str.102 to i8*), %struct.nish_array* %14, i32 0)
   %15 = load %struct.nish_array*, %struct.nish_array** %limits.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [26 x i8] }* @.str.99 to i8*), %struct.nish_array* %15, i32 2)
+  call void @outline(i8* bitcast ({ i64, [26 x i8] }* @.str.103 to i8*), %struct.nish_array* %15, i32 2)
   %16 = call %struct.Bytes* @points(i32 65536)
   %17 = call %struct.Bytes* @square()
   %18 = call %struct.Bytes* @many(i32 0, i32 2)
@@ -2025,7 +2092,7 @@ entry:
   %27 = call %struct.nish_array* @fontOf(%struct.nish_array* %arr.hdr.1)
   store %struct.nish_array* %27, %struct.nish_array** %over.addr, align 8
   %28 = load %struct.nish_array*, %struct.nish_array** %over.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [22 x i8] }* @.str.100 to i8*), %struct.nish_array* %28, i32 2)
+  call void @outline(i8* bitcast ({ i64, [22 x i8] }* @.str.104 to i8*), %struct.nish_array* %28, i32 2)
   %29 = call %struct.Bytes* @square()
   %30 = call %struct.Bytes* @many(i32 0, i32 256)
   %31 = add nsw i32 256, 1
@@ -2050,9 +2117,9 @@ entry:
   %43 = call %struct.nish_array* @fontOf(%struct.nish_array* %arr.hdr.2)
   store %struct.nish_array* %43, %struct.nish_array** %parts.addr, align 8
   %44 = load %struct.nish_array*, %struct.nish_array** %parts.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [15 x i8] }* @.str.101 to i8*), %struct.nish_array* %44, i32 1)
+  call void @outline(i8* bitcast ({ i64, [15 x i8] }* @.str.105 to i8*), %struct.nish_array* %44, i32 1)
   %45 = load %struct.nish_array*, %struct.nish_array** %parts.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [12 x i8] }* @.str.102 to i8*), %struct.nish_array* %45, i32 2)
+  call void @outline(i8* bitcast ({ i64, [12 x i8] }* @.str.106 to i8*), %struct.nish_array* %45, i32 2)
   %46 = call %struct.Bytes* @square()
   %47 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 0
   store i64 1, i64* %47, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -2110,10 +2177,10 @@ for.end:
   %72 = call %struct.nish_array* @fontOf(%struct.nish_array* %71)
   store %struct.nish_array* %72, %struct.nish_array** %nested.addr, align 8
   %73 = load %struct.nish_array*, %struct.nish_array** %nested.addr, align 8
-  call void @outline(i8* bitcast ({ i64, [15 x i8] }* @.str.103 to i8*), %struct.nish_array* %73, i32 8)
+  call void @outline(i8* bitcast ({ i64, [15 x i8] }* @.str.107 to i8*), %struct.nish_array* %73, i32 8)
   %74 = load %struct.nish_array*, %struct.nish_array** %nested.addr, align 8
   %75 = add nsw i32 8, 1
-  call void @outline(i8* bitcast ({ i64, [11 x i8] }* @.str.104 to i8*), %struct.nish_array* %74, i32 %75)
+  call void @outline(i8* bitcast ({ i64, [11 x i8] }* @.str.108 to i8*), %struct.nish_array* %74, i32 %75)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
@@ -2124,6 +2191,7 @@ entry:
   call void @tables()
   call void @kerns()
   call void @lookups()
+  call void @noLanguage()
   call void @lookupLimits()
   call void @cuts()
   call void @glyphs()

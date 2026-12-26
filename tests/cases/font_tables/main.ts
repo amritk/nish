@@ -2,7 +2,7 @@
 // the last record, in a gap between two, or in a table of a format that is not read,
 // with bytes after each that would answer if they were taken for a record.
 import { Font, Outline, parseFont } from "nish/font/ttf"
-import { Bytes, compositeGlyph, madeGlyphs, madeHead, madeHhea, Tables } from "../font_made/make"
+import { Bytes, compositeGlyph, madeGlyphs, madeHead, madeHhea, Tables, write16 } from "../font_made/make"
 
 const COUNT: i32 = 20
 const CODES: readonly i32[] = [1, 2, 4, 9]
@@ -160,6 +160,17 @@ const kerned = (title: string, table: Bytes): void => {
 /** Every glyph from 1 to 9 is covered. */
 const allCovered = (): Bytes => words([2, 1, 1, 9, 0])
 
+/** A font whose last bytes are this coverage, of a subtable that moves every pair by 11. */
+const cutAfter = (coverage: Bytes): u8[] => {
+  const table = (gap: i32[]): Bytes =>
+    one(joined([2, 0, 4, 0, 0, 0, 1, 1, 11], [4, 5, 2, 1], [none(), none(), words(gap), coverage]))
+  // A table is filled up to a multiple of 4, and the gap leaves nothing to fill.
+  const whole = table([])
+  return plain(mapped([segment(1)]))
+    .add("GPOS", whole.size() % 4 === 0 ? whole : table([0]))
+    .file()
+}
+
 /** The glyphs of 2, 3 and 4. */
 const showThree = (font: Font): string => `${font.glyphOf(2)} ${font.glyphOf(3)} ${font.glyphOf(4)}`
 
@@ -190,6 +201,8 @@ const pairs = (): void => {
   kerned("coverage of ranges", one(classes(ranged(1), none(), none())))
   kerned("coverage of format 3", one(classes(words([3, 1, 4, 6, 1]), none(), none())))
   kerned("a glyph that is not covered", one(classes(covers(5), none(), none())))
+  // The word after the one glyph of it is 9, which the count leaves out.
+  kerned("past the last glyph covered", one(classes(words([1, 1, 5, 9]), none(), none())))
   kerned("classes by glyph", one(classes(allCovered(), words([1, 5, 2, 1, 1, 1]), words([1, 5, 2, 1, 1, 1]))))
   // Taken for a glyph, each of these would be of class 0, which moves by 11.
   shown(
@@ -246,6 +259,21 @@ const pairs = (): void => {
   const showFar = (font: Font): string => `${font.kern(FAR_GLYPH, 1)}/${font.kern(1, FAR_GLYPH)}`
   shown("a class of the left that is cut", plain(mapped([segment(1)])).add("GPOS", cutLeft).file(), showFar)
   shown("a class of the right that is cut", plain(mapped([segment(1)])).add("GPOS", cutRight).file(), showFar)
+  // The number of the first glyph covered would be next, and the file ends.
+  shown("a coverage range that is cut", cutAfter(words([2, 1, 4, 6])), showPairs)
+  // The glyph would be next. A read past the end is -1, which must not be glyph -1.
+  shown("a covered glyph that is cut", cutAfter(words([1, 1])), (font: Font): string =>
+    `${font.kern(-1, 1)} ${font.kern(1, 1)}`
+  )
+  // One row of 32769 columns of 2 bytes, all in the file: a row has at most 65536 bytes.
+  const row = new Bytes()
+  while (row.size() < 65538) {
+    row.u16(0)
+  }
+  kerned(
+    "a row that is too long",
+    one(joined([2, 0, 4, 0, 0, 0, 1, 32769], [1, 4, 5], [allCovered(), none(), none(), row]))
+  )
   kerned("a script that is not read", gpos(["cyrl"], [[pair(1, 4, 40)]]))
   kerned("the script for the others", gpos(["DFLT"], [[pair(1, 4, 40)]]))
   kerned("Latin before the others", gpos(["latn", "DFLT"], [[pair(1, 4, 40)], [pair(1, 4, 400)]]))
@@ -272,15 +300,18 @@ const outlines = (): void => {
     return drawn.isErr() ? drawn.error : `${out.points} from ${out.x(0)}`
   }
   shown("the glyph after the last", plain(mapped([segment(1)])).file(), (font: Font): string => read(font, COUNT))
-  // Only the first glyph has a bearing, and the file ends where the others would be.
   const square = madeGlyphs()[1]
+  // Only the first glyph has a bearing, and the file ends where the others would be. The
+  // box says 100 for the left, so a bearing taken for 0 would move the outline.
+  const boxed = new Bytes().add(square.out)
+  write16(boxed.out, 2, 100)
   const cut = new Tables()
     .add("head", madeHead(true))
     .add("hhea", madeHhea(1))
     .add("maxp", new Bytes().u32(65536).u16(2))
     .add("cmap", mapped([segment(1)]))
-    .add("loca", new Bytes().u32(0).u32(0).u32(square.size()))
-    .add("glyf", square)
+    .add("loca", new Bytes().u32(0).u32(0).u32(boxed.size()))
+    .add("glyf", boxed)
     .add("hmtx", words([500, 0]))
   shown("no bearing", cut.file(), (font: Font): string => read(font, 1))
   // The square, 100 to 500 and 0 to 400. Then point 0 of it on point 2 of one before it.

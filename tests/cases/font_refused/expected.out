@@ -25,6 +25,8 @@ loca one byte past the end: font: no usable loca or glyf table
 no glyf: font: no usable loca or glyf table
 glyf of 0 bytes: read, kern -77
 glyf one byte past the end: font: no usable loca or glyf table
+long offsets: read, kern -77
+long offsets of 51 bytes: font: no usable loca or glyf table
 no cmap: font: no usable cmap table
 cmap of 3 bytes: font: no usable cmap table
 cmap one byte past the end: font: no usable cmap table
@@ -67,6 +69,7 @@ language past the end GPOS+18=60000: font: malformed GPOS table
 feature past the end GPOS+36=60000: font: malformed GPOS table
 two lookups GPOS+40=2: read, kern -33
 lookups past the end GPOS+8=60000: font: malformed GPOS table
+a lookup that is not there GPOS+42=60000: font: malformed GPOS table
 lookup of another kind GPOS+48=4: read, kern -77
 subtables past the end GPOS+52=2: font: malformed GPOS table
 extension of another kind GPOS+58=4: read, kern -77
@@ -77,6 +80,7 @@ sets past the end GPOS+72=60000: font: malformed GPOS table
 coverage past the end GPOS+66=60000: read, kern 0
 set past the end GPOS+74=60000: read, kern 0
 more pairs than bytes GPOS+76=60000: read, kern 0
+a script that reads as a language: read, kern -77
 256 subtables of pairs: read, kern 0
 257 subtables of pairs: font: malformed GPOS table
 65536 names of lookups: read, kern -77

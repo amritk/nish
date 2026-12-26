@@ -157,6 +157,11 @@ const files = (): void => {
   without("hmtx", 16)
   without("loca", 26)
   without("glyf", 1)
+  // Offsets of 4 bytes, for 12 glyphs and the end of the last.
+  const long = madeFont(false, true)
+  line("long offsets", long)
+  write16(long, entryOf(long, "loca") + 14, 51)
+  line("long offsets of 51 bytes", long)
   without("cmap", 4)
   without("kern", 4)
 }
@@ -219,6 +224,7 @@ const lookups = (): void => {
   spoilGpos("feature past the end", 36, 60000)
   spoilGpos("two lookups", 40, 2)
   spoilGpos("lookups past the end", 8, 60000)
+  spoilGpos("a lookup that is not there", 42, 60000)
   spoilGpos("lookup of another kind", 48, 4)
   spoilGpos("subtables past the end", 52, 2)
   spoilGpos("extension of another kind", 58, 4)
@@ -270,6 +276,17 @@ const lookupLimits = (): void => {
   line("257 subtables of pairs", gposOf(257, 1))
   line("65536 names of lookups", gposOf(0, 32768))
   line("65538 names of lookups", gposOf(0, 32769))
+}
+
+// A script with no default language, whose own bytes would read as a language with the
+// first feature. The font is read, and its `kern` table is what kerns it.
+const noLanguage = (): void => {
+  const font = madeTables(false, false).add("GPOS", madeGpos()).file()
+  const script = tableAt(font, "GPOS") + 18
+  write16(font, script, 0)
+  write16(font, script + 4, 1)
+  write16(font, script + 6, 0)
+  line("a script that reads as a language", font)
 }
 
 // Fonts whose bytes end in the middle of a number that is read.
@@ -350,6 +367,7 @@ export const main = (): i32 => {
   tables()
   kerns()
   lookups()
+  noLanguage()
   lookupLimits()
   cuts()
   glyphs()

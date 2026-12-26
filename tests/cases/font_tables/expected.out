@@ -12,6 +12,7 @@ glyphs of a wide map it has not got: 19 0 0
 coverage of ranges: 0/0 11/0 11/0 11/0 0/0 0/0
 coverage of format 3: 0/0 0/0 0/0 0/0 0/0 0/0
 a glyph that is not covered: 0/0 0/0 11/0 0/0 0/0 0/0
+past the last glyph covered: 0/0 0/0 11/0 0/0 0/0 0/0
 classes by glyph: 11/11 11/11 21/12 21/12 11/11 11/11
 numbers that no glyph has: 11 0 0
 classes by range: 11/11 21/12 21/12 21/12 11/11 11/11
@@ -27,6 +28,9 @@ a set for each glyph of a range: 0/0 40/0 50/0 60/0 0/0 0/0
 the first subtable that has the pair: 0/0 0/40 0/50 0/0 0/0 0/0
 a class of the left that is cut: 40/11
 a class of the right that is cut: 11/50
+a coverage range that is cut: 0/0 0/0 0/0 0/0 0/0 0/0
+a covered glyph that is cut: 0 0
+a row that is too long: font: malformed GPOS table
 a script that is not read: 0/0 0/0 0/0 0/0 0/0 0/0
 the script for the others: 0/0 0/40 0/0 0/0 0/0 0/0
 Latin before the others: 0/0 0/40 0/0 0/0 0/0 0/0
