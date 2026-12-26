@@ -1,0 +1,2601 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc1952-gzip",
+  "source": {
+    "title": "nish/compress/gzip — the gzip file format",
+    "main": "rfc1952-gzip",
+    "sha256": "9237b646db09766491b19e5eb430179c94542235828a46792eef82163e55a899"
+  },
+  "sources": [
+    {
+      "id": "rfc1952-gzip",
+      "path": "../specs/rfc1952-gzip.xml"
+    },
+    {
+      "id": "rfc1952",
+      "rfc": 1952,
+      "path": "../rfcs/rfc1952.txt",
+      "file": "rfcs/rfc1952.txt",
+      "sha256": "164ef0897b4cbec63abf1b57f069f3599bd0fb7c72c2a4dee21bd7e03ec9af67"
+    }
+  ],
+  "target": {
+    "module": "nish/compress/gzip"
+  },
+  "requirements": [
+    {
+      "id": "R-CORRECT",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant compressor must produce files with correct ID1, ID2, CM, CRC32, and ISIZE, but may set all the other fields in the fixed-length part of the header to default values (255 for OS, 0 for all others)."
+    },
+    {
+      "id": "R-ISIZE",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "This contains the size of the original (uncompressed) input data modulo 2^32."
+    },
+    {
+      "id": "R-XFL",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "XFL = 2 - compressor used maximum compression, slowest algorithm XFL = 4 - compressor used fastest algorithm"
+    },
+    {
+      "id": "R-GZIP",
+      "section": "3",
+      "level": "MUST",
+      "quote": "gzipCompress MUST write one gzip member that holds the window's bytes, at every level from 0 to 9."
+    },
+    {
+      "id": "R-HEADER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "gzipCompress MUST write no optional field, an MTIME of 0, an OS of 255, and an XFL of 4 at level 1, 2 at level 9 and 0 at every other level."
+    },
+    {
+      "id": "R-ID",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "These have the fixed values ID1 = 31 (0x1f, \\037), ID2 = 139 (0x8b, \\213), to identify the file as being in gzip format."
+    },
+    {
+      "id": "R-CHECK",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant decompressor must check ID1, ID2, and CM, and provide an error indication if any of these have incorrect values."
+    },
+    {
+      "id": "R-FIELDS",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it can skip over the optional fields if they are present."
+    },
+    {
+      "id": "R-IGNORED",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "It need not examine any other part of the header or trailer; in particular, a decompressor may ignore FTEXT and OS and always produce binary output, and still be compliant."
+    },
+    {
+      "id": "R-RESERVED",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant decompressor must give an error indication if any reserved bit is non-zero, since such a bit could indicate the presence of a new field that would cause subsequent data to be interpreted incorrectly."
+    },
+    {
+      "id": "R-CRC16",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "The CRC16 consists of the two least significant bytes of the CRC32 for all bytes of the gzip header up to and not including the CRC16."
+    },
+    {
+      "id": "R-GUNZIP",
+      "section": "4",
+      "level": "MUST",
+      "quote": "gzipDecompress MUST write the bytes a gzip member holds, and only those bytes."
+    },
+    {
+      "id": "R-TRAILER",
+      "section": "4",
+      "level": "MUST",
+      "quote": "gzipDecompress MUST return null for a member whose CRC32 or ISIZE is not that of the data it holds."
+    },
+    {
+      "id": "R-GUNZIP-MALFORMED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "gzipDecompress MUST return null for a member whose DEFLATE stream is malformed."
+    },
+    {
+      "id": "R-MEMBERS",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "The members simply appear one after another in the file, with no additional information before, between, or after them."
+    },
+    {
+      "id": "R-GZIP-TRUNCATED",
+      "section": "6",
+      "level": "MUST",
+      "quote": "gzipDecompress MUST return null for a member that ends before its ISIZE does."
+    },
+    {
+      "id": "R-GZIP-LIMIT",
+      "section": "7",
+      "level": "MUST",
+      "quote": "gzipDecompress MUST return null for members that hold more bytes between them than its limit."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "gzipCompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "level",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes",
+      "out": {
+        "at": 1,
+        "capacity": "2 * src.length + 82"
+      }
+    },
+    {
+      "name": "gzipDecompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "limit",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 1,
+        "capacity": "70000"
+      }
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "STORE-ONE",
+      "title": "one byte at level 0",
+      "covers": ["R-GZIP", "R-CORRECT", "R-ISIZE"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = bytes.fromhex(\"61\"); c = zlib.compressobj(0, zlib.DEFLATED, -15); print((bytes.fromhex(\"1f8b08000000000000ff\") + c.compress(d) + c.flush() + zlib.crc32(d).to_bytes(4, \"little\") + len(d).to_bytes(4, \"little\")).hex())'"
+      },
+      "section": "10",
+      "call": "gzipCompress",
+      "args": [
+        {
+          "ascii": "a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "1f8b08000000000000ff010100feff6143beb7e801000000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-HELLO",
+      "title": "five bytes at level 0",
+      "covers": ["R-GZIP", "R-CORRECT", "R-ISIZE"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = bytes.fromhex(\"68656c6c6f\"); c = zlib.compressobj(0, zlib.DEFLATED, -15); print((bytes.fromhex(\"1f8b08000000000000ff\") + c.compress(d) + c.flush() + zlib.crc32(d).to_bytes(4, \"little\") + len(d).to_bytes(4, \"little\")).hex())'"
+      },
+      "section": "10",
+      "call": "gzipCompress",
+      "args": [
+        {
+          "ascii": "hello"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "1f8b08000000000000ff010500faff68656c6c6f86a6103605000000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-FF",
+      "title": "twenty bytes of 0xff at level 0",
+      "covers": ["R-GZIP", "R-CORRECT", "R-ISIZE"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = bytes.fromhex(\"ffffffffffffffffffffffffffffffffffffffff\"); c = zlib.compressobj(0, zlib.DEFLATED, -15); print((bytes.fromhex(\"1f8b08000000000000ff\") + c.compress(d) + c.flush() + zlib.crc32(d).to_bytes(4, \"little\") + len(d).to_bytes(4, \"little\")).hex())'"
+      },
+      "section": "10",
+      "call": "gzipCompress",
+      "args": [
+        {
+          "hex": "ffffffffffffffffffffffffffffffffffffffff"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "1f8b08000000000000ff011400ebffffffffffffffffffffffffffffffffffffffffffb072f72c14000000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELLO",
+      "title": "a member with no optional fields",
+      "covers": ["R-GUNZIP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EMPTY",
+      "title": "a member that holds nothing",
+      "covers": ["R-GUNZIP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08000000000000ff03000000000000000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff03000000000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED",
+      "title": "a stored block",
+      "covers": ["R-GUNZIP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08000000000000ff010500faff68656c6c6f86a6103605000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff010500faff68656c6c6f86a6103605000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MTIME-XFL-OS",
+      "title": "MTIME, XFL and OS set, and passed over",
+      "covers": ["R-GUNZIP", "R-IGNORED"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b080000105e5f0203cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b080000105e5f0203cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FTEXT",
+      "title": "FTEXT set, and passed over",
+      "covers": ["R-GUNZIP", "R-IGNORED"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08010000000000ffcb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08010000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FEXTRA",
+      "title": "an extra field of six bytes",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08040000000000ff0600414202000007cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08040000000000ff0600414202000007cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FEXTRA-EMPTY",
+      "title": "an extra field of no bytes",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08040000000000ff0000cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08040000000000ff0000cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FEXTRA-256",
+      "title": "an extra field of 256 bytes: XLEN is least significant byte first",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08040000000000ff000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08040000000000ff000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FNAME",
+      "title": "a file name",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08080000000000ff612e74787400cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08080000000000ff612e74787400cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FNAME-EMPTY",
+      "title": "an empty file name",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08080000000000ff00cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08080000000000ff00cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FNAME-LATIN1",
+      "title": "a file name of bytes above 0x7f",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08080000000000ffe9ff00cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08080000000000ffe9ff00cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FCOMMENT",
+      "title": "a comment",
+      "covers": ["R-GUNZIP", "R-FIELDS"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08100000000000ff6e6f746500cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08100000000000ff6e6f746500cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FHCRC",
+      "title": "a header CRC",
+      "covers": ["R-GUNZIP", "R-FIELDS", "R-CRC16"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08020000000000ff90c9cb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08020000000000ff90c9cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ALL-FIELDS",
+      "title": "every optional field, in order",
+      "covers": ["R-GUNZIP", "R-FIELDS", "R-CRC16"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b081f0100000004030600414202000007612e747874006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b081f0100000004030600414202000007612e747874006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ID1",
+      "title": "ID1 off by one bit: GZIP_ERR_HEADER",
+      "covers": ["R-ID", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1e8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1e8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ID2",
+      "title": "ID2 off by one bit: GZIP_ERR_HEADER",
+      "covers": ["R-ID", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8a08000000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8a08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ID-SHORT",
+      "title": "two bytes, the second not ID2: GZIP_ERR_HEADER",
+      "covers": ["R-ID", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8a\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8a"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ID-ZLIB",
+      "title": "a zlib stream: GZIP_ERR_HEADER",
+      "covers": ["R-ID", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b1\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-7",
+      "title": "CM 7: GZIP_ERR_HEADER",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b07000000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b07000000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-9",
+      "title": "CM 9: GZIP_ERR_HEADER",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b09000000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b09000000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESERVED-5",
+      "title": "reserved flag bit 5: GZIP_ERR_HEADER",
+      "covers": ["R-RESERVED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08200000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown header flags set\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08200000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESERVED-6",
+      "title": "reserved flag bit 6: GZIP_ERR_HEADER",
+      "covers": ["R-RESERVED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08400000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown header flags set\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08400000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESERVED-7",
+      "title": "reserved flag bit 7: GZIP_ERR_HEADER",
+      "covers": ["R-RESERVED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08800000000000ffcb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown header flags set\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08800000000000ffcb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FHCRC-LOW",
+      "title": "a header CRC with a wrong low byte: GZIP_ERR_HEADER",
+      "covers": ["R-CRC16"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08020000000000ff91c9cb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"header crc mismatch\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08020000000000ff91c9cb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FHCRC-HIGH",
+      "title": "a header CRC with a wrong high byte: GZIP_ERR_HEADER",
+      "covers": ["R-CRC16"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08020000000000ff90cacb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"header crc mismatch\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08020000000000ff90cacb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FHCRC-NAME",
+      "title": "a bit of the file name flipped under a header CRC: GZIP_ERR_HEADER",
+      "covers": ["R-CRC16"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b081f0100000004030600414202000007612e747974006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"header crc mismatch\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b081f0100000004030600414202000007612e747974006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CRC-0",
+      "title": "byte 0 of CRC32 off by one bit: GZIP_ERR_CRC",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e2513d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e2513d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CRC-1",
+      "title": "byte 1 of CRC32 off by one bit: GZIP_ERR_CRC",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3503d8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3503d8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CRC-2",
+      "title": "byte 2 of CRC32 off by one bit: GZIP_ERR_CRC",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513c8d17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513c8d17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CRC-3",
+      "title": "byte 3 of CRC32 off by one bit: GZIP_ERR_CRC",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8c17000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8c17000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CRC-DATA",
+      "title": "a bit of the stored data flipped: GZIP_ERR_CRC",
+      "covers": ["R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ff010500faff69656c6c6f86a6103605000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff010500faff69656c6c6f86a6103605000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISIZE-0",
+      "title": "byte 0 of ISIZE off by one bit: GZIP_ERR_SIZE",
+      "covers": ["R-ISIZE", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d16000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect length check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d16000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISIZE-1",
+      "title": "byte 1 of ISIZE off by one bit: GZIP_ERR_SIZE",
+      "covers": ["R-ISIZE", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17010000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect length check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17010000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISIZE-2",
+      "title": "byte 2 of ISIZE off by one bit: GZIP_ERR_SIZE",
+      "covers": ["R-ISIZE", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000100\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect length check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000100"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISIZE-3",
+      "title": "byte 3 of ISIZE off by one bit: GZIP_ERR_SIZE",
+      "covers": ["R-ISIZE", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000001\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect length check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000001"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-EMPTY",
+      "title": "no bytes at all: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-MAGIC",
+      "title": "a member that ends after ID2: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-HEADER",
+      "title": "a member that ends before OS: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-BODY",
+      "title": "a member that ends after the fixed header: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ff\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-XLEN",
+      "title": "a member that ends inside XLEN: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08040000000000ff06\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08040000000000ff06"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-EXTRA",
+      "title": "a member that ends inside the extra field: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08040000000000ff06004142020000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08040000000000ff06004142020000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-NAME",
+      "title": "a member that ends inside the file name: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08080000000000ff612e747874\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08080000000000ff612e747874"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-COMMENT",
+      "title": "a member that ends inside the comment: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08100000000000ff6e6f7465\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08100000000000ff6e6f7465"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-HCRC",
+      "title": "a member that ends inside the header CRC: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08020000000000ff90\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08020000000000ff90"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-BLOCK",
+      "title": "a member that ends inside the last block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c84027\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c84027"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-TRAILER",
+      "title": "a member that ends before CRC32: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-CRC",
+      "title": "a member that ends before ISIZE: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-ISIZE",
+      "title": "a member that ends one byte short of its ISIZE: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d170000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d170000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPE-3",
+      "title": "block type 3: DEFLATE_ERR_BLOCK_TYPE",
+      "covers": ["R-GUNZIP-MALFORMED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ff070000000000000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid block type\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff070000000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR",
+      "title": "a distance past the first byte: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-GUNZIP-MALFORMED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1f8b08000000000000ff4b0442000000000000000000\\\"), 31).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4b0442000000000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-2",
+      "title": "two members give their data joined",
+      "covers": ["R-MEMBERS"],
+      "source": {
+        "command": "python3 -c 'import gzip; print(gzip.decompress(bytes.fromhex(\"1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000\")).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "foobar"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-3",
+      "title": "an empty member and a named one after the first",
+      "covers": ["R-MEMBERS"],
+      "source": {
+        "command": "python3 -c 'import gzip; print(gzip.decompress(bytes.fromhex(\"1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff030000000000000000001f8b08080000000000ff6e004b4a2c0200aa8cff7603000000\")).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff030000000000000000001f8b08080000000000ff6e004b4a2c0200aa8cff7603000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "foobar"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-CRC",
+      "title": "a wrong CRC32 in the second member: GZIP_ERR_CRC",
+      "covers": ["R-MEMBERS", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import gzip\\ntry: print(gzip.decompress(bytes.fromhex(\\\"1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c02000000000003000000\\\")).hex())\\nexcept OSError as e: print(\\\"null\\\" if \\\"CRC check failed\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c02000000000003000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-GARBAGE",
+      "title": "bytes after a member that start no other: GZIP_ERR_HEADER",
+      "covers": ["R-MEMBERS", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import gzip\\ntry: print(gzip.decompress(bytes.fromhex(\\\"1f8b08000000000000ff4bcbcf07002165738c03000000666f6f\\\")).hex())\\nexcept OSError as e: print(\\\"null\\\" if \\\"Not a gzipped file\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c03000000666f6f"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-CUT",
+      "title": "a second member cut inside its header: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-MEMBERS", "R-GZIP-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import gzip\\ntry: print(gzip.decompress(bytes.fromhex(\\\"1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000\\\")).hex())\\nexcept EOFError as e: print(\\\"null\\\" if \\\"Compressed file ended\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MEMBERS-LIMIT",
+      "title": "the limit covers both members, not each: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-MEMBERS", "R-GZIP-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import gzip; r = gzip.decompress(bytes.fromhex(\"1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000\")); print(r.hex() if len(r) <= 5 else \"null\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-EXACT",
+      "title": "65536 zero bytes with room for exactly that many",
+      "covers": ["R-GUNZIP", "R-GZIP-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100\"), 31).hex())'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"
+        },
+        {
+          "int": 65536
+        }
+      ],
+      "expect": {
+        "hex": "00",
+        "repeat": 65536
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-1024",
+      "title": "the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-GZIP-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(31); r = d.decompress(bytes.fromhex(\"1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100\"), 1024); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "10",
+      "call": "gzipDecompress",
+      "args": [
+        {
+          "hex": "1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"
+        },
+        {
+          "int": 1024
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-PLAIN",
+      "title": "the ten header bytes at levels 0 and 2 to 8",
+      "covers": ["R-HEADER", "R-XFL", "R-ID"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 8
+        }
+      ],
+      "where": {
+        "op": "!=",
+        "args": [
+          {
+            "var": "level"
+          },
+          {
+            "int": 1
+          }
+        ]
+      },
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "gzipCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 10
+              }
+            ]
+          },
+          {
+            "op": "concat",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "le32",
+                    "args": [
+                      {
+                        "int": 559903
+                      }
+                    ]
+                  },
+                  {
+                    "op": "zeros",
+                    "args": [
+                      {
+                        "int": 4
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "le16",
+                "args": [
+                  {
+                    "int": 65280
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-FAST",
+      "title": "the ten header bytes at level 1",
+      "covers": ["R-HEADER", "R-XFL", "R-ID"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 1
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "gzipCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 10
+              }
+            ]
+          },
+          {
+            "op": "concat",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "le32",
+                    "args": [
+                      {
+                        "int": 559903
+                      }
+                    ]
+                  },
+                  {
+                    "op": "zeros",
+                    "args": [
+                      {
+                        "int": 4
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "le16",
+                "args": [
+                  {
+                    "int": 65284
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-BEST",
+      "title": "the ten header bytes at level 9",
+      "covers": ["R-HEADER", "R-XFL", "R-ID"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 9,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "gzipCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 10
+              }
+            ]
+          },
+          {
+            "op": "concat",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "le32",
+                    "args": [
+                      {
+                        "int": 559903
+                      }
+                    ]
+                  },
+                  {
+                    "op": "zeros",
+                    "args": [
+                      {
+                        "int": 4
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "le16",
+                "args": [
+                  {
+                    "int": 65282
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ISIZE",
+      "title": "the last four bytes are the length of the data",
+      "covers": ["R-ISIZE", "R-CORRECT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 4096
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "gzipCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "slice",
+              "args": [
+                {
+                  "var": "e"
+                },
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 4
+                    }
+                  ]
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "le32",
+              "args": [
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "d"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EMPTY",
+      "title": "an empty window comes back empty at every level, whatever block type carries it",
+      "covers": ["R-GZIP", "R-GUNZIP"],
+      "forall": [
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "gzipDecompress",
+                "args": [
+                  {
+                    "call": "gzipCompress",
+                    "args": [
+                      {
+                        "op": "zeros",
+                        "args": [
+                          {
+                            "int": 0
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "zeros",
+            "args": [
+              {
+                "int": 0
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 10
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP",
+      "title": "what gzipCompress writes at any level, gzipDecompress reads back within a limit of exactly its length",
+      "covers": ["R-GZIP", "R-GUNZIP"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 2048
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "gzipDecompress",
+                "args": [
+                  {
+                    "call": "gzipCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "var": "d"
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-MATCHES",
+      "title": "the same for data that repeats",
+      "covers": ["R-GZIP", "R-GUNZIP"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1024
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 32000
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "op": "%",
+                          "args": [
+                            {
+                              "op": "len",
+                              "args": [
+                                {
+                                  "var": "d"
+                                }
+                              ]
+                            },
+                            {
+                              "int": 256
+                            }
+                          ]
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "gzipDecompress",
+                  "args": [
+                    {
+                      "call": "gzipCompress",
+                      "args": [
+                        {
+                          "var": "m"
+                        },
+                        {
+                          "var": "level"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "m"
+            }
+          ]
+        }
+      },
+      "samples": 100
+    },
+    {
+      "kind": "property",
+      "id": "P-FLIP",
+      "title": "any one bit of ID1, ID2 or CM flipped, or of stored data, its CRC32 or its ISIZE, is refused",
+      "covers": ["R-TRAILER", "R-CHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 512
+        },
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 23
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 2147483647
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "gzipCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "gzipDecompress",
+                  "args": [
+                    {
+                      "op": "flipBit",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "var": "bit"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 70000
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "gzipDecompress",
+                  "args": [
+                    {
+                      "op": "flipBit",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "op": "+",
+                          "args": [
+                            {
+                              "int": 120
+                            },
+                            {
+                              "op": "%",
+                              "args": [
+                                {
+                                  "var": "n"
+                                },
+                                {
+                                  "op": "-",
+                                  "args": [
+                                    {
+                                      "op": "*",
+                                      "args": [
+                                        {
+                                          "int": 8
+                                        },
+                                        {
+                                          "op": "len",
+                                          "args": [
+                                            {
+                                              "var": "e"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "int": 120
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 70000
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-MEMBERS",
+      "title": "two members give their data joined",
+      "covers": ["R-MEMBERS"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "gzipDecompress",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "call": "gzipCompress",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "level"
+                          }
+                        ]
+                      },
+                      {
+                        "call": "gzipCompress",
+                        "args": [
+                          {
+                            "var": "b"
+                          },
+                          {
+                            "op": "-",
+                            "args": [
+                              {
+                                "int": 9
+                              },
+                              {
+                                "var": "level"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "concat",
+            "args": [
+              {
+                "var": "a"
+              },
+              {
+                "var": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-TRAILING",
+      "title": "up to nine bytes after a member are too few for another, and are refused",
+      "covers": ["R-MEMBERS"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "t",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 9
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "gzipDecompress",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "gzipCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "t"
+                  }
+                ]
+              },
+              {
+                "int": 70000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CUT",
+      "title": "every proper prefix of a stream is refused",
+      "covers": ["R-GZIP-TRUNCATED"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "gzipCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "gzipDecompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "%",
+                      "args": [
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-LIMIT",
+      "title": "a limit any amount short of the data is refused",
+      "covers": ["R-GZIP-LIMIT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1024
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "gzipDecompress",
+            "args": [
+              {
+                "call": "gzipCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "op": "%",
+                "args": [
+                  {
+                    "var": "n"
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "GZIP_ERR_HEADER",
+      "reason": "a constant a vector or property cannot call; rows ID1 to FHCRC-NAME name it"
+    },
+    {
+      "name": "GZIP_ERR_CRC",
+      "reason": "a constant a vector or property cannot call; the CRC rows name it"
+    },
+    {
+      "name": "GZIP_ERR_SIZE",
+      "reason": "a constant a vector or property cannot call; the ISIZE rows name it"
+    },
+    {
+      "name": "GZIP_ERR_FINISHED",
+      "reason": "a constant a vector or property cannot call; an answer of GzipWriter"
+    },
+    {
+      "name": "GZIP_ERR_WINDOW",
+      "reason": "a constant a vector or property cannot call; the window form never passes a bad window"
+    },
+    {
+      "name": "GZIP_NEED_INPUT",
+      "reason": "a constant a vector or property cannot call; an answer of GzipReader"
+    },
+    {
+      "name": "GZIP_END",
+      "reason": "a constant a vector or property cannot call; an answer of GzipReader"
+    },
+    {
+      "name": "gzipFixedBound",
+      "reason": "the bound of GzipFixedCompressor and gzipInto, a size in nish rather than in RFC 1952"
+    },
+    {
+      "name": "gzipInto",
+      "reason": "it answers how many bytes it wrote rather than where they end, which the /* out */ form cannot say; tests/link/std_gzip_into holds it"
+    },
+    {
+      "name": "GzipCompressor",
+      "reason": "the reusable form of gzipCompress, which runs it"
+    },
+    {
+      "name": "GzipFixedCompressor",
+      "reason": "a class with fixed codes only, tested by tests/link/std_gzip_small"
+    },
+    {
+      "name": "GzipDecompressor",
+      "reason": "the reusable form of gzipDecompress, which runs it"
+    },
+    {
+      "name": "GzipWriter",
+      "reason": "a streaming class, tested by tests/link/std_compress_stream_sweep"
+    },
+    {
+      "name": "GzipReader",
+      "reason": "a streaming class, tested by tests/link/std_compress_stream_sweep and tests/link/std_gzip_split_header"
+    }
+  ]
+}

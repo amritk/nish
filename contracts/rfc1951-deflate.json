@@ -1,0 +1,2863 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc1951-deflate",
+  "source": {
+    "title": "nish/compress/deflate — raw DEFLATE",
+    "main": "rfc1951-deflate",
+    "sha256": "9b9257060a574fc9d82f73c5c98f9caf2b03bdf8bb6ff60992b8f57acda8ba26"
+  },
+  "sources": [
+    {
+      "id": "rfc1951-deflate",
+      "path": "../specs/rfc1951-deflate.xml"
+    },
+    {
+      "id": "rfc1951",
+      "rfc": 1951,
+      "path": "../rfcs/rfc1951.txt",
+      "file": "rfcs/rfc1951.txt",
+      "sha256": "5ebf4b5b7fe1c3a0c0ab9aa3ac8c0f3853a7dc484905e76e03b0b0f301350009"
+    }
+  ],
+  "target": {
+    "module": "nish/compress/deflate"
+  },
+  "requirements": [
+    {
+      "id": "R-LEN",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "LEN is the number of data bytes in the block. NLEN is the one's complement of LEN."
+    },
+    {
+      "id": "R-DEFLATE",
+      "section": "3",
+      "level": "MUST",
+      "quote": "deflateCompress MUST write a raw DEFLATE stream that holds the window's bytes, at every level from 0 to 9."
+    },
+    {
+      "id": "R-DEFLATE-STORED",
+      "section": "3",
+      "level": "MUST",
+      "quote": "For a window of one byte or more, deflateCompress at level 0 MUST write stored blocks only."
+    },
+    {
+      "id": "R-DEFLATE-RUN",
+      "section": "3",
+      "level": "MUST",
+      "quote": "At a level from 1 to 9 deflateCompress MUST write a run of 64 or more equal bytes in fewer bytes than the run has."
+    },
+    {
+      "id": "R-DEFLATE-LEVEL",
+      "section": "4",
+      "level": "MUST",
+      "quote": "deflateCompress MUST return null for a level outside 0 to 9."
+    },
+    {
+      "id": "R-FINAL",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "Each block of compressed data begins with 3 header bits containing the following data: first bit BFINAL next 2 bits BTYPE"
+    },
+    {
+      "id": "R-OVERLAP",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "Note also that the referenced string may overlap the current position; for example, if the last 2 bytes decoded have values X and Y, a string reference with <length = 5, distance = 2> adds X,Y,X,Y,X to the output stream."
+    },
+    {
+      "id": "R-FULL-RANGE",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "A compliant decompressor must accept the full range of possible values defined in the previous section, and must accept blocks of arbitrary size."
+    },
+    {
+      "id": "R-ONE-DISTANCE",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "If only one distance code is used, it is encoded using one bit, not zero bits; in this case there is a single code length of one, with one unused code."
+    },
+    {
+      "id": "R-NO-DISTANCE",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "One distance code of zero bits means that there are no distance codes used at all (the data is all literals)."
+    },
+    {
+      "id": "R-REPEAT-CROSSES",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "The code length repeat codes can cross from HLIT + 257 to the HDIST + 1 code lengths."
+    },
+    {
+      "id": "R-INFLATE",
+      "section": "5",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST write the bytes a raw DEFLATE stream holds, and only those bytes."
+    },
+    {
+      "id": "R-RESERVED",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "11 - reserved (error)"
+    },
+    {
+      "id": "R-DISTANCE",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "However a distance cannot refer past the beginning of the output stream."
+    },
+    {
+      "id": "R-SYMBOL-286",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "Literal/length values 286-287 will never actually occur in the compressed data, but participate in the code construction."
+    },
+    {
+      "id": "R-DISTANCE-30",
+      "source": "rfc1951",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "Note that distance codes 30- 31 will never actually occur in the compressed data."
+    },
+    {
+      "id": "R-CODE-SET",
+      "section": "6",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a dynamic block whose code lengths are over-subscribed, whose code lengths are incomplete (one distance code of one bit aside), or whose end of block has no code."
+    },
+    {
+      "id": "R-REPEAT",
+      "section": "6",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a code length repeat with no length before it, or one that runs past the last code length."
+    },
+    {
+      "id": "R-CODE-COUNT",
+      "section": "6",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a dynamic block of more than 286 literal/length codes or more than 30 distance codes."
+    },
+    {
+      "id": "R-INFLATE-TRUNCATED",
+      "section": "7",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a stream that ends before its final block does."
+    },
+    {
+      "id": "R-INFLATE-TRAILING",
+      "section": "8",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a stream with bytes after its final block."
+    },
+    {
+      "id": "R-INFLATE-LIMIT",
+      "section": "9",
+      "level": "MUST",
+      "quote": "deflateDecompress MUST return null for a stream that holds more bytes than its limit."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "deflateCompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "level",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 1,
+        "capacity": "2 * src.length + 64"
+      }
+    },
+    {
+      "name": "deflateDecompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "limit",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 1,
+        "capacity": "70000"
+      }
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "STORE-ONE",
+      "title": "one byte at level 0",
+      "covers": ["R-DEFLATE", "R-DEFLATE-STORED", "R-LEN"],
+      "source": {
+        "command": "python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex(\"61\")) + c.flush()).hex())'"
+      },
+      "section": "12",
+      "call": "deflateCompress",
+      "args": [
+        {
+          "ascii": "a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "010100feff61"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-HELLO",
+      "title": "five bytes at level 0",
+      "covers": ["R-DEFLATE", "R-DEFLATE-STORED", "R-LEN"],
+      "source": {
+        "command": "python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex(\"68656c6c6f\")) + c.flush()).hex())'"
+      },
+      "section": "12",
+      "call": "deflateCompress",
+      "args": [
+        {
+          "ascii": "hello"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "010500faff68656c6c6f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-ZEROES",
+      "title": "a run is stored too, not matched",
+      "covers": ["R-DEFLATE-STORED"],
+      "source": {
+        "command": "python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex(\"0000000000000000000000000000000000000000\")) + c.flush()).hex())'"
+      },
+      "section": "12",
+      "call": "deflateCompress",
+      "args": [
+        {
+          "hex": "0000000000000000000000000000000000000000"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "011400ebff0000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEVEL-NEG",
+      "title": "level -1 is refused: DEFLATE_ERR_LEVEL",
+      "covers": ["R-DEFLATE-LEVEL"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "12",
+      "call": "deflateCompress",
+      "args": [
+        {
+          "ascii": "hello"
+        },
+        {
+          "int": -1,
+          "label": "Level"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEVEL-10",
+      "title": "level 10 is refused: DEFLATE_ERR_LEVEL",
+      "covers": ["R-DEFLATE-LEVEL"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "12",
+      "call": "deflateCompress",
+      "args": [
+        {
+          "ascii": "hello"
+        },
+        {
+          "int": 10,
+          "label": "Level"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED",
+      "title": "one stored block",
+      "covers": ["R-INFLATE", "R-LEN"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"010500faff68656c6c6f\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500faff68656c6c6f"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED-EMPTY",
+      "title": "an empty stored block",
+      "covers": ["R-INFLATE", "R-LEN"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"010000ffff\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010000ffff"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED-TWO",
+      "title": "two stored blocks, the first without BFINAL",
+      "covers": ["R-INFLATE", "R-FINAL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"000100feff61010100feff62\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "000100feff61010100feff62"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "ab"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED-AFTER-FIXED",
+      "title": "a fixed block, then a stored one: the bits up to the byte boundary are skipped",
+      "covers": ["R-INFLATE", "R-FINAL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4a04040100feff62\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4a04040100feff62"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "ab"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED-PADDING",
+      "title": "the padding bits before LEN may be 1s",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"f90100feff62\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "f90100feff62"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "b"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FIXED-EMPTY",
+      "title": "a fixed block that holds only the end of block",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0300\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0300"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FIXED-HELLO",
+      "title": "literals and a match, fixed codes",
+      "covers": ["R-INFLATE", "R-OVERLAP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"cb48cdc9c957c8402701\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "cb48cdc9c957c8402701"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FIXED-LITERALS",
+      "title": "the literals at the ends of the 8 and 9 bit fixed codes",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"63e89ff01f00\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "63e89ff01f00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "008f90ff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OVERLAP-1",
+      "title": "distance 1, length 3: the match reads bytes it wrote",
+      "covers": ["R-INFLATE", "R-OVERLAP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b040200\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b040200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "aaaa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEN-258",
+      "title": "length 258, code 285",
+      "covers": ["R-INFLATE", "R-OVERLAP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b1c0500\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b1c0500"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "61",
+        "repeat": 259
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEN-257",
+      "title": "length 257, code 284 and extra bits 30",
+      "covers": ["R-INFLATE", "R-OVERLAP"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b1cf10000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b1cf10000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "61",
+        "repeat": 258
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEN-10-11",
+      "title": "length 10, the last code with no extra bits",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c424000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c424000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "abababababab"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEN-11",
+      "title": "length 11, the first code with an extra bit",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c428200\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c428200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "ababababababa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIST-5",
+      "title": "distance 5, the first code with an extra bit",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a4e494d031200\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e494d031200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "abcdefbcd"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIST-6",
+      "title": "distance 6: the whole output so far",
+      "covers": ["R-INFLATE", "R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a4e494d039200\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e494d039200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "abcdefabc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIST-32768",
+      "title": "distance 32768, the farthest a match reaches, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601f0fe7f00\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601f0fe7f00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "61"
+          },
+          {
+            "hex": "00",
+            "repeat": 32767
+          },
+          {
+            "hex": "610000"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-TEXT",
+      "title": "a dynamic block zlib wrote",
+      "covers": ["R-INFLATE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "shell she surely sells shore she sells shore sea surely sea sea she sells surely shore surely sea surely shell sells shore shell she sells sea she sells sea sea sells sells surely sea shore shell sea surely shell sea shore surely she shore surely surely shell sells she she shell surely sea shell she shell surely sea she sells "
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-NO-DISTANCE",
+      "title": "one distance code of zero bits: all literals",
+      "covers": ["R-INFLATE", "R-NO-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"05c0010900000080a0adfe3f2102\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c0010900000080a0adfe3f2102"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-ONE-DISTANCE",
+      "title": "one distance code of one bit",
+      "covers": ["R-INFLATE", "R-ONE-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0dc0010900000080a0adfe3f515a\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0dc0010900000080a0adfe3f515a"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "aaaa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-CROSS",
+      "title": "a repeat that starts in the literal lengths and ends in the distance lengths",
+      "covers": ["R-INFLATE", "R-REPEAT-CROSSES"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0d83050900000080b6eaff11266e\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0d83050900000080b6eaff11266e"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "ababa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-MAX",
+      "title": "286 literal/length and 30 distance code lengths, the most accepted",
+      "covers": ["R-INFLATE", "R-CODE-COUNT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"eddd010900000080a0adfe3f514704000000000000c002\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "eddd010900000080a0adfe3f514704000000000000c002"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "aaaa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-EXACT",
+      "title": "65536 zero bytes with room for exactly that many",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"
+        },
+        {
+          "int": 65536
+        }
+      ],
+      "expect": {
+        "hex": "00",
+        "repeat": 65536
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-1024",
+      "title": "the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a\"), 1024); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"
+        },
+        {
+          "int": 1024
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-STORED",
+      "title": "a stored block one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"010500faff68656c6c6f\"), 4); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500faff68656c6c6f"
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-LITERAL",
+      "title": "a literal one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"cb48cdc9c90700\"), 4); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "cb48cdc9c90700"
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-MATCH",
+      "title": "a match one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"4b040200\"), 3); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b040200"
+        },
+        {
+          "int": 3
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-EMPTY",
+      "title": "no bytes at all: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-STORED-LEN",
+      "title": "a stream that ends inside NLEN: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"010500fa\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500fa"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-STORED-DATA",
+      "title": "a stream that ends inside a stored block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"010500faff6865\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500faff6865"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-FIXED",
+      "title": "a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"cb00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "cb00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-LENGTH-EXTRA",
+      "title": "a stream that ends at the distance code of a match: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b1c01\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b1c01"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-DISTANCE-EXTRA",
+      "title": "a stream that ends inside the extra bits of a distance: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b0416\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b0416"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-NO-FINAL",
+      "title": "a stream that ends after a block without BFINAL: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"ca0000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "ca0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-DYNAMIC-COUNTS",
+      "title": "a stream that ends inside the code length code: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0d8305\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0d8305"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-DYNAMIC-LENGTHS",
+      "title": "a stream that ends inside the code lengths: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0d83050900000080\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0d83050900000080"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-DYNAMIC-DATA",
+      "title": "a stream that ends before the end of a dynamic block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0d83050900000080b6eaff1126\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0d83050900000080b6eaff1126"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPE-3",
+      "title": "block type 3: DEFLATE_ERR_BLOCK_TYPE",
+      "covers": ["R-RESERVED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"07\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid block type\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "07"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPE-3-SECOND",
+      "title": "block type 3 after a good block: DEFLATE_ERR_BLOCK_TYPE",
+      "covers": ["R-RESERVED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"ca001c\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid block type\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "ca001c"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NLEN",
+      "title": "NLEN that is not LEN's complement: DEFLATE_ERR_STORED_LENGTH",
+      "covers": ["R-LEN"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"010500fbff68656c6c6f\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid stored block lengths\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500fbff68656c6c6f"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SYMBOL-286",
+      "title": "fixed literal/length symbol 286: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-SYMBOL-286"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b03000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "1b03000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SYMBOL-287",
+      "title": "fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-SYMBOL-286"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b07000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "1b07000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-30",
+      "title": "fixed distance symbol 30: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e013e000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-31",
+      "title": "fixed distance symbol 31: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e017e000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UNUSED-DISTANCE",
+      "title": "the unused code beside a single distance code: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-ONE-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f517a0000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0dc0010900000080a0adfe3f517a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NO-DISTANCE",
+      "title": "a match in a block with no distance codes: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-NO-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f5118000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0dc0010900000080a0adfe3f5118000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR-0",
+      "title": "a match before any output: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"030200\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "030200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR",
+      "title": "distance 2 after one byte: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b044200\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b044200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LITERAL-OVER",
+      "title": "over-subscribed literal/length codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c001090000008020f5ff68010000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c001090000008020f5ff68010000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LITERAL-UNDER",
+      "title": "incomplete literal/length codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0010900000080a0f87f3a000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c0010900000080a0f87f3a000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-OVER",
+      "title": "over-subscribed distance codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c2010900000080a0adfe3fa10a0000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c2010900000080a0adfe3fa10a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-UNDER",
+      "title": "incomplete distance codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c1010900000080a0adfe3f61010000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c1010900000080a0adfe3f61010000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LENGTHS-OVER",
+      "title": "an over-subscribed code length code: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c001040000004010000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid code lengths set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c001040000004010000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LENGTHS-UNDER",
+      "title": "an incomplete code length code: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c001080000000020000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid code lengths set\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c001080000000020000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NO-END",
+      "title": "no code for the end of block: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c001090000008020fd7f1a000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"missing end-of-block\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c001090000008020fd7f1a000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "REPEAT-FIRST",
+      "title": "a repeat with no length before it: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-REPEAT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c0050900000000a000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "REPEAT-PAST",
+      "title": "code 16 past the last code length: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-REPEAT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a0adfe3f61000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c0050900000000a0adfe3f61000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "REPEAT-ZERO-PAST",
+      "title": "code 18 past the last code length: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-REPEAT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a0adfe3fe1000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05c0050900000000a0adfe3fe1000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HLIT-287",
+      "title": "287 literal/length codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-COUNT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"f500000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"too many length or distance symbols\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "f500000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HLIT-288",
+      "title": "288 literal/length codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-COUNT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"fd00000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"too many length or distance symbols\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "fd00000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HDIST-31",
+      "title": "31 distance codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-COUNT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"051e000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"too many length or distance symbols\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "051e000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HDIST-32",
+      "title": "32 distance codes: DEFLATE_ERR_HUFFMAN",
+      "covers": ["R-CODE-COUNT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"051f000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"too many length or distance symbols\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "051f000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR-32768",
+      "title": "distance 32768 after 32767 bytes: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181880f7ff0300\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181880f7ff0300"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TRAILING",
+      "title": "one byte after the final block: DEFLATE_ERR_TRAILING",
+      "covers": ["R-INFLATE-TRAILING"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b04020000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-STORED-SIZE",
+      "title": "stored data takes five bytes of framing for each block of up to 65535 bytes, and comes back",
+      "covers": ["R-DEFLATE-STORED", "R-LEN"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 65520,
+          "max": 65550
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "var": "n"
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "size",
+            "value": {
+              "op": "len",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "or",
+              "args": [
+                {
+                  "op": "and",
+                  "args": [
+                    {
+                      "op": "<=",
+                      "args": [
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 65535
+                        }
+                      ]
+                    },
+                    {
+                      "op": "==",
+                      "args": [
+                        {
+                          "var": "size"
+                        },
+                        {
+                          "op": "+",
+                          "args": [
+                            {
+                              "var": "n"
+                            },
+                            {
+                              "int": 5
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "and",
+                  "args": [
+                    {
+                      "op": ">",
+                      "args": [
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 65535
+                        }
+                      ]
+                    },
+                    {
+                      "op": "==",
+                      "args": [
+                        {
+                          "var": "size"
+                        },
+                        {
+                          "op": "+",
+                          "args": [
+                            {
+                              "var": "n"
+                            },
+                            {
+                              "int": 10
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "var": "n"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 31
+    },
+    {
+      "kind": "property",
+      "id": "P-RUN",
+      "title": "a run shrinks at every level above 0, and comes back",
+      "covers": ["R-DEFLATE", "R-DEFLATE-RUN"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 64,
+          "max": 20000
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "var": "c"
+                },
+                {
+                  "var": "n"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "<",
+              "args": [
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "n"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LEVEL",
+      "title": "every level outside 0 to 9 is refused",
+      "covers": ["R-DEFLATE-LEVEL"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": -2147483648,
+          "max": 2147483647
+        }
+      ],
+      "where": {
+        "op": "or",
+        "args": [
+          {
+            "op": "<",
+            "args": [
+              {
+                "var": "level"
+              },
+              {
+                "int": 0
+              }
+            ]
+          },
+          {
+            "op": ">",
+            "args": [
+              {
+                "var": "level"
+              },
+              {
+                "int": 9
+              }
+            ]
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "deflateCompress",
+            "args": [
+              {
+                "var": "d"
+              },
+              {
+                "var": "level"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EMPTY",
+      "title": "an empty window comes back empty at every level, whatever block type carries it",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "deflateDecompress",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "deflateCompress",
+                        "args": [
+                          {
+                            "op": "zeros",
+                            "args": [
+                              {
+                                "int": 0
+                              }
+                            ]
+                          },
+                          {
+                            "var": "level"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "zeros",
+            "args": [
+              {
+                "int": 0
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 10
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP",
+      "title": "what deflateCompress writes at any level, deflateDecompress reads back within a limit of exactly its length",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 2048
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-MATCHES",
+      "title": "the same for data that repeats at a distance of up to 34048 bytes",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-OVERLAP", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 2048
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 32000
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "d"
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "op": "%",
+                              "args": [
+                                {
+                                  "op": "len",
+                                  "args": [
+                                    {
+                                      "var": "d"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "int": 256
+                                }
+                              ]
+                            },
+                            {
+                              "var": "n"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "var": "d"
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "%",
+                      "args": [
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        },
+                        {
+                          "int": 97
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "m"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "m"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "m"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-TEXT",
+      "title": "the same for bytes of a small alphabet, which take dynamic codes",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 4096,
+          "alphabet": ["a", "a", "a", "a", "b", "b", "c", "d", " ", "e"]
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "strLen",
+                          "args": [
+                            {
+                              "var": "t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-CUT",
+      "title": "every proper prefix of a stream is refused",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "deflateCompress",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "d"
+                        },
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "deflateDecompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "%",
+                      "args": [
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-TRAILING",
+      "title": "any bytes after the final block are refused",
+      "covers": ["R-INFLATE-TRAILING"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "t",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 16
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "deflateDecompress",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "deflateCompress",
+                        "args": [
+                          {
+                            "var": "d"
+                          },
+                          {
+                            "var": "level"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "t"
+                  }
+                ]
+              },
+              {
+                "int": 70000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LIMIT",
+      "title": "a limit any amount short of the data is refused",
+      "covers": ["R-INFLATE-LIMIT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1024
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "deflateDecompress",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateCompress",
+                      "args": [
+                        {
+                          "var": "m"
+                        },
+                        {
+                          "var": "level"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "%",
+                  "args": [
+                    {
+                      "var": "n"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "DEFLATE_STORE",
+      "reason": "a constant a vector or property cannot call; it is the level 0 of the STORE rows"
+    },
+    {
+      "name": "DEFLATE_FAST",
+      "reason": "a constant a vector or property cannot call; it is level 1, which P-RUN and P-ROUND-TRIP draw"
+    },
+    {
+      "name": "DEFLATE_DEFAULT",
+      "reason": "a constant a vector or property cannot call; it is level 6, which P-RUN and P-ROUND-TRIP draw"
+    },
+    {
+      "name": "DEFLATE_BEST",
+      "reason": "a constant a vector or property cannot call; it is level 9, which P-RUN and P-ROUND-TRIP draw"
+    },
+    {
+      "name": "DEFLATE_NO_ROOM",
+      "reason": "a constant a vector or property cannot call; the output form never runs out of room"
+    },
+    {
+      "name": "DEFLATE_ERR_TRUNCATED",
+      "reason": "a constant a vector or property cannot call; the CUT rows name it"
+    },
+    {
+      "name": "DEFLATE_ERR_BLOCK_TYPE",
+      "reason": "a constant a vector or property cannot call; the TYPE rows name it"
+    },
+    {
+      "name": "DEFLATE_ERR_STORED_LENGTH",
+      "reason": "a constant a vector or property cannot call; row NLEN names it"
+    },
+    {
+      "name": "DEFLATE_ERR_HUFFMAN",
+      "reason": "a constant a vector or property cannot call; rows LITERAL-OVER to HDIST-32 name it"
+    },
+    {
+      "name": "DEFLATE_ERR_SYMBOL",
+      "reason": "a constant a vector or property cannot call; rows SYMBOL-286 to NO-DISTANCE name it"
+    },
+    {
+      "name": "DEFLATE_ERR_DISTANCE",
+      "reason": "a constant a vector or property cannot call; the DISTANCE-FAR rows name it"
+    },
+    {
+      "name": "DEFLATE_ERR_OUTPUT_LIMIT",
+      "reason": "a constant a vector or property cannot call; the LIMIT rows name it"
+    },
+    {
+      "name": "DEFLATE_ERR_TRAILING",
+      "reason": "a constant a vector or property cannot call; row TRAILING names it"
+    },
+    {
+      "name": "DEFLATE_ERR_WINDOW",
+      "reason": "a constant a vector or property cannot call; the window form never passes a bad window"
+    },
+    {
+      "name": "DEFLATE_ERR_LEVEL",
+      "reason": "a constant a vector or property cannot call; the LEVEL rows name it"
+    },
+    {
+      "name": "INFLATE_DONE",
+      "reason": "a constant a vector or property cannot call; an answer of Inflater.inflate"
+    },
+    {
+      "name": "INFLATE_NEED_INPUT",
+      "reason": "a constant a vector or property cannot call; an answer of Inflater.inflate"
+    },
+    {
+      "name": "INFLATE_NEED_OUTPUT",
+      "reason": "a constant a vector or property cannot call; an answer of Inflater.inflate"
+    },
+    {
+      "name": "FIXED_DEFLATE_WORDS",
+      "reason": "a constant a vector or property cannot call; the size of the table fixedDeflateTables fills"
+    },
+    {
+      "name": "deflateBound",
+      "reason": "a size in nish rather than in RFC 1951, held to every length by tests/link/std_compress_deflate_bounds"
+    },
+    {
+      "name": "compressBound",
+      "reason": "the same bound with room for the gzip header and trailer"
+    },
+    {
+      "name": "fixedDeflateBound",
+      "reason": "the bound of FixedDeflater, a second compressor with fixed codes only"
+    },
+    {
+      "name": "fixedDeflateTables",
+      "reason": "the table of FixedDeflater, filled in place"
+    },
+    {
+      "name": "fixedDeflateRun",
+      "reason": "the inner loop of FixedDeflater, which gzipInto runs"
+    },
+    {
+      "name": "DeflateHuffmanScratch",
+      "reason": "the working arrays of Deflater"
+    },
+    {
+      "name": "Deflater",
+      "reason": "the reusable form of deflateCompress, which runs it"
+    },
+    {
+      "name": "FixedDeflater",
+      "reason": "a class with fixed codes only, tested by tests/link/std_gzip_small"
+    },
+    {
+      "name": "InflateTable",
+      "reason": "the decoding table of Inflater"
+    },
+    {
+      "name": "Inflater",
+      "reason": "the reusable form of deflateDecompress, which runs it, and the streaming one, tested by tests/link/std_compress_stream_sweep"
+    }
+  ]
+}

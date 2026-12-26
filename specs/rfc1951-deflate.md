@@ -1,0 +1,394 @@
+---
+title: "nish/compress/deflate — raw DEFLATE"
+abbrev: nish/compress/deflate
+docname: draft-rfc1951-deflate-00
+category: info
+ipr: trust200902
+submissiontype: independent
+v: 3
+date: 2026-12-26
+author:
+  - name: Nish Authors
+    org: nish
+normative:
+  RFC1951:
+--- abstract
+
+Status: proposed. Module: std/compress/deflate.ts (nish/compress/deflate).
+The one-shot raw DEFLATE compressor and decompressor over a window of a byte
+array, as RFC 1951 defines the format. vector reads only RFC 1951's top-level
+headings, so the citations below name Section 3, whose text holds Sections
+3.2.1 to 3.3.
+
+--- middle
+
+# Introduction
+
+{::boilerplate bcp14-tagged}
+
+RFC 1951 prints no sample stream. Every expected value below but three nulls
+comes from Python's zlib, which `spec check --run-sources` runs with raw
+DEFLATE (`wbits` of -15). Where the stream is malformed the command prints
+`null` only when zlib refuses it for the reason the row names, so each row's
+stream is known to be wrong in one way.
+
+DEFLATE leaves the choice of blocks and matches to the compressor, so only
+stored output is compared byte for byte. Every other level is held by
+decompressing what was compressed.
+
+# Interface
+
+~~~ ts-interface
+// module: nish/compress/deflate
+export const deflateCompress = (src: u8[] /* window */, out: u8[] /* out 2 * src.length + 64 */, level: i32): u8[] | null
+export const deflateDecompress = (src: u8[] /* window */, out: u8[] /* out 70000 */, limit: i32): u8[] | null
+~~~
+
+Each function answers the index one past the last byte it wrote, or a
+negative code. The contract reads every negative code as `null`; the title of
+a row names the code nish answers, and tests/link/std\_compress pins the
+codes themselves.
+
+# Compressing {#compress}
+
+> LEN is the number of data bytes in the block. NLEN is the one's complement of LEN.
+> {{Section 3 of RFC1951}}
+{: #R-LEN gi="blockquote"}
+
+deflateCompress MUST write a raw DEFLATE stream that holds the window's
+bytes, at every level from 0 to 9.
+{: #R-DEFLATE}
+
+For a window of one byte or more, deflateCompress at level 0 MUST write
+stored blocks only.
+{: #R-DEFLATE-STORED}
+
+At a level from 1 to 9 deflateCompress MUST write a run of 64 or more equal
+bytes in fewer bytes than the run has.
+{: #R-DEFLATE-RUN}
+
+~~~ ts-property
+// P-STORED-SIZE covers R-DEFLATE-STORED, R-LEN — stored data takes five bytes of framing for each block of up to 65535 bytes, and comes back
+// samples: 31
+forall (n: i32 /* 65520..65550 */) =>
+  {
+    const e = deflateCompress(zeros(n), 0)
+    const size = unwrap(e).length
+    return e !== null && ((n <= 65535 && size === n + 5) || (n > 65535 && size === n + 10)) && unwrap(deflateDecompress(unwrap(e), n)) === zeros(n)
+  }
+~~~
+
+~~~ ts-property
+// P-RUN covers R-DEFLATE, R-DEFLATE-RUN — a run shrinks at every level above 0, and comes back
+forall (c: i32 /* 0..255 */, n: i32 /* 64..20000 */, level: i32 /* 1..9 */) =>
+  {
+    const d = fill(c, n)
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(e).length < n && unwrap(deflateDecompress(unwrap(e), n)) === d
+  }
+~~~
+
+# Levels {#level}
+
+deflateCompress MUST return null for a level outside 0 to 9.
+{: #R-DEFLATE-LEVEL}
+
+~~~ ts-property
+// P-LEVEL covers R-DEFLATE-LEVEL — every level outside 0 to 9 is refused
+forall (d: u8[] /* 0..64 */, level: i32 /* -2147483648..2147483647 */) => deflateCompress(d, level) === null where level < 0 || level > 9
+~~~
+
+# Decompressing {#decompress}
+
+> Each block of compressed data begins with 3 header bits containing the following data: first bit BFINAL next 2 bits BTYPE
+> {{Section 3 of RFC1951}}
+{: #R-FINAL gi="blockquote"}
+
+> Note also that the referenced string may overlap the current position; for example, if the last 2 bytes decoded have values X and Y, a string reference with <length = 5, distance = 2> adds X,Y,X,Y,X to the output stream.
+> {{Section 3 of RFC1951}}
+{: #R-OVERLAP gi="blockquote"}
+
+> A compliant decompressor must accept the full range of possible values defined in the previous section, and must accept blocks of arbitrary size.
+> {{Section 3 of RFC1951}}
+{: #R-FULL-RANGE gi="blockquote"}
+
+> If only one distance code is used, it is encoded using one bit, not zero bits; in this case there is a single code length of one, with one unused code.
+> {{Section 3 of RFC1951}}
+{: #R-ONE-DISTANCE gi="blockquote"}
+
+> One distance code of zero bits means that there are no distance codes used at all (the data is all literals).
+> {{Section 3 of RFC1951}}
+{: #R-NO-DISTANCE gi="blockquote"}
+
+> The code length repeat codes can cross from HLIT + 257 to the HDIST + 1 code lengths.
+> {{Section 3 of RFC1951}}
+{: #R-REPEAT-CROSSES gi="blockquote"}
+
+deflateDecompress MUST write the bytes a raw DEFLATE stream holds, and only
+those bytes.
+{: #R-INFLATE}
+
+~~~ ts-property
+// P-EMPTY covers R-DEFLATE, R-INFLATE — an empty window comes back empty at every level, whatever block type carries it
+// samples: 10
+forall (level: i32 /* 0..9 */) => unwrap(deflateDecompress(unwrap(deflateCompress(zeros(0), level)), 0)) === zeros(0)
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — what deflateCompress writes at any level, deflateDecompress reads back within a limit of exactly its length
+// samples: 200
+forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) =>
+  {
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP-MATCHES covers R-DEFLATE, R-INFLATE, R-OVERLAP, R-FULL-RANGE — the same for data that repeats at a distance of up to 34048 bytes
+// samples: 200
+forall (d: u8[] /* 1..2048 */, n: i32 /* 0..32000 */, level: i32 /* 0..9 */) =>
+  {
+    const m = d.concat(fill(d.length % 256, n)).concat(d).concat(d.slice(0, d.length % 97))
+    const e = deflateCompress(m, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), m.length)) === m
+  }
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP-TEXT covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — the same for bytes of a small alphabet, which take dynamic codes
+// samples: 200
+forall (t: string /* 0..4096 "aaaabbcd e" */, level: i32 /* 0..9 */) =>
+  {
+    const e = deflateCompress(utf8(t), level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), t.length)) === utf8(t)
+  }
+~~~
+
+# Malformed Streams {#malformed}
+
+> 11 - reserved (error)
+> {{Section 3 of RFC1951}}
+{: #R-RESERVED gi="blockquote"}
+
+> However a distance cannot refer past the beginning of the output stream.
+> {{Section 3 of RFC1951}}
+{: #R-DISTANCE gi="blockquote"}
+
+> Literal/length values 286-287 will never actually occur in the compressed data, but participate in the code construction.
+> {{Section 3 of RFC1951}}
+{: #R-SYMBOL-286 gi="blockquote"}
+
+> Note that distance codes 30- 31 will never actually occur in the compressed data.
+> {{Section 3 of RFC1951}}
+{: #R-DISTANCE-30 gi="blockquote"}
+
+RFC 1951 does not say what a decompressor does with a set of code lengths
+that no Huffman code has. nish refuses it, as zlib does.
+
+deflateDecompress MUST return null for a dynamic block whose code lengths are
+over-subscribed, whose code lengths are incomplete (one distance code of one
+bit aside), or whose end of block has no code.
+{: #R-CODE-SET}
+
+deflateDecompress MUST return null for a code length repeat with no length
+before it, or one that runs past the last code length.
+{: #R-REPEAT}
+
+deflateDecompress MUST return null for a dynamic block of more than 286
+literal/length codes or more than 30 distance codes.
+{: #R-CODE-COUNT}
+
+# Truncated Streams {#truncated}
+
+deflateDecompress MUST return null for a stream that ends before its final
+block does.
+{: #R-INFLATE-TRUNCATED}
+
+~~~ ts-property
+// P-CUT covers R-INFLATE-TRUNCATED — every proper prefix of a stream is refused
+// samples: 200
+forall (d: u8[] /* 0..256 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(deflateCompress(d.concat(d), level))
+    return deflateDecompress(e.slice(0, n % e.length), 70000) === null
+  }
+~~~
+
+# Trailing Bytes {#trailing}
+
+Python's zlib leaves the bytes after a stream to its caller, so no command
+answers for this one.
+
+deflateDecompress MUST return null for a stream with bytes after its final
+block.
+{: #R-INFLATE-TRAILING}
+
+~~~ ts-property
+// P-TRAILING covers R-INFLATE-TRAILING — any bytes after the final block are refused
+forall (d: u8[] /* 0..256 */, t: u8[] /* 1..16 */, level: i32 /* 0..9 */) => deflateDecompress(unwrap(deflateCompress(d, level)).concat(t), 70000) === null
+~~~
+
+# The Output Limit {#limit}
+
+deflateDecompress MUST return null for a stream that holds more bytes than
+its limit.
+{: #R-INFLATE-LIMIT}
+
+~~~ ts-property
+// P-LIMIT covers R-INFLATE-LIMIT — a limit any amount short of the data is refused
+// samples: 200
+forall (d: u8[] /* 1..1024 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
+  {
+    const m = d.concat(d)
+    return deflateDecompress(unwrap(deflateCompress(m, level)), n % m.length) === null
+  }
+~~~
+
+# Security Considerations
+
+A stream can claim far more output than its length: `limit` and the end of
+`out` bound what deflateDecompress writes.
+
+# Out of Scope
+
+This contract tests deflateCompress and deflateDecompress; every other export
+of nish/compress/deflate is declared out of scope below. Three answers are
+out of its reach. The `/* out */` form always gives an output with room to
+spare, and the `/* window */` form always gives a window inside its array, so
+DEFLATE\_NO\_ROOM, DEFLATE\_ERR\_WINDOW and the end of `out` as a limit are
+left to tests/link/std\_compress\_deflate\_bounds, tests/link/compress\_compress\_window
+and tests/link/compress\_decompress\_window.
+
+Out of scope: DEFLATE\_STORE, a constant a vector or property cannot call; it is the level 0 of the STORE rows
+
+Out of scope: DEFLATE\_FAST, a constant a vector or property cannot call; it is level 1, which P-RUN and P-ROUND-TRIP draw
+
+Out of scope: DEFLATE\_DEFAULT, a constant a vector or property cannot call; it is level 6, which P-RUN and P-ROUND-TRIP draw
+
+Out of scope: DEFLATE\_BEST, a constant a vector or property cannot call; it is level 9, which P-RUN and P-ROUND-TRIP draw
+
+Out of scope: DEFLATE\_NO\_ROOM, a constant a vector or property cannot call; the output form never runs out of room
+
+Out of scope: DEFLATE\_ERR\_TRUNCATED, a constant a vector or property cannot call; the CUT rows name it
+
+Out of scope: DEFLATE\_ERR\_BLOCK\_TYPE, a constant a vector or property cannot call; the TYPE rows name it
+
+Out of scope: DEFLATE\_ERR\_STORED\_LENGTH, a constant a vector or property cannot call; row NLEN names it
+
+Out of scope: DEFLATE\_ERR\_HUFFMAN, a constant a vector or property cannot call; rows LITERAL-OVER to HDIST-32 name it
+
+Out of scope: DEFLATE\_ERR\_SYMBOL, a constant a vector or property cannot call; rows SYMBOL-286 to NO-DISTANCE name it
+
+Out of scope: DEFLATE\_ERR\_DISTANCE, a constant a vector or property cannot call; the DISTANCE-FAR rows name it
+
+Out of scope: DEFLATE\_ERR\_OUTPUT\_LIMIT, a constant a vector or property cannot call; the LIMIT rows name it
+
+Out of scope: DEFLATE\_ERR\_TRAILING, a constant a vector or property cannot call; row TRAILING names it
+
+Out of scope: DEFLATE\_ERR\_WINDOW, a constant a vector or property cannot call; the window form never passes a bad window
+
+Out of scope: DEFLATE\_ERR\_LEVEL, a constant a vector or property cannot call; the LEVEL rows name it
+
+Out of scope: INFLATE\_DONE, a constant a vector or property cannot call; an answer of Inflater.inflate
+
+Out of scope: INFLATE\_NEED\_INPUT, a constant a vector or property cannot call; an answer of Inflater.inflate
+
+Out of scope: INFLATE\_NEED\_OUTPUT, a constant a vector or property cannot call; an answer of Inflater.inflate
+
+Out of scope: FIXED\_DEFLATE\_WORDS, a constant a vector or property cannot call; the size of the table fixedDeflateTables fills
+
+Out of scope: deflateBound, a size in nish rather than in RFC 1951, held to every length by tests/link/std\_compress\_deflate\_bounds
+
+Out of scope: compressBound, the same bound with room for the gzip header and trailer
+
+Out of scope: fixedDeflateBound, the bound of FixedDeflater, a second compressor with fixed codes only
+
+Out of scope: fixedDeflateTables, the table of FixedDeflater, filled in place
+
+Out of scope: fixedDeflateRun, the inner loop of FixedDeflater, which gzipInto runs
+
+Out of scope: DeflateHuffmanScratch, the working arrays of Deflater
+
+Out of scope: Deflater, the reusable form of deflateCompress, which runs it
+
+Out of scope: FixedDeflater, a class with fixed codes only, tested by tests/link/std\_gzip\_small
+
+Out of scope: InflateTable, the decoding table of Inflater
+
+Out of scope: Inflater, the reusable form of deflateDecompress, which runs it, and the streaming one, tested by tests/link/std\_compress\_stream\_sweep
+
+# Test Vectors
+
+A row writes the empty value, "" (0 octets), as `[]`.
+
+| Id | Call | Expected | Covers | Source | Title |
+|----|------|----------|--------|--------|-------|
+| STORE-ONE | `deflateCompress("a", 0)` | `[01 01 00 fe ff 61]` | R-DEFLATE, R-DEFLATE-STORED, R-LEN | `python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex("61")) + c.flush()).hex())'` | one byte at level 0 |
+| STORE-HELLO | `deflateCompress("hello", 0)` | `[01 05 00 fa ff 68 65 6c 6c 6f]` | R-DEFLATE, R-DEFLATE-STORED, R-LEN | `python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex("68656c6c6f")) + c.flush()).hex())'` | five bytes at level 0 |
+| STORE-ZEROES | `deflateCompress([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)` | `[01 14 00 eb ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00]` | R-DEFLATE-STORED | `python3 -c 'import zlib; c = zlib.compressobj(0, zlib.DEFLATED, -15); print((c.compress(bytes.fromhex("0000000000000000000000000000000000000000")) + c.flush()).hex())'` | a run is stored too, not matched |
+| LEVEL-NEG | `deflateCompress("hello", Level = -1)` | `null` | R-DEFLATE-LEVEL | {{level}} | level -1 is refused: DEFLATE_ERR_LEVEL |
+| LEVEL-10 | `deflateCompress("hello", Level = 10)` | `null` | R-DEFLATE-LEVEL | {{level}} | level 10 is refused: DEFLATE_ERR_LEVEL |
+| STORED | `deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 70000)` | `"hello"` | R-INFLATE, R-LEN | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("010500faff68656c6c6f"), -15).hex())'` | one stored block |
+| STORED-EMPTY | `deflateDecompress([01 00 00 ff ff], 70000)` | `[]` | R-INFLATE, R-LEN | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("010000ffff"), -15).hex())'` | an empty stored block |
+| STORED-TWO | `deflateDecompress([00 01 00 fe ff 61 01 01 00 fe ff 62], 70000)` | `"ab"` | R-INFLATE, R-FINAL | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("000100feff61010100feff62"), -15).hex())'` | two stored blocks, the first without BFINAL |
+| STORED-AFTER-FIXED | `deflateDecompress([4a 04 04 01 00 fe ff 62], 70000)` | `"ab"` | R-INFLATE, R-FINAL | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4a04040100feff62"), -15).hex())'` | a fixed block, then a stored one: the bits up to the byte boundary are skipped |
+| STORED-PADDING | `deflateDecompress([f9 01 00 fe ff 62], 70000)` | `"b"` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("f90100feff62"), -15).hex())'` | the padding bits before LEN may be 1s |
+| FIXED-EMPTY | `deflateDecompress([03 00], 70000)` | `[]` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("0300"), -15).hex())'` | a fixed block that holds only the end of block |
+| FIXED-HELLO | `deflateDecompress([cb 48 cd c9 c9 57 c8 40 27 01], 70000)` | `"hello hello hello hello"` | R-INFLATE, R-OVERLAP | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("cb48cdc9c957c8402701"), -15).hex())'` | literals and a match, fixed codes |
+| FIXED-LITERALS | `deflateDecompress([63 e8 9f f0 1f 00], 70000)` | `[00 8f 90 ff]` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("63e89ff01f00"), -15).hex())'` | the literals at the ends of the 8 and 9 bit fixed codes |
+| OVERLAP-1 | `deflateDecompress([4b 04 02 00], 70000)` | `"aaaa"` | R-INFLATE, R-OVERLAP | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b040200"), -15).hex())'` | distance 1, length 3: the match reads bytes it wrote |
+| LEN-258 | `deflateDecompress([4b 1c 05 00], 70000)` | `259 × 61` | R-INFLATE, R-OVERLAP | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b1c0500"), -15).hex())'` | length 258, code 285 |
+| LEN-257 | `deflateDecompress([4b 1c f1 00 00], 70000)` | `258 × 61` | R-INFLATE, R-OVERLAP | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b1cf10000"), -15).hex())'` | length 257, code 284 and extra bits 30 |
+| LEN-10-11 | `deflateDecompress([4b 4c 42 40 00], 70000)` | `"abababababab"` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c424000"), -15).hex())'` | length 10, the last code with no extra bits |
+| LEN-11 | `deflateDecompress([4b 4c 42 82 00], 70000)` | `"ababababababa"` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c428200"), -15).hex())'` | length 11, the first code with an extra bit |
+| DIST-5 | `deflateDecompress([4b 4c 4a 4e 49 4d 03 12 00], 70000)` | `"abcdefbcd"` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a4e494d031200"), -15).hex())'` | distance 5, the first code with an extra bit |
+| DIST-6 | `deflateDecompress([4b 4c 4a 4e 49 4d 03 92 00], 70000)` | `"abcdefabc"` | R-INFLATE, R-DISTANCE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a4e494d039200"), -15).hex())'` | distance 6: the whole output so far |
+| DIST-32768 | `deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 f0 fe 7f 00], 70000)` | `concat([61], 32767 × 00, [61 00 00])` | R-INFLATE, R-DISTANCE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601f0fe7f00"), -15).hex())'` | distance 32768, the farthest a match reaches, back to the first byte |
+| DYNAMIC-TEXT | `deflateDecompress([6d 8e 31 0e c0 30 08 03 bf c2 d7 18 2c 65 40 aa 14 d4 a1 bf 6f 12 20 21 6d 06 06 1b e3 43 0b 44 48 0b 48 ef 0a 79 48 9b d6 66 5c 15 66 67 0d 5e 31 b6 59 11 5f 58 32 a5 c2 1f a0 bd 3d d0 e6 ee 75 01 70 95 11 23 98 2a fe 14 fe fc d1 6b 37 e3 f4 14 62 ba 97 51 f3 cf c3 ca af 5f], 70000)` | `"shell she surely sells shore she sells shore sea surely sea sea she sells surely shore surely sea surely shell sells shore shell she sells sea she sells sea sea sells sells surely sea shore shell sea surely shell sea shore surely she shore surely surely shell sells she she shell surely sea shell she shell surely sea she sells "` | R-INFLATE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f"), -15).hex())'` | a dynamic block zlib wrote |
+| DYNAMIC-NO-DISTANCE | `deflateDecompress([05 c0 01 09 00 00 00 80 a0 ad fe 3f 21 02], 70000)` | `"a"` | R-INFLATE, R-NO-DISTANCE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("05c0010900000080a0adfe3f2102"), -15).hex())'` | one distance code of zero bits: all literals |
+| DYNAMIC-ONE-DISTANCE | `deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 5a], 70000)` | `"aaaa"` | R-INFLATE, R-ONE-DISTANCE | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("0dc0010900000080a0adfe3f515a"), -15).hex())'` | one distance code of one bit |
+| DYNAMIC-CROSS | `deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26 6e], 70000)` | `"ababa"` | R-INFLATE, R-REPEAT-CROSSES | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("0d83050900000080b6eaff11266e"), -15).hex())'` | a repeat that starts in the literal lengths and ends in the distance lengths |
+| DYNAMIC-MAX | `deflateDecompress([ed dd 01 09 00 00 00 80 a0 ad fe 3f 51 47 04 00 00 00 00 00 00 c0 02], 70000)` | `"aaaa"` | R-INFLATE, R-CODE-COUNT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("eddd010900000080a0adfe3f514704000000000000c002"), -15).hex())'` | 286 literal/length and 30 distance code lengths, the most accepted |
+| LIMIT-EXACT | `deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 65536)` | `65536 × 00` | R-INFLATE-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), -15).hex())'` | 65536 zero bytes with room for exactly that many |
+| LIMIT-1024 | `deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 1024)` | `null` | R-INFLATE-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 1024); print(r.hex() if d.eof else "null")'` | the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT |
+| LIMIT-STORED | `deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 4)` | `null` | R-INFLATE-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex("010500faff68656c6c6f"), 4); print(r.hex() if d.eof else "null")'` | a stored block one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT |
+| LIMIT-LITERAL | `deflateDecompress([cb 48 cd c9 c9 07 00], 4)` | `null` | R-INFLATE-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex("cb48cdc9c90700"), 4); print(r.hex() if d.eof else "null")'` | a literal one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT |
+| LIMIT-MATCH | `deflateDecompress([4b 04 02 00], 3)` | `null` | R-INFLATE-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex("4b040200"), 3); print(r.hex() if d.eof else "null")'` | a match one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT |
+| CUT-EMPTY | `deflateDecompress([], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | no bytes at all: DEFLATE_ERR_TRUNCATED |
+| CUT-STORED-LEN | `deflateDecompress([01 05 00 fa], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"010500fa\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends inside NLEN: DEFLATE_ERR_TRUNCATED |
+| CUT-STORED-DATA | `deflateDecompress([01 05 00 fa ff 68 65], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"010500faff6865\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends inside a stored block: DEFLATE_ERR_TRUNCATED |
+| CUT-FIXED | `deflateDecompress([cb 00], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"cb00\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED |
+| CUT-LENGTH-EXTRA | `deflateDecompress([4b 1c 01], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b1c01\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends at the distance code of a match: DEFLATE_ERR_TRUNCATED |
+| CUT-DISTANCE-EXTRA | `deflateDecompress([4b 04 16], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b0416\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends inside the extra bits of a distance: DEFLATE_ERR_TRUNCATED |
+| CUT-NO-FINAL | `deflateDecompress([ca 00 00], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"ca0000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends after a block without BFINAL: DEFLATE_ERR_TRUNCATED |
+| CUT-DYNAMIC-COUNTS | `deflateDecompress([0d 83 05], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"0d8305\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends inside the code length code: DEFLATE_ERR_TRUNCATED |
+| CUT-DYNAMIC-LENGTHS | `deflateDecompress([0d 83 05 09 00 00 00 80], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"0d83050900000080\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends inside the code lengths: DEFLATE_ERR_TRUNCATED |
+| CUT-DYNAMIC-DATA | `deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26], 70000)` | `null` | R-INFLATE-TRUNCATED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"0d83050900000080b6eaff1126\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'` | a stream that ends before the end of a dynamic block: DEFLATE_ERR_TRUNCATED |
+| TYPE-3 | `deflateDecompress([07], 70000)` | `null` | R-RESERVED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"07\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid block type\" in str(e) else e)")'` | block type 3: DEFLATE_ERR_BLOCK_TYPE |
+| TYPE-3-SECOND | `deflateDecompress([ca 00 1c], 70000)` | `null` | R-RESERVED | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"ca001c\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid block type\" in str(e) else e)")'` | block type 3 after a good block: DEFLATE_ERR_BLOCK_TYPE |
+| NLEN | `deflateDecompress([01 05 00 fb ff 68 65 6c 6c 6f], 70000)` | `null` | R-LEN | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"010500fbff68656c6c6f\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid stored block lengths\" in str(e) else e)")'` | NLEN that is not LEN's complement: DEFLATE_ERR_STORED_LENGTH |
+| SYMBOL-286 | `deflateDecompress([1b 03 00 00 00], 70000)` | `null` | R-SYMBOL-286 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"1b03000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid literal/length code\" in str(e) else e)")'` | fixed literal/length symbol 286: DEFLATE_ERR_SYMBOL |
+| SYMBOL-287 | `deflateDecompress([1b 07 00 00 00], 70000)` | `null` | R-SYMBOL-286 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"1b07000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid literal/length code\" in str(e) else e)")'` | fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL |
+| DISTANCE-30 | `deflateDecompress([4b 4c 4a 4e 01 3e 00 00 00], 70000)` | `null` | R-DISTANCE-30 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b4c4a4e013e000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance code\" in str(e) else e)")'` | fixed distance symbol 30: DEFLATE_ERR_SYMBOL |
+| DISTANCE-31 | `deflateDecompress([4b 4c 4a 4e 01 7e 00 00 00], 70000)` | `null` | R-DISTANCE-30 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b4c4a4e017e000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance code\" in str(e) else e)")'` | fixed distance symbol 31: DEFLATE_ERR_SYMBOL |
+| UNUSED-DISTANCE | `deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a 00 00], 70000)` | `null` | R-ONE-DISTANCE | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"0dc0010900000080a0adfe3f517a0000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance code\" in str(e) else e)")'` | the unused code beside a single distance code: DEFLATE_ERR_SYMBOL |
+| NO-DISTANCE | `deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 18 00 00 00], 70000)` | `null` | R-NO-DISTANCE | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"0dc0010900000080a0adfe3f5118000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance code\" in str(e) else e)")'` | a match in a block with no distance codes: DEFLATE_ERR_SYMBOL |
+| DISTANCE-FAR-0 | `deflateDecompress([03 02 00], 70000)` | `null` | R-DISTANCE | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"030200\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance too far back\" in str(e) else e)")'` | a match before any output: DEFLATE_ERR_DISTANCE |
+| DISTANCE-FAR | `deflateDecompress([4b 04 42 00], 70000)` | `null` | R-DISTANCE | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b044200\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance too far back\" in str(e) else e)")'` | distance 2 after one byte: DEFLATE_ERR_DISTANCE |
+| LITERAL-OVER | `deflateDecompress([05 c0 01 09 00 00 00 80 20 f5 ff 68 01 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c001090000008020f5ff68010000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid literal/lengths set\" in str(e) else e)")'` | over-subscribed literal/length codes: DEFLATE_ERR_HUFFMAN |
+| LITERAL-UNDER | `deflateDecompress([05 c0 01 09 00 00 00 80 a0 f8 7f 3a 00 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c0010900000080a0f87f3a000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid literal/lengths set\" in str(e) else e)")'` | incomplete literal/length codes: DEFLATE_ERR_HUFFMAN |
+| DISTANCE-OVER | `deflateDecompress([05 c2 01 09 00 00 00 80 a0 ad fe 3f a1 0a 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c2010900000080a0adfe3fa10a0000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distances set\" in str(e) else e)")'` | over-subscribed distance codes: DEFLATE_ERR_HUFFMAN |
+| DISTANCE-UNDER | `deflateDecompress([05 c1 01 09 00 00 00 80 a0 ad fe 3f 61 01 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c1010900000080a0adfe3f61010000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distances set\" in str(e) else e)")'` | incomplete distance codes: DEFLATE_ERR_HUFFMAN |
+| LENGTHS-OVER | `deflateDecompress([05 c0 01 04 00 00 00 40 10 00 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c001040000004010000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid code lengths set\" in str(e) else e)")'` | an over-subscribed code length code: DEFLATE_ERR_HUFFMAN |
+| LENGTHS-UNDER | `deflateDecompress([05 c0 01 08 00 00 00 00 20 00 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c001080000000020000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid code lengths set\" in str(e) else e)")'` | an incomplete code length code: DEFLATE_ERR_HUFFMAN |
+| NO-END | `deflateDecompress([05 c0 01 09 00 00 00 80 20 fd 7f 1a 00 00 00], 70000)` | `null` | R-CODE-SET | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c001090000008020fd7f1a000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"missing end-of-block\" in str(e) else e)")'` | no code for the end of block: DEFLATE_ERR_HUFFMAN |
+| REPEAT-FIRST | `deflateDecompress([05 c0 05 09 00 00 00 00 a0 00 00 00 00], 70000)` | `null` | R-REPEAT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c0050900000000a000000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid bit length repeat\" in str(e) else e)")'` | a repeat with no length before it: DEFLATE_ERR_HUFFMAN |
+| REPEAT-PAST | `deflateDecompress([05 c0 05 09 00 00 00 00 a0 ad fe 3f 61 00 00 00], 70000)` | `null` | R-REPEAT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c0050900000000a0adfe3f61000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid bit length repeat\" in str(e) else e)")'` | code 16 past the last code length: DEFLATE_ERR_HUFFMAN |
+| REPEAT-ZERO-PAST | `deflateDecompress([05 c0 05 09 00 00 00 00 a0 ad fe 3f e1 00 00 00], 70000)` | `null` | R-REPEAT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05c0050900000000a0adfe3fe1000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid bit length repeat\" in str(e) else e)")'` | code 18 past the last code length: DEFLATE_ERR_HUFFMAN |
+| HLIT-287 | `deflateDecompress([f5 00 00 00 00 00 00 00], 70000)` | `null` | R-CODE-COUNT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"f500000000000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"too many length or distance symbols\" in str(e) else e)")'` | 287 literal/length codes: DEFLATE_ERR_HUFFMAN |
+| HLIT-288 | `deflateDecompress([fd 00 00 00 00 00 00 00], 70000)` | `null` | R-CODE-COUNT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"fd00000000000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"too many length or distance symbols\" in str(e) else e)")'` | 288 literal/length codes: DEFLATE_ERR_HUFFMAN |
+| HDIST-31 | `deflateDecompress([05 1e 00 00 00 00 00 00], 70000)` | `null` | R-CODE-COUNT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"051e000000000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"too many length or distance symbols\" in str(e) else e)")'` | 31 distance codes: DEFLATE_ERR_HUFFMAN |
+| HDIST-32 | `deflateDecompress([05 1f 00 00 00 00 00 00], 70000)` | `null` | R-CODE-COUNT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"051f000000000000\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"too many length or distance symbols\" in str(e) else e)")'` | 32 distance codes: DEFLATE_ERR_HUFFMAN |
+| DISTANCE-FAR-32768 | `deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 80 f7 ff 03 00], 70000)` | `null` | R-DISTANCE | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181880f7ff0300\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distance too far back\" in str(e) else e)")'` | distance 32768 after 32767 bytes: DEFLATE_ERR_DISTANCE |
+| TRAILING | `deflateDecompress([4b 04 02 00 00], 70000)` | `null` | R-INFLATE-TRAILING | {{trailing}} | one byte after the final block: DEFLATE_ERR_TRAILING |
