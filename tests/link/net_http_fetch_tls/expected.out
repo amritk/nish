@@ -35,4 +35,127 @@ PASS  and the tunnelled connection is reused
 PASS  through a tunnel the origin is sent no Proxy-Authorization, not even the caller's
 PASS  and the CONNECT carries the proxy URL's user and password
 PASS  an alert the proxy sends in the same segment as its 200 is read by TLS, not lost
-http fetch tls: 37 passed, 0 failed, 0 skipped
+PASS  h2: a small fetch takes little memory however large maxHeaderBytes is
+PASS  h2: a GET is answered over HTTP/2 when the server picks it
+PASS  h2: the next fetch is a new stream on the same connection
+PASS  h2: a POST sends its body
+PASS  h2: a body past the server's windows is sent whole
+PASS  h2: a body past the client's windows is read whole, a piece at a time
+PASS  h2: a fetch after a body left unread is answered
+PASS  h2: a HEAD has the length and no body
+PASS  h2: a 204 has no body
+PASS  h2: a 103 before the response is skipped
+PASS  h2: trailers end the body and are not fields
+PASS  h2: a redirect is followed
+PASS  h2: a redirect to an HTTP/1.1 site is followed
+PASS  h2: one client speaks both, each as its server picks
+PASS  h2: decodeContent decodes a gzip body
+PASS  h2: maxBodyBytes counts the decoded bytes
+PASS  h2: a HEAD's length is not held to maxBodyBytes
+PASS  h2: nor is a 304's
+PASS  h2: the length of a body is
+PASS  h2: the URL's host is :authority, and no host field is sent
+PASS  h2: a field's name is sent in lower case, its value as it is
+PASS  h2: the fields of an HTTP/1.1 connection are not sent
+PASS  h2: a Host the caller set is :authority instead
+PASS  h2: te: trailers is sent
+PASS  h2: a head with no room beside the preface waits for it to be sent
+PASS  h2: a head longer than the output is sent whole
+PASS  h2: and again on the same connection
+PASS  h2: a POST the server says it did not process is sent once more
+PASS  h2: and no more than once: the server saw two requests
+PASS  h2: a stream reset in a body is an error, not a short body
+PASS  h2: a connection dropped in a body is an error, not a short body
+PASS  h2: a response that comes before the body is sent is the answer
+PASS  h2: and the next fetch is answered
+PASS  h2: a response before a GOAWAY is read whole
+PASS  h2: and the next fetch opens a connection
+PASS  h2: a GOAWAY comes while a connection is idle
+PASS  h2: and no request is written to that connection
+PASS  h2: a server that closes instead of answering is an error
+PASS  h2: a response the server drops the connection after is read whole
+PASS  h2: and that connection is not used again
+PASS  h2: maxBodyBytes ends a body with no length
+PASS  h2: a server that never answers is a read timeout
+PASS  h2: totalTimeoutMs ends a body the server stopped sending
+PASS  h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs
+PASS  h2: 32 interim responses are skipped
+PASS  h2: and one more is an error
+PASS  h2: a head of 256 fields is taken
+PASS  h2: and one of 257 is an error
+PASS  h2: a long field value is read whole
+PASS  h2: a head near maxHeaderBytes is taken however many fields it is in
+PASS  h2: and one past it is an error that names it
+PASS  h2: a head past maxHeaderBytes is an error
+PASS  h2: so is one the connection does not decode
+PASS  h2: and one it does not gather
+PASS  h2: and a trailer section past it
+PASS  h2: with http2 cleared h2 is not offered, so a server with nothing else refuses
+PASS  h2: a connection is kept
+PASS  h2: other roots are asked of the server again
+PASS  h2: an empty distrust list changes nothing
+PASS  h2: a key distrusted since is asked of the server again
+PASS  h2: a connection is kept
+PASS  h2: and not used once http2 is cleared
+PASS  h2: through a CONNECT proxy
+PASS  h2: and the tunnel is used again
+PASS  h2: another proxy user opens a tunnel of their own
+PASS  h2: and no proxy is a connection of its own
+PASS  h2: a connection opened under no policy
+PASS  h2: is not used under one that refuses its address
+PASS  h2: a POST under a policy that permits it
+PASS  h2: the same policy uses the connection again
+PASS  h2: another policy opens its own, and its maxBodyBytes holds
+PASS  http/1.1: a head of 256 fields is read
+PASS  h2: a head of 256 fields is read
+PASS  http/1.1: and one of 257 is not
+PASS  h2: and one of 257 is not
+PASS  http/1.1: 256 fields in the head and the trailers together are read
+PASS  h2: 256 fields in the head and the trailers together are read
+PASS  http/1.1: and 257 are not
+PASS  h2: and 257 are not
+PASS  http/1.1: a head just under the default maxHeaderBytes is read
+PASS  h2: a head just under the default maxHeaderBytes is read
+PASS  http/1.1: and one past it is not
+PASS  h2: and one past it is not
+PASS  http/1.1: one value that fills the head is read
+PASS  h2: one value that fills the head is read
+PASS  http/1.1: and one past it is not
+PASS  h2: and one past it is not
+PASS  http/1.1: the head and the trailers each have maxHeaderBytes of their own
+PASS  h2: the head and the trailers each have maxHeaderBytes of their own
+PASS  http/1.1: trailers past maxHeaderBytes are not read
+PASS  h2: trailers past maxHeaderBytes are not read
+PASS  http/1.1: 32 interim responses with long heads are skipped
+PASS  h2: 32 interim responses with long heads are skipped
+PASS  http/1.1: and a 33rd is not
+PASS  h2: and a 33rd is not
+PASS  http/1.1: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB
+PASS  h2: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB
+PASS  http/1.1: and one just past 4 MB is not
+PASS  h2: and one just past 4 MB is not
+PASS  http/1.1: a head and trailers of 3.6 MB each are read
+PASS  h2: a head and trailers of 3.6 MB each are read
+PASS  http/1.1: trailers past 4 MB are not
+PASS  h2: trailers past 4 MB are not
+PASS  h2: a head that names one entry of the table 199 times is read
+PASS  h2: and one of 768 KB that does under 4 MB
+PASS  h2: a head in frames of 1000 bytes is read
+PASS  h2: one in frames of 500 is refused, and the error names the limit
+PASS  h2: a head that ends in 63 empty frames is read
+PASS  h2: and one that ends in 64 is refused
+PASS  h2: at any maxHeaderBytes
+PASS  h2: a head past maxHeaderBytes names it
+PASS  http/1.1: a fetch under the same limits uses the connection again
+PASS  http/1.1: a raised maxHeaderBytes holds for the next fetch
+PASS  http/1.1: and so does a lowered one
+PASS  http/1.1: and a lowered maxBodyBytes
+PASS  http/1.1: which is asked of a new connection too
+PASS  http/1.1: and a raised one
+PASS  h2: a fetch under the same limits uses the connection again
+PASS  h2: a raised maxHeaderBytes holds for the next fetch
+PASS  h2: and so does a lowered one
+PASS  h2: and a lowered maxBodyBytes
+PASS  h2: which is asked of a new connection too
+PASS  h2: and a raised one
+http fetch tls: 160 passed, 0 failed, 0 skipped
