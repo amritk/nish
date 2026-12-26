@@ -24,6 +24,13 @@
  * costs, because the work grows with the exponent's length, and every
  * certificate in use carries 65537 (RSA-3, docs/security/crypto-rsa.md).
  *
+ * **A key with the ROCA weakness is accepted** (CVE-2017-15361): its size and
+ * form are in order, and whether to go on trusting it is the caller's choice.
+ * `rsaIsRoca` tells one by its modulus (M. Nemec, M. Sys, P. Svenda, D. Klinec
+ * and V. Matyas, "The Return of Coppersmith's Attack: Practical Factorization
+ * of Widely Used RSA Moduli", ACM CCS 2017). The closest upstream is the
+ * authors' `roca-detect`; the test here is written from the paper.
+ *
  * **Verification** answers `false`, never a panic, for an unknown hash id, a
  * signature that is not exactly as long as the modulus or is not below it, a
  * negative salt length, and any encoding that is not exactly the one RFC 8017
@@ -295,6 +302,69 @@ export const rsaParsePublicKeyBits = (der: u8[], minBits: i32): RsaPublicKey | n
     return null
   }
   return new RsaPublicKey(n, e, bits)
+}
+
+// ---------------------------------------------------------------------------
+// The ROCA fingerprint (CVE-2017-15361)
+// ---------------------------------------------------------------------------
+
+/**
+ * The primes to 167 whose nonzero residues are not all powers of 65537. The
+ * library's keys use a product of small primes that holds every prime to 167
+ * for all sizes from 512 bits, so each of these must match. For the other odd
+ * primes to 167 every nonzero residue is a power of 65537, so they could tell
+ * only a modulus they divide, which no usable key has.
+ */
+const RSA_ROCA_PRIMES: readonly i32[] = [
+  11, 13, 17, 19, 37, 53, 61, 71, 73, 79, 97, 103, 107, 109, 127, 151, 157,
+]
+
+/** Whether the big-endian number `n` is a power of 65537 modulo the odd prime `p`, which is at most 167. */
+const isPowerOfF4 = (n: u8[], p: i32): boolean => {
+  // The table holds nothing outside this range; the bound proofs read it.
+  if (p < 3 || p > 167) {
+    return false
+  }
+  // A residue is below 168, so masking it to a byte changes nothing: the mask
+  // is what shows the compiler that the products below cannot overflow.
+  let residue: i32 = 0
+  for (const byte of n) {
+    residue = ((residue & 255) * 256 + toI32(byte)) % p
+  }
+  // The powers of 65537 come back to 1 within p - 1 steps, as p is a prime
+  // other than 65537.
+  let power: i32 = 1
+  for (let i: i32 = 1; i < p; i++) {
+    if (power === residue) {
+      return true
+    }
+    power = ((power & 255) * 65537) % p
+  }
+  return false
+}
+
+/**
+ * Whether a key's modulus has the ROCA fingerprint: the mark of a key made by
+ * the Infineon library of CVE-2017-15361, whose primes are chosen so narrowly
+ * that the modulus can be factored far faster than its size suggests. The
+ * verifiers and the parsers do not ask: such a key is accepted, and a caller
+ * that wants to warn about one, or refuse it, calls this. It costs less than
+ * one verification.
+ *
+ * `true` is not a proof. Every key that library made has the fingerprint, and
+ * about one ordinary modulus in 240 million has it by chance.
+ *
+ * @param key The key, from `rsaParsePublicKey` or `rsaParsePublicKeyBits`. For
+ *   one built by hand the answer means something only if those would accept it.
+ * @returns `true` when the modulus has the fingerprint.
+ */
+export const rsaIsRoca = (key: RsaPublicKey): boolean => {
+  for (const p of RSA_ROCA_PRIMES) {
+    if (!isPowerOfF4(key.n, p)) {
+      return false
+    }
+  }
+  return true
 }
 
 // ---------------------------------------------------------------------------

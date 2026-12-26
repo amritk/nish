@@ -1,8 +1,8 @@
 // `nish/net/buffer-pool`: a take returns the buffer given back last, or a new
 // one while fewer than the ceiling exist; a give-back zeroes the extent the
 // borrower used and leaves the rest; a warmed take/give loop moves the arena
-// by nothing. Each misuse panic has its own `net_buffer_pool_bad_*` program,
-// since a panic ends the process.
+// by nothing. Each misuse a give-back refuses has its own
+// `net_buffer_pool_bad_*` program.
 import { BufferPool } from "nish/net/buffer-pool";
 import { Suite } from "nish/testing";
 
@@ -40,7 +40,7 @@ export const main = (): number => {
   // give zeroes [0, used) and nothing past it: a marker past the extent stays.
   scribble(a, 10);
   a[40] = 7;
-  pool.give(a, 10);
+  t.ok("give answers true for a buffer it takes back", pool.give(a, 10));
   t.eqI32("give takes the buffer back", pool.lent(), 0);
   t.eqI32("give zeroes the used extent", nonZero(a, 0, 10), 0);
   t.eqI32("give leaves bytes past the used extent", toI32(a[40]), 7);
@@ -92,7 +92,7 @@ export const main = (): number => {
 
   // giveSecret wipes what was used; a buffer never written costs nothing.
   scribble(d3, 20);
-  pool.giveSecret(d3, 20);
+  t.ok("giveSecret answers true for a buffer it takes back", pool.giveSecret(d3, 20));
   t.eqI32("giveSecret zeroes the used extent", nonZero(d3, 0, 20), 0);
   t.eqI32("giveSecret takes the buffer back", pool.lent(), 0);
   const e: u8[] = pool.take();
