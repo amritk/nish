@@ -22,7 +22,7 @@ export interface GfxImages {
    * @param height - its height in pixels
    * @param layers - its layers
    * @param format - a `GFX_FORMAT_*` value
-   * @param flags - 0
+   * @param flags - 1 for every smaller level down to 1 by 1, or 0 for the full size alone
    * @returns 1, or 0 when it made nothing
    */
   make(image: number, width: number, height: number, layers: number, format: number, flags: number): number;
@@ -51,6 +51,11 @@ export interface GfxImages {
     width: number,
     height: number,
   ): number;
+  /**
+   * Makes the smaller levels of every layer written since the last call, and
+   * does nothing when none was. A frame calls it before it is submitted.
+   */
+  levels(): void;
   /**
    * Whether an image was made.
    *
