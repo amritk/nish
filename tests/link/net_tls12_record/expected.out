@@ -1,0 +1,119 @@
+PASS  AES-128-GCM: sealed handshake
+PASS  AES-128-GCM: sealed data
+PASS  AES-128-GCM: sealed empty data
+PASS  AES-128-GCM: sealed alert, past 32 bits
+PASS  AES-128-GCM: nothing is sealed at the limit
+PASS  AES-128-GCM: opened handshake
+PASS  AES-128-GCM: opened data
+PASS  AES-128-GCM: opened empty data
+PASS  AES-128-GCM: a replayed record
+PASS  AES-128-GCM: opened alert, past 32 bits
+PASS  AES-128-GCM: records opened with one bit flipped
+PASS  AES-128-GCM: refused records that spent a number
+PASS  AES-128-GCM: a handshake record relabelled as data
+PASS  AES-128-GCM: an empty handshake record
+PASS  AES-128-GCM: which spent its number
+PASS  AES-128-GCM: the tag of 2^14 bytes
+PASS  AES-128-GCM: 2^14 bytes opened
+PASS  AES-128-GCM: to the bytes sealed
+PASS  AES-128-GCM: a record of 2^14 + 1 bytes
+PASS  AES-128-GCM: a record too short for its tag
+PASS  AES-256-GCM: sealed handshake
+PASS  AES-256-GCM: sealed data
+PASS  AES-256-GCM: sealed empty data
+PASS  AES-256-GCM: sealed alert, past 32 bits
+PASS  AES-256-GCM: nothing is sealed at the limit
+PASS  AES-256-GCM: opened handshake
+PASS  AES-256-GCM: opened data
+PASS  AES-256-GCM: opened empty data
+PASS  AES-256-GCM: a replayed record
+PASS  AES-256-GCM: opened alert, past 32 bits
+PASS  AES-256-GCM: records opened with one bit flipped
+PASS  AES-256-GCM: refused records that spent a number
+PASS  AES-256-GCM: a handshake record relabelled as data
+PASS  AES-256-GCM: an empty handshake record
+PASS  AES-256-GCM: which spent its number
+PASS  AES-256-GCM: the tag of 2^14 bytes
+PASS  AES-256-GCM: 2^14 bytes opened
+PASS  AES-256-GCM: to the bytes sealed
+PASS  AES-256-GCM: a record of 2^14 + 1 bytes
+PASS  AES-256-GCM: a record too short for its tag
+PASS  ChaCha20-Poly1305: sealed handshake
+PASS  ChaCha20-Poly1305: sealed data
+PASS  ChaCha20-Poly1305: sealed empty data
+PASS  ChaCha20-Poly1305: sealed alert, past 32 bits
+PASS  ChaCha20-Poly1305: nothing is sealed at the limit
+PASS  ChaCha20-Poly1305: opened handshake
+PASS  ChaCha20-Poly1305: opened data
+PASS  ChaCha20-Poly1305: opened empty data
+PASS  ChaCha20-Poly1305: a replayed record
+PASS  ChaCha20-Poly1305: opened alert, past 32 bits
+PASS  ChaCha20-Poly1305: records opened with one bit flipped
+PASS  ChaCha20-Poly1305: refused records that spent a number
+PASS  ChaCha20-Poly1305: a handshake record relabelled as data
+PASS  ChaCha20-Poly1305: an empty handshake record
+PASS  ChaCha20-Poly1305: which spent its number
+PASS  ChaCha20-Poly1305: the tag of 2^14 bytes
+PASS  ChaCha20-Poly1305: 2^14 bytes opened
+PASS  ChaCha20-Poly1305: to the bytes sealed
+PASS  ChaCha20-Poly1305: a record of 2^14 + 1 bytes
+PASS  ChaCha20-Poly1305: a record too short for its tag
+PASS  a new direction has no keys
+PASS  and seals nothing
+PASS  and opens nothing
+PASS  a suite outside the profile
+PASS  an AES-128 key of 32 bytes
+PASS  an AES-GCM IV of 12 bytes
+PASS  a ChaCha20 key of 16 bytes
+PASS  a ChaCha20 IV of 4 bytes
+PASS  none of which left keys
+PASS  a suite that installs
+PASS  is protected
+PASS  a second install
+PASS  starts again at record 0 with the new keys
+PASS  an install that fails
+PASS  leaves no earlier keys either
+PASS  an AES-GCM install after a ChaCha20 one
+PASS  opens its next record
+PASS  a cleared direction has no keys
+PASS  nor a sequence number
+PASS  nor a content type
+PASS  and seals nothing
+PASS  a ChangeCipherSpec
+PASS  a type past application data
+PASS  an empty handshake
+PASS  an empty alert
+PASS  a window past the data
+PASS  a negative offset
+PASS  a negative length
+PASS  a negative place
+PASS  a record one byte too long for its array
+PASS  2^14 + 1 bytes
+PASS  a negative sequence number
+PASS  the last sequence number
+PASS  which is kept
+PASS  no refusal wrote a byte
+PASS  a direction seals 2^24 records
+PASS  the last of them fills its array
+PASS  and there is no next
+PASS  a window past the record
+PASS  a negative offset
+PASS  a negative place
+PASS  less than a header
+PASS  less than the header says
+PASS  a ChangeCipherSpec
+PASS  a type no record has
+PASS  a header that says TLS 1.1
+PASS  a length no record has
+PASS  a negative sequence number
+PASS  the last sequence number
+PASS  no refusal wrote a byte
+PASS  a record that is good after all
+PASS  content that does not fit its array
+PASS  spends its number
+PASS  an explicit nonce that is not the sequence number
+PASS  a record sealed inside an array
+PASS  with nothing around it
+PASS  and opened inside another
+PASS  to its content alone
+net/tls/record12: 118 passed, 0 failed, 0 skipped

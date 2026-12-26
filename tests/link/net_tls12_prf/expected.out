@@ -1,0 +1,39 @@
+PASS  each suite's hash, key and IV lengths, and 0 outside the profile
+PASS  the published SHA-256 PRF vector
+PASS  the published SHA-384 PRF vector
+PASS  one byte is the first of a longer output
+PASS  the longest output is derived whole
+PASS  no bytes asked for
+PASS  a negative length
+PASS  an output past the limit
+PASS  SHA-1's hash length
+PASS  a label and a seed at their limits
+PASS  a label past the limit
+PASS  a seed past the limit
+PASS  a label that is not ASCII
+PASS  the extended master secret, SHA-256
+PASS  the extended master secret, SHA-384
+PASS  a session hash one byte short
+PASS  a session hash of the other hash
+PASS  an empty pre-master secret
+PASS  an extended master secret under SHA-1
+PASS  the pre-master secret is still the caller's
+PASS  the AES-128-GCM key block
+PASS  the AES-256-GCM key block, under SHA-384
+PASS  the ChaCha20-Poly1305 key block
+PASS  keys for a suite outside the profile
+PASS  keys from a master secret of 47 bytes
+PASS  a client random of 31 bytes
+PASS  a server random of 33 bytes
+PASS  a client key array of 15 bytes
+PASS  a server key array of 32 bytes
+PASS  a client IV array of 12 bytes
+PASS  a server IV array of 3 bytes
+PASS  the client's verify_data, SHA-256
+PASS  the server's verify_data, SHA-256
+PASS  the client's verify_data, SHA-384
+PASS  the server's verify_data, SHA-384
+PASS  verify_data over a transcript hash one byte too long
+PASS  verify_data under a master secret of 47 bytes
+PASS  verify_data under SHA-1
+net/tls/prf12: 38 passed, 0 failed, 0 skipped
