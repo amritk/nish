@@ -440,6 +440,31 @@ async function splitting(t: Tally, wide: string, pem: string): Promise<void> {
   t.check(said(`${done} answered, ${whole} bytes, ${ms} ms`, done === 2 && whole === 24365 && ms < toI64(3000)), "an answer read by the fetch that leaves wakes the one it is for")
 }
 
+/** Asks for `url` on a connection of its own, once a fetch with a shorter deadline has given up. */
+async function later(url: string, options: HttpOptions): Promise<string> {
+  await sleep(600)
+  const text: string = await ask(url, options)
+  return text
+}
+
+/** The fetch that waits on the socket gives up, having read nothing, while another is parked. */
+async function abandoning(t: Tally, wide: string, pem: string): Promise<void> {
+  const options: HttpOptions = trusting(pem)
+  options.readTimeoutMs = 4000
+  const short: HttpOptions = trusting(pem)
+  short.totalTimeoutMs = 200
+  const pool: FetchPool = new FetchPool()
+  await together(new Batch(`${wide}/echo/`, options, pool), 1)
+  const reader: Batch = new Batch(`${wide}/silent/`, short, pool)
+  const parked: Batch = new Batch(`${wide}/hold-2/`, options, pool)
+  reader.clear(1)
+  parked.clear(1)
+  const start: i64 = monotonicNanos()
+  const [_a, _b, _c] = await awaitAll(one(reader, 0), one(parked, 0), later(`${wide}/hold-2/1`, options))
+  const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
+  t.check(said(`${reader.codes[0]} ${parked.codes[0]} ${parked.texts[0]}, ${ms} ms`, reader.codes[0] === HTTP_E_TOTAL_TIMEOUT && parked.codes[0] === HTTP_E_NONE && ms < toI64(3000)), "a fetch that gives up its wait on the socket hands it to one that is parked")
+}
+
 async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<void> {
   const b: Batch = new Batch(`${wide}/big-1000000/`, options, new FetchPool())
   const done: i32 = await together(b, 8)
@@ -486,6 +511,7 @@ async function client(widePort: i32, narrowPort: i32, pem: string, otherPem: str
   await unkept(t, wide, options)
   await stalling(t, wide, pem)
   await splitting(t, wide, pem)
+  await abandoning(t, wide, pem)
   await bodies(t, wide, options)
   console.log(`${t.passed} checks passed, ${t.failed} failed`)
   return t.failed === 0 ? 0 : 1

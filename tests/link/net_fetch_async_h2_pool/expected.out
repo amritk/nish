@@ -50,6 +50,7 @@ PASS  a connection that went silent takes no further fetch
 PASS  a fetch whose own deadline is short leaves the connection to the others
 PASS  short deadlines give up a connection silent for readTimeoutMs
 PASS  an answer read by the fetch that leaves wakes the one it is for
+PASS  a fetch that gives up its wait on the socket hands it to one that is parked
 PASS  8 bodies of 1 MB arrive whole over one connection
 PASS  8 POST bodies of 300 kB arrive whole over one connection
-54 checks passed, 0 failed
+55 checks passed, 0 failed
