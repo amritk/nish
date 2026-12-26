@@ -67,7 +67,7 @@
     "std-term-frame": { "n": 600, "instructions": 165541407, "commit": "e65459b90", "valgrind": "valgrind-3.22.0" },
     "std-raster": { "n": 400, "instructions": 136938571 },
     "std-synth": { "n": 60, "instructions": 110069992 },
-    "sound-parts": { "n": 2000, "instructions": 192167548, "commit": "18036e808", "valgrind": "valgrind-3.22.0" },
+    "sound-parts": { "n": 2000, "instructions": 192167548, "commit": "860cac97a", "valgrind": "valgrind-3.22.0" },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-format": { "n": 180, "instructions": 137379898, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-parse": { "n": 150, "instructions": 144466814, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },

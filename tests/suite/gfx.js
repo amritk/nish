@@ -366,7 +366,7 @@ export const gfxMat4AllocSections = () => {
     let owner = ""
     for (const line of source.split("\n")) {
       owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
-      const method = /^ {2}(\w+)\(.*\{$/.exec(line)?.[1]
+      const method = /^ {2}(\w+)\(/.exec(line)?.[1]
       const plain = /^export const (\w+) = \(/.exec(line)?.[1]
       if (owner !== "" && method !== undefined && method !== "constructor") {
         wanted.push(`nish.${owner}.${method}`)

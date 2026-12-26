@@ -71,6 +71,9 @@ const DEFAULT_RATE: f64 = 48000.0
 /** The highest pitch made, as a share of the rate: just under the half that no samples can hold. */
 const TOP_SHARE: f64 = 0.45
 
+/** The resonance at which a filter has no bump: the square root of a half. */
+const FLAT_Q: f64 = 0.7071067811865476
+
 /** A sample beyond this is a fault upstream, not a sound. */
 const SAMPLE_LIMIT: f32 = 1000000.0
 
@@ -116,6 +119,9 @@ const framesOf = (seconds: f64, rate: f64): f64 => Math.max(within(seconds, 0.0,
 /** A gain, or 0 when it is not one. */
 const gainOf = (gain: f64): f64 => within(gain, -GAIN_LIMIT, GAIN_LIMIT, 0.0)
 
+/** The cookbook's `A`: the square root of a gain given in dB. */
+const rootGainOf = (db: f64): f64 => Math.exp((within(db, -60.0, 60.0, 0.0) * Math.log(10.0)) / 40.0)
+
 /** The sample, or silence when it is not one. A NaN fails the comparison. */
 const clean = (x: f32): f32 => (Math.abs(x) <= SAMPLE_LIMIT ? x : 0.0)
 
@@ -124,6 +130,12 @@ const clean4 = (x: f32x4): f32x4 => select(le(abs(x), splatF32x4(SAMPLE_LIMIT)),
 
 /** State, or zero once it is too quiet to matter. */
 const settle = (x: f64): f64 => (Math.abs(x) < QUIET ? 0.0 : x)
+
+/** `settle` for a sample. */
+const settle32 = (x: f32): f32 => (Math.abs(x) < toF32(QUIET) ? 0.0 : x)
+
+/** A phase put back under 1. A step is under 1, so once is enough. */
+const wrapped = (phase: f64): f64 => (phase >= 1.0 ? phase - 1.0 : phase)
 
 /** A block of `frames` samples of silence. */
 const silence = (frames: i32): f32[] => {
@@ -307,8 +319,7 @@ export class Wave {
     let phase = this.phase
     for (let i: i32 = 0; i < n; i++) {
       out[i] = toF32(phase + phase - 1.0 - roundJump(phase, step))
-      phase += step
-      phase = phase >= 1.0 ? phase - 1.0 : phase
+      phase = wrapped(phase + step)
       step += change
     }
     this.phase = phase
@@ -335,8 +346,7 @@ export class Wave {
       const other = phase < 0.5 ? phase + 0.5 : phase - 0.5
       const flat: f64 = phase < 0.5 ? 1.0 : -1.0
       out[i] = toF32(flat + roundJump(phase, step) - roundJump(other, step))
-      phase += step
-      phase = phase >= 1.0 ? phase - 1.0 : phase
+      phase = wrapped(phase + step)
       step += change
     }
     this.phase = phase
@@ -365,8 +375,7 @@ export class Wave {
       const high = low < 0.5 ? low + 0.5 : low - 0.5
       const line = low < 0.5 ? 4.0 * low - 1.0 : 3.0 - 4.0 * low
       out[i] = toF32(line + 8.0 * step * (roundCorner(low, step) - roundCorner(high, step)))
-      phase += step
-      phase = phase >= 1.0 ? phase - 1.0 : phase
+      phase = wrapped(phase + step)
       step += change
     }
     this.phase = phase
@@ -430,10 +439,8 @@ export class Fm {
     let modPhase = this.modPhase
     for (let i: i32 = 0; i < n; i++) {
       out[i] = toF32(sineOfTurns(phase + depth * sineOfTurns(modPhase)))
-      phase += step
-      phase = phase >= 1.0 ? phase - 1.0 : phase
-      modPhase += modStep
-      modPhase = modPhase >= 1.0 ? modPhase - 1.0 : modPhase
+      phase = wrapped(phase + step)
+      modPhase = wrapped(modPhase + modStep)
       step += change
       modStep += modChange
       depth += depthChange
@@ -648,21 +655,22 @@ export class Adsr {
    * @param out the block to overwrite
    */
   fill(out: f32[]): void {
+    const { rise, fall, rest, leave } = this
     let stage = this.stage
     let level = this.level
     const n = toI32(out.length)
     for (let i: i32 = 0; i < n; i++) {
       out[i] = toF32(level)
       if (stage === ATTACK) {
-        level += this.rise
+        level += rise
         if (level >= 1.0) {
           level = 1.0
           stage = HOLD
         }
       } else if (stage === HOLD) {
-        level = this.rest + settle((level - this.rest) * this.fall)
+        level = rest + settle((level - rest) * fall)
       } else if (stage === RELEASE) {
-        level = (level + UNDER) * this.leave - UNDER
+        level = (level + UNDER) * leave - UNDER
         if (level <= 0.0) {
           level = 0.0
           stage = IDLE
@@ -821,7 +829,7 @@ export class Filter {
   private aim(hz: f64, q: f64): void {
     const angle = within(hz / this.rate, 1.0 / this.rate, TOP_SHARE, TOP_SHARE) * TURN
     this.cos = Math.cos(angle)
-    this.alpha = Math.sin(angle) / (2.0 * within(q, 0.05, 100.0, 0.7071067811865476))
+    this.alpha = Math.sin(angle) / (2.0 * within(q, 0.05, 100.0, FLAT_Q))
   }
 
   /** Take a setting as the cookbook writes it, with `a0` still to divide by. */
@@ -890,7 +898,7 @@ export class Filter {
    */
   peak(hz: f64, q: f64, db: f64): void {
     this.aim(hz, q)
-    const a = Math.exp((within(db, -60.0, 60.0, 0.0) * Math.log(10.0)) / 40.0)
+    const a = rootGainOf(db)
     const wide = this.alpha * a
     const thin = this.alpha / a
     this.take(1.0 + wide, -2.0 * this.cos, 1.0 - wide, 1.0 + thin, -2.0 * this.cos, 1.0 - thin)
@@ -918,8 +926,8 @@ export class Filter {
 
   /** Both shelves: the high one is the low one with the sign of each cosine turned. */
   private shelf(hz: f64, db: f64, side: f64): void {
-    this.aim(hz, 0.7071067811865476)
-    const a = Math.exp((within(db, -60.0, 60.0, 0.0) * Math.log(10.0)) / 40.0)
+    this.aim(hz, FLAT_Q)
+    const a = rootGainOf(db)
     const up = a + 1.0
     const down = (a - 1.0) * side
     const cos = this.cos
@@ -1184,8 +1192,7 @@ export class Delay {
         }
         // Cleaned as a sum too: a delay moved fast enough can feed the loop more
         // than it took out, and it would grow without end.
-        let put: f32 = clean(clean(out[i]) + y * back)
-        put = Math.abs(put) < toF32(QUIET) ? 0.0 : put
+        const put: f32 = settle32(clean(clean(out[i]) + y * back))
         ring[at] = put
         if (at < 3) {
           const copy = size + at
@@ -1279,8 +1286,9 @@ export class Pluck {
     let total: f32 = 0.0
     for (let i: i32 = 0; i < size && i < toI32(loop.length); i++) {
       state = nextNoise(state)
-      loop[i] = levelOf(state) * hard
-      total += levelOf(state) * hard
+      const x: f32 = levelOf(state) * hard
+      loop[i] = x
+      total += x
     }
     this.state = state
     // A steady push is the one thing the loop barely quietens, so take it out.
@@ -1310,7 +1318,7 @@ export class Pluck {
         before = y
         const put: f32 = tune * (dull - gave) + seen
         seen = dull
-        gave = Math.abs(put) < toF32(QUIET) ? 0.0 : put
+        gave = settle32(put)
         loop[at] = gave
         at = at + 1 < size ? at + 1 : 0
       }
@@ -1349,10 +1357,9 @@ export const resample = (out: f32[], from: readonly f32[], at: f64, step: f64): 
   const pace = within(step, -1000.0, 1000.0, 0.0)
   const end = toF64(from.length)
   const n = toI32(out.length)
-  let place = at
   for (let i: i32 = 0; i < n; i++) {
     // Counted from the start, so no error builds up along the block.
-    place = at + toF64(i) * pace
+    const place = at + toF64(i) * pace
     let y: f32 = 0.0
     if (place > -1.0 && place < end) {
       const floor = Math.floor(place)

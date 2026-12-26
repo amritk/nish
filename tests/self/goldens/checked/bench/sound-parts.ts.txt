@@ -21,6 +21,7 @@ import Math.atan2 from "nish/math" -> function @nish.atan2F64
 const TURN: f64 = 6.283185307179586
 const DEFAULT_RATE: f64 = 48000
 const TOP_SHARE: f64 = 0.45
+const FLAT_Q: f64 = 0.7071067811865476
 const SAMPLE_LIMIT: f32 = 1000000
 const GAIN_LIMIT: f64 = 1000
 const LONGEST: f64 = 3600
@@ -178,6 +179,12 @@ function gainOf(gain: f64): f64 -> @nish.gainOf
   calls: nish.within
   stackSites=0 stackLocals=0
   callee +0:36 within -> @nish.within
+function rootGainOf(db: f64): f64 -> @nish.rootGainOf
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: db
+  calls: llvm.exp.f64 llvm.log.f64 nish.within
+  stackSites=0 stackLocals=0
+  callee +0:48 within -> @nish.within
 function clean(x: f32): f32 -> @nish.clean
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
@@ -190,6 +197,15 @@ function settle(x: f64): f64 -> @nish.settle
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
   calls: llvm.fabs.f64
+  stackSites=0 stackLocals=0
+function settle32(x: f32): f32 -> @nish.settle32
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: llvm.fabs.f32
+  stackSites=0 stackLocals=0
+function wrapped(phase: f64): f64 -> @nish.wrapped
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: phase
   stackSites=0 stackLocals=0
 function silence(frames: i32): f32[] -> @nish.silence
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -265,7 +281,7 @@ function Wave.saw(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.saw [expo
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: hz
-  calls: nish.roundJump nish.shareOf
+  calls: nish.roundJump nish.shareOf nish.wrapped
   pointer this: size=24 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -277,11 +293,12 @@ function Wave.saw(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.saw [expo
   local -2:9 phase: f64 (let)
   local -1:14 i: i32 (let)
   callee +0:44 roundJump -> @nish.roundJump
+  callee +1:15 wrapped -> @nish.wrapped
 function Wave.square(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.square [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: hz
-  calls: nish.roundJump nish.shareOf
+  calls: nish.roundJump nish.shareOf nish.wrapped
   pointer this: size=24 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -296,11 +313,12 @@ function Wave.square(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.square
   local -1:13 flat: f64 (const)
   callee +0:29 roundJump -> @nish.roundJump
   callee +0:54 roundJump -> @nish.roundJump
+  callee +1:15 wrapped -> @nish.wrapped
 function Wave.triangle(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.triangle [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: hz
-  calls: nish.roundCorner nish.shareOf
+  calls: nish.roundCorner nish.shareOf nish.wrapped
   pointer this: size=24 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -316,6 +334,7 @@ function Wave.triangle(this: Wave, out: f32[], hz: f64): void -> @nish.Wave.tria
   local -1:13 line: f64 (const)
   callee +0:43 roundCorner -> @nish.roundCorner
   callee +0:68 roundCorner -> @nish.roundCorner
+  callee +1:15 wrapped -> @nish.wrapped
 function Fm.constructor(this: Fm, rate: i32): void -> @nish.Fm.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: rate
@@ -327,7 +346,7 @@ function Fm.fill(this: Fm, out: f32[], hz: f64, ratio: f64, index: f64): void ->
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: hz index
-  calls: nish.shareOf nish.sineOfTurns nish.within
+  calls: nish.shareOf nish.sineOfTurns nish.within nish.wrapped
   pointer this: size=48 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -350,6 +369,8 @@ function Fm.fill(this: Fm, out: f32[], hz: f64, ratio: f64, index: f64): void ->
   local -1:14 i: i32 (let)
   callee +0:22 sineOfTurns -> @nish.sineOfTurns
   callee +0:50 sineOfTurns -> @nish.sineOfTurns
+  callee +1:15 wrapped -> @nish.wrapped
+  callee +2:18 wrapped -> @nish.wrapped
 function nextNoise(x: u32): u32 -> @nish.nextNoise
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -462,11 +483,15 @@ function Adsr.fill(this: Adsr, out: f32[]): void -> @nish.Adsr.fill [exported me
   pointer this: size=48 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -5:11 rise: f64 (const)
+  local -5:19 fall: f64 (const)
+  local -5:25 rest: f64 (const)
+  local -5:31 leave: f64 (const)
   local -4:9 stage: i32 (let)
   local -3:9 level: f64 (let)
   local -2:11 n: i32 (const)
   local -1:14 i: i32 (let)
-  callee +8:29 settle -> @nish.settle
+  callee +8:24 settle -> @nish.settle
 function Decay.constructor(this: Decay, rate: i32, seconds: f64): void -> @nish.Decay.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: rate seconds
@@ -589,12 +614,12 @@ function Filter.peak(this: Filter, hz: f64, q: f64, db: f64): void -> @nish.Filt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Filter.aim
   escaping: db hz q
-  calls: llvm.exp.f64 llvm.log.f64 nish.Filter.aim nish.Filter.take nish.within
+  calls: nish.Filter.aim nish.Filter.take nish.rootGainOf
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.Filter.aim#0 nish.Filter.take#0
   stackSites=0 stackLocals=0
   callee +0:5 Filter.aim -> @nish.Filter.aim
   local +1:11 a: f64 (const)
-  callee +1:25 within -> @nish.within
+  callee +1:15 rootGainOf -> @nish.rootGainOf
   local +2:11 wide: f64 (const)
   local +3:11 thin: f64 (const)
   callee +4:5 Filter.take -> @nish.Filter.take
@@ -618,12 +643,12 @@ function Filter.shelf(this: Filter, hz: f64, db: f64, side: f64): void -> @nish.
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Filter.aim
   escaping: db hz
-  calls: llvm.exp.f64 llvm.log.f64 llvm.sqrt.f64 nish.Filter.aim nish.Filter.take nish.within
+  calls: llvm.sqrt.f64 nish.Filter.aim nish.Filter.take nish.rootGainOf
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.Filter.aim#0 nish.Filter.take#0
   stackSites=0 stackLocals=0
   callee +0:5 Filter.aim -> @nish.Filter.aim
   local +1:11 a: f64 (const)
-  callee +1:25 within -> @nish.within
+  callee +1:15 rootGainOf -> @nish.rootGainOf
   local +2:11 up: f64 (const)
   local +3:11 down: f64 (const)
   local +4:11 cos: f64 (const)
@@ -749,31 +774,32 @@ function Delay.run(this: Delay, out: f32[], frames: f64, feedback: f64): void ->
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: feedback frames
-  calls: llvm.fabs.f32 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 nish.clean nish.cubic nish.within
+  calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 nish.clean nish.cubic nish.settle32 nish.within
   pointer this: size=24 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -28:11 n: i32 (const)
-  local -27:11 ring: f32[] (const)
-  local -26:11 size: i32 (const)
-  local -22:11 to: f64 (const)
-  callee -22:16 within -> @nish.within
-  local -21:9 delay: f64 (let)
-  local -20:11 change: f64 (const)
-  local -19:11 back: f32 (const)
-  callee -19:24 within -> @nish.within
-  local -18:9 at: i32 (let)
-  local -17:14 i: i32 (let)
-  local -14:13 place: f64 (const)
-  local -13:13 whole: i32 (const)
-  local -12:13 t: f32 (const)
-  local -11:11 y: f32 (let)
-  local -9:15 back2: i32 (const)
-  local -8:15 from: i32 (const)
-  callee -6:15 cubic -> @nish.cubic
-  local -2:13 put: f32 (let)
-  callee -2:24 clean -> @nish.clean
-  callee -2:30 clean -> @nish.clean
+  local -27:11 n: i32 (const)
+  local -26:11 ring: f32[] (const)
+  local -25:11 size: i32 (const)
+  local -21:11 to: f64 (const)
+  callee -21:16 within -> @nish.within
+  local -20:9 delay: f64 (let)
+  local -19:11 change: f64 (const)
+  local -18:11 back: f32 (const)
+  callee -18:24 within -> @nish.within
+  local -17:9 at: i32 (let)
+  local -16:14 i: i32 (let)
+  local -13:13 place: f64 (const)
+  local -12:13 whole: i32 (const)
+  local -11:13 t: f32 (const)
+  local -10:11 y: f32 (let)
+  local -8:15 back2: i32 (const)
+  local -7:15 from: i32 (const)
+  callee -5:15 cubic -> @nish.cubic
+  local -1:15 put: f32 (const)
+  callee -1:26 settle32 -> @nish.settle32
+  callee -1:35 clean -> @nish.clean
+  callee -1:41 clean -> @nish.clean
   local +2:17 copy: i32 (const)
 function Pluck.constructor(this: Pluck, rate: i32, lowestHz: f64, seed: i32): void -> @nish.Pluck.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -815,14 +841,14 @@ function Pluck.strike(this: Pluck, hz: f64, level: f64, seconds: f64, damping: f
   local +16:9 total: f32 (let)
   local +17:14 i: i32 (let)
   callee +18:15 nextNoise -> @nish.nextNoise
-  callee +19:17 levelOf -> @nish.levelOf
-  callee +20:16 levelOf -> @nish.levelOf
-  local +24:11 mean: f32 (const)
-  local +25:14 i: i32 (let)
+  local +19:13 x: f32 (const)
+  callee +19:22 levelOf -> @nish.levelOf
+  local +25:11 mean: f32 (const)
+  local +26:14 i: i32 (let)
 function Pluck.fill(this: Pluck, out: f32[]): void -> @nish.Pluck.fill [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: llvm.fabs.f32
+  calls: nish.settle32
   pointer this: size=64 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -840,6 +866,7 @@ function Pluck.fill(this: Pluck, out: f32[]): void -> @nish.Pluck.fill [exported
   local -8:11 y: f32 (let)
   local -5:15 dull: f32 (const)
   local -3:15 put: f32 (const)
+  callee -1:16 settle32 -> @nish.settle32
 function sampleAt(xs: readonly f32[], place: f64): f32 -> @nish.sampleAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish.clean
@@ -850,17 +877,17 @@ function sampleAt(xs: readonly f32[], place: f64): f32 -> @nish.sampleAt
 function resample(out: f32[], from: readonly f32[], at: f64, step: f64): f64 -> @nish.resample [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: at step
+  escaping: step
   calls: llvm.fptosi.sat.i32.f64 nish.clean nish.cubic nish.sampleAt nish.within nish_floor
   pointer out: size=0 writesThrough=true captured=false
   pointer from: size=0 writesThrough=true captured=false passedTo=nish.sampleAt#0 nish.sampleAt#0 nish.sampleAt#0 nish.sampleAt#0
   stackSites=0 stackLocals=0
-  local -24:9 pace: f64 (const)
-  callee -24:16 within -> @nish.within
-  local -23:9 end: f64 (const)
-  local -22:9 n: i32 (const)
-  local -21:7 place: f64 (let)
+  local -23:9 pace: f64 (const)
+  callee -23:16 within -> @nish.within
+  local -22:9 end: f64 (const)
+  local -21:9 n: i32 (const)
   local -20:12 i: i32 (let)
+  local -18:11 place: f64 (const)
   local -17:9 y: f32 (let)
   local -15:13 floor: f64 (const)
   local -14:13 b: i32 (const)

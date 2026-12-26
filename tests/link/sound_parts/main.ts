@@ -116,7 +116,7 @@ const impulse = (n: i32): f32[] => {
 const tone = (n: i32, hz: f64): f32[] => {
   const xs = quiet(n)
   for (let i: i32 = 0; i < toI32(xs.length); i++) {
-    xs[i] = toF32(Math.sin((6.283185307179586 * hz * toF64(i)) / toF64(RATE)))
+    xs[i] = toF32(Math.sin((TURN * hz * toF64(i)) / toF64(RATE)))
   }
   return xs
 }
