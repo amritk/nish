@@ -61,9 +61,10 @@ Tests:
 `plainText` escapes C0, DEL, C1, U+061C, U+200E, U+200F, U+2028 to U+202E and
 U+2066 to U+2069. `emitSchema` passes the whole module through it, so no path
 into the module needs a call of its own. A line break, a tab (the module's own,
-or one in a schema's text), U+2028 and U+2029 are kept there. `refuse` passes
-each refusal through it and `SchemaGen.warn` each warning, and there all of
-those are escaped too. `sayError` in `cli.ts` writes every message, and passes the
+or one in a schema's text), U+2028 and U+2029 are kept there.
+
+`refuse` passes each refusal through it and `SchemaGen.warn` each warning, and
+there all of those are escaped too. `sayError` in `cli.ts` writes every message, and passes the
 whole line through it again, with the path or argument the line names. The usage
 lines beside a usage error are the only other text on stderr, and are constant.
 The schema `--emit-schema` writes goes through it as the module does.

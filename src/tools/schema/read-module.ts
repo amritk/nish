@@ -161,8 +161,8 @@ class LineScan {
 
 /**
  * How many arrays and maps `type` nests. `reverse.ts` calls itself once for
- * each, so the reader bounds them. No schema of the generator's comes near the
- * bound: each level is one or more of its JSON, which stops at the same depth.
+ * each, so the reader bounds them. A module nish schema wrote passes the bound
+ * only through a chain of `$ref`s: JSON written in place stops at the same depth.
  */
 const typeLevels = (type: string): i32 => {
   let levels: i32 = 0

@@ -865,10 +865,11 @@ fidelity has two halves:
    byte-identical to the first one below the header. The header cannot be: it
    names the input file, its SHA-256 and the flags. The command checks this half
    itself on every run and refuses a module that does not come back, so what the
-   reader or the writer fails to carry is a refusal and never a silent loss. Four
-   kinds of module the generator wrote are refused so: an `@example` that holds a
-   U+2029; two keys of one schema that make the same tag (`"x-a b"` beside
-   `"x-a\nb"`); a `$comment` that spells out the note a placeholder gets; and a
+   reader or the writer fails to carry is a refusal and never a silent loss. Some
+   modules the generator wrote are refused so, such as one with an `@example` that
+   holds a U+2029; two keys of one schema that make the same tag (`"x-a b"` beside
+   `"x-a\nb"`); a kept keyword whose name has a space before a `{`, `[` or `"` four
+   times or more; a `$comment` that spells out the note a placeholder gets; or a
    type nested so deep, through a chain of `$ref`s, that its schema written in
    place is past the 128 levels JSON may have.
 2. **The verdicts are the same**, class against class: the class generated from
@@ -907,8 +908,8 @@ line the generator does not write is refused with its number.
 - `title` and `description` share one comment, so text that could be read either
   way may change places. The module that comes back is the same;
 - a module whose comment cannot be told from one the generator writes itself is
-  refused, though `nish schema` wrote it: a `$comment` that spells out one
-  of its own notes, or an `@example` with a U+2029 in it.
+  refused, though `nish schema` wrote it, such as one with a `$comment` that
+  spells out one of its own notes, or an `@example` with a U+2029 in it.
 
 ### 8.2 The corpus
 

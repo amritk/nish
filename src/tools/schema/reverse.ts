@@ -643,7 +643,7 @@ export class SchemaWriter {
     return out.toText()
   }
 
-  /** The field, or else the class, whose schema keeps the document from being read as JSON. */
+  /** The field whose schema keeps the document from being read as JSON, or "the module" when none does alone. */
   brokenPlace(): string {
     const classes = this.reader.classes
     for (let i = 0; i < classes.length; i++) {
