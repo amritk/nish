@@ -44,6 +44,10 @@ PASS  no scheme the client signs with: two messages
 PASS  no scheme the client signs with: an empty Certificate
 PASS  no scheme the client signs with: connected
 PASS  no scheme the client signs with: Finished
+PASS  one certificate, two clients: the first: the flight is taken
+PASS  one certificate, two clients: the second: the flight is taken
+PASS  one certificate, two clients: the second is connected
+PASS  one certificate, two clients: the second sends three messages
 PASS  a wiped key: the flight is taken
 PASS  a wiped key: failed
 PASS  a wiped key: the alert
@@ -55,4 +59,4 @@ PASS  a key of 31 bytes: refused
 PASS  a key of 31 bytes: nothing written
 PASS  a chain past the longest message: refused
 PASS  a chain past the longest message: nothing written
-tls client handshake: 57 passed, 0 failed, 0 skipped
+tls client handshake: 61 passed, 0 failed, 0 skipped

@@ -69,7 +69,7 @@ Fetches `url` without blocking the process: the task waits on the executor while
 
 <scalar-card title="fetch​Sync" icon="phosphor/regular/function" href="#fetchsync">
 
-One fetch on a client of its own, closed once the body has been read or the fetch failed.
+One fetch on a client of its own, closed once the body has been read or the fetch failed; a client certificate's key is wiped before it returns.
 
 </scalar-card>
 
@@ -337,7 +337,7 @@ The response with its body, or the failure: never a panic.
 ### fetchSync
 
 One fetch on a client of its own, closed once the body has been read or
-the fetch failed. Null on a failure, with no way to say why: a program
+the fetch failed; a client certificate's key is wiped before it returns. Null on a failure, with no way to say why: a program
 that reports its errors fetches through a `FetchSyncClient`.
 
 ```ts

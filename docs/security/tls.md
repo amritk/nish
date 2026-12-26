@@ -1248,7 +1248,17 @@ still answers": `TlsServer` refuses any other message there).
   own. The configuration borrows that object, so one certificate serves many
   connections, and the owner calls `wipe` after the last. A client whose
   certificate was wiped first fails with `internal_error` and does not sign
-  with zeros ("a wiped key: failed", "a wiped key: the alert").
+  with zeros ("a wiped key: failed", "a wiped key: the alert"). Wiping a client
+  leaves the certificate whole for the next one ("one certificate, two
+  clients: the second is connected", "… sends three messages").
+- **A flight cut off.** After a signing that failed, `TlsClient.takeOutput`
+  still hands over the Certificate it wrote before it; `TlsRecordClient` fails
+  first and never sends it. A `TlsRecordClient` driven by hand answers open
+  while a chain longer than its output buffer is still being sealed, so one
+  closed before `output` is drained sends part of a Certificate and then its
+  `close_notify`. The server sees a handshake that did not finish.
+  `tlsConnectWith` and both fetch clients drain the flight before they answer.
+  **Untested:** no check drives either case.
 - **What `start` refuses.** An empty chain, an empty certificate, a key of
   other than 32 bytes and a chain too long for one handshake message are
   `internal_error` before a byte is written ("an empty chain", "an empty
@@ -1258,7 +1268,7 @@ still answers": `TlsServer` refuses any other message there).
   no certificate, a malformed one or more than one handshake message holds
   ("the longest chain of its certificate", "a chain one certificate longer"),
   and for a key that is encrypted, not P-256, or not the first
-  certificate's. It wipes its own copy of the key (NL2541 refuses the module without that). `net_tls_client_auth` has a case
+  certificate's. It wipes its own copy of the key (NL2440 refuses the module without that). `net_tls_client_auth` has a case
   for each refusal and for both key encodings. The PEM text it is given is a
   string, which nothing can wipe: that is X509-7 in
   [`crypto-x509.md`](crypto-x509.md). Dates, key usage and issuer are not

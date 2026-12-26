@@ -316,8 +316,10 @@ none and it insists.
 
 With [`nish/net/fetch`](http-client.md), set the two paths instead, always
 both. A file that cannot be read or a pair that does not match fails the fetch
-with `HTTP_E_CLIENT_CERT` before it connects, and a redirect to another origin
-is followed without the certificate:
+with `HTTP_E_CLIENT_CERT` before it connects. An `http://` URL never reads the
+two files, so a mistake in them shows on the first `https://` one. A redirect
+to another origin is followed only with both `followRedirects` and
+`crossOriginRedirects` set, and then without the certificate:
 
 <!-- nish:ok -->
 ```ts

@@ -57,9 +57,6 @@ export const tlsClientCertificateFromPem = (
     return null
   }
   const first: X509Certificate = parsed[0]
-  if (!first.p256) {
-    return null
-  }
   const key: Secret<u8[]> | null = x509ParseP256PrivateKey(keyPem)
   if (key === null) {
     return null

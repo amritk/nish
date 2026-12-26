@@ -178,6 +178,13 @@ const clientCertificates = (t: Suite): void => {
   other.clientCertificate = own;
   declines(t, "no scheme the client signs with", other, [ECDSA_P384, RSA_PSS_SHA256]);
 
+  // The certificate is the caller's: a client that is wiped leaves it whole for the next one.
+  const first: Asked = asked(t, "one certificate, two clients: the first", other, [ECDSA_P256]);
+  first.client.wipe();
+  const second: Asked = asked(t, "one certificate, two clients: the second", other, [ECDSA_P256]);
+  t.eqI32("one certificate, two clients: the second is connected", second.client.state, TLS_CLIENT_STATE_CONNECTED);
+  t.eqI32("one certificate, two clients: the second sends three messages", toI32(second.sent.length), 3);
+
   own.wipe();
   const run: Asked = asked(t, "a wiped key", other, [ECDSA_P256]);
   t.eqI32("a wiped key: failed", run.client.state, TLS_CLIENT_STATE_FAILED);

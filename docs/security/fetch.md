@@ -735,11 +735,20 @@ in `tests/suite/net.js`.
 - **An http fetch does not read the files** (`an http fetch does not read the
   pair: FetchSyncClient`, `: fetch`).
 
-The key is held as a `Secret` and wiped with the client or the async fetch that
-read it. A check shows that `close()` lets go of the pair (`a closed one reads
-the files again`); that the key is wiped, there, at the end of an async fetch
-and inside the load, is read from the code: no check here can see it. The PEM
-text a key was parsed from is a string, which nothing can wipe ([X509-7](crypto-x509.md)).
+The key is held as a `Secret`, and who read it says when it is wiped:
+
+- a `FetchSyncClient` keeps it until `close()`, or until it reads another pair,
+  so a client that is never closed never wipes it;
+- `fetchSync` wipes it before it answers, with a response or without one, so
+  a caller that leaves the body unread leaves no key behind;
+- the async `fetch` wipes it before it settles.
+
+A check shows that `close()` lets go of the pair (`a closed one reads the files
+again`). The wipes themselves are read from the code and **not pinned**: with
+any of them deleted every check still passes. `tests/wipes/` counts the
+volatile stores of the TLS and crypto wipes under `-O2` and has no group for
+`nish/net/fetch`. The PEM text a key was parsed from is a string, which nothing
+can wipe ([X509-7](crypto-x509.md)).
 
 A server learns the certificate, and so who the
 client is, whenever it asks, once it has proved itself: the TLS client sends it

@@ -703,6 +703,10 @@ export class FetchSyncClient {
       }
       const location: string | null = res.header("location")
       if (!this.options.followRedirects || location === null || !httpClientIsRedirect(res.status)) {
+        if (this.once) {
+          // No later connection needs the key, and a body left unread never reaches `close`.
+          this.own.wipe()
+        }
         return res
       }
       const next: Url | null = httpClientRedirect(hop, this.options, url, res.status, location, fault)
@@ -1761,7 +1765,7 @@ export class FetchSyncClient {
 
 /**
  * One fetch on a client of its own, closed once the body has been read or
- * the fetch failed. Null on a failure, with no way to say why: a program
+ * the fetch failed; a client certificate's key is wiped before it returns. Null on a failure, with no way to say why: a program
  * that reports its errors fetches through a `FetchSyncClient`.
  *
  * @param req The request to send, as a `FetchSyncClient` takes it.
@@ -2538,7 +2542,7 @@ class HttpClientOwn {
     return true
   }
 
-  /** Forgets the certificate and wipes its key; a connection that was offered it is closed first. */
+  /** Forgets the certificate and wipes its key; no connection that was offered it still has a handshake to finish. */
   wipe(): void {
     const own: TlsClientCertificate | null = this.certificate
     if (own !== null) {

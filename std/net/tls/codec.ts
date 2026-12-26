@@ -2679,8 +2679,12 @@ const readCertificateRequestExtension = (
   if (type === TLS_EXT_SIGNATURE_ALGORITHMS) {
     const schemesAt: i32 = tlsAdvance(r.at, 2)
     const schemesLength: i32 = tlsWindowLength(schemesAt, tlsReadU16Vector(r, 2, 2, 65534))
-    view.acceptsP256 =
-      !r.failed && tlsWindowHasU16(view.data, schemesAt, schemesLength, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256)
+    view.acceptsP256 = tlsWindowHasU16(
+      view.data,
+      schemesAt,
+      schemesLength,
+      TLS_SIGNATURE_ECDSA_SECP256R1_SHA256
+    )
   } else {
     if (tlsClientOffersExtension(type) || barredFromCertificateRequest(type)) {
       tlsFlightRefuseExtension(view, TLS_ALERT_ILLEGAL_PARAMETER)

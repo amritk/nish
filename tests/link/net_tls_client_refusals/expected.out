@@ -253,9 +253,9 @@ PASS  a CertificateRequest with a context: keeps its alert
 PASS  a CertificateRequest with half a scheme
 PASS  a CertificateRequest with half a scheme: failed
 PASS  a CertificateRequest with half a scheme: keeps its alert
-PASS  a CertificateRequest with a byte after its schemes
-PASS  a CertificateRequest with a byte after its schemes: failed
-PASS  a CertificateRequest with a byte after its schemes: keeps its alert
+PASS  a CertificateRequest with bytes after its schemes
+PASS  a CertificateRequest with bytes after its schemes: failed
+PASS  a CertificateRequest with bytes after its schemes: keeps its alert
 PASS  a CertificateRequest cut short
 PASS  a CertificateRequest cut short: failed
 PASS  a CertificateRequest cut short: keeps its alert

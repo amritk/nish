@@ -778,7 +778,8 @@ export const main = (): i32 => {
   real = realUpTo(1);
   refused(t, "a CertificateRequest with half a scheme", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x03, 0x04, 0x03, 0x08]))), TLS_ALERT_DECODE_ERROR);
   real = realUpTo(1);
-  refused(t, "a CertificateRequest with a byte after its schemes", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03, 0x00]))), TLS_ALERT_DECODE_ERROR);
+  // Four spare bytes, themselves an empty extension: fewer would fail as one cut short, whoever reads them.
+  refused(t, "a CertificateRequest with bytes after its schemes", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03, 0xff, 0x00, 0x00, 0x00]))), TLS_ALERT_DECODE_ERROR);
   real = realUpTo(1);
   refused(t, "a CertificateRequest cut short", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0x00, 0x00])), TLS_ALERT_DECODE_ERROR);
   real = realUpTo(1);
