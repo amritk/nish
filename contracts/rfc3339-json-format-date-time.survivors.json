@@ -1,0 +1,34 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 130,
+      "reason": "Equivalent: the units asked for by index are never the first and never before it, and -2 or 0 past the end is as little a unit of the grammar as -1."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 158,
+      "reason": "Equivalent: the answer is only compared with `t` and `z`, and no unit these bounds move is the upper case of either."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 168,
+      "reason": "Equivalent: no caller passes a negative index."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 169,
+      "reason": "Equivalent: the text ends inside a field there. -2 is as negative as -1, and after 0 the units still to be asked for past the end are missing, which refuses the text."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 173,
+      "reason": "Equivalent: the caller asks only whether the answer is negative."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 186,
+      "reason": "Equivalent: a run starts after the `.` of a fraction, so its index is never 0 or less."
+    }
+  ]
+}

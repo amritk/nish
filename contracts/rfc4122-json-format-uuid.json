@@ -1,0 +1,1682 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc4122-json-format-uuid",
+  "source": {
+    "title": "UUID Strings for nish/json-format",
+    "main": "rfc4122-json-format-uuid",
+    "sha256": "4108d5f8acb03edbd47b265186a978def69a134fddfdea2abe0fe53ba3e02b7f"
+  },
+  "sources": [
+    {
+      "id": "rfc4122-json-format-uuid",
+      "path": "../specs/rfc4122-json-format-uuid.xml"
+    },
+    {
+      "id": "rfc4122",
+      "rfc": 4122,
+      "path": "../rfcs/rfc4122.txt",
+      "file": "rfcs/rfc4122.txt",
+      "sha256": "3825a334d337243035be8e2656508551a48e0cd42ae16cebf66f164ca66e0c31"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-UUID",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "UUID = time-low \"-\" time-mid \"-\" time-high-and-version \"-\" clock-seq-and-reserved clock-seq-low \"-\" node"
+    },
+    {
+      "id": "R-TIME-LOW",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "time-low = 4hexOctet"
+    },
+    {
+      "id": "R-TIME-MID",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "time-mid = 2hexOctet"
+    },
+    {
+      "id": "R-TIME-HIGH",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "time-high-and-version = 2hexOctet"
+    },
+    {
+      "id": "R-CLOCK-HIGH",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "clock-seq-and-reserved = hexOctet"
+    },
+    {
+      "id": "R-CLOCK-LOW",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "clock-seq-low = hexOctet"
+    },
+    {
+      "id": "R-NODE",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "node = 6hexOctet"
+    },
+    {
+      "id": "R-OCTET",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "hexOctet = hexDigit hexDigit"
+    },
+    {
+      "id": "R-DIGIT",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "hexDigit = \"0\" / \"1\" / \"2\" / \"3\" / \"4\" / \"5\" / \"6\" / \"7\" / \"8\" / \"9\" / \"a\" / \"b\" / \"c\" / \"d\" / \"e\" / \"f\" / \"A\" / \"B\" / \"C\" / \"D\" / \"E\" / \"F\""
+    },
+    {
+      "id": "R-CASE",
+      "source": "rfc4122",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "The hexadecimal values \"a\" through \"f\" are output as lower case characters and are case insensitive on input."
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "4",
+      "level": "MUST",
+      "quote": "isUuid MUST answer true when the whole string matches the UUID rule, and false for every other string."
+    },
+    {
+      "id": "R-ANY-VERSION",
+      "section": "4",
+      "level": "MUST NOT",
+      "quote": "isUuid MUST NOT read the version or the variant: a UUID of any version, the nil UUID and one of a reserved variant are all answered true."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isUuid",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE",
+      "title": "the UUID of Section 3's example",
+      "covers": [
+        "R-UUID",
+        "R-TIME-LOW",
+        "R-TIME-MID",
+        "R-TIME-HIGH",
+        "R-CLOCK-HIGH",
+        "R-CLOCK-LOW",
+        "R-NODE",
+        "R-OCTET",
+        "R-ANSWER"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-UPPER",
+      "title": "the same in upper case",
+      "covers": ["R-CASE", "R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"F81D4FAE-7DEC-11D0-A765-00A0C91E6BF6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "F81D4FAE-7DEC-11D0-A765-00A0C91E6BF6"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-MIXED",
+      "title": "the same in mixed case",
+      "covers": ["R-CASE", "R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"F81d4FAE-7dEC-11d0-A765-00a0C91e6bF6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "F81d4FAE-7dEC-11d0-A765-00a0C91e6bF6"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-NIL",
+      "title": "the nil UUID of Section 4.1.7",
+      "covers": ["R-ANY-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"00000000-0000-0000-0000-000000000000\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "00000000-0000-0000-0000-000000000000"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DNS",
+      "title": "NameSpace_DNS of Appendix C",
+      "covers": ["R-UUID", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"6ba7b810-9dad-11d1-80b4-00c04fd430c8\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-URL",
+      "title": "NameSpace_URL of Appendix C",
+      "covers": ["R-UUID", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"6ba7b811-9dad-11d1-80b4-00c04fd430c8\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "6ba7b811-9dad-11d1-80b4-00c04fd430c8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ALL-F",
+      "title": "every bit set: version 15 and the variant reserved for future definition",
+      "covers": ["R-ANY-VERSION", "R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"ffffffff-ffff-ffff-ffff-ffffffffffff\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DIGITS",
+      "title": "every hexadecimal digit, in both cases",
+      "covers": ["R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"01234567-89ab-cdef-ABCD-EF0123456789\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "01234567-89ab-cdef-ABCD-EF0123456789"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-URN",
+      "title": "Section 3's example URN, which is a URI and not a UUID",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-BRACES",
+      "title": "in braces",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-NO-DASH",
+      "title": "32 digits and no hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae7dec11d0a76500a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae7dec11d0a76500a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-36-HEX",
+      "title": "36 digits and no hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae07dec011d00a765000a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae07dec011d00a765000a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-1",
+      "title": "a digit for the first hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae07dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae07dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-2",
+      "title": "a digit for the second hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec011d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec011d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-3",
+      "title": "a digit for the third hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec-11d00a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec-11d00a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-4",
+      "title": "a digit for the fourth hyphen",
+      "covers": ["R-UUID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec-11d0-a765000a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec-11d0-a765000a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-MOVED",
+      "title": "the first hyphen one place early",
+      "covers": ["R-TIME-LOW", "R-TIME-MID"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fa-e7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fa-e7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-DASH-EXTRA",
+      "title": "a hyphen for the first digit",
+      "covers": ["R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"-81d4fae-7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "-81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SHORT",
+      "title": "one digit short",
+      "covers": ["R-NODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec-11d0-a765-00a0c91e6bf\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec-11d0-a765-00a0c91e6bf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LONG",
+      "title": "one digit more",
+      "covers": ["R-NODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"f81d4fae-7dec-11d0-a765-00a0c91e6bf60\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "f81d4fae-7dec-11d0-a765-00a0c91e6bf60"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-G",
+      "title": "the letter after f",
+      "covers": ["R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"g81d4fae-7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "g81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-G-UPPER",
+      "title": "the letter after F, in the last place",
+      "covers": ["R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"F81D4FAE-7DEC-11D0-A765-00A0C91E6BFG\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "F81D4FAE-7DEC-11D0-A765-00A0C91E6BFG"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FULLWIDTH",
+      "title": "a fullwidth digit zero, which is no digit of the grammar",
+      "covers": ["R-DIGIT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4122-json-format-uuid.ref.py uuid '\"０81d4fae-7dec-11d0-a765-00a0c91e6bf6\"'"
+      },
+      "section": "5",
+      "call": "isUuid",
+      "args": [
+        {
+          "str": "０81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHAPE",
+      "title": "hexadecimal digits in the five groups of the grammar are a UUID",
+      "covers": ["R-UUID", "R-OCTET", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 8,
+          "maxLen": 8,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "e",
+          "type": "string",
+          "minLen": 12,
+          "maxLen": 12,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        }
+      ],
+      "assert": {
+        "call": "isUuid",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "var": "a"
+                                          },
+                                          {
+                                            "str": "-"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "b"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "str": "-"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "-"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "-"
+                  }
+                ]
+              },
+              {
+                "var": "e"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-WRONG-LOW",
+      "title": "a character that is no hexadecimal digit, in any place of the first group, is refused",
+      "covers": ["R-DIGIT", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 7,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 7,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ":",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "."
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 7
+          }
+        ]
+      },
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isUuid",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "-7dec-11d0-a765-00a0c91e6bf6"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-WRONG-MID",
+      "title": "a character that is no hexadecimal digit, in any place of the three groups of four, is refused",
+      "covers": ["R-DIGIT", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ":",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "."
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 3
+          }
+        ]
+      },
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "f81d4fae-"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "-11d0-a765-00a0c91e6bf6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "f81d4fae-7dec-"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "-a765-00a0c91e6bf6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "f81d4fae-7dec-11d0-"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "-00a0c91e6bf6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-WRONG-NODE",
+      "title": "a character that is no hexadecimal digit, in any place of the last group, is refused",
+      "covers": ["R-DIGIT", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 11,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 11,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ":",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "."
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 11
+          }
+        ]
+      },
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isUuid",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "f81d4fae-7dec-11d0-a765-"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-LENGTH",
+      "title": "any text before or after a UUID is refused",
+      "covers": ["R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["ascii-printable"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CASE",
+      "title": "the case of the digits does not change the answer",
+      "covers": ["R-CASE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 8,
+          "maxLen": 8,
+          "alphabet": [
+            "0",
+            "1",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "g",
+            "G",
+            "-"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "isUuid",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "str": "-7dec-11d0-a765-00a0c91e6bf6"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUuid",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "lower",
+                    "args": [
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "-7dec-11d0-a765-00a0c91e6bf6"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 format."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 130,
+      "reason": "Equivalent: every index asked for is inside `s`, whose length has been checked, so neither the lower bound nor the answer outside `s` is used."
+    }
+  ]
+}
