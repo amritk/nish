@@ -109,11 +109,12 @@ const NOISE_ROWS: string = `
 
 /**
  * Rows 10 to 13 hold single answers `v` as `0.5 + 0.5 * v / (1 + abs(v))`,
- * since a highlight has no upper limit and an answer below 0 has to show. Rows 14 to 29 hold half of all the light a white surface
- * gives back, summed over the half sphere, for eight roughnesses not metal and
- * then eight metal: x is how steeply it is seen. Half the sum's directions
- * follow the cosine and half the highlight, each weighed by how often either
- * would pick it, so 1152 of them are enough at every roughness.
+ * since a highlight has no upper limit and an answer below 0 has to show.
+ * Rows 14 to 29 hold half of all the light a white surface gives back, summed
+ * over the half sphere, for eight roughnesses not metal and then eight metal:
+ * x is how steeply it is seen. Half the sum's directions follow the cosine and
+ * half the highlight, each weighed by how often either would pick it, so 1152
+ * of them are enough at every roughness.
  */
 const LIGHT_ROWS: string = `
 const PI = 3.14159265;

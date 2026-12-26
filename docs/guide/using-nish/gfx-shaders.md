@@ -186,11 +186,12 @@ let light = share * lamp * reaches + colour * sky;
 - `roughness` runs from 0, polished, to 1, chalky. `metal` is 1 for a metal and
   0 for anything else.
 
-A surface does not give back more light than it receives. A white one facing a
-light of strength 1 is therefore a little under a third as bright, and a
-strength of about 3.5 makes it white. `gfxLight` knows the lights you give it
-and nothing of the light that comes from everywhere else, so a scene adds a
-little of its own, `colour * sky` above, or its shadows are black.
+A surface does not give back more light than it receives, and a rough one
+spreads it in every direction. A rough white surface facing a light of strength
+1 is therefore about 0.3 bright, and a strength of about 3.5 makes it white. A
+polished one is much brighter in its highlight. `gfxLight` knows the lights you
+give it and nothing of the light that comes from everywhere else, so a scene
+adds a little of its own, `colour * sky` above, or its shadows are black.
 
 ## A soft shadow
 
@@ -202,7 +203,8 @@ and its depth. [Shadows and an antialiased
 window](gfx-games.md#shadows-and-an-antialiased-window) describes the map.
 
 - `radius` is how far the edge spreads to each side, in texels of the map. Up to
-  4 the edge is smooth; past that its steps show.
+  2 the edge is a smooth ramp. Past that it is made of five steps, which show
+  more as the radius grows; a map of more texels hides them.
 - Take a small number from the depth, as the program does with `0.002`. Without
   it a lit surface shades itself in stripes. A larger radius needs a larger one.
 - Outside the map, and nearer or farther than it reaches, there is no shadow.
