@@ -798,10 +798,13 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
       noteSignature(emitter, referenced, results, headers, sig)
     }
   }
-  // A member another module defines, which a `Dyn<I>` or a reference call here
-  // reaches, takes a class this module may never name.
-  for (const sig of emitter.program.externalInstances) {
-    noteSignature(emitter, referenced, results, headers, sig)
+  // A member another module defines, which a `Dyn<I>` here reaches, takes a
+  // class this module may never name. Only with a `Dyn`: in any other program
+  // the operations that use these types declare them, in their own order.
+  if (emitter.table.hasDyn) {
+    for (const sig of emitter.program.externalInstances) {
+      noteSignature(emitter, referenced, results, headers, sig)
+    }
   }
   for (const name of referenced) {
     if (declared.indexOf(name) < 0) {

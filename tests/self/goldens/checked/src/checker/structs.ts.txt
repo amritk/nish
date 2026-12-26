@@ -5195,16 +5195,18 @@ function referencedStructTypes(table: TypeTable, info: StructInfo, out: i32[]): 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
   calls: noteStructTypes signatureStructTypes
-  pointer table: size=248 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
   pointer info: size=224 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 signatureStructTypes#2 signatureStructTypes#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 signatureStructTypes#2 signatureStructTypes#2 signatureStructTypes#2
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
   callee +1:5 noteStructTypes -> @noteStructTypes
   local +3:14 method: FunctionSig (const)
   callee +4:5 signatureStructTypes -> @signatureStructTypes
-  local +6:9 ctor: FunctionSig | null (const)
-  callee +8:5 signatureStructTypes -> @signatureStructTypes
+  local +7:16 sig: FunctionSig (const)
+  callee +8:7 signatureStructTypes -> @signatureStructTypes
+  local +11:9 ctor: FunctionSig | null (const)
+  callee +13:5 signatureStructTypes -> @signatureStructTypes
 function becomesDyn(ctx: CheckContext, from: i32, want: i32): boolean -> @becomesDyn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from want

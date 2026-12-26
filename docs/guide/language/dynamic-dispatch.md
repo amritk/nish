@@ -66,7 +66,9 @@ hold the same object.
 
 A class has to live in the same module as the interface it implements, so all
 the classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
-that take or return a `Dyn<Shape>` can be in any module.
+that take or return a `Dyn<Shape>` can be in other modules when the program is
+built with `--link`. Without it, C or the host may call any exported function,
+so an exported one that takes or returns a `Dyn` is refused (`NL2936`).
 
 ## `Dyn<Shape>` or `<T extends Shape>`
 
@@ -125,9 +127,9 @@ export const main = (): i32 => new Scene(new Square()).first.area();
 
 To keep a list of mixed kinds today, give each class a `kind` field and
 `switch` on it, or use a [discriminated union](unions.md). A
-`Dyn<Shape> | null` is not supported either, and neither is passing one to C
-or taking one in a function the host calls. An arrow stored as a value cannot
-read one (`NL2888`).
+`Dyn<Shape> | null` is not supported either, and neither is passing one to C,
+or taking or returning one in a function the host calls. An arrow stored as a
+value cannot read one (`NL2888`).
 
 Only the interface's methods are reachable through a `Dyn<Shape>`. To read a
 field, add a method that returns it.

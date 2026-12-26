@@ -7850,7 +7850,8 @@ areaOf(s);
   arm, so LLVM can inline each arm as it does a direct call
   (`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
   A module may hold and call a `Dyn<Shape>` whose classes it neither imports
-  nor could, private ones included (`tests/link/dyn_unnamed_class`).
+  nor could, private ones included, and use a class its methods take or return that it does not
+  import either (`tests/link/dyn_unnamed_class`, `dyn_unnamed_signature`).
   A method call on a class instance is still a direct call, `Dyn` elsewhere or
   not (`dyn_member_direct`).
 - **The set is the place's.** The classes a dispatcher switches over are the
@@ -7901,8 +7902,8 @@ areaOf(s);
   (NL2931, `tests/link/dyn_arity`), and an interface with no method is
   `` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
   (NL2932; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
-- **Only a class instance becomes a `Dyn`.** A plain `Shape`, or a
-  `Dyn<Shape>` widened to another interface, names no class to tag:
+- **Only a class instance becomes a `Dyn`.** A plain `Shape` names no class to
+  tag, and the tag of a `Dyn<Shape>` means nothing to another interface's `Dyn`:
   `` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
   (NL2934; `reject_dyn_from_plain`, `reject_dyn_widen`,
   `tests/link/dyn_from_plain`).

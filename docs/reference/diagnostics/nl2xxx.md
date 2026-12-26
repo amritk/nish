@@ -17275,7 +17275,7 @@ a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`
 The message of an error contains:
 
 ```log
-…>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+…, so there is no tag to give it; convert the class instance where it is made
 ```
 
 [`nl2934_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2934_dyn_from_plain.ts):

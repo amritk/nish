@@ -4467,11 +4467,11 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   local +65:14 imp: ImportBinding (const)
   local +66:11 sig: FunctionSig | null (const)
   callee +68:7 noteSignature -> @noteSignature
-  local +73:14 sig: FunctionSig (const)
-  callee +74:5 noteSignature -> @noteSignature
-  local +76:14 name: string (const)
-  local +81:14 decl: string (const)
-  local +87:14 decl: string (const)
+  local +75:16 sig: FunctionSig (const)
+  callee +76:7 noteSignature -> @noteSignature
+  local +79:14 name: string (const)
+  local +84:14 decl: string (const)
+  local +90:14 decl: string (const)
 function structBodyLine(emitter: Emitter, info: StructInfo): string -> @structBodyLine [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fieldLLVMType

@@ -3306,23 +3306,30 @@ export const main = (): i32 => {
     }
   }
 
-  // --- WP60 S2: `-g` in a module that cannot name a `Dyn`'s class ---
-  // The link case's own build passes no `-g`. Under it, main.ts describes
-  // `Tone`'s one class, whose layout it never recorded, by a forward declaration.
-  if (!only || "dyn_unnamed_class".includes(only)) {
-    const outDir = path.join(buildDir, "dyn-unnamed-class")
+  // --- WP60 S2: `-g` in a module that cannot name what a `Dyn` brings it ---
+  // The link cases' own builds pass no `-g`. Under it, main.ts describes a
+  // class it never imported: `Tone`'s one class by a forward declaration, as
+  // it holds no layout for it, and the `Label` a method returns in full.
+  for (const [name, described] of [
+    ["dyn_unnamed_class", /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/],
+    ["dyn_unnamed_signature", /name: "Label"[^\n]*elements: /],
+  ]) {
+    if (only && !name.includes(only)) {
+      continue
+    }
+    const outDir = path.join(buildDir, `${name}-g`)
     fs.mkdirSync(outDir, { recursive: true })
-    const dir = path.join(root, "tests", "link", "dyn_unnamed_class")
-    const exe = path.join(outDir, "dyn_unnamed_class")
+    const dir = path.join(root, "tests", "link", name)
+    const exe = path.join(outDir, name)
     const flags = ["--allow-panics", "-g", "-o", outDir + path.sep, "--link", exe]
     const built = spawnNish([path.join(dir, "main.ts"), ...flags], { cwd: root, encoding: "utf8" })
     const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
     const ir = built.status === 0 ? fs.readFileSync(path.join(outDir, "main.ll"), "utf8") : ""
     check(
-      "dyn_unnamed_class: -g declares the class forward and prints expected.out",
+      `${name}: -g describes the class main.ts does not import and prints expected.out`,
       ran.status === 0 &&
         ran.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8") &&
-        /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/.test(ir),
+        described.test(ir),
       shown(ran)
     )
   }

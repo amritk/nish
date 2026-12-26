@@ -132,7 +132,7 @@ import {
   TemplateInfo,
 } from "./program"
 import { coercesTo } from "./structs"
-import { dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
+import { dynFromOther, dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "../features/simd/simd"
 import {
@@ -396,8 +396,8 @@ const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32
   const iface = ctx.table.typeName(ctx.table.dynInterface(want))
   if (ctx.table.isDyn(from) && ctx.table.dynInterface(from) !== ctx.table.dynInterface(want)) {
     // `Dyn<J>` to `Dyn<I>`: the tag indexes `J`'s member list, which names
-    // no class `I`'s dispatchers know, so it is refused as a plain `J` is.
-    ctx.error(node, dynFromPlain(ctx.table.typeName(from), iface))
+    // no class `I`'s dispatchers know.
+    ctx.error(node, dynFromOther(ctx.table.typeName(from), iface))
     ctx.program.nodeTypes[node.id] = want
     return true
   }

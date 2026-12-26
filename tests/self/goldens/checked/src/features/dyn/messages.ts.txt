@@ -16,6 +16,7 @@ import StringSet from "../../support/map" -> struct StringSet
 import Array.prototype.filter from "nish/array" -> generic function filter
 const DYN_ARITY: string = "`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`" [exported]
 const DYN_NEEDS_METHOD: string = "needs an interface that declares a method: "
+const DYN_NO_TAG: string = ", so there is no tag to give it; convert the class instance where it is made"
 function dynNotDispatchable(shown: string, isInterface: boolean): string -> @dynNotDispatchable [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -25,6 +26,10 @@ function dynNotImplemented(cls: string, iface: string): string -> @dynNotImpleme
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function dynFromPlain(from: string, iface: string): string -> @dynFromPlain [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function dynFromOther(from: string, iface: string): string -> @dynFromOther [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0

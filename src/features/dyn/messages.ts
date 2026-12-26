@@ -23,10 +23,16 @@ export const dynNotDispatchable = (shown: string, isInterface: boolean): string 
 export const dynNotImplemented = (cls: string, iface: string): string =>
   `a \`${cls}\` cannot be a \`Dyn<${iface}>\`: it does not declare \`implements ${iface}\``
 
+/** The end of every refusal of a value that has no tag to give a `Dyn<I>`, and the fragment `codes.ts` matches. */
+const DYN_NO_TAG: string = ", so there is no tag to give it; convert the class instance where it is made"
+
 /** A plain interface value converted to `Dyn<I>`: it carries no class to tag. */
 export const dynFromPlain = (from: string, iface: string): string =>
-  `a \`${from}\` cannot become a \`Dyn<${iface}>\`: a plain interface value names no class, so there is ` +
-  "no tag to give it; convert the class instance where it is made"
+  `a \`${from}\` cannot become a \`Dyn<${iface}>\`: a plain interface value names no class${DYN_NO_TAG}`
+
+/** A `Dyn<J>` converted to `Dyn<I>`: its tag counts through the classes of `J`, not those of `I`. */
+export const dynFromOther = (from: string, iface: string): string =>
+  `a \`${from}\` cannot become a \`Dyn<${iface}>\`: its tag numbers the classes of \`${from}\`${DYN_NO_TAG}`
 
 /** `Dyn<I>` in a place that stores it, which stage 3 admits. */
 export const dynStored = (shown: string, place: string): string =>

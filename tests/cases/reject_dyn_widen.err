@@ -1,1 +1,1 @@
-a `Dyn<Shape>` cannot become a `Dyn<Named>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+a `Dyn<Shape>` cannot become a `Dyn<Named>`: its tag numbers the classes of `Dyn<Shape>`, so there is no tag to give it; convert the class instance where it is made
