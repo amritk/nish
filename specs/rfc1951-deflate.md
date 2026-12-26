@@ -283,6 +283,18 @@ forall (s: string /* 3..24 "abcdefgh" */, c: i32 /* 0..127 */, level: i32 /* 1..
 ~~~
 
 ~~~ ts-property
+// P-ROUND-TRIP-COMPLEMENT covers R-DEFLATE, R-INFLATE — the same for a text that comes back followed by eight bytes with every bit changed
+// samples: 200
+forall (s: string /* 4..40 "abcdefgh" */, c: i32 /* 0..255 */, level: i32 /* 1..9 */) =>
+  {
+    const x = utf8(s)
+    const d = x.concat(fill(c, 8)).concat(x).concat(fill(255 - c, 8)).concat(zeros(300))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
 // P-ROUND-TRIP-NEAR covers R-DEFLATE, R-INFLATE — the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next
 // samples: 200
 forall (a: i32 /* 2..127 */, b: i32 /* 2..127 */, level: i32 /* 1..9 */) =>

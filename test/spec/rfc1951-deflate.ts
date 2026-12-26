@@ -6,11 +6,11 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: b808bc2f9d05efa87fd3cd169691204f075ffad17175f64460752075ea4f158f
+// vector-contract-sha256: 59c8d86686f7c77da7257a6434857a19d63e73ee570095daeb7fde9a21f0ee66
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
-import { wrappingAdd, wrappingMul } from "nish:unsafe";
+import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
 const hexOf = (bytes: u8[]): string => {
@@ -4259,6 +4259,249 @@ const clause_P_ROUND_TRIP_HIGH_BIT = (t: Suite): boolean => {
 };
 
 /**
+ * the same for a text that comes back followed by eight bytes with every bit changed
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_COMPLEMENT = (t: Suite): boolean => {
+  const table_s: string[] = [
+    "dbchdaeeccfcchheeababcbddadfbdadcfdd",
+    "edcb",
+    "hghee",
+    "ggafeghdcbhgdehdeegeedgebafaeffcaagaghd",
+    "ffcbgbdgbfgefaabbedhgefddcfhbcaefbdedffb",
+    "faehcahgaadcfhcchdhbgfbaacgdb",
+    "fagdgedheehfdbeddabcdgafaheg",
+    "bfbfehhachadbdbdhhccgdahcchdeg",
+    "fagchhcahaeccaba",
+    "dggfbhhhbedddefgbbghfafecchhaebgdfccfe",
+    "cfbeegcdgegghafcchf",
+    "fgfcbcgdgadbcead",
+    "gbecgg",
+    "dchafhehedcgbd",
+    "chbhaebhgdbccdfdechbeggbbf",
+    "aahagfhaaefhcabdfhe",
+    "bageghbegh",
+    "fbdbdcfcbgceebcefbdhffeadagffbafc",
+    "chffhbegdbdgeb",
+    "eeceaafffgebbgfagagbedffhcfbhhcabhf",
+    "chbegahbacfcedcah",
+    "ddcahgbgbbabbcgecfddeahhagc",
+    "ggfghceefaahcfeagbhfebffcfhbfdbegccha",
+    "fchdcefgffdfcfgabedhegedgdfbhdeagc",
+    "faebeba",
+    "ehgagghgffchdfgbdgdeefeaebbbhcfchddhgdd",
+    "hfcbdcaghcdbfef",
+    "cfcefbgabeghfhdfahfdcbbhd",
+    "ffbbaeeadchhhfbbbbfbcceachgeffdahfafba",
+    "edhbheddgeddfhgbgaae",
+    "hhhaegcdaggafgdeffghaeedbebehbe",
+    "fehdhecceahbgdbdhceaecaacfdcgdhef",
+    "gefdbfad",
+    "ebgfcacdegdhefabddcd",
+    "gfebfgdagbb",
+    "aaeg",
+    "caahgcfdbbcacedd",
+    "fcgbcchcgaafgffd",
+    "haegaacfffhf",
+    "hffabbbcfcbahdfebaffdbfecch",
+    "ddahdgdefdahcabegbhhfhefgchb",
+    "dcgcbdaccdfabfafchcgca",
+    "badeh",
+    "ghffgggddb",
+    "aefbcbachce",
+    "bgefdc",
+    "fhfdfdfhaeafgfcdgaggebagfedbeecghhahb",
+    "hghccdafbbcb",
+    "hbfedfhchbgabhah",
+    "eefehhgheb",
+    "bghabdeccbfebbccgcd",
+    "cagdcgbafcdfcebhechggahbbae",
+    "eddehfcdddbbehafgbefeecbcghb",
+    "ghfcgegdafhffd",
+    "febgeebcgdfghbbggeaceebbhbbfdecdfbf",
+    "cebbgabbbdchgcababccdcgg",
+    "fcbhcgefaghfaefdce",
+    "edgfeg",
+    "eeecghhgeedfcafgahd",
+    "dgggbc",
+    "eghgdefgcebbdeahecgaacf",
+    "efefhgfdeefdcchfdbhhbbdeafg",
+    "ceegbhfdd",
+    "hehbfgbbdggha",
+    "hecfgehfbdd",
+    "aafgbagecdaebbgdaedhhefeaehfddh",
+    "ehcheagbaghcbcegagebafhaheaegccccfbfbea",
+    "dehgf",
+    "aafgfefbebdgfbaaabhbdacfbcedgfcgad",
+    "heefcbacgbafecaffaehfgcf",
+    "ccgedfa",
+    "edhb",
+    "ecgegbgg",
+    "ebdbfea",
+    "fahfbfcdhha",
+    "bbfbedeaadaachdefdg",
+    "eagbaaffcdagbhegabhdhgffbhhdef",
+    "fgdccehfdeheabhgddbahbehcdbdhgcgegebfcc",
+    "acdbhfdaedcbdabahdeedcgfabhbc",
+    "ebgeddcfeecfchcadfhbhgbheghaffffbbcbba",
+    "bahachdcfahhefehdddacfeecfcdfcefhh",
+    "accbhbbdfffgebgfgcagebghbhfdggghdbfgbab",
+    "adacfbdcbccfdg",
+    "egaebhhhfgegedcfchcdg",
+    "gbfgfafgahdecbfhbhafeegebecdcedefafgfahg",
+    "eeaddffdh",
+    "cfbdgheeefdggcggdebcdbedehgccbhbchfh",
+    "dbcdahhbeacefcagagebafacga",
+    "afehacafgcfdfbagfdfdcfhaehbfffcfcfgcfffa",
+    "bcedgdhgdahbeebdhaehdcefcfhfcadgghfc",
+    "fdbdechafdfagceecgcd",
+    "aadbhdcddaffcahd",
+    "dcbecdhdabedhfbcgcdbcac",
+    "bfccb",
+    "dfbecdedah",
+    "fefafbaacfcadgcccccedbfcaaacbbg",
+    "afdgcdfcbcfebahaedbeaceaehehbfafacb",
+    "hcgfegadafaehff",
+    "caffh",
+    "fdgbeggdfcffefdacbbecdhahfgffeaghaffffce",
+    "efhhdd",
+    "cggda",
+    "aaceghfahceaagdbdabadcghdgec",
+    "hhgbbaaachaegaefaagcfeggafbeeadgffbdbb",
+    "aechabbafcehfaceccdeff",
+    "gheadbaffcghaf",
+    "bhahgfbgfh",
+    "fcfhdgdehhhbgdbfdggecbfaacdhdabbgb",
+    "ccghfbed",
+    "gddfahghebhacbggbhcafhacghahaefeba",
+    "hbdcebhebhbfdddgdd",
+    "agfhahdbfdhahhhfaeabcfbhegbc",
+    "dafbhhfb",
+    "fddechfg",
+    "aggbafb",
+    "aaddeeghfghafgdgaafaecfahagddcddddbabce",
+    "bgfhdfhfhdahdbeh",
+    "cdcdgdcghacbffchefed",
+    "ededeafecfdbbgbdcbeaedghdgeaahadagf",
+    "abgcbehdghggbhffbddehb",
+    "bhcdgbhbcfcaeddchfdddbbbchchdbhh",
+    "chaafbbfheadaefh",
+    "cbgffbcefbhhfefb",
+    "cefbffchhadh",
+    "fddcfabehhcbabhbhedb",
+    "hdcehgfabb",
+    "bbcggaecaehbgghfh",
+    "daefhhfheeahabhcbabhbhbef",
+    "gfgchdhfhgaabacfccbbfcghdecdhad",
+    "bfccddddfahcdggbgbhhhcaage",
+    "bagebfchfcfebdagahgha",
+    "cefa",
+    "haacdhheccaabgdhfegbaeaccbbggdbeb",
+    "bcfdffdch",
+    "cdhdfdhegfbbcfdg",
+    "aabbbafhddgdgceddhadhgacagg",
+    "cbgebfacbfbeebegbgcaegdgdhca",
+    "hbehgdbha",
+    "ghbecgbdbeebedfaegfdbbeedeecfcgebhf",
+    "dabhdbfbbhbadfgcbcaeabcdgd",
+    "aegecahbhchfgadabb",
+    "cccddeacdhadegcb",
+    "cbccccefcaachcehggbgedebgcbcfedcbba",
+    "fhbgedgdbacgbfhcbdfdhcgbbggbagacc",
+    "ffbfdeegcggdhgddhadceh",
+    "bgegggddaaceafegadehf",
+    "fgacgggccahgeehefhhfehcegbacdbcc",
+    "hdecfbhabddfabaggbbbafbhe",
+    "fdhfehchfcc",
+    "ahfabhhdbfcaheefegccfhafcefbhhh",
+    "ehde",
+    "fbagfbbebedgccd",
+    "haceaeegcgga",
+    "edgbedgdchbaffbeafbeafbagcghbgcdca",
+    "hechbecghbffcedfdggeacedeefhdedhfd",
+    "afbgbcgbgaadeddgadcfdhbdaafbgfdcdgdc",
+    "ebgehagdgachdcece",
+    "efdggcahgecdeggedcfaaa",
+    "cfdbabbeeggeacfaeada",
+    "adcaddhaaaahgdffgedhdggebcfhddaag",
+    "eddhddfccgdfggga",
+    "dcgeedg",
+    "ccghhgdahbehbhddfghhaahhgbccfbffbebcedf",
+    "ehbgfafabeecgbbfcc",
+    "hfabbbbhahfbcb",
+    "egahd",
+    "aahbccdahffcaeffhgeaddbhbabbcgffdbhhgaad",
+    "bechf",
+    "fbdbacedghfd",
+    "aaegh",
+    "hdhcdccfabhgcggaab",
+    "cadhfbadfhfgghecchgbafddbaggcbdffd",
+    "fbbebcaefdbbefea",
+    "fbfdedbbadfhdccbhggaacdfgehefhchafhaccfb",
+    "dbabdfdggbdhc",
+    "hdgeefbgbfdcacddfcchdeee",
+    "ceheehaafgaffchdfccg",
+    "ebacbaddhafaadaebc",
+    "eecagg",
+    "acchcdfbeeddbhcheccfbadae",
+    "hbfgcgchhhhcghfadgcddaeca",
+    "hbahahebgaeffebdhffhbaf",
+    "hgfffhehgaebdbhecaa",
+    "gbfcdghchhehahdd",
+    "dchhhddcceaahgc",
+    "ggcfffhgfggchgchbeeceef",
+    "cgdfhdad",
+    "gcfcgbbchhfcfedhfheeaaga",
+    "ccdegaahdcbbbchaffhcg",
+    "aecacdcafgfhbhfabdaaffadgghe",
+    "dfgfdbehgfbfhfdfbbb",
+    "chhfhhbdeehcfcbbfgddacchh",
+    "cahebdheabgedfebg",
+    "dgfbaceadgdfeagfecbbbccgbhfafghcdchgffd",
+    "abgdgeggefbfcebcfag",
+    "hhhfbhhabcgfdaaghfhehcbgdgdebhef",
+    "hhbecgfhgbefhghcdahfdeeghgbggegfbdgg",
+    "bhddhedccbdhchfcfeccfeeacgdbcfbdffbf",
+    "eggcgedfefga",
+    "gadd",
+  ];
+  const table_c: i32[] = [160, 12, 247, 2, 123, 0, 1, 254, 255, 254, 255, 12, 70, 10, 16, 3, 6, 241, 251, 177, 247, 15, 245, 57, 114, 56, 72, 61, 223, 252, 226, 254, 255, 240, 242, 24, 62, 3, 76, 8, 45, 40, 22, 4, 95, 7, 252, 140, 4, 251, 15, 249, 16, 248, 254, 165, 243, 87, 245, 220, 13, 248, 137, 243, 8, 68, 6, 240, 198, 157, 246, 3, 243, 16, 105, 104, 10, 126, 163, 52, 5, 10, 10, 239, 218, 98, 147, 8, 161, 195, 132, 240, 228, 245, 0, 246, 174, 6, 14, 240, 240, 138, 222, 152, 10, 155, 252, 247, 128, 244, 13, 245, 166, 241, 249, 122, 5, 12, 4, 32, 203, 1, 249, 11, 251, 239, 65, 234, 26, 247, 0, 244, 250, 0, 246, 1, 188, 15, 217, 59, 214, 12, 1, 213, 203, 243, 8, 5, 114, 177, 249, 174, 187, 4, 15, 245, 10, 115, 26, 15, 4, 4, 8, 15, 169, 141, 5, 251, 14, 244, 67, 239, 94, 177, 249, 195, 11, 208, 243, 66, 255, 247, 248, 247, 61, 228, 43, 0, 128, 184, 245, 3, 78, 247, 254, 254, 1, 161, 31, 84];
+  const table_level: i32[] = [8, 9, 9, 1, 4, 3, 1, 6, 4, 1, 2, 8, 9, 2, 5, 7, 3, 8, 4, 7, 2, 8, 2, 3, 8, 4, 2, 7, 8, 8, 6, 6, 3, 7, 1, 5, 1, 3, 8, 8, 9, 6, 6, 5, 4, 8, 2, 1, 5, 7, 9, 9, 5, 2, 3, 5, 3, 7, 8, 9, 2, 9, 3, 3, 9, 9, 6, 8, 3, 4, 7, 4, 3, 9, 1, 2, 4, 3, 4, 8, 2, 2, 6, 7, 9, 4, 5, 4, 9, 9, 2, 2, 9, 1, 1, 4, 1, 1, 1, 5, 6, 6, 8, 2, 9, 6, 1, 2, 3, 6, 9, 6, 1, 4, 8, 4, 7, 6, 8, 7, 1, 4, 5, 1, 4, 6, 5, 6, 9, 5, 6, 7, 6, 8, 9, 7, 9, 5, 4, 1, 5, 1, 5, 9, 9, 4, 6, 8, 2, 4, 9, 2, 5, 8, 1, 5, 7, 4, 1, 5, 5, 4, 6, 9, 3, 8, 9, 2, 1, 9, 4, 1, 3, 7, 8, 5, 9, 8, 7, 4, 3, 7, 2, 1, 2, 8, 1, 4, 1, 2, 3, 2, 2, 5, 4, 7, 7, 4, 8, 8];
+  for (let i: i32 = 0; i < 200 && i < table_s.length && i < table_c.length && i < table_level.length; i += 1) {
+    const r_s: string = table_s[i];
+    const r_c: i32 = table_c[i];
+    const r_level: i32 = table_level[i];
+    const v_s: string = r_s;
+    const v_c: i32 = r_c;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_x: u8[] = utf8Bytes(v_s);
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(v_x, fillBytes(v_c, 8)), v_x), fillBytes(wrappingSub(255, v_c), 8)), fillBytes(0, 300));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-COMPLEMENT] the same for a text that comes back followed by eight bytes with every bit changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-COMPLEMENT] the same for a text that comes back followed by eight bytes with every bit changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-COMPLEMENT] the same for a text that comes back followed by eight bytes with every bit changed (R-DEFLATE, R-INFLATE) — 200 samples");
+};
+
+/**
  * the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
@@ -5263,6 +5506,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROUND_TRIP_FAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_LONG_CODE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_HIGH_BIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_COMPLEMENT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_NEAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WINDOW_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;
