@@ -1016,15 +1016,20 @@ const checkDerivedUse = (walk: HandleWalk, ident: Node, at: i32): void => {
   )
 }
 
-/** Whether the constructor parameter at `index` is one the class of `info` takes ownership of. */
-export const ownsArgument = (info: StructInfo, index: i32): boolean => {
+/** The index in `info.owned` of the field a constructor moves its parameter at `index` into, or -1. */
+export const fieldTaking = (info: StructInfo, index: i32): i32 => {
+  let at = 0
   for (const field of info.owned) {
     if (field.child !== null && field.sink === index) {
-      return true
+      return at
     }
+    at = at + 1
   }
-  return false
+  return -1
 }
+
+/** Whether the constructor parameter at `index` is one the class of `info` takes ownership of. */
+export const ownsArgument = (info: StructInfo, index: i32): boolean => fieldTaking(info, index) >= 0
 
 /** Whether the argument at `index` of a `new` of `type` is a parameter its class takes ownership of. */
 const sinkAt = (walk: HandleWalk, type: i32, index: i32): boolean => {

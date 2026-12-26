@@ -32,23 +32,32 @@ import {
   STRUCT_CLASS,
   StructInfo,
 } from "../../checker/program"
+import { isNativePointer } from "../../checker/structs"
 import { Local, sourceLocal, STORAGE_PARAM } from "../../checker/symbols"
-import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../../checker/types"
-import { HandleFinding, handleOf, namesHandle, ownsArgument, signatureHandle, thisField } from "./handles"
+import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../../checker/types"
+import {
+  fieldTaking,
+  HandleFinding,
+  handleOf,
+  namesHandle,
+  ownsArgument,
+  signatureHandle,
+  thisField,
+} from "./handles"
 
 const tieMessage = (child: string, lender: string, closes: string): string =>
   `A \`${child}\` opened from \`${lender}\` cannot outlive it, and here it would: ${closes}. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first`
 
-/** A `using` binding, with the block that closes it and where it is declared. */
+/** A `using` binding, with the block that closes it and its declarator. */
 class Opened {
   local: Local
   block: Node
-  start: i32
+  decl: Node
 
-  constructor(local: Local, block: Node, start: i32) {
+  constructor(local: Local, block: Node, decl: Node) {
     this.local = local
     this.block = block
-    this.start = start
+    this.decl = decl
   }
 }
 
@@ -110,8 +119,6 @@ class TieWalk {
   /** Where the `using` being checked is declared, or -1 for a handle that leaves the body. */
   bound: i32
   opened: Opened[]
-  /** The declarators of `opened`. */
-  usings: Node[]
   /** The loop bodies, whose next pass may find what the last one left. */
   repeats: Node[]
   holders: Holder[]
@@ -134,7 +141,6 @@ class TieWalk {
     this.field = -1
     this.bound = -1
     this.opened = []
-    this.usings = []
     this.repeats = []
     this.holders = []
     this.ties = []
@@ -151,20 +157,17 @@ class TieWalk {
 }
 
 /** The index in `info.owned` of the field a constructor moves its parameter `name` into, or -1. */
-const fieldTaking = (info: StructInfo, name: string): i32 => {
+const fieldTakingName = (info: StructInfo, name: string): i32 => {
   const ctor = info.ctor
   if (ctor === null) {
     return -1
   }
-  const params = ctor.decl.children[0].children
-  let at = 0
-  for (const owned of info.owned) {
-    for (let i = 0; i < params.length; i++) {
-      if (owned.child !== null && owned.sink === i && params[i].children[0].text === name) {
-        return at
-      }
+  let index = 0
+  for (const param of ctor.decl.children[0].children) {
+    if (param.children[0].text === name) {
+      return fieldTaking(info, index)
     }
-    at = at + 1
+    index = index + 1
   }
   return -1
 }
@@ -206,11 +209,11 @@ const spans = (region: Node, at: i32): boolean => region.start <= at && at < reg
  * but for its loops.
  */
 const closedByThen = (walk: TieWalk, opened: Opened, since: i32): boolean => {
-  if (opened.start < walk.bound && !spans(opened.block, walk.bound)) {
+  if (opened.decl.start < walk.bound && !spans(opened.block, walk.bound)) {
     return true
   }
   return walk.repeats.some(
-    (repeat) => spans(repeat, walk.bound) && !spans(repeat, since) && spans(repeat, opened.start)
+    (repeat) => spans(repeat, walk.bound) && !spans(repeat, since) && spans(repeat, opened.decl.start)
   )
 }
 
@@ -225,7 +228,7 @@ const lenderCloses = (walk: TieWalk, tie: Tie, root: Node): string => {
   if (local !== null && local.storage === STORAGE_PARAM) {
     // A lent parameter outlives the call, and the caller ties what the call
     // gives back to it. One a constructor takes is a field from then on.
-    const at = info === null ? -1 : fieldTaking(info, root.text)
+    const at = info === null ? -1 : fieldTakingName(info, root.text)
     return info === null || at < 0 || !leaves ? "" : fieldCloses(walk, info, at)
   }
   // Every other name is a `using` binding of this body, and none outlives it.
@@ -274,12 +277,6 @@ const checkLender = (walk: TieWalk, tie: Tie, opened: Node, child: string): void
     }
   }
   walk.out.push(new HandleFinding(opened, message))
-}
-
-/** Whether a value of `type` is one C can hand back a pointer in: a `CPtr`, an opaque class or a `HostHandle`, perhaps null. */
-const isNativePointer = (table: TypeTable, type: i32): boolean => {
-  const bare = table.stripNull(type)
-  return bare === T_CPTR || table.isOpaque(bare) || table.isHostHandle(bare)
 }
 
 /**
@@ -514,8 +511,7 @@ const noteTies = (walk: TieWalk, node: Node, block: Node, first: boolean): void 
       if ((node.flags & FLAG_USING) === 0) {
         noteDeclarator(walk, decl, decl.children[2], first)
       } else if (first && local !== null) {
-        walk.opened.push(new Opened(local, block, decl.start))
-        walk.usings.push(decl)
+        walk.opened.push(new Opened(local, block, decl))
       }
     }
   } else if (node.kind === NodeKind.ForOf && node.children[0].kind === NodeKind.Var) {
@@ -655,9 +651,9 @@ const checkWrites = (walk: TieWalk, info: StructInfo): void => {
 
 /** Checks what each `using` of the body opens. */
 const checkUsings = (walk: TieWalk): void => {
-  for (const decl of walk.usings) {
-    walk.bound = decl.start
-    checkOpened(walk, decl.children[2])
+  for (const opened of walk.opened) {
+    walk.bound = opened.decl.start
+    checkOpened(walk, opened.decl.children[2])
   }
   walk.bound = -1
 }
