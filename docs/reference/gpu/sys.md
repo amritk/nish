@@ -90,6 +90,7 @@ import {
   nishgfx_bind_group_depth,
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
+  nishgfx_bind_group_images,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
   nishgfx_bind_group_new_pass,
@@ -246,6 +247,12 @@ Bind size bytes of buffer at offset to `binding`; size 0 binds the rest of the b
 <scalar-card title="nishgfx_​bind_​group_​desc_​new" icon="phosphor/regular/function" href="#nishgfx_bind_group_desc_new">
 
 A bind group builder for group `index` of the pipeline's layout.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​images" icon="phosphor/regular/function" href="#nishgfx_bind_group_images">
+
+Bind the images of `nish/gfx/image` that `packed` names to bindings 10 to 13 of a group from nishgfx_bind_group_new(), and the linear sampler that repeats them to 14, replacing what they bound.
 
 </scalar-card>
 
@@ -1315,6 +1322,41 @@ the group's index in that layout
 <scalar-field name="returns" type="NishGfxBindGroupDesc | null">
 
 the builder, or null when memory runs out
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_images" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_images
+
+Bind the images of `nish/gfx/image` that `packed` names to bindings 10 to
+13 of a group from nishgfx_bind_group_new(), and the linear sampler that
+repeats them to 14, replacing what they bound.
+
+```ts
+const nishgfx_bind_group_images: (
+  group: NishGfxBindGroup,
+  packed: u32,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="packed" type="u32" required>
+
+7 bits a binding, the lowest for 10: an image's id plus 1, or
+0 for a white placeholder
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, no device lent, or an image that was not made
 
 </scalar-field>
 
@@ -3768,9 +3810,11 @@ sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
 least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
 (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
 uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
-at 8 and a comparison sampler at 9, each seen by both stages, and a
-read-only storage buffer at 6, seen by the stages the device allows one in. The device makes the layout the first time it is
-asked for and keeps it until it is released.
+at 8, a comparison sampler at 9, a float 2D array texture at each of 10 to
+13 and a filtering sampler at 14, each seen by both stages, and a read-only
+storage buffer at 6, seen by the stages the device allows one in. The device
+makes the layout the first time it is asked for and keeps it until it is
+released.
 
 ```ts
 const nishgfx_pipeline_desc_pass_layout: (

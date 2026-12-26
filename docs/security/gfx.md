@@ -31,6 +31,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
+| `runtime/page-gfx-image.mjs` | The page's image half (WP113 S1), imported for a module that links `nish/gfx/image`: the textures it makes, and the writes of their pixels straight out of the module's memory |
 | `runtime/page-gfx-input.mjs` | The page's mouse look (WP111 S9), imported for a module that links `nish/gfx/input`: the pointer lock and the orientation permission, asked for inside a gesture, and the locked mouse's motion, keys by position and the device's angles as ring records |
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
@@ -1334,7 +1335,7 @@ the readback rows hold only where the Windows job ran.
 
 ## The page's optional files (WP111 S15)
 
-`runtime/page-gfx.mjs` imports six of its siblings by a fixed relative name,
+`runtime/page-gfx.mjs` imports seven of its siblings by a fixed relative name,
 from its own directory and never from anything a module says: a game's storage
 only decides whether, not what. Every check below is `gfx page files: …` in
 `tests/gfx/checks/page-files.js`.
@@ -1344,6 +1345,7 @@ only decides whether, not what. Every check below is `gfx page files: …` in
 | A game with no `SpriteBatch` never asks for the sprite file, one that links no `nish/gfx/audio` never asks for the audio file, and the advice file is asked for only when WebGPU has answered nothing. A game that made its `SpriteBatch` in `start` has the sprite file asked for as the game starts, and any other in the frame that makes one | `createGfxRenderer`, `startGfx`, `audioFor`, `adviceFor` (`runtime/page-gfx.mjs`), `GFX_SPRITES_USED` (`std/gfx/sprite.ts`) | "a game with no sprites, no sounds and a GPU asks for none of the optional files, and makes no sprite pipeline", "a browser with no adapter has the advice file alone", "a game that made its SpriteBatch in `start` has the sprite file asked for before its first frame", the mutants that fetch the sprite, audio or socket file for every game or ask for the sprite file at the first frame, and, for the flag itself, "a compiled module's GFX_SPRITES_USED is 0 until it makes a SpriteBatch, then 1" |
 | A game that links no `nish/gfx/stream` never asks for the stream file, and one that does has it, and the audio file whose output it plays into, before its first frame, or is told by name that it did not load, and the device goes | `audioFor` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/stream alone has the stream file, and the audio file whose output it plays into, before its first frame", "a game that links nish/gfx/audio and nish/gfx/stream has each file once" and "a stream file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/mesh` never asks for the mesh file, and one that does has it before its first frame, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other", "a mesh file that did not load is named, and the device goes" |
+| A game that links no `nish/gfx/image` never asks for the image file, and one that does has it before `App.setup`, which makes its images, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/image has the image file before `setup` makes its first image, and no other", "an image file that did not load is named, and the device goes" |
 | A frame with sprites in it is held until the sprite file has loaded; no other frame waits, and the wait is not run off as steps | `ready` in `createGfxRenderer`, `hold` in `createGfxLoop` (`runtime/page-gfx.mjs`) | "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time" and the mutants that draw without waiting, hold every frame, count the wait as steps and ask for no frame after |
 | A game stopped while a frame is held submits nothing more, and makes no pipeline on the destroyed device | `hold`, `loadSprites` (`runtime/page-gfx.mjs`) | "a game stopped while a frame waits for the sprite file draws nothing and makes no sprite pipeline" and the mutants that drop either guard |
 | A file that did not load is reported by name: the sprite file to `onError` by the first frame that needs it, the audio file by `startGfx`, which destroys the device, and the advice file on the console, with the refusal's own reason still reaching the page | `loadSprites`, `render`, `audioFor`, `adviceFor` (`runtime/page-gfx.mjs`) | "a sprite file that did not load is named to onError by the frame that needs it", "an audio file that did not load is named, and the device goes", "an advice file that did not load is named on the console, and the reason still reaches the page" |
@@ -1502,6 +1504,45 @@ These have no mutant that fails a check:
 A window frame that is not ready is drawn as a frame with no hooks is, by the
 scene path, and holds nothing of the window's.
 
+## Images a draw samples (WP113 S1)
+
+`nish/gfx/image` (`std/gfx/image.ts`) lets a game make images from pixels it
+holds, and name up to four for a draw to sample. The sizes, the pixels and the
+slots are the program's own numbers; none comes from outside it. They are
+checked because a wrong one would have the GPU's upload read past the pixels,
+or a draw name a texture that does not exist. `std/gfx/image.ts` refuses it when
+the program asks. The page calls (`nishPageGfxImageNew`,
+`nishPageGfxImageWrite`) are imports a module could call with any numbers, so
+`runtime/page-gfx-image.mjs` checks each again, and `runtime/page-gfx.mjs`
+checks the images a draw names before it draws the frame. Natively
+`runtime/gfx/nish-gfx.c` checks the same limits. Every check below is
+`gfx image: …` in `tests/gfx/checks/image.js`, and each guard there has a mutant
+that drops it from the shipped file and fails the check named.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| An image's sides are 1 to 8,192, its layers 1 to 256 and its format one of the three, and all images together hold at most 512 MiB in at most 64 images | `gfxImage` (`std/gfx/image.ts`) | "an image 0 or 8,193 pixels wide answers -1", "an image 0 or 8,193 pixels high answers -1", "an image of 0 or 257 layers answers -1", "a format that is none of the three answers -1", "two images of 512 MiB together are made and a byte more answers -1", "64 images are made and a 65th answers -1" |
+| An image the runner did not make takes no id, and one of an earlier run is unknown | `gfxImage`, `rowField` (`std/gfx/image.ts`) | "an image the page refuses answers -1 and takes no id", "an image of the run before is unknown" |
+| A write names a made image, a layer of it and a rectangle inside it, and brings exactly the bytes the rectangle takes | `gfxImageWriteRect` (`std/gfx/image.ts`) | "a write to an unknown image answers false", "a write to a layer the image does not have answers false", "a write past the image's left or right edge answers false", "a write past the image's top or bottom edge answers false", "a write no pixel wide answers false", "a write no pixel high answers false", "a write of fewer or more bytes than the rectangle takes answers false", "the page is asked once for each write allowed and never for a refused one" |
+| A draw samples slots 0 to 3 and made images, or the frame is not drawn, and a target is never `GFX_FORMAT_R8` | `gfxPassBindImage`, `declareTarget` (`std/gfx/pass.ts`) | "a slot outside 0 to 3 refuses the bind and the frame", "an unknown image refuses the bind and the frame", "a target may not be GFX_FORMAT_R8" |
+| The page makes only the next image in order, inside every limit above, with no flag set | `make` (`runtime/page-gfx-image.mjs`) | the checks that open "the page makes no image", "the page makes 64 images and refuses a 65th", "the page holds 512 MiB of images and refuses a byte more" |
+| The page writes only inside an image it made, from exactly the bytes the rectangle takes, all inside the module's memory | `write` (`runtime/page-gfx-image.mjs`) | the checks that open "the page writes nothing", among them "the page writes nothing from bytes past the end of memory" |
+| The page draws a frame only if each draw's packed images are a whole number of 28 bits that names images it made | `passImagesMade` (`runtime/page-gfx.mjs`) | the checks that open "the page does not draw a frame that": "samples an image in a game with none", "samples an image the page did not make", "packs its images in a negative number", "packs its images in more than 28 bits", "packs its images in a fraction" |
+| Every texture is destroyed with its game | `destroy` (`runtime/page-gfx-image.mjs`) | "the page destroys every texture it made, and forgets its images" |
+| Natively the shim makes and writes an image inside the same limits, on the device lent to it alone, and a bind group takes only images it made on its own device | `nishPageGfxImageNew`, `nishPageGfxImageWrite`, `nishgfx_bind_group_images` (`runtime/gfx/nish-gfx.c`) | "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, and all of them with no device lent" (`tests/gfx/triangle.c`) |
+
+A write names a pointer into the program's memory and a length. Natively the
+shim takes both from the compiled call, whose array holds that many bytes, and
+checks the length against the rectangle; it cannot check the pointer.
+
+These have no mutant that fails a check:
+
+- Three tests in the shim that another makes redundant: that a device is lent
+  and that the image has a texture, in a write, and that a bind group has a
+  device. An image has a texture only while a device is lent.
+- The bounds in `std/gfx/image.ts` on an index into its own table, which the
+  compiler needs to prove the index and no id reaches.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
@@ -1600,6 +1641,7 @@ answers.
 - "gfx: scripts/build.sh and src/driver/run-cache.ts callsGfx select the shim by the same declare prefix". It reads both rules out of their source text, build.sh's `grep -Eq` pattern and run-cache.ts's `declaresPrefixed` with its type annotations dropped, and runs each on the same IR samples (the three modules above that declare no `@nishgfx_` function, and one that does), so it fails when an edit to either one changes an answer, or when it can no longer find a rule in the text.
 - "gfx: every C symbol runtime/gfx/nish-gfx.c calls, less SDL's and wgpu-native's, is one src/capabilities/c-symbols.ts reserves"
 - "gfx: tests/gfx/triangle.c draws a red triangle on a blue clear offscreen and reads it back"
+- "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, and all of them with no device lent"
 - "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched"
 - "gfx: the device's error ring keeps 16 reports and counts the 4 past it as dropped"
 - "gfx: a window's event ring takes 64 events in order and leaves the 6 past it with SDL for the next poll, dropping none"

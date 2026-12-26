@@ -171,7 +171,7 @@ named here, because the plan describes the storage without naming it.
 | `FETCH_TYPE` | `nish/host/fetch`, S12 | The content type of a `POST` | here |
 | `FETCH_SEND` | `nish/host/fetch`, S12 | The body of a `POST` | here |
 | `FETCH_BODY` | `nish/host/fetch`, S12 | The answer, up to 64 KiB | plan |
-| `GFX_PASS_TEXELS` | `nish/gfx/pass`, S17 | The texture a program writes, for the glyph atlas | here |
+| `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.
@@ -264,6 +264,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-audio.mjs` | The program has sound | S15 |
 | `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
+| `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |

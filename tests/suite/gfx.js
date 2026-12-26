@@ -338,6 +338,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-sprite.mjs",

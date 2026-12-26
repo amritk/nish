@@ -12,6 +12,7 @@
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
 // a module that links nish/gfx/audio or nish/gfx/stream, page-gfx-stream.mjs
 // too for the second, page-gfx-mesh.mjs for one that links nish/gfx/mesh,
+// page-gfx-image.mjs for one that links nish/gfx/image,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
 // by position and the orientation), page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists.
@@ -143,9 +144,16 @@ const PASS_OP_WRITE = 4;
 const PASS_OP_MESH = 5;
 // GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
 const PASS_MAX_WRITE_FLOATS = 65536;
-const PASS_COMMAND_FLOATS = 11;
+const PASS_COMMAND_FLOATS = 12;
 // A draw's float naming the target whose depth it reads at binding 8, or -1.
 const PASS_COMMAND_DEPTH = 10;
+// A draw's float holding its four bound images: gfxPassBindImage's packing, an
+// image's number and one in 7 bits a slot, 0 where the slot binds none.
+const PASS_COMMAND_IMAGES = 11;
+const PASS_IMAGE_SLOTS = 4;
+const PASS_IMAGE_BITS = 7;
+// GFX_PASS_BINDS's slot for the same number.
+const PASS_BOUND_IMAGES = 5;
 const PASS_SHADER_INTS = 19;
 // The row's compare, then whether it writes, its bias, its slope's bits and
 // its samples.
@@ -165,6 +173,9 @@ const PASS_FRAME_BYTES = 1024;
 // gfxBindDepth's texture_depth_2d and the sampler_comparison beside it.
 const PASS_DEPTH_BINDING = 8;
 const PASS_DEPTH_SAMPLER_BINDING = 9;
+// gfxBindImage's four texture_2d_array<f32> and the repeating sampler.
+const PASS_IMAGE_BINDING = 10;
+const PASS_IMAGE_SAMPLER_BINDING = 14;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -206,6 +217,9 @@ const PASS_WINDOW_DRAWN = 27;
 const PASS_WINDOW_W = 28;
 const PASS_WINDOW_H = 29;
 const PASS_SCENE_USED = 30;
+// The images made and their bytes: `nish/gfx/image` counts them.
+const PASS_IMAGES = 31;
+const PASS_IMAGE_BYTES = 32;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -919,6 +933,12 @@ export const frameRuns = (runs, from = 0, to = MAX_SPRITES) => {
 // nish/gfx/pass's runner functions (std/gfx/pass.ts), which a native
 // runApp calls and the page mirrors by writing the module's storage.
 
+/** Every bind of the next draw empty: no target, storage, depth or image. */
+const passUnbind = (s) => {
+  s.GFX_PASS_BINDS.fill(-1);
+  s.GFX_PASS_BINDS[PASS_BOUND_IMAGES] = 0;
+};
+
 /** gfxPassBeginFrame: nothing recorded, the scene presented, the frame ready. */
 const passBeginFrame = (s, scale) => {
   const st = s.GFX_PASS_STATE;
@@ -938,7 +958,7 @@ const passBeginFrame = (s, scale) => {
   st[PASS_WRITE_FLOATS] = 0;
   st[PASS_WRITES] = 0;
   st[PASS_MESH_INSTANCE_FLOATS] = 0;
-  s.GFX_PASS_BINDS.fill(-1);
+  passUnbind(s);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
 
@@ -965,7 +985,7 @@ const passMarkPost = (s) => {
   st[PASS_TARGET] = -1;
   st[PASS_WIDTH] = 0;
   st[PASS_HEIGHT] = 0;
-  s.GFX_PASS_BINDS.fill(-1);
+  passUnbind(s);
 };
 
 /**
@@ -981,6 +1001,8 @@ const passReset = (s, format, width, height) => {
   st[PASS_BYTES] = 0;
   st[PASS_GROUPS_BUILT] = 0;
   st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
+  st[PASS_IMAGES] = 0;
+  st[PASS_IMAGE_BYTES] = 0;
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -1425,6 +1447,22 @@ export const passStorageStages = (limits, stage) => {
   return stages;
 };
 
+/** Whether a draw's packed images each name an image the page made. */
+const passImagesMade = (packed, images) => {
+  if (packed === 0) return true;
+  if (images === null || !(packed > 0 && packed < 2 ** (PASS_IMAGE_SLOTS * PASS_IMAGE_BITS)) || !Number.isInteger(packed)) {
+    return false;
+  }
+  for (let i = 0; i < PASS_IMAGE_SLOTS; i++) {
+    const image = passImageAt(packed, i);
+    if (image !== -1 && !images.made(image)) return false;
+  }
+  return true;
+};
+
+/** The image in one slot of a draw's packed images, or -1 for none. */
+const passImageAt = (packed, slot) => ((packed >> (slot * PASS_IMAGE_BITS)) & (2 ** PASS_IMAGE_BITS - 1)) - 1;
+
 /**
  * Whether the frame's recorded passes can be drawn, as gfxPassesDrawable
  * answers natively: the frame ready, its counts in bounds, every target it
@@ -1432,10 +1470,11 @@ export const passStorageStages = (limits, stage) => {
  * block, no draw sampling the target its own pass draws into, and a frame
  * that draws into the window using no scene and presenting nothing. `meshes`
  * answers for a mesh draw's own part and for which shaders take meshes, and
- * without it no mesh can be drawn. A frame that cannot is marked not ready,
+ * without it no mesh can be drawn, and `images` for which images were made,
+ * and without it none can be bound. A frame that cannot is marked not ready,
  * which `gfxPassesReady` reads.
  */
-export const passesDrawable = (s, storages = 0, meshes = null) => {
+export const passesDrawable = (s, storages = 0, meshes = null, images = null) => {
   const st = s.GFX_PASS_STATE;
   const computes = st[PASS_COMPUTES];
   const commands = s.GFX_PASS_COMMANDS;
@@ -1507,6 +1546,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
         instances >= 1 &&
         instances <= PASS_MAX_INSTANCES &&
         (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages)) &&
+        passImagesMade(commands[at + PASS_COMMAND_IMAGES], images) &&
         (op === PASS_OP_DRAW || meshes.drawable(commands, at, st));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
@@ -1609,7 +1649,9 @@ fn fs(i: U) -> @location(0) vec4<f32> {
  * binding samples and the uniform block's buffer. A frame then makes
  * nothing but the bind groups an 8-entry cache does not hold. `window` is
  * the samples, the depth format and whether the view is sRGB of the window
- * itself, which a shader of GFX_FORMAT_WINDOW is built for.
+ * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game that links
+ * nish/gfx/image makes its images in `setup`, so the file that makes them is
+ * loaded first and put in `lending`, whose `images` the module's imports call.
  *
  * @returns the pass resources `createGfxRenderer` takes as `passes`
  */
@@ -1620,6 +1662,7 @@ export const createGfxPasses = async ({
   height,
   canvasFormat,
   window = { samples: 1, depth: 0, srgb: false },
+  lending = {},
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     UNIFORM: 0x40,
@@ -1645,10 +1688,10 @@ export const createGfxPasses = async ({
   // The view a pass into the window draws through, which blends and resolves
   // in linear light when it is sRGB.
   const windowFormat = window.srgb ? `${canvasFormat}-srgb` : canvasFormat;
-  game.setup?.();
   const made = [];
   let current = null;
   let meshes = null;
+  let images = null;
   // Destroys the sized textures but those the sizes after them kept.
   const dropSized = (kept = []) => {
     for (const t of current.textures) {
@@ -1658,6 +1701,15 @@ export const createGfxPasses = async ({
     }
   };
   try {
+    if (game.layout?.GFX_IMAGE_TABLE !== undefined) {
+      const file = await import("./page-gfx-image.mjs").catch((cause) => {
+        throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
+      });
+      images = file.createGfxImages({ device, memory: game.memory });
+      made.push(images);
+      lending.images = images;
+    }
+    game.setup?.();
     if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
       const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
         throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
@@ -1722,6 +1774,10 @@ export const createGfxPasses = async ({
     };
     current = sized(width, height);
     const placeholder = target(1, 1, "rgba8unorm");
+    // What a slot with no image samples: one white texel, which leaves the
+    // colour it multiplies as it is.
+    const imagePlaceholder = target(1, 1, "rgba8unorm");
+    device.queue.writeTexture({ texture: imagePlaceholder }, new Uint8Array(4).fill(255), { bytesPerRow: 4 }, [1, 1]);
     // What binding 8 samples when no draw bound a depth: the far plane, which
     // shadows nothing.
     const depthPlaceholder = target(1, 1, "depth32float");
@@ -1787,6 +1843,12 @@ export const createGfxPasses = async ({
           visibility,
           sampler: { type: "comparison" },
         },
+        ...Array.from({ length: PASS_IMAGE_SLOTS }, (_, slot) => ({
+          binding: PASS_IMAGE_BINDING + slot,
+          visibility,
+          texture: { sampleType: "float", viewDimension: "2d-array" },
+        })),
+        { binding: PASS_IMAGE_SAMPLER_BINDING, visibility, sampler: { type: "filtering" } },
       ],
     });
     const layout = device.createPipelineLayout({
@@ -1829,6 +1891,12 @@ export const createGfxPasses = async ({
       magFilter: "linear",
       minFilter: "linear",
       compare: "less-equal",
+    });
+    const repeating = device.createSampler({
+      magFilter: "linear",
+      minFilter: "linear",
+      addressModeU: "repeat",
+      addressModeV: "repeat",
     });
     const upscaleModule = device.createShaderModule({ code: UPSCALE_WGSL });
     const upscale = device.createRenderPipeline({
@@ -1880,9 +1948,11 @@ export const createGfxPasses = async ({
       window: drawnWindow,
       placeholder,
       depthPlaceholder,
+      imagePlaceholder,
       groupLayout,
       shaders,
       meshes,
+      images,
       uniforms,
       frame,
       storagePlaceholder,
@@ -1891,6 +1961,7 @@ export const createGfxPasses = async ({
       linear,
       nearest,
       comparison,
+      repeating,
       upscale,
       destroy() {
         dropSized();
@@ -2103,6 +2174,7 @@ export const createGfxRenderer = ({
   let generation = passes?.generation ?? 0;
   const placeholderView = passes?.placeholder.createView();
   const depthPlaceholderView = passes?.depthPlaceholder.createView();
+  const imagePlaceholderView = passes?.imagePlaceholder.createView({ dimension: "2d-array" });
   // What a pass into the window draws into besides the canvas's own texture:
   // the colour of 4 samples it resolves from and the depth, each null when
   // the app asked for none, at the sides they were made for.
@@ -2145,11 +2217,11 @@ export const createGfxRenderer = ({
     }
     return g;
   };
-  // The bind groups of the last sixteen texture triples, storages and depths
-  // a draw bound, by round robin: each made once and reused while its key recurs.
+  // The bind groups of the last sixteen texture triples, storages, depths and
+  // images a draw bound, by round robin: each made once and reused while its key recurs.
   // Each miss counts in GFX_PASS_STATE's groups-built slot.
   const GROUPS = 16;
-  const groupKeys = new Int32Array(GROUPS * 5).fill(-2);
+  const groupKeys = new Int32Array(GROUPS * 6).fill(-2);
   const groups = new Array(GROUPS).fill(null);
   let groupCursor = 0;
   // After a resize, every view and bind group of the old scene and targets
@@ -2168,14 +2240,19 @@ export const createGfxRenderer = ({
     groups.fill(null);
     groupCursor = 0;
   };
-  const groupFor = (st, b1, b2, b3, sb, db) => {
+  const imageView = (packed, slot) => {
+    const image = passImageAt(packed, slot);
+    return image === -1 ? imagePlaceholderView : passes.images.view(image);
+  };
+  const groupFor = (st, b1, b2, b3, sb, db, packed) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
-        groupKeys[5 * g] === b1 &&
-        groupKeys[5 * g + 1] === b2 &&
-        groupKeys[5 * g + 2] === b3 &&
-        groupKeys[5 * g + 3] === sb &&
-        groupKeys[5 * g + 4] === db
+        groupKeys[6 * g] === b1 &&
+        groupKeys[6 * g + 1] === b2 &&
+        groupKeys[6 * g + 2] === b3 &&
+        groupKeys[6 * g + 3] === sb &&
+        groupKeys[6 * g + 4] === db &&
+        groupKeys[6 * g + 5] === packed
       ) {
         return groups[g];
       }
@@ -2201,13 +2278,19 @@ export const createGfxRenderer = ({
         { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
         { binding: PASS_DEPTH_BINDING, resource: db === -1 ? depthPlaceholderView : depthViews[db] },
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
+        { binding: PASS_IMAGE_BINDING, resource: imageView(packed, 0) },
+        { binding: PASS_IMAGE_BINDING + 1, resource: imageView(packed, 1) },
+        { binding: PASS_IMAGE_BINDING + 2, resource: imageView(packed, 2) },
+        { binding: PASS_IMAGE_BINDING + 3, resource: imageView(packed, 3) },
+        { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
       ],
     });
-    groupKeys[5 * g] = b1;
-    groupKeys[5 * g + 1] = b2;
-    groupKeys[5 * g + 2] = b3;
-    groupKeys[5 * g + 3] = sb;
-    groupKeys[5 * g + 4] = db;
+    groupKeys[6 * g] = b1;
+    groupKeys[6 * g + 1] = b2;
+    groupKeys[6 * g + 2] = b3;
+    groupKeys[6 * g + 3] = sb;
+    groupKeys[6 * g + 4] = db;
+    groupKeys[6 * g + 5] = packed;
     return groups[g];
   };
   // Each uniform slot's offset. A draw names its slot as an index into these,
@@ -2390,6 +2473,7 @@ export const createGfxRenderer = ({
             commands[at + 6],
             commands[at + 8],
             commands[at + PASS_COMMAND_DEPTH],
+            commands[at + PASS_COMMAND_IMAGES],
           ),
           slotOffsets,
           commands[at + 3],
@@ -2473,7 +2557,7 @@ export const createGfxRenderer = ({
 
   const render = (s, part, active = null) => {
     refresh();
-    const ready = passes !== null && passesDrawable(s, passes.storages.length, passes.meshes);
+    const ready = passes !== null && passesDrawable(s, passes.storages.length, passes.meshes, passes.images);
     // gfxPassWindowFrame: the program's own passes drew the window, so there
     // is no scene pass and no upscale.
     const direct = ready && s.GFX_PASS_STATE[PASS_WINDOW_DRAWN] !== 0;
@@ -3541,12 +3625,17 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       ? options.imports
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
   // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
-  // to the renderer, which answers 0 until it exists.
-  const lending = { present: () => 0 };
+  // to the renderer, which answers 0 until it exists. std/gfx/image.ts's two
+  // go to the file createGfxPasses loads, and answer 0 without it.
+  const lending = { present: () => 0, images: null };
   const imports = {
     ...shared,
     "nish/page/gfx": {
       nishPageGfxPresent: (ptr, at, n, width, height) => lending.present(ptr, at, n, width, height),
+      nishPageGfxImageNew: (image, width, height, layers, format, flags) =>
+        lending.images?.make(image, width, height, layers, format, flags) ?? 0,
+      nishPageGfxImageWrite: (ptr, at, n, image, layer, x, y, width, height) =>
+        lending.images?.write(ptr, at, n, image, layer, x, y, width, height) ?? 0,
     },
   };
   const game = await loader.load(threading.module, imports);
@@ -3644,6 +3733,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
           height,
           canvasFormat: format,
           window: { samples: settings.windowSamples, depth: settings.windowDepth, srgb: settings.windowSrgb },
+          lending,
         })
       : null;
     renderer = createGfxRenderer({

@@ -91,6 +91,8 @@ export class GfxImageDesc {
   format: i32
 
   /**
+   * One sRGB picture of a size.
+   *
    * @param width the width in pixels
    * @param height the height in pixels
    */
