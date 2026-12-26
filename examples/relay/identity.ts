@@ -37,6 +37,7 @@ import {
   x509ParseCertificate,
   x509ParseP256PrivateKey,
 } from "nish/crypto/x509"
+import { JSON_I64_MAX, relayJsonAdd } from "./json"
 
 /**
  * Days a self-signed certificate is minted for: thirteen rather than the
@@ -111,6 +112,16 @@ export const relayDottedHex = (bytes: u8[]): string => {
 }
 
 /**
+ * The Unix millisecond `SELF_SIGNED_DAYS` after `wall`. A clock before 1970
+ * counts from 0, and one so late the sum would pass i64 answers i64's
+ * largest value.
+ */
+const relayExpiry = (wall: i64): i64 => {
+  const end: i64 = relayJsonAdd(wall < 0 ? 0 : wall, toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY)
+  return end < 0 ? JSON_I64_MAX : end
+}
+
+/**
  * A fresh P-256 key and a self-signed certificate for it, valid from `wall`
  * for `SELF_SIGNED_DAYS`, into `id` with its hash: the key, or `null` with
  * `id.error` set.
@@ -130,7 +141,8 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
       continue
     }
     const serial: u8[] = new Array<u8>(16)
-    if (crypto.getRandomValues(serial).isErr()) {
+    // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `serial[0]` below; the prover does not read `=== 0`
+    if (crypto.getRandomValues(serial).isErr() || serial.length < 1) {
       wipe(key)
       id.error = "could not mint a self-signed certificate: the operating system gave no randomness"
       return null
@@ -145,7 +157,7 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
     id.chain = [der]
     id.pinned = true
     id.hash = relayDottedHex(x509CertificateHash(der))
-    id.expiresAt = wall + toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY
+    id.expiresAt = relayExpiry(wall)
     id.error = ""
     return key
   }
@@ -172,8 +184,8 @@ export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[
   }
   const certText: string = certRead.value
   const keyText: string = keyRead.value
-  const chain: u8[][] | null = pemToDer(certText, "CERTIFICATE")
-  if (chain === null || toI32(chain.length) === 0) {
+  const chain: u8[][] = pemToDer(certText, "CERTIFICATE") ?? []
+  if (chain.length === 0) {
     id.error = `${source.cert} holds no certificate; it is empty or still being written`
     return null
   }
@@ -185,7 +197,7 @@ export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[
   // A pair that each parse but do not belong together, say one file copied
   // before the other, would sign every handshake with a key the certificate
   // does not name: refused like a pair that does not load.
-  const leaf: X509Certificate | null = x509ParseCertificate(chain[0])
+  const leaf: X509Certificate | null = x509ParseCertificate(chain.length > 0 ? chain[0] : [])
   const pub: u8[] | null = p256PublicKey(key)
   if (leaf === null || !leaf.p256 || pub === null || !timingSafeEqual(pub, leaf.publicKey)) {
     wipe(key)

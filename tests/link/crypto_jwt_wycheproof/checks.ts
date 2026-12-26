@@ -91,9 +91,9 @@ const exceptionReason = (file: i32, id: i32): string => {
     return "upstream: marked valid, with a ? inside the base64url";
   }
   if ((file === KEY && id === 7) || (file === CRYPTO && id === 46)) {
-    // The modulus has the ROCA fingerprint (CVE-2017-15361). `nish/crypto/rsa`
-    // does not test for it; docs/security/oidc.md records that.
-    return "ROCA: a weak RSA key Nish does not detect";
+    // The modulus has the ROCA fingerprint (CVE-2017-15361). Such a key is
+    // accepted with a warning; docs/security/oidc.md records why.
+    return "ROCA: a weak RSA key, accepted with a warning";
   }
   if ((file === KEY && (id === 1 || id === 4)) || (file === CRYPTO && id === 47)) {
     // A set mixing symmetric and asymmetric keys, or one repeating a `kid`. The
@@ -255,6 +255,18 @@ const runCases = (
   return tally;
 };
 
+/** The ids of the cases of `cases` whose set lists a weak RSA key, in the file's order: `7,46`. */
+const weakCases = (keys: WycheproofJwtKey[], cases: WycheproofJwtCase[]): string => {
+  const ids: string[] = [];
+  for (const c of cases) {
+    const at: i32 = toI32(c.key);
+    if (at >= 0 && at < toI32(keys.length) && toI32(oidcParseJwks(bytesOf(keys[at].jwks)).weakKids.length) > 0) {
+      ids.push(`${toI32(c.tcId)}`);
+    }
+  }
+  return ids.join(",");
+};
+
 /** What `oidcParseJwks` answers for the set case `id` of `cases` names. */
 const setAnswer = (keys: WycheproofJwtKey[], cases: WycheproofJwtCase[], id: i32): i32 => {
   for (const c of cases) {
@@ -293,6 +305,7 @@ export const jwtWycheproofChecks = (): i32 => {
       OIDC_ERR_NO_KEYS
     );
   }
+  t.eqStr("json_web_signature: no set lists a weak RSA key", weakCases(signatureKeys, signatureCases), "");
 
   const keyKeys = wycheproofJwtKeyKeys();
   const keyCases = wycheproofJwtKeyCases();
@@ -312,13 +325,16 @@ export const jwtWycheproofChecks = (): i32 => {
   // The point is off the curve. The set does not check that; `runCases` has
   // shown that the token is refused under the key it makes.
   t.eqI32("json_web_key 22: a point off the curve is taken", setAnswer(keyKeys, keyCases, 22), OIDC_OK);
+  t.eqStr("json_web_key: only the ROCA case's set lists a weak RSA key", weakCases(keyKeys, keyCases), "7");
 
   const cryptoCases = wycheproofJwtCryptoCases();
-  const c: Tally = runCases(t, "json_web_crypto", CRYPTO, wycheproofJwtCryptoKeys(), wycheproofJwtCryptoHmacKeys(), cryptoCases);
+  const cryptoKeys = wycheproofJwtCryptoKeys();
+  const c: Tally = runCases(t, "json_web_crypto", CRYPTO, cryptoKeys, wycheproofJwtCryptoHmacKeys(), cryptoCases);
   const encrypted: i32 = toI32(wycheproofJwtCryptoEncrypted().length);
   t.eqI32("json_web_crypto: every case agrees or is a named exception", c.mismatches, NONE);
   t.eqI32("json_web_crypto: JWE cases left out, no JWE", encrypted, 34);
   t.eqI32("json_web_crypto: named exceptions", c.excepted, 2);
   t.eqI32("json_web_crypto: every case is counted once", c.accepted + c.refused + c.excepted + encrypted, 83);
+  t.eqStr("json_web_crypto: only the ROCA case's set lists a weak RSA key", weakCases(cryptoKeys, cryptoCases), "46");
   return t.done();
 };

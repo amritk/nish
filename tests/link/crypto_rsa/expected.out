@@ -80,4 +80,32 @@ PASS  a 2049-bit key's PSS signature that starts with a zero byte verifies
 PASS  that signature without its zero byte, as long as the block, is refused
 PASS  PSS SHA-512 verifies under a 1024-bit key
 PASS  a salt too long for a 1024-bit key and SHA-512 is refused
-rsa: 82 passed, 0 failed, 0 skipped
+PASS  a ROCA key reads
+PASS  a ROCA key's signature verifies
+PASS  a ROCA key has the fingerprint
+PASS  key A has no ROCA fingerprint
+PASS  key B has no ROCA fingerprint
+PASS  key C has no ROCA fingerprint
+PASS  key E has no ROCA fingerprint
+PASS  a modulus that is the last power for every prime has the fingerprint
+PASS  there is one near miss for each of the 17 primes
+PASS  near miss 0, off the powers for one prime alone, has no fingerprint
+PASS  near miss 1, off the powers for one prime alone, has no fingerprint
+PASS  near miss 2, off the powers for one prime alone, has no fingerprint
+PASS  near miss 3, off the powers for one prime alone, has no fingerprint
+PASS  near miss 4, off the powers for one prime alone, has no fingerprint
+PASS  near miss 5, off the powers for one prime alone, has no fingerprint
+PASS  near miss 6, off the powers for one prime alone, has no fingerprint
+PASS  near miss 7, off the powers for one prime alone, has no fingerprint
+PASS  near miss 8, off the powers for one prime alone, has no fingerprint
+PASS  near miss 9, off the powers for one prime alone, has no fingerprint
+PASS  near miss 10, off the powers for one prime alone, has no fingerprint
+PASS  near miss 11, off the powers for one prime alone, has no fingerprint
+PASS  near miss 12, off the powers for one prime alone, has no fingerprint
+PASS  near miss 13, off the powers for one prime alone, has no fingerprint
+PASS  near miss 14, off the powers for one prime alone, has no fingerprint
+PASS  near miss 15, off the powers for one prime alone, has no fingerprint
+PASS  near miss 16, off the powers for one prime alone, has no fingerprint
+PASS  a modulus that a prime divides has no fingerprint
+PASS  an empty modulus has no fingerprint
+rsa: 110 passed, 0 failed, 0 skipped

@@ -54,7 +54,7 @@ export const main = (): i32 => {
   rig.advance(n64(5100), n64(700));
   let connecting: i32 = 0;
   for (let slot: i32 = 0; slot < rig.relay.size(); slot++) {
-    connecting = connecting + (rig.relay.states[slot] === RELAY_CONNECTING ? 1 : 0);
+    connecting = connecting + (rig.relay.state(slot) === RELAY_CONNECTING ? 1 : 0);
   }
   t.ok("at the hello deadline the four are closed, counted, and their slots given back", connecting === n32(0) && rig.relay.connectTimeouts === n32(4));
   t.ok("and the two sessions keep their places", rig.relay.live === n32(2) && rig.relay.peers.used === n32(1));
