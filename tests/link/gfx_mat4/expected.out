@@ -20,6 +20,7 @@ PASS rotate: tilted axis
 PASS rotate: about +Y
 PASS rotate: tiny axis
 PASS rotate: no axis
+PASS rotate: an axis that is not a number
 PASS compose
 PASS compose: tilted
 PASS invert: scale and move, true

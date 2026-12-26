@@ -1,7 +1,7 @@
 // What a 3D frame's arithmetic costs a program: `n` frames of a camera eased
-// toward its target, its matrices and the planes of its view, 64 turned things
-// blended, placed and culled, four at a time and then one by one against a
-// smaller view, and one click's ray tested against the things in view. Nothing
+// toward its target, its matrices and the planes of its view, and 64 turned
+// things culled four at a time. Those in view are blended, placed, tested
+// against one click's ray and culled one by one against a smaller view. Nothing
 // is drawn. The camera swings past the things, so a frame sees some and not
 // all. It prints a sum (mod 2^32) over what was seen and what was hit.
 import { frustumPlanes, frustumSphere, frustumSpheres4 } from "nish/gfx/cull"
@@ -53,6 +53,7 @@ const MODEL = new Float32Array(16)
 const PART = new Float32Array(16)
 const WHOLE = new Float32Array(16)
 const SPIN = new Float32Array(4)
+const STEP = new Float32Array(4)
 const NOSE = new Float32Array(3)
 const RAY = new Float32Array(6)
 
@@ -128,18 +129,20 @@ export const main = (): i32 => {
     const t = toF32(smoothstep(0.0, 1.0, phase))
     const angle = toF32(heading)
     quatIdentity(SPIN, 0)
-    quatFromAxis(SPIN, 0, 0.0, 1.0, 0.0, angle)
+    quatFromAxis(STEP, 0, 0.0, 1.0, 0.0, angle)
+    quatMultiply(SPIN, 0, STEP, 0, SPIN, 0)
     if (!lookFrom(Math.sin(heading) * far, 6.0, Math.cos(heading) * far)) {
       return 1
     }
     // The ground under everything: moved, turned and stretched, once a frame.
-    mat4Identity(WHOLE)
+    mat4Identity(PART)
     mat4Translate(MODEL, 0.0, -1.0, 0.0)
-    mat4RotateY(PART, angle)
     mat4Multiply(WHOLE, MODEL, PART)
-    mat4Scale(PART, 40.0, 1.0, 40.0)
+    mat4RotateY(PART, angle)
     mat4Multiply(MODEL, WHOLE, PART)
-    check = wrappingAdd(check, toI32(MODEL[0] * 64.0))
+    mat4Scale(PART, 40.0, 1.0, 40.0)
+    mat4Multiply(WHOLE, MODEL, PART)
+    check = wrappingAdd(check, toI32((WHOLE[0] + WHOLE[13]) * 64.0))
     if (rayFromScreen(RAY, BACK, t - 0.5, 0.25 - t * 0.5, false)) {
       check = wrappingAdd(check, toI32(rayPlane(RAY, 0.0, 1.0, 0.0, 1.0) * 64.0))
     }

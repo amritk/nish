@@ -1068,10 +1068,10 @@ import raySphere from "nish/gfx/ray" -> function @nish.raySphere
 import rayTriangle from "nish/gfx/ray" -> function @nish.rayTriangle
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 32:10 wrappingAdd from "nish:unsafe"
-unsafe call 142:13 wrappingAdd (node 1003)
-unsafe call 144:15 wrappingAdd (node 1037)
-unsafe call 153:17 wrappingAdd (node 1127)
-unsafe call 155:19 wrappingAdd (node 1178)
+unsafe call 145:13 wrappingAdd (node 1033)
+unsafe call 147:15 wrappingAdd (node 1072)
+unsafe call 156:17 wrappingAdd (node 1162)
+unsafe call 158:19 wrappingAdd (node 1213)
 const THINGS: i32 = 64
 const XS: f32[] = new Array<f32>(64)
 const YS: f32[] = new Array<f32>(64)
@@ -1091,6 +1091,7 @@ const MODEL: f32[] = new Array<f32>(16)
 const PART: f32[] = new Array<f32>(16)
 const WHOLE: f32[] = new Array<f32>(16)
 const SPIN: f32[] = new Array<f32>(4)
+const STEP: f32[] = new Array<f32>(4)
 const NOSE: f32[] = new Array<f32>(3)
 const RAY: f32[] = new Array<f32>(6)
 function place(): void -> @place
@@ -1146,7 +1147,7 @@ function hit(i: i32): f32 -> @hit
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via place
-  calls: hit llvm.cos.f64 llvm.fptosi.sat.i32.f32 llvm.sin.f64 lookFrom model nish.dampAngle nish.dampTo nish.frustumSphere nish.frustumSpheres4 nish.mat4Identity nish.mat4Multiply nish.mat4RotateY nish.mat4Scale nish.mat4Translate nish.quatFromAxis nish.quatIdentity nish.rayFromScreen nish.rayPlane nish.smoothstep nish_arena_mark nish_arena_release nish_print nish_str_from_i32 place
+  calls: hit llvm.cos.f64 llvm.fptosi.sat.i32.f32 llvm.sin.f64 lookFrom model nish.dampAngle nish.dampTo nish.frustumSphere nish.frustumSpheres4 nish.mat4Identity nish.mat4Multiply nish.mat4RotateY nish.mat4Scale nish.mat4Translate nish.quatFromAxis nish.quatIdentity nish.quatMultiply nish.rayFromScreen nish.rayPlane nish.smoothstep nish_arena_mark nish_arena_release nish_print nish_str_from_i32 place
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:7 check: i32 (let)
@@ -1162,20 +1163,22 @@ function main(): i32 -> @nish_main [exported entry]
   local +10:11 angle: f32 (const)
   callee +11:5 quatIdentity -> @nish.quatIdentity
   callee +12:5 quatFromAxis -> @nish.quatFromAxis
-  callee +13:10 lookFrom -> @lookFrom
-  callee +17:5 mat4Identity -> @nish.mat4Identity
-  callee +18:5 mat4Translate -> @nish.mat4Translate
-  callee +19:5 mat4RotateY -> @nish.mat4RotateY
+  callee +13:5 quatMultiply -> @nish.quatMultiply
+  callee +14:10 lookFrom -> @lookFrom
+  callee +18:5 mat4Identity -> @nish.mat4Identity
+  callee +19:5 mat4Translate -> @nish.mat4Translate
   callee +20:5 mat4Multiply -> @nish.mat4Multiply
-  callee +21:5 mat4Scale -> @nish.mat4Scale
+  callee +21:5 mat4RotateY -> @nish.mat4RotateY
   callee +22:5 mat4Multiply -> @nish.mat4Multiply
-  callee +24:9 rayFromScreen -> @nish.rayFromScreen
-  callee +25:40 rayPlane -> @nish.rayPlane
-  local +27:14 i: i32 (let)
-  local +28:13 seen: i32 (const)
-  callee +28:20 frustumSpheres4 -> @nish.frustumSpheres4
-  local +29:16 k: i32 (let)
-  local +33:15 thing: i32 (const)
-  callee +34:43 model -> @model
-  callee +34:68 hit -> @hit
-  callee +35:31 frustumSphere -> @nish.frustumSphere
+  callee +23:5 mat4Scale -> @nish.mat4Scale
+  callee +24:5 mat4Multiply -> @nish.mat4Multiply
+  callee +26:9 rayFromScreen -> @nish.rayFromScreen
+  callee +27:40 rayPlane -> @nish.rayPlane
+  local +29:14 i: i32 (let)
+  local +30:13 seen: i32 (const)
+  callee +30:20 frustumSpheres4 -> @nish.frustumSpheres4
+  local +31:16 k: i32 (let)
+  local +35:15 thing: i32 (const)
+  callee +36:43 model -> @model
+  callee +36:68 hit -> @hit
+  callee +37:31 frustumSphere -> @nish.frustumSphere

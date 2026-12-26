@@ -117,6 +117,8 @@ PASS box: beside, along z
 PASS box: along +x
 PASS box: from inside
 PASS box: behind
+PASS box: along its greatest y
+PASS box: one edge of it
 PASS box: on a slope
 PASS box: over a slope
 PASS box: not a number
@@ -124,6 +126,7 @@ PASS plane: on a slope
 PASS plane: a normal of any length
 PASS plane: from below
 PASS plane: behind
+PASS plane: from on it
 PASS plane: along it
 PASS triangle: ahead
 PASS triangle: from its other side
@@ -133,6 +136,7 @@ PASS triangle: past the second edge
 PASS triangle: past the third edge
 PASS triangle: past a corner
 PASS triangle: its corner
+PASS triangle: its far side
 PASS triangle: behind
 PASS triangle: along it
 PASS triangle: no area
@@ -145,6 +149,7 @@ PASS ease: 144 steps a second
 PASS ease: an angle in 144 steps
 PASS ease: no time
 PASS ease: time that runs back
+PASS ease: a rate below 0
 PASS ease: time and rate both below 0
 PASS ease: no time, over a wide gap, exactly
 PASS ease: a long time

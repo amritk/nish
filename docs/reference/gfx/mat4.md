@@ -122,7 +122,8 @@ would work out.
 
 The turn is a quaternion of `nish/gfx/quat`, x, y, z and w, at an offset, so
 one array holds a whole set of poses. It is taken to have length 1: one that
-has drifted also scales what it places, and `quatNormalize` puts it right.
+has drifted turns and stretches what it places by the wrong amounts, and
+`quatNormalize` puts it right.
 
 ```ts
 const mat4Compose: (
@@ -213,10 +214,10 @@ the two is the identity. A view matrix's inverse places the camera, and a
 view-projection's takes a point on the screen back into the world, which is
 what `rayFromScreen` in `nish/gfx/ray` asks for.
 
-A matrix that flattens space, such as one with a scale of 0, has no inverse:
-the answer is false and `out` is left as it was. Only a determinant of
-exactly 0, or one that is not a finite number, counts. A matrix that rounding
-has left a hair away from flat is inverted, into very large numbers.
+The answer is false, with `out` left as it was, when the determinant comes out
+as exactly 0, as it does for a scale of 0, or is not a finite number. It is no
+test for a matrix that flattens space: rounding can leave the determinant of
+one a hair away from 0, and then `out` gets very large numbers.
 
 `out` may be the same array as `m`: all of `m` is read first. The method is
 Laplace's expansion of the determinant by pairs of rows, worked in 64 bits.
@@ -242,7 +243,7 @@ the matrix to undo
 
 <scalar-field name="returns" type="boolean">
 
-true when `out` holds the inverse, false when `m` has none or either array is shorter than 16
+true when `out` was written, false when the determinant is 0 or not finite or either array is shorter than 16
 
 </scalar-field>
 

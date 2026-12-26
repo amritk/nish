@@ -169,6 +169,12 @@ export const main = (): number => {
   mat4Rotate(m, 0.0, 0.0, 0.0, 1.0)
   ok = check("rotate: no axis", m, [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]) && ok
 
+  fill(m, 9.0)
+  mat4Rotate(m, toF32(0.0 / 0.0), 1.0, 0.0, 1.0)
+  ok = check("rotate: an axis that is not a number", m, [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
   // The turn (0.5, 0.5, 0.5, 0.5) is the third of a turn above. It is the
   // second in its array, so the offset is read. Column c is the turned axis
   // times its own scale.

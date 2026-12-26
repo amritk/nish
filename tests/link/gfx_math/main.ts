@@ -615,6 +615,11 @@ const hits = (): void => {
   checkValue("box: behind", toF64(rayBox(back, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0)), -1.0)
   // A slope of 3 up for 4 along: it is at x = 4 after 5, where y is 3.
   const slope = ray(0.0, 0.0, 0.0, 0.8, 0.6, 0.0)
+  checkValue("box: along its greatest y", toF64(rayBox(middle, 3.0, -1.0, -1.0, 4.0, 0.0, 1.0)), 3.0)
+  // At 45 degrees it is at x = 1, where the box starts, just as y reaches 1,
+  // where it ends: one point of the box, sqrt(2) away.
+  const edge = ray(0.0, 0.0, 0.0, 0.70710678, 0.70710678, 0.0)
+  checkValue("box: one edge of it", toF64(rayBox(edge, 1.0, -1.0, -1.0, 2.0, 1.0, 1.0)), 1.4142135623730951)
   checkValue("box: on a slope", toF64(rayBox(slope, 4.0, 2.0, -1.0, 5.0, 4.0, 1.0)), 5.0)
   checkValue("box: over a slope", toF64(rayBox(slope, 4.0, 4.0, -1.0, 5.0, 5.0, 1.0)), -1.0)
   checkValue("box: not a number", toF64(rayBox(r, -1.0, -1.0, NOT_A_NUMBER, 1.0, 1.0, 1.0)), -1.0)
@@ -626,6 +631,7 @@ const hits = (): void => {
   const up = ray(0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
   checkValue("plane: from below", toF64(rayPlane(up, 0.0, 1.0, 0.0, -3.0)), 3.0)
   checkValue("plane: behind", toF64(rayPlane(up, 0.0, 1.0, 0.0, 3.0)), -1.0)
+  checkValue("plane: from on it", toF64(rayPlane(up, 0.0, 1.0, 0.0, 0.0)), 0.0)
   checkValue("plane: along it", toF64(rayPlane(middle, 0.0, 1.0, 0.0, -3.0)), -1.0)
 
   checkValue(
@@ -668,6 +674,12 @@ const hits = (): void => {
   checkValue(
     "triangle: its corner",
     toF64(rayTriangle(r, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0)),
+    8.0
+  )
+  // The middle of the side between the second corner and the third.
+  checkValue(
+    "triangle: its far side",
+    toF64(rayTriangle(r, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, -1.0, 1.0, 2.0)),
     8.0
   )
   checkValue(
@@ -717,6 +729,7 @@ const eases = (): void => {
   eased(144)
   checkValue("ease: no time", dampTo(3.0, 10.0, 2.0, 0.0), 3.0)
   checkValue("ease: time that runs back", dampTo(3.0, 10.0, 2.0, -1.0), 3.0)
+  checkValue("ease: a rate below 0", dampTo(3.0, 10.0, -2.0, 1.0), 3.0)
   checkValue("ease: time and rate both below 0", dampTo(3.0, 10.0, -2.0, -1.0), 3.0)
   verdict("ease: no time, over a wide gap, exactly", dampTo(0.1, 100000000000000000.0, 2.0, 0.0) === 0.1)
   checkValue("ease: a long time", dampTo(3.0, 10.0, 2.0, 1000.0), 10.0)
