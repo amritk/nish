@@ -36407,6 +36407,8 @@ const DECLARED = [
     "tests/link/net_sse_fetch/main.ts",
     "tests/link/net_static_slow_reader/main.ts",
     "tests/link/net_websocket_batch/main.ts",
+    "tests/link/std_postgres_async_reconnect/main.ts",
+    "tests/link/std_postgres_async_tls_panic/main.ts",
     "tests/link/std_release_deny_panics/main.ts",
   ].map((program) => ({
     program,
@@ -36464,6 +36466,8 @@ const DECLARED = [
     ["tests/link/net_static_slow_reader/main.ts", "rig.ll"],
     ["tests/link/net_static_slow_reader/main.ts", "static.ll"],
     ["tests/link/net_static_slow_reader/main.ts", "taken.ll"],
+    ["tests/link/std_postgres_async_reconnect/main.ts", "record.ll"],
+    ["tests/link/std_postgres_async_tls_panic/main.ts", "record.ll"],
   ].map(([program, file]) => ({
     program,
     file,
