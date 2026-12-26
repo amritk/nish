@@ -563,7 +563,8 @@ export const main = (): i32 => {
   close first. When the call that opens it is passed the other object, the
   compiler refuses a program that would close the other one before it.
   [Calling C from Nish](interop.md#calling-c-from-nish-declare-function) shows
-  which orders work, and which calls the compiler does not see through.
+  which orders work, which safe programs are refused too, and which calls the
+  compiler does not see through.
 - A macro in `macros` whose text names any function marked as taking or holding
   such an object is not bound. A C function that frees the object with no
   `ownership_takes` mark, or a macro that reaches the free through another

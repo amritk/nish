@@ -8795,6 +8795,12 @@ before code that may panic when those bytes matter.
   is refused: after the closed handle's block, or on a later
   pass of the loop that opened it (`reject_handle_tie_using`). So declare the
   struct in the block, or the loop body, that opens the handle filling it.
+- **Two safe shapes are refused with them**, and opening both handles in one
+  block is the way out of each. A function's object parameters and `this` count
+  as one object, since any of them may be another, so a handle opened from one
+  is tied to a handle that was lent beside the other. And a parent that keeps
+  an object in a field may keep what it is lent, so once a child lent to it has
+  closed, no second child opens from it.
 
 **Two things stay C contracts, as a buffer's count does.** The class's methods
 pass the field only to functions that use it and return, and that neither close

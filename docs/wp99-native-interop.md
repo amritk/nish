@@ -930,7 +930,10 @@ The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
 - **An object that may hold a pointer carries the tie.** Lending a handle beside
   an object ties that object to the handle, and a handle opened from the object
   inherits it. Objects a body names together (an alias, a field, an element)
-  are one group. What a type can hold is read from its declaration; an
+  are one group, and so are all parameters and `this`, since any of them may
+  be another: a `using` opened from one parameter after the block of a handle
+  that was lent beside a second is refused, though the two are unrelated at
+  every call. What a type can hold is read from its declaration; an
   interface, a union or a function counts as able to hold a pointer, even an
   interface of plain numbers. A handle that keeps an object in a field is in
   that object's group, since the handle may outlive what fills the object in.

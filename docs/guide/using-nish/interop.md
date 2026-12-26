@@ -1817,6 +1817,13 @@ function that stores one open handle inside another, a pointer that C hands back
 as an integer, nor what a function you call left behind in a C struct you passed
 it, so for calls like those the order is yours to keep.
 
+It also refuses some programs that are safe. A parent that keeps a C struct or
+another object in a field may hold on to a child you pass it, so after
+`gpu.submit(frame)` a second buffer opened from that `gpu` once `frame`'s block
+has ended is refused. A function's parameters count as one object in the same
+way: fill one in from a handle, and a handle opened from another after that
+block is refused. Open both handles in one block instead.
+
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,
 then closes the handles and gives back the locks, innermost first, and only
