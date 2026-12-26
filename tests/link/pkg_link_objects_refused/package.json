@@ -1,0 +1,15 @@
+{
+  "name": "pkg-link-objects-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "objects": [
+        "/x.o",
+        "../x.o",
+        "c/add.c",
+        "c/none.o",
+        "-x.o"
+      ]
+    }
+  }
+}

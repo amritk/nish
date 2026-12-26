@@ -1,0 +1,12 @@
+{
+  "name": "pkg-link-source-twice",
+  "private": true,
+  "nish": {
+    "capabilities": { "dependencies": { "pkg_mul": ["ffi"] } },
+    "link": {
+      "sources": ["node_modules/pkg_mul/c/mul.c"],
+      "defines": ["SCALE=2"],
+      "dependencies": { "pkg_mul": { "sources": ["c/mul.c"] } }
+    }
+  }
+}
