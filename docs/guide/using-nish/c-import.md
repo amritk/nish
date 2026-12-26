@@ -559,6 +559,12 @@ export const main = (): i32 => {
   module does not export that function. `using` calls it when the block ends.
   The rules are in
   [A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
+- An object opened from another one, such as a statement from a database, must
+  close first. When the call that opens it is passed the other object, the
+  compiler refuses a program that would close the other one before it.
+  [Calling C from Nish](interop.md#calling-c-from-nish-declare-function) shows
+  which orders work, which safe programs are refused too, and which calls the
+  compiler does not see through.
 - A macro in `macros` whose text names any function marked as taking or holding
   such an object is not bound. A C function that frees the object with no
   `ownership_takes` mark, or a macro that reaches the free through another
