@@ -8,11 +8,7 @@ import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./as
 /** `jsuAsk` held to `want`, stopping at the first failure. */
 const jsuFirst = (t: Suite, schema: string, value: string, want: string): void => {
   const got: string = jsuAsk(new SchemaCompiler(), schema, value);
-  if (got === want) {
-    t.pass(`first: ${schema} on ${value}`);
-  } else {
-    t.fail(`first: ${schema} on ${value}`, got);
-  }
+  t.eqStr(`first: ${schema} on ${value}`, got, want);
 };
 
 /** `jsuAsk` held to `want`, collecting every error. */
@@ -20,21 +16,13 @@ const jsuAll = (t: Suite, schema: string, value: string, want: string): void => 
   const compiler = new SchemaCompiler();
   compiler.setAllErrors(true);
   const got: string = jsuAsk(compiler, schema, value);
-  if (got === want) {
-    t.pass(`all: ${schema} on ${value}`);
-  } else {
-    t.fail(`all: ${schema} on ${value}`, got);
-  }
+  t.eqStr(`all: ${schema} on ${value}`, got, want);
 };
 
 /** `schema` is refused with `want`. */
 const jsuRefused = (t: Suite, schema: string, want: string): void => {
   const got: string = jsuRefusal(schema);
-  if (got === want) {
-    t.pass(`refused: ${schema}`);
-  } else {
-    t.fail(`refused: ${schema}`, got);
-  }
+  t.eqStr(`refused: ${schema}`, got, want);
 };
 
 /** The error of each keyword on its own. */

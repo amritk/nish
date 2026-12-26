@@ -305,8 +305,8 @@ the record that found it. The notes below the table name each such finding.
     are counted as fixed Lows; JSON-30 (Low), strings that reader leaves as
     invalid UTF-8, is accepted and not counted.
     JSON-32 (Medium), memory a `Schema.validate` call takes and does not give
-    back, is open. JSON-33 (Medium), errors whose text was built where nobody
-    would see it and by the size of the whole schema, and JSON-34 (Low), work
+    back, is open. JSON-33 (Medium), errors whose text was built under `not`
+    and `if`, which drop them all, and by the size of the whole schema, and JSON-34 (Low), work
     charged less than it takes, are fixed. The Total moves by them: open +1
     Medium, fixed +1 Medium and +1 Low.
 

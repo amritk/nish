@@ -232,32 +232,28 @@ const below = (n: i32): i32 => (n > 0 ? n - 1 : 0)
 const reachLabel = (n: i32): i32 => (n > 1000000000 || n < -1000000000 ? 0 : -3 - n)
 
 /** Drop what `a` holds past its first `n`. */
-const cutTo = (a: i32[], n: i32): void => {
+const cutTo = <T>(a: T[], n: i32): void => {
   while (toI32(a.length) > n && a.length > 0) {
     a.pop()
   }
 }
 
-/** `a + b` for two sizes, held at the largest `i32`. */
-const addSizes = (a: i32, b: i32): i32 => {
-  const sum: i64 = toI64(a) + toI64(b)
-  if (sum < 0) {
+/** `n` as a size: `0` below zero, and held at the largest `i32`. */
+const heldSize = (n: i64): i32 => {
+  if (n < 0) {
     return 0
   }
-  return sum > toI64(JSON_SCHEMA_MOST) ? JSON_SCHEMA_MOST : toI32(sum)
+  return n > toI64(JSON_SCHEMA_MOST) ? JSON_SCHEMA_MOST : toI32(n)
 }
+
+/** `a + b` for two sizes, held at the largest `i32`. */
+const addSizes = (a: i32, b: i32): i32 => heldSize(toI64(a) + toI64(b))
 
 /** `work` and `n` steps more. A count stops soon after a limit of at most 2^60, so it never wraps. */
 const spend = (work: u64, n: i32): u64 => (n > 0 ? work + toU64(n) : work)
 
 /** `a * b` for two sizes, held at the largest `i32`. */
-const timesSizes = (a: i32, b: i32): i32 => {
-  const product: i64 = toI64(a) * toI64(b)
-  if (product < 0) {
-    return 0
-  }
-  return product > toI64(JSON_SCHEMA_MOST) ? JSON_SCHEMA_MOST : toI32(product)
-}
+const timesSizes = (a: i32, b: i32): i32 => heldSize(toI64(a) * toI64(b))
 
 /** What reading `n` units of text, or looking through `n` members, is charged. */
 const readingCost = (n: i32): i32 => (n > 0 ? n / 8 + 1 : 1)
@@ -277,6 +273,10 @@ const sliceOf = (s: string, from: i32, to: i32): string => {
   const end: i32 = to < n ? to : n
   return from >= 0 && from <= end ? s.substring(from, end) : ""
 }
+
+/** The fragment of the reference `text`, whose `#` is at `hash` or nowhere with `-1`, decoded; `null` when it cannot be. */
+const fragmentOf = (text: string, hash: i32): string | null =>
+  urlDecode(hash < 0 ? "" : sliceOf(text, addSizes(hash, 1), toI32(text.length)), URL_DECODE_ALLOW_NUL)
 
 /** Whether `c` is an ASCII digit. */
 const isDigit = (c: i32): boolean => c >= 48 && c <= 57
@@ -1037,7 +1037,9 @@ class JsonSchemaBuilder {
       // A reference can lead into the value, where a `const` measures its part of it again.
       const size: i32 = measure(this.doc, option, JSON_SCHEMA_MOST)
       this.charge(size)
-      this.kid(option, 0, size)
+      // A string is compared with each value, so its text is kept.
+      const isText: boolean = this.doc.kind(option) === JSON_VALUE_STRING
+      this.kid(option, isText ? this.t.label(this.doc.string(option)) : 0, size)
     }
     this.op(kind, from, this.kids(), v)
   }
@@ -1325,10 +1327,7 @@ class JsonSchemaBuilder {
     const uri: string = hash < 0 ? text : sliceOf(text, 0, hash)
     const whole: string | null = uri === "" ? base : resolveUri(base, uri)
     const r: i32 = whole === null ? -1 : (this.resourceOf.get(whole) ?? -1)
-    const fragment: string | null = urlDecode(
-      hash < 0 ? "" : sliceOf(text, addSizes(hash, 1), n),
-      URL_DECODE_ALLOW_NUL
-    )
+    const fragment: string | null = fragmentOf(text, hash)
     if (r < 0 || fragment === null) {
       return -1
     }
@@ -1354,10 +1353,7 @@ class JsonSchemaBuilder {
     const text: string = textAt(t.labels, cell(this.refText, i))
     const hash: i32 = toI32(text.indexOf("#"))
     if (hash >= 0 && cell(t.opKind, op) === JSON_SCHEMA_DYNAMIC_REF) {
-      const fragment: string | null = urlDecode(
-        sliceOf(text, addSizes(hash, 1), toI32(text.length)),
-        URL_DECODE_ALLOW_NUL
-      )
+      const fragment: string | null = fragmentOf(text, hash)
       const label: i32 = fragment === null ? -1 : (t.labelOf.get(fragment) ?? -1)
       const found: i32 = t.dynamic.get(pairKey(cell(t.nodeResource, node), label)) ?? -1
       if (label >= 0 && found === node) {
@@ -1570,7 +1566,7 @@ class JsonSchemaRun {
   restart(doc: JsonDocument, value: JsonValue): void {
     this.doc = doc
     this.outer = doc
-    this.cutErrors(0)
+    cutTo(this.errors, 0)
     this.reason = ""
     this.work = 0
     cutTo(this.saved, 0)
@@ -1605,8 +1601,7 @@ class JsonSchemaRun {
     if (work < 0 || most < 0 || work >= most) {
       return 0
     }
-    const n: i64 = most - work
-    return n > toI64(JSON_SCHEMA_MOST) ? JSON_SCHEMA_MOST : toI32(n)
+    return heldSize(most - work)
   }
 
   has(flag: i32): boolean {
@@ -1624,6 +1619,11 @@ class JsonSchemaRun {
   /** Go on to the next operation. */
   next(): void {
     this.op = addSizes(this.op, 1)
+    this.fresh()
+  }
+
+  /** Set what an operation keeps between its steps to how it starts. */
+  fresh(): void {
     this.step = 0
     this.aux = 0
     this.ret = -1
@@ -1635,13 +1635,6 @@ class JsonSchemaRun {
     const i: i32 = this.step
     this.step = addSizes(i, 1)
     return i
-  }
-
-  /** Forget the errors from the `n`-th on. */
-  cutErrors(n: i32): void {
-    while (toI32(this.errors.length) > n && this.errors.length > 0) {
-      this.errors.pop()
-    }
   }
 
   /** Mark `v` as evaluated, or every member and item with `-1`. */
@@ -1682,10 +1675,12 @@ class JsonSchemaRun {
     this.value = value
     this.op = cell(this.t.nodeFirst, node)
     this.end = cell(this.t.nodeEnd, node)
-    this.step = 0
-    this.aux = 0
-    this.before = toI32(this.errors.length)
-    this.ret = -1
+    this.fresh()
+  }
+
+  /** Begin subschema `node` against the value at work itself. */
+  here(node: i32, extra: i32): void {
+    this.enter(node, this.value, JSON_SCHEMA_IN_PLACE, extra)
   }
 
   /** End the frame at work and go back to the one below it. */
@@ -1749,21 +1744,13 @@ class JsonSchemaRun {
     return textAt(this.t.labels, i)
   }
 
-  /** `text` as a JSON string for an error's details, or `""` where nobody will see the error. */
-  quote(text: string): string {
-    return this.has(JSON_SCHEMA_QUIET) ? "" : jsonStringifyString(text)
-  }
-
   /**
    * The schema's value `v` as JSON text for an error's details, or `""` where
-   * nobody will see the error or the steps run out. `JsonDocument.stringify`
+   * the steps run out. `JsonDocument.stringify`
    * makes a buffer for the whole document however small `v` is, so an error
    * would cost the size of the schema: this buffer is the size of `v`.
    */
   schemaText(v: JsonValue): string {
-    if (this.has(JSON_SCHEMA_QUIET)) {
-      return ""
-    }
     const { doc } = this.t
     const n: i32 = measure(doc, v, this.left())
     this.charge(n)
@@ -1783,13 +1770,26 @@ class JsonSchemaRun {
     return ""
   }
 
+  /**
+   * Whether nobody will see an error of the operation at work, which then fails
+   * without one. Ask before building an error's details: a value can have a
+   * failure for each of its items, and the details can be the size of the schema.
+   */
+  unseen(): boolean {
+    if (!this.has(JSON_SCHEMA_QUIET)) {
+      return false
+    }
+    this.flags = this.flags | JSON_SCHEMA_FAILED
+    this.finish()
+    return true
+  }
+
   /** The operation at work failed: keep the error, unless nobody will see it. */
   report(params: string): void {
-    this.flags = this.flags | JSON_SCHEMA_FAILED
-    if (this.has(JSON_SCHEMA_QUIET)) {
-      this.finish()
+    if (this.unseen()) {
       return
     }
+    this.flags = this.flags | JSON_SCHEMA_FAILED
     this.charge(addSizes(16, toI32(this.saved.length) / JSON_SCHEMA_FRAME))
     const t: JsonSchemaTables = this.t
     const keyword: string = textAt(t.keywords, cell(t.opKind, this.op))
@@ -1812,6 +1812,15 @@ class JsonSchemaRun {
     if (this.has(JSON_SCHEMA_QUIET) || !this.t.allErrors) {
       this.finish()
     }
+  }
+
+  /** Whether the operation needs an error, with details its caller has yet to build. If not, this ends it. */
+  explains(passed: boolean): boolean {
+    if (!passed && !this.unseen()) {
+      return true
+    }
+    this.next()
+    return false
   }
 
   /** End the operation: it failed with `params` unless `passed`. */
@@ -1852,7 +1861,9 @@ class JsonSchemaRun {
       this.charge(readingCost(toI32(this.doc.numberText(this.value).length)))
       passed = this.doc.isIntegral(this.value)
     }
-    this.settle(passed, passed ? "" : `{"type":${this.schemaText(b)}}`)
+    if (this.explains(passed)) {
+      this.settle(false, `{"type":${this.schemaText(b)}}`)
+    }
   }
 
   /** `maximum` and the three like it: `a` is the label of the limit. */
@@ -1877,10 +1888,9 @@ class JsonSchemaRun {
       passed = c > 0
       sign = ">"
     }
-    this.settle(
-      passed,
-      passed || this.has(JSON_SCHEMA_QUIET) ? "" : `{"comparison":"${sign}","limit":${limit}}`
-    )
+    if (this.explains(passed)) {
+      this.settle(false, `{"comparison":"${sign}","limit":${limit}}`)
+    }
   }
 
   /** `multipleOf`: `a` is the divisor, `b` the label of its text. */
@@ -1893,26 +1903,28 @@ class JsonSchemaRun {
     const d: JsonNumberParts<JsonNumberString> = t.divisors[a]
     const text: string = this.doc.numberText(this.value)
     this.charge(readingCost(toI32(text.length)))
-    const v: JsonNumberParts<JsonNumberString> = new JsonNumberParts<JsonNumberString>(
-      new JsonNumberString(text)
-    )
+    const digits: JsonNumberString = new JsonNumberString(text)
+    const v: JsonNumberParts<JsonNumberString> = new JsonNumberParts<JsonNumberString>(digits)
     const steps: i32 = v.code !== 0 ? -1 : jsonNumberDivideSteps(v, d)
     this.charge(steps)
     if (this.reason !== "") {
       return
     }
-    const r: i32 =
-      steps < 0 ? -1 : jsonNumberDivide(new JsonNumberString(text), v, new JsonNumberString(this.name(b)), d)
+    const r: i32 = steps < 0 ? -1 : jsonNumberDivide(digits, v, new JsonNumberString(this.name(b)), d)
     if (r < 0) {
       this.stop(`a number is too large to divide by ${this.name(b)}`)
       return
     }
-    this.settle(r === 1, r === 1 || this.has(JSON_SCHEMA_QUIET) ? "" : `{"multipleOf":${this.name(b)}}`)
+    if (this.explains(r === 1)) {
+      this.settle(false, `{"multipleOf":${this.name(b)}}`)
+    }
   }
 
   /** The six counts: `limit` is the most or the least of them allowed. */
   measured(count: i32, limit: i32, most: boolean): void {
-    this.settle(most ? count <= limit : count >= limit, `{"limit":${limit}}`)
+    if (this.explains(most ? count <= limit : count >= limit)) {
+      this.settle(false, `{"limit":${limit}}`)
+    }
   }
 
   /** A keyword of numbers or strings, whose value the caller has checked the kind of. */
@@ -1928,11 +1940,13 @@ class JsonSchemaRun {
     const s: string = this.doc.string(this.value)
     this.charge(readingCost(toI32(s.length)))
     if (kind === JSON_SCHEMA_PATTERN) {
-      const passed: boolean = this.matches(a, s)
-      this.settle(passed, passed ? "" : `{"pattern":${this.quote(this.name(b))}}`)
+      if (this.explains(this.matches(a, s))) {
+        this.settle(false, `{"pattern":${jsonStringifyString(this.name(b))}}`)
+      }
     } else if (kind === JSON_SCHEMA_FORMAT) {
-      const passed: boolean = this.format(a, s)
-      this.settle(passed, passed ? "" : `{"format":${this.quote(this.name(b))}}`)
+      if (this.explains(this.format(a, s))) {
+        this.settle(false, `{"format":${jsonStringifyString(this.name(b))}}`)
+      }
     } else {
       this.measured(toI32(codePointLength(s)), a, kind === JSON_SCHEMA_MAX_LENGTH)
     }
@@ -1956,8 +1970,8 @@ class JsonSchemaRun {
       : jsonFormatCheck(id, s) !== JSON_FORMAT_INVALID
   }
 
-  /** Whether the value at work equals the schema's `option`, which measures `size`. */
-  equals(option: JsonValue, size: i32): boolean {
+  /** Whether the value at work equals the schema's `option`, which measures `size` and, when a string, has label `text`. */
+  equals(option: JsonValue, text: i32, size: i32): boolean {
     const from: JsonDocument = this.t.doc
     const kind: i32 = this.doc.kind(this.value)
     if (from.kind(option) !== kind) {
@@ -1965,7 +1979,7 @@ class JsonSchemaRun {
     }
     if (kind === JSON_VALUE_STRING) {
       this.charge(readingCost(size))
-      return this.doc.stringEquals(this.value, from.string(option))
+      return this.doc.stringEquals(this.value, this.name(text))
     }
     if (from.length(option) !== this.doc.length(this.value)) {
       return false
@@ -1979,13 +1993,12 @@ class JsonSchemaRun {
     const t: JsonSchemaTables = this.t
     const i: i32 = addSizes(a, this.take())
     if (i < b) {
-      if (this.equals(cell(t.kidNode, i), cell(t.kidSize, i))) {
+      if (this.equals(cell(t.kidNode, i), cell(t.kidLabel, i), cell(t.kidSize, i))) {
         this.next()
       }
       return
     }
-    if (this.has(JSON_SCHEMA_QUIET)) {
-      this.report("")
+    if (!this.explains(false)) {
       return
     }
     const text: string = this.schemaText(c)
@@ -1997,7 +2010,7 @@ class JsonSchemaRun {
   /** `$ref`, `$dynamicRef`: node `a` has to pass. */
   apply(a: i32): void {
     if (this.take() === 0) {
-      this.enter(a, this.value, JSON_SCHEMA_IN_PLACE, 0)
+      this.here(a, 0)
       return
     }
     if (this.ret === 0) {
@@ -2025,7 +2038,7 @@ class JsonSchemaRun {
   /** `not`: node `a` has to fail. */
   negate(a: i32): void {
     if (this.take() === 0) {
-      this.enter(a, this.value, JSON_SCHEMA_IN_PLACE, JSON_SCHEMA_QUIET)
+      this.here(a, JSON_SCHEMA_QUIET)
       return
     }
     this.settle(this.ret === 0, "{}")
@@ -2035,18 +2048,13 @@ class JsonSchemaRun {
   anyOf(a: i32, b: i32): void {
     if (this.ret === 1) {
       this.aux = 1
-      this.cutErrors(this.before)
+      cutTo(this.errors, this.before)
     }
     const i: i32 = addSizes(a, this.take())
     if (this.aux === 1 && (i >= b || !this.has(JSON_SCHEMA_TRACK))) {
       this.next()
     } else if (i < b) {
-      this.enter(
-        cell(this.t.kidNode, i),
-        this.value,
-        JSON_SCHEMA_IN_PLACE,
-        this.aux === 1 ? JSON_SCHEMA_QUIET : 0
-      )
+      this.here(cell(this.t.kidNode, i), this.aux === 1 ? JSON_SCHEMA_QUIET : 0)
     } else {
       this.settle(false, "{}")
     }
@@ -2057,16 +2065,18 @@ class JsonSchemaRun {
     const at: i32 = this.take()
     if (this.ret === 1) {
       if (this.aux > 0) {
-        this.settle(false, `{"passingSchemas":[${below(this.aux)},${below(at)}]}`)
+        if (this.explains(false)) {
+          this.settle(false, `{"passingSchemas":[${below(this.aux)},${below(at)}]}`)
+        }
         return
       }
       this.aux = at
     }
     const i: i32 = addSizes(a, at)
     if (i < b) {
-      this.enter(cell(this.t.kidNode, i), this.value, JSON_SCHEMA_IN_PLACE, 0)
+      this.here(cell(this.t.kidNode, i), 0)
     } else if (this.aux > 0) {
-      this.cutErrors(this.before)
+      cutTo(this.errors, this.before)
       this.next()
     } else {
       this.settle(false, `{"passingSchemas":null}`)
@@ -2077,7 +2087,7 @@ class JsonSchemaRun {
   allOf(a: i32, b: i32): void {
     const i: i32 = addSizes(a, this.take())
     if (i < b) {
-      this.enter(cell(this.t.kidNode, i), this.value, JSON_SCHEMA_IN_PLACE, 0)
+      this.here(cell(this.t.kidNode, i), 0)
     } else {
       this.next()
     }
@@ -2090,7 +2100,7 @@ class JsonSchemaRun {
       if (b < 0 && c < 0 && !this.has(JSON_SCHEMA_TRACK)) {
         this.next()
       } else {
-        this.enter(a, this.value, JSON_SCHEMA_IN_PLACE, JSON_SCHEMA_QUIET)
+        this.here(a, JSON_SCHEMA_QUIET)
       }
     } else if (at === 1) {
       this.aux = this.ret
@@ -2098,10 +2108,10 @@ class JsonSchemaRun {
       if (branch < 0) {
         this.next()
       } else {
-        this.enter(branch, this.value, JSON_SCHEMA_IN_PLACE, 0)
+        this.here(branch, 0)
       }
-    } else {
-      this.settle(this.ret === 1, `{"failingKeyword":"${this.aux === 1 ? "then" : "else"}"}`)
+    } else if (this.explains(this.ret === 1)) {
+      this.settle(false, `{"failingKeyword":"${this.aux === 1 ? "then" : "else"}"}`)
     }
   }
 
@@ -2123,7 +2133,9 @@ class JsonSchemaRun {
     const count: i32 = this.doc.length(this.value)
     if (b > 0 && cell(this.t.nodeFalse, a) === 1) {
       this.mark(-1)
-      this.settle(count <= b, `{"limit":${b}}`)
+      if (this.explains(count <= b)) {
+        this.settle(false, `{"limit":${b}}`)
+      }
       return
     }
     const i: i32 = addSizes(b, this.take())
@@ -2150,9 +2162,11 @@ class JsonSchemaRun {
     }
     const passed: boolean = this.aux >= b && !over
     if (passed) {
-      this.cutErrors(this.before)
+      cutTo(this.errors, this.before)
     }
-    this.settle(passed, c < 0 ? `{"minContains":${b}}` : `{"minContains":${b},"maxContains":${c}}`)
+    if (this.explains(passed)) {
+      this.settle(false, c < 0 ? `{"minContains":${b}}` : `{"minContains":${b},"maxContains":${c}}`)
+    }
   }
 
   /** `uniqueItems`. */
@@ -2168,8 +2182,7 @@ class JsonSchemaRun {
       return
     }
     const later: i32 = jsonEqualFirstDuplicate(this.doc, v)
-    if (later < 0 || this.has(JSON_SCHEMA_QUIET)) {
-      this.settle(later < 0, "")
+    if (!this.explains(later < 0)) {
       return
     }
     this.charge(size)
@@ -2189,8 +2202,8 @@ class JsonSchemaRun {
       return
     }
     const label: i32 = cell(this.t.kidLabel, i)
-    if (this.member(label) < 0) {
-      this.report(`{"missingProperty":${this.quote(this.name(label))}}`)
+    if (this.member(label) < 0 && !this.unseen()) {
+      this.report(`{"missingProperty":${jsonStringifyString(this.name(label))}}`)
     }
   }
 
@@ -2213,15 +2226,15 @@ class JsonSchemaRun {
     }
     this.aux = addSizes(this.aux, 1)
     const label: i32 = cell(t.kidLabel, k)
-    if (this.member(label) >= 0) {
+    if (this.member(label) >= 0 || this.unseen()) {
       return
     }
     const names: string[] = []
-    for (let j: i32 = from; j < to && !this.has(JSON_SCHEMA_QUIET); j++) {
+    for (let j: i32 = from; j < to; j++) {
       names.push(this.name(cell(t.kidLabel, j)))
     }
     this.report(
-      `{"property":${this.quote(this.name(property))},"missingProperty":${this.quote(this.name(label))},"depsCount":${names.length},"deps":${this.quote(names.join(", "))}}`
+      `{"property":${jsonStringifyString(this.name(property))},"missingProperty":${jsonStringifyString(this.name(label))},"depsCount":${names.length},"deps":${jsonStringifyString(names.join(", "))}}`
     )
   }
 
@@ -2231,7 +2244,7 @@ class JsonSchemaRun {
     if (i >= b) {
       this.next()
     } else if (this.member(cell(this.t.kidLabel, i)) >= 0) {
-      this.enter(cell(this.t.kidNode, i), this.value, JSON_SCHEMA_IN_PLACE, 0)
+      this.here(cell(this.t.kidNode, i), 0)
     }
   }
 
@@ -2239,7 +2252,10 @@ class JsonSchemaRun {
   propertyNames(a: i32): void {
     const i: i32 = this.take()
     if (this.ret === 0) {
-      this.report(`{"propertyName":${this.quote(this.key(below(i)))}}`)
+      const failed: string = this.key(below(i))
+      if (!this.unseen()) {
+        this.report(`{"propertyName":${jsonStringifyString(failed)}}`)
+      }
       if (this.op === this.end) {
         return
       }
@@ -2316,7 +2332,9 @@ class JsonSchemaRun {
       }
     }
     if (cell(t.nodeFalse, a) === 1) {
-      this.report(`{"additionalProperty":${this.quote(key)}}`)
+      if (!this.unseen()) {
+        this.report(`{"additionalProperty":${jsonStringifyString(key)}}`)
+      }
     } else {
       this.enter(a, this.doc.at(this.value, i), i, 0)
     }
@@ -2324,14 +2342,16 @@ class JsonSchemaRun {
 
   /** Put the index of every member or item that nothing evaluated on `todo`. */
   collect(): void {
-    const seen: Set<i32> = new Set<i32>()
-    for (let k: i32 = this.start; k < toI32(this.marks.length); k++) {
+    const { marks, start } = this
+    for (let k: i32 = start; k < toI32(marks.length); k++) {
       this.charge(1)
-      const v: i32 = cell(this.marks, k)
-      if (v < 0 || this.reason !== "") {
+      if (cell(marks, k) < 0 || this.reason !== "") {
         return
       }
-      seen.add(v)
+    }
+    const seen: Set<i32> = new Set<i32>()
+    for (let k: i32 = start; k < toI32(marks.length); k++) {
+      seen.add(cell(marks, k))
     }
     const count: i32 = this.doc.length(this.value)
     this.charge(count)
@@ -2361,13 +2381,18 @@ class JsonSchemaRun {
       return
     }
     if (kind === JSON_SCHEMA_UNEVALUATED_PROPERTIES) {
-      this.report(`{"unevaluatedProperty":${this.quote(this.key(i))}}`)
+      const key: string = this.key(i)
+      if (!this.unseen()) {
+        this.report(`{"unevaluatedProperty":${jsonStringifyString(key)}}`)
+      }
       return
     }
     // One error for the array, as ajv has it, with the first index at fault.
     cutTo(this.todo, this.aux)
     this.mark(-1)
-    this.settle(false, `{"limit":${i}}`)
+    if (this.explains(false)) {
+      this.settle(false, `{"limit":${i}}`)
+    }
   }
 
   /** The operations that only an array has. */

@@ -301,11 +301,7 @@ const jsuSteps = (t: Suite, name: string, schema: string, value: string, want: i
   }
   const text = new JsuText(value);
   const got: i64 = compiled.value.validate(text.doc, text.root).work;
-  if (got === want) {
-    t.pass(`steps: ${name}`);
-  } else {
-    t.fail(`steps: ${name}`, `${got} steps`);
-  }
+  t.eqI64(`steps: ${name}`, got, want);
 };
 
 /** The charges too small for a budget to show one at a time: the exact count of a few short validations. */
