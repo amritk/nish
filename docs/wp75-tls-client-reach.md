@@ -86,6 +86,7 @@ The suite fixes the certificate's key type, so an RSA certificate under an
 `std/net/tls/prf12.ts` holds the key schedule and `std/net/tls/record12.ts`
 the record protection. Neither knows about the handshake: S5 hands them the
 premaster secret, the transcript hashes and the randoms.
+The record of what was reviewed is [`security/tls12.md`](security/tls12.md).
 
 - **PRF.** `P_hash` over HMAC with the suite's hash (RFC 5246 §5).
 - **Master secret.** `PRF(pre_master_secret, "extended master secret",

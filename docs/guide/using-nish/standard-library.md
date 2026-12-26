@@ -4048,6 +4048,13 @@ blocking `tlsConnect` put the client on a TCP socket and check the server
 themselves, against the system's roots or ones you name.
 [TLS client](tls-client.md) shows them.
 
+`nish/net/tls/prf12` and `nish/net/tls/record12` are two parts of TLS 1.2 for a
+client: the key schedule (`tls12Prf`, `tls12ExtendedMasterSecret`,
+`tls12KeysInto`, `tls12VerifyData`) and one direction's record protection
+(`Tls12RecordProtection`), for the ECDHE suites with AES-GCM or
+ChaCha20-Poly1305. They are not a handshake, and the TLS client does not use
+them: it speaks TLS 1.3 only.
+
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
 server accepts with `Http1Connection.acceptWebSocket`, and a client makes its
 key with `websocketClientKey` from 16 random bytes, writes the request with
