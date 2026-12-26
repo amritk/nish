@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 929 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 930 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -12965,7 +12965,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false
+` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`
 ```
 
 ## NL2693
@@ -17488,4 +17488,12 @@ export const main = (): i32 => {
 
 ```log
 this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (nl2938_dyn_escape_join.ts:37): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads
+```
+
+## NL2939
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
 ```

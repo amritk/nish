@@ -90,7 +90,7 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:async`](../nish-async.md)** exports `spawn`, `awaitAll`,
 `sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled`, `cancelAfter`.
+`taskId`, `cancel`, `cancelled`, `cancelAfter`, `lend`, `WaitOutcome`.
 They are **reached only through the import**
 ([Async functions](declarations.md#async-functions-async-and-await)).
 

@@ -1,10 +1,12 @@
 # WP103: why an async wait ended, and joins that cancel (`WaitOutcome`, `awaitAll`, `raceAll`)
 
-**Status: S1, the design, is this note and nothing here is built.** What it
-says of the code was checked against `main` at `0808d039`. The outputs in
-[The enum spike](#the-enum-spike) are what a throwaway compiler printed; its
-code is not merged. Everything about the outcome codes in the runtime, the
-lane record and the joins is design, compiled by nobody yet.
+**Status: S1 is this note, and S2 is built.** S2 is the outcome codes in the
+runtime, `WaitOutcome` in `nish:async` and the `std/` callers that read it. The
+lane record and the joins are design, compiled by nobody yet. What the note
+says of the code before S2 was checked against `main` at `0808d039`. The
+outputs in [The enum spike](#the-enum-spike) are what a throwaway compiler
+printed; its code is not merged, and where S2 answers differently the text says
+so.
 
 This note is the design for the plan in
 [#3057](https://github.com/amritk/nish/issues/3057). Read
@@ -13,10 +15,10 @@ executor and the frame lowering that note defines, and replaces neither.
 
 ## The problem
 
-`readableWithin` and `writableWithin` answer a `boolean`. `false` means the
-deadline passed, or the task was cancelled, or the descriptor could not be
-waited on, and the caller cannot tell which. `httpClientWaitAsync` in
-`std/net/fetch.ts` works it out again from `cancelled()` and the clock.
+Before S2, `readableWithin` and `writableWithin` answered a `boolean`. `false`
+meant the deadline passed, or the task was cancelled, or the descriptor could
+not be waited on, and the caller could not tell which. `httpClientWaitAsync` in
+`std/net/fetch.ts` worked it out again from `cancelled()` and the clock.
 
 `awaitAll` waits for every call. When one of two fetches fails, the other runs
 to its own end or its own timeout, because there is no way to cancel one call
@@ -28,8 +30,8 @@ an `awaitAll` of `Result`s cancel the rest on the first `Err`, and S5 adds
 
 ## The outcome codes
 
-`nish_wait.answer` in `runtime/runtime-async.c` is an `int32_t` that holds 0 or
-1 today. It becomes the outcome. The enum's values are the C values, so the
+`nish_wait.answer` in `runtime/runtime-async.c` is an `int32_t` that held 0 or
+1 before S2. It is the outcome now. The enum's values are the C values, so the
 lowering is a plain load and there is no table to keep in step.
 
 | Code | `WaitOutcome` | The wait ended because |
@@ -42,12 +44,12 @@ lowering is a plain load and there is no table to keep in step.
 
 Each site that answers a wait:
 
-| Site in `runtime-async.c` | Today | After |
+| Site in `runtime-async.c` | Before S2 | Since S2 |
 | --- | ---: | --- |
 | `nish_async_expire`, a wait with a descriptor | 0 | `TimedOut` |
 | `nish_async_expire`, a sleep | 1 | `Ready` |
 | a descriptor that becomes ready | 1 | `Ready` |
-| a regular file, which is always ready: epoll refuses it with `EPERM`, and elsewhere `fstat` answers before kqueue, which would take it, is asked | 1 | `Ready` |
+| any descriptor epoll refuses with `EPERM` because it never blocks: a regular file, a directory, `/dev/null`. Elsewhere only a regular file, which `fstat` answers before kqueue, which would take it, is asked | 1 | `Ready` |
 | the "already cancelled" guard in `nish_async_wait_fd` and `nish_async_sleep`, split from the argument guard beside it | 0 | `Cancelled` |
 | `nish_async_cancel_task` | 0 | `Cancelled` |
 | `fd < 0`; a failed `epoll_create1`, `kqueue`, `F_DUPFD_CLOEXEC`, `epoll_ctl` or `kevent` | 0 | `Failed` |
@@ -139,7 +141,13 @@ to `nish/async`, and from there it is an ordinary enum import, so
 name no program can write, and `checkKernelWait` looks the type up by it. Both
 names lead to one enum record, so they are one type.
 
-The runtime was not changed. A timeout therefore still answered 0 in the
+S2 took this route and touched more than the spike did:
+`src/checker/program.ts` and `src/driver/compilation.ts` (the library module
+writes no output of its own), `src/checker/types.ts` and
+`src/checker/expressions.ts` (the refusal of the answer as a condition), and
+`src/emit-ts/` (the refused import).
+
+The spike did not change the runtime. A timeout therefore still answered 0 in the
 spike, and prints as `failed` below.
 
 ### What was accepted
@@ -294,7 +302,9 @@ one type
 ### What was refused
 
 All but `n5` exited with status 1. The messages are the spike compiler's, word
-for word; only `n4`'s names something the spike touched.
+for word; only `n4`'s names something the spike touched. S2 changed four of the
+answers: `n1` and `!o` give NL2939, which names the comparison to write, `n4`'s
+list ends `lend, WaitOutcome`, and `n5` is refused.
 
 | Program | It writes | The compiler's answer |
 | --- | --- | --- |
@@ -315,9 +325,11 @@ So these uses of the answer as a boolean fail to compile. One found since does n
 Both sides change type together, as in `p2` and `lib6.ts` above. On an idle pipe
 `p2` prints `same` with the seed (0.75.0), because a wait that times out and one
 that fails are both `false`. After S2 they are `TimedOut` and `Failed`, and it
-prints `different`. No diagnostic can tell the old meaning from the new one, so
-S2's `BREAKING CHANGE:` text names this case and says to compare each answer
-with `WaitOutcome.Ready` first.
+prints `different`. The same happens where a container compares them: `indexOf`
+on an array of answers, a `Set` of them, a `Map` keyed by one. No diagnostic
+can tell the old meaning from the new one, so S2's `BREAKING CHANGE:` text
+names both cases and says to compare each answer with `WaitOutcome.Ready`
+first.
 
 ### What it costs, and what S2 has to finish
 
@@ -325,9 +337,10 @@ with `WaitOutcome.Ready` first.
   compiles as two modules. `--link` needs no change. A compile to one named
   file stops: `-o x.ll` answers ``2 modules would be written (../probes/p2.ts,
   std/async.ts); pass `-o <dir>/` to write one .ll per module``. The second
-  file holds no function, only the header and the module flags. A test case that
-  uses a bounded wait gains a second checked golden.
-- **Two `std/` modules stop compiling until S2 rewrites them,** and so does
+  file holds no function, only the header and the module flags. S2 therefore
+  writes no output for it, as for the other library modules that hold no code:
+  `-o x.ll` still compiles such a program, and a test case gains no golden.
+- **Two `std/` modules stopped compiling until S2 rewrote them,** and so did
   every program that imports one, whether or not it names `nish:async`.
   `std/net/fetch.ts:3768` and `:3770` put the answer in a `boolean`, and so do
   `std/net/postgres-async.ts:1018` and `:1020`. The spike compiled
@@ -624,11 +637,11 @@ it refuses, so S2, S4 and S5 each move it with its pins.
 | The cancel's scan | a join that cancels | linear in the wait slots |
 | `runtime-async.c`'s `.text` | every async program | measured by S2 and S4 |
 
-`runtime-async.c` was 4,372 bytes on 2026-12-16
+`runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
-(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves 236
-bytes. S2 and S4 each record what they add, and raise the ceiling only if the
-growth does not fit.
+(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves 188
+bytes. S4 records what it adds, and raises the ceiling only if the growth does
+not fit.
 
 No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
 would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,

@@ -556,7 +556,8 @@ The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
 The seventh (NL4017) is a program that awaits `readable` or `writable` from
 `nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
-`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`: Node has no
+`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, or imports
+`WaitOutcome`: Node has no
 wait on a descriptor and a Node promise is not a task the executor can cancel,
 so keep that program native. An `async` function that only awaits other
 `async` functions and `sleep` is written as Node async/await.
