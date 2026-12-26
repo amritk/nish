@@ -1231,6 +1231,7 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
   }
   if (specifier === DYN_SPECIFIER) {
     ctx.program.importsDyn = true
+    ctx.table.hasDyn = true
   }
   for (const spec of specs.children) {
     const importedName = spec.children[0].text

@@ -2418,10 +2418,10 @@ export const signatureStructTypes = (table: TypeTable, sig: FunctionSig, out: i3
  * inherited ones included. Its own type is among them only through a
  * self-referential field.
  *
- * An interface's method signatures count once the program has a `Dyn` (WP60):
- * a call through `Dyn<I>` hands this module what `I`'s method returns, with
- * no class of `I`'s in sight. Without one they are never called, and noting
- * them would add layouts to a program that has no use for them.
+ * An interface's method signatures count when the program imports `nish:dyn`
+ * (WP60): a call through `Dyn<I>` hands this module what `I`'s method returns,
+ * with no class of `I`'s in sight. Without the import they are never called,
+ * and noting them would add layouts to a program that has no use for them.
  */
 export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i32[]): void => {
   for (const field of info.fields) {

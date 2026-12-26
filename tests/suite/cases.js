@@ -3307,12 +3307,13 @@ export const main = (): i32 => {
   }
 
   // --- WP60 S2: `-g` in a module that cannot name what a `Dyn` brings it ---
-  // The link cases' own builds pass no `-g`. Under it, main.ts describes a
+  // The link cases' own builds pass no `-g`. Under it, a module describes a
   // class it never imported: `Tone`'s one class by a forward declaration, as
   // it holds no layout for it, and the `Label` a method returns in full.
-  for (const [name, described] of [
-    ["dyn_unnamed_class", /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/],
-    ["dyn_unnamed_signature", /name: "Label"[^\n]*elements: /],
+  for (const [name, module, described] of [
+    ["dyn_unnamed_class", "main", /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/],
+    ["dyn_unnamed_in_template", "generic", /name: "Crate"[^\n]*elements: /],
+    ["dyn_unnamed_signature", "main", /name: "Label"[^\n]*elements: /],
   ]) {
     if (only && !name.includes(only)) {
       continue
@@ -3324,9 +3325,9 @@ export const main = (): i32 => {
     const flags = ["--allow-panics", "-g", "-o", outDir + path.sep, "--link", exe]
     const built = spawnNish([path.join(dir, "main.ts"), ...flags], { cwd: root, encoding: "utf8" })
     const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
-    const ir = built.status === 0 ? fs.readFileSync(path.join(outDir, "main.ll"), "utf8") : ""
+    const ir = built.status === 0 ? fs.readFileSync(path.join(outDir, `${module}.ll`), "utf8") : ""
     check(
-      `${name}: -g describes the class main.ts does not import and prints expected.out`,
+      `${name}: -g describes the class ${module}.ts does not import and prints expected.out`,
       ran.status === 0 &&
         ran.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8") &&
         described.test(ir),

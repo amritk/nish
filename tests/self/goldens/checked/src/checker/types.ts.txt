@@ -820,12 +820,12 @@ function TypeTable.isFnRef(this: TypeTable, type: i32): boolean -> @TypeTable.is
   stackSites=0 stackLocals=0
 function TypeTable.dynOf(this: TypeTable, iface: i32): i32 -> @TypeTable.dynOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via TypeTable.intern
   escaping: iface
   calls: TypeTable.intern
-  pointer this: size=248 writesThrough=true captured=false passedTo=TypeTable.intern#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.intern#0
   stackSites=0 stackLocals=0
-  callee +1:12 TypeTable.intern -> @TypeTable.intern
+  callee +0:12 TypeTable.intern -> @TypeTable.intern
 function TypeTable.isDyn(this: TypeTable, type: i32): boolean -> @TypeTable.isDyn [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type

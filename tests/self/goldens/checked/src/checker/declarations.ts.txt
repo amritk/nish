@@ -4449,10 +4449,10 @@ function collectImports(ctx: CheckContext, decl: Node): void -> @collectImports 
   local -11:14 spec: Node (const)
   callee -9:7 CheckContext.error -> @CheckContext.error
   callee -5:7 refuseDefaultImport -> @refuseDefaultImport
-  local +2:14 spec: Node (const)
-  local +3:11 importedName: string (const)
-  callee +4:30 new ImportBinding -> @ImportBinding.constructor
-  callee +8:5 StringSet.add -> @StringSet.add
+  local +3:14 spec: Node (const)
+  local +4:11 importedName: string (const)
+  callee +5:30 new ImportBinding -> @ImportBinding.constructor
+  callee +9:5 StringSet.add -> @StringSet.add
 function refuseDefaultImport(ctx: CheckContext, at: Node, name: string, specifier: string): void -> @refuseDefaultImport
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

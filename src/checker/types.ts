@@ -480,7 +480,12 @@ export class TypeTable {
    */
   hostCallsAll: boolean
   hostCallsExports: boolean
-  /** Whether any `Dyn<I>` exists: what a program without one tests, once, on the paths every expression takes. */
+  /**
+   * Whether any module imports `nish:dyn`, which is what a program without a
+   * `Dyn<I>` tests, once, on the paths every expression takes. The import sets
+   * it, not the first `Dyn<I>` resolved: a template's annotations wait for its
+   * first instance, and the layouts a module is owed are closed before that.
+   */
   hasDyn: boolean
   /** Whether any struct has a home, so `structName` can answer without asking. */
   hasHomes: boolean
@@ -1152,7 +1157,6 @@ export class TypeTable {
 
   /** `Dyn<iface>`, where `iface` is an interface's struct type. */
   dynOf(iface: i32): i32 {
-    this.hasDyn = true
     return this.intern(K_DYN, iface, "")
   }
 
