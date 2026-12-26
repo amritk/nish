@@ -1,0 +1,7 @@
+{
+  "name": "ffi-global-private-function",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/limit.c"] }
+  }
+}

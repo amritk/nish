@@ -6,6 +6,7 @@ PASS  HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary
 PASS  HmacKey: hmacKeyedVerify accepts the tag it made
 PASS  HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit
 PASS  jwtAlgName names RFC 7518's algorithms
+PASS  jwtAlgName names RFC 9964's ML-DSA-65
 PASS  RFC 7515 A.1: HS256 verifies
 PASS  RFC 7515 A.1: exp is read
 PASS  RFC 7515 A.1: the claims are left in the buffer
@@ -113,6 +114,14 @@ PASS  jwtRsaKeyParts: a 2047-bit modulus is refused
 PASS  jwtRsaKey: DER that does not parse is refused
 PASS  jwtEcKey: a P-256 point under ES384 is refused
 PASS  jwtEd25519Key: 31 bytes are refused
+PASS  jwtMlDsa65Key: one byte short and one byte long are refused
+PASS  ML-DSA-65: a JWT signed by jose verifies, its claims checked
+PASS  ML-DSA-65: exp is read
+PASS  ML-DSA-65: at exp it has expired
+PASS  ML-DSA-65: the key signs nothing
+PASS  RS256: a token under an 8192-bit key still verifies
+PASS  a verifier that checked an ML-DSA-65 token checks another algorithm's
+PASS  a wiped ML-DSA-65 key verifies nothing
 PASS  one verifier answers the same over 200 tokens
 PASS  a wiped key verifies nothing
 PASS  a wiped key refuses a token forged from its zeroed pads
@@ -121,4 +130,4 @@ PASS  a hand-built RS256 key holding an HMAC key refuses an HMAC-signed RS256 to
 PASS  a wiped EdDSA key signs nothing
 PASS  a wiped EdDSA key verifies nothing
 PASS  a wiped ES256 key signs nothing
-nish/crypto/jwt: 123 passed, 0 failed, 0 skipped
+nish/crypto/jwt: 132 passed, 0 failed, 0 skipped

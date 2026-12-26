@@ -12,7 +12,7 @@ import FLAG_VAR from "../syntax/nodes" -> const FLAG_VAR
 import Node from "../syntax/nodes" -> struct Node
 struct LateUse (class) size=16 align=8 exported
   field stmt: Node index=0 offset=0
-  field decl: Node index=1 offset=8
+  field name: Node index=1 offset=8
   constructor -> @LateUse.constructor
 function isTopLevelStatement(stmt: Node): boolean -> @isTopLevelStatement
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -102,21 +102,23 @@ function isRuntimeDeclaration(stmt: Node): boolean -> @isRuntimeDeclaration
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function declarationName(stmt: Node): Node -> @declarationName [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
-  calls: nish_panic_index
-  pointer stmt: size=40 writesThrough=false captured=false
+function bindingOf(stmt: Node, name: string): Node -> @bindingOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  escaping: stmt
+  calls: nish_panic_index nish_str_eq
+  pointer stmt: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function LateUse.constructor(this: LateUse, stmt: Node, decl: Node): void -> @LateUse.constructor [exported constructor]
+  local +0:16 decl: Node (const)
+function LateUse.constructor(this: LateUse, stmt: Node, name: Node): void -> @LateUse.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: decl stmt
+  escaping: name stmt
   pointer this: size=16 writesThrough=true captured=false
   pointer stmt: size=40 writesThrough=true captured=true
-  pointer decl: size=40 writesThrough=true captured=true
+  pointer name: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function lateUses(file: Node, main: Node): LateUse[] -> @lateUses [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: LateUse.constructor StringMap.add StringMap.constructor StringMap.get StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size collectSpelledNames isRuntimeDeclaration nish_alloc_struct nish_array_grow nish_panic_index
+  calls: LateUse.constructor StringMap.add StringMap.constructor StringMap.get StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size bindingOf collectSpelledNames isRuntimeDeclaration nish_alloc_struct nish_array_grow nish_panic_index
   pointer file: size=40 writesThrough=false captured=false
   pointer main: size=40 writesThrough=false captured=false
   stackSites=5 stackLocals=5
@@ -148,8 +150,9 @@ function lateUses(file: Node, main: Node): LateUse[] -> @lateUses [exported]
   callee +32:23 StringSet.has -> @StringSet.has
   callee +35:9 StringSet.add -> @StringSet.add
   local +36:15 decl: Node (const)
-  callee +38:15 StringSet.add -> @StringSet.add
-  callee +39:24 new LateUse -> @LateUse.constructor
+  callee +36:22 bindingOf -> @bindingOf
+  callee +37:40 StringSet.add -> @StringSet.add
+  callee +38:22 new LateUse -> @LateUse.constructor
 function sourceOrder(file: Node): Node[] -> @sourceOrder [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow nish_panic_index scriptMain

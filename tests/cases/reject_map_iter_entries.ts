@@ -1,6 +1,6 @@
-// WP32 (docs/wp32-map.md §6.2): `for...of` over a `Map` itself walks its
-// `entries()`, `[key, value]` pairs that need destructuring, so it is refused
-// with the rewrite that walks the keys or the values instead.
+// WP32 (docs/wp32-map.md §6.2): `for...of` over a `Map` itself is refused
+// with every rewrite: a walk of `keys()` or of `values()`, or `forEach`,
+// which visits each key with its value.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   let n: i32 = 0;

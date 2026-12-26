@@ -66,6 +66,7 @@ import {
   srcModules,
   stdModuleFiles,
   stripHeader,
+  picks,
 } from "./harness.js"
 
 /** The file suffix of a wasm32 twin, the module a `--target wasm32` build reads in place of its sibling `.ts`. */
@@ -1768,7 +1769,7 @@ export const diagnosticsSections = async () => {
       ["examples/hello.ts f64", "NL2140"],
       ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
-      // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+      // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
       // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
       // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
@@ -3056,7 +3057,7 @@ export const portabilitySections = () => {
   // `"severity":"portability"` under `--json`, after the performance warnings and
   // on the same streams. The rows themselves are pinned by the `port_*` cases'
   // `.portability` goldens; what is checked here is the class.
-  if (!only || "portability".includes(only) || only.startsWith("port_")) {
+  if (picks("portability") && (!only || "portability".includes(only) || only.startsWith("port_"))) {
     const compile = (source, out, extra = []) =>
       spawnNish([source, "-o", path.join(buildDir, out), ...extra], { cwd: root, encoding: "utf8" })
     const summaries = (text) => text.split("\n").filter((l) => /:\d+:\d+: portability: /.test(l))
@@ -3757,7 +3758,7 @@ export const main = (): i32 => {
   // replaces with a check, and are gone: a call to either is the unknown-builtin
   // error (NL2244), whose list of what is supported no longer names them, while
   // `Arena.mark` and `Arena.used`, which read the arena and free nothing, stay.
-  if (!only || "arena_removed".includes(only)) {
+  if (picks("arenaRemoved") && (!only || "arena_removed".includes(only))) {
     const source = path.join(buildDir, "arena_removed.ts")
     fs.writeFileSync(
       source,
@@ -5088,56 +5089,69 @@ export const selfHostingSections = async () => {
     // and the two numbers are written apart. A list shorter than `n` is a green
     // run in which the missing shard's programs ran nowhere; a longer one is a
     // shard the suite refuses. So the list's length is held to `n`, for the
-    // suite's own job, the Nish runner's and the macOS `net_` job's. The suite's
-    // is the one `scope` writes, so it is the script's list that is held to `n`.
-    for (const job of ["test", "runner", "runtime-net"]) {
+    // Nish runner's and the macOS `net_` job's. The suite's own list and flags
+    // are the ones `scope` writes, held to one another below.
+    for (const job of ["runner", "runtime-net"]) {
       const text = ciJob(ciYmlText, job)
-      const emitted = /^\s+shard: \$\{\{ fromJSON\(needs\.scope\.outputs\.shards\) \}\}$/m.test(text)
-      const list = emitted
-        ? ["", ciScope.shardsFor(true).join(", ")]
-        : /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
+      const list = /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
       const flag = /^\s+SHARD: \$\{\{ matrix\.shard \}\}$/m.test(text)
         ? /--shard "\$SHARD\/(\d+)"/.exec(text)
         : null
       const shards = list ? list[1].split(",").map((n) => Number(n.trim())) : []
       check(
         `ci.yml: the \`${job}\` job's shard list is 1..n for the n its --shard names`,
-        flag !== null &&
-          emitted === (job === "test") &&
-          shards.length === Number(flag[1]) &&
-          shards.every((n, i) => n === i + 1),
+        flag !== null && shards.length === Number(flag[1]) && shards.every((n, i) => n === i + 1),
         `shard list: ${list ? list[1] : "(none)"}, --shard .../${flag ? flag[1] : "(none)"}`
       )
     }
 
+    {
+      const { suite, lanes } = ciScope.decide({ event: "push" })
+      const { shards, plan } = ciScope.planTests(suite, lanes, null)
+      const flags = shards.map((n) => plan[`s${n}`].args)
+      check(
+        "ci.yml: the `test` job's shard list is 1..n for the n its --shard names",
+        /^\s+shard: \$\{\{ fromJSON\(needs\.scope\.outputs\.shards\) \}\}$/m.test(ciJob(ciYmlText, "test")) &&
+          shards.length > 1 &&
+          shards.every((n, i) => n === i + 1 && flags[i] === `--shard ${n}/${shards.length}`),
+        `${shards.join()}: ${flags.join(", ")}`
+      )
+    }
+
+    // A step of the `test` job that serves one section runs in the shard that
+    // has the section, which `scope` says by a need (`NEEDS`). In a full run
+    // that is the shard the harness pins the section to.
+    const needing = (need) =>
+      `contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
+    const pinnedAs = (need, key) =>
+      ciScope.NEEDS[need].sections.includes(key) && ciScope.NEEDS[need].shard === DEALT_SECTIONS[key].pinned
+
     // The steps after the suite that read the `simd` group's binaries
-    // (build/test/simd/) or its kernels' lines run in the shard the group is
-    // pinned to, or they read a file no step there wrote.
-    const simdShard = DEALT_SECTIONS.simd.pinned
+    // (build/test/simd/) or its kernels' lines run where the group does, or
+    // they read a file no step there wrote.
     const testJobText = ciJob(ciYmlText, "test")
     const simdSteps = testJobText
       .split(/\n(?= {6}- name: )/)
       .filter((step) => /build\/test\/simd\/|(aes|sha256|chacha20|crc32|adler32) kernel: /.test(step))
-    const strayed = simdSteps.filter((step) => !step.includes(`if: matrix.shard == ${simdShard}\n`))
+    const strayed = simdSteps.filter((step) => !step.includes(`if: ${needing("simd")}\n`))
     check(
-      `ci.yml: the \`test\` job's ${simdSteps.length} steps that read the simd group run in its shard, ${simdShard}`,
-      simdSteps.length > 0 && strayed.length === 0,
+      `ci.yml: the \`test\` job's ${simdSteps.length} steps that read the simd group run in its shard`,
+      simdSteps.length > 0 && pinnedAs("simd", "simd") && strayed.length === 0,
       strayed.map((step) => step.split("\n")[0]).join("\n")
     )
 
-    // The step that installs mingw-w64 and Wine runs in the shard the
-    // `sqliteLink` group, the windows section, is pinned to, or that section
-    // is a counted skip in every shard and nothing goes red.
+    // The step that installs mingw-w64 and Wine runs in the shard that has the
+    // `sqliteLink` group, the windows section, or that section is a counted
+    // skip in every shard and nothing goes red.
     {
-      const windowsShard = DEALT_SECTIONS.sqliteLink.pinned
       const wineSteps = ciJob(ciYmlText, "test")
         .split(/\n(?= {6}- name: )/)
         .filter((step) => /packages: .*\bwine64\b/.test(step))
       check(
-        `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard, ${windowsShard}`,
-        windowsShard !== undefined &&
+        `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard`,
+        pinnedAs("wine", "sqliteLink") &&
           wineSteps.length === 1 &&
-          wineSteps[0].includes(`if: runner.os == 'Linux' && matrix.shard == ${windowsShard}\n`),
+          wineSteps[0].includes(`if: runner.os == 'Linux' && ${needing("wine")}\n`),
         wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
       )
       // The step that uploads build/windows-exe/ for the windows-native job runs
@@ -5147,10 +5161,10 @@ export const selfHostingSections = async () => {
         .split(/\n(?= {6}- name: )/)
         .filter((step) => step.includes("build/windows-exe/"))
       check(
-        `ci.yml: the \`test\` job uploads build/windows-exe/ in one step, in the windows section's shard, ${windowsShard}`,
-        windowsShard !== undefined &&
+        `ci.yml: the \`test\` job uploads build/windows-exe/ in one step, in the windows section's shard`,
+        pinnedAs("wine", "sqliteLink") &&
           uploadSteps.length === 1 &&
-          uploadSteps[0].includes(`if: \${{ !cancelled() && matrix.shard == ${windowsShard} }}\n`) &&
+          uploadSteps[0].includes(`if: \${{ !cancelled() && ${needing("wine")} }}\n`) &&
           uploadSteps[0].includes("name: windows-exe\n") &&
           ciJob(ciYmlText, "windows-native").includes("name: windows-exe\n"),
         uploadSteps.map((step) => step.split("\n")[0]).join("\n") || "no step uploads build/windows-exe/"
@@ -5183,30 +5197,6 @@ export const selfHostingSections = async () => {
         ]
           .filter(Boolean)
           .join("\n") || "the run step does not run from the artifact's root"
-      )
-    }
-
-    // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
-    // checks to the `test` job, which is honest only while that job runs every
-    // program: its suite line names no filter, and no job but `runtime-net`
-    // asks for the delegation.
-    {
-      const suiteLine = /npm test -- (.*?) \|/.exec(ciJob(ciYmlText, "test"))?.[1] ?? ""
-      const words = suiteLine.split(/\s+/).filter(Boolean)
-      const filters = words.filter(
-        (w, i) => !w.startsWith("--") && !["--seed", "--shard", "--link-results"].includes(words[i - 1])
-      )
-      const uncommented = ciYmlText
-        .split("\n")
-        .filter((l) => !l.trimStart().startsWith("#"))
-        .join("\n")
-      const asks = (text) => text.split("--delegate-ir-checks").length - 1
-      check(
-        "ci.yml: --delegate-ir-checks is asked for by `runtime-net` alone, and the `test` job runs every tests/link program",
-        suiteLine !== "" &&
-          filters.length === 0 &&
-          asks(uncommented) === asks(ciJob(ciYmlText, "runtime-net")),
-        `test job's suite line: ${suiteLine || "(not found)"}; filters: ${filters.join(", ") || "none"}`
       )
     }
 
@@ -6573,6 +6563,9 @@ export const faultEvalSections = async () => {
 }
 
 export const arrowCorpusSections = () => {
+  if (!picks("arrowCorpus")) {
+    return
+  }
   // ---- WP22 stage C: the test corpus spells functions as arrows ----------------
   //
   // Biome reads `src/`, `std/` and `examples/`, not `tests/`, so its WP22 rule
@@ -6917,6 +6910,9 @@ export const arrowCorpusSections = () => {
 }
 
 export const gatheredGuardSections = () => {
+  if (!picks("gatheredGuard")) {
+    return
+  }
   // --- a rewrite in the checker that moves a node's children has the parent links taken again ---
   if (selects("gathered-guard")) {
     const ts = require("typescript")

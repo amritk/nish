@@ -1,5 +1,5 @@
-// A `Map`'s entries are `[key, value]` pairs of two types, which Nish has no
-// type for, so a destructuring head over a `Map` is refused.
+// `for...of` over a `Map` is refused whatever its head, a destructuring one
+// included: `forEach((value, key) => ...)` visits each key with its value.
 export const main = (): void => {
   const m = new Map<string, number>()
   m.set("a", 1)

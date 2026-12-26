@@ -498,7 +498,12 @@
     {
       "module": "std/net/postgres.ts",
       "function": "PgConnection.constructor",
-      "reason": "Nonce must be at least 18 bytes and tls must be disabled for the bare connection; both are fixed by the caller's setup"
+      "reason": "Nonce must be at least 18 bytes, which the caller's setup fixes"
+    },
+    {
+      "module": "std/net/postgres.ts",
+      "function": "pgCheckStartup",
+      "reason": "tls must be disabled for the bare connection and for a PgAsyncPool handshake; fixed by the caller's setup"
     },
     {
       "module": "std/net/postgres.ts",
@@ -851,6 +856,10 @@
       {
         "module": "std/gfx.ts",
         "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gfx/stream.ts",
+        "reason": "calls runtime/gfx/nish-gfx.c, which a --link build compiles against SDL3, which the runner lacks"
       },
       {
         "module": "std/gpu/buffer.ts",

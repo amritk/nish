@@ -355,6 +355,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
                 }
               },
+              "/building-a-library": {
+                "type": "page",
+                "title": "Building a library for C",
+                "filepath": "docs/guide/using-nish/building-a-library.md",
+                "head": {
+                  "title": "Building a library for C · Nish",
+                  "meta": [{ "property": "og:title", "content": "Building a library for C" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/building-a-library" }
+                  ]
+                }
+              },
               "/store": {
                 "type": "page",
                 "title": "The Nish store: sharing state with a page",
@@ -742,6 +754,16 @@
                   "title": "Dates and times · Nish",
                   "meta": [{ "property": "og:title", "content": "Dates and times" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
+                }
+              },
+              "/typed-json": {
+                "type": "page",
+                "title": "Typed JSON",
+                "filepath": "docs/guide/using-nish/typed-json.md",
+                "head": {
+                  "title": "Typed JSON · Nish",
+                  "meta": [{ "property": "og:title", "content": "Typed JSON" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/typed-json" }]
                 }
               },
               "/json-lines": {
@@ -2206,6 +2228,36 @@
                               ]
                             }
                           },
+                          "/stream": {
+                            "type": "page",
+                            "title": "stream",
+                            "filepath": "docs/reference/gfx/stream.md",
+                            "head": {
+                              "title": "stream · Nish",
+                              "meta": [{ "property": "og:title", "content": "stream" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/stream"
+                                }
+                              ]
+                            }
+                          },
+                          "/stream.wasm32": {
+                            "type": "page",
+                            "title": "stream.wasm32",
+                            "filepath": "docs/reference/gfx/stream.wasm32.md",
+                            "head": {
+                              "title": "stream.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "stream.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/stream.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/texture": {
                             "type": "page",
                             "title": "texture",
@@ -2497,6 +2549,21 @@
                               ]
                             }
                           },
+                          "/display-list": {
+                            "type": "page",
+                            "title": "display-list",
+                            "filepath": "docs/reference/ui/display-list.md",
+                            "head": {
+                              "title": "display-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "display-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/display-list"
+                                }
+                              ]
+                            }
+                          },
                           "/layout": {
                             "type": "page",
                             "title": "layout",
@@ -2523,6 +2590,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint": {
+                            "type": "page",
+                            "title": "paint",
+                            "filepath": "docs/reference/ui/paint.md",
+                            "head": {
+                              "title": "paint · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint-cpu": {
+                            "type": "page",
+                            "title": "paint-cpu",
+                            "filepath": "docs/reference/ui/paint-cpu.md",
+                            "head": {
+                              "title": "paint-cpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint-cpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint-cpu"
                                 }
                               ]
                             }

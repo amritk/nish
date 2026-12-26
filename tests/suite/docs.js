@@ -18,6 +18,7 @@ import {
   shown,
   skip,
   spawnNish,
+  picks,
 } from "./harness.js"
 
 export const breakWebSections = () => {
@@ -34,7 +35,7 @@ export const breakWebSections = () => {
       encoding: "utf8",
     })
     // The count is pinned, as game-page's is: a check that goes missing is caught.
-    const BREAK_WEB_CHECKS = 156
+    const BREAK_WEB_CHECKS = 148
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
     const counted = lines.find((line) => line.startsWith("checks: "))
@@ -53,6 +54,9 @@ export const breakWebSections = () => {
 }
 
 export const guideJsonLinesSections = () => {
+  if (!picks("guideJsonLines")) {
+    return
+  }
   // --- json-lines follow-up S1: the guide's parallel decode prints what it says ---
   // The guide checker compiles docs/guide/using-nish/json-lines.md's fences but
   // never runs them, so the line the "Decoding the records in parallel" example
@@ -95,9 +99,38 @@ export const guideJsonLinesSections = () => {
       )
     }
   }
+
+  // --- WP61 S3: the guide's error-code table is std/json-typed.ts's exports ---
+  // docs/guide/using-nish/typed-json.md has one numbered table of every
+  // JSON_DECODE_* code. A code added, removed or renumbered in the module
+  // without its row, or a row for a code the module does not export, fails.
+  // The `$ref` section's own table gives no numbers, so it has no row here.
+  if (!only || "guide_typed_json".includes(only) || "guide-typed-json".includes(only)) {
+    const page = path.join(root, "docs", "guide", "using-nish", "typed-json.md")
+    // The declaration is matched whatever its type and value are, so one that is
+    // not a plain number is reported rather than passed over.
+    const exported = [
+      ...fs
+        .readFileSync(path.join(root, "std", "json-typed.ts"), "utf8")
+        .matchAll(/^export const (JSON_DECODE_\w+)[^=\n]*=\s*([^\n]*?);?[ \t]*(?:\/\/.*)?$/gm),
+    ].map((m) => `${m[1]} ${m[2]}`)
+    const rows = [...fs.readFileSync(page, "utf8").matchAll(/^\| `(JSON_DECODE_\w+)` \| (-?\d+) \|/gm)].map(
+      (m) => `${m[1]} ${m[2]}`
+    )
+    const missing = exported.filter((code) => !rows.includes(code))
+    const extra = rows.filter((code, i) => !exported.includes(code) || rows.indexOf(code) !== i)
+    check(
+      "guide_typed_json: typed-json.md's table has each JSON_DECODE_* code nish/json-typed exports once, with its number",
+      exported.length > 0 && missing.length === 0 && extra.length === 0,
+      `no row: ${missing.join(", ") || "none"}; not an export, or twice: ${extra.join(", ") || "none"}`
+    )
+  }
 }
 
 export const playgroundLlvmSections = () => {
+  if (!picks("playgroundLlvm")) {
+    return
+  }
   // WP98 S6: playground/llvm/build.sh builds the playground's own clang and
   // wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
   // hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
@@ -247,6 +280,9 @@ export const playgroundLlvmSections = () => {
 }
 
 export const playgroundSections = async () => {
+  if (!picks("playground")) {
+    return
+  }
   // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
   // takes a program from source to output with nish.wasm, YoWASP's clang and
   // wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds

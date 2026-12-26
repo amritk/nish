@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 32 modules.
+Drawing into a frame of pixels and making short sounds: 37 modules.
 
 </scalar-card>
 
@@ -185,7 +185,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
 | [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/features/module-storage/twins.ts`). |
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
-| [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
+| [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound` or `gfxAddSound32`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
@@ -194,6 +194,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
+| [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
+| [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
@@ -212,8 +214,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
+| [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
+| [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 
 ### Concurrency
 

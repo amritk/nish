@@ -38,6 +38,7 @@ import {
   wasmHostCompile,
   wasmHostLink,
   wasmHostTools,
+  picks,
 } from "./harness.js"
 
 export const nishRunnerSections = () => {
@@ -48,7 +49,7 @@ export const nishRunnerSections = () => {
   // It is the only thing here that exercises those three together on a real workload
   // rather than in a case written to pin one rule.
   //
-  // This runs it over the `pop` cases and not over the corpus, deliberately: the
+  // This runs it over the `pop` and `host_import` cases and not over the corpus, deliberately: the
   // runner spawns a compiler per case, so a full pass costs about four and a half
   // minutes, and paying that on every `npm test` would double the suite to prove
   // what a handful of cases already prove — one golden, one native round trip and
@@ -74,6 +75,21 @@ export const nishRunnerSections = () => {
         "the Nish runner agrees with the goldens over the `pop` cases (one golden, one native run, three rejections)",
         ran.status === 0 && / 0 failed, /.test(report),
         report + String(ran.stderr)
+      )
+      // A wasm32 case compiles with `--memories 1` unless its `.args` name a count
+      // (`caseCompileArgs`). The runner restates that rule, and CI walks the whole
+      // corpus through it only on the Release PR, so a drift in this rule shows here first.
+      const wasm = spawnSync(
+        runnerExe,
+        ["host_import", "--compiler", path.relative(root, NISH), "--jobs", "1"],
+        {
+          cwd: root,
+        }
+      )
+      check(
+        "the Nish runner agrees with the wasm32 goldens over the `host_import` cases, which pin one memory",
+        wasm.status === 0 && / [1-9]\d* passed, 0 failed, /.test(String(wasm.stdout)),
+        String(wasm.stdout) + String(wasm.stderr)
       )
       // `--shard`, which CI's `runner` job splits the corpus with: two halves of
       // the same selection pass between them exactly the checks the whole does,
@@ -7347,6 +7363,9 @@ export const main = (): i32 => {
 }
 
 export const wasmHostExportsSections = () => {
+  if (!picks("wasmHostExports")) {
+    return
+  }
   // ---- wasm-host: a standard library function is no export, so the link drops the unused ones
   // scripts/build.sh's wasm-host list leaves out every `nish.`-prefixed define: no loader
   // names one, and an export is a root `--gc-sections` keeps. The program below calls two
@@ -7486,6 +7505,9 @@ export const waiting = (): i32 => {
 }
 
 export const hostDatagramE2eSections = () => {
+  if (!picks("hostDatagramE2e")) {
+    return
+  }
   // --- nish/host/datagram in a real browser, against a real server (WP111 S11) ---
   // tests/host-datagram/e2e/server.ts.txt is a native echo server on nish/net/webtransport and
   // game.ts.txt a page game over nish/host/datagram, kept as .txt as host-socket-e2e's are.
@@ -7586,6 +7608,9 @@ export const hostDatagramE2eSections = () => {
 }
 
 export const closureSignalsWasiSections = async () => {
+  if (!picks("closureSignalsWasi")) {
+    return
+  }
   // --- WP93 S5: the signals graph on native and wasm32, in both forms ---
   // `closure_signals` (context form) and `closure_signals_inline` (closure form)
   // are one counter, doubled, filtered-list and effect graph. The case loop runs
@@ -7772,6 +7797,9 @@ export const closureSignalsWasiSections = async () => {
 }
 
 export const signalsSections = () => {
+  if (!picks("signals")) {
+    return
+  }
   // --- WP92 S2: std/signals ---
   // Each `tests/cases/signals_*/` is one program, a directory because it imports
   // `nish/signals` and `nish/testing`, and the cases runner writes one module.
@@ -7915,6 +7943,9 @@ export const signalsSections = () => {
 }
 
 export const pageSizesSections = () => {
+  if (!picks("pageSizes")) {
+    return
+  }
   // ---- page-sizes: how much code a page loads ----------------------------------
   //
   // scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, stripped
