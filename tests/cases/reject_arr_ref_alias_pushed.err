@@ -1,0 +1,2 @@
+`r` refers to an element of `ps`, and `row.push(...)` may move or reuse that storage
+index `ps` again afterwards rather than holding the element across it

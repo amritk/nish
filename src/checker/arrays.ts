@@ -1300,6 +1300,23 @@ const sameName = (a: Local | null, b: Local | null): boolean => {
   return a === b
 }
 
+/** The fields and slots still to read from a place, the nearest to it first. */
+class PathSteps {
+  step: string
+  next: PathSteps | null
+
+  constructor(step: string, next: PathSteps | null) {
+    this.step = step
+    this.next = next
+  }
+}
+
+/** Whether one of `paths` is in the class of `path`. */
+const holdsClassOf = (paths: ArrayPath[], path: ArrayPath): boolean => {
+  const top = classOf(path)
+  return paths.some((other) => classOf(other) === top)
+}
+
 /** The place in the list `first` starts that is `local`'s, or reads `step` when there is none. */
 const placeIn = (first: ArrayPath | null, local: Local | null, step: string): ArrayPath | null => {
   let path = first
@@ -1375,33 +1392,43 @@ class ArrayNames {
    */
   pathsOf(expr: Node): ArrayPath[] {
     const out: ArrayPath[] = []
-    this.addPaths(expr, out)
+    this.addPaths(expr, null, out)
     return out
   }
 
-  addPaths(expr: Node, out: ArrayPath[]): void {
+  /** Each place `expr` may read, with the steps of `rest` then read from it. */
+  addPaths(expr: Node, rest: PathSteps | null, out: ArrayPath[]): void {
     const inner = unwrapParens(expr)
     if (inner.kind === NodeKind.Ident) {
       const local = this.program.nodeLocals[inner.id]
-      out.push(local === null ? this.namePlace(null, inner.text) : this.localPlace(local))
+      const place = local === null ? this.namePlace(null, inner.text) : this.localPlace(local)
+      out.push(this.readThrough(place, rest))
     } else if (inner.kind === NodeKind.This) {
-      out.push(this.namePlace(null, "this"))
+      out.push(this.readThrough(this.namePlace(null, "this"), rest))
     } else if (inner.kind === NodeKind.Member || inner.kind === NodeKind.Index) {
       const step = inner.kind === NodeKind.Member ? inner.text : SLOT_STEP
-      for (const base of this.pathsOf(inner.children[0])) {
-        out.push(this.partOf(base, step))
-      }
+      this.addPaths(inner.children[0], new PathSteps(step, rest), out)
     } else if (inner.kind === NodeKind.Conditional) {
-      this.addPaths(inner.children[1], out)
-      this.addPaths(inner.children[2], out)
+      this.addPaths(inner.children[1], rest, out)
+      this.addPaths(inner.children[2], rest, out)
     } else if (inner.kind === NodeKind.Binary) {
       if (inner.text === "??") {
-        this.addPaths(inner.children[0], out)
+        this.addPaths(inner.children[0], rest, out)
       }
       if (inner.text === "??" || inner.text === "=") {
-        this.addPaths(inner.children[1], out)
+        this.addPaths(inner.children[1], rest, out)
       }
     }
+  }
+
+  readThrough(base: ArrayPath, steps: PathSteps | null): ArrayPath {
+    let place = base
+    let left = steps
+    while (left !== null) {
+      place = this.partOf(place, left.step)
+      left = left.next
+    }
+    return place
   }
 
   /** Make two places one class, and then each pair of places read from them alike. */
@@ -1684,14 +1711,7 @@ class RefWalk {
       return true
     }
     const right = this.placesOf(b)
-    for (const left of this.placesOf(a)) {
-      for (const other of right) {
-        if (classOf(left) === classOf(other)) {
-          return true
-        }
-      }
-    }
-    return false
+    return this.placesOf(a).some((left) => holdsClassOf(right, left))
   }
 
   /**

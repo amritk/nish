@@ -39,12 +39,29 @@ function boxes(): i32 -> @boxes
   local -3:9 left: Box (const)
   local -2:9 right: Box (const)
   local -1:9 r: P (const)
+function firstOf(p: P, ps: P[]): i32 -> @firstOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  pointer p: size=4 writesThrough=false captured=false
+  pointer ps: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function chosen(): i32 -> @chosen
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: firstOf nish_arena_mark nish_arena_release nish_array_grow nish_panic_overflow
+  stackSites=6 stackLocals=3
+  local +0:9 ps: P[] (const)
+  local +1:9 qs: P[] (const)
+  local +2:9 os: P[] (const)
+  local +3:9 sum: i32 (const)
+  callee +3:15 firstOf -> @firstOf
+  local +4:9 r: P (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: boxes collect locals nish_arena_mark nish_arena_release nish_print nish_str_from_i32 shadowed
+  calls: boxes chosen collect locals nish_arena_mark nish_arena_release nish_print nish_str_from_i32 shadowed
   stackSites=2 stackLocals=0
   callee +0:18 locals -> @locals
   callee +1:18 shadowed -> @shadowed
   callee +2:18 collect -> @collect
   callee +3:18 boxes -> @boxes
+  callee +4:18 chosen -> @chosen
