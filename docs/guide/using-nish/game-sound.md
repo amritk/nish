@@ -174,3 +174,258 @@ every part.
 Noise comes from the seed you give it, so the same calls make the same sound
 every time. Give two sounds two seeds when they play together, or they will be
 the same noise twice.
+
+## Sounds in a place
+
+`nish/sound/mixer` plays your sounds in a 3D world. Each sound has a place, and
+the listener hears where it is: to the left, behind, above or far away. A
+`SoundWorld` holds everything. Make one at start-up, give it your sounds, and
+then tell it three things as the game runs: where the listener is, what starts
+to play, and what has moved.
+
+Distances are in metres. `x` goes right, `y` goes up and `z` goes back, so a
+listener who looks straight ahead looks along `0, 0, -1`. These are the
+directions `nish/gfx/mat4` uses, so a camera's place and direction can be
+passed as they are.
+
+This program puts a bee two metres to the right, and measures what each ear
+gets:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Noise } from "nish/sound/parts"
+
+const BLOCK: i32 = 128
+
+/** Mix a fifth of a second, and say how loud each ear was. */
+const hear = (world: SoundWorld, out: Float32Array): void => {
+  let left: f64 = 0.0
+  let right: f64 = 0.0
+  for (let k: i32 = 0; k < 75; k++) {
+    world.mix(out, BLOCK)
+    for (let i: i32 = 0; i < toI32(out.length) - 1; i += 2) {
+      left += toF64(Math.abs(out[i]))
+      right += toF64(Math.abs(out[i + 1]))
+    }
+  }
+  console.log(left > right * 1.2 ? "louder on the left" : right > left * 1.2 ? "louder on the right" : "the same on both sides")
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  // A second of noise, which repeats until it is stopped.
+  const buzz = new Array<f32>(48000)
+  new Noise(48000, 1).pink(buzz)
+  const BUZZ = world.addLoop(buzz, 0)
+
+  // The listener's place, the way they look, and the way that is up for them.
+  world.listen(0.0, 1.7, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  const bee = world.playAt(BUZZ, 2.0, 1.7, 0.0, 0.5, SOUND_NOW)
+
+  const out = new Float32Array(256) // left, right, left, right, ...
+  hear(world, out)
+  // The listener turns to face the bee, and half a second goes by.
+  world.listen(0.0, 1.7, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+  for (let k: i32 = 0; k < 188; k++) {
+    world.mix(out, BLOCK)
+  }
+  hear(world, out)
+  // The bee flies round to the left, and half a second goes by.
+  world.moveTo(bee, 0.0, 1.7, -2.0)
+  for (let k: i32 = 0; k < 188; k++) {
+    world.mix(out, BLOCK)
+  }
+  hear(world, out)
+  return 0
+}
+```
+
+```
+louder on the right
+the same on both sides
+louder on the left
+```
+
+`playAt` answers a **voice**, a number that stands for this one playing of the
+sound. Keep it if the sound will move, change or stop. A voice that has ended is
+safe to use: `moveTo`, `stop` and the rest do nothing with it, and
+`world.playing(voice)` is false.
+
+The volume is the loudness one metre away. It halves each time the distance
+doubles, and high sounds fade a little sooner than low ones. Closer than one
+metre is no louder.
+
+Every call is listed in the
+[`nish/sound/mixer` reference](../../reference/sound/mixer.md).
+
+### Hear it
+
+In a game, mix what [`nish/gfx/stream`](gfx-games.md#sound-made-while-the-game-runs)
+asks for in each step, and push it:
+
+```ts
+import { gfxStreamLead, gfxStreamNeeds, gfxStreamPush, GFX_STREAM_QUEUE_MAX } from "nish/gfx/stream"
+
+const out = new Float32Array(2 * GFX_STREAM_QUEUE_MAX)
+
+// In the step hook, after every listen, playAt and moveTo of this step:
+const frames = gfxStreamNeeds()
+if (frames > 0) {
+  world.setLead(toF64(gfxStreamLead()))
+  world.mix(out, frames)
+  gfxStreamPush(out, frames)
+}
+```
+
+Both work at 48,000 frames a second. Making the world sets aside its memory: 60
+seconds of sounds in all, or the number of samples you pass to `SoundWorld`.
+`add` copies a sound in. After that, playing, moving and mixing allocate
+nothing.
+
+### Distance and speed
+
+Sound takes about 3 milliseconds to cross a metre, so a gun 343 metres away is
+heard a second after its flash. The mixer does this for you. It also takes off
+the time the stream keeps in hand, which `setLead` tells it, so a near sound is
+not late twice.
+
+A voice that comes closer sounds higher, and one that goes away sounds lower,
+as a passing car does. This is the Doppler effect. It comes from `moveTo` and
+`listen`, so call them once a step for whatever moves. A move at half the speed
+of sound or more is taken for a jump, as when a player is put somewhere else,
+and does not bend the pitch.
+
+Call `occlude(voice, amount)` when something is in the way. Your game knows its
+walls, so it picks the amount: 0 for a clear path, 1 for a closed door. The
+voice gets quieter and duller together.
+
+### Headphones and speakers
+
+A world starts out made for headphones. Each ear hears a sound at its own
+moment and with its own tone, which is how a listener tells front from back and
+above from below. The ears are worked out from the shape of an average head, so
+some people will place a sound more easily than others.
+
+Through speakers that does not work, because both ears hear both speakers. Call
+`world.headphones(false)` and the mixer only shares each sound out between left
+and right. Nothing can tell your game what the player wears, so put the choice in
+your settings menu.
+
+### When there are too many sounds
+
+A world plays up to 256 voices, and up to 64 of them are heard. When more could
+be, the quietest give way, over 5 milliseconds. A voice that is not heard keeps
+its place in its sound, so it comes back where it should be. When a voice
+matters more than its loudness says, as a line of speech does, call
+`setPriority(voice, 1)`: it goes ahead of every voice with a lower number.
+
+A play that cannot be is answered with `SOUND_NO_VOICE`, and `world.refused()`
+counts them. No call panics. A place that is not a number is refused, and a
+volume or a sample that makes no sense becomes one that does, so one bad number
+never reaches the player's ears.
+
+### Buses, music and layers
+
+Every voice belongs to one of four **buses**: `SOUND_EFFECTS` (where `playAt`
+puts it), `SOUND_AMBIENCE`, `SOUND_MUSIC` and `SOUND_INTERFACE`. `setBus` moves a
+voice, and `fadeBus` brings a whole bus to a volume, which is all a settings
+menu needs. `duck` turns one bus down while another is loud.
+
+Music has no place. `playNote` plays a sound at a pitch, on an exact frame, in
+one of 16 **layers**. `fadeLayer` brings a layer in or out, and the notes that
+sound already go with it. This program starts two notes together and
+then takes the drums away:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_EFFECTS, SOUND_INTERFACE, SOUND_MUSIC, SOUND_NO_LAYER, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Sine } from "nish/sound/parts"
+
+const DRUMS: i32 = 0
+const STRINGS: i32 = 1
+
+/** The loudest sample of the next `blocks` blocks, in hundredths. */
+const loudest = (world: SoundWorld, out: Float32Array, blocks: i32): f64 => {
+  let peak: f64 = 0.0
+  for (let k: i32 = 0; k < blocks; k++) {
+    world.mix(out, 128)
+    for (const sample of out) {
+      peak = Math.max(peak, toF64(Math.abs(sample)))
+    }
+  }
+  return Math.round(peak * 100.0)
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const wave = new Array<f32>(48000)
+  new Sine(48000).fill(wave, 220.0)
+  const NOTE = world.addLoop(wave, 0)
+
+  // Music goes down by a half while the effects are loud.
+  world.duck(SOUND_MUSIC, SOUND_EFFECTS, 0.5)
+
+  // Both start on the same frame, a tenth of a second from now. The second is
+  // an octave up, because it is played twice as fast.
+  const start = world.now() + 4800.0
+  world.playNote(NOTE, DRUMS, start, 1.0, 0.5, 0.0)
+  world.playNote(NOTE, STRINGS, start, 2.0, 0.25, 0.0)
+
+  // A click for a menu is a note in no layer, on the interface bus.
+  const click = world.playNote(NOTE, SOUND_NO_LAYER, SOUND_NOW, 4.0, 0.1, 0.0)
+  world.setBus(click, SOUND_INTERFACE)
+  world.stop(click)
+
+  const out = new Float32Array(256)
+  console.log(`before the notes: ${loudest(world, out, 37) > 10.0 ? "loud" : "quiet"}`)
+  console.log(`both layers: ${loudest(world, out, 200)}`)
+  world.fadeLayer(DRUMS, 0.0, 9600.0)
+  loudest(world, out, 80)
+  console.log(`the strings alone: ${loudest(world, out, 100)}`)
+  return 0
+}
+```
+
+```
+before the notes: quiet
+both layers: 46
+the strings alone: 18
+```
+
+When everything together would be too loud, the mixer bends the peaks so that no
+sample passes 1. A mix that stays under 0.8 is not changed at all.
+
+### Sound you make as you go
+
+An engine or the wind is made block by block, not played from the bank.
+`playLive` starts a voice at a place that plays what you push to it:
+
+```ts
+const wind = world.playLive(0.0, 10.0, -30.0, 1.0)
+
+// Before each mix of `frames` frames, with `block` filled by your own parts:
+world.pushLive(wind, block, frames)
+```
+
+There can be 16 live voices, and each holds up to 4,096 samples. One that runs
+out is silent until you push more. A live voice has a place, but it is heard at
+once however far away it is, and its pitch does not bend as it moves.
+
+### What it costs
+
+Voices that are heard cost the most, and voices that move cost more than ones
+that stand still. This is the part of one core that a mix took on a 2.1 GHz
+server processor, with every voice moving:
+
+| voices heard | a program | a page with SIMD | a page without |
+| --- | ---: | ---: | ---: |
+| 16 | 0.5 % | 0.7 % | 2.4 % |
+| 32 | 1.0 % | 1.3 % | 4.7 % |
+| 64 | 2.0 % | 2.7 % | 9.1 % |
+| 64, on speakers | 0.6 % | 1.0 % | 2.2 % |
+
+A page's module is linked without SIMD unless you ask for it with
+`--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
+does. If your page must run without SIMD, keep to about 32 voices with a place,
+or use the speakers.

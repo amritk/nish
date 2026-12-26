@@ -335,7 +335,6 @@ class Sound {
 
 /** One sound that is playing, whether it is heard or not. */
 class Voice {
-  readonly at: Glide = new Glide()
   /** The frame it starts on. */
   start: f64 = 0.0
   /** Samples of the sound for each frame, before Doppler. */
@@ -360,6 +359,7 @@ class Voice {
   behind: f64 = 0.0
   far: f64 = 0.0
   pan: f64 = 0.0
+  readonly at: Glide = new Glide()
   /** The count that makes an old handle to this voice a dead one. */
   age: i32 = 0
   kind: i32 = PLACED
@@ -827,6 +827,18 @@ const limit = (xs: f32[]): void => {
 
 /** Every sound of a game, the ones that are playing, and who hears them. */
 export class SoundWorld {
+  private clock: f64 = 0.0
+  private lead: f64 = USUAL_LEAD
+  /** The listener's own right, up and back, each of length one. */
+  private rx: f64 = 1.0
+  private ry: f64 = 0.0
+  private rz: f64 = 0.0
+  private ux: f64 = 0.0
+  private uy: f64 = 1.0
+  private uz: f64 = 0.0
+  private bx: f64 = 0.0
+  private by: f64 = 0.0
+  private bz: f64 = 1.0
   private readonly ears: Ears = new Ears()
   private readonly bank: f32[]
   private readonly sounds: Sound[] = makeSounds()
@@ -844,18 +856,6 @@ export class SoundWorld {
   private readonly place: Glide = new Glide()
   private readonly forward: Glide = new Glide()
   private readonly up: Glide = new Glide()
-  private clock: f64 = 0.0
-  private lead: f64 = USUAL_LEAD
-  /** The listener's own right, up and back, each of length one. */
-  private rx: f64 = 1.0
-  private ry: f64 = 0.0
-  private rz: f64 = 0.0
-  private ux: f64 = 0.0
-  private uy: f64 = 1.0
-  private uz: f64 = 0.0
-  private bx: f64 = 0.0
-  private by: f64 = 0.0
-  private bz: f64 = 1.0
   /** How far the mix is turned down while the ears change for the speakers. */
   private veil: f32 = 1.0
   private soundCount: i32 = 0
