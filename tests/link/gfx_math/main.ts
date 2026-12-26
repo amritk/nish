@@ -112,6 +112,15 @@ const widened = (m: Float32Array): f64[] => {
   return wide
 }
 
+// An index that a test has proved, for the arrays whose length is out of sight.
+const nth = (m: Float32Array, i: i32): f32 => (i >= 0 && i < m.length ? m[i] : 0.0 / 0.0)
+
+const put = (m: Float32Array, i: i32, v: f32): void => {
+  if (i >= 0 && i < m.length) {
+    m[i] = v
+  }
+}
+
 const four = (x: f32, y: f32, z: f32, w: f32): Float32Array => {
   const q = new Float32Array(4)
   q[0] = x
@@ -179,6 +188,16 @@ const turns = (): void => {
   const tiny = four(0.0, toF32(3e-30), 0.0, toF32(4e-30))
   quatNormalize(tiny, 0)
   checkArray("quat: normalize, tiny", tiny, [0.0, 0.6, 0.0, 0.8])
+  // Four unlike parts, of length 9.
+  const uneven = four(2.0, -4.0, 5.0, 6.0)
+  quatNormalize(uneven, 0)
+  checkArray("quat: normalize, four unlike parts", uneven, [2.0 / 9.0, -4.0 / 9.0, 5.0 / 9.0, 6.0 / 9.0])
+  const small = four(toF32(2e-30), toF32(-4e-30), toF32(5e-30), toF32(6e-30))
+  quatNormalize(small, 0)
+  checkArray("quat: normalize, four unlike parts, tiny", small, [2.0 / 9.0, -4.0 / 9.0, 5.0 / 9.0, 6.0 / 9.0])
+  // The axis is of length 7.
+  quatFromAxis(q, 0, 2.0, -3.0, 6.0, HALF_PI)
+  checkArray("quat: about an axis with three unlike parts", q, [0.20203050891044216, -0.30304576336566325, 0.6060915267313265, ROOT_HALF])
   const none = four(0.0, 0.0, 0.0, 0.0)
   quatNormalize(none, 0)
   checkArray("quat: normalize, no length", none, [0.0, 0.0, 0.0, 1.0])
@@ -225,6 +244,29 @@ const placed = (): void => {
   mat4Multiply(sized, turn, size)
   mat4Multiply(product, move, sized)
   checkArray("quat: mat4Compose is a move, a yaw and a size", whole, widened(product))
+
+  // A size of its own along each axis, and a turn that mixes all three.
+  quatFromAxis(q, 0, 1.0, 2.0, 3.0, 0.7)
+  mat4Compose(whole, 5.0, -6.0, 7.0, q, 0, 2.0, 3.0, 4.0)
+  mat4Rotate(turn, 1.0, 2.0, 3.0, 0.7)
+  mat4Multiply(sized, turn, size)
+  mat4Multiply(product, move, sized)
+  checkArray("quat: mat4Compose is a move, a turn and a size", whole, widened(product))
+}
+
+// The part `t` of the way from `a` to `b` is the turn by `angle` about the axis
+// 1, 2, 3: as the quaternion of that turn, and as its matrix.
+const checkBlend = (name: string, a: Float32Array, b: Float32Array, t: f32, angle: f32): void => {
+  const q = new Float32Array(4)
+  const want = new Float32Array(4)
+  const m = new Float32Array(16)
+  const turn = new Float32Array(16)
+  quatSlerp(q, 0, a, 0, b, 0, t)
+  quatFromAxis(want, 0, 1.0, 2.0, 3.0, angle)
+  checkArray(name, q, widened(want))
+  mat4Compose(m, 0.0, 0.0, 0.0, q, 0, 1.0, 1.0, 1.0)
+  mat4Rotate(turn, 1.0, 2.0, 3.0, angle)
+  checkArray(`${name}, as mat4Rotate`, m, widened(turn))
 }
 
 const blends = (): void => {
@@ -241,6 +283,37 @@ const blends = (): void => {
   verdict("slerp: below 0 is a, exactly", same(q, a))
   quatSlerp(q, 0, a, 0, b, 0, 1.5)
   verdict("slerp: above 1 is b, exactly", same(q, b))
+  // Half way between two turns about unlike axes is their sum, made of length 1.
+  const sum = four(a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3])
+  quatNormalize(sum, 0)
+  quatSlerp(q, 0, a, 0, b, 0, 0.5)
+  checkArray("slerp: half way between unlike axes", q, widened(sum))
+
+  // Two turns about one axis, with an x, a y and a z part each.
+  quatFromAxis(a, 0, 1.0, 2.0, 3.0, 0.4)
+  quatFromAxis(b, 0, 1.0, 2.0, 3.0, 2.0)
+  checkBlend("slerp: half way about a tilted axis", a, b, 0.5, 1.2)
+  checkBlend("slerp: a quarter of the way about a tilted axis", a, b, 0.25, 0.8)
+  // 2.8 one way and 2.8 the other are 0.683 apart, through half a turn. Both
+  // have a w above 0, so only the whole dot product says which way is short.
+  quatFromAxis(a, 0, 1.0, 2.0, 3.0, 2.8)
+  quatFromAxis(b, 0, -1.0, -2.0, -3.0, 2.8)
+  checkBlend("slerp: half way through half a turn", a, b, 0.5, 3.141592653589793)
+  checkBlend("slerp: a quarter of the way through half a turn", a, b, 0.25, 2.9707963267948966)
+
+  // Half way is the sum of the two, or their difference when their dot product
+  // is below 0. It is 9 / 81 here, and below 0 with the y or the z part taken
+  // away instead of added. Then it is -31 / 81, and above 0 with the z parts
+  // divided.
+  const from = four(2.0 / 9.0, -4.0 / 9.0, 5.0 / 9.0, 6.0 / 9.0)
+  const near = four(4.0, -8.0, 10.0, 0.0)
+  quatNormalize(near, 0)
+  quatSlerp(q, 0, from, 0, four(2.0 / 9.0, -4.0 / 9.0, 5.0 / 9.0, -6.0 / 9.0), 0, 0.5)
+  checkArray("slerp: the short way is the sum", q, widened(near))
+  const apart = four(4.0, -8.0, 0.0, 12.0)
+  quatNormalize(apart, 0)
+  quatSlerp(q, 0, from, 0, four(-2.0 / 9.0, 4.0 / 9.0, 5.0 / 9.0, -6.0 / 9.0), 0, 0.5)
+  checkArray("slerp: the short way is the difference", q, widened(apart))
 
   // From no turn to a quarter turn about +Z. Half of the way is 45 degrees,
   // whose quaternion holds the sine and cosine of 22.5; a quarter of it is 22.5
@@ -253,7 +326,7 @@ const blends = (): void => {
   checkArray("slerp: a quarter of the way", q, [0.0, 0.0, 0.19509032201612825, 0.9807852804032304])
 
   // The negative of a quaternion is the same turn, written the long way round.
-  const far = four(0.0, 0.0, -b[2], -b[3])
+  const far = four(0.0, 0.0, -nth(b, 2), -nth(b, 3))
   quatSlerp(q, 0, a, 0, far, 0, 0.5)
   checkArray("slerp: the short way round", q, [0.0, 0.0, 0.3826834323650898, 0.9238795325112867])
   quatSlerp(q, 0, a, 0, far, 0, 1.0)
@@ -264,7 +337,7 @@ const blends = (): void => {
   // An arccosine of the dot product, which rounds to 1, would lose this turn.
   quatFromAxis(b, 0, 0.0, 0.0, 1.0, toF32(0.00002))
   quatSlerp(q, 0, a, 0, b, 0, 0.5)
-  checkValue("slerp: a very small turn", toF64(q[2]) * 200000.0, 1.0)
+  checkValue("slerp: a very small turn", toF64(nth(q, 2)) * 200000.0, 1.0)
 
   quatFromAxis(b, 0, 0.0, 0.0, 1.0, HALF_PI)
   quatSlerp(b, 0, a, 0, b, 0, 0.5)
@@ -354,39 +427,66 @@ const cullPlanes = (planes: Float32Array, near: f32, far: f32): void => {
   frustumPlanes(planes, projection)
 }
 
+// A camera is seven numbers: its turn, then the place of its eye.
+const cameraAt = (x: f32, y: f32, z: f32, yaw: f32, pitch: f32, roll: f32): Float32Array => {
+  const camera = new Float32Array(7)
+  quatFromAngles(camera, 0, yaw, pitch, roll)
+  camera[4] = x
+  camera[5] = y
+  camera[6] = z
+  return camera
+}
+
+// The planes of `projection` seen from `camera`.
+const cameraPlanes = (planes: Float32Array, projection: Float32Array, camera: Float32Array): void => {
+  const both = new Float32Array(16)
+  mat4Compose(both, nth(camera, 4), nth(camera, 5), nth(camera, 6), camera, 0, 1.0, 1.0, 1.0)
+  mat4Invert(both, both)
+  mat4Multiply(both, projection, both)
+  frustumPlanes(planes, both)
+}
+
+// Whether a sphere is seen whose centre is x, y, z to the camera: the planes are
+// in the world, so the centre is put there first.
+const seen = (planes: Float32Array, camera: Float32Array, x: f32, y: f32, z: f32, radius: f32): boolean => {
+  const at = new Float32Array(3)
+  quatRotate(at, 0, camera, 0, x, y, z)
+  return frustumSphere(planes, at[0] + nth(camera, 4), at[1] + nth(camera, 5), at[2] + nth(camera, 6), radius)
+}
+
 // Each of the six planes has a sphere of radius 1 that only just touches the
 // view across it, and one that only just does not. Across a side, a centre may
 // be the root of 2 past the edge.
-const cullEdges = (name: string, planes: Float32Array): void => {
-  verdict(`${name}: the middle`, frustumSphere(planes, 0.0, 0.0, -10.0, 1.0))
+const cullEdges = (name: string, planes: Float32Array, camera: Float32Array): void => {
+  verdict(`${name}: the middle`, seen(planes, camera, 0.0, 0.0, -10.0, 1.0))
   verdict(
     `${name}: left`,
-    frustumSphere(planes, -11.41, 0.0, -10.0, 1.0) && !frustumSphere(planes, -11.42, 0.0, -10.0, 1.0)
+    seen(planes, camera, -11.41, 0.0, -10.0, 1.0) && !seen(planes, camera, -11.42, 0.0, -10.0, 1.0)
   )
   verdict(
     `${name}: right`,
-    frustumSphere(planes, 11.41, 0.0, -10.0, 1.0) && !frustumSphere(planes, 11.42, 0.0, -10.0, 1.0)
+    seen(planes, camera, 11.41, 0.0, -10.0, 1.0) && !seen(planes, camera, 11.42, 0.0, -10.0, 1.0)
   )
   verdict(
     `${name}: bottom`,
-    frustumSphere(planes, 0.0, -11.41, -10.0, 1.0) && !frustumSphere(planes, 0.0, -11.42, -10.0, 1.0)
+    seen(planes, camera, 0.0, -11.41, -10.0, 1.0) && !seen(planes, camera, 0.0, -11.42, -10.0, 1.0)
   )
   verdict(
     `${name}: top`,
-    frustumSphere(planes, 0.0, 11.41, -10.0, 1.0) && !frustumSphere(planes, 0.0, 11.42, -10.0, 1.0)
+    seen(planes, camera, 0.0, 11.41, -10.0, 1.0) && !seen(planes, camera, 0.0, 11.42, -10.0, 1.0)
   )
   // The near plane is at 1: a sphere of radius 3 there still touches the sides.
   verdict(
     `${name}: near`,
-    frustumSphere(planes, 0.0, 0.0, 1.99, 3.0) && !frustumSphere(planes, 0.0, 0.0, 2.01, 3.0)
+    seen(planes, camera, 0.0, 0.0, 1.99, 3.0) && !seen(planes, camera, 0.0, 0.0, 2.01, 3.0)
   )
 }
 
 // The far plane is at 100.
-const cullFar = (name: string, planes: Float32Array): void =>
+const cullFar = (name: string, planes: Float32Array, camera: Float32Array): void =>
   verdict(
     `${name}: far`,
-    frustumSphere(planes, 0.0, 0.0, -100.9, 1.0) && !frustumSphere(planes, 0.0, 0.0, -101.1, 1.0)
+    seen(planes, camera, 0.0, 0.0, -100.9, 1.0) && !seen(planes, camera, 0.0, 0.0, -101.1, 1.0)
   )
 
 // Whether `frustumSpheres4` answers what `frustumSphere` does for 400 spheres
@@ -404,7 +504,7 @@ const cullsAgree = (planes: Float32Array): boolean => {
     zs[i] = toF32(toF64(seed >> 24) * -0.5 + 10.0)
     radii[i] = toF32(toF64((seed >> 4) & 15) * 0.25)
   }
-  let seen: f64 = 0.0
+  let count: f64 = 0.0
   for (let at: i32 = 0; at < 400; at += 4) {
     let one: i32 = 0
     for (let lane: i32 = 0; lane < 4; lane++) {
@@ -414,37 +514,38 @@ const cullsAgree = (planes: Float32Array): boolean => {
       }
       if (frustumSphere(planes, xs[i], ys[i], zs[i], radii[i])) {
         one = one | (1 << lane)
-        seen = seen + 1.0
+        count = count + 1.0
       }
     }
     if (one !== frustumSpheres4(planes, xs, ys, zs, radii, at)) {
       return false
     }
   }
-  return seen > 40.0 && seen < 360.0
+  return count > 40.0 && count < 360.0
 }
 
 const culls = (): void => {
   const planes = new Float32Array(24)
+  const still = cameraAt(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
   cullPlanes(planes, 1.0, 100.0)
   checkArray("cull: planes", planes, [ROOT_HALF, 0.0, -ROOT_HALF, 0.0, -ROOT_HALF, 0.0, -ROOT_HALF, 0.0, 0.0, ROOT_HALF, -ROOT_HALF, 0.0, 0.0, -ROOT_HALF, -ROOT_HALF, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 1.0, toF64(planes[23])])
   // The far plane's distance goes through 1 / 99 in 32 bits, so it is as near
   // to 100 as that leaves it.
   verdict("cull: the far plane is at 100", Math.abs(toF64(planes[23]) - 100.0) < 0.001)
-  cullEdges("cull", planes)
+  cullEdges("cull", planes, still)
   // The near plane is 1 away, so a sphere of 1 about the eye just reaches it.
   const ones = new Float32Array(4)
   const zeros = new Float32Array(4)
   fill(ones, 1.0)
   verdict("cull: a sphere that only touches", frustumSphere(planes, 0.0, 0.0, 0.0, 1.0))
   verdict("cull: four that only touch", frustumSpheres4(planes, zeros, zeros, zeros, ones, 0) === 15)
-  cullFar("cull", planes)
+  cullFar("cull", planes, still)
   verdict("cull: four agree with one", cullsAgree(planes))
 
   const reversed = new Float32Array(24)
   cullPlanes(reversed, 100.0, 1.0)
-  cullEdges("cull reversed", reversed)
-  cullFar("cull reversed", reversed)
+  cullEdges("cull reversed", reversed, still)
+  cullFar("cull reversed", reversed, still)
   verdict("cull reversed: four agree with one", cullsAgree(reversed))
 
   // Reversed depth with no far plane: depth is near / distance. The plane that
@@ -455,8 +556,26 @@ const culls = (): void => {
   endless[11] = -1.0
   endless[14] = 1.0
   frustumPlanes(reversed, endless)
-  cullEdges("cull endless", reversed)
+  cullEdges("cull endless", reversed, still)
   verdict("cull endless: far", frustumSphere(reversed, 0.0, 0.0, -1000000.0, 1.0))
+
+  // A camera that is turned about every axis and is away from the origin, so
+  // that no plane has a part that is 0.
+  const turned = cameraAt(3.0, -5.0, 7.0, 0.7, -0.4, 0.3)
+  const projection = new Float32Array(16)
+  const slanted = new Float32Array(24)
+  mat4Perspective(projection, HALF_PI, 1.0, 1.0, 100.0)
+  cameraPlanes(slanted, projection, turned)
+  cullEdges("cull turned", slanted, turned)
+  cullFar("cull turned", slanted, turned)
+  verdict("cull turned: four agree with one", cullsAgree(slanted))
+  mat4Perspective(projection, HALF_PI, 1.0, 100.0, 1.0)
+  cameraPlanes(slanted, projection, turned)
+  cullEdges("cull turned, reversed", slanted, turned)
+  cullFar("cull turned, reversed", slanted, turned)
+  verdict("cull turned, reversed: four agree with one", cullsAgree(slanted))
+  cameraPlanes(slanted, endless, turned)
+  cullEdges("cull turned, endless", slanted, turned)
 
   // Five things in arrays rounded up to eight, the three places past the last
   // one never seen. Things 0, 2 and 4 are in the view.
@@ -560,6 +679,27 @@ const clicks = (name: string, projection: Float32Array, reversed: boolean): void
   )
 }
 
+// A pixel of a view twice as wide as it is high, from a camera that is turned
+// about every axis. To the camera the pixel at 0.4, -0.2 is at 0.8, -0.2, -1.
+const slantedClick = (name: string, projection: Float32Array, near: f32, reversed: boolean): void => {
+  const camera = cameraAt(1.0, -2.0, 3.0, 0.7, -0.4, 0.3)
+  const both = new Float32Array(16)
+  const r = new Float32Array(6)
+  const want = new Float32Array(6)
+  mat4Compose(both, nth(camera, 4), nth(camera, 5), nth(camera, 6), camera, 0, 1.0, 1.0, 1.0)
+  mat4Invert(both, both)
+  mat4Multiply(both, projection, both)
+  mat4Invert(both, both)
+  rayFromScreen(r, both, 0.4, -0.2, reversed)
+  quatRotate(want, 0, camera, 0, 0.8 * near, -0.2 * near, -near)
+  want[0] = want[0] + nth(camera, 4)
+  want[1] = want[1] + nth(camera, 5)
+  want[2] = want[2] + nth(camera, 6)
+  const root = Math.sqrt(1.68)
+  quatRotate(want, 3, camera, 0, toF32(0.8 / root), toF32(-0.2 / root), toF32(-1.0 / root))
+  checkArray(name, r, widened(want))
+}
+
 const screens = (): void => {
   const projection = new Float32Array(16)
   mat4Perspective(projection, HALF_PI, 1.0, 1.0, 100.0)
@@ -572,6 +712,15 @@ const screens = (): void => {
   projection[11] = -1.0
   projection[14] = 1.0
   clicks("ray endless", projection, true)
+  // A near plane 2 away: at 1, dividing by the last part of a point is the same
+  // as multiplying by it.
+  projection[0] = 0.5
+  projection[14] = 2.0
+  slantedClick("ray endless: from a turned camera", projection, 2.0, true)
+  mat4Perspective(projection, HALF_PI, 2.0, 2.0, 100.0)
+  slantedClick("ray: from a turned camera", projection, 2.0, false)
+  mat4Perspective(projection, HALF_PI, 2.0, 100.0, 2.0)
+  slantedClick("ray reversed: from a turned camera", projection, 2.0, true)
 
   // With no perspective every ray goes straight ahead, from its own place on
   // the near plane: a view 10 by 4, at 0.4 across and 0.5 up.
@@ -592,12 +741,38 @@ const screens = (): void => {
   fill(projection, 0.0)
   verdict("ray: a matrix of zeros", !rayFromScreen(r, projection, 0.0, 0.0, false) && all(r, 9.0))
   mat4Identity(projection)
-  projection[10] = 0.0
+  put(projection, 10, 0.0)
   verdict("ray: a matrix with no depth", !rayFromScreen(r, projection, 0.0, 0.0, false) && all(r, 9.0))
   // The near plane is at infinity here, on every axis.
   fill(projection, 1.0)
-  projection[15] = 0.0
+  put(projection, 15, 0.0)
   verdict("ray: no near plane", !rayFromScreen(r, projection, 0.0, 0.0, false) && all(r, 9.0))
+}
+
+// A ray with three unlike parts in its place and in its direction, which is 2,
+// -3, 6 over 7. After 14 it is at 5, -8, 15.
+const slantedHits = (): void => {
+  const r = ray(1.0, -2.0, 3.0, 2.0 / 7.0, -3.0 / 7.0, 6.0 / 7.0)
+  // The centre is 3, 4, 1 from that place, which is at right angles to the ray.
+  checkHit("slanted: sphere", raySphere(r, 8.0, -4.0, 16.0, 6.0), 14.0 - Math.sqrt(10.0))
+  checkHit("slanted: sphere, past its edge", raySphere(r, 8.0, -4.0, 16.0, 5.0), -1.0)
+  checkHit("slanted: plane", rayPlane(r, 1.0, -2.0, 4.0, -81.0), 14.0)
+
+  // A quarter of one side and half of the other from the first corner.
+  checkHit("slanted: triangle", rayTriangle(r, 1.0, -9.0, 15.0, 5.0, -1.0, 11.0, 7.0, -11.0, 17.0), 14.0)
+  // The same triangle moved so that the ray passes each of its sides.
+  checkHit("slanted: triangle, past the first side", rayTriangle(r, 7.0, -11.0, 17.0, 11.0, -3.0, 13.0, 13.0, -13.0, 19.0), -1.0)
+  checkHit("slanted: triangle, past the second side", rayTriangle(r, 3.0, -5.0, 13.0, 7.0, 3.0, 9.0, 9.0, -7.0, 15.0), -1.0)
+  checkHit("slanted: triangle, past the third side", rayTriangle(r, -1.0, -13.0, 17.0, 3.0, -5.0, 13.0, 5.0, -15.0, 19.0), -1.0)
+
+  // The side of a box that the ray meets last is where it goes in.
+  checkHit("slanted: box, in by x", rayBox(r, 5.0, -13.0, 14.0, 9.0, -7.0, 30.0), 14.0)
+  checkHit("slanted: box, in by y", rayBox(r, 4.0, -13.0, 14.0, 9.0, -8.0, 30.0), 14.0)
+  checkHit("slanted: box, in by z", rayBox(r, 4.0, -13.0, 15.0, 9.0, -7.0, 30.0), 14.0)
+  // And the side it meets first is where it comes out.
+  checkHit("slanted: box, out by x", rayBox(r, 0.0, -9.0, 2.0, 5.0, 0.0, 16.0), 14.0)
+  checkHit("slanted: box, out by y", rayBox(r, 0.0, -8.0, 2.0, 6.0, 0.0, 16.0), 14.0)
+  checkHit("slanted: box, out by z", rayBox(r, 0.0, -9.0, 2.0, 6.0, 0.0, 15.0), 14.0)
 }
 
 const hits = (): void => {
@@ -749,9 +924,14 @@ const eased = (steps: i32): void => {
 }
 
 const eases = (): void => {
+  // One step is an odd count: a value sent to the wrong side of its target comes
+  // back after two.
+  eased(1)
   eased(30)
   eased(60)
   eased(144)
+  checkValue("ease: one step", dampTo(3.0, 10.0, 2.0, 0.5), 7.424843911799904)
+  checkValue("ease: one step of an angle", dampAngle(3.0, 2.0, 2.0, 0.5), 2.367879441171442)
   checkValue("ease: no time", dampTo(3.0, 10.0, 2.0, 0.0), 3.0)
   checkValue("ease: time that runs back", dampTo(3.0, 10.0, 2.0, -1.0), 3.0)
   checkValue("ease: a rate below 0", dampTo(3.0, 10.0, -2.0, 1.0), 3.0)
@@ -818,6 +998,7 @@ export const main = (): number => {
   culls()
   screens()
   hits()
+  slantedHits()
   eases()
   held()
   if (failures[0] > 0.0) {

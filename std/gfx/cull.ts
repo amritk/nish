@@ -26,7 +26,7 @@ import { add, bitmask, f32x4, ge, mul, splatF32x4 } from "nish:simd"
 // projection with none, and its last number, which is not below 0, passes
 // everything.
 const writePlane = (out: Float32Array, at: i32, x: f32, y: f32, z: f32, d: f32): void => {
-  if (at < 0 || at > out.length - 4) {
+  if (at < 0 || at > toI32(out.length) - 4) {
     return
   }
   const length = Math.sqrt(toF64(x) * toF64(x) + toF64(y) * toF64(y) + toF64(z) * toF64(z))
@@ -151,10 +151,10 @@ export const frustumSpheres4 = (
   if (
     planes.length < 24 ||
     at < 0 ||
-    at > xs.length - 4 ||
-    at > ys.length - 4 ||
-    at > zs.length - 4 ||
-    at > radii.length - 4
+    at > toI32(xs.length) - 4 ||
+    at > toI32(ys.length) - 4 ||
+    at > toI32(zs.length) - 4 ||
+    at > toI32(radii.length) - 4
   ) {
     return 0
   }

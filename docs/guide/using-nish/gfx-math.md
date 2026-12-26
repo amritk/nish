@@ -15,7 +15,7 @@ movement that looks the same at any frame rate.
 | --- | --- |
 | the projection of a camera's lens | [`mat4Perspective`](#the-camera) |
 | a projection with no perspective | [`mat4Orthographic`](#a-camera-with-no-perspective) |
-| depth that stays precise far away | [near and far swapped](#reversed-depth) |
+| depth that stays precise far away, in a 32-bit float depth buffer | [near and far swapped](#reversed-depth) |
 | the view from an eye toward a point | [`mat4LookAt`](#the-camera) |
 | a thing moved, sized or turned | [`mat4Translate`, `mat4Scale`, `mat4RotateY`, `mat4Rotate`](#placing-a-thing) |
 | a place, a turn and a size as one matrix | [`mat4Compose`](#turns-that-blend) |
@@ -97,8 +97,9 @@ Depth near 0 has many more `f32` values than depth near 1, and a perspective
 projection already spends most of its range close to the camera. Swapping the
 two planes, `mat4Perspective(out, fovY, aspect, far, near)`, puts the near plane
 at depth 1 and the far one at 0, which spreads the precision out and stops
-distant surfaces from flickering through each other. `mat4Orthographic` takes the
-same swap. The rest of the pipeline has to agree: clear the depth buffer to 0
+distant surfaces from flickering through each other. That holds for a depth
+buffer of 32-bit floats, `GFX_FORMAT_DEPTH32F`; a fixed-point depth format gains
+nothing from the swap. `mat4Orthographic` takes the same swap. The rest of the pipeline has to agree: clear the depth buffer to 0
 and keep the greater depth. `frustumPlanes` needs no change, and `rayFromScreen`
 is told with its last argument.
 
@@ -121,7 +122,8 @@ give a wrong product, and nothing reports it.
 `mat4Invert(out, m)` writes the matrix that undoes `m`, and answers `false`,
 leaving `out` as it was, when the determinant comes out as exactly 0 or is not
 a finite number. A matrix that rounding leaves a hair away from flat is still
-inverted, into very large numbers. Here `out` may be `m`.
+inverted, into very large numbers. A number too large for an `f32` is written as
+infinity. Here `out` may be `m`.
 
 ## Turns that blend
 
@@ -310,8 +312,8 @@ so there the paths differ a little.
 
 ## An array that is too short
 
-A matrix needs 16 elements, a set of planes 24, a ray 6, and a quaternion 4
-from its offset on. A shorter array is not an error and not a panic: the call
-returns with `out` as it was, a cull sees nothing and a ray meets nothing. A
-program built with `--deny-panics` can call all five modules, since no call can
-panic.
+A matrix needs 16 elements, a set of planes 24, a ray 6, a quaternion 4 from its
+offset on, and the point `quatRotate` writes 3 from its own. A shorter array is
+not an error and not a panic: the call returns with `out` as it was, a cull sees
+nothing and a ray meets nothing. A program built with `--deny-panics` can call
+all five modules, since no call can panic.

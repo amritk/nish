@@ -280,8 +280,8 @@ export const mat4RotateY = (out: Float32Array, radians: f32): void => {
  * replaces `out`; to turn an existing matrix, multiply the two with
  * `mat4Multiply`. Rodrigues' rotation formula, as a matrix.
  *
- * The axis may have any length. One of no length names no direction, and gets
- * the identity rather than NaN.
+ * The axis may have any finite length. One of no length names no direction, and
+ * gets the identity rather than NaN.
  *
  * @param out the 16 floats to write; a shorter array is left as it was
  * @param x the axis's x
@@ -354,7 +354,7 @@ export const mat4Compose = (
   sy: f32,
   sz: f32
 ): void => {
-  if (out.length < 16 || at < 0 || at > q.length - 4) {
+  if (out.length < 16 || at < 0 || at > toI32(q.length) - 4) {
     return
   }
   const qx = q[at]
@@ -388,7 +388,8 @@ export const mat4Compose = (
  * The answer is false, with `out` left as it was, when the determinant comes out
  * as exactly 0 or is not a finite number. It is no test for a matrix that
  * flattens space: rounding can leave the determinant of one a hair away from 0,
- * and then `out` gets very large numbers.
+ * and then `out` gets very large numbers. One too large for an `f32` is written
+ * as infinity.
  *
  * `out` may be the same array as `m`: all of `m` is read first. The method is
  * Laplace's expansion of the determinant by pairs of rows, worked in 64 bits.

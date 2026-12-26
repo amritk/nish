@@ -153,6 +153,13 @@ export const main = (): number => {
     0.0, 0.8, -0.6, 0.0, -0.8, 0.36, 0.48, 0.0, 0.6, 0.48, 0.64, 0.0, 0.0, 0.0, 0.0, 1.0,
   ]) && ok
 
+  // An axis of length 7 with a part below zero, a quarter turn: u u^T + [u].
+  fill(m, 9.0)
+  mat4Rotate(m, 2.0, -3.0, 6.0, halfPi)
+  ok = check("rotate: an axis with three unlike parts", m, [
+    4.0 / 49.0, 36.0 / 49.0, 33.0 / 49.0, 0.0, -48.0 / 49.0, 9.0 / 49.0, -4.0 / 49.0, 0.0, -9.0 / 49.0, -32.0 / 49.0, 36.0 / 49.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
   // About +Y it is mat4RotateY.
   fill(m, 9.0)
   mat4Rotate(m, 0.0, 2.0, 0.0, 0.5235988)
@@ -199,6 +206,19 @@ export const main = (): number => {
     0.28, 0.768, -0.576, 0.0, -0.768, 0.5392, 0.3456, 0.0, 0.576, 0.3456, 0.7408, 0.0, 0.0, 0.0, 0.0, 1.0,
   ]) && ok
 
+  // A turn with four unlike parts, 2, -4, 5 and 6 over 9, of a thing with a
+  // size of its own along each axis: each column is times its own scale, off
+  // the diagonal too. The matrix is in units of 1 / 81.
+  tilted[0] = 2.0 / 9.0
+  tilted[1] = -4.0 / 9.0
+  tilted[2] = 5.0 / 9.0
+  tilted[3] = 6.0 / 9.0
+  fill(m, 9.0)
+  mat4Compose(m, 1.0, 2.0, 3.0, tilted, 0, 2.0, 3.0, 5.0)
+  ok = check("compose: tilted and unevenly scaled", m, [
+    -2.0 / 81.0, 88.0 / 81.0, 136.0 / 81.0, 0.0, -228.0 / 81.0, 69.0 / 81.0, -48.0 / 81.0, 0.0, -140.0 / 81.0, -320.0 / 81.0, 205.0 / 81.0, 0.0, 1.0, 2.0, 3.0, 1.0,
+  ]) && ok
+
   // The inverse of a scale and a move: 1 / scale, and the move undone first.
   mat4Scale(b, 2.0, 4.0, 8.0)
   b[12] = 2.0
@@ -223,6 +243,29 @@ export const main = (): number => {
   ok = check(`invert: every element, ${had}`, m, [
     2.0, -1.0, 0.0, 0.0, -1.0, 2.0, -1.0, 0.0, 0.0, -1.0, 2.0, -1.0, 0.0, 0.0, -1.0, 1.0,
   ]) && ok
+
+  // Neither this matrix nor its inverse has a zero or is symmetric, and none of
+  // the twelve 2x2 determinants the inverse is made of is zero, so a wrong sign
+  // or a wrong element anywhere shows. Its determinant is 16.
+  const dense: f64[] = [2.0, 6.0, -2.0, 2.0, 4.0, -2.0, 6.0, -2.0, -2.0, 2.0, -6.0, 4.0, 6.0, 4.0, 6.0, -2.0]
+  for (let i = 0; i < b.length && i < dense.length; i++) {
+    b[i] = toF32(dense[i])
+  }
+  fill(m, 9.0)
+  had = mat4Invert(m, b)
+  ok = check(`invert: no zero in the answer, ${had}`, m, [
+    4.5, 2.5, -3.0, -4.0, -1.5, -1.0, 1.0, 1.5, -5.0, -2.5, 3.5, 4.5, -4.5, -2.0, 3.5, 4.0,
+  ]) && ok
+
+  // The inverse of 1e-39 is past the greatest f32, so it is written as infinity.
+  mat4Scale(b, 1e-39, 1.0, 1.0)
+  had = mat4Invert(m, b)
+  if (had && m[0] === 1.0 / 0.0 && m[5] === 1.0) {
+    console.log("PASS invert: past the greatest f32 is infinity")
+  } else {
+    console.log(`FAIL invert: past the greatest f32 is ${toF64(m[0])}, ${had}`)
+    ok = false
+  }
 
   // A matrix that is not symmetric, so a transposed answer fails, and into the
   // array it reads. Columns (1 0 0 0), (2 1 0 0), (3 4 1 0) and (5 6 7 1).

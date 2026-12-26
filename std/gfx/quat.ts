@@ -29,7 +29,7 @@
  * @param at the index of the quaternion's x in it
  */
 export const quatIdentity = (out: Float32Array, at: i32): void => {
-  if (at < 0 || at > out.length - 4) {
+  if (at < 0 || at > toI32(out.length) - 4) {
     return
   }
   out[at] = 0.0
@@ -43,8 +43,8 @@ export const quatIdentity = (out: Float32Array, at: i32): void => {
  * angle, seen from the axis's tip looking back at the origin, as `mat4Rotate`
  * turns.
  *
- * The axis may have any length. One of no length, or with a NaN in it, names no
- * direction, and gets the turn that turns nothing rather than NaN.
+ * The axis may have any finite length. One of no length, or with a NaN in it,
+ * names no direction, and gets the turn that turns nothing rather than NaN.
  *
  * @param out the array to write into
  * @param at the index of the quaternion's x in it
@@ -54,7 +54,7 @@ export const quatIdentity = (out: Float32Array, at: i32): void => {
  * @param radians the angle, in radians
  */
 export const quatFromAxis = (out: Float32Array, at: i32, x: f32, y: f32, z: f32, radians: f32): void => {
-  if (at < 0 || at > out.length - 4) {
+  if (at < 0 || at > toI32(out.length) - 4) {
     return
   }
   // In 64 bits: an f32 squared there neither overflows nor falls to zero.
@@ -83,7 +83,7 @@ export const quatFromAxis = (out: Float32Array, at: i32, x: f32, y: f32, z: f32,
  * @param roll the turn about +Z, in radians: a positive one tips to the left
  */
 export const quatFromAngles = (out: Float32Array, at: i32, yaw: f32, pitch: f32, roll: f32): void => {
-  if (at < 0 || at > out.length - 4) {
+  if (at < 0 || at > toI32(out.length) - 4) {
     return
   }
   const cy = Math.cos(toF64(yaw) * 0.5)
@@ -118,7 +118,14 @@ export const quatMultiply = (
   b: Float32Array,
   bAt: i32
 ): void => {
-  if (at < 0 || at > out.length - 4 || aAt < 0 || aAt > a.length - 4 || bAt < 0 || bAt > b.length - 4) {
+  if (
+    at < 0 ||
+    at > toI32(out.length) - 4 ||
+    aAt < 0 ||
+    aAt > toI32(a.length) - 4 ||
+    bAt < 0 ||
+    bAt > toI32(b.length) - 4
+  ) {
     return
   }
   const ax = a[aAt]
@@ -143,7 +150,7 @@ export const quatMultiply = (
  * @param at the index of its x
  */
 export const quatNormalize = (q: Float32Array, at: i32): void => {
-  if (at < 0 || at > q.length - 4) {
+  if (at < 0 || at > toI32(q.length) - 4) {
     return
   }
   const x = toF64(q[at])
@@ -187,7 +194,14 @@ export const quatSlerp = (
   bAt: i32,
   t: f32
 ): void => {
-  if (at < 0 || at > out.length - 4 || aAt < 0 || aAt > a.length - 4 || bAt < 0 || bAt > b.length - 4) {
+  if (
+    at < 0 ||
+    at > toI32(out.length) - 4 ||
+    aAt < 0 ||
+    aAt > toI32(a.length) - 4 ||
+    bAt < 0 ||
+    bAt > toI32(b.length) - 4
+  ) {
     return
   }
   const ax = toF64(a[aAt])
@@ -258,7 +272,7 @@ export const quatRotate = (
   y: f32,
   z: f32
 ): void => {
-  if (outAt < 0 || outAt > out.length - 3 || at < 0 || at > q.length - 4) {
+  if (outAt < 0 || outAt > toI32(out.length) - 3 || at < 0 || at > toI32(q.length) - 4) {
     return
   }
   const qx = q[at]

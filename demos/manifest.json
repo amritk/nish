@@ -90,7 +90,7 @@
     "std/gfx/clock.ts": "88dbc07105f129af8ae877fc540d0adf48dd3f40d8ce9a581c216611dbf599b7",
     "std/gfx/framebuffer.ts": "410aa3eece040402ce86888e22eea3b3dc80b3c4e7fab2b9333d43167e5cbdc7",
     "std/gfx/input.ts": "7054ebefa4ad53d8bf3eae3d014d57035e595dc071f31190a8511e78904b92e1",
-    "std/gfx/mat4.ts": "89c831aa01f8a2ab4713c091fde0a8e6d2b7cc16dbc829a27a6477553c35d248",
+    "std/gfx/mat4.ts": "1932da13e3271145a8c3e4089b2ca9dab2123d3e4a81f8ae6884c6fe74726b54",
     "std/gfx/mesh.ts": "0719b950cd94e4492634de299df43dad054018d400125eb71ad25b0b1036d838",
     "std/gfx/pass.ts": "a41634b7c7d29e4d977ef80cad20acfc88f2931fdbd04599d3fa207074ff36fc",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",

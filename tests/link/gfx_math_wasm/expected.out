@@ -13,16 +13,31 @@ PASS quat: multiply, every element
 PASS quat: multiply, in place of b
 PASS quat: normalize
 PASS quat: normalize, tiny
+PASS quat: normalize, four unlike parts
+PASS quat: normalize, four unlike parts, tiny
+PASS quat: about an axis with three unlike parts
 PASS quat: normalize, no length
 PASS quat: normalize, not a number
 PASS quat: rotate +X about +Z
 PASS quat: rotate agrees with mat4Rotate
 PASS quat: mat4Compose agrees with mat4Rotate
 PASS quat: mat4Compose is a move, a yaw and a size
+PASS quat: mat4Compose is a move, a turn and a size
 PASS slerp: 0 is a, exactly
 PASS slerp: 1 is b, exactly
 PASS slerp: below 0 is a, exactly
 PASS slerp: above 1 is b, exactly
+PASS slerp: half way between unlike axes
+PASS slerp: half way about a tilted axis
+PASS slerp: half way about a tilted axis, as mat4Rotate
+PASS slerp: a quarter of the way about a tilted axis
+PASS slerp: a quarter of the way about a tilted axis, as mat4Rotate
+PASS slerp: half way through half a turn
+PASS slerp: half way through half a turn, as mat4Rotate
+PASS slerp: a quarter of the way through half a turn
+PASS slerp: a quarter of the way through half a turn, as mat4Rotate
+PASS slerp: the short way is the sum
+PASS slerp: the short way is the difference
 PASS slerp: half way
 PASS slerp: a quarter of the way
 PASS slerp: the short way round
@@ -67,6 +82,28 @@ PASS cull endless: bottom
 PASS cull endless: top
 PASS cull endless: near
 PASS cull endless: far
+PASS cull turned: the middle
+PASS cull turned: left
+PASS cull turned: right
+PASS cull turned: bottom
+PASS cull turned: top
+PASS cull turned: near
+PASS cull turned: far
+PASS cull turned: four agree with one
+PASS cull turned, reversed: the middle
+PASS cull turned, reversed: left
+PASS cull turned, reversed: right
+PASS cull turned, reversed: bottom
+PASS cull turned, reversed: top
+PASS cull turned, reversed: near
+PASS cull turned, reversed: far
+PASS cull turned, reversed: four agree with one
+PASS cull turned, endless: the middle
+PASS cull turned, endless: left
+PASS cull turned, endless: right
+PASS cull turned, endless: bottom
+PASS cull turned, endless: top
+PASS cull turned, endless: near
 PASS cull: the first four
 PASS cull: a padded last four
 PASS cull: from any place
@@ -99,6 +136,9 @@ PASS ray endless: box
 PASS ray endless: sphere
 PASS ray endless: triangle
 PASS ray endless: another pixel
+PASS ray endless: from a turned camera
+PASS ray: from a turned camera
+PASS ray reversed: from a turned camera
 PASS ray orthographic: the ray
 PASS short: a ray to write
 PASS short: the matrix of a ray
@@ -152,12 +192,29 @@ PASS triangle: behind
 PASS triangle: along it
 PASS triangle: no area
 PASS short: a ray
+PASS slanted: sphere
+PASS slanted: sphere, past its edge
+PASS slanted: plane
+PASS slanted: triangle
+PASS slanted: triangle, past the first side
+PASS slanted: triangle, past the second side
+PASS slanted: triangle, past the third side
+PASS slanted: box, in by x
+PASS slanted: box, in by y
+PASS slanted: box, in by z
+PASS slanted: box, out by x
+PASS slanted: box, out by y
+PASS slanted: box, out by z
+PASS ease: 1 steps a second
+PASS ease: an angle in 1 steps
 PASS ease: 30 steps a second
 PASS ease: an angle in 30 steps
 PASS ease: 60 steps a second
 PASS ease: an angle in 60 steps
 PASS ease: 144 steps a second
 PASS ease: an angle in 144 steps
+PASS ease: one step
+PASS ease: one step of an angle
 PASS ease: no time
 PASS ease: time that runs back
 PASS ease: a rate below 0

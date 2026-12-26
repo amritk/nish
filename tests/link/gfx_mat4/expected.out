@@ -17,14 +17,18 @@ PASS rotateY: quarter turn
 PASS rotateY: 30 degrees
 PASS rotate: third of a turn
 PASS rotate: tilted axis
+PASS rotate: an axis with three unlike parts
 PASS rotate: about +Y
 PASS rotate: tiny axis
 PASS rotate: no axis
 PASS rotate: an axis that is not a number
 PASS compose
 PASS compose: tilted
+PASS compose: tilted and unevenly scaled
 PASS invert: scale and move, true
 PASS invert: every element, true
+PASS invert: no zero in the answer, true
+PASS invert: past the greatest f32 is infinity
 PASS invert: in place, true
 PASS invert: perspective, true
 PASS invert: flat, false
