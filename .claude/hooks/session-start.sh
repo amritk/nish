@@ -82,10 +82,10 @@ fi
 
 # The same seed as NISH_BOOTSTRAP, so that `npm test` also runs nish-cmp and
 # the stage1 fuzz, which compare HEAD with the last release. Without it they
-# are a counted skip -- a third one beside the two wasi skips, which the
-# definition of done does not allow. CI leaves the variable unset in its
-# `test` job and runs nish-cmp as a job of its own, so this is for sessions
-# only. A value already set wins.
+# are a counted skip, which the definition of done does not allow. CI leaves the
+# variable unset in its `test` job and runs nish-cmp as a job of its own, and
+# `npm run ci:local` unsets it to match, so this is for a direct `npm test` in a
+# session only. A value already set wins.
 bootstrap=""
 if [ -z "${NISH_BOOTSTRAP:-}" ] && [ -x "$PWD/build/seed/bin/nish" ]; then
   bootstrap="$PWD/build/seed/bin/nish"
