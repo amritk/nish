@@ -36,7 +36,7 @@ inside the band is noise.
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
 | `ring-100`, `ring-65536` | One echo an iteration of 100 or 65,536 bytes through a connection a `NET_LISTEN_RING` listener accepted: a client descriptor writes, the slot reads on `pollWait`'s word and writes the bytes back, and the client reads them. One process, one loop | `runtime-net.c`'s receive copies (the ring buffer into the connection's queue, the queue into the program's array) and `netWrite`'s copy into the send area |
-| `ring-16`, `ring-200`, `ring-512`, `ring-1000` | The ring echo at 16, 200, 512 and 1,000 bytes: the sizes around a view's floor, which [the floor](#the-floor-small-ring-receives-read-in-place) was swept over | The same copies, for the receives below the old 1,024-byte floor |
+| `ring-16`, `ring-200`, `ring-512`, `ring-1000` | The ring echo at 16, 200, 512 and 1,000 bytes: the sizes around a view's floor, which [the floor](#the-floor-small-ring-receives-read-in-place) was swept over ([and again](#the-floor-swept-again-memcpy-and-a-band)) | The same copies, for the receives below the old 1,024-byte floor |
 | `epoll-100`, `epoll-65536` | The same echoes through a descriptor listener | The fallback's path, which shares `pollWait` and `netRead` with the rings |
 
 Each case folds every byte it leaves behind, every iteration, into an FNV-1a
@@ -452,6 +452,99 @@ both bands; `ring-200`, whose code is the same at both floors (it is copied
 either way), read 1.9% and 3.7% faster in base. So this container's noise on
 these cases reaches about 4%, and no wall-time change is claimed for the
 floor: the instruction counts are its evidence.
+
+## The floor swept again: memcpy and a band
+
+`run.mjs --instructions` now prints a `memcpy` column, the `Ir` an iteration
+spends in glibc's copies (`memcpy`, `memmove`, `mempcpy`, under the pinned
+tunables `memcpy@GLIBC_2.2.5`), and closes with the A-vs-A band: the widest
+distance over the cases of each byte-identical copy (`nish-copy`,
+`base-copy`) from its build, in total `Ir` and in `memcpy` `Ir`.
+`bench/http-server-ring/callgrind.sh` prints the same `memcpy` line per
+request. With both, the floor above was swept again over 0, 64, 128 and 256
+bytes against `main`, to find whether a floor under 256 gains what its smaller
+copy saves.
+
+It does not: **the floor stays 256**. Below 256 a view takes copy `Ir` away, as
+the `memcpy` column shows, and adds more of its own to keep and give back, so
+every lower floor raises some case past its band.
+
+Every table here was measured with the bench code of the commit that adds
+this section (the PR's squash commit on `main`): `nish` is a compiler built
+from `main` at 529beaed with `NR_VIEW_MIN` set to the floor shown, `base` is
+`main` at 529beaed itself, whose floor is 256. CPU: Intel(R) Xeon(R)
+Processor @ 2.30GHz, 4 cores. The counts differ from the tables above, which
+were taken on another host and an older `main`; compare within a table only.
+
+### Instruction counts
+
+Five rounds of `run.mjs --instructions --base-compiler <main's build/nish>`
+per floor, run one floor after another, 20 runs in all. Every round read the
+same count on every row, so each cell is the median with a spread of 0. Each
+cell is the total `Ir` an iteration / the `memcpy` `Ir` of it.
+
+| Case | base (256) | floor 0 | floor 64 | floor 128 | floor 256 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ring-16` | 2,985 / 33 | 3,038 / 22 (+1.8%) | 2,985 / 33 | 2,985 / 33 | 2,985 / 33 |
+| `ring-100` | 3,033 / 81 | 3,070 / 54 (+1.2%) | 3,074 / 54 (+1.4%) | 3,033 / 81 | 3,033 / 81 |
+| `ring-200` | 3,138 / 186 | 3,139 / 123 (+1 `Ir`) | 3,143 / 123 (+5 `Ir`) | 3,143 / 123 (+5 `Ir`) | 3,138 / 186 |
+| `ring-512` | 3,264 / 244 | 3,260 / 244 | 3,264 / 244 | 3,264 / 244 | 3,264 / 244 |
+| `ring-1000` | 3,456 / 436 | 3,452 / 436 | 3,456 / 436 | 3,456 / 436 | 3,456 / 436 |
+| `ring-65536` | 43,956 / 25,618 | 43,806 / 25,618 | 43,956 / 25,618 | 43,956 / 25,618 | 43,956 / 25,618 |
+| `epoll-100` | 675 / 0 | 675 / 0 | 675 / 0 | 675 / 0 | 675 / 0 |
+| `epoll-65536` | 675 / 0 | 675 / 0 | 675 / 0 | 675 / 0 | 675 / 0 |
+
+The band, the widest the runs printed: `nish` against `nish-copy` ±0.11 `Ir`
+(±0.008%), `base` against `base-copy` ±0.09 `Ir` (±0.004%), and `memcpy`
+±0.01 `Ir` on both in the 16 runs that print it in `Ir`. The first round of
+each floor ran an earlier draft of `run.mjs`, which counted the same way but
+printed the `memcpy` band as a percent of counts near 0. Every case this table leaves out read the same count at
+every floor as in base.
+
+A view at 16, 100 or 200 bytes cuts that receive's `memcpy` by about a
+third (33 to 22, 81 to 54, 186 to 123) and raises its total by 1 to 53 `Ir`:
+floor 0 raises `ring-16`, `ring-100` and `ring-200`, floor 64 `ring-100` and
+`ring-200`, floor 128 `ring-200`, each past the band. Floor 0 lowers
+`ring-512`, `ring-1000` and `ring-65536` by 4, 4 and 150 `Ir` with the same
+`memcpy`, a fall this sweep did not trace either; it does not repay the three
+rows it raises.
+
+### `http-server-ring` under callgrind
+
+`bash bench/http-server-ring/callgrind.sh` at 64 connections, five rounds of
+each side, run one side after another: the server process's `Ir` per
+request, `cycles~`, the `Ir` per request in its copies (callgrind.sh pins no
+glibc tunables, so here they are `__memcpy_avx_unaligned_erms`), and D1 misses
+per request. Medians, with the min–max spread. Every round read 0.05 / 0 LL
+misses and 0 `Ir` in `malloc` and `free` per request.
+
+| Floor | `Ir`/req | `cycles~`/req | `memcpy` `Ir`/req | D1 read / write misses |
+| ---: | ---: | ---: | ---: | ---: |
+| base (256) | 9,515.4 (9,515.0–9,516.9) | 10,875.0 (10,874.6–10,881.4) | 129.0 (129.0–129.0) | 43.41 / 19.30 |
+| 0 | 9,665.8 (9,563.5–9,666.9) | 11,041.9 (10,922.8–11,049.2) | 117.0 (117.0–117.0) | 42.57 / 17.42 |
+| 64 | 9,515.9 (9,515.3–9,516.6) | 10,875.9 (10,875.2–10,884.3) | 129.0 (129.0–129.0) | 43.44 / 19.23 |
+| 128 | 9,515.7 (9,515.4–9,517.4) | 10,877.2 (10,875.5–10,883.4) | 129.0 (129.0–129.0) | 43.39 / 19.27 |
+| 256 | 9,515.7 (9,515.3–9,516.3) | 10,875.3 (10,872.9–10,880.3) | 129.0 (129.0–129.0) | 43.42 / 19.28 |
+
+The A-vs-A band is base's own spread, 9,515.0 to 9,516.9 (1.9 `Ir`, 0.02%).
+The requests are about 57 bytes, so only floor 0 takes views: it saves 12
+`Ir` of copy a request and raises the median by 150.4 `Ir` (+1.6%), far past
+the band. Floors 64, 128 and 256 copy every request, as base does, and their
+medians sit within 0.5 `Ir` of base's.
+
+Wall time was not measured again: [the sweep above](#the-floor-small-ring-receives-read-in-place) found this
+container's noise on the ring cases at about 4%, wider than any change a
+floor makes, so the instruction counts are the evidence here too.
+
+### Copying into the parser's window instead
+
+Not built. A view's cost below 256 bytes is the keeping and the giving back,
+not the copy; the copy those receives still make is from the ring's buffer
+into the connection's queue, then from the queue into the program's array.
+Copying the ring's bytes straight into the array the parser reads would cut
+the first, but the runtime cannot know that array until the program has
+asked to read into it: that needs an API through which the program lends the
+runtime its buffer, which `netRead` does not have.
 
 ## What is left, ranked
 
