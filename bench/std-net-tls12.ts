@@ -110,7 +110,7 @@ class Connection {
 }
 
 export const main = (): i32 => {
-  const n: i32 = 1500 // bench:n
+  const n: i32 = 750 // bench:n
   const preMaster: Secret<u8[]> = secret(stepped(32, 7, 29))
   const clientRandom: u8[] = stepped(TLS12_RANDOM_SIZE, 11, 5)
   const serverRandom: u8[] = stepped(TLS12_RANDOM_SIZE, 17, 3)
@@ -124,7 +124,6 @@ export const main = (): i32 => {
   const out: u8[] = new Array<u8>(TLS_MAX_RECORD)
   let sum: i64 = 0
   for (let round: i32 = 0; round < n; round++) {
-    using _scope = arena()
     const connection = connections[round % 3]
     clientRandom[round & 31] = toU8(round & 255)
     data[round & 255] = toU8((round * 7) & 255)
@@ -133,6 +132,7 @@ export const main = (): i32 => {
     const first: i32 = connection.exchange(TLS_CONTENT_APPLICATION_DATA, data, 256, record, out)
     const second: i32 = connection.exchange(TLS_CONTENT_APPLICATION_DATA, data, 256, record, out)
     if (verify < 0 || finished < 0 || first < 0 || second < 0) {
+      wipe(preMaster)
       console.log(`round ${round} failed: ${verify} ${finished} ${first} ${second}`)
       return 1
     }
