@@ -297,7 +297,7 @@ export const sanitizersSections = () => {
 
 export const runtimeCacheSections = () => {
   // ---- the runtime cache: the C runtime compiled once per recipe -----------------------
-  // `--link` and `nish run` (debug, speed, size) compile the runtime's nineteen translation
+  // `--link` and `nish run` (debug, speed, size) compile the runtime's twenty translation
   // units once into `$XDG_CACHE_HOME/nish/runtime/<sha256 of the key>/` and link every
   // later program against those objects (src/compile.ts `cachedRuntime`,
   // docs/security/cli.md CLI-11). What a link compiled is read off a `CC` wrapper on
@@ -371,7 +371,7 @@ export const runtimeCacheSections = () => {
       const afterFirst = runtimeEntries()
       const entry = afterFirst.length === 1 ? path.join(runtimeRoot, afterFirst[0]) : ""
       check(
-        "runtime cache: a miss creates one entry, named by 64 hex digits, holding the nineteen objects and the key and nothing else",
+        "runtime cache: a miss creates one entry, named by 64 hex digits, holding the twenty objects and the key and nothing else",
         first.status === 0 &&
           runOut("hello").stdout === "hello from Nish\n" &&
           afterFirst.length === 1 &&
@@ -380,7 +380,7 @@ export const runtimeCacheSections = () => {
         first.stderr + afterFirst.join(", ") + (entry.length > 0 ? fs.readdirSync(entry).join(", ") : "")
       )
       check(
-        "runtime cache: the miss compiled each of the nineteen runtime units once",
+        "runtime cache: the miss compiled each of the twenty runtime units once",
         compiledC().join(",") === [...units].sort().join(","),
         compiledC().join(", ")
       )
