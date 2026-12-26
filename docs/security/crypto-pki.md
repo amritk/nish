@@ -150,12 +150,18 @@ trust settings follow the files'. `nishpki_trust_read` in
 `runtime/runtime-keychain.c` walks the system, admin and user domains with
 `SecTrustSettingsCopyCertificates`, asks each for its settings, and writes one
 record for a certificate they trust or deny for TLS: a kind byte (0 trusted, 1
-denied), a three-byte big-endian length, and the DER. A certificate with no
-setting for TLS gets no record. A denied root is dropped wherever it was
-found, the files included. `PKI_ROOTS_SYSTEM_STORE` is in `sources` when the
-settings trust or deny any certificate. A program that never reaches this
-module links neither the unit nor Apple's Security and CoreFoundation
-frameworks.
+denied), a three-byte big-endian length, and the DER. In the admin and user
+domains, a certificate whose settings neither trust nor deny it for TLS gets no
+record. In the system domain it is a trusted one, because macOS falls back
+there to the anchor it ships. A denied root is dropped wherever it was found,
+the files included. `PKI_ROOTS_SYSTEM_STORE` is in `sources` when the settings
+trust or deny any certificate.
+
+The unit and Apple's Security and CoreFoundation frameworks are linked into
+every macOS program that imports `nish/crypto/pki-roots`, even one that calls
+only `pkiLoadRoots`, and into no other. An archive built with `--lib static`
+carries the unit but cannot carry the frameworks, so the program that links it
+adds `-framework Security -framework CoreFoundation` itself.
 
 The Windows twin declares `nishpki_store_read` with `declare function`, so a Windows
 program that imports `nish/crypto/pki-roots` reports the `ffi` capability,
@@ -223,8 +229,8 @@ Each of these counts one in `skipped` and loading moves on:
 - an entry past `PKI_ROOTS_MAX_FILES`;
 - a certificate past `PKI_ROOTS_MAX_ROOTS`;
 - a certificate the macOS trust settings deny, each time one is found;
-- a trust-settings domain, or a certificate in one, that could not be read,
-  and trust settings past 16 MiB as a whole.
+- a macOS trust-settings domain that could not be listed, a certificate in one
+  whose DER could not be copied, and trust settings past 16 MiB as a whole.
 
 These cost nothing:
 
@@ -431,17 +437,31 @@ the file holds it. The two sides are each kept to the safer reading:
   single host name takes the root away from every use here.
 - A trust counts only when nothing narrows it. One made for an application, a
   host name or a key usage is ignored, because a list of roots has nowhere to
-  keep the condition.
+  keep the condition. An ignored trust adds no root; it does not remove one the
+  file or another domain already gave.
 - A certificate that is not self-issued needs an explicit "trust as root".
+- Settings that cannot be read deny the certificate, and so does a result that
+  is not a number. A setting whose policy cannot be read counts if it denies and
+  not if it trusts.
+
+**What is left.** When a domain cannot be listed, a certificate's DER cannot be
+copied, or the settings pass 16 MiB, nothing says which roots were denied. The
+load goes on with the file's roots and counts a skip, so a root denied there
+stays trusted, as it was before this change. Failing the load instead would
+stop every TLS connection on a machine where they worked.
 
 **Tests.** CI's `macos-keychain` job runs the `keychain-roots` section on a
 Mac. It adds two authorities to the admin settings with `security
-add-trusted-cert` and dials a server under each. The checks that decide it:
+add-trusted-cert` and dials a server under each. No bundle on the machine holds
+either root, so a refused connection alone would not show that a deny removes
+one: each check also merges a file holding each root with the settings, and says
+whether the root is kept. The checks that decide it:
 
 - "keychain-roots: neither root is trusted before a setting says so";
 - "keychain-roots: a root the admin settings trust is trusted";
 - "keychain-roots: a root the admin settings deny is not, and the other still
-  is": the denied one fails with `HTTP_E_CERTIFICATE`;
+  is": the denied one fails with `HTTP_E_CERTIFICATE`, and is dropped from the
+  file that holds it;
 - "keychain-roots: a root whose setting is removed is not trusted".
 
 `tests/link/crypto_pki_roots_denied` runs on every host. It holds the merge

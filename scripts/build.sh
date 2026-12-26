@@ -740,9 +740,10 @@ if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
   done
 fi
 # The reader of the macOS trust settings (runtime-keychain.c) is selected by the
-# IR as the executor is: only a macOS build of a program that loads the system's
-# roots declares `nishpki_trust_read`, so only its link names the two Apple
-# frameworks that unit calls.
+# IR as the executor is: only a macOS build of a program that imports
+# nish/crypto/pki-roots declares `nishpki_trust_read`, so only its link names
+# the two Apple frameworks that unit calls. The host that links a `--lib static`
+# archive names them itself.
 keychain_wanted=0
 keychain_libs=()
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
@@ -2253,7 +2254,8 @@ case "$profile${lib:+ library}" in
     # run another version with other options.
     sqlite_objects "${native_compile[@]}" -fPIC -fvisibility=hidden
     "$CC" "${common[@]}" "${optimise[@]}" -I"$node_inc" -I"$runtime_inc" \
-      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" -lm -o "$out" ;;
+      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" \
+      ${keychain_libs[@]+"${keychain_libs[@]}"} -lm -o "$out" ;;
   *) echo "error: unknown profile '$profile'" >&2; exit 2 ;;
 esac
 

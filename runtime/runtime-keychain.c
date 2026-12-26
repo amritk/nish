@@ -25,15 +25,16 @@
 
 /* A record's first byte, and `NISHPKI_SILENT` for a certificate that gets no
    record because no setting says anything about it for TLS. */
-enum { NISHPKI_TRUSTED = 0, NISHPKI_DENIED = 1, NISHPKI_SILENT = 2, NISHPKI_UNREAD = 3 };
+enum { NISHPKI_TRUSTED = 0, NISHPKI_DENIED = 1, NISHPKI_SILENT = 2 };
 
-/* Whether a setting made for `policy` covers a TLS server's certificate: one
-   with no policy covers every use. */
+/* Whether a setting made for `policy` covers a TLS server's certificate: 1
+   when it does, as one with no policy does, 0 when it does not, and -1 when
+   the policy cannot be read. */
 static int nishpki_policy_is_ssl(CFTypeRef policy) {
   if (policy == NULL) return 1;
-  if (CFGetTypeID(policy) != SecPolicyGetTypeID()) return 0;
+  if (CFGetTypeID(policy) != SecPolicyGetTypeID()) return -1;
   CFDictionaryRef props = SecPolicyCopyProperties((SecPolicyRef)policy);
-  if (props == NULL) return 0;
+  if (props == NULL) return -1;
   CFTypeRef oid = CFDictionaryGetValue(props, kSecPolicyOid);
   int ssl = oid != NULL && CFEqual(oid, kSecPolicyAppleSSL);
   CFRelease(props);
@@ -54,12 +55,14 @@ static int nishpki_self_issued(SecCertificateRef cert) {
 /* What `domain` says about `cert` for TLS. A deny counts however narrow it
    is, one application's or one host name's included, and wins over a trust in
    the same list; a trust counts only when nothing narrows it, because the
-   caller's list of roots has nowhere to keep the condition. */
+   caller's list of roots has nowhere to keep the condition. What cannot be
+   read counts against the certificate: settings or a result as a deny, and a
+   policy as one that covers TLS for a deny and not for a trust. */
 static int nishpki_verdict(SecCertificateRef cert, SecTrustSettingsDomain domain) {
   CFArrayRef settings = NULL;
   OSStatus err = SecTrustSettingsCopyTrustSettings(cert, domain, &settings);
   if (err == errSecItemNotFound || err == errSecNoTrustSettings) return NISHPKI_SILENT;
-  if (err != errSecSuccess || settings == NULL) return NISHPKI_UNREAD;
+  if (err != errSecSuccess || settings == NULL) return NISHPKI_DENIED;
   int32_t anchor = nishpki_self_issued(cert) ? kSecTrustSettingsResultTrustRoot
                                              : kSecTrustSettingsResultTrustAsRoot;
   CFIndex count = CFArrayGetCount(settings);
@@ -68,16 +71,20 @@ static int nishpki_verdict(SecCertificateRef cert, SecTrustSettingsDomain domain
       count == 0 && anchor == kSecTrustSettingsResultTrustRoot ? NISHPKI_TRUSTED : NISHPKI_SILENT;
   for (CFIndex i = 0; i < count; i++) {
     CFDictionaryRef one = (CFDictionaryRef)CFArrayGetValueAtIndex(settings, i);
-    if (!nishpki_policy_is_ssl(CFDictionaryGetValue(one, kSecTrustSettingsPolicy))) continue;
+    int ssl = nishpki_policy_is_ssl(CFDictionaryGetValue(one, kSecTrustSettingsPolicy));
+    if (ssl == 0) continue;
     /* A setting with no result is TrustRoot. */
     int32_t result = kSecTrustSettingsResultTrustRoot;
     CFNumberRef number = (CFNumberRef)CFDictionaryGetValue(one, kSecTrustSettingsResult);
-    if (number != NULL && !CFNumberGetValue(number, kCFNumberSInt32Type, &result)) continue;
+    if (number != NULL && !CFNumberGetValue(number, kCFNumberSInt32Type, &result)) {
+      result = kSecTrustSettingsResultDeny;
+    }
     if (result == kSecTrustSettingsResultDeny) {
       verdict = NISHPKI_DENIED;
       break;
     }
-    if (result == anchor && !CFDictionaryContainsKey(one, kSecTrustSettingsApplication) &&
+    if (ssl == 1 && result == anchor &&
+        !CFDictionaryContainsKey(one, kSecTrustSettingsApplication) &&
         !CFDictionaryContainsKey(one, kSecTrustSettingsPolicyString) &&
         !CFDictionaryContainsKey(one, kSecTrustSettingsKeyUsage)) {
       verdict = NISHPKI_TRUSTED;
@@ -105,9 +112,10 @@ static void nishpki_record(uint8_t *buf, uint64_t n, uint64_t *need, int kind, c
    its length in three big-endian bytes and its DER. One that two domains
    decide has two records. A certificate the system domain holds with no
    setting for TLS is trusted, as macOS treats it; in the other two it is
-   left out. What could not be read, a domain or one certificate, is a trusted
-   record of length 0, which no parser takes for a root, so the caller counts
-   it as skipped.
+   left out. A domain that could not be listed, and a certificate whose DER
+   could not be copied, is a trusted record of length 0, which no parser takes
+   for a root, so the caller counts it as skipped: with no DER there is nothing
+   to deny.
    It answers the bytes all of them need, and `buf` holds them only when that
    is at most `n`; past `NISHPKI_TRUST_MAX` it answers -27 (EFBIG). */
 int32_t nishpki_trust_read(uint8_t *buf, uint64_t n) {
@@ -130,7 +138,7 @@ int32_t nishpki_trust_read(uint8_t *buf, uint64_t n) {
         if (domains[d] != kSecTrustSettingsDomainSystem) continue;
         verdict = NISHPKI_TRUSTED;
       }
-      CFDataRef der = verdict == NISHPKI_UNREAD ? NULL : SecCertificateCopyData(cert);
+      CFDataRef der = SecCertificateCopyData(cert);
       if (der == NULL) {
         nishpki_record(buf, n, &need, NISHPKI_TRUSTED, NULL, 0);
         continue;

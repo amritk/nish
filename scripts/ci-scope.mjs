@@ -460,7 +460,8 @@ export const LANES = [
     // with, the runtime's process spawn or the program it drives still runs it.
     // It is also the one job that compiles and links runtime-keychain.c and
     // reads real trust settings, so the readers of the system's roots, the
-    // script that adds the frameworks to the link and that program run it too.
+    // compiler's choice of the macOS twin and of the runtime's units, the script
+    // that adds the frameworks to the link and that program run it too.
     pullRequests: false,
     pullRequestPaths: [
       "std/credential.ts",
@@ -468,9 +469,13 @@ export const LANES = [
       "runtime/runtime-os.c",
       "tests/link/std_credential_keychain/**",
       "std/crypto/pki-roots.ts",
+      "std/crypto/pki-roots-host.ts",
       "std/crypto/pki-roots-host.darwin.ts",
       "std/crypto/pki-roots-records.ts",
       "runtime/runtime-keychain.c",
+      "src/checker/std-modules.ts",
+      "src/driver/compilation.ts",
+      "src/driver/run-cache.ts",
       "scripts/build.sh",
       "tests/link/crypto_pki_roots_keychain/**",
     ],

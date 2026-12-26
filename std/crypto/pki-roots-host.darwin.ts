@@ -50,9 +50,9 @@ export const pkiRootsHostListSeparator = (): i32 => 58
 /**
  * The certificates the system, admin and user trust settings trust or deny for
  * TLS, in that order. One that two of them decide is there twice, in both
- * lists when they disagree. Each domain or certificate that could not be read,
- * and settings past 16 MiB as a whole, give one empty trusted entry, which the
- * caller counts as skipped.
+ * lists when they disagree. Each domain that could not be listed, each
+ * certificate whose bytes could not be copied, and settings past 16 MiB as a
+ * whole give one empty trusted entry, which the caller counts as skipped.
  *
  * @returns What the three trust and what any of them denies.
  */

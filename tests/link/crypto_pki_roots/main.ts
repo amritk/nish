@@ -47,6 +47,8 @@ import {
   pkiRootsDirEntry,
   pkiSystemBundles,
 } from "nish/crypto/pki-roots"
+import { pkiRootsHostStore } from "nish/crypto/pki-roots-host"
+import { PkiRootsStore } from "nish/crypto/pki-roots-records"
 
 const F: string = "tests/link/crypto_pki_roots/fixtures/"
 
@@ -64,6 +66,22 @@ const shape = (t: Suite, what: string, store: PkiRoots, roots: string, sources: 
   t.eqStr(`${what}: roots`, names(store), roots)
   t.eqStr(`${what}: sources`, store.sources.join(" "), sources)
   t.eqI32(`${what}: skipped`, store.skipped, skipped)
+}
+
+/**
+ * `shape` for a load of the defaults, which also reads the host's own store:
+ * none on Linux, the Keychain's trust settings on macOS (PKI-R7). Where that
+ * store holds anything, its roots follow the files' and its skips are its own.
+ */
+const defaults = (t: Suite, what: string, store: PkiRoots, roots: string, sources: string): void => {
+  const host: PkiRootsStore = pkiRootsHostStore()
+  if (host.trusted.length === 0 && host.denied.length === 0) {
+    shape(t, what, store, roots, sources, 0)
+    return
+  }
+  t.eqStr(`${what}: roots`, names(store).slice(0, roots.length), roots)
+  t.eqStr(`${what}: sources`, store.sources.join(" "), `${sources} <system store>`)
+  t.ok(`${what}: skipped`, store.skipped <= toI32(host.trusted.length + host.denied.length))
 }
 
 /** A store on one line, as the child prints it. */
@@ -149,21 +167,19 @@ const envSuite = (): i32 => {
   )
   shape(t, "a missing file is no fallback", pkiLoadRootsFor(`${F}missing.pem`, null, dirs, bundles), "", "", 0)
   shape(t, "a missing directory is no fallback", pkiLoadRootsFor(null, `${F}missing`, dirs, bundles), "", "", 0)
-  shape(
+  defaults(
     t,
     "neither set: the defaults",
     pkiLoadRootsFor(null, null, dirs, bundles),
     "CD",
-    `${F}bundle-second.pem ${F}dir-two/root-d.pem`,
-    0
+    `${F}bundle-second.pem ${F}dir-two/root-d.pem`
   )
-  shape(
+  defaults(
     t,
     "both empty: the defaults",
     pkiLoadRootsFor("", "", dirs, bundles),
     "CD",
-    `${F}bundle-second.pem ${F}dir-two/root-d.pem`,
-    0
+    `${F}bundle-second.pem ${F}dir-two/root-d.pem`
   )
   return t.done()
 }

@@ -2031,9 +2031,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "tests/link/std_credential_keychain/main.ts",
       // WP75 S2: and the one that reads the Keychain's trusted roots.
       "std/crypto/pki-roots.ts",
+      "std/crypto/pki-roots-host.ts",
       "std/crypto/pki-roots-host.darwin.ts",
       "std/crypto/pki-roots-records.ts",
       "runtime/runtime-keychain.c",
+      "src/checker/std-modules.ts",
+      "src/driver/compilation.ts",
+      "src/driver/run-cache.ts",
       "scripts/build.sh",
       "tests/link/crypto_pki_roots_keychain/main.ts",
     ].filter((f) => {

@@ -9533,9 +9533,11 @@ export const stdJsonRecoverSections = async () => {
             "[ca]",
             "basicConstraints = critical,CA:TRUE",
             "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
             "[leaf]",
             "subjectAltName = DNS:localhost",
             "basicConstraints = CA:FALSE",
+            "authorityKeyIdentifier = keyid",
             "",
           ].join("\n")
         )
@@ -9607,11 +9609,14 @@ export const stdJsonRecoverSections = async () => {
         const up = fs.existsSync(file("ports"))
         check("keychain-roots: the two servers listen", up, "no ports after 30 s")
         const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : ["1", "1"]
-        /** What a fetch from each server gives, the first authority's before the second's. */
+        /**
+         * What a fetch from each server gives, the first authority's before the
+         * second's, then whether each authority's root survives in a file.
+         */
         const fetches = (name, want) => {
           const r = spawnSync(
             exe,
-            ports.map((port) => `https://localhost:${port}/`),
+            [...ports.map((port) => `https://localhost:${port}/`), ...authorities.map((ca) => file(`${ca}.pem`))],
             options
           )
           check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
@@ -9619,7 +9624,7 @@ export const stdJsonRecoverSections = async () => {
         const refused = "HTTP_E_CERTIFICATE"
         const answered = "status 200"
 
-        fetches("neither root is trusted before a setting says so", [refused, refused])
+        fetches("neither root is trusted before a setting says so", [refused, refused, "kept", "kept"])
 
         // The change would ask for a password on the screen, sudo or not, until
         // the right allows it. The rule it had is put back below.
@@ -9637,15 +9642,15 @@ export const stdJsonRecoverSections = async () => {
           trusted.every((r) => r.status === 0),
           failed(trusted)
         )
-        fetches("a root the admin settings trust is trusted", [answered, answered])
+        fetches("a root the admin settings trust is trusted", [answered, answered, "kept", "kept"])
 
         const denied = trust("bad", "deny")
         check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
-        fetches("a root the admin settings deny is not, and the other still is", [answered, refused])
+        fetches("a root the admin settings deny is not, and the other still is", [answered, refused, "kept", "dropped"])
 
         const removed = sudo(["remove-trusted-cert", "-d", file("good.pem")])
         check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))
-        fetches("a root whose setting is removed is not trusted", [refused, refused])
+        fetches("a root whose setting is removed is not trusted", [refused, refused, "kept", "dropped"])
       } finally {
         if (server !== null) {
           server.kill("SIGKILL")
