@@ -10,6 +10,7 @@
 import { CLI, STD_PREFIX } from "../driver/branding"
 import { normalizePath } from "../support/paths"
 import { splitByte } from "../support/strings"
+import { ASYNC_SPECIFIER } from "./nish-modules"
 
 const SLASH: i32 = 47
 const DOT: i32 = 46
@@ -253,6 +254,17 @@ export const SECRET_STD_SPECIFIER: string = "nish/secret"
  * `Checker.importWaitOutcome` refuses this spelling.
  */
 export const ASYNC_STD_SPECIFIER: string = "nish/async"
+
+/**
+ * The specifier a program wrote for the module `specifier` names, for a
+ * message: an import of `WaitOutcome` is bound to `nish/async`, a spelling the
+ * checker refuses, so a message that printed it would send the reader there.
+ *
+ * @param specifier The specifier an import is bound to.
+ * @returns `nish:async` for `nish/async`, and any other specifier unchanged.
+ */
+export const writtenSpecifier = (specifier: string): string =>
+  specifier === ASYNC_STD_SPECIFIER ? ASYNC_SPECIFIER : specifier
 
 /** The local `WaitOutcome` is bound under where the program imports a bounded wait but does not name its answer. */
 export const WAIT_OUTCOME_LOCAL: string = "WaitOutcome#library"

@@ -115,6 +115,7 @@ import {
   ARRAY_SPECIFIER,
   ASYNC_STD_SPECIFIER,
   WAIT_OUTCOME_LOCAL,
+  writtenSpecifier,
   arrayMethodLocal,
   arrayMethodTemplate,
   arrayMethodTemplateCount,
@@ -1939,7 +1940,7 @@ export class Checker {
     // round because the enum or alias happens to be bound first.
     for (const other of earlier) {
       if (other.localName === imp.localName) {
-        this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${other.specifier}\``)
+        this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${writtenSpecifier(other.specifier)}\``)
         return false
       }
     }
@@ -1948,7 +1949,7 @@ export class Checker {
       this.ctx.error(
         imp.node,
         other !== null
-          ? `\`${imp.localName}\` is already imported from \`${other.specifier}\``
+          ? `\`${imp.localName}\` is already imported from \`${writtenSpecifier(other.specifier)}\``
           : `\`${imp.localName}\` is already declared in this module`
       )
       return false
@@ -2034,7 +2035,7 @@ export class Checker {
     // duplicate-import mistake whatever it names, a builtin included.
     const typeImport = this.importedType(imp.localName)
     if (typeImport !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${typeImport.specifier}\``)
+      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${writtenSpecifier(typeImport.specifier)}\``)
       return
     }
     // A `nish:` import names a builtin, so it never looks at `target`: there is
