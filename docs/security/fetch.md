@@ -18,8 +18,9 @@ that is what is written, and every byte read goes through
 cannot end a line, and a smuggled response is refused, never repaired. Over
 HTTP/2 the head that passed is sent by `Http2ClientConnection`, which reads
 every byte that comes back, under the guarantees of
-[`http2-client.md`](http2-client.md). Every
-wait has a deadline, and `totalTimeoutMs` bounds a whole fetch, so a server
+[`http2-client.md`](http2-client.md).
+
+Every wait has a deadline, and `totalTimeoutMs` bounds a whole fetch, so a server
 that drips its body cannot hold one forever. A body is capped by
 `maxBodyBytes` and by what `readAll` is asked for. With `decodeContent` set, a
 gzip or deflate body is decoded as it is read, and `maxBodyBytes` caps the
@@ -34,8 +35,9 @@ query.
 Seven findings were fixed while the module was written (HF-1 and HF-4 to HF-9,
 Low), one with `decodeContent` (HF-14, Medium), one in it since (HF-15,
 Medium), and two with HTTP/2, in how a kept connection was chosen over either
-version (HF-16 and HF-17, Low); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low). https is TLS 1.3 through
-`TlsRecordClient`: the server's chain is checked under the caller's roots, or
+version (HF-16 and HF-17, Low); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low).
+
+https is TLS 1.3 through `TlsRecordClient`: the server's chain is checked under the caller's roots, or
 the system's, at the wall clock's time and for the URL's host before a byte of
 the request is sent; no root to trust is a refusal before any connection; there
 is no switch that turns the check off; and a body is whole only once the
@@ -59,8 +61,9 @@ the chain, name and validity checks and the root loading of
 `std/crypto/pki*.ts` ([`crypto-pki.md`](crypto-pki.md)). This module calls
 them and trusts what they answer; what it adds is the order of the calls, the
 deadlines between them, and the policy for keep-alive, redirects, proxies,
-which roots are trusted and when a TLS connection has ended. Out of scope too
-are the DEFLATE decoder and the checksums of `std/compress/*` and the
+which roots are trusted and when a TLS connection has ended.
+
+Out of scope too are the DEFLATE decoder and the checksums of `std/compress/*` and the
 `Content-Encoding` parser of `std/net/http-compress.ts`
 ([`compress.md`](compress.md)); this module adds which codings it takes, the
 zlib header and trailer around DEFLATE, and the limit it gives a decoder.
@@ -271,6 +274,7 @@ host is :authority, and no host field is sent`, `h2: a Host the caller set is
 connection's output buffer grows to hold it (`h2: a head longer than the output
 is sent whole`). A `content-length` or
 `transfer-encoding` of the caller's own is refused there, as over HTTP/1.1.
+
 `connection`, `keep-alive`, `proxy-connection`, `upgrade` and a `te` other than
 `trailers` are left out, since HTTP/2 forbids them (`h2: the fields of an
 HTTP/1.1 connection are not sent`, `h2: te: trailers is sent`), and
@@ -281,14 +285,17 @@ fields, and no field enters a compression table ([http2-client.md](http2-client.
 one stream at a time. It uses the connection again only for the same origin,
 proxy and proxy user, outbound policy (the same object), roots and distrusted
 keys, the same `maxHeaderBytes` and body limit, and only while `http2` still
-allows it: `h2: other roots are asked of the
+allows it.
+
+The checks: `h2: other roots are asked of the
 server again`, `h2: a key distrusted since is asked of the server again`, `h2:
 another proxy user opens a tunnel of their own`, `h2: and no proxy is a
 connection of its own`, `h2: is not used under one that refuses its address`,
 `h2: another policy opens its own, and its maxBodyBytes holds`, `h2: a raised
 maxHeaderBytes holds for the next fetch`, `h2: and so does a lowered one` and
-`h2: and not used once http2 is cleared`. Before each reuse the client reads what the server
-sent while idle, so a GOAWAY is seen before a request is written (`h2: a
+`h2: and not used once http2 is cleared`.
+
+Before each reuse the client reads what the server sent while idle, so a GOAWAY is seen before a request is written (`h2: a
 GOAWAY comes while a connection is idle`, `h2: and no request is written to that
 connection`); a server that keeps it reading longer than
 `HTTP_CLIENT_IDLE_READS` reads loses the connection instead. The async `fetch`
@@ -512,7 +519,9 @@ once on a new connection for an idempotent method and never for a POST, unless
 the server said over HTTP/2 that it did not process it ([HTTP/2](#http2)): `a GET
 a kept connection closes under, before any byte of answer, is sent again on a
 new one`, the same for a PUT and a DELETE, `a POST is not sent twice: it fails
-with HTTP_E_IO`; a request whose answer was cut off part way, or that a kept
+with HTTP_E_IO`.
+
+A request whose answer was cut off part way, or that a kept
 connection never answers, is not sent again (`a GET whose answer was cut off
 part way is not sent again`, `nor one a kept connection never answers: it is
 HTTP_E_READ_TIMEOUT`).

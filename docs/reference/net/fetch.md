@@ -167,13 +167,15 @@ The name lookup, the connect, the TLS handshake, every write and every
 read wait on the executor, so a slow resolver or server stalls only its own
 task. An `https://` URL is checked as `fetchSync` checks it: the caller's
 roots or the system's, the host name and the wall clock, with no setting
-that skips it. A `FetchPool` handed in through `RequestInit.pool` keeps
-idle http connections per route, capped; an https one, HTTP/2 included, is
-closed after its fetch, never pooled.
-Policy, proxies, redirects and error codes are the shared code below, so
-both clients behave alike. It does not run under `--emit-ts`.
+that skips it.
 
 </scalar-callout>
+
+A `FetchPool` handed in through `RequestInit.pool` keeps idle http
+connections per route, capped; an https one, HTTP/2 included, is closed
+after its fetch, never pooled. Policy, proxies, redirects and error codes
+are the shared code below, so both clients behave alike. It does not run
+under `--emit-ts`.
 
 <scalar-code-group>
 
@@ -235,13 +237,15 @@ end; a fetch while a body is unread closes it, and the old reader answers an
 error. "The same place" is the origin, the proxy with its credentials, and
 for https the trust roots and distrusted keys the server was checked against:
 a fetch that differs in any of them, in its outbound policy or in
-`maxHeaderBytes` or `maxBodyBytes`, opens its own. A reused connection the server closed while it sat idle is the one
-failure a client cannot avoid, so a request with an idempotent method that
-fails on it before any response byte arrives is sent once more on a fresh
-connection (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2
-server says it did not process the first.
+`maxHeaderBytes` or `maxBodyBytes`, opens its own.
 
 </scalar-detail>
+
+A reused connection the server closed while it sat idle is the one failure a
+client cannot avoid, so a request with an idempotent method that fails on it
+before any response byte arrives is sent once more on a fresh connection
+(RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2 server says it
+did not process the first.
 
 <scalar-detail title="Redirects">
 

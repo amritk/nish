@@ -21,11 +21,13 @@
  * read wait on the executor, so a slow resolver or server stalls only its own
  * task. An `https://` URL is checked as `fetchSync` checks it: the caller's
  * roots or the system's, the host name and the wall clock, with no setting
- * that skips it. A `FetchPool` handed in through `RequestInit.pool` keeps
- * idle http connections per route, capped; an https one, HTTP/2 included, is
- * closed after its fetch, never pooled.
- * Policy, proxies, redirects and error codes are the shared code below, so
- * both clients behave alike. It does not run under `--emit-ts`.
+ * that skips it.
+ *
+ * A `FetchPool` handed in through `RequestInit.pool` keeps idle http
+ * connections per route, capped; an https one, HTTP/2 included, is closed
+ * after its fetch, never pooled. Policy, proxies, redirects and error codes
+ * are the shared code below, so both clients behave alike. It does not run
+ * under `--emit-ts`.
  *
  *     import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
  *
@@ -67,11 +69,13 @@
  * error. "The same place" is the origin, the proxy with its credentials, and
  * for https the trust roots and distrusted keys the server was checked against:
  * a fetch that differs in any of them, in its outbound policy or in
- * `maxHeaderBytes` or `maxBodyBytes`, opens its own. A reused connection the server closed while it sat idle is the one
- * failure a client cannot avoid, so a request with an idempotent method that
- * fails on it before any response byte arrives is sent once more on a fresh
- * connection (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2
- * server says it did not process the first.
+ * `maxHeaderBytes` or `maxBodyBytes`, opens its own.
+ *
+ * A reused connection the server closed while it sat idle is the one failure a
+ * client cannot avoid, so a request with an idempotent method that fails on it
+ * before any response byte arrives is sent once more on a fresh connection
+ * (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2 server says it
+ * did not process the first.
  *
  * **Redirects** are not followed unless `followRedirects` is set, and then
  * only to the same origin unless `crossOriginRedirects` is set too. A hop to
