@@ -216,9 +216,13 @@ const job = (lines, id) => {
   return start < 0 ? "" : lines.slice(start, end < 0 ? lines.length : end).join("\n")
 }
 
-/** What a comparison job compares: its matrix, its runner, its tools, its seed check and its nish-cmp runs. */
+/** A pull request's one row in front of every row, in the `matrix` of ci.yml's nish-cmp. */
+const NATIVE_ROW =
+  "needs.scope.outputs.rows == 'native' && needs.seeds.outputs.cmp_native != '[]' && needs.seeds.outputs.cmp_native || "
+
+/** What a comparison job compares: its matrix with every row, its runner, its tools, its seed check and its nish-cmp runs. */
 const comparison = (text) => ({
-  matrix: /seed: (\$\{\{.*\}\})/.exec(text)?.[1],
+  matrix: /seed: (\$\{\{.*\}\})/.exec(text)?.[1].replace(NATIVE_ROW, ""),
   runner: /runs-on: (.*)/.exec(text)?.[1],
   node: /node-version: (.*)/.exec(text)?.[1],
   packages: /packages: (.*)/.exec(text)?.[1],
@@ -239,7 +243,7 @@ const workflowChecks = () => {
   const writes = (block) => block.match(/^\s+[\w-]+: write$/gm)?.map((line) => line.trim()) ?? []
   return [
     [
-      "it compares the rows and the two passes ci.yml's nish-cmp compares",
+      "it compares every row and the two passes ci.yml's nish-cmp compares off a pull request",
       ours.passes.length === 2
         ? equal(ours, theirs)
         : `${ours.passes.length} passes: ${JSON.stringify(ours)}`,
