@@ -7174,6 +7174,32 @@ module constant is never assigned (`_use_after_close_keep_module`,
 built, and is neither lent, called, stored nor aliased (`_ctor_this_lend`,
 `_ctor_this_receiver`, `_ctor_this_store`, `_ctor_this_alias`).
 
+**Not after the handle it was opened from.** A handle opened by a `new` or
+a factory call that was lent a handle, or lent a pointer read from one, is
+**tied** to each handle that call was lent: a library may read the parent
+as it frees the child, so the child closes first
+(`tests/link/ffi_handle_tie`). The tie passes through each opening, so a
+buffer is tied to its device and to the device's instance. It is read from
+what the call is lent and nothing else, so a call whose child in fact keeps
+nothing of a handle it was lent is tied to it all the same.
+
+**Where a tied handle may go.** A lent parameter outlives the call, so a
+factory may return a handle tied only to its own parameters, and the
+caller's `using` is then tied to what the caller lent. These are refused
+(NL2939): returning a handle whose lender this function's `using` closes
+(`reject_handle_tie_return`, `_transitive`), and moving it into a field of
+an owner that does not close it first (`_field`): fields close in the
+reverse of their declaration order, so the lender's field is declared
+before the child's. `reject_handle_tie_routes` holds the other spellings.
+
+**A tied handle's other routes were closed already.** An array of handles
+(`reject_handle_tie_array`), a closure over one (`_capture`) and a `using`
+bound to a handle another block opened (`_wider`) are refused by the rules
+above, whatever the handle is tied to. A lender's pointer carried in a local
+or in an object still ties the handle opened with it (`_pointer`,
+`_struct`): every object one function builds counts as one lender list, so
+the refusal may name a handle whose pointer went into another object.
+
 **Two things stay C contracts, as a buffer's count does.** The class's methods
 pass the field only to functions that use it and return, and that neither close
 what it owns nor hand it back: `freopen`, a close through a C wrapper with
@@ -7181,6 +7207,11 @@ another name, `close(fileno(p))`, or a C function returning its argument are
 not seen by the rules above. And the constructor's foreign call returns a
 pointer the object owns: two objects built from one shared pointer would both
 close it.
+
+**The tie follows pointers, not numbers or C's own memory.** A parent's pointer
+that C hands back as an integer is not followed, and neither is a C function
+that stores one open handle inside another: attach a child only to a parent
+that closes after it.
 
 ### A `declare class`: a C struct, lent by pointer
 

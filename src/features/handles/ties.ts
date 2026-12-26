@@ -289,16 +289,23 @@ const tieBinding = (walk: TieWalk, local: Local | null, value: Node): void => {
   }
 }
 
-/** Ties the objects a call or a `new` is given to every handle it is given, since it may store one's pointer in the other. */
-const tieArguments = (walk: TieWalk, args: Node[]): void => {
-  let holds = false
-  for (const arg of args) {
-    holds = holds || holdsPointers(walk, arg)
+/**
+ * Ties the objects a call or a `new` is given to every handle it is given,
+ * since it may store one's pointer in the other. `receiver` is what a method
+ * is called on, which the method is given too.
+ */
+const tieArguments = (walk: TieWalk, receiver: Node | null, args: Node[]): void => {
+  if (
+    !(receiver !== null && holdsPointers(walk, receiver)) &&
+    !args.some((arg) => holdsPointers(walk, arg))
+  ) {
+    return
   }
-  if (holds) {
-    for (const arg of args) {
-      collectLenders(walk, arg, walk.heldLenders)
-    }
+  if (receiver !== null) {
+    collectLenders(walk, receiver, walk.heldLenders)
+  }
+  for (const arg of args) {
+    collectLenders(walk, arg, walk.heldLenders)
   }
 }
 
@@ -324,16 +331,12 @@ const noteTies = (walk: TieWalk, node: Node, block: Node, first: boolean): void 
     if (info === null || fieldNamed(info, thisField(target)) < 0) {
       tieBinding(walk, target.kind === NodeKind.Ident ? walk.localOf(target) : null, node.children[1])
     }
-  } else if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
-    const args: Node[] = []
+  } else if (node.kind === NodeKind.New) {
+    tieArguments(walk, null, node.children[2].children)
+  } else if (node.kind === NodeKind.Call) {
     const callee = node.children[0]
-    if (node.kind === NodeKind.Call && callee.kind === NodeKind.Member) {
-      args.push(callee.children[0])
-    }
-    for (const arg of node.kind === NodeKind.New ? node.children[2].children : node.children[1].children) {
-      args.push(arg)
-    }
-    tieArguments(walk, args)
+    const receiver: Node | null = callee.kind === NodeKind.Member ? callee.children[0] : null
+    tieArguments(walk, receiver, node.children[1].children)
   }
   const inside = node.kind === NodeKind.Block ? node : block
   for (const child of node.children) {
@@ -474,12 +477,12 @@ export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFin
     if (body === null || sig.lifted || !sig.definedIn(program.source) || !buildsHandle(program, table, sig)) {
       continue
     }
-    const built: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
-    const walk = new TieWalk(program, table, out, body, built)
     if (body.kind !== NodeKind.Block) {
       // A concise body opens no `using`, so its lenders are all parameters.
       continue
     }
+    const built: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
+    const walk = new TieWalk(program, table, out, body, built)
     settleTies(walk)
     if (built !== null) {
       checkWrites(walk, built)
