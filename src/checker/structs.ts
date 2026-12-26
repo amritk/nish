@@ -665,6 +665,12 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
   }
 }
 
+/** Whether a value of `type` is one C can hand back a pointer in: a `CPtr`, an opaque class or a `HostHandle`, perhaps null. */
+export const isNativePointer = (table: TypeTable, type: i32): boolean => {
+  const bare = table.stripNull(type)
+  return bare === T_CPTR || table.isOpaque(bare) || table.isHostHandle(bare)
+}
+
 /**
  * WP89 S5a: whether a field of a handle class typed `type` is one it owns: a
  * `CPtr`, an opaque `declare class`, a `HostHandle<K>` or another handle
@@ -673,7 +679,7 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
  */
 const ownedFieldType = (ctx: CheckContext, type: i32): boolean => {
   const bare = ctx.table.stripNull(type)
-  if (bare === T_CPTR || ctx.table.isOpaque(bare) || ctx.table.isHostHandle(bare)) {
+  if (isNativePointer(ctx.table, bare)) {
     return true
   }
   return ctx.table.isStruct(bare) && ctx.table.isHandleClass(bare)
