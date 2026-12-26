@@ -55,6 +55,10 @@ import {
   http2SettingError,
   http2SettingId,
   http2SettingValue,
+  http2TryParseFrame,
+  http2TryPut32,
+  http2TryReadHeader,
+  http2TryWriteHeader,
   http2WriteContinuation,
   http2WriteData,
   http2WriteGoaway,
@@ -130,6 +134,30 @@ The identifier of setting `k` of the SETTINGS frame in `buf`.
 <scalar-card title="http2​Setting​Value" icon="phosphor/regular/function" href="#http2settingvalue">
 
 The value of setting `k` of the SETTINGS frame in `buf`.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Parse​Frame" icon="phosphor/regular/function" href="#http2tryparseframe">
+
+`http2ParseFrame` for a caller that may not panic: a frame that is not all inside `buf` is answered `H2_FRAME_SIZE_ERROR`.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Put32" icon="phosphor/regular/function" href="#http2tryput32">
+
+Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Read​Header" icon="phosphor/regular/function" href="#http2tryreadheader">
+
+`http2ReadHeader` for a caller that may not panic: a header that is not inside `buf` is answered as one that has not arrived.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Write​Header" icon="phosphor/regular/function" href="#http2trywriteheader">
+
+`http2WriteHeader` for a caller that may not panic: a header that cannot be written is answered -1, whatever the reason.
 
 </scalar-card>
 
@@ -489,6 +517,192 @@ Which setting, 0 to `http2SettingCount(frame)` − 1.
 
 The value as sent, 0 to 2^32 − 1, not yet checked: `http2SettingError` checks it; -1 for a `k`
   outside 0 to `http2SettingCount(frame)` − 1, or a setting not inside `buf`.
+
+</scalar-field>
+
+### http2TryParseFrame
+
+`http2ParseFrame` for a caller that may not panic: a frame that is not all
+inside `buf` is answered `H2_FRAME_SIZE_ERROR`.
+
+```ts
+const http2TryParseFrame: (
+  frame: Http2Frame,
+  buf: u8[],
+  off: i32,
+  maxFrameSize: i32,
+) => i32
+```
+
+<scalar-field name="frame" type="Http2Frame" required>
+
+The frame `http2ReadHeader` or `http2TryReadHeader` filled from the same `buf` and `off`.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+The bytes received; the content window points into it.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the frame's header starts in `buf`.
+
+</scalar-field>
+
+<scalar-field name="maxFrameSize" type="i32" required>
+
+This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+What `http2ParseFrame` answers, and `H2_FRAME_SIZE_ERROR` also when `[off, off + 9 + frame.length)`
+  is not inside `buf`, `frame` then unchanged.
+
+</scalar-field>
+
+### http2TryPut32
+
+Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a
+SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload. It cannot panic.
+
+```ts
+const http2TryPut32: (
+  out: u8[],
+  at: i32,
+  value: i64,
+) => boolean
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the four bytes are written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the first byte goes in `out`.
+
+</scalar-field>
+
+<scalar-field name="value" type="i64" required>
+
+The value; only its low 32 bits are written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+True when the bytes were written; false, with `out` unchanged, when the four are not all inside `out`.
+
+</scalar-field>
+
+### http2TryReadHeader
+
+`http2ReadHeader` for a caller that may not panic: a header that is not
+inside `buf` is answered as one that has not arrived.
+
+```ts
+const http2TryReadHeader: (
+  frame: Http2Frame,
+  buf: u8[],
+  off: i32,
+  len: i32,
+) => boolean
+```
+
+<scalar-field name="frame" type="Http2Frame" required>
+
+The frame the header's fields are written into; left as it was on false.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+The bytes received, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the header starts in `buf`.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes from `off` have arrived.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+True when nine bytes were there and the header was read; false when fewer were, or when the
+  nine are not all inside `buf`.
+
+</scalar-field>
+
+### http2TryWriteHeader
+
+`http2WriteHeader` for a caller that may not panic: a header that cannot be
+written is answered -1, whatever the reason.
+
+```ts
+const http2TryWriteHeader: (
+  out: u8[],
+  at: i32,
+  length: i32,
+  type: i32,
+  flags: i32,
+  streamId: i32,
+) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the frame is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the frame starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+The payload's length in bytes, 0 to 2^24 − 1.
+
+</scalar-field>
+
+<scalar-field name="type" type="i32" required>
+
+The frame type byte; only its low 8 bits are written.
+
+</scalar-field>
+
+<scalar-field name="flags" type="i32" required>
+
+The flags byte, unchecked; only its low 8 bits are written.
+
+</scalar-field>
+
+<scalar-field name="streamId" type="i32" required>
+
+The stream identifier, 0 for the connection, to 2^31 − 1.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+`at + 9`, where the payload goes, or -1, with `out` unchanged, when `out` has no room for the
+  header and `length` bytes after it, or when `at`, `length` or `streamId` is out of its range.
 
 </scalar-field>
 
