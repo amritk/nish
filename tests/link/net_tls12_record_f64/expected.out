@@ -14,6 +14,7 @@ PASS  AES-128-GCM: and none wrote a byte
 PASS  AES-128-GCM: a handshake record relabelled as data
 PASS  AES-128-GCM: an empty handshake record
 PASS  AES-128-GCM: which spent its number
+PASS  AES-128-GCM: an empty alert record
 PASS  AES-128-GCM: the tag of 2^14 bytes
 PASS  AES-128-GCM: 2^14 bytes opened
 PASS  AES-128-GCM: to the bytes sealed
@@ -71,6 +72,7 @@ PASS  AES-256-GCM: and none wrote a byte
 PASS  AES-256-GCM: a handshake record relabelled as data
 PASS  AES-256-GCM: an empty handshake record
 PASS  AES-256-GCM: which spent its number
+PASS  AES-256-GCM: an empty alert record
 PASS  AES-256-GCM: the tag of 2^14 bytes
 PASS  AES-256-GCM: 2^14 bytes opened
 PASS  AES-256-GCM: to the bytes sealed
@@ -128,6 +130,7 @@ PASS  ChaCha20-Poly1305: and none wrote a byte
 PASS  ChaCha20-Poly1305: a handshake record relabelled as data
 PASS  ChaCha20-Poly1305: an empty handshake record
 PASS  ChaCha20-Poly1305: which spent its number
+PASS  ChaCha20-Poly1305: an empty alert record
 PASS  ChaCha20-Poly1305: the tag of 2^14 bytes
 PASS  ChaCha20-Poly1305: 2^14 bytes opened
 PASS  ChaCha20-Poly1305: to the bytes sealed
@@ -173,6 +176,7 @@ PASS  a new direction has no keys
 PASS  and seals nothing
 PASS  and opens nothing
 PASS  a suite outside the profile
+PASS  a suite outside the profile, with no key and no IV
 PASS  an AES-128 key of 32 bytes
 PASS  an AES-GCM IV of 12 bytes
 PASS  a ChaCha20 key of 16 bytes
@@ -191,4 +195,4 @@ PASS  nor a sequence number
 PASS  nor a content type
 PASS  and seals nothing
 PASS  an explicit nonce that is not the sequence number
-net/tls/record12: 193 passed, 0 failed, 0 skipped
+net/tls/record12: 197 passed, 0 failed, 0 skipped

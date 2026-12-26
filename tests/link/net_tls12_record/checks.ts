@@ -66,6 +66,8 @@ class Vectors {
   emptyHandshake: string;
   /** Sequence number 0: the tag of 2^14 zero bytes of application data. */
   largestTag: string;
+  /** Sequence number 0: an alert record of no bytes, which no peer may send. */
+  emptyAlert: string;
 
   constructor(name: string, suite: i32, records: string[]) {
     this.name = name;
@@ -76,6 +78,7 @@ class Vectors {
     this.alert = records[3];
     this.emptyHandshake = records[4];
     this.largestTag = records[5];
+    this.emptyAlert = records[6];
   }
 }
 
@@ -87,6 +90,7 @@ const allVectors = (): Vectors[] => [
     "150303001a00000001020304054352f39974f5c5c6046c637cdfc929315ff7",
     "160303001800000000000000002ef64d329ec92764cca862755b1ec07a",
     "2aac176073eed417b27f723e1ee61d33",
+    "1503030018000000000000000005473381a8a7e9a9d783bb2e2f9ff5eb",
   ]),
   new Vectors("AES-256-GCM", TLS12_ECDHE_ECDSA_AES_256_GCM_SHA384, [
     "1603030028000000000000000085e94e0f20b09bc3ec05b7ad3467e03623ee23fb2dab9e211b82c05c89ba27b3",
@@ -95,6 +99,7 @@ const allVectors = (): Vectors[] => [
     "150303001a0000000102030405e9bfc134a5ea10f7a8480394fb655e68b39f",
     "16030300180000000000000000648c79073bbf929e092a06c4079d116b",
     "2e338137f066fff7d64b5e653278fb1a",
+    "1503030018000000000000000030867737f5e9be7b6cb6182ad0a86880",
   ]),
   new Vectors("ChaCha20-Poly1305", TLS12_ECDHE_RSA_CHACHA20_POLY1305_SHA256, [
     "1603030020d45928d19fb1c4cc43e385e2a70c1af24f1baa60b81c4a57768d5798675d47d7",
@@ -103,6 +108,7 @@ const allVectors = (): Vectors[] => [
     "15030300124bc5641baf4916b6e8d2ebdbd3272e8d7e1c",
     "160303001018d0fe74ebcb8f30149c009b25789970",
     "45c154f7813a694e6083d2a49ebc1ee5",
+    "1503030010c41e453c455d63c421f579601b73c28e",
   ]),
 ];
 
@@ -200,6 +206,7 @@ const vectorChecks = (t: Suite, v: Vectors): void => {
   const hollow: Tls12RecordProtection = directionFor(v.suite);
   t.eqStr(`${v.name}: an empty handshake record`, openHex(hollow, fromHex(v.emptyHandshake)), `${UNEXPECTED}`);
   t.eqI64(`${v.name}: which spent its number`, hollow.sequence, toI64(1));
+  t.eqStr(`${v.name}: an empty alert record`, openHex(directionFor(v.suite), fromHex(v.emptyAlert)), `${UNEXPECTED}`);
 
   // The largest content, both ways, and one byte more.
   const zeros: u8[] = filled(TLS_MAX_PLAINTEXT, ZERO);
@@ -240,6 +247,8 @@ const keyChecks = (t: Suite): void => {
   t.eqStr("and opens nothing", openHex(p, fromHex(vectors[0].handshake)), `${INTERNAL}`);
 
   t.eqBool("a suite outside the profile", p.install(toI32(0x009c), key16, iv4), false);
+  // An unknown suite's lengths are 0, which empty arrays match.
+  t.eqBool("a suite outside the profile, with no key and no IV", p.install(toI32(0x009c), [], []), false);
   t.eqBool("an AES-128 key of 32 bytes", p.install(aes, key32, iv4), false);
   t.eqBool("an AES-GCM IV of 12 bytes", p.install(aes, key16, iv12), false);
   t.eqBool("a ChaCha20 key of 16 bytes", p.install(chacha, key16, iv12), false);

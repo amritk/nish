@@ -36,7 +36,7 @@ import {
 } from "nish/net/tls/prf12";
 import { copyOf } from "../crypto_x25519/plain";
 import { fromHex, toHex } from "../crypto_x509/hex";
-import { secretHex, secretLength } from "../net_tls_common/secrets";
+import { secretHex } from "../net_tls_common/secrets";
 import { allZero } from "../net_tls_record_common/bytes";
 
 /** Typed, since a bare literal is an `f64` under `--number-mode f64`. */
@@ -259,7 +259,8 @@ const masterChecks = (t: Suite): void => {
   if (derived !== null) {
     wipe(derived);
   }
-  t.eqI32("the pre-master secret is still the caller's", secretLength(preMaster), SHA256);
+  // `wipe` keeps the length, so only the bytes show one.
+  t.eqStr("the pre-master secret is still the caller's", secretHex(preMaster), toHex(counting(zero, SHA256)));
   wipe(preMaster);
 };
 

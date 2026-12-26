@@ -59,9 +59,9 @@ AES-128-GCM only.
 | Property | How | Test |
 | --- | --- | --- |
 | The PRF is RFC 5246 §5's under both hashes | `prfPlain` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the published SHA-256 PRF vector", "the published SHA-384 PRF vector"); `test/spec/rfc5246-tls12-prf.ts` (`P-PRF-256`, `P-PRF-384`, `P-PREFIX`) |
-| The master secret is bound to the handshake (RFC 7627), and nothing here derives the older one | `tls12ExtendedMasterSecret` takes a session hash of exactly the suite's length; the module exports no function for RFC 5246 §8.1 | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the extended master secret, SHA-256", "the extended master secret, SHA-384", "a session hash one byte short", "a session hash of the other hash", "an empty pre-master secret"); `test/spec/rfc5246-tls12-prf.ts` (`P-EMS-256`, `P-EMS-384`, `P-EMS-HASH`) |
+| The master secret `tls12ExtendedMasterSecret` derives is bound to the handshake (RFC 7627) | `tls12ExtendedMasterSecret` takes a session hash of exactly the suite's length | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the extended master secret, SHA-256", "the extended master secret, SHA-384", "a session hash one byte short", "a session hash of the other hash", "an empty pre-master secret"); `test/spec/rfc5246-tls12-prf.ts` (`P-EMS-256`, `P-EMS-384`, `P-EMS-HASH`) |
 | Each direction gets its own key and IV, in the order OpenSSL derives them | `tls12KeysInto` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the AES-128-GCM key block", "the AES-256-GCM key block, under SHA-384", "the ChaCha20-Poly1305 key block") |
-| A suite outside the profile, or a master secret of another length, gives no keys | the test at the top of `tls12KeysInto` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("keys for a suite outside the profile", "keys from a master secret of 47 bytes") |
+| A suite outside the profile, or a master secret of another length, gives no keys | the test at the top of `tls12KeysInto`; for the suite, also the PRF's refusal of a hash length of 0 | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("keys for a suite outside the profile", "keys from a master secret of 47 bytes") |
 | A label that is not ASCII, which no peer uses, derives nothing | `labelAscii` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("a label that is not ASCII"); `test/spec/rfc5246-tls12-prf.ts` (`PRF-NONASCII-FIRST`, `PRF-NONASCII-LAST`) |
 | Nothing is sealed or opened without keys: there is no cleartext mode to fall back to | the `suite` test in `seal` and `open`; `install` clears before it checks, so a refused one leaves no earlier keys | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("and seals nothing", "and opens nothing", "leaves no earlier keys either", "a cleared direction has no keys") |
 | Records interoperate with OpenSSL's AEADs under the nonce and additional data of the RFCs | `nonce`, `additionalData` | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("sealed handshake", "sealed data", "sealed empty data", "sealed alert, past 32 bits") |
@@ -69,7 +69,9 @@ AES-128-GCM only.
 | A record altered in any bit, repeated, or given another content type does not open | the AEAD, with the direction's own count, the type and the length as additional data; the count is used even where the peer's explicit nonce differs from it | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("records opened with one bit flipped", "and none wrote a byte", "a replayed record", "a handshake record relabelled as data", "an explicit nonce that is not the sequence number") |
 | A forged record does not move the count, so the peer's next record still opens | `open` stores the next number only after authentication | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("refused records that spent a number") |
 | A record's length cannot make `open` read or write outside its windows | the length tests before the first index, and the window test on the opened content | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a record too short for its tag", "a record of 2^14 + 1 bytes", "content that does not fit its array", "no refusal wrote a byte") |
-| ChangeCipherSpec under keys and an empty handshake record are refused | `typeAllowed`; the empty-content test in `open` | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a ChangeCipherSpec", "an empty handshake record") |
+| A direction installs no keys for a suite outside the profile, or for a key or IV of another length | the test in `install`; empty arrays match the lengths of 0 an unknown suite has, so the suite is tested too | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a suite outside the profile", "a suite outside the profile, with no key and no IV", "an AES-128 key of 32 bytes", "an AES-GCM IV of 12 bytes", "a ChaCha20 key of 16 bytes", "a ChaCha20 IV of 4 bytes", "none of which left keys") |
+| Deriving the master secret leaves the pre-master secret as the caller gave it | `tls12ExtendedMasterSecret` only reads it | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the pre-master secret is still the caller's") |
+| ChangeCipherSpec under keys, an empty handshake record and an empty alert are refused | `typeAllowed`; the empty-content test in `open` | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a ChangeCipherSpec", "an empty handshake record", "an empty alert record") |
 | Neither module adds a panic site a peer could reach | every index and sum is proven | `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)`: the file has no row for either module, so each may have none |
 
 ## What it does not bound
@@ -84,6 +86,13 @@ AES-128-GCM only.
 - **The peer's explicit nonce.** `open` accepts any 8 bytes. A peer that
   repeats one under its own key breaks its own confidentiality, and this side
   does not detect it.
+- **The older master secret.** No function is for RFC 5246 §8.1's, but
+  `tls12Prf` takes any label and seed, so a caller can compute it, and
+  `tls12KeysInto` cannot tell it from the extended one. The handshake must
+  refuse a server without `extended_master_secret`.
+- **An all-zero x25519 result.** `tls12ExtendedMasterSecret` refuses only an
+  empty pre-master secret. The handshake must refuse the all-zero one (RFC 7748
+  §6.1).
 - **Plaintext and derived bytes in memory.** The copies of content that `seal`
   and `open` make are in an arena and are not wiped. The arrays
   `tls12KeysInto` fills are the caller's to wipe.

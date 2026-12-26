@@ -16,12 +16,12 @@
  *     key block  = PRF(master, "key expansion", server_random + client_random)
  *     verify     = PRF(master, "client finished" / "server finished", handshake hash)[0..11]
  *
- * **There is no other master secret here.** RFC 5246 §8.1 derives one from the
- * two randoms alone, which does not bind it to the handshake it came from: a
- * man in the middle can make two connections share it, the triple handshake
- * attack RFC 7627 §1 describes. The profile refuses a server without the
- * extended master secret, so no function derives the older one, and a caller
- * cannot fall back to it by mistake.
+ * **No function here is for the older master secret.** RFC 5246 §8.1 binds one
+ * to the two randoms alone, not to the handshake it came from: a man in the
+ * middle can make two connections share it, the triple handshake attack RFC
+ * 7627 §1 describes. The profile refuses a server without the extended master
+ * secret. `tls12Prf` takes any label and seed, so it can compute the older one,
+ * and a caller must not.
  *
  * **Secrets.** The pre-master and master secrets arrive and leave as
  * `Secret<u8[]>`, which stays the caller's to wipe. The chain's A(i), its
