@@ -3,7 +3,8 @@
 `nish/compress/gzip`, `nish/compress/zlib` and `nish/compress/deflate`
 compress and decompress the three formats the web and most file formats use:
 gzip (RFC 1952), zlib (RFC 1950) and the raw DEFLATE stream (RFC 1951) inside
-both. `nish/compress/checksum` holds their checksums, CRC-32 and Adler-32.
+both. `nish/compress/inflate-reader` decompresses all three as they arrive.
+`nish/compress/checksum` holds their checksums, CRC-32 and Adler-32.
 `nish/net/http-compress` puts gzip on an HTTP response. They are written in
 Nish and imported like any other library module
 ([`export` and `import`](../../reference/language/declarations.md#export-and-import)); what they
@@ -12,7 +13,8 @@ read.
 
 ## Compressing a buffer
 
-The examples on this page build with
+The examples on this page, but for the one of
+[`InflateReader`](#a-reader-that-never-panics), build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do):
 `nish/compress/gzip` and `nish/compress/deflate` keep only the panics of their
 contract (a level outside 0 to 9, a negative `limit`, a `commit` of more than
@@ -106,7 +108,7 @@ negative error code and never panics:
 | `DEFLATE_ERR_TRAILING` | bytes follow a zlib or raw stream |
 | `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `Inflater.inflate`, `deflateDecompress`, `Inflater.inflateAll`, `deflateCompress`, `Deflater.compress` and `FixedDeflater.compress` only: a window outside its array, or a negative `limit`. The zlib decoder's `decompress` panics on both instead; the gzip classes answer `GZIP_ERR_WINDOW` for the window and panic on the `limit` |
 | `DEFLATE_ERR_LEVEL` | from `deflateCompress` only: a level outside 0 to 9, which `new Deflater(level)` panics on instead |
-| `GZIP_ERR_WINDOW` | from every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
+| `GZIP_ERR_WINDOW` | from `InflateReader`'s `feed` and `read`, and every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
@@ -214,6 +216,70 @@ grows them: `inputBuffer()` / `inputEnd()` / `commit(n)` let you read from a
 socket straight into it, and `feed` copies a window in. `read` answers bytes
 decoded, `GZIP_NEED_INPUT`, `GZIP_END`, or an error code, which it answers
 again from then on.
+
+### A reader that never panics
+
+`InflateReader`, in `nish/compress/inflate-reader`, reads the same way but has
+no panic, so a program or package that calls it needs no `--allow-panics`. It
+is what `fetch` and `fetchSync` decode a response body with. Use it for:
+
+- **gzip**: `startGzip()`, one member or several.
+- **zlib**: `startZlib()`, which also reads a DEFLATE stream sent with no zlib
+  header, as some servers send for HTTP's `deflate`.
+
+Call one of them before each body; the same reader serves them all.
+
+<!-- nish:ok -->
+```ts
+import { GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
+import { InflateReader } from "nish/compress/inflate-reader";
+
+export const main = (): number => {
+  // printf 'one two one two one two one two' | gzip -n
+  const body: u8[] = [
+    31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 203, 207, 75, 85, 40, 41,
+    207, 87, 200, 199, 78, 3, 0, 71, 128, 102, 230, 31, 0, 0, 0,
+  ];
+  const reader = new InflateReader(toI64(1048576)); // at most 1 MiB decoded
+  const out: u8[] = new Array<u8>(4096);
+  const parts: string[] = [];
+  let used: i32 = 0;
+  reader.startGzip();
+  let n: i32 = reader.read(out, 0, 4096);
+  while (n === GZIP_NEED_INPUT || n > 0) {
+    if (n > 0) {
+      for (let i: i32 = 0; i < n && i < out.length; i++) {
+        parts.push(String.fromCharCode(out[i]));
+      }
+    } else if (used >= 0 && used < toI32(body.length)) {
+      // Ten bytes at a time, as a slow connection might deliver them.
+      const took: i32 = reader.feed(body, used, Math.min(10, toI32(body.length) - used));
+      // The bounds prove to the compiler that `used + took` cannot overflow.
+      if (took < 0 || took > 10 || used > 1048576) {
+        return 1;
+      }
+      used = used + took;
+    } else {
+      reader.endInput();
+    }
+    n = reader.read(out, 0, 4096);
+  }
+  console.log(n === GZIP_END ? parts.join("") : `error ${n}`);
+  return 0;
+};
+```
+
+`feed` takes as many bytes as the reader has room for and answers how many;
+`room()` says how many that is. What `GzipReader` panics on is answered here:
+
+- `GZIP_ERR_WINDOW` for a window outside its array, or a `read` of fewer than
+  one byte. Nothing changes, so the call may be made again.
+- `GZIP_ERR_FINISHED` for a call before a body is started, or a `feed` after
+  `endInput`.
+- `DEFLATE_ERR_OUTPUT_LIMIT` for a body with any output when the limit is
+  negative, as for one longer than any other limit.
+
+An error in the body is final: `read` answers it again until the next start.
 
 ## Compressing HTTP responses
 
