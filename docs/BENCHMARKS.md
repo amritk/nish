@@ -9960,49 +9960,61 @@ section, on top of `main` at `13b6352d5`.
 
 | part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
-| `Sine.fill` | 3.85 | 3.74 to 3.88 | 3.86 | 3.80 to 3.89 | +0.3 % |
-| `Wave.saw` | 4.08 | 4.04 to 4.12 | 4.09 | 4.01 to 4.13 | +0.3 % |
-| `Wave.square` | 4.54 | 4.42 to 4.59 | 4.52 | 4.40 to 4.57 | -0.5 % |
-| `Wave.triangle` | 5.49 | 5.37 to 5.55 | 5.48 | 5.29 to 5.53 | -0.1 % |
-| `Fm.fill` | 11.03 | 10.81 to 11.19 | 11.01 | 10.96 to 11.12 | -0.1 % |
-| `Noise.white` | 2.24 | 2.16 to 2.25 | 2.25 | 2.17 to 2.28 | +0.4 % |
-| `Noise.pink` | 4.42 | 4.29 to 4.45 | 4.42 | 4.28 to 4.44 | -0.1 % |
-| `Noise.brown` | 4.15 | 3.92 to 4.21 | 4.11 | 4.01 to 4.25 | -1.1 % |
-| `Noise.crackle` | 2.49 | 2.44 to 2.51 | 2.49 | 2.43 to 2.50 | -0.1 % |
-| `Adsr.fill` | 5.99 | 5.91 to 6.03 | 5.98 | 5.87 to 6.01 | -0.1 % |
-| `Decay.fill` | 4.43 | 4.28 to 4.49 | 4.43 | 4.29 to 4.53 | -0.1 % |
-| `Blast.fill` | 4.44 | 4.33 to 4.45 | 4.43 | 4.28 to 4.50 | -0.1 % |
-| `Filter.run, held` | 3.93 | 3.82 to 3.94 | 3.94 | 3.69 to 4.00 | +0.3 % |
-| `Filter.run, moving` | 4.28 | 4.23 to 4.35 | 4.34 | 4.20 to 4.41 | +1.4 % |
-| `Modes.fill, 8 modes` | 6.40 | 6.23 to 6.54 | 6.49 | 6.45 to 6.58 | +1.4 % |
-| `Delay.run` | 9.10 | 8.92 to 9.43 | 9.19 | 9.02 to 9.27 | +0.9 % |
-| `Pluck.fill` | 6.03 | 5.87 to 6.17 | 6.15 | 5.94 to 6.21 | +2.0 % |
-| `resample` | 7.97 | 7.74 to 8.03 | 7.88 | 7.75 to 8.02 | -1.0 % |
-| `mixInto` | 0.62 | 0.62 to 0.63 | 0.62 | 0.60 to 0.63 | -0.3 % |
-| `multiplyInto` | 0.37 | 0.34 to 0.40 | 0.38 | 0.32 to 0.41 | +1.2 % |
-| `fade` | 0.40 | 0.40 to 0.40 | 0.40 | 0.39 to 0.41 | -0.3 % |
-| `softClip` | 0.55 | 0.54 to 0.59 | 0.56 | 0.53 to 0.57 | +1.1 % |
-| `normalise` | 1.31 | 1.30 to 1.31 | 1.30 | 1.26 to 1.33 | -0.6 % |
+| `Sine.fill` | 3.89 | 3.84 to 4.10 | 3.94 | 3.77 to 4.19 | +1.3 % |
+| `Wave.saw` | 4.01 | 3.97 to 4.28 | 4.03 | 3.95 to 4.31 | +0.6 % |
+| `Wave.square` | 4.68 | 4.40 to 4.94 | 4.69 | 4.51 to 4.71 | +0.2 % |
+| `Wave.triangle` | 5.61 | 5.44 to 5.78 | 5.51 | 5.35 to 5.72 | -1.6 % |
+| `Fm.fill` | 11.11 | 10.66 to 11.46 | 11.25 | 10.85 to 11.52 | +1.3 % |
+| `Noise.white` | 2.18 | 2.13 to 2.45 | 2.22 | 2.16 to 2.24 | +1.6 % |
+| `Noise.pink` | 4.44 | 4.39 to 4.63 | 4.46 | 4.31 to 4.53 | +0.4 % |
+| `Noise.brown` | 4.21 | 4.01 to 4.45 | 4.14 | 4.01 to 4.25 | -1.7 % |
+| `Noise.crackle` | 2.64 | 2.54 to 2.84 | 2.62 | 2.54 to 2.82 | -0.7 % |
+| `Adsr.fill` | 3.99 | 3.83 to 4.27 | 3.97 | 3.93 to 4.09 | -0.6 % |
+| `Decay.fill` | 4.44 | 4.35 to 4.65 | 4.50 | 4.28 to 4.65 | +1.3 % |
+| `Blast.fill` | 4.46 | 4.29 to 4.69 | 4.42 | 4.28 to 4.58 | -0.7 % |
+| `Filter.run, held` | 3.95 | 3.84 to 4.16 | 4.09 | 3.82 to 4.14 | +3.6 % |
+| `Filter.run, moving` | 4.35 | 4.10 to 4.59 | 4.28 | 4.24 to 4.45 | -1.6 % |
+| `Modes.fill, 8 modes` | 6.56 | 6.48 to 6.67 | 6.54 | 6.31 to 6.72 | -0.3 % |
+| `Delay.run` | 9.39 | 9.14 to 9.46 | 9.11 | 9.07 to 9.42 | -2.9 % |
+| `Pluck.fill` | 6.18 | 5.98 to 6.27 | 6.16 | 5.98 to 6.36 | -0.4 % |
+| `resample` | 8.03 | 7.79 to 8.17 | 7.99 | 7.59 to 8.18 | -0.4 % |
+| `mixInto` | 0.62 | 0.60 to 0.63 | 0.62 | 0.60 to 0.62 | +0.6 % |
+| `multiplyInto` | 0.36 | 0.32 to 0.38 | 0.35 | 0.32 to 0.53 | -3.0 % |
+| `fade` | 0.40 | 0.39 to 0.40 | 0.40 | 0.38 to 0.46 | +1.4 % |
+| `softClip` | 0.56 | 0.54 to 0.77 | 0.55 | 0.54 to 0.56 | -1.2 % |
+| `normalise` | 1.31 | 1.30 to 1.52 | 1.30 | 1.26 to 1.31 | -0.7 % |
 
 Every figure includes reading a few samples of the block back, which keeps the
 work from being optimised away. `Filter.run`, `Delay.run`, `multiplyInto`, `fade`,
 `softClip` and `normalise` also include copying a block of noise in for them to
 change, and `mixInto` includes clearing the block it adds to. So the last five
-rows are upper bounds on small loops, not the loops alone.
+rows are upper bounds on small loops, not the loops alone. Each note is let go
+half-way, so the `Adsr.fill` row covers its release and the silence after it.
 
 At 48,000 samples a second, 1 ns a sample is 0.0048 % of one core. The
 dearest row, `Fm.fill`, is 0.053 % of one core of this machine for as long as it
 sounds.
 
-What the module adds to a linked program, for a program that makes one block and
-sums it, built on the same machine. The last row runs every part, through the
-bench's own harness:
+What the module adds to a linked program, built on the same machine. These
+programs are not in the repository. Each has one function that makes a block of
+128 samples and returns their sum, which `main` prints; the wasm build exports
+the function and has no `main`. The block comes from:
+
+- no sound: `out.fill(0.25)`.
+- one `Sine`: `new Sine(48000).fill(out, 440.0)`.
+- every part: the `Rack` of `bench/sound-parts.ts`, struck once, with `run` and
+  `check` called once for each part and the checks summed.
+
+The native files are `nish <program> --profile speed --allow-panics --link`, and
+the same with `size`. The wasm files are `nish <program> --target wasm32
+--profile size --allow-panics -o <dir>/`, then `scripts/build.sh <dir>/*.ll
+runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
 
 | program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
 | --- | ---: | ---: | ---: |
 | no sound | 19,048 | 18,808 | 1,315 |
 | one `Sine` | 19,200 | 19,088 | 3,726 |
-| every part | 42,880 | 40,080 | 21,835 |
+| every part | 42,448 | 40,256 | 21,761 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `13b6352d5` builds, before the
