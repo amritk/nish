@@ -9427,16 +9427,22 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `std/` module imports `nish/gfx/page`, a host module with no file whose
   text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
-  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
-  `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
-  is a buffer window as below, so `gfxPresentPixels` lends the caller's array
+  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+  `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
+  shows a frame's pixels,
+  `nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
+  makes an image, and
+  `nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
+  writes a rectangle of one of its layers (WP113 S1). A module imports only the
+  ones it calls. The first and the last are
+  buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
   to the page as any window is lent: a copy with two memories, the array itself
   with `--memories 1`. In a build no page instantiates, a native one or
-  `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
+  `--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-  does. A call to it is no `ffi` call: it only takes the caller's pixels for
-  the frame, so `--deny ffi` and `--deterministic` let a program that presents
-  a buffer build (`tests/gfx/checks/present.js`). A program outside `std/`
+  defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+  the GPU, so `--deny ffi` and `--deterministic` let a program that presents
+  a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
   that imports it is refused (NL3064,
   `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
   `tests/link/reject_page_module_user`).

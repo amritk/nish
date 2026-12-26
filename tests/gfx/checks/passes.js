@@ -32,7 +32,7 @@ const SCENE = 8
 const OP_PASS = 1
 const OP_DRAW = 2
 const OP_DISPATCH = 3
-const COMMAND_FLOATS = 11
+const COMMAND_FLOATS = 12
 const SHADER_INTS = 19
 const COMPUTE_INTS = 4
 const TARGET_FLOATS = 7
@@ -67,7 +67,7 @@ export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(31)
+  const state = new Float64Array(33)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   for (let t = 0; t < 8; t++) {

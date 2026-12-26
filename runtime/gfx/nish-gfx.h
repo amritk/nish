@@ -758,9 +758,11 @@ int32_t nishgfx_pipeline_desc_samples(NishGfxPipelineDesc *desc, uint32_t sample
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
  * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
  * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
- * at 8 and a comparison sampler at 9, each seen by both stages, and a
- * read-only storage buffer at 6, seen by the stages the device allows one in. The device makes the layout the first time it is
- * asked for and keeps it until it is released.
+ * at 8, a comparison sampler at 9, a float 2D array texture at each of 10 to
+ * 13 and a filtering sampler at 14, each seen by both stages, and a read-only
+ * storage buffer at 6, seen by the stages the device allows one in. The device
+ * makes the layout the first time it is asked for and keeps it until it is
+ * released.
  *
  * @param desc the builder
  * @param device the device whose pass layout it takes
@@ -893,6 +895,18 @@ int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *group, uint32_t binding, 
  *   built, a 17th binding, or a target whose depth cannot be sampled
  */
 int32_t nishgfx_bind_group_depth(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
+/**
+ * Bind the images of `nish/gfx/image` that `packed` names to bindings 10 to
+ * 13 of a group from nishgfx_bind_group_new(), and the linear sampler that
+ * repeats them to 14, replacing what they bound.
+ *
+ * @param group the group
+ * @param packed 7 bits a binding, the lowest for 10: an image's id plus 1, or
+ *   0 for a white placeholder
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, no device lent, or an image that was not made
+ */
+int32_t nishgfx_bind_group_images(NishGfxBindGroup *group, uint32_t packed);
 /**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
