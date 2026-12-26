@@ -1523,7 +1523,7 @@ export class Emitter {
    * weak definition that answers zero, "not done", so the library's caller
    * takes its own path. A unit linked beside the module may define the name
    * itself, and the linker takes that one: `runtime/gfx/nish-gfx.c` defines
-   * `nishPageGfxPresent`, linked only into a program that calls the gfx shim.
+   * them, linked only into a program that calls the gfx shim.
    */
   pageDefaultFor(sig: FunctionSig): string {
     const params = this.hostParams(sig)

@@ -6323,6 +6323,15 @@ function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: 
   sharedWrite: foreign
   pointer pixels: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32 -> @nishPageGfxImageNew [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 -> @nishPageGfxImageWrite [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer pixels: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 module std/raster.ts [package nish]
 const RASTER_SOLID: i32 = 256 [exported]
 const RASTER_GLYPH_W: i32 = 5 [exported]

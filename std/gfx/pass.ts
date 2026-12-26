@@ -36,8 +36,10 @@
  * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
  * shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
  * nearest sampler, 6 a read-only storage buffer (`var<storage, read>`)
- * both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, and 8
- * and 9 a target's depth and its comparison sampler, all in group 0. A draw
+ * both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, 8
+ * and 9 a target's depth and its comparison sampler, 10 to 13 the images
+ * `gfxBindImage` of `nish/gfx/image` binds, and 14 the linear sampler that
+ * repeats them, all in group 0. A draw
  * here has no vertex buffer (`gfxDrawMesh` of `nish/gfx/mesh` draws one that
  * has); its shader makes positions from `@builtin(vertex_index)`, so
  * `gfxDraw(s, 3)` draws one triangle that covers the target, and
@@ -183,6 +185,9 @@ export const GFX_LOAD_KEEP: i32 = 1
 /** The format the scene has: sRGB where the window is, else plain 8-bit RGBA. */
 export const GFX_FORMAT_SCENE: i32 = 0
 
+/** One 8-bit channel, read as red: `WGPUTextureFormat_R8Unorm`. An image of `nish/gfx/image` may have it; a target may not. */
+export const GFX_FORMAT_R8: i32 = 0x01
+
 /** 8-bit RGBA, stored as written: `WGPUTextureFormat_RGBA8Unorm`. */
 export const GFX_FORMAT_RGBA8: i32 = 0x16
 
@@ -288,7 +293,7 @@ export const GFX_OP_MESH: i32 = 5
 export const GFX_MAX_WRITE_FLOATS: i32 = 65536
 
 /** The floats of one recorded command. */
-export const GFX_COMMAND_FLOATS: i32 = 11
+export const GFX_COMMAND_FLOATS: i32 = 12
 
 /** A shader's colour replaces the target's. */
 export const GFX_BLEND_NONE: i32 = 0
@@ -443,19 +448,27 @@ export const GFX_PASS_WINDOW_HEIGHT_AT: i32 = 29
 /** `GFX_PASS_STATE`'s slot of 1 once the frame has drawn into the scene, sampled it, or presented a target, which a window frame may not. */
 const GFX_PASS_SCENE_USED_AT: i32 = 30
 
+/** `GFX_PASS_STATE`'s slot of how many images `nish/gfx/image` made. */
+export const GFX_PASS_IMAGES_AT: i32 = 31
+/** `GFX_PASS_STATE`'s slot of the bytes those images hold. */
+export const GFX_PASS_IMAGE_BYTES_AT: i32 = 32
+
 /**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
- * begin, whether the scene hook drew into the scene, how many targets,
- * shaders and WGSL bytes were declared, the bind groups the runner
- * rebuilt this frame, how many compute shaders and storages were declared,
- * whether the frame has recorded a `gfxPass`, the floats and the commands
- * of the frame's storage writes, what `nish/gfx/mesh` counts, and the
- * window's depth format, whether the frame drew into it, its size, and
- * whether the frame used the scene. The `GFX_PASS_*_AT` constants name the slots a runner reads.
+ * begin, whether the scene hook drew into the scene.
+ *
+ * Then how many targets, shaders and WGSL bytes were declared, the bind
+ * groups the runner rebuilt this frame, how many compute shaders and storages
+ * were declared, whether the frame has recorded a `gfxPass`, the floats and
+ * the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
+ * and the window's depth format, whether the frame drew into it, its size,
+ * whether the frame used the scene, and how many images `nish/gfx/image`
+ * made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
+ * runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(31)
+export const GFX_PASS_STATE = new Float64Array(33)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -504,14 +517,15 @@ export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
  * `GFX_OP_PASS`, its target, its load, its colour's red, green, blue and
  * alpha, then the depth it clears to; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
  * uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
- * instances, the storage bound at 6 (-1 for none), its first instance, and
- * the target whose depth is bound at 8 (-1 for none); a mesh draw is
+ * instances, the storage bound at 6 (-1 for none), its first instance,
+ * the target whose depth is bound at 8 (-1 for none), and the images bound
+ * at 10 to 13 packed in one number, `gfxPassBindImage`'s; a mesh draw is
  * `GFX_OP_MESH` and the same, with its mesh for the vertex count; a dispatch is
  * `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
  * and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
  * its byte offset, its first float in `GFX_PASS_WRITES` and its count.
  */
-export const GFX_PASS_COMMANDS = new Float64Array(256 * 11)
+export const GFX_PASS_COMMANDS = new Float64Array(256 * 12)
 
 /**
  * The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
@@ -533,9 +547,10 @@ export const GFX_PASS_WRITES = new Float32Array(65536)
 
 /**
  * The targets the next draw samples at bindings 1, 2 and 3, the storage it
- * reads at 6, then the target whose depth it reads at 8, -1 for none.
+ * reads at 6, then the target whose depth it reads at 8, -1 for none, then
+ * the images it reads at 10 to 13 packed by `gfxPassBindImage`, 0 for none.
  */
-const GFX_PASS_BINDS = new Int32Array(5)
+const GFX_PASS_BINDS = new Int32Array(6)
 
 /**
  * For nish/gfx/mesh: marks the frame not ready, for a refused record.
@@ -1286,7 +1301,7 @@ const gfxPassShaderState = (shader: i32): i32 => {
   return at < toI32(GFX_PASS_SHADERS.length) ? GFX_PASS_SHADERS[at] : toI32(-1)
 }
 
-/** Appends a command of `op` and ten operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
+/** Appends a command of `op` and eleven operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
 const gfxPassPut = (
   op: i32,
   a: f64,
@@ -1298,7 +1313,8 @@ const gfxPassPut = (
   g: f64,
   h: f64,
   i: f64,
-  j: f64
+  j: f64,
+  k: f64
 ): boolean => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
   if (!(n >= 0.0) || n >= toF64(GFX_MAX_COMMANDS)) {
@@ -1309,7 +1325,7 @@ const gfxPassPut = (
     return false
   }
   const at: i32 = index * GFX_COMMAND_FLOATS
-  if (at < 0 || at + 10 >= toI32(GFX_PASS_COMMANDS.length)) {
+  if (at < 0 || at + 11 >= toI32(GFX_PASS_COMMANDS.length)) {
     return false
   }
   GFX_PASS_COMMANDS[at] = toF64(op)
@@ -1323,6 +1339,7 @@ const gfxPassPut = (
   GFX_PASS_COMMANDS[at + 8] = h
   GFX_PASS_COMMANDS[at + 9] = i
   GFX_PASS_COMMANDS[at + 10] = j
+  GFX_PASS_COMMANDS[at + 11] = k
   GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] = n + 1.0
   return true
 }
@@ -1384,7 +1401,7 @@ export const gfxPass = (target: i32, load: i32, r: f64, g: f64, b: f64, a: f64):
   } else if (!gfxPassTargetKnown(target) || (target === GFX_TARGET_SCENE && !useScene())) {
     return gfxPassRefuse()
   }
-  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a, 1.0, 0.0, 0.0, 0.0)) {
+  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a, 1.0, 0.0, 0.0, 0.0, 0.0)) {
     return gfxPassRefuse()
   }
   if (target === GFX_TARGET_WINDOW) {
@@ -1429,10 +1446,13 @@ export const gfxPassDepth = (depth: f64): boolean => {
   return true
 }
 
-/** Unbinds bindings 1 to 3, the storage and the depth. */
+/** Unbinds bindings 1 to 3, the storage, the depth and the images. */
 const gfxPassClearBinds = (): void => {
   for (let i: i32 = 0; i < 5 && i < toI32(GFX_PASS_BINDS.length); i++) {
     GFX_PASS_BINDS[i] = -1
+  }
+  if (toI32(GFX_PASS_BINDS.length) > 5) {
+    GFX_PASS_BINDS[5] = 0
   }
 }
 
@@ -1479,6 +1499,30 @@ export const gfxBindDepth = (target: i32): boolean => {
   }
   if (toI32(GFX_PASS_BINDS.length) > 4) {
     GFX_PASS_BINDS[4] = target
+  }
+  return true
+}
+
+/**
+ * For nish/gfx/image: binds `image` at `slot` for the next draws. The four
+ * bound images are one number, 7 bits a slot from the lowest: the image's
+ * number plus 1, 0 for none.
+ *
+ * @param slot 0 to 3, bindings 10 to 13
+ * @param image an image made, or -1 for the placeholder
+ * @returns false, and the frame is not ready, for a slot past 0 to 3 or an unknown image
+ */
+export const gfxPassBindImage = (slot: i32, image: i32): boolean => {
+  if (slot < 0 || slot > 3) {
+    return gfxPassRefuse()
+  }
+  // 63 is the last image nish/gfx/image makes, so a number plus 1 fits its 7 bits.
+  if (image < -1 || image > 63 || toF64(image) >= GFX_PASS_STATE[GFX_PASS_IMAGES_AT]) {
+    return gfxPassRefuse()
+  }
+  const shift: i32 = slot * 7
+  if (toI32(GFX_PASS_BINDS.length) > 5) {
+    GFX_PASS_BINDS[5] = (GFX_PASS_BINDS[5] & ~(127 << shift)) | ((image + 1) << shift)
   }
   return true
 }
@@ -1634,7 +1678,7 @@ export const gfxPassDraw = (op: i32, shader: i32, vertices: i32, instances: i32,
     }
   }
   const slot = gfxPassNextSlot()
-  if (slot < 0 || toI32(GFX_PASS_BINDS.length) < 5 || GFX_PASS_BINDS[4] === target) {
+  if (slot < 0 || toI32(GFX_PASS_BINDS.length) < 6 || GFX_PASS_BINDS[4] === target) {
     return gfxPassRefuse()
   }
   if (
@@ -1649,7 +1693,8 @@ export const gfxPassDraw = (op: i32, shader: i32, vertices: i32, instances: i32,
       toF64(instances),
       toF64(GFX_PASS_BINDS[3]),
       toF64(first),
-      toF64(GFX_PASS_BINDS[4])
+      toF64(GFX_PASS_BINDS[4]),
+      toF64(GFX_PASS_BINDS[5])
     )
   ) {
     return gfxPassRefuse()
@@ -1699,6 +1744,7 @@ export const gfxDispatch = (compute: i32, x: i32, y: i32, z: i32): boolean => {
       toF64(y),
       toF64(z),
       toF64(slot),
+      0.0,
       0.0,
       0.0,
       0.0,
@@ -1761,6 +1807,7 @@ export const gfxStorageWrite = (storage: i32, byteOffset: i32, data: Float32Arra
       toF64(byteOffset),
       staged,
       toF64(count),
+      0.0,
       0.0,
       0.0,
       0.0,
@@ -1838,9 +1885,9 @@ export const gfxPassesReady = (): boolean => GFX_PASS_STATE[GFX_PASS_READY_AT] !
 
 /**
  * The bind groups the runner made for the last frame's draws: one each
- * time a draw samples a set of targets none of its kept groups holds. A
- * chain that samples the same sets every frame answers 0 after its first.
- * Read it in `draw`, for the frame before.
+ * time a draw binds a set of targets, storage, depth and images none of its
+ * 16 kept groups holds. A chain that binds the same sets every frame, 16 or
+ * fewer, answers 0 after its first. Read it in `draw`, for the frame before.
  *
  * @returns how many groups the last frame rebuilt
  */
@@ -1857,6 +1904,18 @@ export const gfxPassSceneFormat = (format: i32): void => {
     gfxPassSceneFormatKnown(format) ? format : GFX_FORMAT_RGBA8
   )
 }
+
+/**
+ * Whether the scene's target encodes what is drawn into it as sRGB. It does
+ * in a native window whose surface does, and not in a page. A shader that
+ * draws into the scene writes linear light where this answers `true` and
+ * encodes its colour where it answers `false`, so that a colour is encoded
+ * once. Call it in `App.setup` or later: the format is not known before.
+ *
+ * @returns whether the scene's target encodes
+ */
+export const gfxSceneEncodes = (): boolean =>
+  toI32(GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT]) === GFX_FORMAT_RGBA8_SRGB
 
 /**
  * For a runner: sets the scene's size and resizes every scaled target to
@@ -2011,8 +2070,8 @@ export const gfxPassComputeBuilt = (compute: i32, built: boolean, message: u8[])
 }
 
 /**
- * For a runner: forgets every target, shader, compute shader, storage and
- * mesh, before a game's `setup`.
+ * For a runner: forgets every target, shader, compute shader, storage,
+ * mesh and image, before a game's `setup`.
  */
 export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = 0.0
@@ -2023,6 +2082,8 @@ export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_MESHES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_IMAGES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
   gfxPassBeginFrame(1.0)
 }

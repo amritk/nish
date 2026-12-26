@@ -511,6 +511,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-images": {
+                "type": "page",
+                "title": "Images on shapes",
+                "filepath": "docs/guide/using-nish/gfx-images.md",
+                "head": {
+                  "title": "Images on shapes · Nish",
+                  "meta": [{ "property": "og:title", "content": "Images on shapes" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-images" }]
+                }
+              },
               "/gfx-math": {
                 "type": "page",
                 "title": "Matrices for a 3D camera",
@@ -2255,6 +2265,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/framebuffer"
+                                }
+                              ]
+                            }
+                          },
+                          "/image": {
+                            "type": "page",
+                            "title": "image",
+                            "filepath": "docs/reference/gfx/image.md",
+                            "head": {
+                              "title": "image · Nish",
+                              "meta": [{ "property": "og:title", "content": "image" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/image"
                                 }
                               ]
                             }

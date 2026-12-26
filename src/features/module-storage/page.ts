@@ -3,7 +3,9 @@
  * imports and the runtime's page supplies, so no `--host` names them and no
  * file holds them. `nish/gfx/page` is the gfx page's: `std/gfx/framebuffer.ts`
  * lends it the caller's pixels for the frame, and `runtime/page-gfx.mjs`
- * writes the texture straight from memory at that window.
+ * writes the texture straight from memory at that window. `std/gfx/image.ts`
+ * makes its images and lends their pixels through it (WP113 S1), and
+ * `runtime/page-gfx-image.mjs` answers those two.
  */
 
 /** The wasm import module a `--host` file's functions come from: the page's `imports.host`. */
@@ -28,9 +30,16 @@ export const PAGE_GFX_IMPORT_MODULE: string = "nish/page/gfx"
  * answers 1 when it took the frame and 0 when the caller keeps its own path.
  * A build no page instantiates defines it as a weak 0 (`pageDefaultFor`), and
  * `runtime/gfx/nish-gfx.c`'s definition replaces that one natively.
+ *
+ * `nishPageGfxImageNew` makes image number `image` and answers 1, or 0 when it
+ * has no device to make it on; `flags` is 0 today. `nishPageGfxImageWrite`
+ * takes the window's bytes as a rectangle of one of its layers, rows from the
+ * top, and answers 1 when it wrote them.
  */
 export const PAGE_GFX_TEXT: string =
-  "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\n"
+  "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\n" +
+  "export function nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32 { return 0 }\n" +
+  "export function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 { return 0 }\n"
 
 /** What a program outside `std/` is told when it imports the page's module (NL3064). */
 export const PAGE_MODULE_REFUSAL: string =

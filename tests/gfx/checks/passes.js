@@ -32,7 +32,7 @@ const SCENE = 8
 const OP_PASS = 1
 const OP_DRAW = 2
 const OP_DISPATCH = 3
-const COMMAND_FLOATS = 11
+const COMMAND_FLOATS = 12
 const SHADER_INTS = 19
 const COMPUTE_INTS = 4
 const TARGET_FLOATS = 7
@@ -67,7 +67,7 @@ export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(31)
+  const state = new Float64Array(33)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   for (let t = 0; t < 8; t++) {
@@ -1394,11 +1394,13 @@ const gridRead = (pixels) =>
 
 /**
  * Draws the page built in `dir` from tests/gfx/`file`.ts in Chromium, and
- * holds what it drew to tests/gfx/grids/`file`.txt.
+ * holds what it drew to tests/gfx/grids/`file`.txt. `counted` is what the
+ * page's program must answer after the line that counts its frames, for one
+ * that answers more.
  *
  * @returns its grid, or null when it drew none
  */
-export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${file}.ts` }) => {
+export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${file}.ts`, counted }) => {
   const { check, skip } = helpers
   const answer = chromiumRead(helpers, dir)
   if (answer.skip !== undefined || answer.adapter === false) {
@@ -1408,7 +1410,8 @@ export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${fi
   }
   const pixels = answer.pixels ?? []
   const detail = JSON.stringify({ ...answer, pixels: pixels.length })
-  const frames = RAN.exec((answer.answered ?? "").split("\n")[0])
+  const [ran, ...rest] = (answer.answered ?? "").split("\n")
+  const frames = RAN.exec(ran)
   check(
     `${label}: in the browser, tests/gfx/${file}.ts runs with no error, and its frames leave the arena as they found it`,
     answer.error === undefined &&
@@ -1416,7 +1419,8 @@ export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${fi
       (answer.errors ?? []).length === 0 &&
       (answer.failures ?? []).length === 0 &&
       frames !== null &&
-      Number(frames[1]) >= 5,
+      Number(frames[1]) >= 5 &&
+      (counted === undefined || rest.join("\n") === counted),
     detail
   )
   const grid = gridRead(pixels)
