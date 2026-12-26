@@ -29,8 +29,10 @@ const shader = gfxShader(WGSL_LIGHT + WGSL_TONE + MY_SHADER, GFX_FORMAT_SCENE)
 - The strings need nothing from each other, so join them in any order.
 - Join each one once. WGSL refuses a shader that declares a function twice, and
   `gfxShaderError` then says which.
-- Every name in them starts with `gfx`, so names of your own that do not cannot
-  clash with them.
+- Every name in them starts with `gfx`, so start none of your own that way.
+- They call WGSL's own functions, such as `mix`, `max` and `sign`. Do not declare
+  a function of your own with such a name: it would take the place of WGSL's
+  inside them too, and the shader is refused.
 - They hold functions only. A texture or a sampler is a parameter, and you
   declare its binding.
 - A program carries the strings it names and none of the others. The ones you
@@ -202,11 +204,13 @@ surface as the light sees it: x and y from 0 to 1 across the map, with y down,
 and its depth. [Shadows and an antialiased
 window](gfx-games.md#shadows-and-an-antialiased-window) describes the map.
 
-- `radius` is how far the edge spreads to each side, in texels of the map. Up to
-  2 the edge is a smooth ramp. Past that it is made of five steps, which show
-  more as the radius grows; a map of more texels hides them.
+- `radius` is how far the edge spreads to each side, in texels of the map, and
+  half a texel more: at 0 it is still one texel wide. Up to 2 the edge is a
+  smooth ramp. Past that it is made of five steps, which show more as the radius
+  grows; a map of more texels hides them.
 - Take a small number from the depth, as the program does with `0.002`. Without
-  it a lit surface shades itself in stripes. A larger radius needs a larger one.
+  it a lit surface shades itself in stripes. A larger radius needs a larger one,
+  because it compares the surface with places farther along its slope.
 - Outside the map, and nearer or farther than it reaches, there is no shadow.
 - The edge is as soft everywhere. It does not widen with the distance from what
   casts the shadow.
@@ -241,7 +245,14 @@ let colour = mix(in.colour, in.colour * 0.4, dirt);
 
 `gfxBump(normal, place, uv, texel)` tilts a surface's normal by a normal map's
 colour, with no tangents in the mesh. `place` is the surface's place in the
-world, and `texel` is what the map holds at `uv`:
+world, and `texel` is what the map holds at `uv`. A shader reads
+[the targets `gfxBind` names](gfx-games.md#your-own-shaders), so draw the map
+into a target first, with a shader of its own, and bind it:
+
+```wgsl
+@group(0) @binding(0) var smoothly: sampler;
+@group(0) @binding(1) var bumps: texture_2d<f32>;
+```
 
 ```wgsl
 let texel = textureSample(bumps, smoothly, in.uv).xyz;
@@ -249,8 +260,10 @@ let normal = gfxBump(normalize(in.normal), in.place, in.uv, texel);
 ```
 
 It is for a fragment entry only. It compares a pixel with the ones next to it,
-so call it where every pixel does, not inside an `if` that some of them skip.
+so call it at the top of the entry. A browser refuses a shader that calls it
+inside an `if` or a loop that turns on a value of the pixel, or after a `return`
+in one. A native build does not, so try the page too.
 
 The map's green points up the picture, and a flat map is `(0.5, 0.5, 1)`. For one
-whose green points down, pass `1.0 - texel.g` as the green. Load the map as a
-texture whose format is not sRGB, or every bump leans.
+whose green points down, pass `1.0 - texel.g` as the green. The map
+holds numbers and not a colour, so give its target a format that is not sRGB.

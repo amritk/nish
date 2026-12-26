@@ -192,15 +192,17 @@ fn gfxLight(normal: vec3<f32>, toEye: vec3<f32>, toLight: vec3<f32>, colour: vec
  *   colour at `uv`, says. `place` is where the surface is, in the space
  *   `normal` is in, and the answer is a unit vector in that space.
  *
- * It calls `dpdx` and `dpdy`, so **it is for a fragment entry only**, called
- * where every pixel calls it: outside an `if` or a loop that some pixels skip.
+ * It calls `dpdx` and `dpdy`, so **it is for a fragment entry only**, and
+ * belongs at the top of one: a browser refuses a shader that calls it inside an
+ * `if` or a loop that turns on a value of the pixel, or after a `return` in one.
+ * A native build does not refuse it.
  *
  * The map is the usual kind: red tilts toward `+u`, green up the picture,
  * against `v`, which runs down it, and `(0.5, 0.5, 1)` is flat and leaves
- * `normal` as it is. It is read from a texture whose format is not sRGB. For a
- * map whose green runs down the picture, pass `1.0 - texel.g`. Where `uv`
- * does not change across the surface there is no direction to tilt in, and
- * the answer is `normal`.
+ * `normal` as it is. It holds numbers and not a colour, so its texture's format
+ * is not an sRGB one. For a map whose green runs down the picture, pass
+ * `1.0 - texel.g`. Where `uv` does not change across the surface there is no
+ * direction to tilt in, and the answer is `normal`.
  *
  * The directions of `u` and `v` come from how `place` and `uv` change from a
  * pixel to the next, the method of Christian Schüler ("Normal Mapping without
@@ -234,8 +236,9 @@ fn gfxBump(normal: vec3<f32>, place: vec3<f32>, uv: vec2<f32>, texel: vec3<f32>)
  *   0 in the middle of a shadow to 1 outside it. `map` and `nearer` are what
  *   `gfxBindDepth` binds, at 8 and 9. `place` is the surface as the light sees
  *   it: x and y from 0 to 1 across the map, y down, and the depth in it, less
- *   a small bias. `radius` is how far the edge spreads to each side, in the
- *   map's texels.
+ *   a small bias. `radius` is how far to each side the comparisons reach, in
+ *   the map's texels. Each blends over a texel, so the edge spreads half a
+ *   texel more than that, and is one texel wide at 0.
  *
  * It is percentage-closer filtering (Reeves and others, "Rendering Antialiased
  * Shadows with Depth Maps", 1987): 25 comparisons over a square, averaged, so
