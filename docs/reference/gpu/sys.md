@@ -4216,8 +4216,9 @@ the device it lives on
 <scalar-field name="filter" type="u32" required>
 
 NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
-magnifying, minifying and between the levels of a texture that has them, or
-NISHGFX_FILTER_COMPARE to compare a depth texture with a reference, linearly
+magnifying, minifying and between the levels of a texture that has them,
+or NISHGFX_FILTER_COMPARE to compare a depth texture with a reference,
+linearly
 
 </scalar-field>
 
