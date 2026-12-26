@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3b3f2f97b49af17f4db7fa285428a3ff50f7911faa72200a31858c08ca7daf47
+// vector-contract-sha256: 1326f687c33e327e2dfcb632227770d1c5c56060f51dee65877173529278323d
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -479,6 +479,50 @@ const clause_WINDOW_256 = (t: Suite): boolean => {
 };
 
 /**
+ * data whose Adler-32 is 0 at level 0
+ *
+ * R-ZLIB — rfc1950-zlib §3, MUST:
+ *   zlibCompress MUST write a zlib stream that holds the window's bytes, at
+ *   every level from 0 to 9.
+ *
+ * R-CORRECT — RFC 1950 §2, DEFINITION:
+ *   A compliant compressor must produce streams with correct CMF, FLG and
+ *   ADLER32, but need not support preset dictionaries.
+ *
+ * R-ADLER — RFC 1950 §2, DEFINITION:
+ *   The Adler-32 checksum is stored as s2*65536 + s1 in most-
+ *   significant-byte first (network) order.
+ */
+const clause_STORE_ADLER_ZERO = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibCompress(of, unhex("f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007"), 0);
+  if (of.why.length > 0) {
+    return t.fail("[STORE-ADLER-ZERO] data whose Adler-32 is 0 at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", `${of.why}`);
+  }
+  return t.eqStr("[STORE-ADLER-ZERO] data whose Adler-32 is 0 at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOf(o_r), "7801010901f6fef8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1000000000000000700000000");
+};
+
+/**
+ * a stream whose Adler-32 is 0
+ *
+ * R-UNZLIB — rfc1950-zlib §4, MUST:
+ *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
+ *   bytes.
+ *
+ * R-ADLER — RFC 1950 §2, DEFINITION:
+ *   The Adler-32 checksum is stored as s2*65536 + s1 in most-
+ *   significant-byte first (network) order.
+ */
+const clause_ADLER_ZERO = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("78dafbf19f3cf0effff0001f1920801d0000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[ADLER-ZERO] a stream whose Adler-32 is 0 (R-UNZLIB, R-ADLER)", `${of.why}`);
+  }
+  return t.eqStr("[ADLER-ZERO] a stream whose Adler-32 is 0 (R-UNZLIB, R-ADLER)", hexOrNull(o_r), "f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007");
+};
+
+/**
  * 5553 bytes of 0xff, one past the run Adler-32 sums before it reduces
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
@@ -583,6 +627,21 @@ const clause_CM_0 = (t: Suite): boolean => {
     return t.fail("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
   }
   return t.eqStr("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", hexOrNull(o_r), "null");
+};
+
+/**
+ * CM 9 with a good FCHECK: ZLIB_ERR_HEADER
+ *
+ * R-CM — RFC 1950 §2, DEFINITION:
+ *   CM = 15 is reserved.
+ */
+const clause_CM_9 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("7994cb48cdc9c957c8402701680308b1"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
+  }
+  return t.eqStr("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -2493,12 +2552,15 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FLEVEL_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FLEVEL_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_WINDOW_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_STORE_ADLER_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ADLER_ZERO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_ADLER_BLOCK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FCHECK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FCHECK_CMF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CM_7(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CM_15(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CM_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CM_9(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CINFO_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CINFO_15(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FDICT(t) ? "1" : "0"}`;
