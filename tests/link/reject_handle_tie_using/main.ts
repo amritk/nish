@@ -303,20 +303,22 @@ const throughAnOlderBox = (): void => {
   }
 }
 
-declare function either(a: CPtr, b: CPtr): CPtr
-
-/** A pointer that may be read from the older struct lasts as long as that does. */
-const theLongerOfTwo = (): void => {
-  const desc = new Desc()
+/** The second inner pass reads `near.dev` from what an earlier outer pass left in `box`. */
+const afterASwap = (): void => {
+  const box = new Box(new Desc())
   for (let i = 0; i < 2; i++) {
-    const near = new Desc()
-    const p = either(near.dev, desc.dev)
-    const mid = new Desc()
-    desc_set(mid, p)
-    using made = new Made(mid)
+    let near = new Desc()
     using dev = new Dev()
     dev.fill(near)
-    dev.fill(desc)
+    for (let k = 0; k < 2; k++) {
+      const p = near.dev
+      const mid = new Desc()
+      desc_set(mid, p)
+      using made = new Made(mid)
+      const was = box.desc
+      box.desc = near
+      near = was
+    }
   }
 }
 
