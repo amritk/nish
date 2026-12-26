@@ -1484,7 +1484,9 @@ class JsonSchemaBuilder {
 }
 
 /**
- * One call of `validate`: a walk with its own stack. The fields from `node` to
+ * One call of `validate` at a time: a walk with its own stack. A `Schema` keeps
+ * one, so that a call takes no new memory for its lists once they have grown,
+ * and `restart` puts it back to the beginning. The fields from `node` to
  * `reach` are the frame at work, one subschema against one value; the frames
  * under it wait in `saved`, `JSON_SCHEMA_FRAME` numbers each.
  */
@@ -1496,6 +1498,7 @@ class JsonSchemaRun {
   /** Holds the one member name `propertyNames` is at. */
   scratch: JsonDocument
 
+  /** The errors of this call, which an answer that holds them takes away. */
   errors: SchemaError[] = []
   /** Why the walk was given up; `""` while it was not. */
   reason: string = ""
@@ -1511,7 +1514,7 @@ class JsonSchemaRun {
   nameOf: i32 = -1
 
   node: i32 = 0
-  value: JsonValue
+  value: JsonValue = JSON_VALUE_NONE
   /** The operation at work, and the end of the node's operations. */
   op: i32 = 0
   end: i32 = 0
@@ -1529,12 +1532,28 @@ class JsonSchemaRun {
   /** What the subschema that just ended answered: `1` passed, `0` failed, `-1` none ended. */
   ret: i32 = -1
 
-  constructor(t: JsonSchemaTables, doc: JsonDocument, scratch: JsonDocument, value: JsonValue) {
+  constructor(t: JsonSchemaTables) {
     this.t = t
+    this.doc = t.doc
+    this.outer = t.doc
+    this.scratch = new JsonDocument(new JsonLimits())
+  }
+
+  /** Forget the last call, however it ended, and stand at `value` of `doc`. */
+  restart(doc: JsonDocument, value: JsonValue): void {
     this.doc = doc
     this.outer = doc
-    this.scratch = scratch
-    this.value = value
+    this.cutErrors(0)
+    this.reason = ""
+    this.work = 0
+    cutTo(this.saved, 0)
+    cutTo(this.marks, 0)
+    cutTo(this.todo, 0)
+    this.nameOf = -1
+    this.start = 0
+    this.flags = cell(this.t.nodeTracks, 0) === 1 ? JSON_SCHEMA_TRACK : 0
+    this.reach = JSON_SCHEMA_IN_PLACE
+    this.begin(0, value)
   }
 
   /** Count `n` steps, and give up past the limit. */
@@ -2433,12 +2452,8 @@ class JsonSchemaRun {
     }
   }
 
-  /** Walk the whole value and answer. */
+  /** Walk the whole value `restart` stood at, and answer. */
   run(): SchemaResult {
-    if (cell(this.t.nodeTracks, 0) === 1) {
-      this.flags = JSON_SCHEMA_TRACK
-    }
-    this.begin(0, this.value)
     while (this.reason === "") {
       if (this.op < this.end) {
         this.advance()
@@ -2452,7 +2467,9 @@ class JsonSchemaRun {
       return new SchemaResult(SCHEMA_UNUSABLE, this.reason, [], toI64(this.work))
     }
     if (this.has(JSON_SCHEMA_FAILED)) {
-      return new SchemaResult(SCHEMA_INVALID, "", this.errors, toI64(this.work))
+      const errors: SchemaError[] = this.errors
+      this.errors = []
+      return new SchemaResult(SCHEMA_INVALID, "", errors, toI64(this.work))
     }
     return new SchemaResult(SCHEMA_VALID, "", [], toI64(this.work))
   }
@@ -2470,7 +2487,7 @@ export class Schema {
   /** @internal */
   tables: JsonSchemaTables
   /** @internal */
-  scratch: JsonDocument
+  walk: JsonSchemaRun
 
   /**
    * @internal
@@ -2478,7 +2495,7 @@ export class Schema {
    */
   constructor(tables: JsonSchemaTables) {
     this.tables = tables
-    this.scratch = new JsonDocument(new JsonLimits())
+    this.walk = new JsonSchemaRun(tables)
   }
 
   /**
@@ -2501,7 +2518,8 @@ export class Schema {
     if (doc.kind(value) === JSON_VALUE_NONE) {
       return new SchemaResult(SCHEMA_UNUSABLE, "the handle names no value in this document", [], 0)
     }
-    return new JsonSchemaRun(this.tables, doc, this.scratch, value).run()
+    this.walk.restart(doc, value)
+    return this.walk.run()
   }
 }
 

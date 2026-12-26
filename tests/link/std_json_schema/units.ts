@@ -1,9 +1,9 @@
 // What the suite does not say: the fields and parameters of every keyword's
 // error, the order and number of them, the schemas `compile` refuses, and what
 // `validate` cannot answer.
-import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler, SchemaResult } from "nish/json-schema";
 import { Suite } from "nish/testing";
-import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow } from "./ask";
+import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
 /** `jsuAsk` held to `want`, stopping at the first failure. */
 const jsuFirst = (t: Suite, schema: string, value: string, want: string): void => {
@@ -232,6 +232,82 @@ const jsuResults = (t: Suite): void => {
   t.ok("results: a number too large to divide", jsuAsk(new SchemaCompiler(), '{"multipleOf":3}', "1e9999999999999999") === "unusable: a number is too large to divide by 3");
 };
 
+/** The handle each error of `result` holds. */
+const jsuHeld = (result: SchemaResult): string => {
+  const held: string[] = [];
+  for (const e of result.errors) {
+    held.push(`${e.value}`);
+  }
+  return held.join(" ");
+};
+
+/**
+ * One schema asked again and again answers as a new one would, whatever the
+ * value before left behind: `setMaxWork` or a depth stops it part way through
+ * `propertyNames`, a list of unevaluated members and a quiet branch.
+ */
+const jsuReuse = (t: Suite): void => {
+  const schema: string =
+    '{"$dynamicAnchor":"n","type":"object","propertyNames":{"maxLength":3},"properties":{"a":{"type":"string"},"n":{"$dynamicRef":"#n"},"q":{"not":{"allOf":[{"type":"array"},{"uniqueItems":true}]}}},"unevaluatedProperties":false}';
+  const long: string = jsuTimes(4000, "k", "");
+  const middling: string = jsuTimes(400, "k", "");
+  const values: string[] = [
+    '{"a":"x"}',
+    '{"a":1}',
+    '{"b":1}',
+    '{"long":1}',
+    '{"a":"x","b":1,"c":2}',
+    '{"q":[1,2]}',
+    '{"q":[1,1]}',
+    '{"n":{"n":{"a":2}}}',
+    '{"n":{"long":1}}',
+    `{"${long}":1}`,
+    `{"n":{"${long}":1}}`,
+    `{"q":["${long}","${long}"]}`,
+    `{"b":1,"${middling}":1}`,
+    "7",
+  ];
+  for (const all of [false, true]) {
+    const compiler = new SchemaCompiler();
+    compiler.setAllErrors(all);
+    compiler.setMaxWork(300);
+    const kept = jsuCompile(compiler, schema);
+    if (kept.isErr()) {
+      t.fail("reuse: the schema compiles", kept.error);
+      return;
+    }
+    const wrong: string[] = [];
+    const stops: string[] = [];
+    for (const before of values) {
+      const first = new JsuText(before);
+      for (const after of values) {
+        const second = new JsuText(after);
+        const old = kept.value.validate(first.doc, first.root);
+        const shown = jsuShow(old);
+        const fresh = jsuCompile(compiler, schema);
+        const now = kept.value.validate(second.doc, second.root);
+        const want = fresh.isOk() ? fresh.value.validate(second.doc, second.root) : now;
+        if (jsuShow(now) !== jsuShow(want) || jsuHeld(now) !== jsuHeld(want) || now.work !== want.work) {
+          wrong.push(`${after.substring(0, 40)} after ${before.substring(0, 40)}: ${jsuShow(now)}`);
+        }
+        if (jsuShow(old) !== shown) {
+          wrong.push(`${before.substring(0, 40)} changed by ${after.substring(0, 40)}`);
+        }
+        if (now.state === SCHEMA_UNUSABLE) {
+          stops.push(after);
+        }
+      }
+    }
+    const mode: string = all ? "every error" : "the first error";
+    if (wrong.length === 0) {
+      t.pass(`reuse: a kept schema answers as a new one, ${mode}`);
+    } else {
+      t.fail(`reuse: a kept schema answers as a new one, ${mode}`, wrong[0]);
+    }
+    t.ok(`reuse: some of those stop part way, ${mode}`, stops.length > 0);
+  }
+};
+
 /** Every check of this file. */
 export const jsuUnits = (t: Suite): void => {
   jsuKeywords(t);
@@ -240,4 +316,5 @@ export const jsuUnits = (t: Suite): void => {
   jsuMalformed(t);
   jsuOptions(t);
   jsuResults(t);
+  jsuReuse(t);
 };

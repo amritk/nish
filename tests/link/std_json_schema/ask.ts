@@ -16,6 +16,15 @@ export class JsuText {
   }
 }
 
+/** `n` copies of `one`, with `between` between them. */
+export const jsuTimes = (n: i32, one: string, between: string): string => {
+  const parts: string[] = [];
+  for (let i: i32 = 0; i < n; i++) {
+    parts.push(one);
+  }
+  return parts.join(between);
+};
+
 /** `schema` compiled by `compiler`. */
 export const jsuCompile = (compiler: SchemaCompiler, schema: string): Result<Schema, string> => {
   const text = new JsuText(schema);

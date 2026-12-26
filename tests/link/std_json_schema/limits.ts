@@ -4,16 +4,7 @@
 // missing would answer the large one too.
 import { JSON_SCHEMA_MAX_WORK, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
 import { Suite } from "nish/testing";
-import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow } from "./ask";
-
-/** `n` copies of `one`, with `between` between them. */
-const jsuTimes = (n: i32, one: string, between: string): string => {
-  const parts: string[] = [];
-  for (let i: i32 = 0; i < n; i++) {
-    parts.push(one);
-  }
-  return parts.join(between);
-};
+import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
 /** `0` to `n - 1`, each between `before` and `after`, with commas between them. */
 const jsuEach = (n: i32, before: string, after: string): string => {

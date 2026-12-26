@@ -121,6 +121,10 @@ PASS  results: the schema's document parsed again
 PASS  results: which is neither a pass nor a fail
 PASS  results: a number too large to compare
 PASS  results: a number too large to divide
+PASS  reuse: a kept schema answers as a new one, the first error
+PASS  reuse: some of those stop part way, the first error
+PASS  reuse: a kept schema answers as a new one, every error
+PASS  reuse: some of those stop part way, every error
 PASS  compile: 100000 subschemas
 PASS  compile: 100001 subschemas
 PASS  compile: 4096 resources
@@ -259,4 +263,4 @@ PASS  suite: the tests that wait
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 261 passed, 0 failed, 0 skipped
+std/json-schema: 265 passed, 0 failed, 0 skipped
