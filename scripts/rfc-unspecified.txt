@@ -95,7 +95,6 @@ std/net/http-compress.ts RFC9110
 std/net/http-fields.ts RFC3986
 std/net/http-fields.ts RFC7541
 std/net/http-fields.ts RFC8441
-std/net/http-fields.ts RFC9110
 std/net/http-fields.ts RFC9113
 std/net/http-fields.ts RFC9114
 std/net/http-fields.ts RFC9204
