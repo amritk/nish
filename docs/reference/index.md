@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 37 modules.
+Drawing into a frame of pixels and making short sounds: 41 modules.
 
 </scalar-card>
 
@@ -187,11 +187,15 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
 | [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound` or `gfxAddSound32`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
+| [`nish/gfx/cull`](gfx/cull.md) | Which things a camera can see, so a frame draws only those. |
+| [`nish/gfx/ease`](gfx/ease.md) | Values that settle into place at one speed on any screen. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
+| [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
+| [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |

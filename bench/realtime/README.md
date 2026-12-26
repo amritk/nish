@@ -107,7 +107,7 @@ each candidate:
 - `NISH_BENCH_BUILDS=1` races this checkout's scene linked four ways: for size
   and for speed, each with and without `--cpu simd128`.
 - `NISH_BENCH_CULL=plain` makes the `draw-data` row cull with the scene's plain
-  loop and not with `nish:simd`. It goes with either of the two above.
+  loop and not with `nish/gfx/cull`. It goes with either of the two above.
 
 ## The `--gpu` reading
 
@@ -531,7 +531,8 @@ the four builds drew the row's 2,000 frames within its limit of 600 seconds.
 
 ### WP111 S6: building draw data
 
-`scene.ts` culls four boxes at a time with `nish:simd`, and
+At this stage `scene.ts` culled four boxes at a time with a `nish:simd` loop of
+its own, which [WP113 S3](#wp113-s3-the-cull-from-the-library) replaced.
 `NISH_BENCH_CULL=plain` puts the plain loop back. Both with `NISH_BENCH_BUILDS=1`,
 5 rounds, the plain loop first and then the vector one, twice over. Medians, with
 the bands in brackets:
@@ -557,9 +558,34 @@ An earlier pair of runs in a slow spell read every cell 1.5 to 1.8 times as
 long. The fastest cell was the same, at 14.9 and 14.85 µs against 18.1 and
 19.05 with the plain loop.
 
-The cull works in 32 bits with a margin of a millimetre. `node tests/run.js
+The cull worked in 32 bits with a margin of a millimetre. `node tests/run.js
 realtime-bench` compares it with the plain loop over 20,000 frames, and fails if
-it drops a box that the plain loop keeps. It keeps one box more in 191 of them.
+it drops a box that the plain loop keeps. It kept a box more in 191 of them.
+
+### WP113 S3: the cull from the library
+
+`scene.ts` now takes the view's planes from `frustumPlanes` and asks
+`frustumSpheres4` in `nish/gfx/cull` about four boxes at a time, in place of its
+own loop. `node bench/realtime/run.mjs --only draw-data --rounds 9` with
+`NISH_BENCH_BASE` set to a checkout of `13a4cfdb`, whose scene is that of
+`5b49d877b` on `main`, three times over, on one Intel(R) Xeon(R) Processor @
+2.10GHz, 4 cores, Linux x64, Node v22.24.0. Each cell is the row's figure, then
+the medians of A and A′ with their spread in brackets, then the band, in µs:
+
+| Run | The library's cull | The scene's own cull |
+| --- | --- | --- |
+| 1 | 13.28: 13.55 (12.7–13.8), 12.95 (11.55–13.35), band 0.6 | 12.98: 12.9 (12.45–13.7), 13.05 (12.35–13.75), band 0.15 |
+| 2 | 13.23: 12.8 (12.2–13.65), 13.6 (12.35–13.85), band 0.8 | 13.35: 13.35 (12.4–13.8), 12.7 (12.35–13.75), band 0.65 |
+| 3 | 13.25: 13 (11.8–13.7), 13.55 (12.85–13.9), band 0.55 | 13.47: 13.5 (11.35–13.75), 13.45 (12.45–19.2), band 0.05 |
+
+**The two are level.** The library's cull read 0.3 µs slower in the first run,
+inside its band of 0.6, and 0.12 and 0.22 µs faster in the other two, inside its
+bands of 0.8 and 0.55. The row's budget is 40 µs. The module grew from 56,336 to
+56,870 bytes.
+
+The margin is still a millimetre, and no frame of the 20,000 drops a box that
+the plain loop keeps. In 187 of them the cull keeps one box more, and in 2 it
+keeps two more.
 
 ### WP111 S6: what is left in a frame
 

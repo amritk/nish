@@ -6,10 +6,14 @@
 
 ```ts
 import {
+  mat4Compose,
   mat4Identity,
+  mat4Invert,
   mat4LookAt,
   mat4Multiply,
+  mat4Orthographic,
   mat4Perspective,
+  mat4Rotate,
   mat4RotateY,
   mat4Scale,
   mat4Translate,
@@ -18,9 +22,21 @@ import {
 
 <scalar-grid cols="2">
 
+<scalar-card title="mat4​Compose" icon="phosphor/regular/function" href="#mat4compose">
+
+Write the matrix that places a thing: it scales first, turns second and moves last, in one call and with none of the products a chain of `mat4Multiply` would work out.
+
+</scalar-card>
+
 <scalar-card title="mat4​Identity" icon="phosphor/regular/function" href="#mat4identity">
 
 Write the identity matrix, which moves nothing.
+
+</scalar-card>
+
+<scalar-card title="mat4​Invert" icon="phosphor/regular/function" href="#mat4invert">
+
+Write the inverse of any matrix: the one that undoes it, so the product of the two is the identity.
 
 </scalar-card>
 
@@ -36,9 +52,21 @@ Write the product `a * b`: the matrix that applies `b` first and `a` second, so 
 
 </scalar-card>
 
+<scalar-card title="mat4​Orthographic" icon="phosphor/regular/function" href="#mat4orthographic">
+
+Write a projection with no perspective, for a right-handed camera looking down -Z: a box of the given width and height about the view's axis fills WebGPU's clip space, x and y from -1 to 1, depth 0 at `near` and 1 at `far`.
+
+</scalar-card>
+
 <scalar-card title="mat4​Perspective" icon="phosphor/regular/function" href="#mat4perspective">
 
 Write a perspective projection for a right-handed camera looking down -Z, into WebGPU's clip space: x and y from -1 to 1, depth 0 at `near` and 1 at `far`.
+
+</scalar-card>
+
+<scalar-card title="mat4​Rotate" icon="phosphor/regular/function" href="#mat4rotate">
+
+Write the rotation about any axis through the origin: a positive angle turns counter-clockwise seen from the axis's tip, looking back at the origin.
 
 </scalar-card>
 
@@ -73,18 +101,96 @@ at the near plane to 1 at the far one.
 
 </scalar-callout>
 
-Every function writes its whole answer into `out` and returns nothing. None
-of the seven allocates, on any path: each is stores into `out` and float
-arithmetic, so a frame that builds its camera here leaves the arena where it
-was. `tests/run.js`'s "nish/gfx/mat4: no function allocates" pins it on the
-emitted IR.
+Every function writes its whole answer into `out`. Only `mat4Invert` returns
+anything, whether there was an inverse to write. None allocates, on any
+path: each is stores into `out` and float arithmetic, so a frame that builds
+its camera here leaves the arena where it was. `tests/run.js`'s
+"nish/gfx/mat4: no function allocates" pins it on the emitted IR.
 
-An `out` shorter than 16 is left as it was, and `mat4Multiply` also leaves
-it when `a` or `b` is shorter than 16: that one length test is what proves
-every index, so the module has no panic site and a `--deny-panics` program
-can call it.
+An `out` shorter than 16 is left as it was, and so is any `out` when an array
+the function reads is too short: that one length test is what proves every
+index, so the module has no panic site and a `--deny-panics` program can call
+it.
 
 ## Functions
+
+### mat4Compose
+
+Write the matrix that places a thing: it scales first, turns second and moves
+last, in one call and with none of the products a chain of `mat4Multiply`
+would work out.
+
+The turn is a quaternion of `nish/gfx/quat`, x, y, z and w, at an offset, so
+one array holds a whole set of poses. It is taken to have length 1: one that
+has drifted also scales what it places, and `quatNormalize` puts it right.
+
+```ts
+const mat4Compose: (
+  out: Float32Array,
+  x: f32,
+  y: f32,
+  z: f32,
+  q: Float32Array,
+  at: i32,
+  sx: f32,
+  sy: f32,
+  sz: f32,
+) => void
+```
+
+<scalar-field name="out" type="Float32Array" required>
+
+the 16 floats to write; left as it was when it is shorter than 16 or `q` has no four floats at `at`
+
+</scalar-field>
+
+<scalar-field name="x" type="f32" required>
+
+where the thing goes, along x
+
+</scalar-field>
+
+<scalar-field name="y" type="f32" required>
+
+where it goes, along y
+
+</scalar-field>
+
+<scalar-field name="z" type="f32" required>
+
+where it goes, along z
+
+</scalar-field>
+
+<scalar-field name="q" type="Float32Array" required>
+
+the array that holds the turn
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+the index in `q` of the turn's x
+
+</scalar-field>
+
+<scalar-field name="sx" type="f32" required>
+
+the factor along the thing's own x
+
+</scalar-field>
+
+<scalar-field name="sy" type="f32" required>
+
+the factor along its own y
+
+</scalar-field>
+
+<scalar-field name="sz" type="f32" required>
+
+the factor along its own z
+
+</scalar-field>
 
 ### mat4Identity
 
@@ -97,6 +203,46 @@ const mat4Identity: (out: Float32Array) => void
 <scalar-field name="out" type="Float32Array" required>
 
 the 16 floats to write; a shorter array is left as it was
+
+</scalar-field>
+
+### mat4Invert
+
+Write the inverse of any matrix: the one that undoes it, so the product of
+the two is the identity. A view matrix's inverse places the camera, and a
+view-projection's takes a point on the screen back into the world, which is
+what `rayFromScreen` in `nish/gfx/ray` asks for.
+
+A matrix that flattens space, such as one with a scale of 0, has no inverse:
+the answer is false and `out` is left as it was. Only a determinant of
+exactly 0, or one that is not a finite number, counts. A matrix that rounding
+has left a hair away from flat is inverted, into very large numbers.
+
+`out` may be the same array as `m`: all of `m` is read first. The method is
+Laplace's expansion of the determinant by pairs of rows, worked in 64 bits.
+
+```ts
+const mat4Invert: (
+  out: Float32Array,
+  m: Float32Array,
+) => boolean
+```
+
+<scalar-field name="out" type="Float32Array" required>
+
+the 16 floats to write; left as it was when the answer is false
+
+</scalar-field>
+
+<scalar-field name="m" type="Float32Array" required>
+
+the matrix to undo
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+true when `out` holds the inverse, false when `m` has none or either array is shorter than 16
 
 </scalar-field>
 
@@ -200,11 +346,69 @@ the right matrix, applied first
 
 </scalar-field>
 
+### mat4Orthographic
+
+Write a projection with no perspective, for a right-handed camera looking
+down -Z: a box of the given width and height about the view's axis fills
+WebGPU's clip space, x and y from -1 to 1, depth 0 at `near` and 1 at `far`.
+A thing is drawn at one size at any distance, which is what a map, a light's
+shadow view and a flat overlay want.
+
+`near` and `far` swapped give reversed depth, as they do for
+`mat4Perspective`. Nothing is checked: a `width` or `height` of 0, or `near`
+equal to `far`, divides by zero.
+
+```ts
+const mat4Orthographic: (
+  out: Float32Array,
+  width: f32,
+  height: f32,
+  near: f32,
+  far: f32,
+) => void
+```
+
+<scalar-field name="out" type="Float32Array" required>
+
+the 16 floats to write; a shorter array is left as it was
+
+</scalar-field>
+
+<scalar-field name="width" type="f32" required>
+
+the width of the box in view
+
+</scalar-field>
+
+<scalar-field name="height" type="f32" required>
+
+the height of the box in view
+
+</scalar-field>
+
+<scalar-field name="near" type="f32" required>
+
+the distance to the plane drawn at depth 0; 0 or below is allowed
+
+</scalar-field>
+
+<scalar-field name="far" type="f32" required>
+
+the distance to the plane drawn at depth 1
+
+</scalar-field>
+
 ### mat4Perspective
 
 Write a perspective projection for a right-handed camera looking down -Z,
 into WebGPU's clip space: x and y from -1 to 1, depth 0 at `near` and 1 at
 `far`.
+
+For reversed depth, hand it the two planes the other way round: `near` the
+far distance and `far` the near one. Depth then runs from 1 at the near plane
+to 0 at the far one, which spreads a float depth buffer's precision over the
+whole view instead of crowding it against the camera. Such a pass clears its
+depth to 0 and keeps the greater depth.
 
 Nothing is checked: an `aspect` of 0, a `fovY` of 0 or `near` equal to `far`
 divides by zero and writes infinities or NaN, as the arithmetic gives them.
@@ -239,13 +443,63 @@ the view's width over its height
 
 <scalar-field name="near" type="f32" required>
 
-the distance to the near plane, above 0
+the distance to the plane drawn at depth 0, above 0: the near plane, or the far one for reversed depth
 
 </scalar-field>
 
 <scalar-field name="far" type="f32" required>
 
-the distance to the far plane, above `near`
+the distance to the plane drawn at depth 1, above 0: the far plane, or the near one for reversed depth
+
+</scalar-field>
+
+### mat4Rotate
+
+Write the rotation about any axis through the origin: a positive angle turns
+counter-clockwise seen from the axis's tip, looking back at the origin. It
+replaces `out`; to turn an existing matrix, multiply the two with
+`mat4Multiply`. Rodrigues' rotation formula, as a matrix.
+
+The axis may have any length. One of no length names no direction, and gets
+the identity rather than NaN.
+
+```ts
+const mat4Rotate: (
+  out: Float32Array,
+  x: f32,
+  y: f32,
+  z: f32,
+  radians: f32,
+) => void
+```
+
+<scalar-field name="out" type="Float32Array" required>
+
+the 16 floats to write; a shorter array is left as it was
+
+</scalar-field>
+
+<scalar-field name="x" type="f32" required>
+
+the axis's x
+
+</scalar-field>
+
+<scalar-field name="y" type="f32" required>
+
+the axis's y
+
+</scalar-field>
+
+<scalar-field name="z" type="f32" required>
+
+the axis's z
+
+</scalar-field>
+
+<scalar-field name="radians" type="f32" required>
+
+the angle, in radians
 
 </scalar-field>
 
