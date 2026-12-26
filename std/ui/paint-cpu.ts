@@ -32,10 +32,14 @@
  * "Fast Rounded Rectangle Shadows": exact across, and four samples down.
  */
 
+import { Coverage, floored } from "../font/raster"
+import { Outline } from "../font/ttf"
 import { rasterText } from "../raster"
 import { Framebuffer, tryFramebuffer } from "../term-pixels"
-import { DisplayList, EXTRA, Op, OPS, STOPS } from "./display-list"
+import { ATLAS_SHIFTS, ATLAS_SIDE, drawGlyph, GlyphAtlas } from "./atlas"
+import { DisplayList, EXTRA, GLYPH_BYTES, Op, OPS, STOPS } from "./display-list"
 import { Paint } from "./paint"
+import { Face } from "./text"
 
 const NONE: f64 = 0
 const HALF: f64 = 0.5
@@ -44,9 +48,15 @@ const BRIGHTEST: f64 = 255
 const DEGREE: f64 = 0.017453292519943295
 const TURN: f64 = 360
 const NO_PIXEL: i32 = 0
+// The parts of a pixel that the places of the glyphs of a run are in, and that a glyph is drawn at.
+const PARTS: f64 = 64
+const QUARTERS: f64 = toF64(ATLAS_SHIFTS)
+// Further out than a glyph is that has a pixel in the picture.
+const FARTHEST: i32 = 1000000
 const WHITE: i32 = 1
 // More clips than memory holds, and few enough that their products fit.
 const DEEPEST: i32 = 100000000
+const LOWEST: i64 = -100000000
 
 // The font is ASCII 32 to 126, in cells of 6 by 7 font pixels whose last column is blank.
 const GLYPHS: string =
@@ -78,14 +88,6 @@ const covered = (distance: f64): f64 => unit(HALF - distance)
 
 const channel = (colour: u32, shift: u32): f64 => toF64((colour >> shift) & 0xff)
 
-// `v` as a whole number from `low` to `high`, rounded down.
-const whole = (v: f64, low: i32, high: i32): i32 => {
-  if (v > toF64(low)) {
-    return v < toF64(high) ? toI32(Math.floor(v)) : high
-  }
-  return low
-}
-
 const larger = (a: i32, b: i32): i32 => (a > b ? a : b)
 
 // The count after pushing one more, and the place of the last one, which is -1 when there is none.
@@ -94,6 +96,17 @@ const after = (count: i32): i32 => (count < DEEPEST ? count + 1 : count)
 const before = (count: i32): i32 => (count > 0 ? count - 1 : -1)
 
 const lesser = (a: i32, b: i32): i32 => (a < b ? a : b)
+
+// The sum and the difference of two places that are in the picture or near it, which no other is asked for.
+const near = (v: i64): i32 => (v > LOWEST && v < toI64(DEEPEST) ? toI32(v) : 0)
+
+const plus = (a: i32, b: i32): i32 => near(toI64(a) + toI64(b))
+
+const less = (a: i32, b: i32): i32 => near(toI64(a) - toI64(b))
+
+// Two bytes of a glyph run, the lowest first.
+const pair = (list: DisplayList, at: i32): i32 =>
+  at < OPS ? toI32(list.byte(at)) | (toI32(list.byte(at + 1)) << 8) : 0
 
 // Abramowitz and Stegun, 7.1.27, which is within 0.0005: an eighth of a level.
 const erf = (x: f64): f64 => {
@@ -198,8 +211,8 @@ class Round {
       bottom < this.bottomRight ? this.bottomRight : NONE
     )
     // A column's centre is half a pixel in, and it is whole from half a pixel past the edge.
-    const from = whole(Math.ceil(this.left + most(left, HALF) - HALF), low, high)
-    const to = whole(this.right - most(right, HALF) + HALF, low, high)
+    const from = floored(Math.ceil(this.left + most(left, HALF) - HALF), low, high)
+    const to = floored(this.right - most(right, HALF) + HALF, low, high)
     if (to > from) {
       this.from = from
       this.to = to
@@ -251,6 +264,8 @@ export class CpuPainter {
   private softCount: i32 = 0
   private readonly opacities: f64[] = []
   private opacityCount: i32 = 0
+  // The number of the picture, for the atlases.
+  private painted: i32 = 0
   private opacity: f64 = 1
 
   // The pixels the op may touch.
@@ -264,6 +279,10 @@ export class CpuPainter {
   private green: f64 = 0
   private blue: f64 = 0
   private alpha: f64 = 0
+
+  // Where a glyph goes that has no room in an atlas.
+  private readonly outline: Outline = new Outline()
+  private readonly drawn: Coverage = new Coverage()
 
   private readonly outer: Round = new Round()
   private readonly inner: Round = new Round()
@@ -346,6 +365,7 @@ export class CpuPainter {
    * @param list - the list.
    */
   draw(list: DisplayList): void {
+    this.begin()
     this.unwind()
     this.run(list, NO_PIXEL, list.length)
     this.unwind()
@@ -358,6 +378,7 @@ export class CpuPainter {
    * @param paint - the tree's paint, after `update`.
    */
   repaint(paint: Paint): void {
+    this.begin()
     for (let i: i32 = 0; i < paint.damageCount; i++) {
       this.limit(paint.damageLeft(i), paint.damageTop(i), paint.damageRight(i), paint.damageBottom(i))
       this.clear(paint.backdrop)
@@ -517,10 +538,10 @@ export class CpuPainter {
     }
     x1 = larger(x0, x1)
     y1 = larger(y0, y1)
-    this.x0 = whole(left, x0, x1)
-    this.y0 = whole(top, y0, y1)
-    this.x1 = whole(Math.ceil(right), x0, x1)
-    this.y1 = whole(Math.ceil(bottom), y0, y1)
+    this.x0 = floored(left, x0, x1)
+    this.y0 = floored(top, y0, y1)
+    this.x1 = floored(Math.ceil(right), x0, x1)
+    this.y1 = floored(Math.ceil(bottom), y0, y1)
   }
 
   // The same for a box grown by `more`.
@@ -776,7 +797,105 @@ export class CpuPainter {
     }
   }
 
+  // Starts another picture, which is how an atlas knows the glyphs that nothing uses any more.
+  private begin(): void {
+    const { painted } = this
+    this.painted = painted < OPS ? painted + 1 : 0
+  }
+
+  // A line of text in a font of its own.
+  private drawRun(list: DisplayList, op: i32, face: Face): void {
+    const left = list.num(op, 0)
+    const height = list.num(op, 2)
+    const first = toI32(list.num(op, 3))
+    const count = toI32(list.num(op, 4)) / GLYPH_BYTES
+    if (height <= 0 || first < 0 || first >= OPS) {
+      return
+    }
+    const boxX = list.num(op, 5)
+    const boxY = list.num(op, 6)
+    this.bounds(boxX, boxY, boxX + list.num(op, 7), boxY + list.num(op, 8))
+    if (this.x0 >= this.x1 || this.y0 >= this.y1) {
+      return
+    }
+    this.dye(list.colour(op, 0))
+    const atlas = face.atlas(height, this.painted)
+    const row = floored(list.num(op, 1) + HALF, -FARTHEST, FARTHEST)
+    const { drawn, outline } = this
+    for (let i: i32 = 0; i < count && i < OPS; i++) {
+      const at = first + i * GLYPH_BYTES
+      const glyph = pair(list, at)
+      const across = pair(list, at + 2) | (pair(list, at + 4) << 16)
+      // The nearest quarter of a pixel, which is what the glyph was drawn for.
+      const x = Math.round((left + toF64(across) / PARTS) * QUARTERS) / QUARTERS
+      const column = Math.floor(x)
+      const quarter = toI32((x - column) * QUARTERS)
+      const start = floored(column, -FARTHEST, FARTHEST)
+      if (atlas === null) {
+        drawGlyph(face.font, glyph, height, quarter, outline, drawn)
+        this.cover(drawn, start, row)
+        continue
+      }
+      const place = atlas.find(glyph, quarter)
+      if (place >= 0) {
+        this.stamp(atlas, place, start, row)
+      } else {
+        this.cover(atlas.drawn, start, row)
+      }
+    }
+  }
+
+  // Draws a glyph that is in an atlas, with its origin at a pixel.
+  private stamp(atlas: GlyphAtlas, place: i32, column: i32, row: i32): void {
+    const left = plus(column, atlas.left(place))
+    const top = plus(row, atlas.top(place))
+    const fromX = atlas.x(place)
+    const fromY = atlas.y(place)
+    const { alpha } = atlas
+    const right = lesser(plus(left, atlas.width(place)), this.x1)
+    const bottom = lesser(plus(top, atlas.height(place)), this.y1)
+    for (let py = larger(top, this.y0); py < bottom; py++) {
+      const y = plus(fromY, less(py, top))
+      for (let px = larger(left, this.x0); px < right; px++) {
+        const x = plus(fromX, less(px, left))
+        if (x < 0 || x >= ATLAS_SIDE || y < 0 || y >= ATLAS_SIDE) {
+          return
+        }
+        const at = y * ATLAS_SIDE + x
+        if (at < toI32(alpha.length)) {
+          this.ink(px, py, toI32(alpha[at]))
+        }
+      }
+    }
+  }
+
+  // Draws a glyph that is in no atlas, with its origin at a pixel.
+  private cover(glyph: Coverage, column: i32, row: i32): void {
+    const left = plus(column, glyph.left)
+    const top = plus(row, glyph.top)
+    const right = lesser(plus(left, glyph.width), this.x1)
+    const bottom = lesser(plus(top, glyph.height), this.y1)
+    for (let py = larger(top, this.y0); py < bottom; py++) {
+      for (let px = larger(left, this.x0); px < right; px++) {
+        this.ink(px, py, glyph.at(less(px, left), less(py, top)))
+      }
+    }
+  }
+
+  // Blends a pixel of a glyph, of which 0 to 255 is covered.
+  private ink(px: i32, py: i32, amount: i32): void {
+    if (amount > 0) {
+      const k = toF64(amount) / BRIGHTEST
+      this.blend(px, py, k * this.through(toF64(px) + HALF, toF64(py) + HALF))
+    }
+  }
+
   private drawGlyphs(list: DisplayList, op: i32): void {
+    const face = list.face(op)
+    if (face !== null) {
+      this.drawRun(list, op, face)
+      return
+    }
     const left = list.num(op, 0)
     const top = list.num(op, 1)
     const scale = list.num(op, 2)
@@ -792,8 +911,8 @@ export class CpuPainter {
     }
     this.dye(list.colour(op, 0))
     // Only the glyphs in sight, so a long line costs what shows of it.
-    const from = whole((toF64(this.x0) - left) / advance, NO_PIXEL, count)
-    const to = whole(Math.ceil((toF64(this.x1) - left) / advance), NO_PIXEL, count)
+    const from = floored((toF64(this.x0) - left) / advance, NO_PIXEL, count)
+    const to = floored(Math.ceil((toF64(this.x1) - left) / advance), NO_PIXEL, count)
     const { x0, x1 } = this
     for (let i = from; i < to; i++) {
       if (i < 0 || i >= OPS) {
@@ -801,8 +920,8 @@ export class CpuPainter {
       }
       const x = left + advance * toF64(i)
       const code = toI32(list.byte(first + i)) - GLYPH_FIRST
-      const start = whole(x, x0, x1)
-      const end = whole(Math.ceil(x + advance), x0, x1)
+      const start = floored(x, x0, x1)
+      const end = floored(Math.ceil(x + advance), x0, x1)
       for (let py = this.y0; py < this.y1; py++) {
         for (let px = start; px < end; px++) {
           const k = this.inkIn(
@@ -824,12 +943,12 @@ export class CpuPainter {
     const { font } = this
     const right = left + side
     const bottom = top + side
-    const x1 = whole(Math.ceil(right), NO_PIXEL, GLYPH_ACROSS)
-    const y1 = whole(Math.ceil(bottom), NO_PIXEL, GLYPH_DOWN)
+    const x1 = floored(Math.ceil(right), NO_PIXEL, GLYPH_ACROSS)
+    const y1 = floored(Math.ceil(bottom), NO_PIXEL, GLYPH_DOWN)
     let ink = NONE
-    for (let y = whole(top, NO_PIXEL, GLYPH_DOWN); y < y1; y++) {
+    for (let y = floored(top, NO_PIXEL, GLYPH_DOWN); y < y1; y++) {
       const down = least(bottom, toF64(y) + 1) - most(top, toF64(y))
-      for (let x = whole(left, NO_PIXEL, GLYPH_ACROSS); x < x1; x++) {
+      for (let x = floored(left, NO_PIXEL, GLYPH_ACROSS); x < x1; x++) {
         if (y < 0 || y >= GLYPH_DOWN || glyph < 0 || glyph >= GLYPH_COUNT || x < 0 || x >= GLYPH_ACROSS) {
           continue
         }

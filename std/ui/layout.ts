@@ -202,8 +202,8 @@ export class Measured {
 export type Measure = (n: UiNode, room: f64, out: Measured) => void
 
 // The cell of `std/raster`'s font is 6 wide and 8 high, with 7 above the baseline.
-// The text stays on one line, however little room there is.
-const measureKind = (n: UiNode, _room: f64, out: Measured): void => {
+// A text in it stays on one line, however little room there is.
+const measureKind = (n: UiNode, room: f64, out: Measured): void => {
   const cell = toF64(n.fontPx) / 8
   const count = n.glyphs()
   if (n.isImage) {
@@ -211,6 +211,13 @@ const measureKind = (n: UiNode, _room: f64, out: Measured): void => {
     out.h = toF64(n.naturalH)
     out.baseline = out.h
   } else if (count > 0) {
+    const lines = n.lines(room)
+    if (lines !== null) {
+      out.w = lines.width
+      out.h = lines.height
+      out.baseline = lines.baseline
+      return
+    }
     out.w = toF64(count) * 6 * cell
     out.h = 8 * cell
     out.baseline = 7 * cell
@@ -544,6 +551,13 @@ export class Layout {
   }
 
   // --- small readers ---
+
+  // The width there is for the content of a node, before it is rounded: what the text
+  // in it was measured for.
+  /** @internal */
+  inside(id: i32): f64 {
+    return larger(this.got(id, BOX) - this.edges(id, 0), 0)
+  }
 
   private got(id: i32, what: i32): f64 {
     return read(this.results, cell(id, RESULTS, what))
