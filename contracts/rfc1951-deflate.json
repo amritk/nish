@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "7485906a43d7559084a704e0502f9d48e63591c34ab1011df9e712dc39a6b787"
+    "sha256": "63f8ac4beecbc180e13a20de5eba863039fe6358960aa817ed69aeb81a0addac"
   },
   "sources": [
     {
@@ -4776,6 +4776,1434 @@
         }
       },
       "samples": 6
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-TWO-BLOCKS",
+      "title": "the same for data that takes a Huffman block and then a stored one, from eight starts",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 4096,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 4096,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "r",
+          "type": "bytes",
+          "minLen": 4096,
+          "maxLen": 4096
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 4,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "p",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "t"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 24600
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "p"
+                    },
+                    {
+                      "var": "p"
+                    }
+                  ]
+                },
+                {
+                  "var": "r"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e0",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e1",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 1
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e2",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 2
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e3",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 3
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e4",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 4
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e5",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 5
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e6",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 13
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e7",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 14
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e0"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e0"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e1"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e1"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 1
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e2"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e2"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 2
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e3"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e3"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 3
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e4"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e4"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 4
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e5"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e5"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 5
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e6"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e6"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 13
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e7"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e7"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 14
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 2
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-FAR",
+      "title": "the same for a text that comes back 25000 bytes later, whose matches use the first and the last distance code only",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 400,
+          "maxLen": 400,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "int": 24600
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "s"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 10
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-LONG-CODE",
+      "title": "the same for a text with characters rare enough to take a code of 15 bits",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 4096,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 4096,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "u",
+          "type": "string",
+          "minLen": 4096,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 4,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "utf8",
+                          "args": [
+                            {
+                              "var": "s"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "utf8",
+                          "args": [
+                            {
+                              "str": "d;m<I,6<a;0.0<H,v:R(H;4<p<i<x;F.a;i;I.h<p;g.D<n<Z;d,N<n;O.y:v.N<P.2;z;5;7&T;H<G;X.6;R<k)G:g;1<0:j;O;9<l;y;t<v)B<j<B.i<z.u<t;Z<g<J;g;E<r<s;H.W,F.r<o;A;S&i.S;J;Q;b.M<J<W;m(n,m<z<L<c<P<O<b<V;q,S<U:E<I<d:V<X<3<0;o,1<j;M:u<c;S:m<g:i<S<I*6<l:W;9%f(R<5;3:D;O:s.9:n.k;0;u<S;0:r<2;5.H<K<e;A<5<A.Q:U,c;D<Q;3,h<O:S*U:r*8<6;b;n<A<v<q,I<U,z:L<H;V:7<5:m:B*X;i<k<Y<3,C,3*D<w<y:N<q<N;L<E.C:W<E<K;v<t<k;x<M;O*3.E.o:X;N<Q<K)4<i.R<7:t<3:n<1,0;t;a;Y,3;b<m;d<u;I<0<C:e<A,E<1;T<s<L.K;j<M<X;y<U!e.O.L;C<r;P;f;F;E.Z;Y<6(p;j;K:2<9;2<o:T<7;3<N<S*z(A;p<n.J:d;q;Q*p<8<N:U<B<h:z;z<9<s:p<o<d,H<4<f<M.8<R<d;y:T.B;o<G<x<8;F<e<T<D&V<u<p.I<W<g;P:J<I:f<d<8.w:W.v;R)7<M:x<Y:w;x(Y:8<8,O;r;Z:E.5<b;c<v.1;a.w;Q<l<k:N;c,b<W.9<0,w:R<3;K<z:e;6,x)h;7;M<6<e:o<m<a,S:z<f*G;2;r*L;o;d;H:H;6.z;B<6,Y<D<V.x;9;l<H<C<8:B;8:0.3;P,C:k:F<i:2;w;j)b:q;O<1<7<E;q<2<h<G:5<V<y<Z<F<T,U:Z<A;u,K<P;T:Y:q<Q,u<Q:a;z.L*c<a<U<n<Q.c%1<v;B;7.F<P:w<H:9)h:Q;8<y;X;W;V<o.O:I<b<2:9<B<H<6<Z:5;y.Y<h;f<f<r&N:h:0;e;j*K,p<g<4:M<g)5;M;U<6<F<W:M;8;8.a<7<Y;6<K:R;J<u:v<E<B;p;R(V.p*U.I;X<X(4*h*m.e<B<t<7.D:3;6;k<T.K<P<b<q;5<1:Q,F:n,5<r:T:d<X<L:j<5.Z:B<Z.C*9:C<Y.O)t;s;k;P<t.E;a<N<k<C<Q<d<D<s.4;p.b:Y<X:m;4;J*7<C<q<D)k<R;U;J.C;X%F*9.2:O*l;n#K<q:t:i.m;l;A)7*4)5,G.p,Z<q<9:g<U;0,M*a<s,e:I:t;W<a<t<c:Q<f;z*T<l,L.f:O&z;U,C;g<O<A:k;V;7<G<t<U<i<O;L;r<0<1<x:A<w:H<y<1<n<I;e<i<3<u<y<r<C;G<a:c<J<w;o:a<4;S;S<H<A<z;s<V:k<8<i;0<0<N.T:u;f:v)z:2:8:D<p:6<z<D;N;h<T;7)Y<L;w<j<c<F;1<R;N<B<B:l<N*E<J:O<T:J;m<f:A;M,W.V,"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "t"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "u"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 2
     },
     {
       "kind": "property",

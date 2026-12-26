@@ -221,6 +221,54 @@ forall (s: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTU
 ~~~
 
 ~~~ ts-property
+// P-ROUND-TRIP-TWO-BLOCKS covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — the same for data that takes a Huffman block and then a stored one, from eight starts
+// samples: 2
+forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, t: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, r: u8[] /* 4096..4096 */, level: i32 /* 4..9 */) =>
+  {
+    const p = utf8(s).concat(utf8(t)).concat(zeros(24600))
+    const d = p.concat(p).concat(r)
+    const e0 = deflateCompress(d, level)
+    const e1 = deflateCompress(d.slice(1, d.length), level)
+    const e2 = deflateCompress(d.slice(2, d.length), level)
+    const e3 = deflateCompress(d.slice(3, d.length), level)
+    const e4 = deflateCompress(d.slice(4, d.length), level)
+    const e5 = deflateCompress(d.slice(5, d.length), level)
+    const e6 = deflateCompress(d.slice(13, d.length), level)
+    const e7 = deflateCompress(d.slice(14, d.length), level)
+    return e0 !== null && unwrap(deflateDecompress(unwrap(e0), d.length)) === d &&
+      e1 !== null && unwrap(deflateDecompress(unwrap(e1), d.length)) === d.slice(1, d.length) &&
+      e2 !== null && unwrap(deflateDecompress(unwrap(e2), d.length)) === d.slice(2, d.length) &&
+      e3 !== null && unwrap(deflateDecompress(unwrap(e3), d.length)) === d.slice(3, d.length) &&
+      e4 !== null && unwrap(deflateDecompress(unwrap(e4), d.length)) === d.slice(4, d.length) &&
+      e5 !== null && unwrap(deflateDecompress(unwrap(e5), d.length)) === d.slice(5, d.length) &&
+      e6 !== null && unwrap(deflateDecompress(unwrap(e6), d.length)) === d.slice(13, d.length) &&
+      e7 !== null && unwrap(deflateDecompress(unwrap(e7), d.length)) === d.slice(14, d.length)
+  }
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP-FAR covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — the same for a text that comes back 25000 bytes later, whose matches use the first and the last distance code only
+// samples: 10
+forall (s: string /* 400..400 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 1..9 */) =>
+  {
+    const d = utf8(s).concat(zeros(24600)).concat(utf8(s))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP-LONG-CODE covers R-DEFLATE, R-INFLATE — the same for a text with characters rare enough to take a code of 15 bits
+// samples: 2
+forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, t: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, u: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 4..9 */) =>
+  {
+    const d = utf8(s).concat(utf8("d;m<I,6<a;0.0<H,v:R(H;4<p<i<x;F.a;i;I.h<p;g.D<n<Z;d,N<n;O.y:v.N<P.2;z;5;7&T;H<G;X.6;R<k)G:g;1<0:j;O;9<l;y;t<v)B<j<B.i<z.u<t;Z<g<J;g;E<r<s;H.W,F.r<o;A;S&i.S;J;Q;b.M<J<W;m(n,m<z<L<c<P<O<b<V;q,S<U:E<I<d:V<X<3<0;o,1<j;M:u<c;S:m<g:i<S<I*6<l:W;9%f(R<5;3:D;O:s.9:n.k;0;u<S;0:r<2;5.H<K<e;A<5<A.Q:U,c;D<Q;3,h<O:S*U:r*8<6;b;n<A<v<q,I<U,z:L<H;V:7<5:m:B*X;i<k<Y<3,C,3*D<w<y:N<q<N;L<E.C:W<E<K;v<t<k;x<M;O*3.E.o:X;N<Q<K)4<i.R<7:t<3:n<1,0;t;a;Y,3;b<m;d<u;I<0<C:e<A,E<1;T<s<L.K;j<M<X;y<U!e.O.L;C<r;P;f;F;E.Z;Y<6(p;j;K:2<9;2<o:T<7;3<N<S*z(A;p<n.J:d;q;Q*p<8<N:U<B<h:z;z<9<s:p<o<d,H<4<f<M.8<R<d;y:T.B;o<G<x<8;F<e<T<D&V<u<p.I<W<g;P:J<I:f<d<8.w:W.v;R)7<M:x<Y:w;x(Y:8<8,O;r;Z:E.5<b;c<v.1;a.w;Q<l<k:N;c,b<W.9<0,w:R<3;K<z:e;6,x)h;7;M<6<e:o<m<a,S:z<f*G;2;r*L;o;d;H:H;6.z;B<6,Y<D<V.x;9;l<H<C<8:B;8:0.3;P,C:k:F<i:2;w;j)b:q;O<1<7<E;q<2<h<G:5<V<y<Z<F<T,U:Z<A;u,K<P;T:Y:q<Q,u<Q:a;z.L*c<a<U<n<Q.c%1<v;B;7.F<P:w<H:9)h:Q;8<y;X;W;V<o.O:I<b<2:9<B<H<6<Z:5;y.Y<h;f<f<r&N:h:0;e;j*K,p<g<4:M<g)5;M;U<6<F<W:M;8;8.a<7<Y;6<K:R;J<u:v<E<B;p;R(V.p*U.I;X<X(4*h*m.e<B<t<7.D:3;6;k<T.K<P<b<q;5<1:Q,F:n,5<r:T:d<X<L:j<5.Z:B<Z.C*9:C<Y.O)t;s;k;P<t.E;a<N<k<C<Q<d<D<s.4;p.b:Y<X:m;4;J*7<C<q<D)k<R;U;J.C;X%F*9.2:O*l;n#K<q:t:i.m;l;A)7*4)5,G.p,Z<q<9:g<U;0,M*a<s,e:I:t;W<a<t<c:Q<f;z*T<l,L.f:O&z;U,C;g<O<A:k;V;7<G<t<U<i<O;L;r<0<1<x:A<w:H<y<1<n<I;e<i<3<u<y<r<C;G<a:c<J<w;o:a<4;S;S<H<A<z;s<V:k<8<i;0<0<N.T:u;f:v)z:2:8:D<p:6<z<D;N;h<T;7)Y<L;w<j<c<F;1<R;N<B<B:l<N*E<J:O<T:J;m<f:A;M,W.V,")).concat(utf8(t)).concat(utf8(u))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
 // P-ROUND-TRIP-HIGH-BIT covers R-DEFLATE, R-INFLATE — the same for a text that comes back with only the high bit of its last byte changed
 // samples: 200
 forall (s: string /* 3..24 "abcdefgh" */, c: i32 /* 0..127 */, level: i32 /* 1..9 */) =>
