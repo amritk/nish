@@ -173,17 +173,21 @@ const prfPlain = (
 ): u8[] | null => {
   const labelLength: i32 = toI32(label.length)
   const seedLength: i32 = toI32(seed.length)
+  // The bounds the sums below need, in literals the prover reads: 1024 is
+  // `TLS12_PRF_MAX_OUTPUT` and `TLS12_PRF_MAX_SEED`, 48 is `SHA384_SIZE`.
   if (
     (hashLength !== SHA256_SIZE && hashLength !== SHA384_SIZE) ||
+    hashLength < 32 ||
+    hashLength > 48 ||
     length < 1 ||
-    length > TLS12_PRF_MAX_OUTPUT ||
-    labelLength > TLS12_PRF_MAX_SEED ||
-    seedLength > TLS12_PRF_MAX_SEED ||
+    length > 1024 ||
+    labelLength > 1024 ||
+    seedLength > 1024 ||
     !labelAscii(label)
   ) {
     return null
   }
-  // The tests above keep the three lengths under 2^12, which `toU16` keeps exactly.
+  // `toU16` keeps every length below exactly.
   const labelSeed: u8[] = new Array<u8>(toU16(labelLength + seedLength))
   for (let k: i32 = 0; k < labelLength && k < toI32(labelSeed.length); k += 1) {
     labelSeed[k] = toU8(toI32(label.charCodeAt(k)))
@@ -195,7 +199,7 @@ const prfPlain = (
 
   const out: u8[] = new Array<u8>(toU16(length))
   let chain: u8[] = labelSeed
-  for (let at: i32 = 0; at < length && at <= TLS12_PRF_MAX_OUTPUT; at += hashLength) {
+  for (let at: i32 = 0; at >= 0 && at < length && at <= 1024; at += hashLength) {
     const next: u8[] = hmacOf(hashLength, key, chain)
     wipe(chain)
     chain = next
@@ -301,6 +305,10 @@ export const tls12KeysInto = (
     toI32(clientIv.length) !== ivLength ||
     toI32(serverIv.length) !== ivLength
   ) {
+    return false
+  }
+  // The largest key and IV of any suite, in literals the prover reads.
+  if (keyLength < 0 || keyLength > 32 || ivLength < 0 || ivLength > 12) {
     return false
   }
   const seed: u8[] = new Array<u8>(64)

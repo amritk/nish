@@ -8,6 +8,7 @@ PASS  no bytes asked for
 PASS  a negative length
 PASS  an output past the limit
 PASS  SHA-1's hash length
+PASS  a hash length between the two
 PASS  a label and a seed at their limits
 PASS  a label past the limit
 PASS  a seed past the limit
@@ -37,4 +38,4 @@ PASS  the server's verify_data, SHA-384
 PASS  verify_data over a transcript hash one byte too long
 PASS  verify_data under a master secret of 47 bytes
 PASS  verify_data under SHA-1
-net/tls/prf12: 39 passed, 0 failed, 0 skipped
+net/tls/prf12: 40 passed, 0 failed, 0 skipped

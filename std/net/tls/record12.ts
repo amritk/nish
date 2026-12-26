@@ -268,10 +268,19 @@ export class Tls12RecordProtection {
     }
     // The bounds the sums below need, in literals the prover reads: 16384 is
     // `TLS_MAX_PLAINTEXT`, and no buffer a record is written to reaches 2^30.
-    if (off < 0 || off > 1073741823 || len < 0 || len > 16384 || at < 0 || at > 1073741823) {
+    const explicit: i32 = this.explicitSize()
+    if (
+      off < 0 ||
+      off > 1073741823 ||
+      len < 0 ||
+      len > 16384 ||
+      at < 0 ||
+      at > 1073741823 ||
+      explicit < 0 ||
+      explicit > 8
+    ) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    const explicit: i32 = this.explicitSize()
     const body: i32 = explicit + len + TLS_RECORD_TAG_SIZE
     if (!tlsRecordWindowFits(toI32(out.length), at, TLS_RECORD_HEADER_SIZE + body)) {
       return -TLS_ALERT_INTERNAL_ERROR
@@ -340,6 +349,7 @@ export class Tls12RecordProtection {
     }
     // `declared` is at most `TLS_MAX_RECORD` (16645), and no buffer a record
     // is read from reaches 2^30. The guard states both for the sums below.
+    const explicit: i32 = this.explicitSize()
     if (
       declared !== len ||
       off < 0 ||
@@ -348,7 +358,9 @@ export class Tls12RecordProtection {
       len > 16645 ||
       off + 4 >= toI32(record.length) ||
       at < 0 ||
-      at > 1073741823
+      at > 1073741823 ||
+      explicit < 0 ||
+      explicit > 8
     ) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
@@ -359,7 +371,6 @@ export class Tls12RecordProtection {
     if (((toI32(record[off + 1]) << 8) | toI32(record[off + 2])) !== TLS_LEGACY_VERSION) {
       return -TLS_ALERT_PROTOCOL_VERSION
     }
-    const explicit: i32 = this.explicitSize()
     const length: i32 = len - TLS_RECORD_HEADER_SIZE - explicit - TLS_RECORD_TAG_SIZE
     if (length < 0) {
       return -TLS_ALERT_BAD_RECORD_MAC

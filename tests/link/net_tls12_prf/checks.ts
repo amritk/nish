@@ -215,6 +215,7 @@ const prfChecks = (t: Suite): void => {
     "null"
   );
   t.eqStr("SHA-1's hash length", prfHex(toI32(20), key, "x", [], one), "null");
+  t.eqStr("a hash length between the two", prfHex(toI32(40), key, "x", [], one), "null");
   const widest: string = repeated("x", TLS12_PRF_MAX_SEED);
   t.eqI32(
     "a label and a seed at their limits",
