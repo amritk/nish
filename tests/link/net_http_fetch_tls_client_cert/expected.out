@@ -1,0 +1,34 @@
+PASS  the code has a name
+PASS  a certificate with no key: FetchSyncClient
+PASS  a certificate with no key: fetch
+PASS  a certificate with no key: and neither connected
+PASS  a key with no certificate: FetchSyncClient
+PASS  a key with no certificate: fetch
+PASS  a key with no certificate: and neither connected
+PASS  no certificate file: FetchSyncClient
+PASS  no certificate file: fetch
+PASS  no certificate file: and neither connected
+PASS  no key file: FetchSyncClient
+PASS  no key file: fetch
+PASS  no key file: and neither connected
+PASS  an encrypted key: FetchSyncClient
+PASS  an encrypted key: fetch
+PASS  an encrypted key: and neither connected
+PASS  a P-384 key: FetchSyncClient
+PASS  a P-384 key: fetch
+PASS  a P-384 key: and neither connected
+PASS  another certificate's key: FetchSyncClient
+PASS  another certificate's key: fetch
+PASS  another certificate's key: and neither connected
+PASS  a server that asks for no certificate still answers
+PASS  the same pair reuses the connection
+PASS  another pair opens a connection of its own
+PASS  and so does no pair, after one
+PASS  half a pair does not reuse a connection made without one
+PASS  and with the other half the client fetches again
+PASS  a key changed alone is read, and refused
+PASS  a closed client reads its pair again
+PASS  and fetch takes the pair too
+PASS  an http fetch does not read the pair: FetchSyncClient
+PASS  an http fetch does not read the pair: fetch
+http fetch tls client cert: 33 passed, 0 failed, 0 skipped

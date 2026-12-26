@@ -2278,6 +2278,29 @@ export const netTlsTcpSections = async () => {
           `exit ${got.status}, ${got.stepped} of ${steps.length} steps\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.server}`
         )
       }
+      // A server that asks for a certificate. s_server prints the one it was
+      // given, and what it was signed with, once it has checked it against the
+      // CA. 116 is certificate_required.
+      const asks = (flag) => ["-tls1_3", "-CAfile", "ca.pem", "-verify_return_error", flag, "1"]
+      const presents = [
+        ["a required certificate", "-Verify", "p256.pem", "p256.key", "opened true read pong", true],
+        ["a requested certificate", "-verify", "p256.pem", "p256.key", "opened true read pong", true],
+        ["none, when one is only requested", "-verify", "-", "-", "opened true read pong", false],
+        ["none, when one is required", "-Verify", "-", "-", "opened true refused 116", false],
+      ]
+      for (const [what, flag, cert, key, want, given] of presents) {
+        const steps = [[/ping\n/, "pong\n"]]
+        const got = await handshake("p384", asks(flag), "present", [cert, key], steps)
+        const saw =
+          /^Client certificate$/m.test(got.server) &&
+          /^subject=CN ?= ?localhost$/m.test(got.server) &&
+          /^Peer signature type: (ECDSA|ecdsa_secp256r1_sha256)$/m.test(got.server)
+        check(
+          `net_tls_client_tcp: openssl s_server -verify, the client presents ${what}`,
+          got.status === 0 && got.stdout === `${want}\n` && saw === given,
+          `exit ${got.status}\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.server}`
+        )
+      }
       // OpenSSL's own default groups against the client's: where s_server has
       // X25519MLKEM768, the client's first ClientHello shares it and the
       // handshake ends on it with no HelloRetryRequest. A client whose default
@@ -2798,6 +2821,210 @@ export const netTlsTcpSections = async () => {
         protocols.length === 7 && protocols.every((p) => p === "h2") && faults.length === 0,
         `${JSON.stringify(protocols)}; ${said}`
       )
+    }
+  }
+
+  // ---- client certificates, both fetch clients ------------------------------------------
+  // `HttpOptions.clientCertPemPath` against servers that ask: openssl s_server, which
+  // requires one, or only requests it, and two origins of Node's, which say whose
+  // certificate each request came with. `net_http_fetch_tls_client_cert` in `ask` mode
+  // fetches each URL with one `FetchSyncClient`, then with the async `fetch`.
+  if (dealtHere("tlsClient")) {
+    const dir = path.join(buildDir, "net-fetch-client-cert")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "net_http_fetch_tls_client_cert", "main.ts"),
+        ...["-o", dir + path.sep, "--link", exe, "--profile", "debug"],
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
+    )
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
+    const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
+    /** A certificate for `cn` that the CA signs, in `name`.pem and `name`.key. */
+    const issue = (name, cn, serial) => [
+      ["req", "-new", ...p256, "-keyout", `${name}.key`, "-out", `${name}.csr`, "-subj", `/CN=${cn}`],
+      [
+        ...["x509", "-req", "-in", `${name}.csr`, "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", serial],
+        ...["-days", "2", "-extfile", "leaf.ext", "-out", `${name}.pem`],
+      ],
+    ]
+    const pki = [
+      [
+        ...["req", "-x509", ...p256, "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=nish test CA"],
+        ...["-days", "2", "-addext", "basicConstraints=critical,CA:TRUE"],
+        ...["-addext", "keyUsage=critical,keyCertSign"],
+      ],
+      ...issue("leaf", "localhost", "2"),
+      ...issue("client", "nish client", "3"),
+    ].map(openssl)
+    const ready = built.status === 0 && pki.every((r) => r.status === 0)
+    if (
+      check(
+        "fetch-client-cert: the program builds and openssl makes its certificates",
+        ready,
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
+      )
+    ) {
+      /** What `ask` prints for `urls`, presenting `cert` ("-" for none), and its exit status. */
+      const ask = (cert, urls) =>
+        new Promise((resolve) => {
+          const child = spawn(exe, ["ask", "ca.pem", cert, "client.key", ...urls], {
+            cwd: dir,
+            env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+          let out = ""
+          let err = ""
+          child.stdout.on("data", (chunk) => (out += chunk))
+          child.stderr.on("data", (chunk) => (err += chunk))
+          const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+          child.on("close", (status) => {
+            clearTimeout(killer)
+            resolve({ status, out, err })
+          })
+        })
+      /** Runs `ask` against an s_server that answers every request with a page about its connection. */
+      const askOpenssl = async (flag, cert) => {
+        const server = spawn(
+          "openssl",
+          [
+            ...["s_server", "-accept", "0", "-www", "-tls1_3", "-cert", "leaf.pem", "-key", "leaf.key"],
+            ...["-CAfile", "ca.pem", "-verify_return_error", flag, "1"],
+          ],
+          { cwd: dir, stdio: ["pipe", "pipe", "pipe"] }
+        )
+        const killer = setTimeout(() => server.kill("SIGKILL"), 60000)
+        const ended = new Promise((resolve) => server.on("close", resolve))
+        let log = ""
+        server.stderr.on("data", (chunk) => (log += chunk))
+        const port = await new Promise((resolve) => {
+          server.stdout.on("data", (chunk) => {
+            log += chunk
+            const m = /ACCEPT \S*:(\d+)\n/.exec(log)
+            if (m !== null) {
+              resolve(Number(m[1]))
+            }
+          })
+          server.on("close", () => resolve(0))
+        })
+        const got =
+          port === 0 ? { status: -1, out: "", err: "" } : await ask(cert, [`https://localhost:${port}/`])
+        server.kill("SIGKILL")
+        await ended
+        clearTimeout(killer)
+        return { ...got, said: `exit ${got.status}\n${got.out}\n${got.err}\nserver: ${log}` }
+      }
+      const count = (text, pattern) => [...text.matchAll(pattern)].length
+      const required = await askOpenssl("-Verify", "client.pem")
+      check(
+        "fetch-client-cert: openssl s_server -Verify takes the certificate from fetchSync's client and from fetch",
+        required.status === 0 &&
+          /^sync 200 /m.test(required.out) &&
+          /^async 200 /m.test(required.out) &&
+          count(required.out, /^Client certificate$/gm) === 2 &&
+          count(required.out, /^\s*Subject: CN ?= ?nish client$/gm) === 2,
+        required.said
+      )
+      const refused = await askOpenssl("-Verify", "-")
+      check(
+        "fetch-client-cert: openssl s_server -Verify refuses both clients with no certificate configured",
+        refused.status === 0 && refused.out === "sync tls\nasync tls\n",
+        refused.said
+      )
+      const optional = await askOpenssl("-verify", "-")
+      check(
+        "fetch-client-cert: openssl s_server -verify answers both clients with no certificate configured",
+        optional.status === 0 &&
+          /^sync 200 /m.test(optional.out) &&
+          /^async 200 /m.test(optional.out) &&
+          count(optional.out, /^no client certificate available$/gm) === 2,
+        optional.said
+      )
+
+      const faults = []
+      const origin = (name) => {
+        const server = https.createServer(
+          {
+            key: fs.readFileSync(path.join(dir, "leaf.key")),
+            cert: fs.readFileSync(path.join(dir, "leaf.pem")),
+            ca: fs.readFileSync(path.join(dir, "ca.pem")),
+            requestCert: true,
+            rejectUnauthorized: false,
+            minVersion: "TLSv1.3",
+          },
+          (req, res) => {
+            const to = { "/away": `${origins[1].at}/who`, "/near": "/who" }[req.url]
+            if (to !== undefined) {
+              res.writeHead(302, { location: to, "content-length": 0 })
+              res.end()
+              return
+            }
+            const who = req.socket.getPeerCertificate().subject?.CN ?? "nobody"
+            res.end(`${name} ${who} ${req.socket.authorized}`)
+          }
+        )
+        server.on("error", (error) => faults.push(`${name}: ${error.message}`))
+        server.on("tlsClientError", (error) => faults.push(`${name}: ${error.message}`))
+        return { server, at: "" }
+      }
+      const origins = [origin("first"), origin("second")]
+      /** Whether `start` called back within ten seconds. */
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      let listening = true
+      for (const o of origins) {
+        const up = await within((done) => o.server.listen(0, "localhost", done))
+        if (up) {
+          o.at = `https://localhost:${o.server.address().port}`
+        } else {
+          // One that listens after its deadline would keep this process alive.
+          o.server.once("listening", () => o.server.close())
+          listening = false
+        }
+      }
+      check("fetch-client-cert: the servers listen within ten seconds", listening, JSON.stringify(faults))
+      if (listening) {
+        const [first, second] = origins
+        const got = await ask("client.pem", [
+          `${first.at}/who`,
+          `${first.at}/near`,
+          `${first.at}/away`,
+          `${second.at}/who`,
+          `${first.at}/away`,
+        ])
+        const want = ["sync", "async"].flatMap((how) => [
+          `${how} 200 first nish client true`,
+          `${how} 200 first nish client true`,
+          `${how} 200 second nobody false`,
+          `${how} 200 second nish client true`,
+          `${how} 200 second nobody false`,
+        ])
+        check(
+          "fetch-client-cert: Node sees the certificate on every hop but one a redirect took to another origin",
+          got.status === 0 && got.out === `${want.join("\n")}\n` && faults.length === 0,
+          `exit ${got.status}; ${JSON.stringify(faults)}\n${got.out}\n${got.err}`
+        )
+      }
+      for (const o of origins) {
+        if (o.at !== "") {
+          o.server.closeAllConnections()
+          check(
+            "fetch-client-cert: a server closes within ten seconds",
+            await within((done) => o.server.close(done))
+          )
+        }
+      }
     }
   }
 

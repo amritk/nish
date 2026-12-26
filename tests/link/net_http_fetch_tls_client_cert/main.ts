@@ -1,0 +1,174 @@
+// `HttpOptions.clientCertPemPath` and `clientKeyPemPath`: which pairs a fetch
+// takes, when it reads them again, and that a pair it cannot use fails before
+// it connects.
+//
+// The parent runs `net_http_fetch_tls`'s loopback servers and a child of the
+// same binary fetches from them. Every answer has `X-Conn`, the number of the
+// connection it came on, so the child sees a connection reused and sees that a
+// refused fetch never opened one. Those servers ask for no certificate: that
+// one is presented is checked in tests/suite/net.js, which runs this program
+// as `ask <roots> <cert> <key> <url>...` against openssl and Node.
+import { writeFileSync } from "nish:fs";
+import { spawn } from "nish:process";
+import { FetchResponse, FetchSyncClient, HTTP_E_CLIENT_CERT, HTTP_E_REFUSED, HttpOptions, HttpResponse, RequestInit, fetch, fetchSync, httpErrorName } from "nish/net/fetch";
+import { bodyOf, conn, fails, get, trusting } from "../net_http_fetch_tls/client";
+import { trustedRootPem } from "../net_http_fetch_tls/certs";
+import { Servers, Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers";
+import { CERT_A, CERT_B, CERT_C, KEY_A, KEY_A_ENCRYPTED, KEY_B, KEY_C } from "../net_tls_client_auth/pems";
+
+/** Options trusting `roots` that present the certificate in `cert` with the key in `key`. */
+const presenting = (roots: string, cert: string | null, key: string | null): HttpOptions => {
+  const options: HttpOptions = trusting(roots);
+  options.clientCertPemPath = cert;
+  options.clientKeyPemPath = key;
+  return options;
+};
+
+const initFor = (options: HttpOptions): RequestInit => {
+  const init: RequestInit = new RequestInit();
+  init.options = options;
+  return init;
+};
+
+/** The connection a plain fetch from `good` comes on now, as a number. */
+const connNow = (good: string, roots: string): i32 => {
+  const res: HttpResponse | null = fetchSync(get(`${good}/now`), trusting(roots));
+  const n: string = conn(res);
+  bodyOf(res);
+  return n === "none" ? -1 : parsePort(n);
+};
+
+/** That a fetch with `options` fails with `HTTP_E_CLIENT_CERT` and `said`, by both clients, and connects to nothing. */
+async function unusable(t: Tally, good: string, roots: string, options: HttpOptions, name: string, said: string): Promise<void> {
+  const whole: string = `client certificate: ${said}`;
+  const before: i32 = connNow(good, roots);
+  const client: FetchSyncClient = new FetchSyncClient(options);
+  t.check(fails(client, client.fetch(get(`${good}/`)), HTTP_E_CLIENT_CERT) && client.errorText === whole, `${name}: FetchSyncClient`);
+  if (client.errorText !== whole) {
+    console.log(`  said ${client.errorText}`);
+  }
+  client.close();
+  const r = await fetch(`${good}/`, initFor(options));
+  const code: i32 = r.isErr() ? r.error.code : 0;
+  const text: string = r.isErr() ? r.error.text : "";
+  t.check(code === HTTP_E_CLIENT_CERT && text === whole, `${name}: fetch`);
+  t.check(before > 0 && connNow(good, roots) === before + 1, `${name}: and neither connected`);
+}
+
+async function runClient(port: i32, base: string): Promise<i32> {
+  const t: Tally = new Tally();
+  const good: string = `https://localhost:${port}`;
+  const roots: string = `${base}.roots.pem`;
+  const certA: string = `${base}.a.crt`;
+  const keyA: string = `${base}.a.key`;
+  const missing: string = `${base}.missing.pem`;
+
+  t.check(httpErrorName(HTTP_E_CLIENT_CERT) === "client certificate", "the code has a name");
+  const half: string = "clientCertPemPath and clientKeyPemPath are set together or not at all";
+  await unusable(t, good, roots, presenting(roots, certA, null), "a certificate with no key", half);
+  await unusable(t, good, roots, presenting(roots, null, keyA), "a key with no certificate", half);
+  await unusable(t, good, roots, presenting(roots, missing, keyA), "no certificate file", `could not read ${missing}`);
+  await unusable(t, good, roots, presenting(roots, certA, missing), "no key file", `could not read ${missing}`);
+  const unfit = (cert: string, key: string): string => `${key} holds no unencrypted P-256 key for the first certificate in ${cert}`;
+  const encrypted: string = `${base}.enc.key`;
+  await unusable(t, good, roots, presenting(roots, certA, encrypted), "an encrypted key", unfit(certA, encrypted));
+  const certC: string = `${base}.c.crt`;
+  const keyC: string = `${base}.c.key`;
+  await unusable(t, good, roots, presenting(roots, certC, keyC), "a P-384 key", unfit(certC, keyC));
+  const keyB: string = `${base}.b.key`;
+  await unusable(t, good, roots, presenting(roots, certA, keyB), "another certificate's key", unfit(certA, keyB));
+
+  // --- a pair that works, for a server that does not ask
+  const options: HttpOptions = presenting(roots, certA, keyA);
+  const client: FetchSyncClient = new FetchSyncClient(options);
+  const a: HttpResponse | null = client.fetch(get(`${good}/a`));
+  t.check(bodyOf(a) === "GET /a HTTP/1.1", "a server that asks for no certificate still answers");
+  const b: HttpResponse | null = client.fetch(get(`${good}/b`));
+  t.check(bodyOf(b) === "GET /b HTTP/1.1" && conn(b) === conn(a), "the same pair reuses the connection");
+  options.clientCertPemPath = `${base}.b.crt`;
+  options.clientKeyPemPath = keyB;
+  const c: HttpResponse | null = client.fetch(get(`${good}/c`));
+  t.check(bodyOf(c) === "GET /c HTTP/1.1" && conn(c) !== conn(b), "another pair opens a connection of its own");
+  options.clientCertPemPath = null;
+  options.clientKeyPemPath = null;
+  const d: HttpResponse | null = client.fetch(get(`${good}/d`));
+  t.check(bodyOf(d) === "GET /d HTTP/1.1" && conn(d) !== conn(c), "and so does no pair, after one");
+  options.clientCertPemPath = certA;
+  const mixed: HttpResponse | null = client.fetch(get(`${good}/mixed`));
+  t.check(fails(client, mixed, HTTP_E_CLIENT_CERT), "half a pair does not reuse a connection made without one");
+  options.clientKeyPemPath = keyA;
+  const e: HttpResponse | null = client.fetch(get(`${good}/e`));
+  t.check(bodyOf(e) === "GET /e HTTP/1.1", "and with the other half the client fetches again");
+  options.clientKeyPemPath = keyB;
+  t.check(fails(client, client.fetch(get(`${good}/f`)), HTTP_E_CLIENT_CERT), "a key changed alone is read, and refused");
+  options.clientKeyPemPath = keyA;
+  client.close();
+  const g: HttpResponse | null = client.fetch(get(`${good}/g`));
+  t.check(bodyOf(g) === "GET /g HTTP/1.1", "a closed client reads its pair again");
+  client.close();
+  const r = await fetch(`${good}/h`, initFor(options));
+  t.check(r.isOk() && r.value.text() === "GET /h HTTP/1.1", "and fetch takes the pair too");
+
+  // --- http, which has no certificate to give: a refused connection, not a refused pair
+  const plain: HttpOptions = presenting(roots, missing, null);
+  const http: FetchSyncClient = new FetchSyncClient(plain);
+  t.check(fails(http, http.fetch(get("http://127.0.0.1:1/")), HTTP_E_REFUSED), "an http fetch does not read the pair: FetchSyncClient");
+  const h = await fetch("http://127.0.0.1:1/", initFor(plain));
+  t.check(h.isErr() && h.error.code === HTTP_E_REFUSED, "an http fetch does not read the pair: fetch");
+
+  console.log(`http fetch tls client cert: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
+  return t.failed;
+}
+
+/**
+ * Fetches each of `urls` with one `FetchSyncClient`, then with `fetch`,
+ * following redirects anywhere, and prints who fetched, the status or the
+ * error's name, and the body. "-" for `cert` presents none.
+ */
+async function ask(roots: string, cert: string, key: string, urls: string[]): Promise<i32> {
+  const options: HttpOptions = cert === "-" ? trusting(roots) : presenting(roots, cert, key);
+  options.followRedirects = true;
+  options.crossOriginRedirects = true;
+  const client: FetchSyncClient = new FetchSyncClient(options);
+  for (const url of urls) {
+    const res: HttpResponse | null = client.fetch(get(url));
+    const body: string = bodyOf(res);
+    console.log(res === null ? `sync ${httpErrorName(client.error)}` : `sync ${res.status} ${body}`);
+  }
+  client.close();
+  for (const url of urls) {
+    const r = await fetch(url, initFor(options));
+    if (r.isErr()) {
+      console.log(`async ${httpErrorName(r.error.code)}`);
+    } else {
+      const res: FetchResponse = r.value;
+      console.log(`async ${res.status} ${res.text()}`);
+    }
+  }
+  return 0;
+}
+
+export async function main(): Promise<i32> {
+  const argv: string[] = process.argv;
+  if (toI32(argv.length) >= 6 && argv[1] === "ask") {
+    return await ask(argv[2], argv[3], argv[4], argv.slice(5));
+  }
+  if (toI32(argv.length) === 4 && argv[1] === "client") {
+    return await runClient(parsePort(argv[2]), argv[3]);
+  }
+  const self: string = selfPath();
+  const names: string[] = ["roots.pem", "a.crt", "a.key", "enc.key", "b.crt", "b.key", "c.crt", "c.key"];
+  const pems: string[] = [trustedRootPem, CERT_A, KEY_A, KEY_A_ENCRYPTED, CERT_B, KEY_B, CERT_C, KEY_C];
+  for (let i: i32 = 0; i < toI32(names.length) && i < toI32(pems.length); i++) {
+    if (writeFileSync(`${self}.${names[i]}`, pems[i]).isErr()) {
+      return 1;
+    }
+  }
+  const servers: Servers = new Servers();
+  const pid: i32 = spawn([self, "client", `${servers.sites[0].port}`, self]);
+  if (pid <= 0) {
+    console.log("FAIL  the client could not be started");
+    return 1;
+  }
+  return servers.serve(pid);
+}
