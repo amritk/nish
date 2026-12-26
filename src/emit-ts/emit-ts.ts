@@ -171,17 +171,13 @@ const outputPathOf = (unit: ModuleUnit, base: string): string => {
   return ""
 }
 
-/** Whether an import statement of `nish:async` names `WaitOutcome`, renamed or not. */
-const importsWaitOutcome = (stmt: Node): boolean => {
-  for (const list of stmt.children) {
-    for (const spec of list.children) {
-      if (spec.kind === NodeKind.ImportSpec && spec.children[0].text === "WaitOutcome") {
-        return true
-      }
-    }
-  }
-  return false
-}
+/** Whether a node is the import specifier of `WaitOutcome`, renamed or not. */
+const namesWaitOutcome = (spec: Node): boolean =>
+  spec.kind === NodeKind.ImportSpec && spec.children[0].text === "WaitOutcome"
+
+/** Whether an import statement of `nish:async` names `WaitOutcome`. */
+const importsWaitOutcome = (stmt: Node): boolean =>
+  stmt.children.some((list) => list.children.some(namesWaitOutcome))
 
 /** Whether `list` holds `text`. */
 const holds = (list: string[], text: string): boolean => {
