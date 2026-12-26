@@ -47,7 +47,7 @@ Each site that answers a wait:
 | `nish_async_expire`, a wait with a descriptor | 0 | `TimedOut` |
 | `nish_async_expire`, a sleep | 1 | `Ready` |
 | a descriptor that becomes ready | 1 | `Ready` |
-| a regular file, which the poller refuses and which is always ready | 1 | `Ready` |
+| a regular file, which is always ready: epoll refuses it with `EPERM`, and elsewhere `fstat` answers before kqueue, which would take it, is asked | 1 | `Ready` |
 | the "already cancelled" guard in `nish_async_wait_fd` and `nish_async_sleep`, split from the argument guard beside it | 0 | `Cancelled` |
 | `nish_async_cancel_task` | 0 | `Cancelled` |
 | `fd < 0`; a failed `epoll_create1`, `kqueue`, `F_DUPFD_CLOEXEC`, `epoll_ctl` or `kevent` | 0 | `Failed` |
@@ -59,13 +59,20 @@ Three rules follow from the code as it stands:
 
 - **The first cause wins.** `nish_async_fire` returns unless the wait is
   pending, so a later cause never overwrites the answer.
-- **A descriptor ready in the same poll as its deadline is `Ready`.**
-  `nish_async_block` fires the ready descriptors before it expires timers.
+- **A descriptor the poll reports is `Ready`, though its deadline has passed
+  too.** `nish_async_block` fires what the poll reported before it expires
+  timers. That is not every ready descriptor: with epoll and kqueue one poll
+  reports at most 64, and one that a signal interrupts reports none, and the
+  due timers then expire either way. So a ready descriptor can still answer
+  `TimedOut`, and S2 documents and tests no guarantee against it.
 - **A negative `ms` never times out.** `nish_async_wait_fd_within` arms no
   timer for one. The wait can still answer the other three.
 
-When both argument and cancel guards hold (`readableWithin(-1, 50)` in a
-cancelled task), the argument guard is read first and the answer is `Failed`.
+When two guards hold, their order decides, and S2 keeps today's: `fd < 0`, then
+"already cancelled", then everything else. `readableWithin(-1, 50)` in a
+cancelled task answers `Failed`. The three `_WIN32` guards stand after the
+cancel one, as `F_DUPFD_CLOEXEC` and `epoll_ctl` do elsewhere, so a descriptor
+they would refuse answers `Cancelled` in a cancelled task.
 
 ### Two polls
 
@@ -303,8 +310,14 @@ for word; only `n4`'s names something the spike touched.
 | `n9` | `!o` | ``Unsupported unary operator `!` on WaitOutcome`` |
 | `n9` | `o === 1` | ``Operator `===` requires two operands of the same type, got WaitOutcome and i32`` |
 
-So the old boolean uses tried here fail to compile; none of them changed
-meaning in silence.
+So these uses of the answer as a boolean fail to compile. One found since does not, and
+**it changes meaning in silence: comparing two answers with `===` or `!==`.**
+Both sides change type together, as in `p2` and `lib6.ts` above. On an idle pipe
+`p2` prints `same` with the seed (0.75.0), because a wait that times out and one
+that fails are both `false`. After S2 they are `TimedOut` and `Failed`, and it
+prints `different`. No diagnostic can tell the old meaning from the new one, so
+S2's `BREAKING CHANGE:` text names this case and says to compare each answer
+with `WaitOutcome.Ready` first.
 
 ### What it costs, and what S2 has to finish
 
@@ -380,11 +393,80 @@ own lane, if it has one, so `current` is the same record each time and
 rewriting `parent` changes nothing. The emitter only has to zero the records
 before the first call starts.
 
-**A parent is alive whenever it is read.** A parent is a record in the frame of
-a join that is still waiting, because every join waits for all its lanes before
-its frame can end. The scan reads the lane of pending waits only, and a lane
-that has ended has none. The three exclusions below are the cases where that
-would not hold, or where the wrong thing would be cancelled.
+**A parent is alive whenever it is read,** once S4 closes the gap in the next
+section. A parent is a record in the frame of a join that is still waiting,
+because a join that has started a lane waits for all of them before its frame
+can end. The scan reads the lane of pending waits only, and a lane that has
+ended has none. The three exclusions after that section are the other cases
+where this would not hold, or where the wrong thing would be cancelled.
+
+### A join that returns before it waits
+
+Today a join can start a lane and never wait for it. `emitAwaitAll` lowers the
+calls one at a time, and starts each before it lowers the next one's arguments,
+so an `orReturn()` in a later argument returns with the earlier lanes parked:
+
+```ts
+const slow = async (n: i32): Promise<Result<i32, string>> => {
+  console.log(`start ${n}`)
+  await sleep(20)
+  console.log(`end ${n}`)
+  return Ok(n)
+}
+
+const run = async (s: string): Promise<Result<i32, string>> => {
+  const [a, b] = await awaitAll(slow(1), slow(parse(s).orReturn()))
+  return Ok(a.orReturn() + b.orReturn())
+}
+```
+
+`parse` answers `Err` here, and `main` prints `returned early` and then sleeps
+for 60 ms. Built with the seed and `--allow-panics`, the program exits 0 and
+never prints `end 1`:
+
+```
+start 1
+returned early
+main ends
+```
+
+A plain join does the same, alone and inside a lane of another join. The lane
+is lost today. With lane records its pending wait would also point at a record
+in a frame that has ended, and the next `nish_async_lane_cancel` would read
+`parent` from whatever lies there. In the nested case that record is the outer
+join's, so a plain join, which writes none, is no safer.
+
+**S4 refuses it: `orReturn()` may not stand in the arguments of any call after a
+join's first.** This holds for every join: a plain `awaitAll`, an all-`Result`
+one, and S5's `raceAll`. It is a new diagnostic, reported at the `orReturn()`,
+and its message says to bind the value on a line before the join.
+[The language](LANGUAGE.md) already refuses the same thing in a thread scope:
+the parent's `orReturn` before the join (NL2394).
+
+- It stays legal in the first call's arguments, where nothing has started, and
+  inside an arrow in any argument, where it returns from the arrow.
+- `orReturn()` is the only expression that returns from a function, and an
+  `await` may not stand in an argument, so nothing else leaves a join early. A
+  panic ends the process.
+- It costs nothing at run time, and leaves the IR of every program still
+  accepted as it was.
+- It refuses plain joins that compile today, so S4's `BREAKING CHANGE:` text
+  names it. No `awaitAll` in this repository is written that way.
+
+S4 tests it with these cases, and S5 adds the first one for `raceAll`:
+
+| Case | Expected |
+| --- | --- |
+| `run` above, an all-`Result` join | refused, at the `orReturn()` |
+| the same with `slow` answering a plain `i32` | refused |
+| `awaitAll(slow(parse(s).orReturn()), slow(1))`, `parse` answering `Err` | accepted; prints `returned early` and no `start` |
+| an arrow holding an `orReturn()`, in the second call's argument | accepted |
+
+Two other answers were set aside. Lowering every argument before the first lane
+starts would change the order a program's effects happen in, and a plain join's
+IR. Unlinking the parked waits on the way out would add a scan to each such
+return, and would still drop a frame halfway, with its region never released.
+The refusal can be lifted later without breaking a program.
 
 ### What must not pick up a lane
 
@@ -442,7 +524,8 @@ What holds for both:
   in it, and it runs to its own end with its `using` bindings and its region
   released.
 - **The join waits for every lane,** so no frame is dropped and no region
-  outlives its join.
+  outlives its join. What makes this true is the refusal in
+  [A join that returns before it waits](#a-join-that-returns-before-it-waits).
 - **Every answer is bound,** so the rule that a `Result` is not dropped holds
   with no exemption.
 - **Every call gets a record,** one that never suspends included, and all are
@@ -521,9 +604,10 @@ this:
 `p4`, which imports only the enum, is not refused. It is written with
 `import { WaitOutcome } from "nish/runtime/async.mjs"`, and Node stops with
 `The requested module 'nish/runtime/async.mjs' does not provide an export named
-'WaitOutcome'`. S2 refuses an import of `WaitOutcome` with the same NL4018: the
-only calls that answer one are refused too, so an exported program has no use
-for it.
+'WaitOutcome'`. S2 refuses an import of `WaitOutcome` with the same NL4018. A
+program can use the enum and make no wait, as `p4` does, but the module has no
+such export under Node, and a refusal says so when the program is written and
+not when it is loaded. Exporting the enum there later would lift it.
 
 The sentence is `CANCEL_REFUSAL` in `src/emit-ts/edits.ts`. It names the calls
 it refuses, so S2, S4 and S5 each move it with its pins.
@@ -586,12 +670,17 @@ This note adds two more, both from the spike and both S2's to build:
 - `nish/async` written directly is refused, as `nish/secret` is.
 - An import of `WaitOutcome` is refused under `--emit-ts`.
 
-It also settles one case the plan leaves open, for S4: a spawned call that never
-suspends keeps its caller's lane, because it is a call and not a task.
+It also settles two cases the plan leaves open, both for S4:
+
+- A spawned call that never suspends keeps its caller's lane, because it is a
+  call and not a task.
+- `orReturn()` in the arguments of any call after a join's first is refused, in
+  a plain join too. S5 holds `raceAll` to the same rule.
 
 ## Out of scope
 
-- Any change to what `readable`, `writable` or `sleep` answers.
+- Any change to what `readable`, `writable` or `sleep` answers, or deprecating
+  them.
 - New error codes in `std/net/postgres-async.ts`, and any change to
   `std/net/serve.ts`.
 - Cancelling spawned tasks with the task that spawned them, stopping a lane
