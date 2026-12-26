@@ -3869,19 +3869,53 @@ export const releaseChecksSections = async () => {
             page
           )
 
+          // The workflow's own lines, from the `git add` to the end of its guard.
+          const stage = /^ +git add [\s\S]*?^ +fi$/m.exec(workflow)?.[0] ?? "exit 9"
+          const staging = () =>
+            spawnSync("bash", ["-e", "-c", stage], {
+              cwd: work,
+              encoding: "utf8",
+              env: { ...process.env, GIT_DIR: path.join(work, ".git"), GIT_WORK_TREE: work },
+            })
+          const added = staging()
+          check(
+            "release-pr: the step stages every file the bump changed, by name",
+            based && added.status === 0 && staged.length > 0 && !staged.includes("-A"),
+            `git add ${staged.join(" ")}: exit ${added.status}\n${added.stdout}${added.stderr}`
+          )
+          const refused = []
+          for (const [name, text] of [
+            [path.join(served, "shell.mjs"), "a rebuild\n"],
+            ["generated.txt", "a new file\n"],
+          ]) {
+            const file = path.join(work, name)
+            const before = fs.existsSync(file) ? fs.readFileSync(file) : null
+            fs.writeFileSync(file, text)
+            const attempt = staging()
+            if (
+              attempt.status === 1 &&
+              attempt.stdout.includes("::error") &&
+              attempt.stdout.includes(path.basename(name))
+            ) {
+              refused.push(name)
+            }
+            if (before === null) {
+              fs.rmSync(file)
+            } else {
+              fs.writeFileSync(file, before)
+            }
+          }
+          check(
+            "release-pr: the step fails when the release changed or added any other file",
+            refused.length === 2,
+            `refused only: ${refused.join(", ") || "nothing"}`
+          )
+
           // An approved Release PR stays at one commit while main moves on, so it may write
           // nothing that a merge to main writes too. The train used to rebuild
           // docs/site/break/ with the version in it, and every merge that moved `nish --help`
           // or the game then conflicted with the release. Here such a merge rewrites every
           // file a rebuild can move, and the release still merges.
-          const added = git("add", ...staged)
-          const stray = git("status", "--porcelain").stdout.split("\n")
-          const left = stray.filter((line) => line !== "" && !/^[AM] {2}/.test(line))
-          check(
-            "release-pr: the step stages every file the bump changed, by name",
-            based && added.status === 0 && staged.length > 0 && !staged.includes("-A") && left.length === 0,
-            `git add ${staged.join(" ")}: ${added.stderr}\nleft: ${left.join("\n")}`
-          )
           const hashed = JSON.parse(fs.readFileSync(path.join(work, served, "manifest.json"), "utf8"))
           const rebuilt = [...Object.keys(hashed.outputs), "manifest.json"]
           const released = git("commit", "-qam", "release").status === 0 && git("checkout", "-q", "main")
