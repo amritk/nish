@@ -1,5 +1,6 @@
-// nish/gfx/image's page half: the textures its images are, and the two calls
-// the module makes to create and write them. page-gfx.mjs imports this file,
+// nish/gfx/image's page half: the textures its images are, the two calls the
+// module makes to create and write them, and the passes that make their
+// smaller levels. page-gfx.mjs imports this file,
 // before the game's `setup`, for a game that imports nish/gfx/image, so a page
 // that makes no image never requests it. Plain ECMAScript importing nothing.
 //
@@ -11,12 +12,30 @@ const MAX_IMAGES = 64;
 const MAX_SIDE = 8192;
 const MAX_LAYERS = 256;
 const MAX_BYTES = 536870912;
+/** The flag std/gfx/image.ts sets for an image with every smaller level. */
+const IMAGE_LEVELS = 1;
 /** Each GFX_FORMAT_* an image has: WebGPU's name for it and a pixel's bytes. */
 const FORMATS = {
   0x01: { name: "r8unorm", bytes: 1 },
   0x16: { name: "rgba8unorm", bytes: 4 },
   0x17: { name: "rgba8unorm-srgb", bytes: 4 },
 };
+
+/**
+ * Draws a level from the one above it, runtime/gfx/nish-gfx.c's
+ * `image_shrink_wgsl`: one linear sample a pixel, which on an even side falls
+ * between two pixels of the level above.
+ */
+const SHRINK_WGSL = `@group(0) @binding(0) var above: texture_2d<f32>;
+@group(0) @binding(1) var smoothed: sampler;
+@vertex fn cover(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn shrink(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let size = max(textureDimensions(above) / 2u, vec2u(1u));
+  return textureSampleLevel(above, smoothed, at.xy / vec2f(size), 0.0);
+}
+`;
 
 /** Whether `n` is a whole number from `low` to `high`. */
 const within = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
@@ -29,9 +48,27 @@ const within = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
  * it refused.
  */
 export const createGfxImages = ({ device, memory }) => {
-  const tex = globalThis.GPUTextureUsage ?? { TEXTURE_BINDING: 4, COPY_DST: 2 };
+  const tex = globalThis.GPUTextureUsage ?? { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 };
   const images = [];
   let held = 0;
+  // The layers written since their levels were last made, each its image
+  // times MAX_LAYERS plus its layer.
+  const stale = new Set();
+  // What draws a level, by format, each made with the first image it is for.
+  const shrinkers = {};
+  let smoothed = null;
+  const shrinker = (format) => {
+    smoothed ??= device.createSampler({ magFilter: "linear", minFilter: "linear" });
+    if (shrinkers[format] === undefined) {
+      const module = device.createShaderModule({ code: SHRINK_WGSL });
+      shrinkers[format] = device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module },
+        fragment: { module, targets: [{ format }] },
+      });
+    }
+    return shrinkers[format];
+  };
   return {
     /** Makes image `image`, the next in order, its pixels 0. */
     make(image, width, height, layers, format, flags) {
@@ -43,21 +80,35 @@ export const createGfxImages = ({ device, memory }) => {
         !within(height, 1, MAX_SIDE) ||
         !within(layers, 1, MAX_LAYERS) ||
         kind === undefined ||
-        flags !== 0
+        (flags !== 0 && flags !== IMAGE_LEVELS)
       ) {
         return 0;
       }
-      const bytes = width * height * layers * kind.bytes;
+      const levels = flags === IMAGE_LEVELS ? 32 - Math.clz32(Math.max(width, height)) : 1;
+      let bytes = 0;
+      for (let k = 0; k < levels; k++) {
+        bytes += Math.max(1, width >> k) * Math.max(1, height >> k) * layers * kind.bytes;
+      }
       if (held + bytes > MAX_BYTES) {
         return 0;
       }
       const texture = device.createTexture({
         size: [width, height, layers],
         format: kind.name,
-        usage: tex.TEXTURE_BINDING | tex.COPY_DST,
+        mipLevelCount: levels,
+        usage: tex.TEXTURE_BINDING | tex.COPY_DST | (levels > 1 ? tex.RENDER_ATTACHMENT : 0),
       });
       held += bytes;
-      images.push({ texture, view: texture.createView({ dimension: "2d-array" }), width, height, layers, bytes: kind.bytes });
+      images.push({
+        texture,
+        view: texture.createView({ dimension: "2d-array" }),
+        width,
+        height,
+        layers,
+        bytes: kind.bytes,
+        levels,
+        shrink: levels > 1 ? shrinker(kind.name) : null,
+      });
       return 1;
     },
     /**
@@ -88,7 +139,44 @@ export const createGfxImages = ({ device, memory }) => {
         { offset, bytesPerRow, rowsPerImage: height },
         [width, height, 1],
       );
+      if (made.levels > 1) {
+        stale.add(image * MAX_LAYERS + layer);
+      }
       return 1;
+    },
+    /**
+     * Makes the smaller levels of every layer written since the last call, in
+     * `encoder`: once a frame, before its first pass, so any number of writes
+     * to a layer makes its levels once.
+     */
+    levels(encoder) {
+      if (stale.size === 0) {
+        return;
+      }
+      for (const key of stale) {
+        const { texture, levels, shrink } = images[Math.floor(key / MAX_LAYERS)];
+        const level = (baseMipLevel) =>
+          texture.createView({ dimension: "2d", baseMipLevel, mipLevelCount: 1, baseArrayLayer: key % MAX_LAYERS, arrayLayerCount: 1 });
+        for (let k = 1; k < levels; k++) {
+          const pass = encoder.beginRenderPass({
+            colorAttachments: [{ view: level(k), loadOp: "clear", storeOp: "store" }],
+          });
+          pass.setPipeline(shrink);
+          pass.setBindGroup(
+            0,
+            device.createBindGroup({
+              layout: shrink.getBindGroupLayout(0),
+              entries: [
+                { binding: 0, resource: level(k - 1) },
+                { binding: 1, resource: smoothed },
+              ],
+            }),
+          );
+          pass.draw(3);
+          pass.end();
+        }
+      }
+      stale.clear();
     },
     /** Whether image `image` was made. */
     made: (image) => images[image] !== undefined,
@@ -99,6 +187,7 @@ export const createGfxImages = ({ device, memory }) => {
         texture.destroy();
       }
       images.length = 0;
+      stale.clear();
       held = 0;
     },
   };

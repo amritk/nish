@@ -2581,7 +2581,8 @@ static uint32_t image_levels(int32_t width, int32_t height) {
 /* The pipeline that makes a level of `format`, borrowed, or NULL when the
  * device gave none. */
 static WGPURenderPipeline image_shrinker(WGPUTextureFormat format) {
-  WGPURenderPipeline *made = &image_shrink[format == WGPUTextureFormat_R8Unorm ? 0 : format == WGPUTextureFormat_RGBA8Unorm ? 1 : 2];
+  int at = format == WGPUTextureFormat_R8Unorm ? 0 : format == WGPUTextureFormat_RGBA8Unorm ? 1 : 2;
+  WGPURenderPipeline *made = &image_shrink[at];
   if (image_shrink_sampler == NULL) {
     WGPUSamplerDescriptor smoothed = WGPU_SAMPLER_DESCRIPTOR_INIT;
     smoothed.magFilter = WGPUFilterMode_Linear;
