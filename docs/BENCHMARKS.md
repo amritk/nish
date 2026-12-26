@@ -10002,7 +10002,7 @@ bench's own harness:
 | --- | ---: | ---: | ---: |
 | no sound | 19,048 | 18,808 | 1,315 |
 | one `Sine` | 19,200 | 19,088 | 3,726 |
-| every part | 42,880 | 40,080 | 21,833 |
+| every part | 42,880 | 40,080 | 21,835 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `13b6352d5` builds, before the
