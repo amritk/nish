@@ -31,6 +31,7 @@ const WRITES_RECORDS = [
   "tests/link/net_fetch_async_deadline/main.ts",
   "tests/link/net_fetch_async_dns_slow/main.ts",
   "tests/link/net_fetch_async_flat/main.ts",
+  "tests/link/net_fetch_async_https/main.ts",
   "tests/link/net_fetch_async_https_flat/main.ts",
   "tests/link/net_fetch_async_overlap/main.ts",
   "tests/link/net_fetch_async_policy/main.ts",
@@ -43,12 +44,14 @@ const WRITES_RECORDS = [
   "tests/link/net_handler_bomb/main.ts",
   "tests/link/net_handler_dead_loop/main.ts",
   "tests/link/net_handler_descriptors/main.ts",
+  "tests/link/net_handler_lifo/main.ts",
   "tests/link/net_handler_limits_panic/main.ts",
   "tests/link/net_handler_open/main.ts",
   "tests/link/net_handler_overlong/main.ts",
   "tests/link/net_handler_pipelined_stream/main.ts",
   "tests/link/net_handler_refused/main.ts",
   "tests/link/net_handler_rest_close/main.ts",
+  "tests/link/net_handler_shed/main.ts",
   "tests/link/net_handler_short/main.ts",
   "tests/link/net_handler_steps/main.ts",
   "tests/link/net_handler_steps_split/main.ts",
@@ -234,6 +237,7 @@ const WRITES_RECORDS = [
   "tests/link/net_sse_fetch/main.ts",
   "tests/link/net_static/main.ts",
   "tests/link/net_static_slow_reader/main.ts",
+  "tests/link/net_tls_client_tcp/main.ts",
   "tests/link/net_tls_memory/main.ts",
   "tests/link/net_tls_memory_f64/main.ts",
   "tests/link/net_tls_record_tcp/main.ts",
@@ -277,6 +281,7 @@ const WRITES_RECORDS = [
   "tests/link/std_postgres_async_depth_panic/main.ts",
   "tests/link/std_postgres_async_double_release_panic/main.ts",
   "tests/link/std_postgres_async_flat/main.ts",
+  "tests/link/std_postgres_async_handshake/main.ts",
   "tests/link/std_postgres_async_pipeline/main.ts",
   "tests/link/std_postgres_async_reconnect/main.ts",
   "tests/link/std_postgres_async_release_closed_panic/main.ts",
@@ -294,6 +299,7 @@ const WRITES_RECORDS = [
   "tests/link/std_postgres_carrier_open/main.ts",
   "tests/link/std_postgres_carrier_request_panic/main.ts",
   "tests/link/std_postgres_carrier_send_panic/main.ts",
+  "tests/link/std_postgres_sslmode/main.ts",
   "tests/link/std_postgres_tls/main.ts",
   "tests/link/std_postgres_tls_roots_panic/main.ts",
   "tests/link/std_postgres_tls_unix_panic/main.ts",
@@ -317,6 +323,8 @@ const MOVES_HOST = [
   "tests/link/net_fetch_async_coding/main.ts",
   "tests/link/net_fetch_gzip_split_header/main.ts",
   "tests/link/net_grpc_buffer/main.ts",
+  "tests/link/net_handler_lifo/main.ts",
+  "tests/link/net_handler_shed/main.ts",
   "tests/link/net_http1_commit_window/main.ts",
   "tests/link/net_http2_end_stream/main.ts",
   "tests/link/net_http2_end_stream_h2c/main.ts",
@@ -343,9 +351,19 @@ const MOVES_HOST = [
   "tests/link/net_sse_fetch/main.ts",
   "tests/link/net_static_slow_reader/main.ts",
   "tests/link/net_websocket_batch/main.ts",
+  "tests/link/std_postgres_async_handshake/main.ts",
   "tests/link/std_postgres_async_reconnect/main.ts",
   "tests/link/std_postgres_async_tls_panic/main.ts",
+  "tests/link/std_postgres_sslmode/main.ts",
   "tests/link/std_release_deny_panics/main.ts",
+]
+
+/** Those where no earlier entry of the release covers main.h. */
+const MOVES_HEADER = [
+  "tests/link/net_handler_lifo/main.ts",
+  "tests/link/net_handler_shed/main.ts",
+  "tests/link/std_postgres_async_handshake/main.ts",
+  "tests/link/std_postgres_sslmode/main.ts",
 ]
 
 export const declared = [
@@ -358,6 +376,11 @@ export const declared = [
     program,
     file: "pki-roots-host.ll",
     why: "the system store answers a PkiRootsStore of trusted and denied certificates, where it answered an array of certificates, so the module gains that struct",
+  })),
+  ...MOVES_HEADER.map((program) => ({
+    program,
+    file: "main.h",
+    why: "the header declares PkiRootsStore and the set of denied certificates PkiRootsLoad gains, and every line after them moves down",
   })),
   {
     program: "tests/link/crypto_pki_roots_skipped_cap/main.ts",
