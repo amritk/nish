@@ -497,7 +497,7 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 
 // One mutant of std/gfx/audio.ts whose edits each act only when
 // NISH_GFX_MUTANT names its entry's index, so one link covers every guard.
-// An entry's edits all act under its one index: gfxAddSound's two tests of
+// An entry's edits all act under its one index: each gfxAddSound's two tests of
 // the room left in the pool are dropped together, as either alone is backed
 // by the other. The cap of a sound's length at the pool's stays, so the
 // checker still proves start + length fits i32 with them gone; the
@@ -506,31 +506,40 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 // no mutant: each is backed by a bound after it, so dropping one changes no
 // answer.
 const NATIVE_MUTANTS = [
-  {
-    guard: "gfxAddSound's test for no samples",
-    edits: [["if (length < 1 ||", "if ((!PICKED && length < 1) ||"]],
-    line: "sound empty -1",
-  },
-  {
-    guard: "gfxAddSound's lowest rate",
-    edits: [["rate < GFX_SOUND_RATE_MIN ||", "(!PICKED && rate < GFX_SOUND_RATE_MIN) ||"]],
-    line: "sound rate low -1",
-  },
-  {
-    guard: "gfxAddSound's highest rate",
-    edits: [["rate > GFX_SOUND_RATE_MAX) {", "(!PICKED && rate > GFX_SOUND_RATE_MAX)) {"]],
-    line: "sound rate high -1",
-  },
-  {
-    guard: "gfxAddSound's test of the room left in the pool",
-    edits: [
+  ...["gfxAddSound", "gfxAddSound32"].flatMap((within, k) =>
+    [
+      ["test for no samples", "sound empty -1", [["length < 1 ||", "(!PICKED && length < 1) ||"]]],
       [
-        "return length > GFX_SOUND_SAMPLES_MAX - start ?",
-        "return !PICKED && length > GFX_SOUND_SAMPLES_MAX - start ?",
+        "lowest rate",
+        "sound rate low -1",
+        [["rate < GFX_SOUND_RATE_MIN ||", "(!PICKED && rate < GFX_SOUND_RATE_MIN) ||"]],
       ],
-    ],
-    line: "sound past total -1",
-  },
+      [
+        "highest rate",
+        "sound rate high -1",
+        [["rate > GFX_SOUND_RATE_MAX) {", "(!PICKED && rate > GFX_SOUND_RATE_MAX)) {"]],
+      ],
+      [
+        "two tests of the room left in the pool",
+        "sound past total -1",
+        [
+          [
+            "    length > GFX_SOUND_SAMPLES_MAX - start\n",
+            "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n",
+          ],
+          [
+            "|| length > toI32(GFX_SOUND_POOL.length) - start) {",
+            "|| (!PICKED && length > toI32(GFX_SOUND_POOL.length) - start)) {",
+          ],
+        ],
+      ],
+    ].map(([guard, line, edits]) => ({
+      guard: `${within}'s ${guard}`,
+      within,
+      edits,
+      line: k === 0 ? line : "sound32 refused -1 -1 -1 -1",
+    }))
+  ),
   {
     guard: "gfxAddSound32's hold of a sample to -1 to 1",
     edits: [
@@ -657,12 +666,28 @@ const nativeMutants = (helpers) => {
   fs.writeFileSync(path.join(from, "main.ts"), main)
   fs.copyFileSync(path.join(root, "std", "gfx", "audio.ts"), path.join(from, "audio.ts"))
   const kit = demoKit(helpers, "audio.js")
+  const picked = (to, i) => to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`)
+  const source = fs.readFileSync(path.join(from, "audio.ts"), "utf8")
+  // gfxAddSound and gfxAddSound32 spell their guards alike, so an entry with a
+  // `within` edits that function's text, and each function is one edit. A text
+  // it lacks is left for kit.mutant to refuse.
   const edits = NATIVE_MUTANTS.flatMap((m, i) =>
-    m.edits.map(([was, to]) => [
-      was,
-      to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`),
-    ])
+    m.within === undefined ? m.edits.map(([was, to]) => [was, picked(to, i)]) : []
   )
+  for (const within of ["gfxAddSound", "gfxAddSound32"]) {
+    const start = source.indexOf(`export const ${within} = `)
+    const whole = source.slice(start, source.indexOf("\n}\n", start))
+    let text = whole
+    for (const [i, m] of NATIVE_MUTANTS.entries()) {
+      for (const [was, to] of m.within === within ? m.edits : []) {
+        if (text.split(was).length !== 2) {
+          edits.push([`${within}: ${was}`, was])
+        }
+        text = text.replace(was, () => picked(to, i))
+      }
+    }
+    edits.unshift([whole, text])
+  }
   const { exe, why } = kit.mutant(
     "audio",
     { from, program: "main.ts", target: "audio.ts", edits },

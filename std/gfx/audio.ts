@@ -4,8 +4,9 @@
  * `gfxAddSound32`, and played by id with `gfxPlaySound` on one of
  * `GFX_VOICES` voices, each with its own volume and pan. `gfxPlaySoundWith`
  * also sets how fast the sound runs and a low-pass filter, for a pitch or a
- * sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit that leaves one up to 0.8 as it
- * is, and `gfxMasterVolume` scales it before that limit.
+ * sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit
+ * that leaves one up to 0.8 as it is, and `gfxMasterVolume` scales it before
+ * that limit.
  *
  * The module only writes requests into storage; the runner plays them after
  * each window turn, as it plays `gfxPadRumble`'s: natively through an SDL
@@ -93,36 +94,40 @@ const gfxSample = (v: f64): f64 => {
 }
 
 /**
- * Where in `GFX_SOUND_POOL` the next sound's `length` samples start, or
- * `GFX_NO_SOUND` when the module refuses it.
+ * Adds a sound for `gfxPlaySound`: its samples are copied, held to -1 to 1
+ * (NaN as 0), and kept for the rest of the run.
+ *
+ * @param samples the sound, one channel, as `synthTone` makes it
+ * @param rate its sample rate in Hz, `GFX_SOUND_RATE_MIN` to `GFX_SOUND_RATE_MAX`
+ * @returns the sound's id from 0, or `GFX_NO_SOUND` for no samples, a rate out
+ *   of range, a `GFX_SOUND_MAX + 1`th sound or one past `GFX_SOUND_SAMPLES_MAX`
  */
-const soundStart = (length: i32, rate: i32): i32 => {
+export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
   const id: i32 = toI32(GFX_AUDIO[0])
   const start: i32 = toI32(GFX_AUDIO[1])
+  const length: i32 = toI32(samples.length)
   if (length < 1 || rate < GFX_SOUND_RATE_MIN || rate > GFX_SOUND_RATE_MAX) {
     return GFX_NO_SOUND
   }
-  if (id < 0 || id >= GFX_SOUND_MAX || start < 0 || start > GFX_SOUND_SAMPLES_MAX) {
-    return GFX_NO_SOUND
-  }
-  return length > GFX_SOUND_SAMPLES_MAX - start ? GFX_NO_SOUND : start
-}
-
-/** Records the sound whose samples were just written at `start`, and answers its id. */
-const keepSound = (start: i32, length: i32, rate: i32): i32 => {
-  const id: i32 = toI32(GFX_AUDIO[0])
   if (
     id < 0 ||
     id >= GFX_SOUND_MAX ||
     start < 0 ||
     start > GFX_SOUND_SAMPLES_MAX ||
-    length > GFX_SOUND_SAMPLES_MAX
+    length > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX - start
   ) {
     return GFX_NO_SOUND
   }
   const at: i32 = id * GFX_SOUND_WORDS
-  if (at + 2 >= toI32(GFX_SOUND_TABLE.length)) {
+  if (at + 2 >= toI32(GFX_SOUND_TABLE.length) || length > toI32(GFX_SOUND_POOL.length) - start) {
     return GFX_NO_SOUND
+  }
+  for (let i: i32 = 0; i < length; i++) {
+    const to: i32 = start + i
+    if (to >= 0 && to < GFX_SOUND_SAMPLES_MAX && i < toI32(samples.length)) {
+      GFX_SOUND_POOL[to] = toF32(gfxSample(samples[i]))
+    }
   }
   GFX_SOUND_TABLE[at] = toF64(start)
   GFX_SOUND_TABLE[at + 1] = toF64(length)
@@ -133,32 +138,8 @@ const keepSound = (start: i32, length: i32, rate: i32): i32 => {
 }
 
 /**
- * Adds a sound for `gfxPlaySound`: its samples are copied, held to -1 to 1
- * (NaN as 0), and kept for the rest of the run.
- *
- * @param samples the sound, one channel, as `synthTone` makes it
- * @param rate its sample rate in Hz, `GFX_SOUND_RATE_MIN` to `GFX_SOUND_RATE_MAX`
- * @returns the sound's id from 0, or `GFX_NO_SOUND` for no samples, a rate out
- *   of range, a `GFX_SOUND_MAX + 1`th sound or one past `GFX_SOUND_SAMPLES_MAX`
- */
-export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
-  const length: i32 = toI32(samples.length)
-  const start: i32 = soundStart(length, rate)
-  if (start < 0 || start > GFX_SOUND_SAMPLES_MAX || length > GFX_SOUND_SAMPLES_MAX) {
-    return GFX_NO_SOUND
-  }
-  for (let i: i32 = 0; i < length; i++) {
-    const to: i32 = start + i
-    if (to >= 0 && to < GFX_SOUND_SAMPLES_MAX && i < toI32(samples.length)) {
-      GFX_SOUND_POOL[to] = toF32(gfxSample(samples[i]))
-    }
-  }
-  return keepSound(start, length, rate)
-}
-
-/**
- * `gfxAddSound` for samples held as `f32[]`: the same
- * sound stores the same samples and is refused for the same reasons.
+ * `gfxAddSound` for samples held as `f32[]`: the same sound stores the same
+ * samples and is refused for the same reasons.
  *
  * @param samples the sound, one channel
  * @param rate its sample rate in Hz, `GFX_SOUND_RATE_MIN` to `GFX_SOUND_RATE_MAX`
@@ -166,9 +147,24 @@ export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
  *   of range, a `GFX_SOUND_MAX + 1`th sound or one past `GFX_SOUND_SAMPLES_MAX`
  */
 export const gfxAddSound32 = (samples: readonly f32[], rate: i32): i32 => {
+  const id: i32 = toI32(GFX_AUDIO[0])
+  const start: i32 = toI32(GFX_AUDIO[1])
   const length: i32 = toI32(samples.length)
-  const start: i32 = soundStart(length, rate)
-  if (start < 0 || start > GFX_SOUND_SAMPLES_MAX || length > GFX_SOUND_SAMPLES_MAX) {
+  if (length < 1 || rate < GFX_SOUND_RATE_MIN || rate > GFX_SOUND_RATE_MAX) {
+    return GFX_NO_SOUND
+  }
+  if (
+    id < 0 ||
+    id >= GFX_SOUND_MAX ||
+    start < 0 ||
+    start > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX - start
+  ) {
+    return GFX_NO_SOUND
+  }
+  const at: i32 = id * GFX_SOUND_WORDS
+  if (at + 2 >= toI32(GFX_SOUND_TABLE.length) || length > toI32(GFX_SOUND_POOL.length) - start) {
     return GFX_NO_SOUND
   }
   for (let i: i32 = 0; i < length; i++) {
@@ -177,7 +173,12 @@ export const gfxAddSound32 = (samples: readonly f32[], rate: i32): i32 => {
       GFX_SOUND_POOL[to] = toF32(gfxSample(toF64(samples[i])))
     }
   }
-  return keepSound(start, length, rate)
+  GFX_SOUND_TABLE[at] = toF64(start)
+  GFX_SOUND_TABLE[at + 1] = toF64(length)
+  GFX_SOUND_TABLE[at + 2] = toF64(rate)
+  GFX_AUDIO[0] = toF64(id + 1)
+  GFX_AUDIO[1] = toF64(start + length)
+  return id
 }
 
 /**

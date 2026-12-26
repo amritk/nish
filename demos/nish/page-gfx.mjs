@@ -10,10 +10,11 @@
 // input goes into the GFX_INPUT ring as std/gfx/input.ts's records. What only
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
-// a module that links nish/gfx/audio, page-gfx-mesh.mjs for one that links
-// nish/gfx/mesh, page-gfx-input.mjs for one that links nish/gfx/input (the
-// pointer lock, keys by position and the orientation), page-gfx-advice.mjs for
-// a browser that cannot run the game, and what page-parts.mjs's table lists.
+// a module that links nish/gfx/audio or nish/gfx/stream, page-gfx-stream.mjs
+// too for the second, page-gfx-mesh.mjs for one that links nish/gfx/mesh,
+// page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
+// by position and the orientation), page-gfx-advice.mjs for a browser that
+// cannot run the game, and what page-parts.mjs's table lists.
 // Plain ECMAScript importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,
@@ -3403,18 +3404,42 @@ const adviceFor = (reason, userAgent) =>
     },
   );
 
-/** What plays a game's sounds, for a module that links no nish/gfx/audio: nothing. */
-const NO_AUDIO = { unlock: () => {}, play: () => {}, close: () => {} };
+/** What plays a game's sounds, for a module that links neither nish/gfx/audio nor nish/gfx/stream: nothing. */
+const NO_AUDIO = { unlock: () => {}, play: () => {}, after: () => {}, close: () => {} };
 
-/** page-gfx-audio.mjs's player for `game`, or NO_AUDIO for one that links no nish/gfx/audio. */
+/**
+ * What plays `game`'s sounds: page-gfx-audio.mjs's voices, page-gfx-stream.mjs's
+ * blocks, or both into one output. NO_AUDIO for one that links neither module.
+ */
 const audioFor = async (game, Context) => {
-  if (game.layout?.GFX_AUDIO === undefined) {
+  const streams = game.layout?.GFX_STREAM !== undefined;
+  if (game.layout?.GFX_AUDIO === undefined && !streams) {
     return NO_AUDIO;
   }
-  const file = await import("./page-gfx-audio.mjs").catch((cause) => {
-    throw loadError("nish/page/gfx: page-gfx-audio.mjs did not load, which a game that plays sounds needs", cause);
-  });
-  return file.createGfxAudio({ storage: () => game.views().storage, Context });
+  const refused = (name) => (cause) => {
+    throw loadError(`nish/page/gfx: ${name} did not load, which a game that plays sounds needs`, cause);
+  };
+  const [file, live] = await Promise.all([
+    import("./page-gfx-audio.mjs").catch(refused("page-gfx-audio.mjs")),
+    streams ? import("./page-gfx-stream.mjs").catch(refused("page-gfx-stream.mjs")) : undefined,
+  ]);
+  const storage = () => game.views().storage;
+  const output = file.createGfxAudioOutput({ Context, rate: live?.STREAM_RATE });
+  const voices = file.createGfxAudio({ storage, output });
+  const stream = live?.createGfxStream({ storage, output });
+  return {
+    unlock: output.unlock,
+    play: () => {
+      voices.play();
+      stream?.play();
+    },
+    // What the frame pushed is scheduled now, not a frame later.
+    after: () => stream?.play(),
+    close: () => {
+      stream?.close();
+      voices.close();
+    },
+  };
 };
 
 /** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
@@ -3720,7 +3745,10 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       }
       audio.play();
     },
-    after: look.after,
+    after: () => {
+      audio.after();
+      look.after();
+    },
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the
