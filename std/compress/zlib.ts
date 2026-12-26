@@ -53,6 +53,25 @@ const zlibWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
   }
 }
 
+/**
+ * What a zlib stream's two header bytes say of it. It serves std's own
+ * readers, `ZlibDecompressor` and `nish/compress/inflate-reader`'s
+ * `InflateReader`, which a program uses instead.
+ *
+ * @param cmf The first byte: the compression method and window size.
+ * @param flg The second byte: the check bits, the dictionary bit and the
+ *   level.
+ * @returns 0 for a stream these readers can read, `ZLIB_ERR_HEADER` when the
+ *   bytes are not a zlib header, or `ZLIB_ERR_DICTIONARY` when they are one
+ *   that asks for a preset dictionary.
+ */
+export const zlibCheckHeader = (cmf: i32, flg: i32): i32 => {
+  if ((cmf & 15) !== 8 || cmf >> 4 > 7 || ((cmf << 8) | flg) % 31 !== 0) {
+    return ZLIB_ERR_HEADER
+  }
+  return (flg & 0x20) !== 0 ? ZLIB_ERR_DICTIONARY : 0
+}
+
 /** A zlib compressor at one level, allocated once. Not shared between threads. */
 export class ZlibCompressor {
   private readonly deflater: Deflater
@@ -215,13 +234,9 @@ export class ZlibDecompressor {
     if (end - off < 2 || off >= n || second < 0 || second >= n) {
       return DEFLATE_ERR_TRUNCATED
     }
-    const cmf: i32 = toI32(src[off])
-    const flg: i32 = toI32(src[second])
-    if ((cmf & 15) !== 8 || cmf >> 4 > 7 || (cmf * 256 + flg) % 31 !== 0) {
-      return ZLIB_ERR_HEADER
-    }
-    if ((flg & 0x20) !== 0) {
-      return ZLIB_ERR_DICTIONARY
+    const code: i32 = zlibCheckHeader(toI32(src[off]), toI32(src[second]))
+    if (code < 0) {
+      return code
     }
     let outEnd: i32 = toI32(out.length)
     if (toI64(limit) < toI64(outEnd) - toI64(at)) {

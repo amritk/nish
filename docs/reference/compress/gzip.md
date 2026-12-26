@@ -16,12 +16,14 @@ import {
   GzipCompressor,
   GzipDecompressor,
   GzipFixedCompressor,
+  GzipHeaderScan,
   GzipReader,
   GzipWriter,
   gzipCompress,
   gzipDecompress,
   gzipFixedBound,
   gzipInto,
+  gzipReadHeader,
 } from "nish/compress/gzip";
 ```
 
@@ -67,6 +69,12 @@ Compresses `src[srcOff .. srcOff + srcLen)` into `dst` from `dstOff` as one gzip
 
 </scalar-card>
 
+<scalar-card title="gzip​Read​Header" icon="phosphor/regular/function" href="#gzipreadheader">
+
+Reads a member header at `src[p .. end)`: answers the index of the DEFLATE stream after it, `DEFLATE_ERR_TRUNCATED` when the input ends inside it, or `GZIP_ERR_HEADER`.
+
+</scalar-card>
+
 <scalar-card title="Gzip​Compressor" icon="phosphor/regular/cube" href="#gzipcompressor">
 
 A gzip compressor at one level: a `Deflater` and the CRC-32 tables, allocated once and reused by every call.
@@ -82,6 +90,12 @@ A gzip decompressor: an `Inflater` and the CRC-32 tables, allocated once.
 <scalar-card title="Gzip​Fixed​Compressor" icon="phosphor/regular/cube" href="#gzipfixedcompressor">
 
 A gzip compressor for short inputs: a `FixedDeflater` (one fixed-Huffman block, 32 KB window) and the CRC-32 tables, allocated once.
+
+</scalar-card>
+
+<scalar-card title="Gzip​Header​Scan" icon="phosphor/regular/cube" href="#gzipheaderscan">
+
+How far `gzipReadHeader` got through the name and comment of a header whose input ended inside them, so that reading it again with more input goes on from there and looks at each of their bytes once.
 
 </scalar-card>
 
@@ -361,6 +375,62 @@ The member's length in bytes, so the member is
 
 </scalar-field>
 
+### gzipReadHeader
+
+Reads a member header at `src[p .. end)`: answers the index of the DEFLATE
+stream after it, `DEFLATE_ERR_TRUNCATED` when the input ends inside it,
+or `GZIP_ERR_HEADER`. After `DEFLATE_ERR_TRUNCATED` the same header may be
+read again with more input and the same `scan`; `scan` is `reset` before
+each member. It serves std's own readers; a program reads gzip with
+`GzipReader` or `nish/compress/inflate-reader`'s `InflateReader`.
+
+```ts
+const gzipReadHeader: (
+  crc: Crc32,
+  src: u8[],
+  p: i32,
+  end: i32,
+  scan: GzipHeaderScan,
+) => i32
+```
+
+<scalar-field name="crc" type="Crc32" required>
+
+Computes the header's own checksum, when it has one.
+
+</scalar-field>
+
+<scalar-field name="src" type="u8[]" required>
+
+The array that holds the header.
+
+</scalar-field>
+
+<scalar-field name="p" type="i32" required>
+
+Where in `src` the header starts.
+
+</scalar-field>
+
+<scalar-field name="end" type="i32" required>
+
+One past the last byte of input in `src`.
+
+</scalar-field>
+
+<scalar-field name="scan" type="GzipHeaderScan" required>
+
+How far an earlier call for this header got.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index in `src` of the byte after the header, or a negative
+  code: `DEFLATE_ERR_TRUNCATED` or `GZIP_ERR_HEADER`.
+
+</scalar-field>
+
 ## Classes
 
 ### GzipCompressor
@@ -406,6 +476,25 @@ class GzipFixedCompressor
 | --- | --- |
 | `new GzipFixedCompressor()` | Builds the tables. |
 | `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) as soon as it would need more than `room` bytes, so a caller passing the most it will take stops early on an input that does not shrink. `gzipFixedBound(len)` always fits. A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing. |
+
+### GzipHeaderScan
+
+How far `gzipReadHeader` got through the name and comment of a header whose
+input ended inside them, so that reading it again with more input goes on
+from there and looks at each of their bytes once. It serves std's own
+readers; a program reads gzip with `GzipReader` or
+`nish/compress/inflate-reader`'s `InflateReader`.
+
+```ts
+class GzipHeaderScan
+```
+
+| Member | |
+| --- | --- |
+| `new GzipHeaderScan()` |  |
+| `at: i32` | The first byte not yet looked at, counted from the member's first byte so that it holds when the input is moved in its buffer; 0 before the fields. |
+| `field: i32` | The flag of the last of the two fields to have ended: 0, 8 (FNAME) or 16 (FCOMMENT). |
+| `reset(): void` | Forgets the header read, for the next member's. |
 
 ### GzipReader
 
@@ -470,7 +559,7 @@ class GzipWriter
 
 `GZIP_END: i32`
 
-`GzipReader`: the stream has ended and every byte of it was read.
+`GzipReader` and `InflateReader`: the stream has ended and every byte of it was read.
 
 </scalar-card>
 
@@ -490,8 +579,9 @@ The trailer's CRC-32 is not the CRC-32 of the data.
 nothing more until `start` begins another. Answered after `finish` has
 returned the trailer, and from a call whose compression overran the room
 `bound` promised, which leaves the body cut short: its output so far is
-not a gzip member. Codes from -16 to -19 are left to
-`nish/compress/deflate`.
+not a gzip member. `nish/compress/inflate-reader`'s `InflateReader` answers
+it from `feed` and `read` before a body is begun, and from `feed` after
+`endInput`. Codes from -16 to -19 are left to `nish/compress/deflate`.
 
 </scalar-card>
 
@@ -519,8 +609,10 @@ A window outside its array, answered with nothing read or written by
 `GzipCompressor.compress` and `compressSmall`,
 `GzipFixedCompressor.compress`, `gzipInto`,
 `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
-and `GzipReader.feed` and `read`. It changes no state: the call may be
-made again with a window that fits.
+and the `feed` and `read` of `GzipReader` and of
+`nish/compress/inflate-reader`'s `InflateReader`, whose `read` answers it
+for a `max` below 1 too. It changes no state: the call may be made again
+with a window that fits.
 
 </scalar-card>
 
@@ -528,7 +620,7 @@ made again with a window that fits.
 
 `GZIP_NEED_INPUT: i32`
 
-`GzipReader`: no more output yet; give it input.
+`GzipReader` and `InflateReader`: no more output yet; give it input.
 
 </scalar-card>
 

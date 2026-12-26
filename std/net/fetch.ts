@@ -114,19 +114,9 @@
  */
 import { base64EncodeIfFits } from "nish/base64"
 import { equalBytes, tryCopyBytes } from "nish/bytes"
-import { adler32Range, Crc32 } from "nish/compress/checksum"
-import {
-  DEFLATE_ERR_OUTPUT_LIMIT,
-  DEFLATE_ERR_TRAILING,
-  DEFLATE_ERR_TRUNCATED,
-  DEFLATE_ERR_WINDOW,
-  INFLATE_DONE,
-  INFLATE_NEED_INPUT,
-  INFLATE_NEED_OUTPUT,
-  Inflater,
-} from "nish/compress/deflate"
-import { GZIP_END, GZIP_ERR_CRC, GZIP_ERR_HEADER, GZIP_ERR_SIZE, GZIP_NEED_INPUT } from "nish/compress/gzip"
-import { ZLIB_ERR_ADLER, ZLIB_ERR_DICTIONARY } from "nish/compress/zlib"
+import { DEFLATE_ERR_OUTPUT_LIMIT } from "nish/compress/deflate"
+import { GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip"
+import { InflateReader } from "nish/compress/inflate-reader"
 import {
   HTTP1_BODY,
   HTTP1_CLOSED,
@@ -2087,441 +2077,18 @@ const httpClientDecodeText = (code: i32, limit: i64): string => {
   return `the body's gzip or deflate stream is corrupt or cut short (decode error ${code})`
 }
 
-/** The byte at `buf[at]`, or -1 when `at` is outside `buf`. */
-const httpClientByteAt = (buf: u8[], at: i64): i32 => {
-  if (at < 0 || at >= toI64(buf.length)) {
-    return -1
-  }
-  const i: i32 = toI32(at)
-  return i >= 0 && i < toI32(buf.length) ? toI32(buf[i]) : -1
-}
-
-/** The 32-bit number at `buf[at]`, least significant byte first when `little`; negative outside `buf`. */
-const httpClientWord = (buf: u8[], at: i32, little: boolean): i64 => {
-  let value: i64 = 0
-  for (let i: i32 = 0; i < 4; i += 1) {
-    const step: i64 = little ? 3 - toI64(i) : toI64(i)
-    const byte: i32 = httpClientByteAt(buf, toI64(at) + step)
-    if (byte < 0) {
-      return toI64(-1)
-    }
-    value = (value << 8) | toI64(byte)
-  }
-  return value
-}
-
-/** The 16-bit number at `buf[at]`, least significant byte first. */
-const httpClientShort = (buf: u8[], at: i32): i32 => {
-  const low: i32 = httpClientByteAt(buf, toI64(at))
-  const high: i32 = httpClientByteAt(buf, toI64(at) + 1)
-  return (high << 8) | low
-}
-
-/** XORs the four bytes of `word`, low byte first, into `buf[off .. end)`, or as much of it as they reach. */
-const httpClientMix = (buf: u8[], off: i32, end: i32, word: u32): void => {
-  let w: u32 = word
-  for (let p: i32 = off; w !== 0 && p >= 0 && p < end && p < toI32(buf.length); p += 1) {
-    buf[p] = toU8(toU32(buf[p]) ^ (w & 255))
-    w = w >>> 8
-  }
-}
-
-/**
- * The CRC-32 `sum` carried over `buf[off .. end)`. `Crc32.update` does the
- * same and panics on a bad window, which no caller in a program that also
- * holds `nish/compress/gzip` can prove away, so this uses `ofRange`, which
- * always starts afresh. A running CRC enters a checksum only by its first four
- * bytes, so it is mixed into them and out again; a shorter range leaves the
- * bytes of it that were not reached. A range outside `buf`, which `inflate`
- * never writes, answers a sum the trailer cannot be relied on to match.
- */
-const httpClientCrc = (crc: Crc32, sum: u32, buf: u8[], off: i32, end: i32): u32 => {
-  httpClientMix(buf, off, end, sum)
-  const fresh: u32 = toU32(crc.ofRange(buf, off, end))
-  httpClientMix(buf, off, end, sum)
-  const len: i64 = toI64(end) - toI64(off)
-  return len >= 0 && len < 4 ? fresh ^ (sum >>> toU32(len * 8)) : fresh
-}
-
-/**
- * The Adler-32 `sum` carried over `buf[off .. end)`, from the range's own
- * Adler-32 for the reason `httpClientCrc` gives. Its two halves are sums
- * modulo 65521, so the running ones are added in, the low half once for each
- * byte; the low half of a fresh one starts at 1, which is taken off.
- */
-const httpClientAdler = (sum: u32, buf: u8[], off: i32, end: i32): u32 => {
-  const fresh: u32 = toU32(adler32Range(buf, off, end))
-  const len: u32 = toU32(toI64(end) - toI64(off)) % 65521
-  const before: u32 = ((sum & 0xffff) + 65520) % 65521
-  const low: u32 = (before + (fresh & 0xffff)) % 65521
-  const high: u32 = ((sum >>> 16) + (fresh >>> 16) + ((len * before) % 65521)) % 65521
-  return (high << 16) | low
-}
-
-/**
- * How far `httpClientGzipHeader` got through the file name and comment of a
- * header that ran past its input, so that reading it again with more input
- * looks at each of their bytes once.
- */
-class HttpClientGzipScan {
-  /** The flag of the last of the two fields to have ended: 0, 8 or 16. */
-  field: i32 = 0
-  /**
-   * The first byte not yet looked at, counted from the header's first byte so
-   * that it holds when the input is moved in its buffer; 0 before the fields.
-   */
-  at: i32 = 0
-
-  /** Forgets the header read, for the next member's. */
-  reset(): void {
-    this.field = 0
-    this.at = 0
-  }
-}
-
-/**
- * The index just past the gzip member header (RFC 1952, section 2.3) at
- * `buf[from .. end]`, `DEFLATE_ERR_TRUNCATED` when it runs past `end`, or
- * `GZIP_ERR_HEADER`. The optional extra field, file name and comment are
- * skipped, and a header checksum is checked. After `DEFLATE_ERR_TRUNCATED` the
- * same header may be read again with more input and the same `scan`, which
- * starts fresh for each member.
- */
-const httpClientGzipHeader = (crc: Crc32, buf: u8[], from: i32, end: i32, scan: HttpClientGzipScan): i32 => {
-  const have: i64 = toI64(end) - toI64(from)
-  // The magic number is judged as soon as it is there, so a body that is not
-  // gzip is called corrupt rather than cut short.
-  if (have >= 2 && httpClientShort(buf, from) !== 0x8b1f) {
-    return GZIP_ERR_HEADER
-  }
-  if (have < 10) {
-    return DEFLATE_ERR_TRUNCATED
-  }
-  const flags: i32 = httpClientByteAt(buf, toI64(from) + 3)
-  if (httpClientByteAt(buf, toI64(from) + 2) !== 8 || (flags & 0xe0) !== 0) {
-    return GZIP_ERR_HEADER
-  }
-  let at: i32 = toI32(toI64(from) + 10)
-  if ((flags & 4) !== 0) {
-    if (toI64(at) + 2 > toI64(end)) {
-      return DEFLATE_ERR_TRUNCATED
-    }
-    at = toI32(toI64(at) + 2 + toI64(httpClientShort(buf, at)))
-  }
-  // The file name (8), then the comment (16), each ended by a zero byte.
-  if (scan.at > 0) {
-    at = toI32(toI64(from) + toI64(scan.at))
-  }
-  for (let field: i32 = 8; field <= 16; field += 8) {
-    if ((flags & field) !== 0 && field > scan.field) {
-      if (at > end) {
-        // The extra field runs past the input: neither has begun.
-        return DEFLATE_ERR_TRUNCATED
-      }
-      while (at < end && httpClientByteAt(buf, toI64(at)) > 0) {
-        at += 1
-      }
-      if (at >= end) {
-        scan.at = toI32(toI64(at) - toI64(from))
-        return DEFLATE_ERR_TRUNCATED
-      }
-      at = toI32(toI64(at) + 1)
-      scan.field = field
-      scan.at = toI32(toI64(at) - toI64(from))
-    }
-  }
-  if ((flags & 2) !== 0) {
-    if (toI64(at) + 2 > toI64(end)) {
-      return DEFLATE_ERR_TRUNCATED
-    }
-    if ((crc.ofRange(buf, from, at) & 0xffff) !== toI64(httpClientShort(buf, at))) {
-      return GZIP_ERR_HEADER
-    }
-    at = toI32(toI64(at) + 2)
-  }
-  return at > end ? DEFLATE_ERR_TRUNCATED : at
-}
-
-/**
- * Reads a gzip or `deflate` body as it arrives. It answers as
- * `nish/compress/gzip`'s `GzipReader` does and is not built on it: that class
- * panics on a window its caller got wrong, which the compiler refuses in a
- * package that may not panic, and this one answers a code.
- *
- * A gzip body is one or more members, each with its own header, window,
- * CRC-32 and length. `deflate` is the zlib format, a two-byte header and an
- * Adler-32 trailer around a DEFLATE stream, but some servers send the bare
- * stream, so a body that does not open with a zlib header is read as one. The
- * two cannot be confused: read as a bare stream, a zlib header opens a stored
- * block whose padding bits are not zero, which no encoder writes.
- */
-class HttpClientInflater {
-  // Declared widest first, so no byte of it is padding.
-  private readonly inflater: Inflater
-  /** How far the gzip member header being read has been looked at. */
-  private readonly scan: HttpClientGzipScan
-  /** Input not yet decoded, from `inStart` to `inEnd`. */
-  private readonly input: u8[]
-  /** The decoded window: history, then unread output from `readPos` to `writePos`. */
-  private readonly output: u8[]
-  /** The gzip checksum's tables, built on the first gzip body. */
-  private crc: Crc32 | null = null
-  /** The most decoded bytes `read` hands out in all, and how many of them are left. */
-  private readonly limit: i64
-  private left: i64
-  private inStart: i32 = 0
-  private inEnd: i32 = 0
-  private readPos: i32 = 0
-  private writePos: i32 = 0
-  /** The earliest byte of `output` a match may copy: a gzip member may not reach into the one before. */
-  private histStart: i32 = 0
-  /** 0: a header next; 1: inside the stream; 2: the trailer; 3: done; < 0: failed. */
-  private phase: i32 = 0
-  /** The running checksum of the stream's output: a gzip member's CRC-32 or a zlib stream's Adler-32. */
-  private sum: u32 = 1
-  /** A gzip member's decoded length mod 2^32, as its trailer states it. */
-  private size: u32 = 0
-  /** Whether more input may come. */
-  private more: boolean = true
-  /** Whether the body is gzip rather than `deflate`, and whether a member of it has ended. */
-  private gzip: boolean = false
-  private member: boolean = false
-  /** Whether a `deflate` body opened with a zlib header, so a trailer follows the stream. */
-  private zlib: boolean = false
-
-  /** `limit` is not negative. */
-  constructor(limit: i64) {
-    this.inflater = new Inflater()
-    this.scan = new HttpClientGzipScan()
-    this.input = new Array<u8>(16384)
-    // The 32 KB window and 64 KB of output to hand out after it.
-    this.output = new Array<u8>(98304)
-    this.limit = limit
-    this.left = limit
-  }
-
-  /** Begins a new body, gzip or `deflate`, dropping any input and output left over. */
-  start(gzip: boolean): void {
-    if (gzip && this.crc === null) {
-      this.crc = new Crc32()
-    }
-    this.inflater.reset()
-    this.scan.reset()
-    this.left = this.limit
-    this.inStart = 0
-    this.inEnd = 0
-    this.readPos = 0
-    this.writePos = 0
-    this.histStart = 0
-    this.phase = 0
-    this.sum = 1
-    this.size = 0
-    this.more = true
-    this.gzip = gzip
-    this.member = false
-    this.zlib = false
-  }
-
-  /** How many input bytes `feed` can take now; positive whenever `read` asked for input. */
-  room(): i32 {
-    if (this.inStart > 0) {
-      const n: i32 = toI32(toI64(this.inEnd) - toI64(this.inStart))
-      if (!tryCopyBytes(this.input, HTTP_CLIENT_ZERO, this.input, this.inStart, n)) {
-        return 0
-      }
-      this.inStart = 0
-      this.inEnd = n
-    }
-    return toI32(toI64(this.input.length) - toI64(this.inEnd))
-  }
-
-  /** Takes up to `len` bytes of `src[off ..]`, as many as fit: how many, or a negative code for a bad window. */
-  feed(src: u8[], off: i32, len: i32): i32 {
-    const room: i32 = this.room()
-    const take: i32 = len < room ? len : room
-    if (!tryCopyBytes(this.input, this.inEnd, src, off, take)) {
-      return DEFLATE_ERR_WINDOW
-    }
-    this.inEnd = toI32(toI64(this.inEnd) + toI64(take))
-    return take
-  }
-
-  /** Says that no input follows what has been given. */
-  endInput(): void {
-    this.more = false
-  }
-
-  /** Up to `max` decoded bytes into `out[at ..]`: how many, `GZIP_NEED_INPUT`, `GZIP_END` or a negative code. */
-  read(out: u8[], at: i32, max: i32): i32 {
-    if (this.phase >= 0 && this.readPos === this.writePos) {
-      const code: i32 = this.advance()
-      if (code < 0) {
-        this.phase = code
-      }
-    }
-    if (this.phase < 0) {
-      return this.phase
-    }
-    const ready: i32 = toI32(toI64(this.writePos) - toI64(this.readPos))
-    if (ready === 0) {
-      return this.phase === 3 && !this.more ? GZIP_END : GZIP_NEED_INPUT
-    }
-    const take: i32 = ready < max ? ready : max
-    if (!tryCopyBytes(out, at, this.output, this.readPos, take)) {
-      return DEFLATE_ERR_WINDOW
-    }
-    this.readPos = toI32(toI64(this.readPos) + toI64(take))
-    return take
-  }
-
-  /** Decodes as far as the input and the output buffer allow; answers 0 or a negative code. */
-  private advance(): i32 {
-    while (true) {
-      const avail: i64 = toI64(this.inEnd) - toI64(this.inStart)
-      if (this.phase === 0) {
-        if (this.readPos !== this.writePos) {
-          // The next member would slide this output away before it is read.
-          return 0
-        }
-        if (avail === 0 && !this.more && this.member) {
-          this.phase = 3
-          return 0
-        }
-        const code: i32 = this.gzip ? this.gzipHeader() : this.zlibHeader()
-        if (code !== INFLATE_DONE) {
-          return code
-        }
-        this.phase = 1
-      } else if (this.phase === 1) {
-        const code: i32 = this.stream()
-        if (code !== INFLATE_DONE) {
-          return code
-        }
-        this.phase = this.gzip || this.zlib ? 2 : 3
-      } else if (this.phase === 2) {
-        if (avail < (this.gzip ? 8 : 4)) {
-          return this.more ? 0 : DEFLATE_ERR_TRUNCATED
-        }
-        if (httpClientWord(this.input, this.inStart, this.gzip) !== toI64(this.sum)) {
-          return this.gzip ? GZIP_ERR_CRC : ZLIB_ERR_ADLER
-        }
-        this.inStart = toI32(toI64(this.inStart) + 4)
-        this.phase = 3
-        if (this.gzip) {
-          if (httpClientWord(this.input, this.inStart, true) !== toI64(this.size)) {
-            return GZIP_ERR_SIZE
-          }
-          this.inStart = toI32(toI64(this.inStart) + 4)
-          this.member = true
-          this.phase = 0
-        }
-      } else {
-        return avail > 0 ? DEFLATE_ERR_TRAILING : 0
-      }
-    }
-  }
-
-  /** Takes a gzip member's header off the input: `INFLATE_DONE`, 0 when it is not all there yet, or a negative code. */
-  private gzipHeader(): i32 {
-    const crc: Crc32 | null = this.crc
-    const next: i32 =
-      crc === null
-        ? GZIP_ERR_HEADER
-        : httpClientGzipHeader(crc, this.input, this.inStart, this.inEnd, this.scan)
-    if (next === DEFLATE_ERR_TRUNCATED && this.more) {
-      // A header that fills the whole buffer can never be read.
-      return this.inStart === 0 && toI64(this.inEnd) >= toI64(this.input.length) ? GZIP_ERR_HEADER : 0
-    }
-    if (next < 0) {
-      return next
-    }
-    this.inStart = next
-    this.scan.reset()
-    this.inflater.reset()
-    this.histStart = this.writePos
-    this.sum = 0
-    this.size = 0
-    return INFLATE_DONE
-  }
-
-  /** Takes a zlib header off the input, or leaves a bare stream as it is; answers as `gzipHeader` does. */
-  private zlibHeader(): i32 {
-    if (this.inEnd < 2 && this.more) {
-      return 0
-    }
-    // A body's first bytes are the buffer's: nothing has been taken from it.
-    const cmf: i32 = httpClientByteAt(this.input, toI64(0))
-    const flg: i32 = httpClientByteAt(this.input, toI64(1))
-    this.zlib = this.inEnd >= 2 && (cmf & 15) === 8 && cmf >> 4 <= 7 && ((cmf << 8) | flg) % 31 === 0
-    if (!this.zlib) {
-      return INFLATE_DONE
-    }
-    if ((flg & 32) !== 0) {
-      // It needs a dictionary no HTTP response can name.
-      return ZLIB_ERR_DICTIONARY
-    }
-    this.inStart = 2
-    return INFLATE_DONE
-  }
-
-  /** Decodes more of the stream: `INFLATE_DONE` at its end, 0 when it can go no further, or a negative code. */
-  private stream(): i32 {
-    let from: i32 = this.writePos
-    if (from > 32768) {
-      // Everything decoded has been read, so only the window is kept.
-      const shift: i32 = toI32(toI64(from) - 32768)
-      if (!tryCopyBytes(this.output, HTTP_CLIENT_ZERO, this.output, shift, toI32(32768))) {
-        return DEFLATE_ERR_WINDOW
-      }
-      this.readPos = 32768
-      this.writePos = 32768
-      this.histStart = this.histStart > shift ? toI32(toI64(this.histStart) - toI64(shift)) : 0
-      from = 32768
-    }
-    const inf: Inflater = this.inflater
-    const code: i32 = inf.inflate(
-      this.input,
-      this.inStart,
-      this.inEnd,
-      this.more,
-      this.output,
-      from,
-      toI32(this.output.length),
-      this.histStart
-    )
-    this.inStart = inf.inPos
-    this.writePos = inf.outPos
-    // `left` never goes below 0 and `inflate` never moves `outPos` back; the
-    // first two tests say so to the prover.
-    const made: i64 = toI64(inf.outPos) - toI64(from)
-    const left: i64 = this.left
-    if (left < 0 || made < 0 || made > left) {
-      return DEFLATE_ERR_OUTPUT_LIMIT
-    }
-    this.left = left - made
-    const crc: Crc32 | null = this.crc
-    if (this.gzip && crc !== null) {
-      this.sum = httpClientCrc(crc, this.sum, this.output, from, inf.outPos)
-      this.size = this.size + toU32(made)
-    } else if (this.zlib) {
-      this.sum = httpClientAdler(this.sum, this.output, from, inf.outPos)
-    }
-    return code === INFLATE_NEED_INPUT || code === INFLATE_NEED_OUTPUT ? 0 : code
-  }
-}
-
 /**
  * Undoes one response's content coding for either client: fed the body as it
  * came off the wire, it hands back the decoded bytes, at most `limit` of
  * them. A body with no bytes is empty in any coding, as the answer to a HEAD
  * and a 304 are, so a coding it cannot undo is refused at the first byte
- * rather than at the head. Its buffers are built on a coding's first body and
- * kept for the next.
+ * rather than at the head. Its reader is built on the first body it decodes
+ * and kept until the limit changes.
  */
 class HttpClientDecoder {
   /** The most decoded bytes a body may have. */
   limit: i64 = 0
-  private reader: HttpClientInflater | null = null
+  private reader: InflateReader | null = null
   /** The body's `HTTP_CODING_*`; anything but gzip and deflate is refused. */
   private coding: i32 = 0
   /** Whether the body has had a byte, and whether it has had its last. */
@@ -2543,7 +2110,7 @@ class HttpClientDecoder {
 
   /** How many bytes `feed` takes now; positive whenever `read` asked for input. */
   room(): i32 {
-    const reader: HttpClientInflater | null = this.reader
+    const reader: InflateReader | null = this.reader
     return this.fed && this.decodes() && reader !== null ? reader.room() : HTTP_CLIENT_DRAIN_CHUNK
   }
 
@@ -2554,10 +2121,14 @@ class HttpClientDecoder {
     if (!this.decodes()) {
       return len
     }
-    const reader: HttpClientInflater = this.reader ?? new HttpClientInflater(this.limit)
+    const reader: InflateReader = this.reader ?? new InflateReader(this.limit)
     this.reader = reader
     if (first) {
-      reader.start(this.coding === HTTP_CODING_GZIP)
+      if (this.coding === HTTP_CODING_GZIP) {
+        reader.startGzip()
+      } else {
+        reader.startZlib()
+      }
     }
     return reader.feed(src, off, len)
   }
@@ -2565,7 +2136,7 @@ class HttpClientDecoder {
   /** Says that the body has had its last byte. */
   endInput(): void {
     this.ended = true
-    const reader: HttpClientInflater | null = this.reader
+    const reader: InflateReader | null = this.reader
     if (reader !== null) {
       reader.endInput()
     }
@@ -2576,7 +2147,7 @@ class HttpClientDecoder {
     if (!this.fed) {
       return this.ended ? GZIP_END : GZIP_NEED_INPUT
     }
-    const reader: HttpClientInflater | null = this.reader
+    const reader: InflateReader | null = this.reader
     return this.decodes() && reader !== null ? reader.read(out, at, max) : HTTP_CLIENT_ERR_CODING
   }
 

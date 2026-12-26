@@ -3093,6 +3093,21 @@
                               ]
                             }
                           },
+                          "/inflate-reader": {
+                            "type": "page",
+                            "title": "inflate-reader",
+                            "filepath": "docs/reference/compress/inflate-reader.md",
+                            "head": {
+                              "title": "inflate-reader · Nish",
+                              "meta": [{ "property": "og:title", "content": "inflate-reader" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/compress/inflate-reader"
+                                }
+                              ]
+                            }
+                          },
                           "/zlib": {
                             "type": "page",
                             "title": "zlib",
