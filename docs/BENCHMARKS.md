@@ -10112,42 +10112,57 @@ The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, Node
 v22.24.0, 5 interleaved rounds after one that was thrown away. The native and
 the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
 medians of the same code. The bench code is the squash commit on `main` that
-adds this section, on top of `main` at `da1c44416`.
+adds this section, on top of `main` at `583eae4f1`. Both
+modules are linked by `scripts/build.sh` with `--profile wasi --opt speed`.
 
 Nanoseconds a frame, the median and then the least and the most. A frame lasts
 20,833 ns, and "% of the core" is of one core of this machine:
 
 | voices | native | wasm | simd128 | native A-vs-A | wasm A-vs-A | % of the core: native | wasm | simd128 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| silence, 0 heard | 4.32 (4.05 to 4.40) | 38.65 (27.91 to 38.76) | 22.70 (12.37 to 23.31) | 0.8 % | 20.6 % | 0.02 | 0.19 | 0.11 |
-| 1 still, 1 heard | 11.72 (11.21 to 11.99) | 45.80 (41.08 to 50.84) | 31.73 (27.65 to 39.04) | 0.3 % | 0.5 % | 0.06 | 0.22 | 0.15 |
-| 1 moving, 1 heard | 13.93 (13.46 to 14.04) | 49.16 (48.79 to 50.24) | 19.30 (19.11 to 19.49) | 0.1 % | 0.3 % | 0.07 | 0.24 | 0.09 |
-| 16 still, 16 heard | 83.00 (80.26 to 84.79) | 332 (329 to 338) | 121 (120 to 122) | 1.1 % | 1.4 % | 0.40 | 1.59 | 0.58 |
-| 16 moving, 16 heard | 111 (110 to 115) | 521 (516 to 526) | 159 (155 to 161) | 0.9 % | 1.7 % | 0.53 | 2.50 | 0.76 |
-| 32 still, 32 heard | 157 (156 to 161) | 647 (643 to 659) | 239 (236 to 246) | 0.1 % | 1.0 % | 0.75 | 3.10 | 1.15 |
-| 32 moving, 32 heard | 217 (216 to 222) | 1029 (1004 to 1058) | 308 (305 to 311) | 0.1 % | 1.9 % | 1.04 | 4.94 | 1.48 |
-| 64 still, 64 heard | 310 (308 to 312) | 1260 (1232 to 1287) | 455 (444 to 466) | 0.9 % | 0.4 % | 1.49 | 6.05 | 2.18 |
-| 64 moving, 64 heard | 426 (414 to 434) | 2026 (1994 to 2037) | 612 (598 to 613) | 0.5 % | 0.2 % | 2.04 | 9.72 | 2.94 |
-| 256 still, 64 heard | 337 (331 to 339) | 1304 (1274 to 1328) | 484 (479 to 498) | 0.5 % | 0.1 % | 1.62 | 6.26 | 2.32 |
-| 256 moving, 64 heard | 472 (461 to 477) | 2086 (2041 to 2137) | 647 (644 to 659) | 0.1 % | 0.2 % | 2.26 | 10.01 | 3.11 |
-| 64 moving, speakers, 64 heard | 144 (143 to 145) | 474 (457 to 481) | 211 (210 to 215) | 0.5 % | 0.7 % | 0.69 | 2.28 | 1.01 |
-| 64 notes, 64 heard | 363 (358 to 364) | 797 (789 to 810) | 517 (510 to 528) | 0.1 % | 0.3 % | 1.74 | 3.82 | 2.48 |
-| 16 live, 16 heard | 132 (128 to 133) | 328 (327 to 343) | 164 (160 to 166) | 0.8 % | 2.7 % | 0.63 | 1.58 | 0.78 |
+| silence, 0 heard | 4.38 (4.37 to 4.60) | 38.90 (28.82 to 39.19) | 24.06 (13.61 to 28.35) | 0.6 % | 0.5 % | 0.02 | 0.19 | 0.12 |
+| 1 still, 1 heard | 11.70 (11.07 to 12.21) | 45.25 (35.63 to 46.92) | 30.53 (27.09 to 33.32) | 0.4 % | 1.3 % | 0.06 | 0.22 | 0.15 |
+| 1 moving, 1 heard | 13.80 (13.45 to 14.19) | 48.99 (44.09 to 50.29) | 20.32 (19.80 to 20.46) | 5.6 % | 2.2 % | 0.07 | 0.24 | 0.10 |
+| 16 still, 16 heard | 81.77 (78.50 to 84.96) | 325 (310 to 335) | 117 (115 to 119) | 5.3 % | 0.7 % | 0.39 | 1.56 | 0.56 |
+| 16 moving, 16 heard | 106 (102 to 130) | 496 (471 to 510) | 171 (167 to 173) | 0.9 % | 4.5 % | 0.51 | 2.38 | 0.82 |
+| 32 still, 32 heard | 154 (150 to 159) | 622 (618 to 661) | 228 (222 to 232) | 0.2 % | 3.0 % | 0.74 | 2.99 | 1.09 |
+| 32 moving, 32 heard | 200 (191 to 212) | 989 (950 to 1025) | 340 (323 to 342) | 4.0 % | 2.2 % | 0.96 | 4.75 | 1.63 |
+| 64 still, 64 heard | 293 (269 to 307) | 1214 (1177 to 1260) | 438 (423 to 446) | 1.4 % | 2.3 % | 1.41 | 5.83 | 2.10 |
+| 64 moving, 64 heard | 391 (389 to 414) | 1930 (1898 to 1995) | 654 (633 to 674) | 1.4 % | 1.6 % | 1.88 | 9.26 | 3.14 |
+| 256 still, 64 heard | 315 (311 to 335) | 1249 (1211 to 1290) | 469 (456 to 481) | 2.1 % | 4.2 % | 1.51 | 5.99 | 2.25 |
+| 256 moving, 64 heard | 438 (408 to 451) | 1987 (1905 to 2060) | 709 (691 to 714) | 2.0 % | 2.1 % | 2.10 | 9.54 | 3.40 |
+| 64 moving, speakers, 64 heard | 136 (126 to 142) | 464 (448 to 469) | 208 (199 to 214) | 3.0 % | 0.4 % | 0.65 | 2.23 | 1.00 |
+| 64 notes, 64 heard | 350 (330 to 360) | 782 (775 to 826) | 502 (495 to 527) | 0.3 % | 0.4 % | 1.68 | 3.75 | 2.41 |
+| 16 live, 16 heard | 131 (123 to 133) | 336 (317 to 344) | 159 (150 to 167) | 0.1 % | 2.1 % | 0.63 | 1.61 | 0.76 |
 
 The voices are placed and heard through the two ears, unless the row says
 otherwise. "Still" voices and the listener stay where they are; "moving" ones
 circle the listener. "Notes" have no place. "Live" voices are fed a block at a
 time by the program, and copying that block in is counted. Of 256 voices, 64 are
-heard and the rest only keep their place in their sound. The wasm figure for
-silence strays by 21 % between two copies of one module, so read nothing into
-the wasm rows below about 50 ns.
+heard and the rest only keep their place in their sound. The wasm rounds for
+silence run from 29 to 39 ns, so read nothing into the wasm rows below about
+50 ns.
 
-The budget of the plan is 2 % of one 3 GHz core for 64 voices natively. The
-clock of this machine is not fixed, so the row "64 moving" was timed again beside a
-loop of known length that measures the clock: 1,222 to 1,249 cycles a frame, which
-is 1.95 to 2.00 % of a core at 3 GHz. So the budget is met, with little to spare. A page with SIMD is to stay under 5 % and
-takes 2.9 % of this core. A page without SIMD has no budget and takes 9.7 %; about
-32 moving voices fit in 5 %.
+The budget of the plan is 2 % of one 3 GHz core for 64 voices heard natively,
+which is 1,250 cycles a frame. The clock of this machine is not fixed, and it ran
+near 2.9 GHz here, not at the 2.1 GHz of its name. So the rows below were timed
+again beside a loop of known length that measures the clock, in 5 more
+interleaved rounds:
+
+| voices | cycles a frame | % of a core at 3 GHz |
+| --- | ---: | ---: |
+| 64 moving, 64 heard | 1,150 to 1,210 | 1.84 to 1.94 |
+| 256 still, 64 heard | 939 to 986 | 1.50 to 1.58 |
+| 256 moving, 64 heard | 1,275 to 1,334 | 2.04 to 2.13 |
+
+**The budget is met for 64 placed voices, and missed for 256 moving ones of which
+64 are heard**, by 0.04 to 0.13 of a point. The difference is what it costs to
+place the other 192 voices and to choose which 64 are heard. The budget is not
+changed to fit.
+
+A page with SIMD is to stay under 5 % and takes 3.1 % of this core, or 3.4 % with
+256 placed. A page without SIMD has no budget and takes 9.3 %; about 32 moving
+voices fit in 5 %.
 
 The race that chose the filter of one ear, in nanoseconds a sample for one ear.
 All forms have 24 taps. "Lanes" is `f32x4` and "plain" is a loop over `f32`;
@@ -10156,12 +10171,12 @@ to one sample:
 
 | filter | native | wasm | simd128 | native A-vs-A | wasm A-vs-A |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| lanes, swept over the block | 1.57 (1.56 to 1.79) | 10.08 (10.00 to 10.15) | 3.96 (3.92 to 6.72) | 2.2 % | 2.4 % |
-| lanes, summed a sample at a time | 2.43 (2.42 to 2.43) | 16.94 (16.75 to 17.09) | 3.32 (3.19 to 3.33) | 0.5 % | 0.5 % |
-| plain, swept over the block | 1.73 (1.69 to 1.75) | 12.70 (12.57 to 12.83) | 4.17 (4.08 to 6.42) | 1.0 % | 0.2 % |
-| plain, summed a sample at a time | 7.82 (7.75 to 7.89) | 22.60 (22.37 to 25.24) | 22.65 (22.39 to 23.40) | 0.8 % | 0.3 % |
-| `Ear.add`, still | 1.65 (1.65 to 1.68) | 7.06 (6.94 to 7.97) | 2.39 (2.34 to 2.40) | 0.2 % | 0.3 % |
-| `Ear.add`, moving | 2.63 (2.55 to 2.64) | 13.08 (13.01 to 14.07) | 3.47 (3.41 to 3.48) | 0.1 % | 0.3 % |
+| lanes, swept over the block | 1.43 (1.39 to 1.59) | 9.27 (8.71 to 9.54) | 3.69 (3.59 to 3.90) | 1.8 % | 0.1 % |
+| lanes, summed a sample at a time | 2.26 (2.14 to 2.33) | 15.87 (15.13 to 16.32) | 3.13 (2.96 to 3.24) | 1.2 % | 0.0 % |
+| plain, swept over the block | 1.64 (1.49 to 1.66) | 11.87 (11.74 to 12.65) | 3.78 (3.64 to 3.99) | 1.5 % | 1.9 % |
+| plain, summed a sample at a time | 7.28 (7.08 to 7.44) | 20.80 (19.97 to 21.24) | 20.87 (20.82 to 21.93) | 1.5 % | 0.1 % |
+| `Ear.add`, still | 1.56 (1.43 to 1.60) | 6.53 (6.21 to 6.69) | 2.22 (2.04 to 2.29) | 3.1 % | 1.4 % |
+| `Ear.add`, moving | 2.31 (2.14 to 2.41) | 12.10 (11.72 to 12.23) | 3.76 (3.60 to 4.02) | 4.2 % | 0.3 % |
 
 `Ear.add` is the shipped code, lanes swept over the block, with the delay and the
 ramp between directions around it. The four forms above it are copies in the
@@ -10189,8 +10204,8 @@ runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
 | program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
 | --- | ---: | ---: | ---: |
 | no sound | 19,048 | 18,808 | 1,315 |
-| one placed sound | 49,944 | 44,680 | 26,318 |
-| every method | 54,912 | 48,656 | 30,487 |
+| one placed sound | 51,048 | 45,752 | 27,411 |
+| every method | 56,336 | 50,208 | 31,732 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `da1c44416` builds, before the
