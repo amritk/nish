@@ -18,6 +18,23 @@ function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (field) => ... -> @mayPoint$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.20.holdsPointers$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsPointers$arrow0
+  calls: holdsPointers$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @holdsPointers$arrow0
+function some<Group, (other) => ...>(xs: readonly Group[], pred: void): boolean -> @nish.some$$Group$fn.14.isAmong$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isAmong$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @isAmong$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.15.hasUsing$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasUsing$arrow0
@@ -3897,25 +3914,27 @@ import ownsArgument from "./handles" -> function @ownsArgument
 import signatureHandle from "./handles" -> function @signatureHandle
 import thisField from "./handles" -> function @thisField
 import Array.prototype.some from "nish/array" -> generic function some
-const SHARED: i32 = 0
 struct Opened (class) size=24 align=8
   field local: Local index=0 offset=0
   field block: Node index=1 offset=8
   field decl: Node index=2 offset=16
   constructor -> @Opened.constructor
+struct Tie (class) size=24 align=8
+  field lender: Node index=0 offset=0
+  field since: i32 index=1 offset=8
+  field opened: Opened | null index=2 offset=16
+  constructor -> @Tie.constructor
+struct Group (class) size=16 align=8
+  field ties: Tie[] index=0 offset=0
+  field since: i32 index=1 offset=8
+  constructor -> @Group.constructor
 struct Holder (class) size=16 align=8
   field local: Local index=0 offset=0
-  field group: i32 index=1 offset=8
-  field start: i32 index=2 offset=12
+  field group: Group index=1 offset=8
   constructor -> @Holder.constructor
-struct Tie (class) size=16 align=8
-  field lender: Node index=0 offset=0
-  field group: i32 index=1 offset=8
-  field since: i32 index=2 offset=12
-  constructor -> @Tie.constructor
 struct Reach (class) size=16 align=8
   field ties: Tie[] index=0 offset=0
-  field groups: i32[] index=1 offset=8
+  field groups: Group[] index=1 offset=8
   constructor -> @Reach.constructor
 struct TieWalk (class) size=88 align=8
   field program: CheckedProgram index=0 offset=0
@@ -3928,7 +3947,7 @@ struct TieWalk (class) size=88 align=8
   field opened: Opened[] index=7 offset=48
   field repeats: Node[] index=8 offset=56
   field holders: Holder[] index=9 offset=64
-  field ties: Tie[] index=10 offset=72
+  field shared: Group index=10 offset=72
   field grew: boolean index=11 offset=80
   constructor -> @TieWalk.constructor
   method localOf -> @TieWalk.localOf
@@ -3945,17 +3964,24 @@ function Opened.constructor(this: Opened, local: Local, block: Node, decl: Node)
   pointer block: size=40 writesThrough=true captured=true
   pointer decl: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function Holder.constructor(this: Holder, local: Local, group: i32, start: i32): void -> @Holder.constructor [constructor]
+function Tie.constructor(this: Tie, lender: Node, since: i32, opened: Opened | null): void -> @Tie.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: group local start
+  escaping: lender opened since
+  pointer this: size=24 writesThrough=true captured=false
+  pointer lender: size=40 writesThrough=true captured=true
+  pointer opened: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function Group.constructor(this: Group, since: i32): void -> @Group.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: since
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Holder.constructor(this: Holder, local: Local, group: Group): void -> @Holder.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: group local
   pointer this: size=16 writesThrough=true captured=false
   pointer local: size=64 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-function Tie.constructor(this: Tie, lender: Node, group: i32, since: i32): void -> @Tie.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: group lender since
-  pointer this: size=16 writesThrough=true captured=false
-  pointer lender: size=40 writesThrough=true captured=true
+  pointer group: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Reach.constructor(this: Reach): void -> @Reach.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -3964,6 +3990,7 @@ function Reach.constructor(this: Reach): void -> @Reach.constructor [constructor
 function TieWalk.constructor(this: TieWalk, program: CheckedProgram, table: TypeTable, out: HandleFinding[], body: Node, built: StructInfo | null): void -> @TieWalk.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: body built out program table
+  calls: Group.constructor nish_alloc_struct
   pointer this: size=88 writesThrough=true captured=false
   pointer program: size=1120 writesThrough=true captured=true
   pointer table: size=248 writesThrough=true captured=true
@@ -3971,6 +3998,7 @@ function TieWalk.constructor(this: TieWalk, program: CheckedProgram, table: Type
   pointer body: size=40 writesThrough=true captured=true
   pointer built: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+  callee +0:19 new Group -> @Group.constructor
 function TieWalk.localOf(this: TieWalk, node: Node): Local | null -> @TieWalk.localOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index sourceLocal
@@ -4030,11 +4058,12 @@ function closedByThen(walk: TieWalk, opened: Opened, since: i32): boolean -> @cl
   callee +4:17 spans -> @spans
   callee +4:47 spans -> @spans
   callee +4:71 spans -> @spans
-function lenderCloses(walk: TieWalk, tie: Tie, root: Node): string -> @lenderCloses
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+function lenderCloses(walk: TieWalk, tie: Tie, root: Node, since: i32): string -> @lenderCloses
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: since
   calls: SourceFile.lineOf TieWalk.localOf closedByThen fieldCloses fieldTakingName nish_panic_overflow nish_str_concat nish_str_from_i32 ownerFieldNamed thisField
   pointer walk: size=88 writesThrough=false captured=false passedTo=TieWalk.localOf#0 fieldCloses#0 fieldCloses#0 closedByThen#0
-  pointer tie: size=16 writesThrough=false captured=false
+  pointer tie: size=24 writesThrough=false captured=false
   pointer root: size=40 writesThrough=false captured=false passedTo=TieWalk.localOf#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
@@ -4047,10 +4076,10 @@ function lenderCloses(walk: TieWalk, tie: Tie, root: Node): string -> @lenderClo
   local +11:11 at: i32 (const)
   callee +11:37 fieldTakingName -> @fieldTakingName
   callee +12:54 fieldCloses -> @fieldCloses
-  local +16:7 block: Node (let)
-  local +17:14 opened: Opened (const)
-  callee +19:23 closedByThen -> @closedByThen
-  callee +25:70 SourceFile.lineOf -> @SourceFile.lineOf
+  local +16:9 opened: Opened | null (const)
+  callee +17:38 closedByThen -> @closedByThen
+  local +20:9 block: Node (const)
+  callee +21:70 SourceFile.lineOf -> @SourceFile.lineOf
 function lenderName(lender: Node): string -> @lenderName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lenderName nish_panic_index nish_str_concat unwrapParens
@@ -4059,21 +4088,28 @@ function lenderName(lender: Node): string -> @lenderName
   local +0:9 at: Node (const)
   callee +0:14 unwrapParens -> @unwrapParens
   callee +2:15 lenderName -> @lenderName
-function checkLender(walk: TieWalk, tie: Tie, opened: Node, child: string): void -> @checkLender
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function rootOf(node: Node): Node -> @rootOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  calls: nish_panic_index unwrapParens
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:7 root: Node (let)
+  callee +0:14 unwrapParens -> @unwrapParens
+  callee +2:12 unwrapParens -> @unwrapParens
+function checkLender(walk: TieWalk, tie: Tie, since: i32, opened: Node, child: string): void -> @checkLender
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  escaping: child
-  calls: HandleFinding.constructor lenderCloses lenderName nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq tieMessage unwrapParens
+  escaping: child since
+  calls: HandleFinding.constructor lenderCloses lenderName nish_alloc_struct nish_array_grow nish_str_eq rootOf tieMessage unwrapParens
   pointer walk: size=88 writesThrough=false captured=false passedTo=lenderCloses#0
-  pointer tie: size=16 writesThrough=false captured=false passedTo=lenderCloses#1
+  pointer tie: size=24 writesThrough=false captured=false passedTo=lenderCloses#1
   pointer opened: size=40 writesThrough=true captured=true passedTo=HandleFinding.constructor#1
   stackSites=0 stackLocals=0
-  local -20:9 bare: Node (const)
-  callee -20:16 unwrapParens -> @unwrapParens
-  local -15:7 root: Node (let)
-  callee -13:12 unwrapParens -> @unwrapParens
+  local -16:9 bare: Node (const)
+  callee -16:16 unwrapParens -> @unwrapParens
   local -11:9 closes: string (const)
   callee -11:18 lenderCloses -> @lenderCloses
+  callee -11:42 rootOf -> @rootOf
   local -7:9 message: string (const)
   callee -7:19 tieMessage -> @tieMessage
   callee -7:37 lenderName -> @lenderName
@@ -4104,117 +4140,165 @@ function mayPoint(walk: TieWalk, type: i32, seen: i32[]): boolean -> @mayPoint
   callee +1:38 mayPoint -> @mayPoint
 function holdsPointers(walk: TieWalk, type: i32): boolean -> @holdsPointers
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via mayPoint
+  sharedWrite: via nish.some$$FieldInfo$fn.20.holdsPointers$arrow0
   escaping: type
-  calls: handleOf isNativePointer mayPoint
-  pointer walk: size=88 writesThrough=false captured=false passedTo=mayPoint#0
+  calls: handleOf isNativePointer mayPoint nish.some$$FieldInfo$fn.20.holdsPointers$arrow0
+  pointer walk: size=88 writesThrough=false captured=false passedTo=holdsPointers$arrow0#1 mayPoint#0
   stackSites=1 stackLocals=0
-  callee +0:3 mayPoint -> @mayPoint
-  callee +1:4 isNativePointer -> @isNativePointer
-  callee +2:3 handleOf -> @handleOf
+  local +0:9 handle: StructInfo | null (const)
+  callee +0:18 handleOf -> @handleOf
+  callee +2:12 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.20.holdsPointers$arrow0
+  callee +2:42 holdsPointers -> @holdsPointers
+  callee +4:10 mayPoint -> @mayPoint
+  callee +4:39 isNativePointer -> @isNativePointer
 function tieHolderOf(walk: TieWalk, local: Local | null): Holder | null -> @tieHolderOf
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=88 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 holder: Holder (const)
-function addTie(into: Reach, lender: Node, since: i32): void -> @addTie
+function groupOf(walk: TieWalk, local: Local | null): Group -> @groupOf
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: tieHolderOf
+  pointer walk: size=88 writesThrough=false captured=false passedTo=tieHolderOf#0
+  pointer local: size=64 writesThrough=false captured=false passedTo=tieHolderOf#1
+  stackSites=0 stackLocals=0
+  local +0:9 holder: Holder | null (const)
+  callee +0:18 tieHolderOf -> @tieHolderOf
+function openedOf(walk: TieWalk, local: Local | null): Opened | null -> @openedOf
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer walk: size=88 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 opened: Opened (const)
+function addTie(ties: Tie[], lender: Node, since: i32, opened: Opened | null): boolean -> @addTie
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: since
-  calls: Tie.constructor llvm.smin.i32 nish_alloc_struct nish_array_grow
-  pointer into: size=16 writesThrough=false captured=false
+  calls: Tie.constructor nish_alloc_struct nish_array_grow
+  pointer ties: size=0 writesThrough=true captured=false
   pointer lender: size=40 writesThrough=true captured=true passedTo=Tie.constructor#1
+  pointer opened: size=24 writesThrough=true captured=true passedTo=Tie.constructor#3
   stackSites=0 stackLocals=0
-  local -2:14 known: Tie (const)
-  callee +4:18 new Tie -> @Tie.constructor
-function reachGroup(walk: TieWalk, group: i32, object: boolean, into: Reach): void -> @reachGroup
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local -3:14 known: Tie (const)
+  local -1:13 longer: boolean (const)
+  callee +4:13 new Tie -> @Tie.constructor
+function isAmong(groups: Group[], group: Group): boolean -> @isAmong
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.some$$Group$fn.14.isAmong$arrow0
+  pointer groups: size=0 writesThrough=true captured=false passedTo=nish.some$$Group$fn.14.isAmong$arrow0#0
+  pointer group: size=16 writesThrough=false captured=false passedTo=isAmong$arrow0#1
+  stackSites=0 stackLocals=0
+  callee +0:61 some<Group, (other) => ...> -> @nish.some$$Group$fn.14.isAmong$arrow0
+function addGroup(into: Reach, group: Group): void -> @addGroup
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: group
-  calls: addTie llvm.smin.i32 nish_array_grow
-  pointer walk: size=88 writesThrough=false captured=false
-  pointer into: size=16 writesThrough=false captured=false passedTo=addTie#0
+  calls: isAmong nish_array_grow
+  pointer into: size=16 writesThrough=false captured=false
+  pointer group: size=16 writesThrough=true captured=true passedTo=isAmong#1
   stackSites=0 stackLocals=0
-  local +2:7 since: i32 (let)
-  local +3:14 holder: Holder (const)
-  local +6:14 tie: Tie (const)
-  callee +8:7 addTie -> @addTie
+  callee -1:8 isAmong -> @isAmong
+function reachGroup(group: Group, into: Reach): void -> @reachGroup
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via addTie
+  calls: addTie llvm.smin.i32
+  pointer group: size=16 writesThrough=false captured=false
+  pointer into: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 tie: Tie (const)
+  callee +1:5 addTie -> @addTie
 function isNamedCall(walk: TieWalk, call: Node): boolean -> @isNamedCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
   pointer walk: size=88 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function ownsField(walk: TieWalk, node: Node): boolean -> @ownsField
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ownerFieldNamed thisField
+  pointer walk: size=88 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=true captured=true passedTo=thisField#0
+  stackSites=0 stackLocals=0
+  local +0:9 info: StructInfo | null (const)
+  callee +1:27 ownerFieldNamed -> @ownerFieldNamed
+  callee +1:49 thisField -> @thisField
 function reach(walk: TieWalk, node: Node, into: Reach): void -> @reach
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via mayPoint
-  calls: TieWalk.handleAt TieWalk.localOf addTie holdsPointers isNamedCall mayPoint nish_panic_index ownerFieldNamed reach reachGroup thisField tieHolderOf
-  pointer walk: size=88 writesThrough=false captured=false passedTo=mayPoint#0 TieWalk.handleAt#0 reachGroup#0 tieHolderOf#0 TieWalk.localOf#0 reachGroup#0 holdsPointers#0 reachGroup#0 isNamedCall#0 reach#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=thisField#0 addTie#1 TieWalk.handleAt#1 addTie#1 TieWalk.localOf#1 isNamedCall#1
-  pointer into: size=16 writesThrough=false captured=false passedTo=addTie#0 addTie#0 reachGroup#3 reachGroup#3 reachGroup#3 reach#2
+  calls: TieWalk.handleAt TieWalk.localOf addGroup addTie groupOf holdsPointers isNamedCall mayPoint nish_panic_index openedOf ownsField reach reachGroup rootOf
+  pointer walk: size=88 writesThrough=false captured=false passedTo=mayPoint#0 TieWalk.handleAt#0 ownsField#0 openedOf#0 TieWalk.localOf#0 holdsPointers#0 groupOf#0 TieWalk.localOf#0 groupOf#0 TieWalk.localOf#0 holdsPointers#0 isNamedCall#0 reach#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=TieWalk.handleAt#1 ownsField#1 rootOf#0 TieWalk.localOf#1 TieWalk.localOf#1 addTie#1 TieWalk.localOf#1 isNamedCall#1
+  pointer into: size=16 writesThrough=false captured=false passedTo=addGroup#0 addGroup#0 addGroup#0 reachGroup#1 reach#2
   stackSites=1 stackLocals=0
   local +0:9 type: i32 (const)
   callee +1:21 mayPoint -> @mayPoint
-  local +4:9 info: StructInfo | null (const)
-  callee +5:24 ownerFieldNamed -> @ownerFieldNamed
-  callee +5:46 thisField -> @thisField
-  callee +7:5 addTie -> @addTie
-  callee +10:7 TieWalk.handleAt -> @TieWalk.handleAt
-  callee +11:5 addTie -> @addTie
-  callee +13:7 reachGroup -> @reachGroup
-  local +18:11 holder: Holder | null (const)
-  callee +18:20 tieHolderOf -> @tieHolderOf
-  callee +18:38 TieWalk.localOf -> @TieWalk.localOf
-  callee +19:5 reachGroup -> @reachGroup
-  callee +19:63 holdsPointers -> @holdsPointers
-  callee +21:5 reachGroup -> @reachGroup
-  local +24:9 named: boolean (const)
-  callee +24:79 isNamedCall -> @isNamedCall
-  local +25:7 first: boolean (let)
-  local +26:14 child: Node (const)
-  callee +28:7 reach -> @reach
-function tieGroup(walk: TieWalk, group: i32, from: Reach): void -> @tieGroup
+  local +4:9 lent: boolean (const)
+  callee +4:16 TieWalk.handleAt -> @TieWalk.handleAt
+  callee +5:15 ownsField -> @ownsField
+  local +8:11 root: Node (const)
+  callee +8:18 rootOf -> @rootOf
+  callee +9:5 addTie -> @addTie
+  callee +9:41 openedOf -> @openedOf
+  callee +9:56 TieWalk.localOf -> @TieWalk.localOf
+  callee +10:9 holdsPointers -> @holdsPointers
+  callee +11:7 addGroup -> @addGroup
+  callee +11:22 groupOf -> @groupOf
+  callee +11:36 TieWalk.localOf -> @TieWalk.localOf
+  callee +16:5 addGroup -> @addGroup
+  local +18:11 group: Group (const)
+  callee +18:19 groupOf -> @groupOf
+  callee +18:33 TieWalk.localOf -> @TieWalk.localOf
+  callee +19:9 holdsPointers -> @holdsPointers
+  callee +20:7 addGroup -> @addGroup
+  callee +22:7 reachGroup -> @reachGroup
+  local +26:9 named: boolean (const)
+  callee +26:79 isNamedCall -> @isNamedCall
+  local +27:7 first: boolean (let)
+  local +28:14 child: Node (const)
+  callee +30:7 reach -> @reach
+function tieGroup(walk: TieWalk, group: Group, ties: Tie[]): void -> @tieGroup
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  escaping: group
-  calls: Tie.constructor nish_alloc_struct nish_array_grow
+  sharedWrite: +0:7
+  calls: addTie
   pointer walk: size=88 writesThrough=true captured=false
+  pointer group: size=16 writesThrough=false captured=false
+  pointer ties: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -2:14 tie: Tie (const)
+  callee -1:9 addTie -> @addTie
+function joinGroups(walk: TieWalk, from: Reach): void -> @joinGroups
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: isAmong llvm.smin.i32 nish_panic_index tieGroup
+  pointer walk: size=88 writesThrough=true captured=false passedTo=tieGroup#0
   pointer from: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -6:14 tie: Tie (const)
-  local -5:9 known: boolean (let)
-  local -4:16 old: Tie (const)
-  callee +6:22 new Tie -> @Tie.constructor
-function joinGroups(walk: TieWalk, from: Reach): void -> @joinGroups
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: tieGroup
-  pointer walk: size=88 writesThrough=true captured=false passedTo=tieGroup#0
-  pointer from: size=16 writesThrough=false captured=false passedTo=tieGroup#2
-  stackSites=0 stackLocals=0
-  local -9:7 into: i32 (let)
-  local -8:14 group: i32 (const)
-  local -2:14 holder: Holder (const)
-  local +4:14 tie: Tie (const)
+  local -3:9 into: Group (const)
+  callee -3:16 isAmong -> @isAmong
+  local -2:14 group: Group (const)
+  local +4:14 holder: Holder (const)
+  callee +5:9 isAmong -> @isAmong
   callee +9:3 tieGroup -> @tieGroup
 function tieBinding(walk: TieWalk, local: Local, value: Node): void -> @tieBinding
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reach
-  calls: Reach.constructor holdsPointers joinGroups nish_array_grow reach tieGroup tieHolderOf
-  pointer walk: size=88 writesThrough=true captured=false passedTo=reach#0 tieHolderOf#0 holdsPointers#0 tieGroup#0 joinGroups#0
-  pointer local: size=64 writesThrough=false captured=false passedTo=tieHolderOf#1
+  calls: Reach.constructor addGroup groupOf holdsPointers joinGroups reach reachGroup tieGroup
+  pointer walk: size=88 writesThrough=true captured=false passedTo=reach#0 groupOf#0 holdsPointers#0 joinGroups#0 tieGroup#0
+  pointer local: size=64 writesThrough=false captured=false passedTo=groupOf#1
   pointer value: size=40 writesThrough=true captured=true passedTo=reach#1
   stackSites=1 stackLocals=1
   local +0:9 from: Reach (const)
   callee +0:16 new Reach -> @Reach.constructor
   callee +1:3 reach -> @reach
-  local +2:9 holder: Holder | null (const)
-  callee +2:18 tieHolderOf -> @tieHolderOf
-  local +3:9 group: i32 (const)
-  callee +4:8 holdsPointers -> @holdsPointers
-  callee +5:5 tieGroup -> @tieGroup
-  callee +11:3 joinGroups -> @joinGroups
+  local +2:9 group: Group (const)
+  callee +2:17 groupOf -> @groupOf
+  callee +3:7 holdsPointers -> @holdsPointers
+  callee +4:5 addGroup -> @addGroup
+  callee +5:5 joinGroups -> @joinGroups
+  local +9:14 object: Group (const)
+  callee +10:5 reachGroup -> @reachGroup
+  callee +12:3 tieGroup -> @tieGroup
 function tieTogether(walk: TieWalk, nodes: Node[]): void -> @tieTogether
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reach
@@ -4230,7 +4314,7 @@ function tieTogether(walk: TieWalk, nodes: Node[]): void -> @tieTogether
 function noteDeclarator(walk: TieWalk, decl: Node, value: Node, first: boolean): void -> @noteDeclarator
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Holder.constructor TieWalk.localOf mayPoint nish_alloc_struct nish_array_grow nish_panic_overflow tieBinding
+  calls: Group.constructor Holder.constructor TieWalk.localOf mayPoint nish_alloc_struct nish_array_grow tieBinding
   pointer walk: size=88 writesThrough=true captured=false passedTo=TieWalk.localOf#0 mayPoint#0 tieBinding#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=TieWalk.localOf#1
   pointer value: size=40 writesThrough=true captured=true passedTo=tieBinding#2
@@ -4239,7 +4323,17 @@ function noteDeclarator(walk: TieWalk, decl: Node, value: Node, first: boolean):
   callee -5:17 TieWalk.localOf -> @TieWalk.localOf
   callee -4:26 mayPoint -> @mayPoint
   callee +0:23 new Holder -> @Holder.constructor
+  callee +0:41 new Group -> @Group.constructor
   callee +2:3 tieBinding -> @tieBinding
+function keepsObject(walk: TieWalk, type: i32): boolean -> @keepsObject
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsPointers
+  escaping: type
+  calls: handleOf holdsPointers
+  pointer walk: size=88 writesThrough=false captured=false passedTo=holdsPointers#0
+  stackSites=0 stackLocals=0
+  callee +0:3 handleOf -> @handleOf
+  callee +0:56 holdsPointers -> @holdsPointers
 function noteRepeat(walk: TieWalk, node: Node): void -> @noteRepeat
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4252,35 +4346,35 @@ function noteTies(walk: TieWalk, node: Node, block: Node, first: boolean): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: block first node
-  calls: Opened.constructor TieWalk.localOf isAssignmentOperator isNamedCall nish_alloc_struct nish_array_grow nish_panic_index noteDeclarator noteRepeat noteTies ownerFieldNamed thisField tieBinding tieTogether unwrapParens
-  pointer walk: size=88 writesThrough=true captured=false passedTo=TieWalk.localOf#0 noteDeclarator#0 noteDeclarator#0 TieWalk.localOf#0 tieBinding#0 tieTogether#0 tieTogether#0 tieTogether#0 isNamedCall#0 noteRepeat#0 noteTies#0
+  calls: Opened.constructor TieWalk.localOf isAssignmentOperator isNamedCall keepsObject nish_alloc_struct nish_array_grow nish_panic_index noteDeclarator noteRepeat noteTies ownsField tieBinding tieTogether unwrapParens
+  pointer walk: size=88 writesThrough=true captured=false passedTo=TieWalk.localOf#0 keepsObject#0 noteDeclarator#0 noteDeclarator#0 TieWalk.localOf#0 tieBinding#0 ownsField#0 tieTogether#0 tieTogether#0 tieTogether#0 isNamedCall#0 noteRepeat#0 noteTies#0
   pointer node: size=40 writesThrough=true captured=true passedTo=isNamedCall#1 noteRepeat#1
   pointer block: size=40 writesThrough=true captured=true passedTo=Opened.constructor#2
   stackSites=0 stackLocals=0
-  local -5:16 decl: Node (const)
-  local -4:13 local: Local | null (const)
-  callee -4:21 TieWalk.localOf -> @TieWalk.localOf
-  callee -2:9 noteDeclarator -> @noteDeclarator
+  local -4:16 decl: Node (const)
+  local -3:13 local: Local | null (const)
+  callee -3:21 TieWalk.localOf -> @TieWalk.localOf
+  local -2:13 closes: boolean (const)
   callee +0:26 new Opened -> @Opened.constructor
-  local +4:16 decl: Node (const)
-  callee +5:7 noteDeclarator -> @noteDeclarator
-  callee +7:47 isAssignmentOperator -> @isAssignmentOperator
-  local +8:11 target: Node (const)
-  callee +8:20 unwrapParens -> @unwrapParens
-  local +9:11 info: StructInfo | null (const)
-  local +10:11 local: Local | null (const)
-  callee +10:66 TieWalk.localOf -> @TieWalk.localOf
-  callee +12:7 tieBinding -> @tieBinding
-  callee +13:33 ownerFieldNamed -> @ownerFieldNamed
-  callee +13:55 thisField -> @thisField
-  callee +14:7 tieTogether -> @tieTogether
-  callee +17:5 tieTogether -> @tieTogether
+  callee +2:41 keepsObject -> @keepsObject
+  callee +3:9 noteDeclarator -> @noteDeclarator
+  local +7:16 decl: Node (const)
+  callee +8:7 noteDeclarator -> @noteDeclarator
+  callee +10:47 isAssignmentOperator -> @isAssignmentOperator
+  local +11:11 target: Node (const)
+  callee +11:20 unwrapParens -> @unwrapParens
+  local +12:11 local: Local | null (const)
+  callee +12:66 TieWalk.localOf -> @TieWalk.localOf
+  callee +14:7 tieBinding -> @tieBinding
+  callee +15:17 ownsField -> @ownsField
+  callee +16:7 tieTogether -> @tieTogether
   callee +19:5 tieTogether -> @tieTogether
-  callee +19:23 isNamedCall -> @isNamedCall
-  callee +22:5 noteRepeat -> @noteRepeat
-  local +24:9 inside: Node (const)
-  local +25:14 child: Node (const)
-  callee +26:5 noteTies -> @noteTies
+  callee +21:5 tieTogether -> @tieTogether
+  callee +21:23 isNamedCall -> @isNamedCall
+  callee +24:5 noteRepeat -> @noteRepeat
+  local +26:9 inside: Node (const)
+  local +27:14 child: Node (const)
+  callee +28:5 noteTies -> @noteTies
 function settleTies(walk: TieWalk): void -> @settleTies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -4293,16 +4387,19 @@ function checkLenders(walk: TieWalk, value: Node, opened: Node, cls: string): vo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reach
   escaping: cls
-  calls: Reach.constructor checkLender reach
-  pointer walk: size=88 writesThrough=false captured=false passedTo=reach#0 checkLender#0
+  calls: Reach.constructor checkLender llvm.smin.i32 reach
+  pointer walk: size=88 writesThrough=false captured=false passedTo=reach#0 checkLender#0 checkLender#0
   pointer value: size=40 writesThrough=true captured=true passedTo=reach#1
-  pointer opened: size=40 writesThrough=true captured=true passedTo=checkLender#2
+  pointer opened: size=40 writesThrough=true captured=true passedTo=checkLender#3 checkLender#3
   stackSites=1 stackLocals=1
   local +0:9 from: Reach (const)
   callee +0:16 new Reach -> @Reach.constructor
   callee +1:3 reach -> @reach
   local +2:14 tie: Tie (const)
   callee +3:5 checkLender -> @checkLender
+  local +5:14 group: Group (const)
+  local +6:16 tie: Tie (const)
+  callee +7:7 checkLender -> @checkLender
 function checkOpened(walk: TieWalk, value: Node): void -> @checkOpened
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkOpened
@@ -4424,6 +4521,19 @@ function (field) => ...(field: FieldInfo, walk: TieWalk, seen: i32[]): boolean -
   pointer seen: size=0 writesThrough=true captured=false passedTo=mayPoint#2
   stackSites=0 stackLocals=0
   callee +0:38 mayPoint -> @mayPoint
+function (field) => ...(field: FieldInfo, walk: TieWalk): boolean -> @holdsPointers$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsPointers
+  calls: holdsPointers
+  pointer field: size=120 writesThrough=false captured=false
+  pointer walk: size=88 writesThrough=false captured=false passedTo=holdsPointers#0
+  stackSites=0 stackLocals=0
+  callee +0:42 holdsPointers -> @holdsPointers
+function (other) => ...(other: Group, group: Group): boolean -> @isAmong$arrow0
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer other: size=16 writesThrough=false captured=false
+  pointer group: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function (child) => ...(child: Node): boolean -> @hasUsing$arrow0
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasUsing

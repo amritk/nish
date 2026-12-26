@@ -10,7 +10,7 @@ const programs = ["field", "pointer", "return", "struct", "transitive", "using"]
   why,
 }))
 
-// The new pass, compiled as a root: it holds `analyzeFunctions`, which an earlier unreleased change moved.
+// The new pass, compiled as a root: it holds `analyzeFunctions`, which an earlier unreleased change moved. The same change moved the `isAmong` of the pass itself.
 const sources = ["abi.ll", "attributes.ll", "compilation.ll", "ties.h"].map((file) => ({
   program: "src/features/handles/ties.ts",
   file,
@@ -18,4 +18,11 @@ const sources = ["abi.ll", "attributes.ll", "compilation.ll", "ties.h"].map((fil
   why: "the program holds `analyzeFunctions`, whose `units` is no longer `readonly` (nor `const` in the header), as `settleBuilderScopes` hands it to `map`'s template",
 }))
 
-export const declared = [...programs, ...sources]
+const pass = {
+  program: "src/features/handles/ties.ts",
+  file: "ties.ll",
+  changelog: "keep a returned sort or wrap result for its caller",
+  why: "`isAmong`'s `groups` is no longer `readonly`, as it hands it to `some`'s template",
+}
+
+export const declared = [...programs, ...sources, pass]

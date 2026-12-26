@@ -7200,8 +7200,10 @@ above, whatever the handle is tied to.
 **A pointer or a C struct carries the tie.** A handle opened from a local that
 holds a lender's pointer is tied to that lender (`_pointer`), and so is one
 opened from an object the lender was lent beside, such as a struct it filled
-in (`_struct`). A class of numbers, booleans and strings, or an array of them,
-can hold no pointer and carries no tie. Opening a `using` from what a handle
+in (`_struct`), or the struct another handle keeps in a field. A class of
+numbers, booleans and strings, or an array of them, can hold no pointer and
+carries no tie. An interface, a union or a function counts as able to hold
+one, even an interface of plain numbers. Opening a `using` from what a handle
 that has closed left behind is refused too: after its block, or on a later
 pass of the loop that opened it (`reject_handle_tie_using`). So declare the
 struct in the block, or the loop body, that opens the handle filling it.
@@ -7219,7 +7221,8 @@ that C hands back as an integer is not followed, and neither is a C function
 that stores one open handle inside another: attach a child only to a parent
 that closes after it. A pointer or a struct is followed inside one function and
 not across a call: a helper that returns, or fills in for its caller, a struct
-holding the pointer of a handle its own `using` closes is not refused.
+holding the pointer of a handle its own `using` closes is not refused, and
+neither is a constructor that leaves its own pointer in an object it is given.
 
 ### A `declare class`: a C struct, lent by pointer
 
