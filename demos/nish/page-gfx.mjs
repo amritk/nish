@@ -75,6 +75,8 @@ const APP_WINDOW_SAMPLES = 16;
 const APP_WINDOW_DEPTH = 17;
 const APP_WINDOW_SRGB = 18;
 const APP_STEP_AT = 19;
+const APP_KEEP_AWAKE = 20;
+const APP_LANDSCAPE = 21;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -428,6 +430,8 @@ export const readSettings = (app) => {
     framesInFlight: inFlight < 1 ? 1 : inFlight > GFX_MAX_FRAMES_IN_FLIGHT ? GFX_MAX_FRAMES_IN_FLIGHT : inFlight,
     mode: app[APP_MODE] === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS,
     fullscreen: app[APP_FULLSCREEN] === 1,
+    keepAwake: app[APP_KEEP_AWAKE] === 1,
+    landscape: app[APP_FULLSCREEN] === 1 && app[APP_LANDSCAPE] === 1,
     width: Math.max(1, Math.min(16384, Math.floor(n(APP_WIDTH, 960)))),
     height: Math.max(1, Math.min(16384, Math.floor(n(APP_HEIGHT, 540)))),
     dynamicResolution: app[APP_DYNAMIC] === 1,
@@ -3601,6 +3605,23 @@ const lookFor = async (game) => {
   return file.createGfxLook;
 };
 
+/** What looks after the screen, for a game that asks nothing of it: nothing. */
+const NO_SCREEN = { listen: () => {}, measure: () => {}, close: () => {} };
+
+/** Makes page-gfx-screen.mjs's half for `game`, or gives NO_SCREEN for one that sets neither lock and reads no input. */
+const screenFor = async (game, { keepAwake, landscape }) => {
+  if (!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined) {
+    return () => NO_SCREEN;
+  }
+  const file = await import("./page-gfx-screen.mjs").catch((cause) => {
+    throw loadError(
+      "nish/page/gfx: page-gfx-screen.mjs did not load, which a game that reads input or sets keepAwake or landscape needs",
+      cause,
+    );
+  });
+  return file.createGfxScreen;
+};
+
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as startGfx does, then
@@ -3763,6 +3784,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   }
   let audio;
   let createLook;
+  let createScreen;
   let renderer;
   let context;
   let format;
@@ -3781,7 +3803,11 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    [audio, createLook] = await Promise.all([audioFor(game, options.AudioContext), lookFor(game)]);
+    [audio, createLook, createScreen] = await Promise.all([
+      audioFor(game, options.AudioContext),
+      lookFor(game),
+      screenFor(game, settings),
+    ]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
@@ -3841,6 +3867,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     modifiers,
     onEvent: () => loop?.request(),
   });
+  const screen = createScreen({
+    canvas,
+    edges: fieldWords(game.memory, game.layout?.GFX_SAFE_EDGES, 4) ?? (() => null),
+    keepAwake: settings.keepAwake,
+    landscape: settings.landscape,
+    onEvent: () => loop?.request(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3863,6 +3896,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     }
     listeners.length = 0;
     look.close();
+    screen.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3952,6 +3986,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
   look.listen(on);
+  screen.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;
@@ -3970,6 +4005,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
               request: () => loop?.request(),
               maxPixelRatio,
             });
+            screen.measure();
           } catch (e) {
             fail(e);
           }
