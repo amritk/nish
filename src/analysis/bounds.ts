@@ -155,7 +155,7 @@ import {
   isCallerContract,
 } from "../contracts/caller"
 import { CheckContext } from "../checker/context"
-import { builtinNameOf, cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
+import { builtinNameOf, cArrayField, isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { DiagnosticSink } from "../diagnostics/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../support/map"
@@ -8578,12 +8578,11 @@ const siteFacts = (walk: BoundsWalk, state: State, call: Node, callee: FunctionS
     } else {
       const links: i32[] = []
       const root = argumentRoot(walk, arg, fields, links)
-      if (root !== null && k + 1 >= quiet) {
+      if (root !== null && (fields.length === 0 || k + 1 >= quiet)) {
         holderRoot = root
       } else if (root !== null) {
         const later = laterEffects(walk, args, k)
-        const moved = later.calls || later.records.length > 0 || sharesField(later.fields, fields)
-        if (fields.length === 0 || !moved) {
+        if (!later.calls && later.records.length === 0 && !sharesField(later.fields, fields)) {
           holderRoot = root
         }
       }
@@ -8651,13 +8650,7 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     return true
   }
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
-    return true
-  }
-  if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
-    return true
-  }
-  if (isAwait(node)) {
+  if (isStore(node) || isAwait(node)) {
     return true
   }
   for (const child of node.children) {

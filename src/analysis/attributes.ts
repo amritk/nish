@@ -105,6 +105,7 @@ import {
   isArenaCall,
   isJoinCall,
   isPushCall,
+  isStore,
   builtinArgumentLetters,
   isWrittenArgument,
   isStringMethodCall,
@@ -5200,10 +5201,7 @@ class FactCollector {
       }
       return
     }
-    const writes =
-      (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
-      (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
-    if (writes && program.cGlobalAt(node.children[0].id) !== null) {
+    if (isStore(node) && program.cGlobalAt(node.children[0].id) !== null) {
       this.facts.effect = EFFECT_WRITE
     }
   }

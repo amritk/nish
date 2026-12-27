@@ -3891,12 +3891,8 @@ const checkNullableCoalesce = (ctx: CheckContext, expr: Node, scope: Scope, left
  */
 const refuseMaybe = (ctx: CheckContext, expr: Node, type: i32): i32 => {
   const parents = new ParentTable(ctx.program.file, ctx.program.nodeTypes.length)
-  let node = expr
-  let parent = linkedParent(parents, node)
-  while (parent !== null && parent.kind === NodeKind.Paren) {
-    node = parent
-    parent = linkedParent(parents, node)
-  }
+  const node = outermostParen(parents, expr)
+  const parent = linkedParent(parents, node)
   const reason = parent === null ? ELSEWHERE : maybePlaceReason(parents, node, parent)
   ctx.errorFix(
     expr,
@@ -4065,6 +4061,17 @@ export const linkedParent = (parents: ParentTable, node: Node): Node | null => {
   return null
 }
 
+/** `node` with every pair of parentheses written round it: the child its real parent holds. */
+const outermostParen = (parents: ParentTable, node: Node): Node => {
+  let outer = node
+  let parent = linkedParent(parents, outer)
+  while (parent !== null && parent.kind === NodeKind.Paren) {
+    outer = parent
+    parent = linkedParent(parents, outer)
+  }
+  return outer
+}
+
 /**
  * The type a `const` annotated `V | undefined` is declared with: the maybe of
  * `V`. The validator admits that spelling only on a `const` initialised from a
@@ -4178,12 +4185,8 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   const isRespelled = expr.kind === NodeKind.Unary && unwrapParens(expr.children[0]).kind !== NodeKind.Ident
   const store = isRespelled ? `${target} ${expr.text === "++" ? "+=" : "-="} 1` : storeText(ctx, expr)
   const it = isRespelled ? `\`${store}\`` : "it"
-  let node = expr
+  let node = outermostParen(parents, expr)
   let parent = linkedParent(parents, node)
-  while (parent !== null && parent.kind === NodeKind.Paren) {
-    node = parent
-    parent = linkedParent(parents, node)
-  }
   if (parent !== null && isConciseBody(parent, node)) {
     return `give the arrow a block body, \`{ ${store}; }\`, and \`return\` from it what the arrow should answer`
   }
@@ -4216,7 +4219,7 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
     // `x += x = 3` adds to the old `x`, which `x += x` no longer reads.
     const second =
       direct.text !== "=" && first === target
-        ? `\`${first} = old ${direct.text.slice(0, direct.text.length - 1)} ${target}\`, where \`old\` is that \`const\``
+        ? onOldValue(first, direct.text, target)
         : `\`${first} ${direct.text} ${target}\``
     const both = `write two statements, \`${store}\` and then ${second}`
     return storePlace(parents, parent, node) + old + nest + call + both
@@ -4225,8 +4228,7 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   const compares =
     isTested && isTest && expr.text === "=" ? `to compare, write \`${target} === ...\`; to assign, ` : ""
   if (parent !== null && isTested && parent.kind !== NodeKind.If) {
-    const isWhole = direct !== null && unwrapParens(node) === direct
-    const stepsDown = isWhole && direct !== null && isCountdown(expr, direct)
+    const stepsDown = direct !== null && unwrapParens(node) === direct && isCountdown(expr, direct)
     return compares + loopRewrite(expr, parent, target, store, old + call, skipped, stepsDown)
   }
   return (
@@ -4336,6 +4338,10 @@ const hasNameBeside = (declarations: Node, declaration: Node): boolean =>
 /** Whether a statement right under `owner` is its whole body, with no braces round it. */
 const isUnbracedOwner = (owner: Node): boolean => owner.kind === NodeKind.If || isLoopKind(owner)
 
+/** The compound store `target op value`, spelled on the `const` that holds the old value. */
+const onOldValue = (target: string, op: string, value: string): string =>
+  `\`${target} = old ${op.slice(0, op.length - 1)} ${value}\`, where \`old\` is that \`const\``
+
 /**
  * How to spell the compound store `node` on `target` once a `const` holds the
  * old value it adds to, which `x += ...` no longer reads after the store.
@@ -4346,7 +4352,7 @@ const spellOld = (ctx: CheckContext, node: Node, target: string): string => {
     isStore(outer) &&
     outer.text !== "=" &&
     ctx.textOf(outer.children[0]) === target
-    ? `; \`${target} ${outer.text} ...\` is then \`${target} = old ${outer.text.slice(0, outer.text.length - 1)} (...)\`, where \`old\` is that \`const\``
+    ? `; \`${target} ${outer.text} ...\` is then ${onOldValue(target, outer.text, "(...)")}`
     : ""
 }
 
