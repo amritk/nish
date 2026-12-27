@@ -94,6 +94,9 @@ the bound is the larger of the limit and one body. The count belongs to the
 
 </scalar-detail>
 
+The bytes wait in 16 KiB blocks, at least one for each body that waits. The
+server keeps its blocks for later responses, never returning them to the system.
+
 <scalar-detail title="A precompressed sibling is sent when it is asked for">
 
 With
@@ -186,7 +189,7 @@ class StaticLimits
 | `maxCachedBytes: i32` | The largest file the cache keeps, at most 2^30; a larger one is read from disk on each request. |
 | `maxEntries: i32` | How many files the cache keeps at once. |
 | `maxPath: i32` | The longest path span `serve` takes, before decoding; a longer one is refused. |
-| `maxWaitingBytes: i64` | The most body bytes of files, whole or ranges, that the server's responses may hold at once; a request past it is answered 503. A body larger than this is sent when no other is held, so 0 sends one at a time. |
+| `maxWaitingBytes: i64` | The most body bytes of files, whole or ranges, that the server's responses may hold at once; a request past it is answered 503. A body larger than this is sent when no other is held, so 0 sends one at a time. Bodies the program writes itself are not counted. |
 | `precompressed: boolean` | Whether a `name.br` or `name.gz` beside `name` is sent when `Accept-Encoding` offers it. |
 
 ## Constants
