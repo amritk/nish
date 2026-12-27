@@ -78,6 +78,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 
 </scalar-card>
 
+<scalar-card title="enum​Count" icon="phosphor/regular/function" href="#enumcount">
+
+How many distinct values the enum of `value` has, as a constant: the length of a table indexed by `enumOrdinal`.
+
+</scalar-card>
+
+<scalar-card title="enum​Ordinal" icon="phosphor/regular/function" href="#enumordinal">
+
+The 0-based index of `value` among its enum's distinct values, in declaration order.
+
+</scalar-card>
+
 <scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
 
 `e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
@@ -1307,6 +1319,83 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### enumCount
+
+How many distinct values the enum of `value` has, as a constant: the length
+of a table indexed by `enumOrdinal`. Members that share a value count once.
+
+It takes a value because a call has no explicit type arguments, and only the
+type of `value` decides the answer: `enumCount(Level.Low)` and
+`enumCount(level)` are the same constant. The argument is still evaluated,
+so a call written there runs.
+
+Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+compiler no more about the length than the number itself would there, and a
+count put in a variable first tells it nothing. It cannot initialize a
+module-level constant.
+
+It takes the same types as `enumOrdinal`, and refuses any other as
+`` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
+Node are as for `enumOrdinal`. Capability: none.
+
+```ts
+const enumCount: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+any value of the enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the number of distinct values.
+
+</scalar-field>
+
+### enumOrdinal
+
+The 0-based index of `value` among its enum's distinct values, in declaration
+order. It turns an enum into a table index:
+`weights[enumOrdinal(level)]`. Members that share a value share an index, so
+the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+build whose C host put a number that is no member of the enum in an array or
+an object: take an `i32` from a host and `switch` it into the enum.
+
+The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+it indexes an array known to hold `N` elements with no bounds check. An enum
+whose values are `0` to `N-1` in order holds its index already, as every
+string enum does, and the call costs nothing, or one comparison in a wasm
+module, whose page can pass any number. Any other enum is a `switch`,
+and a member named in the call is a constant.
+
+`value` may be of any enum, numeric or string, or of a type parameter that
+each call of the generic binds to an enum. Any other type is refused as
+`` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
+exactly one argument, and like every function it is not a value.
+
+`--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+would each need a different lookup (NL4013). Run under Node without it, the call
+throws: a JavaScript value does not say which enum it belongs to.
+Capability: none.
+
+```ts
+const enumOrdinal: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+a value of an enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+its index, `0` for the first member.
 
 </scalar-field>
 

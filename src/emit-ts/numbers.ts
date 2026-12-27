@@ -48,6 +48,8 @@
 //   Math's own.
 //   On a float, `min`, `max` and `round` are Math's own, which native code
 //   matches, NaN and `-0` included.
+// - `enumOrdinal(k)` is `Number(k)` over a dense enum and a search of the
+//   enum's values over any other, and `enumCount(k)` its constant.
 //
 // Every rewrite is one parenthesised expression or one call, so it can be
 // spliced into any parent without asking how tightly that parent binds. The
@@ -61,6 +63,7 @@ import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./edits"
 import { atomic, elementArguments, idxArguments } from "./records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "../codegen/util"
+import { jsonQuote } from "../support/strings"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
 import {
   T_BOOL,
@@ -832,6 +835,9 @@ const callRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   if (callee.kind === NodeKind.Ident && walk.program.nodeCallees[node.id] === null) {
     const name =
       walk.program.nodeBuiltins[node.id].length > 0 ? walk.program.nodeBuiltins[node.id] : callee.text
+    if (name === "enumOrdinal" || name === "enumCount") {
+      return enumCall(walk, node, name, args, operands)
+    }
     return conversion(walk, name, args, operands)
   }
   if (
@@ -1160,6 +1166,41 @@ const floatToI32 = (x: string, arg: Node, changed: boolean): string | null => {
  */
 const floatToNarrow = (x: string, to: string): string =>
   to === "i8" ? `(Math.max(-128, Math.min(127, ${x})) | 0)` : `(Math.max(-32768, Math.min(32767, ${x})) | 0)`
+
+/**
+ * `enumOrdinal(k)` and `enumCount(k)`, written out, since a value alone does
+ * not say which enum it belongs to and the module may not import that enum. A
+ * value that is no member, which a zero-filled array can hold, has ordinal 0
+ * as it does natively. In a generic body the text is this instance's, so
+ * instances over enums that write different ones are refused (NL4013).
+ */
+const enumCall = (walk: Walk, node: Node, name: string, args: Node, operands: Operands): string | null => {
+  const type = typeOf(walk, args.children[0])
+  if (type < 0) {
+    return null
+  }
+  if (walk.inInstance) {
+    walk.instanceChoice = true
+  }
+  if (name === "enumCount") {
+    // The argument still runs; `void` keeps TypeScript from calling it unused.
+    return `(void (${operands.at(1)}), ${walk.program.nodeCaseValues[node.id]})`
+  }
+  const base = walk.table.enumBase(type)
+  const info = walk.program.enumNamed(walk.table.nameOf(base))
+  if (info === null) {
+    walk.fail(`--emit-ts: \`${walk.table.typeName(base)}\` is no enum of the program`)
+    return null
+  }
+  if (!info.isString && info.isDense()) {
+    return `Number(${operands.at(1)})`
+  }
+  // A string enum's member is its text under Node.
+  const texts = info.isString
+    ? info.memberStrings.map((text) => jsonQuote(text))
+    : info.distinctValues().map((value) => `${value}`)
+  return `Math.max(0, Array.of<unknown>(${texts.join(", ")}).indexOf(${operands.at(1)}))`
+}
 
 /**
  * `toU8(x)` and the rest. A conversion between integer widths, or from one to
