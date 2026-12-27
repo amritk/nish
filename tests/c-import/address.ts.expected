@@ -23,6 +23,7 @@ export declare const address_chains: CAddress
 export declare const address_names: CAddress
 export declare const address_hooks: CAddress
 
+export declare function address_reserved(p: CPtr): i32
 
 /* Not bound:
  *   struct address_bank: field `ports` is an array of structs
@@ -31,8 +32,12 @@ export declare const address_hooks: CAddress
  *   struct address_wrapped: field `named` is an unnamed struct, union or enum
  *   struct address_plain: an anonymous member
  *   struct address_rack: field `rows` is an array of arrays
+ *   struct address_giver: field `give` is an unnamed struct, union or enum
  *   address_volatile: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_named: a `volatile` variable, which a load the optimizer may merge cannot read
+ *   address_volatile_aliased: a `volatile` variable, which a load the optimizer may merge cannot read
+ *   address_volatile_rows: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_volatile_ints: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_volatile_pointers: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_hooks: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_ports: an array of `volatile` elements, which a load the optimizer may merge cannot read
@@ -43,6 +48,7 @@ export declare const address_hooks: CAddress
  *   address_port_rows: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_port_aliases: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_racks: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_givers: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   typedef address_twin: a struct tag and a typedef both name `address_twin`
  *   struct address_twin: a struct tag and a typedef both name `address_twin`
  *   address_twins: an array of `volatile` elements, which a load the optimizer may merge cannot read
@@ -56,5 +62,6 @@ export declare const address_hooks: CAddress
  *   struct address_twin4: a struct tag and a typedef both name `address_twin4`
  *   typedef address_twin4: a struct tag and a typedef both name `address_twin4`
  *   address_twins4: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   struct CAddress: its name `CAddress` is a word or type Nish reserves
  *   address_pointer: a pointer to an array
  */

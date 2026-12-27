@@ -4995,6 +4995,16 @@ function functionPointer(spelling: string, star: i32, close: i32): CType -> @fun
   callee -1:64 trimSpaces -> @trimSpaces
   callee +0:17 hasWord -> @hasWord
   callee +1:16 hasWord -> @hasWord
+function splitParams(list: string): string[] -> @splitParams
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: list
+  calls: nish_array_grow nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new trimSpaces
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:7 rest: string (let)
+  local +2:7 comma: i32 (let)
+  callee +4:14 trimSpaces -> @trimSpaces
+  callee +8:12 trimSpaces -> @trimSpaces
 function withoutConst(spelling: string): string -> @withoutConst
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: spelling
@@ -5015,17 +5025,6 @@ function isFunctionPointer(t: CType): boolean -> @isFunctionPointer
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer t: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function splitParams(list: string): string[] -> @splitParams
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_panic_overflow nish_panic_slice nish_str_new trimSpaces
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:7 depth: i32 (let)
-  local +2:7 from: i32 (let)
-  local +3:12 i: i32 (let)
-  local +4:11 c: i32 (const)
-  callee +10:16 trimSpaces -> @trimSpaces
-  callee +14:12 trimSpaces -> @trimSpaces
 function bufferElement(t: CType): string -> @bufferElement
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

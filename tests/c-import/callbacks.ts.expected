@@ -41,8 +41,11 @@ export declare function cb_array(f: (arg0: CPtr | null, arg1: i32) => i32): i32
  *   cb_unprototyped: parameter `f` is a callback declared without a prototype, so its parameters are unknown
  *   cb_returns_pointer: parameter `f` is a callback that returns a pointer
  *   cb_takes_callback: parameter `f` is a callback that takes a function pointer
+ *   cb_takes_typedef: parameter `f` is a callback that takes a function pointer
+ *   cb_takes_two: parameter `f` is a callback that takes a function pointer
  *   cb_returns_callback: parameter `f` is a pointer to a function that returns a function pointer
  *   cb_out: parameter `f` is a pointer to a function pointer
  *   cb_long_double: parameter `f` is a callback that takes `long double`
+ *   cb_long_doubles: parameter `f` is a callback that takes a pointer to `long double`
  *   cb_result: returns a function pointer
  */

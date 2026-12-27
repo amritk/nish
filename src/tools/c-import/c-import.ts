@@ -833,6 +833,24 @@ const functionPointer = (spelling: string, star: i32, close: i32): CType => {
   return fn
 }
 
+/**
+ * The parameters of `list`, a C parameter list without its parentheses, split
+ * at every comma. One inside a parameter is in the list of a function type,
+ * whose first piece is then no type a callback takes.
+ */
+const splitParams = (list: string): string[] => {
+  const out: string[] = []
+  let rest = list
+  let comma = rest.indexOf(",")
+  while (comma >= 0) {
+    out.push(trimSpaces(rest.slice(0, comma)))
+    rest = rest.slice(comma + 1)
+    comma = rest.indexOf(",")
+  }
+  out.push(trimSpaces(rest))
+  return out
+}
+
 /** `spelling` without a leading `const`. */
 const withoutConst = (spelling: string): string =>
   spelling.startsWith("const ") ? spelling.slice(6) : spelling
@@ -850,26 +868,6 @@ const isUnnamed = (spelling: string): boolean =>
 /** Whether `t` is one pointer to a function, spelled or through a typedef of either. */
 const isFunctionPointer = (t: CType): boolean =>
   (t.base === BASE_FNPTR && t.pointers === 0) || (t.base === BASE_FUNC && t.pointers === 1)
-
-/** The parameters of `list`, a C parameter list without its parentheses, split at its own commas. */
-const splitParams = (list: string): string[] => {
-  const out: string[] = []
-  let depth = 0
-  let from = 0
-  for (let i = 0; i < list.length; i++) {
-    const c = list.charCodeAt(i)
-    if (c === 40 || c === 91) {
-      depth++
-    } else if (c === 41 || c === 93) {
-      depth--
-    } else if (c === 44 && depth === 0) {
-      out.push(trimSpaces(list.slice(from, i)))
-      from = i + 1
-    }
-  }
-  out.push(trimSpaces(list.slice(from)))
-  return out
-}
 
 /**
  * The element of the Nish buffer a C pointer `t` is bound as under a
@@ -3254,7 +3252,7 @@ class Importer {
   /** The Nish type of a parameter of type `t`, or `!` and the reason it has none. */
   paramType(t: CType, nullable: boolean, nonnull: boolean): string {
     if (isFunctionPointer(t)) {
-      return this.callbackType(t, (nullable || t.nullable) && !nonnull && !t.nonnull)
+      return this.callbackType(t, nullable || t.nullable)
     }
     if (t.pointers === 0) {
       if (t.base === BASE_VOID) {

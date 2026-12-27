@@ -7,6 +7,8 @@ declare const typed: CAddress<Nope>
 declare const counted: CAddress<i32, string>
 declare function take(p: CAddress): void
 declare function give(): CAddress
+declare const both: CAddress & CPtr
+type CAddress = CPtr
 
 const echo = (p: CAddress): i32 => 0
 
