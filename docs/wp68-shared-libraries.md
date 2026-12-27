@@ -1135,11 +1135,12 @@ No load of secret input moved, so no `tests/ct-asm.js` spec changes.
 -1 for anything outside a byte first, for callers that hold a `charCodeAt` or a
 -1 for "no byte". `std/molecules/` exists with its README and no module yet.
 The survey's hex pattern now also finds the decoders it missed; with it, the
-tree goes from 24 sites (217 lines) at `7b5228dc` to 7 (58 lines). One of the 7
-is the atom's own table. The other six are the decoders in the table below:
+tree goes from 24 sites (217 lines) at `7b5228dc` to 8 (67 lines). One of the 8
+is the atom's own table. The other seven are the decoders in the table below:
 `src/syntax/lexer.ts`, `std/math.ts`, `std/net/tls/codec.ts`,
-`std/crypto/pki.ts`, `std/crypto/jwt.ts` and `std/credential.ts`, the last added
-since that base. `jfIsHex`, also in that table, is a test and not a survey site.
+`std/crypto/pki.ts`, `std/crypto/jwt.ts`, `std/credential.ts` and
+`std/json-recover.ts`, the last two added since that base. `jfIsHex`, also in
+that table, is a test and not a survey site.
 
 **On the atom:** `std/json.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`,
 `std/regex.ts`, `std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`,
@@ -1159,6 +1160,7 @@ constants holding lower-case hex only, where the answers are the same.
 | `std/net/tls/codec.ts` `tlsHexNibble`, `std/crypto/pki.ts` `pkiHexDigit`, `std/crypto/jwt.ts` `jwtHexValue` | D6: a table lookup's cache line depends on the byte, so code that may see key material keeps its arithmetic. |
 | `std/json-format.ts` `jfIsHex` | A yes-or-no test, not a decoder. |
 | `std/credential.ts` `hexValue` | Landed after this stage's base. It refuses `A` to `F`, so the atom would accept text it refuses. |
+| `std/json-recover.ts` `hexOf` | Landed after this stage's base. It answers as `hexCodeValue` does and could call it; moving it changes that module's IR, so it is left to a later change. |
 
 **The tiers.** `biome.json` refuses an import that breaks §3's rule, in the
 `nish/` and the relative spelling. The `tiers` section of `tests/run.js` lints
