@@ -2209,6 +2209,21 @@
                               ]
                             }
                           },
+                          "/bloom": {
+                            "type": "page",
+                            "title": "bloom",
+                            "filepath": "docs/reference/gfx/bloom.md",
+                            "head": {
+                              "title": "bloom · Nish",
+                              "meta": [{ "property": "og:title", "content": "bloom" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/bloom"
+                                }
+                              ]
+                            }
+                          },
                           "/clock": {
                             "type": "page",
                             "title": "clock",

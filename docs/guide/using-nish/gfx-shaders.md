@@ -3,7 +3,8 @@
 `nish/gfx/wgsl` holds WGSL functions for what most lit scenes need: tone
 mapping, sRGB, noise, one light on a surface, normal maps and soft shadows.
 Each string constant is a few functions. Your program joins the ones it wants
-in front of its own shader and calls them from there.
+in front of its own shader and calls them from there. `nish/gfx/bloom` adds
+[a glow around bright parts](#a-glow-around-bright-parts), in two calls.
 
 | You need | Join | And call |
 | --- | --- | --- |
@@ -286,3 +287,145 @@ native build does not, so try the page too.
 
 The map's green points up the picture, and a flat map is `(0.5, 0.5, 1)`. For one
 whose green points down, pass `1.0 - texel.g` as the green.
+
+
+## A glow around bright parts
+
+`nish/gfx/bloom` makes what is brighter than white glow. Unlike the strings
+above it draws passes of its own, so there is nothing to join:
+
+- `gfxBloomSetup(levels)`, once in `setup`, declares its targets and shaders. It
+  answers false when the program has too few left for it.
+- `gfxBloom(source, threshold)`, in a frame, draws the glow of `source` and
+  answers the target that holds it, at half the scene's size.
+
+This program draws three lamps of strength 0.8, 4 and 16. The first is under the
+threshold and has no glow, and the last has the brightest one.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import { gfxBloom, gfxBloomSetup } from "nish/gfx/bloom"
+import { GFX_FORMAT_RGBA16F, GFX_FORMAT_WINDOW, GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, gfxBind, gfxDraw, gfxPass, gfxPassHeight, gfxPassWidth, gfxShader, gfxTargetScaled, gfxUniform } from "nish/gfx/pass"
+import { WGSL_SRGB, WGSL_TONE } from "nish/gfx/wgsl"
+
+/** One triangle over the whole target. `uv` is 0 to 1 across it and down it. */
+const SCREEN: string = `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
+struct Out { @builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32> }
+
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
+  let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+  return Out(vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), uv);
+}
+`
+
+/** Three lamps in linear light. `u[0].x` is the target's width over its height. */
+const LAMPS: string = `
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let p = (in.uv - 0.5) * vec2<f32>(u[0].x, 1.0);
+  var light = vec3<f32>(0.01, 0.012, 0.02);
+  light += step(length(p - vec2<f32>(-0.5, 0.0)), 0.07) * 0.8 * vec3<f32>(1.0, 0.6, 0.3);
+  light += step(length(p), 0.07) * 4.0 * vec3<f32>(1.0, 0.6, 0.3);
+  light += step(length(p - vec2<f32>(0.5, 0.0)), 0.07) * 16.0 * vec3<f32>(1.0, 0.6, 0.3);
+  return vec4<f32>(light, 1.0);
+}
+`
+
+/** The lamps and a fifth of their glow, tone mapped. `u[0].x` is 1 when the GPU encodes sRGB. */
+const LAST: string = `
+@group(0) @binding(0) var smoothly: sampler;
+@group(0) @binding(1) var lamps: texture_2d<f32>;
+@group(0) @binding(2) var glow: texture_2d<f32>;
+
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let light = textureSample(lamps, smoothly, in.uv).rgb + 0.2 * textureSample(glow, smoothly, in.uv).rgb;
+  let toned = gfxToneAces(light);
+  return vec4<f32>(select(gfxToSrgb(toned), toned, u[0].x == 1.0), 1.0);
+}
+`
+
+const LEVELS: i32 = 5
+const THRESHOLD: f64 = 1.0
+const BLACK: f64 = 0.0
+const FULL: f64 = 1.0
+/** The lamps' target, their shader, and the last pass's shader. */
+const IDS = new Int32Array(3)
+/** 1 when the GPU encodes sRGB for the window, 0 when the shader has to. */
+const ENCODES = new Float64Array(1)
+
+export const draw = (alpha: f64): void => {}
+
+export const setup = (): void => {
+  IDS[0] = gfxTargetScaled(1, GFX_FORMAT_RGBA16F) // holds light above 1
+  IDS[1] = gfxShader(SCREEN + LAMPS, GFX_FORMAT_RGBA16F)
+  IDS[2] = gfxShader(WGSL_TONE + WGSL_SRGB + SCREEN + LAST, GFX_FORMAT_WINDOW)
+  gfxBloomSetup(LEVELS)
+}
+
+export const post = (alpha: f64): void => {
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, FULL)
+  gfxUniform(0, toF64(gfxPassWidth()) / toF64(gfxPassHeight()))
+  gfxDraw(IDS[1], 3)
+
+  const glow = gfxBloom(IDS[0], THRESHOLD)
+
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, FULL)
+  gfxBind(1, IDS[0])
+  gfxBind(2, glow) // after gfxPass, which clears the binds
+  gfxUniform(0, ENCODES[0])
+  gfxDraw(IDS[2], 3)
+}
+
+export const start = (): i32 => {
+  const app = new App(draw)
+  app.windowSrgb = true // the GPU encodes, where it can
+  ENCODES[0] = 1.0 // a browser's always can, and calls `post` itself
+  app.setup = setup
+  app.post = (alpha: f64): void => {
+    ENCODES[0] = app.windowSrgb ? 1.0 : 0.0 // what this window's GPU can do
+    post(alpha)
+  }
+  return runApp(app)
+}
+
+export const main = (): i32 => start()
+```
+
+- Draw the source into a `GFX_FORMAT_RGBA16F` target, in linear light. A target
+  of 8 bits a colour holds nothing above 1, so with a threshold of 1 nothing in
+  it glows.
+- The threshold is a luminance, where 1 is white. It is compared with the average
+  of a few pixels, so one bright pixel alone may have to be several times
+  brighter than the threshold to glow.
+- How strongly to add the glow is up to your shader: this one adds a fifth of
+  it. Add it before the tone mapping, while both are still linear light.
+- `gfxBloom` opens passes of its own. Call it between two of yours, and open
+  your next pass, with its binds, after it. Your uniforms stay as you set them.
+- When `gfxBloomSetup` answered false or was never called, `gfxBloom` answers -1
+  and the frame draws none of its passes.
+- With `app.dynamicResolution` on, a frame draws only part of each scaled target,
+  the glow's included, so your last shader has to
+  [read only that part](gfx-games.md#your-own-shaders). The bloom itself already
+  does.
+
+More levels make the glow wider and brighter, and cost more of what a program
+may have, 8 targets, 32 shaders and 64 draws a frame:
+
+| Levels | Targets | Targets left | Shaders | Draws a frame | Draws left |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 7 | 2 | 1 | 63 |
+| 2 | 2 | 6 | 2 | 3 | 61 |
+| 3 | 3 | 5 | 2 | 5 | 59 |
+| 4 | 4 | 4 | 2 | 7 | 57 |
+| 5 | 5 | 3 | 2 | 9 | 55 |
+
+Your own source is one target more, and your own shaders and draws come out of
+what is left. The first level's target is half the scene's width and height, and
+each one after it half of the one before. The shaders' text counts toward
+`GFX_MAX_SHADER_BYTES` too, a little over 2 KB of its 64. A program has one
+bloom: a second `gfxBloomSetup` answers false and changes nothing.
+
+The [`nish/gfx/bloom` reference](../../reference/gfx/bloom.md) gives both
+functions in full, and [the neon trails demo](gfx-games.md#neon-trails-through-hdr-bloom)
+uses them in a game.

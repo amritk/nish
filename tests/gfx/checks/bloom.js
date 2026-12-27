@@ -2,17 +2,20 @@
 // a drawn source and writes every texel of the glow out as numbers, which are
 // held against tests/gfx/bloom-reference.js, natively over the cases below
 // and in Chromium for the first of them. tests/gfx/bloom-refuse.ts checks,
-// with no device, what the two calls refuse. Every mutant is named with the
-// case or the line that must fail for it. docs/security/gfx.md cites each
-// check by its exact name.
+// with no device, what the two calls refuse. The program
+// docs/guide/using-nish/gfx-shaders.md shows is taken out of the page and
+// drawn on both halves against tests/gfx/grids/bloom.txt. Every mutant is
+// named with the case or the line that must fail for it. docs/security/gfx.md
+// cites each check by its exact name.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { argumentsOf, caseOf, farthest, glowOf } from "../bloom-reference.js"
 import { demoKit } from "../demo-kit.js"
+import { gridDifference, gridOf, matchGrid, readGrid } from "../grid.js"
 import { gfxPrefix } from "./game.js"
 import { refusalRun } from "./meshes.js"
-import { chromiumRead, pageBuild } from "./passes.js"
+import { chromiumRead, nativeRun, pageBuild } from "./passes.js"
 
 // How far a texel may be from the reference, of 65535. Doubles against half
 // floats differ by 57 here and reading an sRGB source by 89, on lavapipe. The
@@ -153,8 +156,6 @@ const REFUSALS = [
   ],
   ["a source of a fixed size goes whole into the part of a level drawn", "fixed source 16 9 0.9375 0.875"],
 ]
-
-const lineOf = (start) => REFUSALS.find(([, line]) => line.startsWith(start))[1]
 
 // [the guard, its source, the source without it, the first words of the line that must change].
 const NATIVE_MUTANTS = [
@@ -528,36 +529,152 @@ const nativeChecks = (helpers) => {
   kit.done()
 }
 
-const browserChecks = (helpers) => {
-  const { has, check, skip } = helpers
+/**
+ * `file` built for the browser into `name` and drawn in headless Chromium:
+ * its answer, whether it ran with no error, and its pixels, or null when it is
+ * not built or drawn, which a failed check or a skip that names `what` reports.
+ */
+const drawnInPage = (helpers, file, name, what) => {
+  const { has, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip("gfx bloom: clang or wasm-ld not on PATH, so tests/gfx/bloom.ts is not built for the browser")
-    return
+    skip(`gfx bloom: clang or wasm-ld not on PATH, so ${what} is not built for the browser`)
+    return null
   }
-  const dir = pageBuild(helpers, "bloom.ts", "gfx-bloom-page")
+  const dir = pageBuild(helpers, file, name)
   if (dir === null) {
-    return
+    return null
   }
   const answer = chromiumRead(helpers, dir)
   if (answer.skip !== undefined || answer.adapter === false) {
-    skip(`gfx bloom: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so no page is drawn`)
-    return
+    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+    skip(`gfx bloom: ${why}, so ${what} is not drawn in the browser`)
+    return null
   }
-  const pixels = answer.pixels ?? []
-  const numbers = Array.from({ length: pixels.length / 4 }, (_, i) => pixels[i * 4] * 256 + pixels[i * 4 + 1])
-  const c = caseOf()
-  const { apart, at } = farthest(c, glowOf(c), numbers)
   const clean =
     answer.error === undefined &&
     answer.running === true &&
     answer.errors?.length === 0 &&
     answer.failures?.length === 0
+  return { answer, clean, pixels: answer.pixels ?? [] }
+}
+
+const browserChecks = (helpers) => {
+  const drawn = drawnInPage(helpers, "bloom.ts", "gfx-bloom-page", "tests/gfx/bloom.ts")
+  if (drawn === null) {
+    return
+  }
+  const { answer, clean, pixels } = drawn
+  const numbers = Array.from({ length: pixels.length / 4 }, (_, i) => pixels[i * 4] * 256 + pixels[i * 4 + 1])
+  const c = caseOf()
+  const { apart, at } = farthest(c, glowOf(c), numbers)
   const frames = Number(/^setup 1 glow \d+ frames (\d+) unready 0$/.exec(answer.answered ?? "")?.[1] ?? 0)
-  check(
+  helpers.check(
     `gfx bloom: in the browser, the glow of ${START} is the reference's`,
     clean && frames >= 5 && apart <= TOLERANCE,
     `${apart} of 65535 apart at ${at}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
   )
+}
+
+const PAGE = "docs/guide/using-nish/gfx-shaders.md"
+/** The line of the page's program that asks for a window the GPU encodes sRGB for. */
+const ASKS = "app.windowSrgb = true"
+/** Where the page's program opens its window, which the native half does not. */
+const RUNS = "  return runApp(app)\n"
+/** Where the page's program adds the glow. */
+const ADDS = "+ 0.2 * textureSample(glow, smoothly, in.uv).rgb"
+/** The cells of tests/gfx/grids/bloom.txt over the program's 960 by 540 picture. */
+const SHAPE = { columns: 32, rows: 18, cell: 30 }
+/**
+ * How far a cell may be from the grid, of 255: an 8-bit encode rounds a step
+ * apart on two GPUs, and the glow's own TOLERANCE is a step more. The glow
+ * itself is over 100 at the cells beside the two bright lamps.
+ */
+const NEAR = 3
+
+/**
+ * Takes the page's bloom program out of the page and draws it natively, with
+ * the GPU to encode sRGB and then with the shader to, and in the browser:
+ * all three are one picture, tests/gfx/grids/bloom.txt.
+ */
+const guideChecks = (helpers) => {
+  const { check, root, buildDir } = helpers
+  const page = fs.readFileSync(path.join(root, PAGE), "utf8")
+  const programs = [...page.matchAll(/<!-- nish:ok -->\n```ts\n([\s\S]*?)```/g)]
+    .map(([, text]) => text)
+    .filter((text) => text.includes("gfxBloomSetup("))
+  const program = programs[0] ?? ""
+  const once = [ASKS, RUNS, ADDS].filter((text) => program.split(text).length !== 2)
+  const shows = programs.length === 1 && once.length === 0
+  check(
+    `gfx bloom: ${PAGE} shows one program with a bloom, which draws the glow once`,
+    shows,
+    `${programs.length} programs; not once: ${once.join(" ")}`
+  )
+  if (!shows) {
+    return
+  }
+  const dir = path.join(buildDir, "gfx-bloom-guide")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const written = (name, text) => {
+    fs.writeFileSync(path.join(dir, name), text)
+    return path.relative(path.join(root, "tests", "gfx"), path.join(dir, name))
+  }
+  const apartIn = (pixels) => matchGrid("bloom", gridOf(pixels, 960, SHAPE), NEAR)
+
+  // The page's program opens a window, so here it draws offscreen instead, and
+  // the picture goes to a file, past what a spawn keeps of a program's output.
+  const drawnNatively = (name, text) => {
+    const picture = path.join(dir, `${name}.rgba`)
+    const offscreen = `  app.offscreen = true
+  app.frames = 5
+  app.presentMode = GFX_PRESENT_FIFO
+  const status = runApp(app)
+  if (status !== 0) {
+    return status
+  }
+  return writeFileSync(${JSON.stringify(picture)}, app.pixels).ok ? 0 : 1
+`
+    const file = written(
+      `${name}.ts`,
+      `import { GFX_PRESENT_FIFO } from "nish/gfx"\n${text.replace(RUNS, offscreen)}`
+    )
+    const ran = nativeRun(helpers, file, `gfx-bloom-guide-${name}`)
+    return ran === null ? null : fs.readFileSync(picture)
+  }
+  for (const [who, asks] of [
+    ["gpu", ASKS],
+    ["shader", "app.windowSrgb = false"],
+  ]) {
+    const pixels = drawnNatively(who, program.replace(ASKS, asks))
+    if (pixels !== null) {
+      const difference = apartIn(pixels)
+      check(
+        `gfx bloom: natively, with the ${who} to encode sRGB, the program of ${PAGE} draws tests/gfx/grids/bloom.txt`,
+        difference === null,
+        difference
+      )
+    }
+  }
+  const dark = drawnNatively("dark", program.replace(ADDS, ""))
+  if (dark !== null) {
+    check(
+      `gfx bloom: the program of ${PAGE} without its glow does not draw tests/gfx/grids/bloom.txt`,
+      gridDifference(readGrid("bloom") ?? "", gridOf(dark, 960, SHAPE), NEAR * 4) !== null
+    )
+  }
+
+  // The page's program as it is, and the `counts` chromiumRead calls.
+  const web = written("page.ts", `${program}\nexport const counts = (): i32 => 0\n`)
+  const drawn = drawnInPage(helpers, web, "gfx-bloom-guide-web", `the program of ${PAGE}`)
+  if (drawn !== null) {
+    const difference = apartIn(drawn.pixels)
+    check(
+      `gfx bloom: in the browser, the program of ${PAGE} draws tests/gfx/grids/bloom.txt`,
+      drawn.clean && difference === null,
+      `${difference}\n${JSON.stringify({ ...drawn.answer, pixels: drawn.pixels.length })}`
+    )
+  }
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -573,4 +690,5 @@ export default (helpers) => {
   })
   nativeChecks(helpers)
   browserChecks(helpers)
+  guideChecks(helpers)
 }
