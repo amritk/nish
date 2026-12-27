@@ -31714,13 +31714,14 @@ function Http3Connection.writable(this: Http3Connection, k: i32, id: i64): i32 -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id k
-  calls: nish.Http3Connection.drain nish.QuicStream.room
+  calls: nish.Http3Connection.drain nish.QuicConnection.streamWrite nish.QuicStream.room
   pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.drain#0
   stackSites=0 stackLocals=0
-  local -14:11 flags: i32 (const)
-  callee -13:82 Http3Connection.drain -> @nish.Http3Connection.drain
-  local -10:11 slots: QuicStream[] (const)
-  callee -6:9 QuicStream.room -> @nish.QuicStream.room
+  local -16:11 flags: i32 (const)
+  callee -15:82 Http3Connection.drain -> @nish.Http3Connection.drain
+  local -12:11 slots: QuicStream[] (const)
+  callee -8:9 QuicStream.room -> @nish.QuicStream.room
+  callee -6:7 QuicConnection.streamWrite -> @nish.QuicConnection.streamWrite
 function Http3Connection.writeSlot(this: Http3Connection, id: i64): i32 -> @nish.Http3Connection.writeSlot [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id

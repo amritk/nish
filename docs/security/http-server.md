@@ -224,7 +224,9 @@ full stream nothing until it has room (`HttpServerRequest.blocked`), and read
 the wall clock for the `date` once a turn: "turns that serve the connection
 meanwhile offer the full stream nothing", "and each reads the clock for the
 Date once". The room brings the rest: "MAX_STREAM_DATA: the rest of the body,
-and the stream ended". The same server's h2c listener answers the same
+and the stream ended". A blocked request is offered again only on H3_WRITABLE,
+so this relies on that event following every short write, which H3-13 in
+[http3.md](http3.md#findings) fixed. The same server's h2c listener answers the same
 requests alike: "h2c: a connection to the cleartext listener", "a GET of
 /hello: 200, its body, its content-length and no alt-svc"; and a server with
 the h2c listener alone turns by `wait`: "wait serves it: /hello answered and
