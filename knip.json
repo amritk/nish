@@ -46,6 +46,7 @@
     "tests/host-window/**",
     "tests/module-storage/**",
     "tests/page/**",
+    "tests/page-c/calls/**",
     "tests/panic/**",
     "docs/site/break/**",
     "demos/**"

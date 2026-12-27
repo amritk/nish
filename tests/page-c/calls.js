@@ -33,7 +33,7 @@ const definedFunctions = (wasm) => {
 /**
  * Runs the checks. `out` is the section's build directory, `build` links IR
  * with scripts/build.sh, and `objects` holds count.cpp built for wasm and for
- * this machine: `wasm`, `archive`, `host`.
+ * this machine: `wasm`, `archive`, `host`, `hostArchive`.
  */
 export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, objects }) => {
   const calls = path.join(root, "tests/page-c/calls/main.ts")
@@ -123,7 +123,7 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
     pondLinked.status === 0
       ? spawnSync(process.execPath, ["main.mjs"], { cwd: guide, encoding: "utf8", env })
       : pondLinked
-  const pondShows = /^\/\/ (.*)\n*$/m.exec(text(path.join(guide, "main.mjs")).split("\n").at(-2))?.[1]
+  const pondShows = /\n\/\/ (.*)\n$/.exec(text(path.join(guide, "main.mjs")))?.[1]
   check(
     "page-c: the program docs/guide/using-nish/c-in-a-page.md shows prints what the page says",
     pondShows !== undefined && pondRan.stdout === `${pondShows}\n`,
