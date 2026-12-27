@@ -32,6 +32,7 @@ PASS  a message with a NUL over a value
 PASS  a window past the buffer
 PASS  a window before the buffer
 PASS  a window of negative length
+PASS  a text window of negative length
 PASS  the first failure stands
 PASS  too few arguments
 PASS  too many arguments
@@ -156,6 +157,8 @@ PASS  the handle is this connection's
 PASS  seen from it
 PASS  the other statement has a row
 PASS  the cursor has a row
+PASS  the cursor beside it has a row
+PASS  the cursor's handle answers outside the call
 PASS  a row
 PASS  every call in the dispatcher is refused
 PASS  the call after it reaches the same dispatcher
@@ -164,6 +167,8 @@ PASS  every call in the dispatcher is refused
 PASS  the call after it reaches the same dispatcher
 PASS  the end
 PASS  the cursor still has its row
+PASS  the cursor beside it still has its row
+PASS  the cursor beside it closes
 PASS  and moves
 PASS  the other statement still has its row
 PASS  stepWith inside withRecord is refused
@@ -176,4 +181,4 @@ PASS  a call in its last step
 PASS  read after it
 PASS  finalize keep
 PASS  close
-std_sqlite_functions: 178 passed, 0 failed, 0 skipped
+std_sqlite_functions: 183 passed, 0 failed, 0 skipped

@@ -14,6 +14,7 @@ import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "../../checker
 import { resolveType } from "../../checker/annotations"
 import { FunctionSig, StructInfo } from "../../checker/program"
 import { Scope } from "../../checker/symbols"
+import { DiagnosticSink, SourceFile } from "../../diagnostics/diagnostics"
 import { T_ERROR, TypeTable } from "../../checker/types"
 import { BuildMode, hostVisible } from "../../checker/visibility"
 import { isGuardType } from "../parallel/parallel"
@@ -353,6 +354,16 @@ const callbackNullMessage = (callee: string): string =>
   `\`null\` is not a callback \`declare function ${callee}\` takes: its parameter has no \`| null\`, because ` +
   "nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`"
 
+/** Whether an error is reported for exactly the source of `arrow`, from any module's body. */
+const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean => {
+  for (const item of sink.items) {
+    if (item.source === origin && item.start === arrow.start && item.end === arrow.end) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
  * passed on to the C function `callee`. The mistake is the caller's, who may
@@ -366,9 +377,7 @@ const refuseForwardedArrow = (ctx: CheckContext, arrow: FunctionSig, callee: str
       : callbackArrowMessage(callee)
   const origin = arrow.origin
   if (origin !== null && !ctx.errored) {
-    const key = `forwarded ${origin.path} ${arrow.decl.id}`
-    if (!ctx.reportedOnce.has(key)) {
-      ctx.reportedOnce.add(key)
+    if (!arrowRefused(ctx.sink, origin, arrow.decl)) {
       ctx.sink.report(origin, arrow.decl.start, arrow.decl.end, message)
     }
     ctx.errored = true

@@ -19,6 +19,11 @@ const eachOf = <T>(items: readonly T[], f: (i: i32) => i32): i32 => cb_each(item
 // A function only ever passed on to C may take a `CPtr`.
 const withBox = (f: (box: CPtr | null) => i32): i32 => cb_with_box(f)
 
+const same = <T>(x: T): T => x
+
+// The parameter hides the generic function of its name.
+const eachNamed = (n: i32, same: (i: i32) => i32): i32 => cb_each(n, same)
+
 const twice = (i: i32): i32 => i * 2
 
 const square = (i: i32): i32 => i * i
@@ -36,5 +41,6 @@ export const run = (): i32 => {
   console.log(`generic: ${eachOf(["a", "b", "c"], square)} ${eachOf([true, false], twice)}`)
   console.log(`box: ${withBox(readBox)}`)
   console.log(`nested: ${each(4, nested)}`)
+  console.log(`named as a generic: ${eachNamed(4, square)} ${same(1)}`)
   return 0
 }

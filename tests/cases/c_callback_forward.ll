@@ -11,22 +11,23 @@
 @.str.8 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 @.str.9 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"box: \00" }, align 8
 @.str.10 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"nested: \00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"named as a generic: \00" }, align 8
 @square$.cb.depth = linkonce_odr hidden thread_local(initialexec) global i32 0, align 4
 @square$.cb.live = linkonce_odr hidden global i32 0, align 4
-@.str.11 = private unnamed_addr constant { i64, [81 x i8] } { i64 80, [81 x i8] c"C called the callback `square` on a thread other than the one that registered it\00" }, align 8
-@.str.12 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"C called the callback `square` after the call that registered it returned\00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [81 x i8] } { i64 80, [81 x i8] c"C called the callback `square` on a thread other than the one that registered it\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"C called the callback `square` after the call that registered it returned\00" }, align 8
 @twice$.cb.depth = linkonce_odr hidden thread_local(initialexec) global i32 0, align 4
 @twice$.cb.live = linkonce_odr hidden global i32 0, align 4
-@.str.13 = private unnamed_addr constant { i64, [80 x i8] } { i64 79, [80 x i8] c"C called the callback `twice` on a thread other than the one that registered it\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [73 x i8] } { i64 72, [73 x i8] c"C called the callback `twice` after the call that registered it returned\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [80 x i8] } { i64 79, [80 x i8] c"C called the callback `twice` on a thread other than the one that registered it\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [73 x i8] } { i64 72, [73 x i8] c"C called the callback `twice` after the call that registered it returned\00" }, align 8
 @readBox$.cb.depth = linkonce_odr hidden thread_local(initialexec) global i32 0, align 4
 @readBox$.cb.live = linkonce_odr hidden global i32 0, align 4
-@.str.15 = private unnamed_addr constant { i64, [82 x i8] } { i64 81, [82 x i8] c"C called the callback `readBox` on a thread other than the one that registered it\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [75 x i8] } { i64 74, [75 x i8] c"C called the callback `readBox` after the call that registered it returned\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [82 x i8] } { i64 81, [82 x i8] c"C called the callback `readBox` on a thread other than the one that registered it\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [75 x i8] } { i64 74, [75 x i8] c"C called the callback `readBox` after the call that registered it returned\00" }, align 8
 @nested$.cb.depth = linkonce_odr hidden thread_local(initialexec) global i32 0, align 4
 @nested$.cb.live = linkonce_odr hidden global i32 0, align 4
-@.str.17 = private unnamed_addr constant { i64, [81 x i8] } { i64 80, [81 x i8] c"C called the callback `nested` on a thread other than the one that registered it\00" }, align 8
-@.str.18 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"C called the callback `nested` after the call that registered it returned\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [81 x i8] } { i64 80, [81 x i8] c"C called the callback `nested` on a thread other than the one that registered it\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"C called the callback `nested` after the call that registered it returned\00" }, align 8
 
 declare i32 @cb_each(i32, i8*)
 declare i32 @cb_with_box(i8*)
@@ -53,10 +54,10 @@ refuse:
   %elsewhere = icmp ne i32 %live, 0
   br i1 %elsewhere, label %thread, label %after
 thread:
-  call void @nish_panic(i8* bitcast ({ i64, [81 x i8] }* @.str.11 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [81 x i8] }* @.str.12 to i8*))
   unreachable
 after:
-  call void @nish_panic(i8* bitcast ({ i64, [74 x i8] }* @.str.12 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [74 x i8] }* @.str.13 to i8*))
   unreachable
 }
 
@@ -73,10 +74,10 @@ refuse:
   %elsewhere = icmp ne i32 %live, 0
   br i1 %elsewhere, label %thread, label %after
 thread:
-  call void @nish_panic(i8* bitcast ({ i64, [80 x i8] }* @.str.13 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [80 x i8] }* @.str.14 to i8*))
   unreachable
 after:
-  call void @nish_panic(i8* bitcast ({ i64, [73 x i8] }* @.str.14 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [73 x i8] }* @.str.15 to i8*))
   unreachable
 }
 
@@ -93,10 +94,10 @@ refuse:
   %elsewhere = icmp ne i32 %live, 0
   br i1 %elsewhere, label %thread, label %after
 thread:
-  call void @nish_panic(i8* bitcast ({ i64, [82 x i8] }* @.str.15 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [82 x i8] }* @.str.16 to i8*))
   unreachable
 after:
-  call void @nish_panic(i8* bitcast ({ i64, [75 x i8] }* @.str.16 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [75 x i8] }* @.str.17 to i8*))
   unreachable
 }
 
@@ -113,10 +114,10 @@ refuse:
   %elsewhere = icmp ne i32 %live, 0
   br i1 %elsewhere, label %thread, label %after
 thread:
-  call void @nish_panic(i8* bitcast ({ i64, [81 x i8] }* @.str.17 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [81 x i8] }* @.str.18 to i8*))
   unreachable
 after:
-  call void @nish_panic(i8* bitcast ({ i64, [74 x i8] }* @.str.18 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [74 x i8] }* @.str.19 to i8*))
   unreachable
 }
 
@@ -239,6 +240,14 @@ entry:
   %40 = call i8* @nish_str_from_i32(i32 %39)
   %41 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.10 to i8*), i8* %40)
   call void @nish_print(i8* %41)
+  %42 = call i32 @eachNamed$fn.6.square(i32 4)
+  %43 = call i8* @nish_str_from_i32(i32 %42)
+  %44 = call i8* @nish_str_concat(i8* bitcast ({ i64, [21 x i8] }* @.str.11 to i8*), i8* %43)
+  %45 = call i8* @nish_str_concat(i8* %44, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
+  %46 = call i32 @same$i32(i32 1)
+  %47 = call i8* @nish_str_from_i32(i32 %46)
+  %48 = call i8* @nish_str_concat(i8* %45, i8* %47)
+  call void @nish_print(i8* %48)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -373,6 +382,25 @@ entry:
   store i32 %5, i32* @nested$.cb.depth, align 4
   %6 = atomicrmw add i32* @nested$.cb.live, i32 -1 monotonic
   ret i32 %3
+}
+
+define internal noundef i32 @eachNamed$fn.6.square(i32 noundef %n) #0 {
+entry:
+  %0 = load i32, i32* @square$.cb.depth, align 4
+  %1 = add i32 %0, 1
+  store i32 %1, i32* @square$.cb.depth, align 4
+  %2 = atomicrmw add i32* @square$.cb.live, i32 1 monotonic
+  %3 = call i32 @cb_each(i32 %n, i8* @square$.cb.entry)
+  %4 = load i32, i32* @square$.cb.depth, align 4
+  %5 = add i32 %4, -1
+  store i32 %5, i32* @square$.cb.depth, align 4
+  %6 = atomicrmw add i32* @square$.cb.live, i32 -1 monotonic
+  ret i32 %3
+}
+
+define internal noundef i32 @same$i32(i32 noundef %x) #1 {
+entry:
+  ret i32 %x
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

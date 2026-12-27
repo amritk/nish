@@ -107,7 +107,7 @@ const result = (f: FunctionCall): void => {
       f.resultBlob(bytes, -1, 1);
       break;
     case 11:
-      f.resultBlob(bytes, 0, -1);
+      f.resultBlob(bytes, 1, -1);
       break;
     case 12:
       // The first failure stands: no setter after it changes the message.
@@ -126,7 +126,7 @@ const result = (f: FunctionCall): void => {
       f.resultTextBytes(bytes, 4, 0);
       break;
     case 14:
-      f.resultBlob(bytes, 4, 0);
+      f.resultBlob([], 0, 0);
       break;
     case 15:
       f.resultText("");
@@ -142,6 +142,9 @@ const result = (f: FunctionCall): void => {
     case 18:
       f.resultText("earlier");
       f.resultError("a\u0000b");
+      break;
+    case 19:
+      f.resultTextBytes(bytes, 1, -1);
       break;
     default:
       f.resultError(`unknown ${f.argI64(0)}`);
@@ -341,6 +344,7 @@ const failures = (t: Suite, db: Database): void => {
   t.eqStr("a window past the buffer", answer(db, "SELECT result(9)"), misuse);
   t.eqStr("a window before the buffer", answer(db, "SELECT result(10)"), misuse);
   t.eqStr("a window of negative length", answer(db, "SELECT result(11)"), misuse);
+  t.eqStr("a text window of negative length", answer(db, "SELECT result(19)"), misuse);
   t.eqStr("the first failure stands", answer(db, "SELECT result(12)"), `${SQLITE_ERROR}: first`);
   t.eqStr(
     "too few arguments",
@@ -561,6 +565,17 @@ const schemaKept = (t: Suite): void => {
 
 const FIRST: i32 = 65537;
 
+/** The handle of the one cursor that is open, which `Cursor` keeps to itself: a slot under a generation. */
+const openCursorHandle = (): i32 => {
+  for (let generation: i32 = 1; generation < 100; generation++) {
+    for (let slot: i32 = 1; slot < 9; slot++) {
+      const handle: i32 = generation * 65536 + slot;
+      if (new Cursor(handle).first().isOk()) return handle;
+    }
+  }
+  return 0;
+};
+
 const refusedRow = (t: Suite, q: Statement, said: string): void => {
   t.ok("a row", stepWith(q, dispatch).unwrapOr(false));
   t.eqStr("every call in the dispatcher is refused", q.columnText(0) ?? "null", said);
@@ -577,11 +592,16 @@ const reentering = (t: Suite, db: Database): void => {
   db.beginRead().expect("read");
   const cursor = db.openCursor("t", "id,name,slug").expect("cursor");
   t.ok("the cursor has a row", cursor.first().unwrapOr(false));
+  // Refused in the dispatcher below, so it has to be one that answers here.
+  const open = openCursorHandle();
+  const aside = db.openCursor("t", "id,name,slug").expect("cursor aside");
+  t.ok("the cursor beside it has a row", aside.first().unwrapOr(false));
+  t.eqI64("the cursor's handle answers outside the call", new Cursor(open).rowid(), 1);
   const q = db.prepare("SELECT reenter(?1, ?2, ?3, ?4), double(4) FROM t LIMIT 2").expect("prepare");
   q.bindI64(1, toI64(FIRST)).isOk();
   q.bindI64(2, toI64(q.handle)).isOk();
   q.bindI64(3, toI64(other.handle)).isOk();
-  q.bindI64(4, toI64(FIRST)).isOk();
+  q.bindI64(4, toI64(open)).isOk();
   const said =
     "step 21 21 with 21 21 reset 21 finalize 21 prepare 21 exec 21 close 21 open 21 create 21 bind 21" +
     " column 0 clear 21 error bad parameter or other API misuse read 21 21 rowid 0 changes 0" +
@@ -591,6 +611,8 @@ const reentering = (t: Suite, db: Database): void => {
   refusedRow(t, q, said);
   t.ok("the end", !stepWith(q, dispatch).unwrapOr(true));
   t.eqI64("the cursor still has its row", cursor.rowid(), 1);
+  t.eqI64("the cursor beside it still has its row", aside.rowid(), 1);
+  t.ok("the cursor beside it closes", aside.close().isOk());
   t.ok("and moves", cursor.next().unwrapOr(false));
   t.ok("the other statement still has its row", !other.step().unwrapOr(true));
   // Inside a record's lend no statement steps, so no function is called.

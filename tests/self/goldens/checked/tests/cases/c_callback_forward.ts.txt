@@ -30,7 +30,7 @@ function nested(i: i32): i32 -> @nested$
 function run(): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: each$fn.5.twice each$fn.6.nested each$fn.6.square eachAndOne$fn.5.twice eachOf$bool$fn.5.twice eachOf$str$fn.6.square eachTwice$fn.5.twice nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 withBox$fn.7.readBox
+  calls: each$fn.5.twice each$fn.6.nested each$fn.6.square eachAndOne$fn.5.twice eachNamed$fn.6.square eachOf$bool$fn.5.twice eachOf$str$fn.6.square eachTwice$fn.5.twice nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 same$i32 withBox$fn.7.readBox
   stackSites=2 stackLocals=0
   callee +0:25 each<twice> -> @each$fn.5.twice
   callee +1:26 each<square> -> @each$fn.6.square
@@ -40,6 +40,8 @@ function run(): i32 -> @run [exported]
   callee +4:62 eachOf<boolean, twice> -> @eachOf$bool$fn.5.twice
   callee +5:23 withBox<readBox> -> @withBox$fn.7.readBox
   callee +6:26 each<nested> -> @each$fn.6.nested
+  callee +7:38 eachNamed<square> -> @eachNamed$fn.6.square
+  callee +7:62 same<i32> -> @same$i32
 function each<square>(n: i32, f: void): i32 -> @each$fn.6.square [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via cb_each
@@ -97,3 +99,14 @@ function each<nested>(n: i32, f: void): i32 -> @each$fn.6.nested [instance]
   calls: cb_each nish_panic
   stackSites=0 stackLocals=0
   callee +0:51 cb_each -> @cb_each
+function eachNamed<square>(n: i32, same: void): i32 -> @eachNamed$fn.6.square [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via cb_each
+  escaping: n
+  calls: cb_each nish_panic
+  stackSites=0 stackLocals=0
+  callee +0:59 cb_each -> @cb_each
+function same<i32>(x: i32): i32 -> @same$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  stackSites=0 stackLocals=0
