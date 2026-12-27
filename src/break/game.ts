@@ -376,7 +376,7 @@ export class Capsule {
   y: f64
   /** Its centre's y a step ago. */
   prevY: f64
-  /** A `CAPSULE_*`. */
+  /** What it grants. */
   kind: CapsuleKind
   /** Whether the slot is falling. */
   live: boolean
@@ -436,7 +436,7 @@ export class BreakGame {
   view: View
   /** The `SOUND_*` the last step asked for, each once; the director plays them or not. */
   sounds: i32[]
-  /** Each cell's `BRICK_*`, row by row, `LEVEL_COLS` wide. */
+  /** Each cell's `Brick`, row by row, `LEVEL_COLS` wide. */
   kinds: Brick[]
   /** Each cell's hits left. */
   hits: i32[]
@@ -480,7 +480,7 @@ export class BreakGame {
   lives: i32
   /** Bricks broken since the ball last touched the paddle, counted to 1000. */
   combo: integer<0, 1000>
-  /** A `PHASE_*`. */
+  /** Where play stands. */
   phase: GamePhase
   /** Steps since the phase began. */
   phaseTime: i32
@@ -782,7 +782,7 @@ const heldDirection = (input: StepInput): i32 => {
 
 /**
  * Advance `game` one step, 1/`STEPS_PER_SECOND` of a second, with this step's
- * `input`, and answer a `GAME_*`: `GameStatus.Playing` until the last screen is
+ * `input`, and answer how it stands: `GameStatus.Playing` until the last screen is
  * dismissed or the player quits, and that answer from then on.
  */
 export const stepBreakGame = (game: BreakGame, input: StepInput): GameStatus => {

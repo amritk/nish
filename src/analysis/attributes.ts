@@ -532,7 +532,7 @@ export class LoopScope {
   at: Node | null
   /** The local or the callee the reason names, or `""`. */
   name: string
-  /** A `LOOP_*` reason from escape.ts; `ScopeBar.Nothing` when nothing refused the scope. */
+  /** Why, from escape.ts; `ScopeBar.Nothing` when nothing refused the scope. */
   why: ScopeBar
   scoped: boolean
   /**
@@ -9601,7 +9601,7 @@ export const paramAttributes = (
 
 /**
  * `deref` is the struct size for struct-returning functions, 0 otherwise;
- * `abi` is the function's `ABI_*` kind, which decides whether a `Result` comes
+ * `abi` is the function's `CallAbi`, which decides whether a `Result` comes
  * back as the word, as its arms (WP15 §7b) or as a pointer.
  */
 export const returnAttributes = (

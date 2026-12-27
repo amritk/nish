@@ -136,7 +136,7 @@ export const levelName = (level: i32): string => {
   return "NISH"
 }
 
-/** The brick kind (`BRICK_*`) a map character makes. */
+/** The brick kind a map character makes. */
 export const brickKind = (c: i32): Brick => {
   if (c === 49 || c === 50 || c === 51) {
     return Brick.Normal

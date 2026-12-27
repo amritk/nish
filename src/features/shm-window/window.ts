@@ -33,7 +33,7 @@ export const isShmSource = (program: CheckedProgram): boolean =>
 export const isSqliteSource = (program: CheckedProgram): boolean =>
   program.packageName === CLI && program.source.path === stdModuleName("nish/sqlite")
 
-/** The `SHM_*` or `SQLITE_*` role of `sig` where `program` defines it: a module function, no method or instance. */
+/** The `WindowCall` role of `sig` where `program` defines it: a module function, no method or instance. */
 export const shmWindowRole = (program: CheckedProgram, sig: FunctionSig): WindowCall => {
   if (sig.instance !== null || sig.owner !== null || !sig.definedIn(program.source)) {
     return WindowCall.None

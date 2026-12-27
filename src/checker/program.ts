@@ -607,7 +607,7 @@ export enum FuseRole {
 }
 
 /**
- * The fused calls of one body, by node id: each one's `FUSE_*` role, and the
+ * The fused calls of one body, by node id: each one's `FuseRole`, and the
  * id of the call whose probe it reads (its own, for a probe or an update).
  * Kept per instantiation, as every side table is, and as three short parallel
  * lists searched in order rather than a slot per node: a body has a handful
@@ -1054,11 +1054,11 @@ export class Instantiation {
   functionArgs: FunctionSig[]
   /** WP29: the same, by parameter name, as the body sees them. */
   functionBindings: FunctionBindings
-  /** WP29 P1: one of the `PAR_*` roles; `ParallelKind.None` for everything but `nish/threads`'s four templates. */
+  /** WP29 P1: the `ParallelKind` role; `ParallelKind.None` for everything but `nish/threads`'s four templates. */
   parallel: ParallelKind
-  /** WP32: one of the `MAP_*` roles; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
+  /** WP32: the `MapCall` role; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
   mapIntrinsic: MapCall
-  /** One of the `JSON_*` roles; `JsonCall.None` for everything but `nish/json-typed`'s two templates. */
+  /** The `JsonCall` role; `JsonCall.None` for everything but `nish/json-typed`'s two templates. */
   jsonRoute: JsonCall
   /**
    * WP29 P3: on a `spawn` instance, where each channel its task may send on is

@@ -95,7 +95,7 @@ export const isSecretStruct = (info: StructInfo): boolean => {
   return instance !== null && isSecretTemplate(instance.template)
 }
 
-/** The `SECRET_*` role of an instantiation of `template`. */
+/** The `SecretCall` role of an instantiation of `template`. */
 const secretRole = (template: TemplateInfo): SecretCall => {
   if (template.owner !== null || !isSecretSource(template.home.program)) {
     return SecretCall.None

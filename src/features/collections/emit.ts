@@ -65,7 +65,7 @@ import {
   TypeTable,
 } from "../../checker/types"
 
-/** The `MAP_*` role of `sig`, or `MapCall.None` when it is not an instantiation of one of the two intrinsics. */
+/** The `MapCall` role of `sig`, or `MapCall.None` when it is not an instantiation of one of the two intrinsics. */
 export const mapIntrinsicOf = (sig: FunctionSig): MapCall => {
   const instance = sig.instance
   return instance === null ? MapCall.None : instance.mapIntrinsic

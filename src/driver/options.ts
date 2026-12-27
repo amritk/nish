@@ -7,7 +7,7 @@
 // `target` is the empty string rather than `undefined` when the module is
 // target-neutral, which is the same distinction with one fewer type.
 //
-// `numberMode` is the `NUMBER_MODE_*` of `src/checker/context.ts`, so one value
+// `numberMode` is the `NumberMode` of `src/checker/context.ts`, so one value
 // serves the checker and the emitter.
 
 import { NumberMode } from "../checker/context"

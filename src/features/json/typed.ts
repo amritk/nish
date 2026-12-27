@@ -98,7 +98,7 @@ export class JsonField {
   variants: StructInfo[]
   /** The value's type, `| null` included. */
   type: i32
-  /** One of the `JSON_FIELD_*` kinds. */
+  /** How the field is decoded. */
   kind: JsonFieldKind
   /** The scalar type of a scalar or of an array's element; `0` otherwise. */
   scalar: i32
@@ -2026,7 +2026,7 @@ export const JSON_HELD_PATTERNS_READ: string = "heldPatterns"
 /** `JsonDecoder`'s method that keeps the patterns a check compiled. */
 export const JSON_HELD_PATTERNS_KEEP: string = "holdPatterns"
 
-/** The `JSON_*` role of an instantiation of `template`. */
+/** The `JsonCall` role of an instantiation of `template`. */
 export const jsonRouteRole = (template: TemplateInfo): JsonCall => {
   if (template.owner !== null || !template.home.program.isJsonTyped()) {
     return JsonCall.None
@@ -2040,7 +2040,7 @@ export const jsonRouteRole = (template: TemplateInfo): JsonCall => {
   return template.sourceName === "jsonEncode" ? JsonCall.Encode : JsonCall.None
 }
 
-/** The `JSON_*` role of `sig`, `JsonCall.None` for anything but an instantiation of the two. */
+/** The `JsonCall` role of `sig`, `JsonCall.None` for anything but an instantiation of the two. */
 export const jsonRouteOf = (sig: FunctionSig | null): JsonCall => {
   if (sig === null) {
     return JsonCall.None

@@ -114,7 +114,7 @@ export class RuntimeFunction {
   intrinsic: boolean
   /** Never returns to the caller (`nish_exit`); callers lose `willreturn`. */
   noreturn: boolean
-  /** One of the `WRITES_*` classes. Whatever writes is `Writes.Shared` until its entry says why not. */
+  /** What it writes. Whatever writes is `Writes.Shared` until its entry says why not. */
   writes: Writes
 
   constructor(name: string, signature: string, attrs: string[], effect: i32) {
@@ -217,7 +217,7 @@ export class RuntimeTable {
     this.functions.push(fn)
   }
 
-  /** `add`, with the `WRITES_*` class narrowed from the default; the line above the call says why. */
+  /** `add`, with the `Writes` class narrowed from the default; the line above the call says why. */
   addWrites(writes: Writes, fn: RuntimeFunction): void {
     fn.writes = writes
     this.add(fn)

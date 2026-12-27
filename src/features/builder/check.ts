@@ -51,7 +51,7 @@ const roleNamed = (name: string): BuilderCall => {
   return name === "clearIn" ? BuilderCall.Clear : BuilderCall.None
 }
 
-/** The `BUILDER_*` role of `sig` where `program` defines it: none takes a type parameter, so the module names them. */
+/** The `BuilderCall` role of `sig` where `program` defines it: none takes a type parameter, so the module names them. */
 export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): BuilderCall =>
   program.isBuilderLibrary() && sig.owner === null && sig.instance === null && sig.definedIn(program.source)
     ? roleNamed(sig.sourceName)

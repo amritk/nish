@@ -343,7 +343,7 @@ export class CheckContext {
   /**
    * WP29: parallel to `arrowOuterScopes`, each arrow being checked, its own
    * parameter scope, and what it may read of its function's names, one of the
-   * `CAPTURE_*` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
+   * `CaptureRule` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
    * to `expose` or `exposeWith` may read the `const` locals and the parameters
    * (`captureOuter` in `src/checker/generics.ts`), each one it reads becoming a
    * parameter declared in that scope, and the mode says whose rules hold of
@@ -828,7 +828,7 @@ export class CheckContext {
     return null
   }
 
-  /** The `CAPTURE_*` mode of the innermost arrow being checked, or `CaptureRule.None` (0) outside any. */
+  /** The `CaptureRule` of the innermost arrow being checked, or `CaptureRule.None` (0) outside any. */
   arrowMode(): CaptureRule {
     const depth = this.arrowModes.length
     return depth === 0 ? CaptureRule.None : this.arrowModes[depth - 1]

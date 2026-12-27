@@ -227,7 +227,7 @@ const taskArgTypeOf = (sig: FunctionSig): i32 => {
   return template.decl.children[0].text === SPAWN_THUNK ? -1 : instance.typeArgs[0]
 }
 
-/** The `PAR_*` role of an instantiation of `template`. */
+/** The `ParallelKind` role of an instantiation of `template`. */
 export const parallelRole = (template: TemplateInfo): ParallelKind => {
   if (isSpawnTemplate(template)) {
     return ParallelKind.Spawn

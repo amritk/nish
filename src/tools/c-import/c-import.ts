@@ -702,7 +702,7 @@ class CType {
   /** Why it has no Nish type, for `CBase.Refused`. */
   reason: string = ""
   base: CBase
-  /** `CHAR_*` for `CBase.Char`. */
+  /** The signedness written, for `CBase.Char`. */
   sign: CharSign
   pointers: i32 = 0
   /** Whether the innermost pointed-to type is `const`. */

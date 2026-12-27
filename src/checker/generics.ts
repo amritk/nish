@@ -224,7 +224,7 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
 }
 
 /**
- * WP32: the `MAP_*` role of an instantiation of `template`: `hashKey`,
+ * WP32: the `MapCall` role of an instantiation of `template`: `hashKey`,
  * `sameKey` and `storedKey` in `std/collections.ts`, and `reserve` and
  * `getOrInsert` in `std/map.ts`, are lowered in place by the emitter
  * (`src/features/collections/emit.ts`), and every other template is what it says.
@@ -2815,7 +2815,7 @@ const liftArrowArgument = (
 }
 
 /**
- * The `CAPTURE_*` mode of an arrow given to an instantiation of `template`. A
+ * The `CaptureRule` of an arrow given to an instantiation of `template`. A
  * data-parallel form's arrow and a scope's task capture by their own rules;
  * `expose` and `exposeWith` keep theirs capturing nothing, so a secret's
  * plaintext has no way out but the result (`docs/security/secret.md`), and so
@@ -3093,7 +3093,7 @@ export const uncapturedWriteMessage = (ctx: CheckContext, name: string): string 
     ? regionFunctionMessage(name, "a function parameter cannot be assigned, inside the arrow or outside it")
     : noCaptureMessage(ctx.arrowMode(), name)
 
-/** The refusal for `this` in an arrow argument, by the arrow's `CAPTURE_*` mode. */
+/** The refusal for `this` in an arrow argument, by the arrow's `CaptureRule`. */
 export const thisCaptureMessageFor = (mode: CaptureRule): string => {
   if (mode === CaptureRule.Task) {
     return taskThisCaptureMessage()

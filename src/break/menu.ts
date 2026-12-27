@@ -427,7 +427,7 @@ export class BreakMenu {
   view: View
 
   // The 32-bit fields last, widest first above them, so the padding is at most the tail after them.
-  /** A `SCREEN_*`. */
+  /** The screen shown. */
   screen: MenuScreen
   /** Steps since the menu was made: the clock every time-driven animation reads. */
   tick: i32
@@ -794,7 +794,7 @@ const levelArrowAt = (menu: BreakMenu, x: f64): i32 => {
   return x < left + 15.5 * cell ? -1 : 1
 }
 
-/** What key event `e` asks of the menu, as an `ACT_*`. */
+/** What key event `e` asks of the menu. */
 const actionOf = (e: TermEvent): MenuAct => {
   if (e.key === KEY_UP) {
     return MenuAct.Up
