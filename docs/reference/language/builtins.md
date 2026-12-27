@@ -4079,7 +4079,8 @@ These are all of them; any other name is refused
 ([Readonly arrays](#readonly-arrays)):
 
 - on an array: `length`, `push`, `pop`, `indexOf`, `join`, `set`, `fill`,
-  `sort`, `map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`;
+  `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`,
+  `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
   `startsWith`, `endsWith`;
 - on `String`: `fromCharCode`, `fromBytes`.
@@ -4491,32 +4492,43 @@ array is refused as for `ps[i]` (`reject_arr_find_held_push`,
 array first: as an operand (`_default_operand`), as the argument of a `push`
 (`_default_pushed`) or as the record a field is stored in (`_default_stored`).
 
-For the same reason the callback of a `find` over an array of records `P` may not
-replace one (NL2944). Nothing in its body, nested arrows included, may store to
-an element of a `P[]`, call a method that resizes, sorts or fills one, or pass
-one to a parameter that is not `readonly` (`reject_arr_find_inline_store`,
-`_inline_push`, `_inline_sort`, `_inline_alias`, `_inline_nested`,
-`_inline_passed`, `_inline_named`). The test is on the element type, so another
-array of the same type counts. Handing one to a function held in a variable
-counts the same way (`_inline_reference`). Writing a field of a record is
-allowed.
+**The callback of a `find` over an array of records `P` is an arrow written in
+the call, and nothing in it may reach a write of a `P[]`** (NL2944), since that
+would replace or move the record the answer refers to. The rule is on the element
+type, so another array of the same records counts, and it refuses what it cannot
+read:
 
-A callback that is not an arrow written in the call, so a named function or one
-the enclosing function was handed, is read without its types: a store to an
-element of any array and a call of any such method are refused, whatever the
-array holds (`_inline_named`, `_inline_forwarded`, `_inline_forwarded_sort`,
-`reject_arr_find_forwarded_import`). A generic body is asked once per
-instantiation (`_inline_generic`, `_nullable_generic`).
+- a callback that is not an arrow written in the call: a function passed by
+  name, or one the enclosing function was handed (`reject_arr_find_inline_named`,
+  `_inline_forwarded`, `reject_arr_find_forwarded_import`). Write
+  `(p) => isFirst(p)` for `isFirst`;
+- a store to an element of a `P[]`, and any method of one but `indexOf` and
+  those whose callback rule already keeps it `readonly`, such as `some`
+  (`_inline_store`, `_inline_alias`, `_inline_nested`, `_inline_push`,
+  `_inline_pop`, `_inline_sort`);
+- a call of a function value or of a closure, which may have captured the array
+  (`_inline_closure`, `_inline_closure_field`, `_inline_reference`);
+- a call, a method or a `new` that is given something leading to a `P[]`: the
+  array itself for a parameter that is not `readonly` (`_inline_passed`), an
+  array of such arrays (`_inline_array_of_arrays`, `_inline_readonly_outer`), an
+  object with one in a field, however deep (`_inline_holder`,
+  `_inline_constructor`), or the object the method is called on
+  (`_inline_method`). A `Map<K, P[]>` leads to one too (`_inline_map`), and so,
+  whatever it holds, does a function value, a `Dyn` (`_inline_interface`), an
+  `interface` that a class implements, any other `Map` or `Set`, and a `Result`.
 
-The test reads the callback and not the functions it calls. A replacement one of
-those makes is not seen when the array reached it another way than as an
-argument of that type: through module storage, or inside another array or an
-object. Nor is it when the callback is not an arrow written in the call
-([codegen.md](../../security/codegen.md), CG-15). The answer then reads the new
-record.
+Reading a `P[]`, writing a field of a record, a call given only records, numbers
+and strings, and a write of an array of something else are all allowed
+(`arr_find_inline`, `arr_find_inline_calls`). A generic body is asked once per
+instantiation (`_inline_generic`).
+
+One write is not seen: that of a called function which reaches the array through
+module storage and not through anything it is given. The answer then reads the
+new record. It is the limit [element references](expressions.md#arrays-of-records-are-contiguous)
+have for the same call.
 
 **An element type with a `null` of its own is refused** (NL2943,
-`reject_arr_find_nullable`), and so is a function value
+`reject_arr_find_nullable`, `_nullable_generic`), and so is a function value
 (`reject_arr_find_function`): a found `null` could not be told from nothing
 found. Use `findIndex` and index the array.
 

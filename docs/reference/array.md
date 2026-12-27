@@ -683,8 +683,8 @@ compiles to when `f` takes the accumulator and the element. An `xs` with no
 elements answers `init`.
 
 The accumulator is a number or a boolean, of the type `init` has, and any
-other type is refused. This loop adds no check of its own: an overflow is
-whatever the arithmetic inside `f` does, so a sum that may not fit an `i32`
+other type is refused. The sum is not checked here: an overflow is whatever
+the arithmetic inside `f` does, so a sum that may not fit an `i32`
 folds from an `f64` or `i64` first value.
 
 ```ts

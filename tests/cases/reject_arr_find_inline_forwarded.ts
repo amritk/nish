@@ -1,4 +1,4 @@
-// The arrow reaches `find` through a parameter, and writes the array it
+// `find` sees a parameter here and not the arrow, which writes the array it
 // captured where it was written.
 interface P {
   x: i32

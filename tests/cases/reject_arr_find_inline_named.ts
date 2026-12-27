@@ -1,5 +1,5 @@
-// A named callback may not have been checked yet, so its body is read as
-// written: here it overwrites the element it was given, through module storage.
+// Only an arrow written in the call can be read, so a function passed by name is
+// refused: this one overwrites the element it was given, through module storage.
 interface P {
   x: i32
 }

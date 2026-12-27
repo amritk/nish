@@ -6961,8 +6961,8 @@ interface Array<T> {
    * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
    * read once, before the predicate sees it. Over an array of `interface`
    * records the answer is a reference into the array, so it may not be held
-   * across a `push` or `pop`, and the predicate may not replace a record
-   * (NL2944). Elements that may be `null` are refused (NL2943): use
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2944). Elements that may be `null` are refused (NL2943): use
    * `findIndex`. The callback rules are `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
@@ -7025,8 +7025,8 @@ interface Array<T> {
  * nish_array *`.
  *
  * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `join`,
- * `map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`, passing it on to
- * another `readonly T[]`); every write is refused under its own name, an
+ * `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
+ * passing it on to another `readonly T[]`); every write is refused under its own name, an
  * element store ("Cannot assign to an element of readonly i32[]
  * (declare it i32[] to write through it)"), `push`, `pop`, `set`, `fill` and
  * `sort` included. A `T[]` widens into a `readonly T[]`, and never back:
@@ -7116,8 +7116,8 @@ interface ReadonlyArray<T> {
    * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
    * read once, before the predicate sees it. Over an array of `interface`
    * records the answer is a reference into the array, so it may not be held
-   * across a `push` or `pop`, and the predicate may not replace a record
-   * (NL2944). Elements that may be `null` are refused (NL2943): use
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2944). Elements that may be `null` are refused (NL2943): use
    * `findIndex`. The callback rules are `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.

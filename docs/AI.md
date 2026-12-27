@@ -1144,8 +1144,8 @@ export const main = (): i32 => {
   `exposeWith`, captures nothing; outside generic code, one given to an
   alias-typed parameter of a method or a constructor is a
   [closure](#function-references). The callbacks of
-  the array methods `sort`, `map`, `filter`, `some`, `every`, `findIndex` and
-  `forEach`, and of `Map` and `Set` `forEach`, capture as an arrow argument
+  the array methods `sort`, `map`, `filter`, `some`, `every`, `find`,
+  `findIndex`, `forEach` and `reduce`, and of `Map` and `Set` `forEach`, capture as an arrow argument
   does.
 - **The argument's type must match exactly**: `(x: i32) => i64` for a
   `(x: i32) => i32` parameter is refused. A generic function cannot be passed
@@ -2619,8 +2619,9 @@ if (a !== undefined) {
 - The only spelling of the type is `const a: i32 | undefined = m.get(k)`.
 - `xs.find(f)` answers a maybe under the same rules. Over an array of
   `interface` records it is a reference into the array: do not hold it across a
-  `push`, and do not store into, resize or sort an array of that record type in
-  the callback (NL2944).
+  `push`. Its callback is an arrow written in the call that neither writes an
+  array of that record type nor hands one, or anything holding one, to a call,
+  and calls no function value or closure (NL2944); `findIndex` has no such rule.
 - `??` does not mix with `||` or `&&` without parentheses, and its default must
   be the value type. For a `Map<K, Node | null>` it replaces a stored `null`
   too, but the result is still `Node | null`.

@@ -1,1 +1,1 @@
-The callback of `find` stores into an element
+The callback of `find` is not an arrow function written in the call, and the array holds its records inline

@@ -144,8 +144,8 @@ The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
 its own loop that calls it directly. Two things differ from JavaScript:
 
-**A callback takes at most two parameters.** JavaScript passes the array as
-a third; read the array you called the method on instead.
+**A callback takes at most the element and its index.** JavaScript passes the
+array as well; read the array you called the method on instead.
 
 **`slice` checks its range**, as string `slice` does:
 `xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
@@ -244,15 +244,20 @@ An array of `interface` records holds the records themselves, so the answer
 is a reference into the array: writing `available.stock` above writes the
 array's record. Two rules follow.
 
-- **Do not hold the answer across a `push` or `pop`** of the array. The compiler
-  refuses it, as it does for `const p = items[0]`.
-- **The callback may not replace a record** (NL2944). It may not store to an
-  element of an array of that record type, nor push to one, sort one, or pass
-  one to a parameter that is not `readonly`. It may write a record's fields.
+- **Do not use the answer after the array changes.** After a `push` or a `pop`,
+  or a store to that element, find it again. The compiler refuses a `push` or
+  `pop` through the array's own name while the answer is in use, as it does for
+  `const p = items[0]`. It does not follow a second name for the same array.
+- **Write the callback in the call, and keep it to reading** (NL2944). It must be
+  an arrow function written there, so `items.find((item) => isFree(item))` and
+  not `items.find(isFree)`. It may read arrays and write a record's fields. It
+  may not write an array of that record type, call a function value or a closure,
+  or give a function that array or an object that may hold it. A parameter typed
+  `readonly Item[]` is fine.
 
-The compiler looks at the callback itself, not inside the functions it calls. If
-a function it calls replaces a record, the compiler may not see it, and the
-answer then reads the new record. It also does if you store to that slot later.
+One case gets past the second rule: a function the callback calls that changes
+the array through a module-level variable. The answer then reads the new record.
+Where a callback needs more than this, use `findIndex`, which has no such rule.
 
 An array whose elements may be `null` has no `find` (NL2943), since a `null` that
 was found would look like nothing found. Use `findIndex`, then index the array.

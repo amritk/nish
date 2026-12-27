@@ -1,5 +1,4 @@
-// The function is held in a variable, so only its type says that it may write
-// the array it is handed.
+// The function is held in a variable, so nothing says what it captured or writes.
 interface P {
   x: i32
 }

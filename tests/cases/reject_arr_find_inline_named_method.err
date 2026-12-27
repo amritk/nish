@@ -1,1 +1,0 @@
-The callback of `find` calls `push`, and the array holds its records inline

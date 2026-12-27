@@ -49,6 +49,7 @@ import {
   PAR_FROM,
   PAR_MAP_NEW,
   PAR_SPAWN,
+  StructInfo,
 } from "./program"
 import {
   arrayMethodLocal,
@@ -593,7 +594,7 @@ const checkAsTemplateCall = (
  * its callback are allowed, and what type a literal start takes all depend on
  * the element type, which each instantiation binds anew.
  */
-export const restoreArrayMethodCall = (call: Node): void => {
+export const restoreArrayMethodCall = (ctx: CheckContext, call: Node): void => {
   const name = call.children[0]
   const method = name.kind === NodeKind.Ident ? arrayMethodOfLocal(name.text) : ""
   if (method !== "find" && method !== "reduce") {
@@ -612,6 +613,7 @@ export const restoreArrayMethodCall = (call: Node): void => {
   }
   args.children = written
   call.children[0] = access
+  ctx.program.gathered = true
 }
 
 /**
@@ -675,131 +677,165 @@ const checkCallbackMethod = (
 }
 
 /**
- * The array of `elem` that `call`, a call through a function reference, hands
- * to a parameter that is not `readonly`, or `null`. `collectMutations` reads
- * the callee's signature, and a reference has only its type.
+ * Whether a value of `type` may lead to an array whose elements are `elem`
+ * stored inline: it is one, or something it holds is. A type is listed here as
+ * leading nowhere, or it counts as leading there: a function value holds what
+ * it captured, a `Dyn` or an implemented interface may be any class, and a type
+ * this module has no declaration of cannot be asked. `seen` ends the walk of a
+ * record that holds its own kind.
  */
-const arrayHandedToReference = (
-  program: CheckedProgram,
-  table: TypeTable,
-  call: Node,
-  elem: string
-): Node | null => {
-  if (call.kind !== NodeKind.Call || program.nodeCallees[call.id] !== null) {
-    return null
+const leadsToInline = (ctx: CheckContext, type: i32, elem: string, seen: i32[]): boolean => {
+  const table = ctx.table
+  if (type < 0) {
+    return true
   }
-  const type = program.nodeTypes[call.children[0].id]
-  if (type < 0 || !table.isFnRef(type)) {
-    return null
+  if (seen.indexOf(type) >= 0) {
+    return false
   }
-  const params = table.fnRefParamsOf(type)
-  const args = call.children[1].children
-  let i = 0
-  while (i < args.length && i < params.length) {
-    if (!table.isReadonlyArray(params[i]) && inlineArrayElement(program, table, args[i]) === elem) {
-      return args[i]
-    }
-    i = i + 1
+  seen.push(type)
+  if (
+    type === T_STRING ||
+    type === T_VOID ||
+    table.scalarPayload(type) ||
+    table.isEnum(type) ||
+    table.isRanged(type) ||
+    table.isVector(type) ||
+    table.isMask(type)
+  ) {
+    return false
   }
-  return null
+  if (table.isNullable(type)) {
+    return leadsToInline(ctx, table.stripNull(type), elem, seen)
+  }
+  if (table.isArray(type)) {
+    const held = inlineElementStruct(ctx.program, table, table.refOf(type))
+    return (held !== null && held.symbol === elem) || leadsToInline(ctx, table.refOf(type), elem, seen)
+  }
+  if (table.isUnion(type)) {
+    return table.variantsOf(type).some((variant) => leadsToInline(ctx, variant, elem, seen))
+  }
+  const info: StructInfo | null = table.isStruct(type) ? ctx.program.structByType(type) : null
+  if (info === null || info.implemented) {
+    return true
+  }
+  return info.fields.some((field) => leadsToInline(ctx, field.type, elem, seen))
+}
+
+/** `leadsToInline` for what `node` answers. */
+const holdsInline = (ctx: CheckContext, node: Node, elem: string): boolean => {
+  const seen: i32[] = []
+  return leadsToInline(ctx, ctx.program.nodeTypes[node.id], elem, seen)
 }
 
 /**
- * What a callback's body does, anywhere in it, that may overwrite or move the
- * records of an array whose elements are `elem` stored inline, as a message
- * names it, or `""`. An arrow written inside the body is walked too, since it
- * may be what the body calls. Arrays are compared by element type alone: the
- * callback may hold the same array under another name.
+ * Whether `arg`, handed to a parameter of type `param` (`-1` for a builtin's),
+ * gives the callee a way to write an array of `elem`. An arrow written here is
+ * walked with the body around it. A `readonly` parameter is the promise not to
+ * write the array itself, and says nothing of what its elements lead to.
  */
-const inlineArrayWrite = (program: CheckedProgram, table: TypeTable, node: Node, elem: string): string => {
-  const stored = slotStoreArray(program, table, node)
-  if (stored !== null && inlineArrayElement(program, table, stored) === elem) {
-    return `stores into \`${rootText(program, table, stored)}\``
+const handsInline = (ctx: CheckContext, arg: Node, param: i32, elem: string): boolean => {
+  if (unwrapParens(arg).kind === NodeKind.Arrow) {
+    return false
   }
-  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
-    const callee = node.children[0]
-    const handed = arrayHandedToReference(program, table, node, elem)
-    if (handed !== null) {
-      return `passes \`${rootText(program, table, handed)}\` to a function held in a variable`
+  if (param >= 0 && ctx.table.isReadonlyArray(param)) {
+    const seen: i32[] = []
+    return leadsToInline(ctx, ctx.table.refOf(param), elem, seen)
+  }
+  return holdsInline(ctx, arg, elem)
+}
+
+/**
+ * What the call or `new` at `call` may do to an array of `elem`, as a message
+ * names it, or `""`. A callee that is handed nothing leading to such an array,
+ * and captured nothing, can still name one held at module level: that is the
+ * limit the element-reference rule has too (CG-15).
+ */
+const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string => {
+  const program = ctx.program
+  const name = call.children[0]
+  const args = call.kind === NodeKind.New ? call.children[2].children : call.children[1].children
+  const callee = program.nodeCallees[call.id]
+  // `xs.sort(cmp)` is a call of `sortWith(xs, cmp)` by now, so the message puts
+  // back the method that was written.
+  const method = name.kind === NodeKind.Ident ? arrayMethodOfLocal(name.text) : ""
+  const spelled =
+    method !== "" && args.length > 0 ? `${ctx.textOf(args[0])}.${method}(...)` : `${ctx.textOf(name)}(...)`
+  if (call.kind === NodeKind.Call) {
+    if (callee === null ? program.nodeTypes[name.id] >= 0 : callee.captures.length > 0) {
+      return `calls \`${spelled}\`, a function value or a closure, which may hold the array`
     }
-    // `xs.sort(cmp)` is a call of `sortWith(xs, cmp)` by now, so the message
-    // puts back the method that was written.
-    const sorts = callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL
-    const found: Mutation[] = []
-    collectMutations(program, table, node, found)
-    for (const m of found) {
-      if (m.elem === elem) {
-        return sorts
-          ? `calls \`${rootText(program, table, node.children[1].children[0])}.sort(...)\``
-          : `calls \`${m.what}\``
+    if (callee === null && name.kind === NodeKind.Member && program.nodeTypes[name.children[0].id] >= 0) {
+      const receiver = name.children[0]
+      if (inlineArrayElement(program, ctx.table, receiver) === elem) {
+        return name.text === "indexOf" ? "" : `calls \`${spelled}\``
+      }
+    }
+    if (name.kind === NodeKind.Member) {
+      const receiver = name.children[0]
+      const value = program.nodeTypes[receiver.id] >= 0 || (callee !== null && callee.owner !== null)
+      if (value && holdsInline(ctx, receiver, elem)) {
+        return `calls \`${spelled}\`, and \`${ctx.textOf(receiver)}\` may hold the array`
       }
     }
   }
-  for (const child of node.children) {
-    const inside = inlineArrayWrite(program, table, child, elem)
-    if (inside !== "") {
-      return inside
+  const offset = callee === null || callee.owner === null ? 0 : 1
+  let i = 0
+  while (i < args.length) {
+    const at = i + offset
+    const param: i32 = callee !== null && at < callee.paramTypes.length ? callee.paramTypes[at] : -1
+    if (handsInline(ctx, args[i], param, elem)) {
+      return method !== "" && i === 0
+        ? `calls \`${spelled}\``
+        : `calls \`${spelled}\` with \`${ctx.textOf(args[i])}\`, which may be or hold the array`
     }
+    i = i + 1
   }
   return ""
 }
 
 /**
- * `inlineArrayWrite` for a callback that is not an arrow written in the call:
- * a named function, whose body may not have been checked yet, or an arrow this
- * function was handed, whose types are those of the last body checked with it,
- * in another module's numbering when it came from one. With no types to ask,
- * any store to an element and any call of a method that writes an array
- * counts, whatever the array holds.
+ * What the body of a `find` callback does, anywhere in it, that may overwrite
+ * or move the records of an array whose elements are `elem` stored inline, as a
+ * message names it, or `""`. Arrays are compared by element type alone: the
+ * callback may hold the same array under another name. No call node names what
+ * the end of a `using` runs or how a `for...of` steps, and neither is the
+ * program's own code: a class may not declare its own disposal.
  */
-const spelledArrayWrite = (node: Node): string => {
-  if (node.kind === NodeKind.Binary && writesLeft(node.text)) {
-    const target = unwrapParens(node.children[0])
-    if (target.kind === NodeKind.Index) {
-      return "stores into an element"
-    }
-  }
-  if (node.kind === NodeKind.Call) {
-    const callee = node.children[0]
-    let method = callee.kind === NodeKind.Member ? callee.text : ""
-    // A body checked before this call has its `sort` rewritten already.
-    if (callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL) {
-      method = "sort"
-    }
-    if (isArrayWriteMethod(method) || method === "sort") {
-      return `calls \`${method}\``
-    }
-  }
+const inlineArrayWrite = (ctx: CheckContext, node: Node, elem: string): string => {
   for (const child of node.children) {
-    const inside = spelledArrayWrite(child)
+    const inside = inlineArrayWrite(ctx, child, elem)
     if (inside !== "") {
       return inside
     }
+  }
+  const program = ctx.program
+  const stored = slotStoreArray(program, ctx.table, node)
+  if (stored !== null && inlineArrayElement(program, ctx.table, stored) === elem) {
+    return `stores into \`${rootText(program, ctx.table, stored)}\``
+  }
+  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+    return inlineCallWrite(ctx, node, elem)
   }
   return ""
 }
 
 /**
- * Refuse the callback `decl` of a `find`, given as `arg`, when it may write an
- * array whose elements are `elem` stored inline, and answer whether it did.
- * `checked` says that its body's types are this module's (see
- * `spelledArrayWrite`). The message is built here rather than in `checkFind`'s
- * loop because it is built once, on the way out of that loop.
+ * Refuse the callback `arg` of a `find` over records stored inline when it may
+ * write such an array, and answer whether it did. Only an arrow written in the
+ * call can be read: a function passed by name, or handed to this one, may not
+ * have been checked yet, and what it captured is not in sight here.
  */
-const refuseInlineWrite = (
-  ctx: CheckContext,
-  arg: Node,
-  decl: Node,
-  checked: boolean,
-  elem: string
-): boolean => {
-  const write = checked ? inlineArrayWrite(ctx.program, ctx.table, decl, elem) : spelledArrayWrite(decl)
+const refuseInlineWrite = (ctx: CheckContext, arg: Node, elem: string): boolean => {
+  const arrow = unwrapParens(arg)
+  const written = arrow.kind === NodeKind.Arrow
+  const write = written ? inlineArrayWrite(ctx, arrow, elem) : "is not an arrow function written in the call"
   if (write === "") {
     return false
   }
+  const remedy = written ? "" : "write the arrow in the call, "
   ctx.error(
     arg,
-    `The callback of \`find\` ${write}, and the array holds its records inline: \`find\` answers a reference to the element, which that would overwrite or move; use \`findIndex\`, or change the array after the call`
+    `The callback of \`find\` ${write}, and the array holds its records inline: \`find\` answers a reference to the element, which a write to the array would overwrite or move; ${remedy}use \`findIndex\`, or change the array after the call`
   )
   return true
 }
@@ -842,15 +878,8 @@ const checkFind = (
     return T_ERROR
   }
   const inline = inlineArrayElement(ctx.program, ctx.table, array)
-  const callee = ctx.program.nodeCallees[call.id]
-  const instance: Instantiation | null = callee?.instance ?? null
-  if (inline !== "" && instance !== null) {
-    const written = unwrapParens(args.children[1])
-    for (const fn of instance.functionArgs) {
-      if (refuseInlineWrite(ctx, args.children[1], fn.decl, fn.decl === written, inline)) {
-        return T_ERROR
-      }
-    }
+  if (inline !== "" && refuseInlineWrite(ctx, args.children[1], inline)) {
+    return T_ERROR
   }
   return ctx.table.maybeOf(elem)
 }
