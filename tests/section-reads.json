@@ -53128,6 +53128,8 @@
         "tests/interop/go-tls-mlkem/**",
         "tests/link/crypto_p256/plain.ts",
         "tests/link/crypto_x509/hex.ts",
+        "tests/link/net_http_fetch_tls_client_cert/**",
+        "tests/link/net_tls_client_auth/**",
         "tests/link/net_tls_client_groups/**",
         "tests/link/net_tls_client_tcp/*.ts",
         "tests/link/net_tls_common/server.ts"

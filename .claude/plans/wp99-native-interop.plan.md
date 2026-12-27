@@ -481,6 +481,7 @@ stages:
     title: WP99 S26 — callback parameters and discriminated unions at an export, in the C, C++ and Rust bindings
     goal: An export that takes a C function pointer or a discriminated union is callable from C, C++ and Rust through the emitted bindings.
     verification: node tests/run.js interop && node tests/run.js export && node tests/run.js hpp && node tests/run.js rust && node tests/run.js link && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint
+    issue: 4253
     todos:
       - id: s26-callbacks
         content: Write an export's C function pointer parameter as a function-pointer type in the C header, the .hpp and the Rust bindings — see WP99 S26
