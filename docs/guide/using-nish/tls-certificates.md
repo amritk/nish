@@ -57,20 +57,26 @@ PEM with `pemToDer` and `x509ParseCertificate` from `nish/crypto/x509` and
 pass the certificates to `pkiTrustStore`. `nish/crypto/pki` itself compiles
 for `wasm32`.
 
-On macOS, with neither variable set, the roots come from `/etc/ssl/cert.pem`
+On macOS, with each variable unset or empty, the roots come from `/etc/ssl/cert.pem`
 and from the Keychain's trust settings: the system's, the administrator's and
 the user's. A root that `security add-trusted-cert` or a configuration profile
 trusts for TLS is trusted here too, and one that any of the three denies is
-not, even when the file holds it. Set either variable and the Keychain is not
-read at all. When macOS cannot list one of the three, the store counts it in
-`skipped`, and a root denied only there is not dropped. When it lists a
-certificate but cannot read its settings, that certificate is denied.
+not, even when the file holds it. Set either variable to anything but the empty
+string and the Keychain is not read at all.
 
-Two kinds of setting are simplified. A trust limited to one application, host
+When macOS cannot list one of the three, the store counts it in `skipped`, and a
+root denied only there is not dropped. When the settings are larger than 16 MiB,
+or grow while they are read, none of them is applied and that is counted as one
+skip. When macOS lists a certificate but cannot read its settings, that
+certificate is denied.
+
+A setting for something other than TLS, such as mail, is ignored. Two kinds of
+setting for TLS are simplified. A trust limited to one application, host
 name or key usage is ignored: it adds no root, and it removes none that the file
 already holds. A deny limited in the same way denies the root for everything.
-Only roots are looked up: a deny on an intermediate or on a server's own
-certificate has no effect here, so name its key with `pkiDistrustSpki`, below.
+A deny takes a certificate out of the list of roots and does nothing else: one on
+an intermediate or a server's own certificate that is not in that list does
+not refuse it when a server sends it. Name its key with `pkiDistrustSpki`, below.
 
 On macOS and Windows a program that imports `nish/crypto/pki-roots`, or a module
 that does, such as `nish/net/fetch`, reports the `ffi` capability, because it

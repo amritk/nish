@@ -9491,7 +9491,8 @@ export const stdJsonRecoverSections = async () => {
   }
 
   // PKI-R7 against the real thing: a root the machine's administrator trusts is
-  // trusted by a fetch, and one it denies is not. The change is made in the
+  // trusted by a fetch, one it denies is not, and a setting narrowed to a host, an
+  // application, a use or another policy denies but never trusts. The change is made in the
   // admin domain, because one in the user domain asks on the screen, and root
   // changes the admin domain on CI's runners without being asked. The
   // certificates go into the System keychain, because the admin domain lists
@@ -9517,9 +9518,101 @@ export const stdJsonRecoverSections = async () => {
           .filter((r) => r.status !== 0)
           .map(shown)
           .join("\n")
-      const trust = (ca, result) =>
-        sudo(["add-trusted-cert", "-d", "-r", result, "-k", systemKeychain, file(`${ca}.pem`)])
-      const authorities = ["good", "bad"]
+      const refused = "HTTP_E_CERTIFICATE"
+      const answered = "status 200"
+      // One setting each, the options `security` narrows it with, and what a
+      // fetch and a file's copy of the root come to under it. The denies fetch
+      // nothing useful, since a root no setting trusts is refused anyway: what
+      // they show is whether the file keeps it. The narrowed one carries every
+      // narrowing at once, so ignoring a deny for any one of them keeps the root.
+      const narrowed = [
+        {
+          ca: "tls",
+          result: "trustRoot",
+          by: ["-p", "ssl"],
+          want: [answered, "kept"],
+          says: "a trust for the TLS policy counts",
+        },
+        {
+          ca: "host",
+          result: "trustRoot",
+          by: ["-p", "ssl", "-s", "localhost"],
+          want: [refused, "kept"],
+          says: "a trust for one host name does not count, even for that host",
+        },
+        {
+          ca: "app",
+          result: "trustRoot",
+          by: ["-a", "/usr/bin/curl"],
+          want: [refused, "kept"],
+          says: "a trust for one application does not count",
+        },
+        {
+          ca: "usage",
+          result: "trustRoot",
+          by: ["-u", "8"],
+          want: [refused, "kept"],
+          says: "a trust for one key usage does not count",
+        },
+        {
+          ca: "mail",
+          result: "trustRoot",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a trust for the mail policy does not count",
+        },
+        {
+          ca: "under",
+          result: "trustAsRoot",
+          by: [],
+          want: [answered, "kept"],
+          says: "a certificate another one signed counts when it is trusted as a root",
+        },
+        {
+          ca: "deny",
+          result: "deny",
+          by: ["-p", "ssl", "-s", "other.example", "-a", "/usr/bin/curl", "-u", "8"],
+          want: [refused, "dropped"],
+          says: "a deny for one host, application and key usage still denies",
+        },
+        {
+          ca: "maildeny",
+          result: "deny",
+          by: ["-p", "smime"],
+          want: [refused, "kept"],
+          says: "a deny for the mail policy does not count",
+        },
+      ]
+      // `over` only signs `under`: it gets no setting and no server.
+      const authorities = ["good", "bad", ...narrowed.map(({ ca }) => ca)]
+      // What the machine has been given, so that the end of the check takes back
+      // exactly that: `security` was seen to hang when asked for more.
+      const installed = new Set()
+      const settled = new Set()
+      const trust = (ca, result, by = []) => {
+        installed.add(ca)
+        const r = sudo([
+          "add-trusted-cert",
+          "-d",
+          "-r",
+          result,
+          ...by,
+          "-k",
+          systemKeychain,
+          file(`${ca}.pem`),
+        ])
+        if (r.status === 0) {
+          settled.add(ca)
+        }
+        return r
+      }
+      const distrust = (ca) => {
+        const r = sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
+        if (r.status === 0) {
+          settled.delete(ca)
+        }
+        return r
+      }
       let server = null
       try {
         // A configuration file rather than `-addext`, which not every LibreSSL has.
@@ -9543,64 +9636,36 @@ export const stdJsonRecoverSections = async () => {
         const openssl = (...args) => spawnSync("openssl", args, options)
         const makeKey = (name) =>
           openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${name}.key`)
-        const made = authorities.flatMap((ca) => [
+        const selfSigned = (ca) => [
           makeKey(ca),
           openssl(
-            "req",
-            "-x509",
-            "-new",
-            "-sha256",
-            "-config",
-            "pki.cnf",
-            "-extensions",
-            "ca",
-            "-days",
-            "2",
-            "-key",
-            `${ca}.key`,
-            "-out",
-            `${ca}.pem`,
-            "-subj",
-            `/CN=nish trust test ${ca} ${process.pid}`
+            ...["req", "-x509", "-new", "-sha256", "-config", "pki.cnf", "-extensions", "ca", "-days", "2"],
+            ...["-key", `${ca}.key`, "-out", `${ca}.pem`, "-subj", `/CN=nish trust test ${ca} ${process.pid}`]
           ),
-          makeKey(`${ca}-leaf`),
+        ]
+        const signedBy = (ca, name, extensions, subject) => [
+          makeKey(name),
           openssl(
-            "req",
-            "-new",
-            "-sha256",
-            "-config",
-            "pki.cnf",
-            "-key",
-            `${ca}-leaf.key`,
-            "-out",
-            `${ca}-leaf.csr`,
-            "-subj",
-            "/CN=localhost"
+            ...["req", "-new", "-sha256", "-config", "pki.cnf", "-key", `${name}.key`, "-out", `${name}.csr`],
+            ...["-subj", subject]
           ),
           openssl(
-            "x509",
-            "-req",
-            "-sha256",
-            "-in",
-            `${ca}-leaf.csr`,
-            "-CA",
-            `${ca}.pem`,
-            "-CAkey",
-            `${ca}.key`,
-            "-set_serial",
-            "2",
-            "-days",
-            "1",
-            "-extfile",
-            "pki.cnf",
-            "-extensions",
-            "leaf",
-            "-out",
-            `${ca}-leaf.pem`
+            ...["x509", "-req", "-sha256", "-in", `${name}.csr`, "-CA", `${ca}.pem`, "-CAkey", `${ca}.key`],
+            ...["-set_serial", "2", "-days", "1", "-extfile", "pki.cnf", "-extensions", extensions],
+            ...["-out", `${name}.pem`]
           ),
-        ])
+        ]
+        const made = [
+          ...selfSigned("over"),
+          ...authorities.flatMap((ca) => [
+            ...(ca === "under"
+              ? signedBy("over", ca, "ca", `/CN=nish trust test ${ca} ${process.pid}`)
+              : selfSigned(ca)),
+            ...signedBy(ca, `${ca}-leaf`, "leaf", "/CN=localhost"),
+          ]),
+        ]
         check(
-          "keychain-roots: two authorities are made, with a leaf each",
+          "keychain-roots: the authorities are made, with a leaf each",
           made.every((r) => r.status === 0),
           failed(made)
         )
@@ -9637,57 +9702,82 @@ export const stdJsonRecoverSections = async () => {
           Atomics.wait(pause, 0, 0, 50)
         }
         const up = fs.existsSync(file("ports"))
-        check("keychain-roots: the two servers listen", up, "no ports after 30 s")
-        const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : ["1", "1"]
+        check("keychain-roots: a server for each authority listens", up, "no ports after 30 s")
+        const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : authorities.map(() => "1")
+        const url = (ca) => `https://localhost:${ports[authorities.indexOf(ca)]}/`
         /**
-         * What a fetch from each server gives, the first authority's before the
-         * second's, then whether each authority's root survives in a file.
+         * What a fetch from the server of each of `cas` gives, in their order,
+         * then whether each one's root survives in a file.
          */
-        const fetches = (name, want) => {
-          const r = spawnSync(
-            exe,
-            [
-              ...ports.map((port) => `https://localhost:${port}/`),
-              ...authorities.map((ca) => file(`${ca}.pem`)),
-            ],
-            options
-          )
+        const fetches = (name, cas, want) => {
+          const r = spawnSync(exe, [...cas.map(url), ...cas.map((ca) => file(`${ca}.pem`))], options)
           check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
         }
-        const refused = "HTTP_E_CERTIFICATE"
-        const answered = "status 200"
+        const both = ["good", "bad"]
 
-        fetches("neither root is trusted before a setting says so", [refused, refused, "kept", "kept"])
+        // A refusal below is the setting's doing only if nothing else is wrong
+        // with that server or its certificates.
+        fs.writeFileSync(
+          file("all.pem"),
+          authorities.map((ca) => fs.readFileSync(file(`${ca}.pem`), "utf8")).join("")
+        )
+        const sound = spawnSync(exe, authorities.map(url), {
+          ...options,
+          env: { ...env, SSL_CERT_FILE: file("all.pem") },
+        })
+        check(
+          "keychain-roots: every server is answered when SSL_CERT_FILE holds the roots",
+          sound.status === 0 && sound.stdout === `${answered}\n`.repeat(authorities.length),
+          shown(sound)
+        )
 
-        const trusted = authorities.map((ca) => trust(ca, "trustRoot"))
+        fetches("neither root is trusted before a setting says so", both, [refused, refused, "kept", "kept"])
+
+        const trusted = both.map((ca) => trust(ca, "trustRoot"))
         check(
           "keychain-roots: security trusts both roots",
           trusted.every((r) => r.status === 0),
           failed(trusted)
         )
-        fetches("a root the admin settings trust is trusted", [answered, answered, "kept", "kept"])
+        fetches("a root the admin settings trust is trusted", both, [answered, answered, "kept", "kept"])
 
         const denied = trust("bad", "deny")
         check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
-        fetches("a root the admin settings deny is not, and the other still is", [
+        fetches("a root the admin settings deny is not, and the other still is", both, [
           answered,
           refused,
           "kept",
           "dropped",
         ])
 
-        const removed = sudo(["remove-trusted-cert", "-d", file("good.pem")])
+        const removed = distrust("good")
         check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))
-        fetches("a root whose setting is removed is not trusted", [refused, refused, "kept", "dropped"])
+        fetches("a root whose setting is removed is not trusted", both, [refused, refused, "kept", "dropped"])
+
+        const set = narrowed.map(({ ca, result, by }) => trust(ca, result, by))
+        check(
+          "keychain-roots: security takes every narrowed setting",
+          set.every((r) => r.status === 0),
+          failed(set)
+        )
+        for (const { ca, want, says } of narrowed) {
+          fetches(says, [ca], want)
+        }
       } finally {
         if (server !== null) {
           server.kill("SIGKILL")
         }
-        for (const ca of authorities.filter((name) => fs.existsSync(file(`${name}.pem`)))) {
-          sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
+        options.timeout = 20000
+        const undone = [...settled].map(distrust)
+        for (const ca of installed) {
           const sha1 = new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint
-          sudo(["delete-certificate", "-Z", sha1.replaceAll(":", ""), systemKeychain])
+          undone.push(sudo(["delete-certificate", "-Z", sha1.replaceAll(":", ""), systemKeychain]))
         }
+        check(
+          "keychain-roots: every setting and certificate is taken back",
+          undone.every((r) => r.status === 0),
+          failed(undone)
+        )
         fs.rmSync(home, { recursive: true, force: true })
       }
     }

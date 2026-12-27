@@ -52,10 +52,12 @@ static int nishpki_self_issued(SecCertificateRef cert) {
   return same;
 }
 
-/* What `domain` says about `cert` for TLS. A deny counts however narrow it
-   is, one application's or one host name's included, and wins over a trust in
-   the same list; a trust counts only when nothing narrows it, because the
-   caller's list of roots has nowhere to keep the condition. What cannot be
+/* What `domain` says about `cert` for TLS. A setting for another policy, such
+   as mail, says nothing here, a deny included. Of the rest a deny counts
+   however it is narrowed, to one application, host name or key usage, and
+   wins over a trust in the same list; a trust counts only when nothing
+   narrows it, because the caller's list of roots has nowhere to keep the
+   condition. What cannot be
    read counts against the certificate: settings, one of them or a result as a
    deny, and a policy as one that covers TLS for a deny and not for a trust. */
 static int nishpki_verdict(SecCertificateRef cert, SecTrustSettingsDomain domain) {

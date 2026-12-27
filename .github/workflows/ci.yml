@@ -2151,7 +2151,7 @@ jobs:
   # What the job runs is the section, so a check added there needs no edit here.
   # WP75 S2: the Keychain's roots in std/crypto/pki-roots.ts, a second section
   # here because it needs the same machine. That one does change the runner: it
-  # trusts and denies two roots of its own in the admin domain, and removes them.
+  # trusts and denies roots of its own in the admin domain, and removes them.
   macos-keychain:
     name: credentials in the macOS Keychain (macos-latest)
     needs: scope

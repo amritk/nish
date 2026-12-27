@@ -233,7 +233,8 @@ Each of these counts one in `skipped` and loading moves on:
 - a certificate past `PKI_ROOTS_MAX_ROOTS`;
 - a certificate the macOS trust settings deny, each time one is found;
 - a macOS trust-settings domain that could not be listed, a certificate in one
-  whose DER could not be copied, and trust settings past 16 MiB as a whole.
+  whose DER could not be copied, and as a whole trust settings past 16 MiB or
+  that outgrow the second buffer.
 
 These cost nothing:
 
@@ -408,6 +409,16 @@ These hold by reading the code, and no check fails without them:
   buffer it is handed is smaller than the records.
 - `nishpki_trust_read`, on macOS, has the same two rules, with its own cap
   (`NISHPKI_TRUST_MAX`).
+- `nishpki_verdict`, on macOS, denies a certificate whose settings cannot be read,
+  one with a setting that is not a dictionary, and one with a result that is
+  not a number. A setting whose policy cannot be read counts if it denies and
+  not if it trusts. `security` writes no such setting.
+- `nishpki_verdict` ignores "trust root", as opposed to "trust as root", on a
+  certificate that is not self-issued.
+- `nishpki_trust_read` reads the system and user domains as well as the admin
+  one, and trusts a certificate the system domain holds with no setting for TLS.
+  The checks set the admin domain alone: a change to the user's asks on the
+  screen, and the system's cannot be changed.
 - Each twin's `pkiRootsHostStore` fills its buffer at most twice (a store
   that grew, or on macOS one larger than the first 1 MiB, gets one more try at
   its new size) and gives no root after that.
@@ -432,32 +443,36 @@ snapshot shipped with the OS. A root that an administrator, a configuration
 profile or a user had trusted in the Keychain was refused, and a root one of
 them had denied was still trusted.
 
-**After.** With neither `SSL_CERT_FILE` nor `SSL_CERT_DIR` set, the
+**After.** With `SSL_CERT_FILE` and `SSL_CERT_DIR` each unset or empty, the
 loader reads the file and then the system, admin and user trust settings,
 through `nishpki_trust_read` ("Where the roots come from" above). A root they
 trust for TLS is added, and a root any of them denies is left out even when
 the file holds it. The two sides are each kept to the safer reading:
 
-- A deny counts however narrow it is: one made for a single application or a
-  single host name takes the root away from every use here.
+- A deny for TLS counts however it is narrowed: one made for a single
+  application, host name or key usage takes the root away from every use here.
+  A deny for another policy, such as mail, is ignored, as a trust for one is.
 - A trust counts only when nothing narrows it. One made for an application, a
   host name or a key usage is ignored, because a list of roots has nowhere to
   keep the condition. An ignored trust adds no root; it does not remove one the
   file or another domain already gave.
 - A certificate that is not self-issued needs an explicit "trust as root".
-- Settings that cannot be read deny the certificate, and so does one that is not
-  a dictionary or a result that is not a number. A setting whose policy cannot be read counts if it denies and
-  not if it trusts.
+- Settings that cannot be read, or are malformed, count against the
+  certificate. No check covers this one (PKI-R10).
 
-**What is left.** When a domain cannot be listed, a certificate's DER cannot be
-copied, or the settings pass 16 MiB, nothing says which roots were denied. The
+**What is left.** When a domain cannot be listed or a certificate's DER cannot be
+copied, nothing says which roots were denied there. When the settings pass
+16 MiB, or outgrow the second buffer between the two reads, none of them is
+applied, in any domain. In each case the
 load goes on with the file's roots and counts a skip, so a root denied there
 stays trusted, as it was before this change. Failing the load instead would
 stop every TLS connection on a machine where they worked.
 
 **Tests.** CI's `macos-keychain` job runs the `keychain-roots` section on a
-Mac. It adds two authorities to the admin settings with `security
-add-trusted-cert` and dials a server under each. No bundle on the machine holds
+Mac. It adds authorities of its own to the admin settings with `security
+add-trusted-cert` and dials a server under each. "keychain-roots: every server is
+answered when SSL_CERT_FILE holds the roots" first shows that nothing but the
+settings refuses one. No bundle on the machine holds
 either root, so a refused connection alone would not show that a deny removes
 one: each check also merges a file holding each root with the settings, and says
 whether the root is kept. The checks that decide it:
@@ -468,6 +483,21 @@ whether the root is kept. The checks that decide it:
   is": the denied one fails with `HTTP_E_CERTIFICATE`, and is dropped from the
   file that holds it;
 - "keychain-roots: a root whose setting is removed is not trusted".
+
+One authority each, and one setting, for what narrows it:
+
+- "keychain-roots: a trust for the TLS policy counts";
+- "keychain-roots: a trust for one host name does not count, even for that
+  host", "keychain-roots: a trust for one application does not count" and
+  "keychain-roots: a trust for one key usage does not count": each fails if
+  its condition is not looked at;
+- "keychain-roots: a trust for the mail policy does not count" and
+  "keychain-roots: a deny for the mail policy does not count": both fail if every
+  policy is taken for TLS;
+- "keychain-roots: a deny for one host, application and key usage still
+  denies": it carries all three, so it fails if a deny is ignored for any of them;
+- "keychain-roots: a certificate another one signed counts when it is trusted as
+  a root": it fails if every certificate is taken for a self-issued one.
 
 `tests/link/crypto_pki_roots_denied` runs on every host. It holds the merge
 and the record reader to made-up stores: "a denied root in a file: roots", "a
@@ -482,8 +512,10 @@ What the trust settings say and this loader still does not apply:
   settings.
 - **Revocation and Certificate Transparency**, which Apple's evaluation
   applies and a list of anchors cannot carry.
-- **A deny on an intermediate or a server's own certificate.** Only roots are
-  dropped. A program refuses such a key with `pkiDistrustSpki` (PKI-17).
+- **A deny on a certificate that is not in the list of roots**, such as an
+  intermediate or a server's own. A deny drops a certificate from the list,
+  including one that is there as "trust as root", and does nothing to one a
+  server sends. A program refuses such a key with `pkiDistrustSpki` (PKI-17).
 - **A trusted certificate the system does not list.** The reader sees what
   `SecTrustSettingsCopyCertificates` answers and nothing else.
 

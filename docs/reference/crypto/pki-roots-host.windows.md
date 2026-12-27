@@ -117,6 +117,6 @@ const pkiRootsHostStore: () => PkiRootsStore
 <scalar-field name="returns" type="PkiRootsStore">
 
 The store's certificates, all as trusted: the ones Windows
-  distrusts are in another store, `Disallowed`, which is not read (PKI-R9).
+  distrusts are in another store, `Disallowed`, which is not read (PKI-R11).
 
 </scalar-field>

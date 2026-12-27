@@ -1,10 +1,10 @@
 /**
  * `nish/crypto/pki-roots-host` on macOS: the twin a build for
  * `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of
- * `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, holds
- * none of the roots an administrator or a user has trusted and none of the
- * ones they have denied, so those come from the trust settings the Keychain
- * keeps, through Security.framework (PKI-R7).
+ * `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, is the
+ * same on every machine: it lacks a root an administrator or a user has trusted
+ * and still holds one they have denied. Both come from the trust settings the
+ * Keychain keeps, through Security.framework (PKI-R7).
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -52,8 +52,9 @@ export const pkiRootsHostListSeparator = (): i32 => 58
  * The certificates the system, admin and user trust settings trust or deny for
  * TLS, in that order. One that two of them decide is there twice, in both
  * lists when they disagree. Each domain that could not be listed, each
- * certificate whose bytes could not be copied, and settings past 16 MiB as a
- * whole give one empty trusted entry, which the caller counts as skipped.
+ * certificate whose bytes could not be copied, and settings past 16 MiB, or
+ * that outgrow the second buffer, as a whole give one empty trusted entry,
+ * which the caller counts as skipped.
  *
  * @returns What the three trust and what any of them denies.
  */

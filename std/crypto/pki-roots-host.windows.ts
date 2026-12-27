@@ -51,7 +51,7 @@ export const pkiRootsHostListSeparator = (): i32 => 59
  * missing bundle file does.
  *
  * @returns The store's certificates, all as trusted: the ones Windows
- *   distrusts are in another store, `Disallowed`, which is not read (PKI-R9).
+ *   distrusts are in another store, `Disallowed`, which is not read (PKI-R11).
  */
 export const pkiRootsHostStore = (): PkiRootsStore => {
   const out: PkiRootsStore = new PkiRootsStore()

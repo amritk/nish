@@ -454,9 +454,9 @@ export const LANES = [
     name: "macos_keychain",
     jobs: ["macos-keychain"],
     names: ["credentials in the macOS Keychain (macos-latest)"],
-    // An estimate until a run records the job: a seed fetch, two links and
-    // up to a minute of a locked keychain's dialog.
-    minutes: 3,
+    // Measured once (docs/wp10-ci.md): a seed fetch, two links and up to a
+    // minute of a locked keychain's dialog.
+    minutes: 8,
     // The one job that runs nish/credential's Keychain backend, so a pull
     // request that changes the store, the encoder its command line is built
     // with, the runtime's process spawn or the program it drives still runs it.
