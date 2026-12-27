@@ -2069,8 +2069,7 @@ class EscapeAnalysis {
     if (!g.returnsForeign) {
       return true
     }
-    const table = this.table
-    if (this.opts.holdsRoots || !callee.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))) {
+    if (this.opts.holdsRoots || !capturesNoMemory(this.table, callee)) {
       return false
     }
     let at = 0
@@ -2105,8 +2104,7 @@ class EscapeAnalysis {
     const named = program.nodeFnRefs[e.id]
     const lifted = named === null && e.kind === NodeKind.Arrow ? program.nodeCallees[e.id] : named
     if (lifted !== null) {
-      const table = this.table
-      return lifted.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))
+      return capturesNoMemory(this.table, lifted)
     }
     const array = this.table.stripNull(type)
     return (
@@ -2264,6 +2262,10 @@ export const holdsNoMemory = (table: TypeTable, type: i32): boolean => {
   }
   return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
 }
+
+/** Whether everything `sig` captured holds no memory, so that calling it hands nothing over. */
+const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
+  sig.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))
 
 /**
  * Whether nothing that existed before a call to `sig` can be made to hold a
