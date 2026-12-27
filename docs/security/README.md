@@ -614,8 +614,9 @@ the record that found it. The notes below the table name each such finding.
 31. CI-A1 to CI-A4 (Low), the limits of running clang on a header the
     attacker wrote and of trusting the overrides file beside it, are
     accepted, with the reason in their record, and are not counted. CI-A9
-    (Low), that the header's ownership marks are trusted, is accepted the same
-    way.
+    (Low), that the header's ownership marks are trusted, and CI-A10 (Low),
+    that a C++ header is trusted for what C++ does not say, are accepted the
+    same way.
 32. STATIC-1 to STATIC-8 are the shapes an attacker's request can take,
     checked and found to hold, and are not findings. STATIC-13 to STATIC-15
     (Low) were fixed in the stage that wrote the record, STATIC-16 (Medium)

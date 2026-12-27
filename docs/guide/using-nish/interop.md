@@ -1190,7 +1190,8 @@ through a [host module](#functions-the-page-supplies-host-modules) instead. A
 `--emit-dts`.
 
 For a whole library, `nish c-import` writes these declarations from its
-header: see [Binding a C library](c-import.md).
+header, and `--lang c++` reads a C++ one: see
+[Binding a C library](c-import.md).
 
 A function from the C library links with `nish run` or `--link` as it is.
 Your own C, and any other library, is named in the `nish.link` field of the

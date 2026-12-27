@@ -102,7 +102,9 @@ the C as written).
 character outside printable ASCII (PL-F1), is absolute, starts with `-`,
 holds a backslash, climbs out with `..`, or does not end
 in `.c`, `.cpp` or `.cc` (NL3060; `manifestLinkSuffixes` is the whole list, so
-`.cxx`, `.C` and `.mm` are refused). `addLinkRequest` then resolves each granted
+`.cxx`, `.C` and `.mm` are refused).
+
+`addLinkRequest` then resolves each granted
 entry (every one of the root's) with `realpathSync` and
 refuses it (NL3060) unless the real path sits under the package's own real
 directory. A symbolic link written inside the package cannot carry a source

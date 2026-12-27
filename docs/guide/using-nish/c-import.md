@@ -706,6 +706,144 @@ List it with the library's own sources in the package's `package.json`, and
 The companion is C that runs in your program with the header's own macros and
 inline functions in it, so trust it as you do the library.
 
+## Binding a C++ header
+
+With `--lang c++`, clang reads the header as C++, and `nish c-import` writes
+two files: a C++ file, the *shim*, which wraps each function and method in one
+a C caller can call, and the module that calls the shim. Given
+`lib/counter.hpp`:
+
+```cpp
+namespace app {
+
+/** Counts up to a limit. */
+class Counter {
+public:
+  /** Throws `std::invalid_argument` when `limit` is negative. */
+  explicit Counter(int limit);
+  Counter(int limit, const char *name);
+  ~Counter();
+
+  /** Adds `by`, and throws `std::out_of_range` past the limit. */
+  int add(int by);
+  const char *name() const;
+
+  static int alive();
+};
+
+} // namespace app
+```
+
+```console
+$ nish c-import lib/counter.hpp --lang c++ -o counter.ts
+```
+
+This writes `counter.ts` and `counter.cpp`. List the shim and the library's own
+files in your `package.json`:
+
+```json
+{ "nish": { "link": { "sources": ["counter.cpp", "lib/counter.cpp"] } } }
+```
+
+Then use the class:
+
+```ts
+import { newCounter_int } from "./counter"
+
+const count = (): Result<i32, string> => {
+  using counter = newCounter_int(10).orReturn()
+  counter.add(4).orReturn()
+  return counter.add(7)
+}
+
+export const main = (): i32 => {
+  const total = count()
+  console.log(total.isErr() ? `stopped: ${total.error}` : `total ${total.value}`)
+  return 0
+}
+```
+
+```console
+$ nish run main.ts
+stopped: past the limit
+```
+
+### Exceptions
+
+Every function, method and constructor returns a `Result`. When the C++ code
+throws, the shim catches the exception and the call returns an `Err` with the
+exception's `what()` text, cut to 1023 bytes. An exception that is not a
+`std::exception` has no text, so its `Err` says
+`a C++ exception that is not a std::exception`. The `Err` is also how a call
+says that a handle is empty, or that a `string` argument holds a NUL, which C++
+would read as its end; the C++ function is not called then.
+
+### Names
+
+| In the header | In the module |
+| --- | --- |
+| class `Counter` | `class Counter`, a [handle](#handle-classes-a-result-the-caller-owns) to hold with `using` |
+| its constructors | `newCounter(…)`; a bare `new Counter()` is an empty handle |
+| a method `add` | the method `add` |
+| a static method `alive` | the function `Counter_alive` |
+| `operator==`, `operator<` | the methods `equals` and `lessThan` |
+| an enumerator `Unit::Inch` | the constant `Unit_Inch` |
+| a free function `app::larger` | the function `larger` |
+
+A function, method or constructor that is overloaded gets a suffix from its
+parameter types, so `Counter(int)` is `newCounter_int` and
+`Counter(int, const char *)` is `newCounter_int_const_char_ptr`. Of a `const`
+overload and one that is not, the `const` one is bound. The namespace is left
+out unless two names would meet, and a name Nish or the C library already has
+gets a `_` at its end.
+
+### Types
+
+| C++ | Nish |
+| --- | --- |
+| numbers, `bool`, and `const` references to them | the scalar |
+| an enum | the scalar of its underlying type |
+| `const char *` | `string`; as a result, `string \| null` |
+| `const X &`, `X &` or `const X *` parameter, for a class `X` the module binds | the handle, which must not be empty |
+| a result `X &` from a method of `X`, as in `box.reset().grow(1)` | nothing: call the next method on the same handle |
+
+### What a C++ import leaves out
+
+Each of these is listed at the end of the module with its reason:
+
+- templates, and any function whose types name one, so `std::string` and
+  `std::vector` too;
+- a class passed or returned by value, a pointer or reference the function may
+  write through or keep, a pointer to a pointer, and a function pointer;
+- a class with virtual inheritance, one whose destructor is not public, is
+  deleted or may throw, and one with no constructor c-import can bind, which
+  every abstract class is;
+- operators other than `==` and `<`, conversion operators, variadic functions
+  and `volatile` types.
+
+To reach one of these, write a small C++ header of your own that wraps it in a
+function or class of the kinds above, and import that.
+
+Data members are not bound or listed. Default arguments are not carried over,
+so pass every argument.
+
+### What to know about the shim
+
+- It is built with the compiler's default C++ standard. `--std` says how
+  `nish c-import` reads the header, not how the build compiles the shim.
+- The C++ function must not keep a `const char *` or a reference after it
+  returns. The header cannot say that it does, so c-import cannot refuse it.
+- A handle of a derived class cannot be passed where the function takes the
+  base class. Methods a class inherits are bound on the class itself.
+- Two headers with one file name, imported into one program, give their shims
+  the same symbols, and the program does not link.
+- `--overrides` does not work with `--lang c++`.
+- A page (`--profile page` or `page-c`) has no C++ standard library, so a
+  program with a C++ source does not build for one.
+
+The shim is C++ that runs in your program with the header's own inline code in
+it, so trust it as you do the library.
+
 ## Telling clang how to read the header
 
 Some headers do not read on their own: they include a header from a directory
@@ -717,9 +855,10 @@ your C compiler's command line would. Each may be given more than once, except
 | --- | --- |
 | `-I <dir>` | adds a directory clang looks in for `#include` |
 | `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read; not one with parameters, and the value holds only printable ASCII, with no quote, backslash or comment |
-| `--std <name>` | the C standard to read it as, such as `c11` or `gnu17`; without it, clang's default |
+| `--lang <c\|c++>` | the language of the header: `c` unless you say, or `c++` for [a C++ header](#binding-a-c-header) |
+| `--std <name>` | the C or C++ standard to read it as, such as `c11` or `gnu17`; without it, clang's default |
 | `--include <path>` | also binds what the included headers under this path declare |
-| `--max-ast-bytes <n>` | the most the bound declarations together, or any one declaration, may take in clang's output, in bytes (16777216, 16 MiB, unless you say) |
+| `--max-ast-bytes <n>` | the most the bound declarations together, or any one declaration, may take in clang's output, in bytes (16777216, 16 MiB, unless you say; 67108864, 64 MiB, with `--lang c++`) |
 
 The value is its own argument: `-I include`, not `-Iinclude`. A relative path
 is read from the directory you run the command in; write one that begins with
@@ -813,7 +952,7 @@ header that uses `char` nowhere else writes no such line.
 | --- | --- |
 | 0 | the module was written |
 | 1 | refused: the header or overrides file cannot be read, `-o` is the header itself, the overrides file or a file an `--include` path covers that `nish c-import` did not write, an `-I` or `--include` path does not exist, clang wrote more than `--max-ast-bytes` allows, a scratch directory cannot be made beside the output, the companion's path holds a file `nish c-import` did not write, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
-| 2 | usage: no header, no `-o`, an unknown flag or target, a flag with no value after it, or a value `-D`, `--std` or `--max-ast-bytes` does not take (a `--std` name only clang can refuse is exit 1) |
+| 2 | usage: no header, no `-o`, an unknown flag or target, a flag with no value after it, a value `-D`, `--lang`, `--std` or `--max-ast-bytes` does not take, or `--overrides` with `--lang c++` (a `--std` name only clang can refuse is exit 1) |
 | 3 | `clang` (or `CC`) cannot run |
 
 On a refusal nothing is written, so a failed regeneration leaves the checked-in
