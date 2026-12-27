@@ -409,27 +409,26 @@ const pageChecks = ({ check, buildDir }) => {
   }
 }
 
-/** Which games fetch page-gfx-screen.mjs, over the page and over one that always fetches it. */
+/** Which games fetch page-gfx-screen.mjs. page-files.js has the mutant that always fetches it. */
 const fileChecks = ({ check, buildDir }) => {
   const dir = path.join(buildDir, "gfx-screen-files")
   fs.rmSync(dir, { recursive: true, force: true })
   const script = path.join(import.meta.dirname, "..", "screen-files.mjs")
-  /** What each game fetches and throws over page-gfx.mjs with `edits` made. */
-  const fetched = (name, edits) => {
-    const at = path.join(dir, name)
+  /** What each game fetches and throws. */
+  const fetched = () => {
     for (const run of ["plain", "fullscreen", "windowed", "awake", "landscape", "reads", "missing"]) {
-      const { file, why } = writePages(at, run, edits)
+      const { file, why } = writePages(dir, run, [])
       if (file === null) {
         return { got: null, why }
       }
-      const half = path.join(at, run, HALF)
+      const half = path.join(dir, run, HALF)
       const fails = run === "missing" ? 'throw new TypeError("no such file");\n' : ""
       const text = fs.readFileSync(half, "utf8")
       fs.writeFileSync(half, `globalThis.pageFiles.push("${HALF}");\n${fails}${text}`)
     }
-    return runScript(script, [at])
+    return runScript(script, [dir])
   }
-  const page = fetched("page", [])
+  const page = fetched()
   const read = page.got === null ? page.why : JSON.stringify(page.got)
   const none = (run) => run?.threw === "" && run.files.length === 0
   const once = (run) => run?.threw === "" && run.files.join() === HALF
@@ -450,14 +449,6 @@ const fileChecks = ({ check, buildDir }) => {
     page.got?.missing.threw ===
       "nish/page/gfx: page-gfx-screen.mjs did not load, which a game that reads input or sets keepAwake or landscape needs: no such file",
     read
-  )
-  const eager = fetched("eager", [
-    ["!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined", "false"],
-  ])
-  check(
-    'gfx screen: a page mutant that drops the test for a game that needs it fails "a game that sets neither lock and reads no input fetches no page-gfx-screen.mjs"',
-    once(eager.got?.plain),
-    eager.got === null ? eager.why : JSON.stringify(eager.got)
   )
 }
 
@@ -717,9 +708,10 @@ const browserChecks = (helpers) => {
     return
   }
   const read = got === null ? why : JSON.stringify(got)
-  for (const [ratio, run, rows] of [
+  for (const [which, ratio, run, rows] of [
     [
       "one pixel ratio",
+      1,
       got?.one,
       [
         [47, 5, 11, 21],
@@ -728,6 +720,7 @@ const browserChecks = (helpers) => {
     ],
     [
       "two pixels to one",
+      2,
       got?.two,
       [
         [94, 10, 22, 42],
@@ -736,8 +729,8 @@ const browserChecks = (helpers) => {
     ],
   ]) {
     check(
-      `gfx screen: in a browser, a game reads its page's insets in canvas pixels at ${ratio}, and again when its canvas moves`,
-      run?.size?.join() === (run === got?.one ? "1,1" : "2,2") && same(run.rows, rows),
+      `gfx screen: in a browser, a game reads its page's insets in canvas pixels at ${which}, and again when its canvas moves`,
+      same(run?.size, [ratio, ratio]) && same(run.rows, rows),
       read
     )
   }

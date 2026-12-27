@@ -6,14 +6,13 @@ import { pathToFileURL } from "node:url"
 import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 import { target } from "./input-target.mjs"
 
-const { startGfx } = await import(pathToFileURL(process.argv[2]).href)
+const { GFX_RUN_WAIT_EVENTS, startGfx } = await import(pathToFileURL(process.argv[2]).href)
 const EDGES_AT = 2048
 /** GFX_APP's words for the run mode, full screen and the two locks. */
 const APP_MODE = 3
 const APP_FULLSCREEN = 6
 const APP_KEEP_AWAKE = 20
 const APP_LANDSCAPE = 21
-const GFX_RUN_WAIT_EVENTS = 1
 const VIEW = { left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400 }
 const MOUSE = { pointerType: "mouse", pointerId: 1, button: 0, buttons: 0, clientX: 8, clientY: 8 }
 
@@ -37,7 +36,17 @@ const boxed = (left, top, width, height) => ({
  * check steers and reads. `log` is each thing the page asked of the browser,
  * in order.
  */
-const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, view = VIEW, ...page } = {}) => {
+const start = async ({
+  app = {},
+  insets = [0, 0, 0, 0],
+  ratio = 1,
+  box = VIEW,
+  wake = (lock) => Promise.resolve(lock),
+  release = async () => {},
+  lock = async () => {},
+  unlock = () => {},
+  ...page
+} = {}) => {
   const { gpu, canvas, runFrame } = fakePage()
   globalThis.devicePixelRatio = ratio
   const log = []
@@ -48,16 +57,16 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
   const wakeLock = {
     request: (kind) => {
       log.push(`awake ${kind}`)
-      const lock = {
+      const held = {
         released: false,
         release: () => {
           log.push("sleep")
-          lock.released = true
-          return page.release === undefined ? Promise.resolve() : page.release()
+          held.released = true
+          return release()
         },
       }
-      locks.push(lock)
-      return page.wake === undefined ? Promise.resolve(lock) : page.wake(lock)
+      locks.push(held)
+      return wake(held)
     },
   }
   Object.defineProperty(globalThis, "navigator", {
@@ -67,11 +76,11 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
   const orientation = target({
     lock: (kind) => {
       log.push(`lock ${kind}`)
-      return page.lock === undefined ? Promise.resolve() : page.lock()
+      return lock()
     },
     unlock: () => {
       log.push("unlock")
-      page.unlock?.()
+      unlock()
     },
   })
   globalThis.screen = page.noLock ? {} : { orientation }
@@ -86,7 +95,7 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
     fullscreenElement: null,
     body: page.noBody ? undefined : body,
     createElement: (name) => {
-      const e = { name, style: {}, getBoundingClientRect: () => view }
+      const e = { name, style: {}, getBoundingClientRect: () => VIEW }
       e.remove = () => {
         body.held = body.held.filter((held) => held !== e)
       }
@@ -148,13 +157,25 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
     at.fire(type, e)
     await settle()
   }
+  /** Lets the game draw what it has waiting, and gives the frames it has asked for. */
+  const idle = async () => {
+    for (let i = 0; i < 4; i++) {
+      runFrame()
+      await settle()
+    }
+    return drawn.frames
+  }
+  /** Takes back every wake lock, as a browser does. */
+  const drop = () => {
+    for (const held of locks) {
+      held.released = true
+    }
+  }
   /** Shows or hides the page as a browser does, which drops a wake lock as it hides. */
   const show = async (shown) => {
     doc.visibilityState = shown ? "visible" : "hidden"
     if (!shown) {
-      for (const lock of locks) {
-        lock.released = true
-      }
+      drop()
     }
     await fire(doc, "visibilitychange")
   }
@@ -180,7 +201,6 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
   return {
     log,
     errors: threw,
-    locks,
     state,
     canvas,
     win,
@@ -189,7 +209,8 @@ const start = async ({ app = {}, insets = [0, 0, 0, 0], ratio = 1, box = VIEW, v
     orientation,
     words,
     drawn,
-    runFrame,
+    idle,
+    drop,
     fire,
     show,
     fill,
@@ -239,9 +260,7 @@ const answer = {}
   const r = await start({ app: AWAKE })
   const asks = []
   for (const type of ["pointerdown", "pointerup", "keydown"]) {
-    for (const lock of r.locks) {
-      lock.released = true
-    }
+    r.drop()
     await r.fire(r.canvas, type, { ...MOUSE, code: "KeyA", preventDefault: () => {} })
     asks.push(r.log.length)
   }
@@ -362,11 +381,7 @@ for (const [name, ratio] of [
 // A canvas with no box, as one the page does not show.
 {
   const r = await start({ insets: INSETS, box: boxed(0, 0, 0, 0), app: { [APP_MODE]: GFX_RUN_WAIT_EVENTS } })
-  for (let i = 0; i < 4; i++) {
-    r.runFrame()
-    await settle()
-  }
-  const before = r.drawn.frames
+  const before = await r.idle()
   await r.fire(r.win, "resize")
   answer.edgesHidden = [r.read(), r.drawn.frames - before]
   await r.stop()
@@ -380,13 +395,6 @@ for (const [name, ratio] of [
 
 {
   const r = await start({ insets: [47, 0, 0, 0], app: { [APP_MODE]: GFX_RUN_WAIT_EVENTS } })
-  const idle = async () => {
-    for (let i = 0; i < 4; i++) {
-      r.runFrame()
-      await settle()
-    }
-    return r.drawn.frames
-  }
   const seen = []
   for (const [at, type, insets] of [
     [r.win, "resize", [0, 47, 0, 0]],
@@ -394,11 +402,11 @@ for (const [name, ratio] of [
     [r.orientation, "change", [0, 0, 0, 47]],
     [r.doc, "fullscreenchange", [1, 2, 3, 4]],
   ]) {
-    const before = await idle()
+    const before = await r.idle()
     r.state.insets = insets
     await r.fire(at, type)
     const asked = r.drawn.frames - before
-    const settled = await idle()
+    const settled = await r.idle()
     await r.fire(at, type)
     seen.push([r.read(), asked, r.drawn.frames - settled])
   }
