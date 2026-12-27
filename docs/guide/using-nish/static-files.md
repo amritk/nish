@@ -218,11 +218,13 @@ const files = new StaticFiles("./public", limits);
   large files at once.
 
 The memory those bytes waited in is used again. It comes in blocks of 16 KiB,
-and a response that waits has at least one to itself, however few bytes it is
-short of. A server keeps as many blocks as were ever in use at one time, and
-does not return them to the operating system while the program runs. Later files go out through the same
-blocks, whether the clients before them read to the end or left halfway. A body
-your own code writes waits in these blocks too, but the limit does not count it.
+and a response that waits has at least one to itself, however few bytes wait. A
+server keeps as many blocks as were ever in use at one time, and does not
+return them to the operating system while the program runs. Later files go out
+through the same blocks, whether the clients before them read to the end or
+left halfway. A body your own code writes waits in these blocks too, but the
+limit does not count it. The array your code builds that body in is your
+program's own, and is memory on top of the blocks.
 
 ## Under the sandbox
 

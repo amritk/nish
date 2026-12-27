@@ -1,12 +1,21 @@
 // HttpServer and HttpHandler keep unsent response bytes in blocks a server's
-// responses share (#4247). Only this change's two new test programs differ
-// beyond what earlier entries declare.
+// responses share (#4247). Beyond what earlier entries declare, that moves this
+// change's two new test programs and five older ones that reach
+// nish/net/handler: the types its importers declare changed.
 const changelog = "Unsent response bytes wait in shared blocks"
 
 const rows = (program, why, files) =>
   files.map((file) => ({ program: `tests/link/${program}/main.ts`, file, changelog, why }))
 
+const types =
+  "`HttpRequest` and `HttpHandler` keep unsent bytes in the new `HandlerWaiting`, `HandlerBlock` and `HandlerBlockPool`, so nish/net/handler and what declares its types differ"
+
 export const declared = [
+  ...rows("net_grpc_window", types, ["handler.ll"]),
+  ...rows("net_handler_lifo", types, ["handler.ll", "main.h", "main.ll", "rig.ll"]),
+  ...rows("net_handler_shed", types, ["handler.ll", "main.h", "main.ll", "rig.ll"]),
+  ...rows("std_postgres_async_handshake", types, ["handler.ll", "main.h"]),
+  ...rows("std_postgres_sslmode", types, ["handler.ll", "main.h"]),
   ...rows(
     "net_http_server_block_edges",
     "a new program that reads `waiting`, the blocks of a response's unsent bytes, which the reference's nish/net/handler does not have, so the reference refuses it",

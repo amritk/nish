@@ -31,10 +31,8 @@ const overTls = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32): void => {
   h.start(r, 200, names(), values(), HTTP1_CHUNKED)
   const total: i32 = fill(h, r, edge)
   h.end(r)
-  for (let turn: i32 = 0; turn < 8 && !c.untilClosed(key); turn++) {
-    // Each call reads up to 64 records more.
-  }
-  t.ok(`HTTP/1.1 over TLS, chunked: ${edge} bytes wait, and the body arrives whole`, isPattern(bodyOf(c.plain, true), total))
+  const closed: boolean = c.untilClosed(key)
+  t.ok(`HTTP/1.1 over TLS, chunked: ${edge} bytes wait, and the body arrives whole`, closed && isPattern(bodyOf(c.plain, true), total))
 }
 
 export const main = (): number => {

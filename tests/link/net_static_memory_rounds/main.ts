@@ -6,22 +6,28 @@
 //      out on a request that has sent nothing yet. The memory the first body
 //      waited in serves the other six.
 //   2. The same with a body the program writes piece by piece from one array.
-//   3. Twenty clients leave, and three more take nothing until `idleTimeout`
+//   3. Twenty-one clients leave, and three more take nothing until `idleTimeout`
 //      ends them, while the program has not ended their responses and never
 //      will: what waited for them is given back when they go.
-//   4. Twenty clients leave a response the program has ended, before reading
-//      any of it, and the next client gets its own answer, not what was left.
+//   4. Twenty-one clients leave a response the program has ended, before reading
+//      any of it, and the next client gets every byte of its own answer and
+//      none of what was left. The `HttpHandler` also refuses no piece of theirs.
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 import { RoundClient, WAIT_NANOS } from "./client"
-import { RoundRig, SIZE, WWW } from "./rig"
+import { FILE_BLOCK, fileByte, RoundRig, SIZE, WWW } from "./rig"
 
 /** How many bodies are taken in items 1 and 2. */
 const ROUNDS: i32 = 7
 
-/** How many clients leave their responses unread in each case of items 3 and 4. */
-const REPEATS: i32 = 20
+/**
+ * How many clients leave their responses unread in each case of items 3 and 4.
+ * Odd, because an `HttpHandler` that leaves bytes on a request refuses the
+ * next response on it and gives them back then: after an even number of
+ * clients the last request would be clean again.
+ */
+const REPEATS: i32 = 21
 
 /**
  * How many the server ends for taking nothing: each waits on a sweep that comes
@@ -36,21 +42,15 @@ const CEILING_KIB: i64 = toI64(SIZE) / 1024
 const LONG_MS: i32 = 60000
 const SHORT_MS: i32 = 200
 
-/** One write of the file. */
-const BLOCK: i32 = 1000000
-
-/** The last byte of the file. */
-const LAST_LETTER: i32 = 97 + ((BLOCK - 1) % 26)
-
 /** Writes the file: false when a write fails. */
 const writeBig = (path: string): boolean => {
-  const bytes: u8[] = new Array<u8>(BLOCK)
+  const bytes: u8[] = new Array<u8>(FILE_BLOCK)
   for (let k: i32 = 0; k < toI32(bytes.length); k++) {
-    bytes[k] = toU8(97 + (k % 26))
+    bytes[k] = toU8(fileByte(k))
   }
-  const text: string = String.fromBytes(bytes, 0, BLOCK)
+  const text: string = String.fromBytes(bytes, 0, FILE_BLOCK)
   let ok: boolean = writeFileSync(path, "").isOk()
-  for (let at: i32 = 0; at < SIZE && ok; at += BLOCK) {
+  for (let at: i32 = 0; at < SIZE && ok; at += FILE_BLOCK) {
     ok = appendFileSync(path, text).isOk()
   }
   return ok
@@ -143,10 +143,10 @@ export const main = (): i32 => {
     const port: i32 = rig.port(c)
     unread(t, `${name} client gone after the end`, rig, port, "/made", true, REPEATS)
     const next = new RoundClient(rig, port, "/static/big.txt")
-    t.eqI32(`${name} client gone after the end: and no piece of any body is refused`, rig.refused, 0)
-    // The file ends in a letter and the bodies left behind are all zero bytes.
-    const own: boolean = next.readAll(toI64(SIZE)) && next.final === LAST_LETTER
-    t.ok(`${name} client gone after the end: and the next client gets its own answer`, own)
+    if (port === rig.handlerPort) {
+      t.eqI32(`${name} client gone after the end: and no piece of any body is refused`, rig.refused, 0)
+    }
+    t.ok(`${name} client gone after the end: and the next client gets its own answer`, next.readsFile())
     next.close()
     rig.unlisten()
   }

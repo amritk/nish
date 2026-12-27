@@ -9,7 +9,6 @@ PASS  HTTP/1.1 idle timeout: every response ends
 PASS  HTTP/1.1 idle timeout: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: every response ends
 PASS  HTTP/1.1 client gone after the end: and what waited on it is given back
-PASS  HTTP/1.1 client gone after the end: and no piece of any body is refused
 PASS  HTTP/1.1 client gone after the end: and the next client gets its own answer
 PASS  h2c /static/big.txt: every body arrives
 PASS  h2c /static/big.txt: and the first one's memory serves the rest
@@ -21,7 +20,6 @@ PASS  h2c idle timeout: every response ends
 PASS  h2c idle timeout: and what waited on it is given back
 PASS  h2c client gone after the end: every response ends
 PASS  h2c client gone after the end: and what waited on it is given back
-PASS  h2c client gone after the end: and no piece of any body is refused
 PASS  h2c client gone after the end: and the next client gets its own answer
 PASS  HttpHandler /static/big.txt: every body arrives
 PASS  HttpHandler /static/big.txt: and the first one's memory serves the rest
@@ -35,4 +33,4 @@ PASS  HttpHandler client gone after the end: every response ends
 PASS  HttpHandler client gone after the end: and what waited on it is given back
 PASS  HttpHandler client gone after the end: and no piece of any body is refused
 PASS  HttpHandler client gone after the end: and the next client gets its own answer
-net static memory rounds: 37 passed, 0 failed, 0 skipped
+net static memory rounds: 35 passed, 0 failed, 0 skipped

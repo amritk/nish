@@ -249,7 +249,8 @@ compare its output with `expected.out`.
 `HTTP/1.1` and `h2c` lines of
 `tests/link/net_static_memory_rounds/expected.out`, "and what waited on it is
 given back" for each way a client leaves, and "client gone after the end: and
-the next client gets its own answer".
+the next client gets its own answer", which compares every byte that client
+gets with the file it asked for.
 
 `link/net_http_server_lifecycle` pins the rest of a request's life on h2c
 and HTTP/3: the hang-ups of HTTPSRV-3; the arena under held bodies

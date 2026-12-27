@@ -17,6 +17,12 @@ export const WWW: string = "build/link/net_static_memory_rounds/www"
 /** The size of every body, sent from the file or written by the program. */
 export const SIZE: i32 = 16000000
 
+/** One write of the file, which repeats from each to the next. */
+export const FILE_BLOCK: i32 = 1000000
+
+/** Byte `at` of the file: a letter, where the bodies the program writes are all zero bytes. */
+export const fileByte = (at: i32): i32 => 97 + ((at % FILE_BLOCK) % 26)
+
 /** `maxWaitingBytes`: one body and a little, so no request here is refused for it. */
 const LIMIT: i64 = toI64(SIZE) + 1000000
 
@@ -52,7 +58,7 @@ export class RoundRig {
   handlerPort: i32 = 0
   /** How many requests were taken, answered or not. */
   taken: i32 = 0
-  /** How many pieces of a body the `HttpHandler` refused, which the `HttpServer` panics on: bytes left on a request by its last response count against the next. */
+  /** How many pieces of a body the `HttpHandler` refused: bytes its last response left on a request count against the next one's `content-length`. */
   refused: i32 = 0
   /** The last request of `HttpServer`'s the program wrote a body to. */
   private last: HttpServerRequest | null = null

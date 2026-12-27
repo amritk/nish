@@ -213,7 +213,8 @@ given back, its connection closed".
 lines of `tests/link/net_http_server_block_edges/expected.out`, and the
 `HttpHandler` lines of `tests/link/net_static_memory_rounds/expected.out`:
 "and what waited on it is given back" for each way a client leaves, and
-"client gone after the end: and the next client gets its own answer".
+"client gone after the end: and the next client gets its own answer", which
+compares every byte that client gets with the file it asked for.
 
 **Steps** (HANDLER-14): lines of `tests/link/net_handler_steps/expected.out`,
 which `link/net_handler_steps: exits with 0 and stdout matches expected.out`

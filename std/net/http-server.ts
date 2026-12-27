@@ -3908,8 +3908,8 @@ export class HttpServer {
       return HANDLER_SENT
     }
     if (toI64(r.unsent.waiting.length) + toI64(len) > toI64(HTTP_SERVER_MAX_BODY)) {
-      // What waits is counted in an `i32`, so a body past 2^30 bytes is not
-      // kept: nothing of this piece is written, and the response is cut.
+      // One response keeps at most 2^30 bytes waiting: past that nothing of
+      // this piece is written, and the response is cut.
       this.abort(r)
       return HANDLER_DROPPED
     }

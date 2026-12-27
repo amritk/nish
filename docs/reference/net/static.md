@@ -94,8 +94,8 @@ the bound is the larger of the limit and one body. The count belongs to the
 
 </scalar-detail>
 
-The bytes wait in 16 KiB blocks, at least one for each body. The server keeps
-its blocks for later responses, and the operating system never gets them back.
+The bytes wait in 16 KiB blocks, at least one for each body that waits. The
+server keeps its blocks for later responses, never returning them to the system.
 
 <scalar-detail title="A precompressed sibling is sent when it is asked for">
 
