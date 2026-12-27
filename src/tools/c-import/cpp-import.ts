@@ -265,7 +265,7 @@ const closeParen = (spelling: string, open: i32): i32 => {
 }
 
 /** Whether `c` is part of a word after a type: a letter or `_`. */
-const isWordByte = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
+const isCppWordByte = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
 
 /** The words of `text`, which spaces part. */
 const wordsOf = (text: string): string[] => {
@@ -283,9 +283,9 @@ const wordsOf = (text: string): string[] => {
 }
 
 /** `qualified` as one identifier: `app_Counter`. */
-const joined = (qualified: string): string => {
+const joinedWords = (qualified: string): string => {
   const scope = scopeOf(qualified)
-  return scope.length > 0 ? `${joined(scope)}_${lastName(qualified)}` : qualified
+  return scope.length > 0 ? `${joinedWords(scope)}_${lastName(qualified)}` : qualified
 }
 
 /**
@@ -327,7 +327,7 @@ const countLines = (text: string): i32 => {
   return lines
 }
 
-const isComparison = (name: string): boolean => name === "operator==" || name === "operator<"
+const isCppComparison = (name: string): boolean => name === "operator==" || name === "operator<"
 
 /** Whether `name` is an operator's: `operator+`, `operator bool`, and not `operators`. */
 const isOperator = (name: string): boolean => name.startsWith("operator") && !isIdent(name)
@@ -844,7 +844,7 @@ export class CppImporter {
     const isListed = owner.isBound && isPublic
     if (kind === "CXXMethodDecl") {
       owner.members.add(name)
-      if (isListed && isOperator(name) && !isComparison(name)) {
+      if (isListed && isOperator(name) && !isCppComparison(name)) {
         this.note(qualified, "an operator other than `==` and `<`")
       } else if (isListed) {
         const f = this.functionOf(node, owner.qualified)
@@ -906,7 +906,7 @@ export class CppImporter {
         // The class is where its types are read, and only an argument finds
         // the function itself.
         const f = this.functionOf(child, owner.qualified)
-        if (isComparison(f.name) && f.paramTypes.length === 2) {
+        if (isCppComparison(f.name) && f.paramTypes.length === 2) {
           f.isFreeOperator = true
           this.operators.push(f)
         } else {
@@ -928,7 +928,7 @@ export class CppImporter {
       const f = this.functionOf(node, scope)
       if (!isOperator(name)) {
         this.funcs.push(f)
-      } else if (isComparison(name) && f.paramTypes.length === 2) {
+      } else if (isCppComparison(name) && f.paramTypes.length === 2) {
         f.isFreeOperator = true
         this.operators.push(f)
       } else {
@@ -1153,7 +1153,7 @@ export class CppImporter {
         at += isRvalue ? 2 : 1
       } else {
         let end = at
-        while (end < tail.length && isWordByte(tail.charCodeAt(end))) {
+        while (end < tail.length && isCppWordByte(tail.charCodeAt(end))) {
           end += 1
         }
         const word = tail.slice(at, end)
@@ -1362,7 +1362,7 @@ export class CppImporter {
     if (why.length === 0) {
       return short
     }
-    const long = moduleName(`${before}${joined(qualified)}${suffix}`)
+    const long = moduleName(`${before}${joinedWords(qualified)}${suffix}`)
     if (
       isIdent(long) &&
       long !== short &&
@@ -1518,7 +1518,7 @@ export class CppImporter {
       this.classText.add("}\n\n")
       this.planCtors(index, owner, name, classNames)
     }
-    this.planOverloads(statics, -1, name.length > 0 ? name : joined(owner.qualified), classNames)
+    this.planOverloads(statics, -1, name.length > 0 ? name : joinedWords(owner.qualified), classNames)
   }
 
   planCtors(index: i32, owner: CppClass, name: string, classNames: string[]): void {
@@ -1612,7 +1612,7 @@ export class CppImporter {
         const spelled = self < this.classes.length ? `::${this.classes[self].qualified}` : ""
         const object = `static_cast<${signature.isConst ? "const " : ""}${spelled} *>(nish_self)`
         const operator = f.name === "operator==" ? "==" : "<"
-        call.open = isComparison(f.name) ? `(*${object} ${operator} ` : `${object}->${f.name}(`
+        call.open = isCppComparison(f.name) ? `(*${object} ${operator} ` : `${object}->${f.name}(`
       } else {
         call.name =
           owner.length > 0

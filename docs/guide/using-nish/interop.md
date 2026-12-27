@@ -1213,8 +1213,9 @@ reads it, and `nish run` and `--link` link what it names:
   search path needs `libraryDirs` or `pkgConfig`, below. The run cache does
   not follow a library the linker finds on its default path: after rebuilding
   one or changing `LIBRARY_PATH`, clear the cache.
-- `sources` are `.c` files inside the package, by their path relative to
-  `package.json`. Each is compiled with clang beside the runtime. A path that
+- `sources` are C (`.c`) or C++ (`.cpp`, `.cc`) files inside the package, by
+  their path relative to `package.json`. Each is compiled with clang beside the
+  runtime, and a C++ one also links the target's C++ standard library. A path that
   is absolute, holds a backslash or a character outside printable ASCII,
   climbs out with `..`, or resolves outside the package through a symbolic
   link is refused (NL3060).
