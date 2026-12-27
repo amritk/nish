@@ -148,6 +148,12 @@ a C header for the exports
 
 </scalar-field>
 
+<scalar-field name="--emit-hpp" type="&lt;file.hpp&gt;">
+
+a C++ header over that one
+
+</scalar-field>
+
 <scalar-field name="--emit-dts" type="&lt;file.d.ts&gt;">
 
 their typings, and a &lt;file>.mjs loader

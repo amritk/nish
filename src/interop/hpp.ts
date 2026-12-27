@@ -611,7 +611,7 @@ const ownName = (sourceName: string): string => {
 /** What a method is called in its class: its own name, unless C++ or the class has that. */
 const memberName = (fn: ExternalFunction, className: string): string => {
   const name = ownName(fn.sig.sourceName)
-  if (!isIdentifier(name)) {
+  if (!isCppIdentifier(name)) {
     return cFunctionName(fn.sig.name).ident
   }
   const clashes =
@@ -833,7 +833,7 @@ const isIdentifierByte = (c: i32): boolean =>
   (c >= CHAR_ZERO && c <= CHAR_NINE) ||
   c === CHAR_UNDERSCORE
 
-const isIdentifier = (name: string): boolean => {
+const isCppIdentifier = (name: string): boolean => {
   let i = 0
   while (i < name.length) {
     if (!isIdentifierByte(name.charCodeAt(i))) {
