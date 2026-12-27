@@ -1,7 +1,8 @@
 // The suite through `jsonFormatValidate`: each string case must get the
-// suite's answer or be listed in disagree.ts, each case that is not a string is valid (a format applies to
-// strings alone, so a validator never calls the check), and each format this
-// module does not implement must be answered unknown.
+// suite's answer or be listed in disagree.ts, each case that is not a string is
+// valid (a format applies to strings alone, so a validator never calls the
+// check), and each format this module does not implement must be answered
+// unknown.
 import { Suite } from "nish/testing";
 import { JSON_FORMAT_INVALID, JSON_FORMAT_UNKNOWN, JSON_FORMAT_VALID, jsonFormatId, jsonFormatValidate } from "nish/json-format";
 import { JftCase, jftLoadCases } from "./cases";

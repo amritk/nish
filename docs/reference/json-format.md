@@ -187,9 +187,11 @@ specification names, applied to the whole string:
   most 64 octets, then a domain of at most 255 that is a `hostname` or an
   address literal (`[127.0.0.1]`, `[IPv6:::1]`, or a tag and its content).
 - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
-  with no hyphen at either end, 253 octets in all, and no trailing dot. An
-  A-label (`xn--`) is checked as letters and digits; its Punycode is not
-  decoded.
+  with no hyphen at either end, 253 octets in all, and no trailing dot. A
+  label with `--` third and fourth is one IDNA reserves, so it must be an
+  A-label: `xn--`, in either case, then at least two characters after its
+  last hyphen (`ab--cd` and `xn--x` are invalid). The Punycode is not
+  decoded, so an A-label whose decoded form IDNA refuses is answered valid.
 - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -342,6 +344,10 @@ true when `s` is a mailbox, false otherwise.
 ### isHostname
 
 Whether `s` is a host name, `www.example.com`.
+
+A label with `--` third and fourth must be an A-label (`xn--9n2bp8q`).
+Its Punycode is not decoded, so one that spells a name IDNA refuses is still
+answered true.
 
 ```ts
 const isHostname: (s: string) => boolean
