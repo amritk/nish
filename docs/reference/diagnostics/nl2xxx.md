@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 932 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 933 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17549,7 +17549,7 @@ A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the 
 The message of an error contains:
 
 ```log
-`: import `WaitOutcome` from `
+` takes a value of an enum, got …
 ```
 
 ## NL2941
@@ -17558,4 +17558,12 @@ The message of an error contains:
 
 ```log
 A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2942
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
 ```
