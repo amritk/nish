@@ -927,7 +927,7 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
   }
   for (const h of headerHandles(compilation, fns)) {
     const at = h.info.decl.children[0]
-    if (isHandleMember(h.info.symbol)) {
+    if (isWrapperMember(h.info.symbol)) {
       const why = `every handle's class has a member \`${h.info.name}\``
       compilation.sink.report(h.unit.source, at.start, at.end, `${why}${WOULD_NOT_COMPILE}rename it`)
       ok = false
@@ -937,7 +937,7 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
 }
 
 /** Whether every wrapper class has a member of the C name `symbol` has. */
-const isHandleMember = (symbol: string): boolean => handleMembers().indexOf(cStructName(symbol)) >= 0
+const isWrapperMember = (symbol: string): boolean => handleMembers().indexOf(cStructName(symbol)) >= 0
 
 /** Every name the C header declares at file scope. */
 const globalNames = (compilation: Compilation, fns: ExternalFunction[]): GlobalName[] => {
