@@ -9,6 +9,7 @@
 // Run with `--emit`, it prints one `<name> <input hex> <member hex>` line per
 // input, which tests/link/std_gzip_small/check.mjs inflates with Node's zlib.
 import { equalBytes } from "nish/bytes"
+import { Crc32 } from "nish/compress/checksum"
 import { DEFLATE_ERR_WINDOW, DEFLATE_FAST, DEFLATE_NO_ROOM, Deflater, deflateBound } from "nish/compress/deflate"
 import { GZIP_ERR_WINDOW, GzipCompressor, GzipDecompressor, GzipFixedCompressor } from "nish/compress/gzip"
 import { Suite } from "nish/testing"
@@ -40,12 +41,79 @@ const joined = (parts: u8[][]): u8[] => {
   return out
 }
 
+/**
+ * Seeded input `k` for the codes rather than the search: symbols whose counts
+ * follow the Fibonacci numbers, which ask for codes longer than the format
+ * allows, over an alphabet with gaps between its symbols. Every fourth input
+ * is copies from Fibonacci-weighted distances instead, which does the same to
+ * the distance codes and leaves some inputs a single distance or none.
+ */
+const skewed = (k: i32): u8[] => {
+  const next = new Lcg(toI64(k) * 104729 + 3)
+  const symbols: i32 = 1 + next.next() % 22
+  const gap: i32 = 1 + next.next() % 11
+  const n: i32 = k % 5 === 0 ? 60000 : 200 + next.next() % 6000
+  const upTo: i32[] = []
+  let x: i32 = 1
+  let y: i32 = 1
+  let sum: i32 = 0
+  for (let s: i32 = 0; s < symbols; s++) {
+    sum += x
+    upTo.push(sum)
+    const z: i32 = x + y
+    x = y
+    y = z
+  }
+  const out: u8[] = []
+  while (toI32(out.length) < n) {
+    const at: i32 = next.next() % sum
+    let s: i32 = 0
+    while (s < symbols - 1 && upTo[s] <= at) {
+      s++
+    }
+    if (k % 4 === 3) {
+      const back: i32 = toI32(out.length) - (4 << (s % 14)) - s % 3
+      for (let i: i32 = 0; i < 4 + s && back >= 0; i++) {
+        out.push(out[back + i])
+      }
+      out.push(toU8(next.next() & 255))
+    } else {
+      out.push(toU8((s * gap) & 255))
+    }
+  }
+  return out
+}
+
 /** `src` as one member from a new compressor. */
 const member = (src: u8[]): u8[] => {
   const n: i32 = toI32(src.length)
   const dst: u8[] = new Array<u8>(deflateBound(n) + 18)
   const got: i32 = new GzipCompressor(DEFLATE_FAST).compressSmall(src, 0, n, dst, 0, toI32(dst.length))
   return got < 0 ? [] : dst.slice(0, got)
+}
+
+/** The CRC-32 of `compressSmall`'s members for the first `n` seeded inputs, one after the other. */
+const smallSum = (skew: boolean, n: i32): i64 => {
+  const table = new Crc32()
+  let sum: u32 = 0
+  for (let k: i32 = 0; k < n; k++) {
+    const m: u8[] = member(skew ? skewed(k) : prop(k))
+    sum = table.update(sum, m, 0, toI32(m.length))
+  }
+  return toI64(sum)
+}
+
+/** The CRC-32 of `level`'s members for the 60 skewed inputs, one after the other. */
+const levelSum = (level: i32): i64 => {
+  const table = new Crc32()
+  let sum: u32 = 0
+  const gz = new GzipCompressor(level)
+  const out: u8[] = new Array<u8>(deflateBound(70000) + 18)
+  for (let k: i32 = 0; k < 60; k++) {
+    const src: u8[] = skewed(k)
+    sum = table.update(sum, out, 0, gz.compress(src, 0, toI32(src.length), out, 0))
+  }
+  return toI64(sum)
 }
 
 /** Prints `<name> <input hex> <member hex>`. */
@@ -67,6 +135,9 @@ const emitAll = (): void => {
   emit("feeds", feeds(80))
   for (let k: i32 = 0; k < 300; k++) {
     emit(`prop${k}`, prop(k))
+  }
+  for (let k: i32 = 0; k < 60; k++) {
+    emit(`skewed${k}`, skewed(k))
   }
 }
 
@@ -97,6 +168,14 @@ const suite = (): i32 => {
   t.ok("the feed: a fifth smaller than under the fixed codes", n * 5 < fixed * 4)
   t.eqI32("the level does not change it", new GzipCompressor(9).compressSmall(body, 0, len, out, 0, n), n)
   t.ok("nor its bytes", equalBytes(out, 0, first, 0, n))
+
+  // Every byte of every answer. The pins are what the encoders have always
+  // written, so a change that is only meant to make them faster moves none.
+  t.eqI64("300 seeded inputs, small, as a CRC-32", smallSum(false, 300), 2784852917)
+  t.eqI64("60 skewed inputs, small, as a CRC-32", smallSum(true, 60), 853409780)
+  t.eqI64("60 skewed inputs at level 1, as a CRC-32", levelSum(DEFLATE_FAST), 4082832332)
+  t.eqI64("60 skewed inputs at level 6, as a CRC-32", levelSum(6), 1306210729)
+  t.eqI64("60 skewed inputs at level 9, as a CRC-32", levelSum(9), 2676260630)
 
   // Room.
   const dst: u8[] = new Array<u8>(n + 14)

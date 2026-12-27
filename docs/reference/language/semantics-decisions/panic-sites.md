@@ -139,7 +139,7 @@ checker disagree):
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
-| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and in the root package it warns (NL9032); nothing is checked |
 | `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
 | `oom` | yes | every allocation can fail and no guard in the source prevents it |
 
@@ -769,7 +769,8 @@ each is an `ffi-null` site above)
   author's word that the index is in range, not a
   proof, and the `nish:unsafe` import its module must write is the opt-in to
   that word, so it is listed with `"allowed": true` and, like `oom`, never
-  makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
+  makes a function one that may panic (`tests/cases/deny_panics_unsafe`). In
+  the root package the import warns (NL9032), and the site does not
 
 ### `misuse`: a panic only a wrong program reaches
 
