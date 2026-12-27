@@ -3,7 +3,7 @@
 // the same four routes. One sends a file, one a body the program writes piece
 // by piece, one the same body without ever ending it, and one never answers.
 import { netClose, netLocalPort, tcpListen } from "nish:net"
-import { HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
+import { HANDLER_REFUSED, HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
 import { httpFieldBytes } from "nish/net/http-fields"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
@@ -52,8 +52,10 @@ export class RoundRig {
   handlerPort: i32 = 0
   /** How many requests were taken, answered or not. */
   taken: i32 = 0
-  /** The last request of `HttpServer`'s the program left open. */
-  private open: HttpServerRequest | null = null
+  /** How many pieces of a body the `HttpHandler` refused, which the `HttpServer` panics on: bytes left on a request by its last response count against the next. */
+  refused: i32 = 0
+  /** The last request of `HttpServer`'s the program wrote a body to. */
+  private last: HttpServerRequest | null = null
   private names: u8[][] = [httpFieldBytes("content-type")]
   private values: u8[][] = [httpFieldBytes("text/plain")]
   private piece: u8[] = new Array<u8>(PIECE)
@@ -93,10 +95,9 @@ export class RoundRig {
     for (let left: i32 = SIZE; left > 0; left -= PIECE) {
       h.write(r, this.piece, 0, left < PIECE ? left : PIECE)
     }
+    this.last = r
     if (r.route === ROUTE_MADE) {
       h.end(r)
-    } else {
-      this.open = r
     }
   }
 
@@ -105,7 +106,9 @@ export class RoundRig {
     const handler: HttpHandler = this.handler
     handler.start(r, 200, this.names, this.values, SIZE)
     for (let left: i32 = SIZE; left > 0; left -= PIECE) {
-      handler.write(r, this.piece, 0, left < PIECE ? left : PIECE)
+      if (handler.write(r, this.piece, 0, left < PIECE ? left : PIECE) === HANDLER_REFUSED) {
+        this.refused += 1
+      }
     }
     if (r.route === ROUTE_MADE) {
       handler.end(r)
@@ -139,13 +142,13 @@ export class RoundRig {
     }
   }
 
-  /** Whether the server behind `port` has ended the response the program left open: over h2c its stream may go first, and elsewhere its connection. */
+  /** Whether the server behind `port` has given up on the last response the program wrote: over h2c its stream may go first, and elsewhere its connection. */
   over(port: i32): boolean {
     if (port === this.handlerPort) {
       return this.handler.connections() === 0
     }
-    const open: HttpServerRequest | null = this.open
-    return open !== null && open.hung
+    const last: HttpServerRequest | null = this.last
+    return last !== null && last.hung
   }
 
   /** Closes the listeners, which are the program's. */

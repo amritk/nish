@@ -2929,7 +2929,6 @@ export class HttpServer {
     r.bodyLength = 0
     r.since = this.turnAt
     r.state = HTTP_SERVER_READING
-    r.unsent.waiting.clear(this.blocks)
     r.hung = false
     r.quiet = r.methodIs("HEAD")
     r.left = -1
@@ -3203,13 +3202,15 @@ export class HttpServer {
    */
   private drop(r: HttpServerRequest): void {
     r.hung = true
-    r.unsent.waiting.clear(this.blocks)
     if (
       r.state === HTTP_SERVER_READING ||
       r.state === HTTP_SERVER_PARKED ||
       r.state === HTTP_SERVER_FLUSHING
     ) {
       this.release(r)
+    } else {
+      // Nothing can be sent to a client that is gone. The program may hold `r` for long yet, but not its blocks.
+      r.unsent.waiting.clear(this.blocks)
     }
   }
 

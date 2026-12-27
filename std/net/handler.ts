@@ -1745,7 +1745,6 @@ export class HttpHandler {
     r.gen = gen
     r.since = this.turnAt
     r.state = HANDLER_READING
-    r.waiting.clear(this.blocks)
     r.stepped = false
     r.added = 0
     this.route(r)
@@ -2114,10 +2113,11 @@ export class HttpHandler {
     const r: HttpRequest | null = this.requestAt(current[slot])
     current[slot] = -1
     if (r !== null) {
-      // Nothing can be sent on a closed connection. The program may hold `r` for long yet, but not its blocks.
-      r.waiting.clear(this.blocks)
       if (r.state === HANDLER_READING || r.state === HANDLER_PARKED || r.state === HANDLER_FLUSHING) {
         this.release(r)
+      } else {
+        // Nothing can be sent on a closed connection. The program may hold `r` for long yet, but not its blocks.
+        r.waiting.clear(this.blocks)
       }
     }
   }

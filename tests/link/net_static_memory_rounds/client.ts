@@ -20,6 +20,8 @@ export class RoundClient {
   fd: i32
   /** How many bytes were read, heads and frame headers with the body. */
   bytes: i64 = 0
+  /** The last byte read, -1 before any. */
+  final: i32 = -1
   private buf: u8[] = new Array<u8>(65536)
 
   /** Connects to `port`, asks for `path`, and turns the servers until one has taken the request. */
@@ -70,6 +72,7 @@ export class RoundClient {
       const n: i32 = netRead(this.fd, this.buf, 0, toI32(this.buf.length))
       if (n > 0) {
         this.bytes += toI64(n)
+        this.final = toI32(this.buf[n - 1])
         quiet = 0
       } else {
         quiet += 1
