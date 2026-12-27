@@ -558,6 +558,52 @@ const label = (r: Role): string => {
 };
 ```
 
+### Use an enum as a table index
+
+`enumOrdinal(k)` is the position of `k` in its enum, counting from `0` in
+declaration order, and `enumCount(k)` is how many values the enum has. Both
+are global and work on numeric and string enums, whatever the members' values
+are:
+
+<!-- nish:ok -->
+```ts
+enum Level {
+  Low = 10,
+  Mid = 20,
+  High = 40,
+}
+
+const weight = (level: Level): i32 => {
+  const weights: i32[] = [1, 5, 25];
+  return weights[enumOrdinal(level)];
+};
+
+export const main = (): i32 => {
+  console.log(enumOrdinal(Level.High));    // 2
+  console.log(enumCount(Level.Low));       // 3
+  console.log(weight(Level.Mid));          // 5
+  return 0;
+};
+```
+
+The compiler knows an ordinal is less than the count, so the index above has
+no bounds check. Make a table with `new Array<i32>(enumCount(k))` and it
+follows the enum when you add a member. The compiler does not always know that
+such a table has the enum's length. Where it doesn't, it asks you to guard the
+index. Members that share a value share an ordinal and count once.
+
+`enumCount` needs a value only to know which enum you mean; any member will
+do. In a [generic](generics.md) function, pass a value of the type parameter,
+and each call answers for its own enum. A value of any other type is refused:
+
+<!-- nish:err NL2940 -->
+```ts
+const at = (n: i32): i32 => enumOrdinal(n);
+```
+
+A plain Node run of the source can't tell which enum a value belongs to, so
+both builtins throw there.
+
 An enum can't be `| null`; keep a `boolean` beside it, or give the enum a
 member for "none". The reference's
 [Enums](../../reference/language/declarations.md#enums) section lists every rule, and
