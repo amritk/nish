@@ -1875,6 +1875,13 @@ export const WASM_THREADS_CODE_BUDGETS = [
   ["runtime/runtime-cross.c", 1936],
 ].map(([src, budget]) => ({ src, budget }))
 
+/**
+ * The ceiling on the wasm32 `CODE` section of `runtime/page-libc.c`, which `scripts/build.sh`
+ * links into a page that has C sources (WP115 S1): its flags at `-Oz`, measured 2026-12-27
+ * with clang 18.1.3. The `page-c` section reads it, because it needs a WASI sysroot's headers.
+ */
+export const PAGE_LIBC_CODE_BUDGET = 3347
+
 /** The flags `scripts/build.sh` compiles the threaded wasm-host runtime with (`wasm_compile`, `host_define`, `tls`). */
 export const WASM_THREADS_CODE_FLAGS = [
   "--target=wasm32-unknown-unknown",

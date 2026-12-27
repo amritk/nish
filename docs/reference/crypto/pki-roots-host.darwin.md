@@ -2,7 +2,7 @@
 
 # nish/crypto/pki-roots-host.darwin
 
-Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, is the same on every machine: it lacks a root an administrator or a user has trusted and still holds one they have denied. Both come from the trust settings the Keychain keeps, through Security.framework (PKI-R7).
+Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, comes with the OS version and does not follow the machine's settings: it lacks a root an administrator or a user has trusted and still holds one they have denied. Both come from the trust settings the Keychain keeps, through Security.framework (PKI-R7).
 
 ```ts
 import {

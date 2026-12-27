@@ -1439,16 +1439,26 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` does not decode an `xn--` label's Punycode.
+- `hostname` refuses a label whose third and fourth characters are hyphens
+  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
+  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
+  hold such names, and some servers use them (`r3---a.example.com`), so do not
+  use `hostname` to decide whether a name can be looked up. The
+  domain of an `email` follows the same rule. The Punycode is not decoded, so a
+  malformed label, or a name that IDNA refuses, can pass.
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.
 
 `uri` and its relatives are checked against RFC 3986 and RFC 3987 here rather
 than by `nish/net/url`, which refuses valid URIs that could mislead a client,
-such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
-`optional/format` for these formats gives the suite's answer
-(`tests/link/std_json_format`).
+such as a percent-encoded host.
+
+For every format this module checks, each case of JSON-Schema-Test-Suite's
+`optional/format` gets the suite's answer, except two of `regex`, a
+backreference and a lookbehind, and 22 of `hostname` that need the Punycode
+decoded or IDNA's tables. Those 22, and the 66 invalid `idn-email` and `idn-hostname` cases that answer unknown, are listed
+by name in `tests/link/std_json_format/disagree.ts`.
 
 ## `nish/json-schema`
 

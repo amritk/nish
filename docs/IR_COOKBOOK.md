@@ -20120,6 +20120,166 @@ symbol for it: `tests/link/enum_export_ir` and `enum_export_ir_local` are one
 program with the enum imported and with it declared in `main.ts`, and both
 modules' `.ll` goldens are byte-identical files.
 
+### Enum ordinals: `enumOrdinal` and `enumCount`
+
+`enumOrdinal(k)` is `k`'s index among its enum's distinct values, and
+`enumCount(k)` how many there are. An enum whose values are `0` to `N-1` in
+order, a string enum included, holds the index already: `suit` below returns
+its parameter. Any other enum is a `switch` from value to index with a `phi`,
+and the default edge answers 0, because the zero fill of `new Array<K>(n)` can
+be no member (`tests/cases/enum_ordinal_zero_fill`). `enumCount` is the
+constant in `levels`.
+
+The ordinal is an `integer<0, N-1>`, so `weight` reads its three-element table
+with no `nish_panic_bounds` in sight (`tests/cases/enum_ordinal_indexed`).
+
+<!-- cookbook:begin enum-ordinal -->
+```ts
+enum Suit {
+  Clubs,
+  Hearts,
+}
+
+enum Level {
+  Low = 10,
+  Mid = 20,
+  High = 40,
+}
+
+const suit = (s: Suit): i32 => enumOrdinal(s)
+
+const weight = (level: Level): i32 => {
+  const weights: i32[] = [1, 5, 25]
+  return weights[enumOrdinal(level)]
+}
+
+const levels = (level: Level): i32 => enumCount(level)
+
+export const main = (): number => {
+  console.log(`${suit(Suit.Hearts)} ${weight(Level.Mid)} ${levels(Level.Low)}`)
+  return 0
+}
+```
+
+```llvm
+%struct.nish_array = type { i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+
+declare void @nish_free_arena() #3
+declare noundef i64 @nish_arena_mark() #3
+declare void @nish_arena_release(i64 noundef) #3
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #3
+
+define internal noundef i32 @suit(i32 noundef %s) #0 {
+entry:
+  ret i32 %s
+}
+
+define internal noundef i32 @weight(i32 noundef %level) #1 {
+entry:
+  %weights.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [3 x i32], align 8
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 3, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 3, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %2 = bitcast [3 x i32]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %4 = bitcast i8* %2 to i32*
+  %5 = getelementptr inbounds i32, i32* %4, i64 0
+  store i32 1, i32* %5, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %6 = getelementptr inbounds i32, i32* %4, i64 1
+  store i32 5, i32* %6, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %7 = getelementptr inbounds i32, i32* %4, i64 2
+  store i32 25, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %weights.addr, align 8
+  %8 = load %struct.nish_array*, %struct.nish_array** %weights.addr, align 8
+  switch i32 %level, label %enum.ordinal [
+    i32 20, label %enum.member
+    i32 40, label %enum.member.1
+  ]
+
+enum.member:
+  br label %enum.ordinal
+
+enum.member.1:
+  br label %enum.ordinal
+
+enum.ordinal:
+  %9 = phi i32 [ 0, %entry ], [ 1, %enum.member ], [ 2, %enum.member.1 ]
+  %10 = sext i32 %9 to i64
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 2
+  %12 = load i8*, i8** %11, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %13 = bitcast i8* %12 to i32*
+  %14 = getelementptr inbounds i32, i32* %13, i64 %10
+  %15 = load i32, i32* %14, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  ret i32 %15
+}
+
+define internal noundef i32 @levels(i32 noundef %level) #0 {
+entry:
+  ret i32 3
+}
+
+define noundef i32 @nish_main() #2 {
+entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i32 @suit(i32 1)
+  %1 = call i8* @nish_str_from_i32(i32 %0)
+  %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %3 = call i32 @weight(i32 20)
+  %4 = call i8* @nish_str_from_i32(i32 %3)
+  %5 = call i8* @nish_str_concat(i8* %2, i8* %4)
+  %6 = call i8* @nish_str_concat(i8* %5, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %7 = call i32 @levels(i32 10)
+  %8 = call i8* @nish_str_from_i32(i32 %7)
+  %9 = call i8* @nish_str_concat(i8* %6, i8* %8)
+  call void @nish_print(i8* %9)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 0
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #2 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{!"element i32", !6, i64 0}
+!14 = !{!13, !13, i64 0}
+!15 = !{i32 8, !"cf-protection-branch", i32 1}
+!16 = !{i32 8, !"cf-protection-return", i32 1}
+!17 = !{i32 8, !"branch-target-enforcement", i32 1}
+!18 = !{i32 8, !"sign-return-address", i32 1}
+!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end enum-ordinal -->
+
 ### Enum member types
 
 `Kind.While` written as a type is a slot that holds that one member, and the
