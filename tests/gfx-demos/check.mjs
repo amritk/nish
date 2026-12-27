@@ -813,6 +813,106 @@ if (adapter) {
     JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
   )
 
+  // One finger and then two on the courtyard's canvas. The page's clock is
+  // this check's: every animation frame is stamped `clock.t`, which stands
+  // still until `clock.step` is set. So the first frames hold the camera at
+  // its first pose however slow the GPU, a sphere is where that pose puts it,
+  // and what a touch did is read after the same second of the demo's time. The
+  // demo turns by itself, but not for three seconds after a touch.
+  const STILL_CLOCK = `const clock = { t: 1000, step: 0 };
+  const realRequest = globalThis.requestAnimationFrame.bind(globalThis);
+  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; f(clock.t); });`
+  // Both points are from the canvas's middle, in canvas heights, which is what
+  // the camera's angle spans: a sphere's middle at the first pose, as
+  // courtyard.ts --held prints it, and the floor between two spheres.
+  const YARD_SPHERE = [0.08, 0.175]
+  const YARD_BESIDE = [-0.12, 0.24]
+  const YARD_TOUCH = `const box = canvas.getBoundingClientRect();
+  const at = ([x, y]) => ({ x: box.left + box.width / 2 + x * box.height, y: box.top + box.height / 2 + y * box.height });
+  const finger = (type, id, p) => canvas.dispatchEvent(new PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 21, bubbles: true, cancelable: true, clientX: at(p).x, clientY: at(p).y }));
+  const settled = async () => {
+    await presented(2);
+    clock.step = 50;
+    await presented(20);
+    clock.step = 0;
+    await presented(3);
+    return read();
+  };
+  const tap = async (p) => {
+    finger("pointerdown", 21, p);
+    await presented(2);
+    finger("pointerup", 21, p);
+    return settled();
+  };
+  const apart = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  // The mean difference over the middle of the sphere, and the share of the whole picture that moved.
+  const onSphere = (a, b) => {
+    const cx = Math.round(canvas.width / 2 + ${YARD_SPHERE[0]} * canvas.height);
+    const cy = Math.round(canvas.height / 2 + ${YARD_SPHERE[1]} * canvas.height);
+    let sum = 0;
+    for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) sum += apart(a, b, (y * canvas.width + x) * 4);
+    return sum / 81;
+  };
+  const moved = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (apart(a, b, i) > 12) n += 1;
+    return n / (a.length / 4);
+  };
+  const first = await read();
+  const beside = await tap(${JSON.stringify(YARD_BESIDE)});
+  const lit = await tap(${JSON.stringify(YARD_SPHERE)});
+  finger("pointerdown", 21, [0, 0]);
+  await presented(2);
+  finger("pointermove", 21, [0.3, 0]);
+  await presented(2);
+  finger("pointerup", 21, [0.3, 0]);
+  const turned = await settled();
+  finger("pointerdown", 21, [-0.2, 0]);
+  finger("pointerdown", 22, [0.2, 0]);
+  await presented(2);
+  finger("pointermove", 21, [-0.3, 0]);
+  finger("pointermove", 22, [0.3, 0]);
+  const spread = await settled();
+  finger("pointermove", 21, [-0.2, 0]);
+  finger("pointermove", 22, [0.2, 0]);
+  const closed2 = await settled();
+  finger("pointerup", 21, [-0.2, 0]);
+  finger("pointerup", 22, [0.2, 0]);
+  extra = {
+    beside: [onSphere(first, beside), moved(first, beside)],
+    lit: [onSphere(beside, lit), moved(beside, lit)],
+    turned: moved(lit, turned),
+    spread: moved(turned, spread),
+    back: moved(turned, closed2),
+  };`
+  const yard = await inChromium({
+    route,
+    expression: starts("courtyard", { before: STILL_CLOCK, after: YARD_TOUCH }),
+    timeoutMs: 240000,
+    chromium,
+  })
+  const yarded = yard.value?.extra ?? {}
+  const yardRan = yard.error === undefined && yard.value?.state === "running"
+  const yardDetail = JSON.stringify({ ...yard, value: { ...yard.value, pixels: yard.value?.pixels?.length } })
+  check(
+    "gfx-demos: a tap on a sphere of the page's courtyard changes that sphere's pixels, and a tap on the floor beside it changes none",
+    yardRan && yarded.lit?.[0] > 60 && yarded.beside?.[0] === 0 && yarded.beside?.[1] === 0,
+    yardDetail
+  )
+  check(
+    "gfx-demos: one finger dragged across the page's courtyard turns the view",
+    yardRan && yarded.turned > 0.3,
+    yardDetail
+  )
+  // Two fingers moved evenly apart and back again without lifting: a drag by
+  // either would leave the view turned.
+  check(
+    "gfx-demos: two fingers spread on the page's courtyard move the view, and closing them again puts it back",
+    yardRan && yarded.spread > 0.3 && yarded.back < 0.05,
+    yardDetail
+  )
+
   // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
   // Chromium's ratio of 1 never reaches, so the arena's button is given
   // data-max-pixel-ratio="0.5" before its click: at a ratio of

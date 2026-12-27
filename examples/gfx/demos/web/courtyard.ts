@@ -7,7 +7,12 @@
 import { App, runApp } from "nish/gfx"
 import { demoHeight, demoPageSize, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
-import { courtyardRunFrame, courtyardRunScene, courtyardRunSetup, courtyardRunUpdate } from "../courtyard-run.ts"
+import {
+  courtyardRunFrame,
+  courtyardRunScene,
+  courtyardRunSetup,
+  courtyardRunUpdate,
+} from "../courtyard-run.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540

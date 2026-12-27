@@ -45,6 +45,12 @@ export const DEMOS = [
     line: "A 3D arena where four runners each leave a wall of light behind them and the last one running takes the round. The scene is drawn in HDR with depth: a grid floor, then instanced blocks and trail walls read from storage buffers, fog into a gradient sky, then a five-level bloom and one ACES pass to the screen. A and D or the arrows, a gamepad, or a touch on either half of the screen turn a quarter; left alone, a bot runs until you do.",
     maxPixelRatio: 1.5,
   },
+  {
+    name: "courtyard",
+    title: "Courtyard",
+    hue: "#2a2440",
+    line: "A stone courtyard at dusk: brick, tile and stone made from noise as it starts, each with its own bumps, lit by a low sun with one soft shadow map and by lamps that glow through bloom. Only the objects the camera can see are drawn, and the numbers on screen count them. It turns by itself; drag or touch to turn it, use the wheel or a pinch to move in, and click or tap a metal sphere to make it glow.",
+  },
 ]
 
 /**
