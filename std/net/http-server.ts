@@ -1380,8 +1380,8 @@ export class HttpServer {
     this.queue = httpServerZeros(toI64(limits.requests), toI32(0))
     this.streamRoutes = []
     this.readySets = []
-    for (let room: i64 = 1; room < toI64(limits.maxEvents); room *= 2) {
-      this.readySets.push(httpServerZeros(toI64(2) * room, toI32(0)))
+    for (let k: i32 = 0; k < 31 && 1 << k < limits.maxEvents; k++) {
+      this.readySets.push(httpServerZeros(toI64(2) * toI64(1 << k), toI32(0)))
     }
     this.readySets.push(httpServerZeros(toI64(2) * toI64(limits.maxEvents), toI32(0)))
     this.watchedFired = new Array<boolean>(HANDLER_MAX_WATCHED)
