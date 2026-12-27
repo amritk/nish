@@ -4797,8 +4797,8 @@ class FactCollector {
         this.noteSite(arg, PANIC_FFI_NUL, false, "")
       }
       // WP66 S6: a callback's C entry panics when C calls it on another
-      // thread or after this call returns (`callbackEntry`).
-      if (!host && this.table.isFnRef(callee.paramTypes[i])) {
+      // thread or after this call returns (`callbackEntry`). `null` has none.
+      if (!host && this.table.isCallback(callee.paramTypes[i]) && unwrapParens(arg).kind !== NodeKind.Null) {
         const tail: string[] = []
         panicTailCallees(tail)
         this.addCallees(tail)

@@ -348,6 +348,11 @@ const callbackNamedMessage = (shown: string, callee: string): string =>
   "function named at the call, so a reference held in a variable or computed by an expression cannot be its " +
   "callback; name the function itself"
 
+/** WP99 S25: the refusal for `null` at a callback parameter that is not `| null`. */
+const callbackNullMessage = (callee: string): string =>
+  `\`null\` is not a callback \`declare function ${callee}\` takes: its parameter has no \`| null\`, because ` +
+  "nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`"
+
 /**
  * WP66 S6: the argument `arg` of a call of the C function `callee` at a
  * parameter of the function type `want`, which C calls back while the call
@@ -366,6 +371,9 @@ export const checkCallbackArgument = (
   callee: string
 ): i32 => {
   const bare = unwrapParens(arg)
+  if (bare.kind === NodeKind.Null) {
+    return ctx.errorType(bare, callbackNullMessage(callee))
+  }
   if (bare.kind === NodeKind.Arrow) {
     const own = new StringSet()
     declaredNames(bare, own)
@@ -645,7 +653,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           const at = params !== null && i < params.children.length ? params.children[i] : sig.decl
           // A `declare function`'s function-typed parameter is a C function
           // pointer, given an address and never a tag (WP66 S6).
-          const callback = sig.foreign() && table.isFnRef(sig.paramTypes[i])
+          const callback = sig.foreign() && table.isCallback(sig.paramTypes[i])
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }

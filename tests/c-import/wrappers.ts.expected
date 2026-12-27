@@ -65,6 +65,7 @@ export declare function twice_inline(x: i32): i32
 export declare function shadowed_inline(x: i32): i32
 export declare function label_inline(): string | null
 export declare function both_inline(a: boolean, b: boolean): boolean
+export declare function call_inline(f: (arg0: i32) => i32, x: i32): i32
 declare function POOL_TAKE_macro(arg0: CPtr, arg1: i32): i32
 declare function POOL_RESET_macro(arg0: CPtr): void
 export declare function ADD_ARG0_macro(arg0: i32): i32
@@ -79,7 +80,6 @@ export declare function puts_macro(arg0: i32): i32
  *   shadowed: a function-like macro
  *   promised: has no symbol to link (static or inline)
  *   no_symbol: has no symbol to link (static or inline)
- *   call: parameter `f` is a function pointer
  *   spelled: its type has a spelling c-import does not copy into a C wrapper
  *   many: has no symbol to link (static or inline)
  *   stop: has no symbol to link (static or inline)

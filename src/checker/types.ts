@@ -64,6 +64,12 @@ export const T_CPTR: i32 = 14
  * and `Int32Array` are, so `builtinTypeName` refuses `type CPtr = ...` outright.
  */
 export const CPTR_NAME: string = "CPtr"
+/**
+ * WP99 S25: `CAddress`, the type of a `declare const` whose C variable is an
+ * array. It is a spelling and not a type of the table: the name it declares
+ * reads as a `CPtr`, the array's address, so nothing else may be of it.
+ */
+export const CADDRESS_NAME: string = "CAddress"
 /** The first id a `TypeTable` hands out; everything below is fixed. */
 const T_FIRST_DERIVED: i32 = 15
 
@@ -1151,6 +1157,11 @@ export class TypeTable {
   /** Whether `type` is a function reference; -1 is not. */
   isFnRef(type: i32): boolean {
     return type >= 0 && this.kinds[type] === K_FNREF
+  }
+
+  /** Whether a `declare function`'s parameter of `type` is a callback: `F`, or `F | null` (WP99 S25). */
+  isCallback(type: i32): boolean {
+    return this.isFnRef(this.stripNull(type))
   }
 
   // ---- Dynamic dispatch (WP60 S2) -----------------------------------------

@@ -2014,6 +2014,13 @@ C called the callback `visit` on a thread other than the one that registered it
 C called the callback `visit` after the call that registered it returned
 ```
 
+Where C accepts a `NULL` function pointer, write the parameter
+`((i: i32) => void) | null`, and the call may name a function or pass `null`.
+Without the `| null`, passing `null` is a compile error, because C may call the
+pointer without testing it.
+[`nish c-import`](c-import.md) writes the function type, with `| null` for a
+parameter the header marks `_Nullable`.
+
 So a callback a library keeps after the call returns, as
 `sqlite3_create_function` keeps one, is not something to hand it. A panic
 inside the callback ends the program as any panic does; it never unwinds
@@ -2140,6 +2147,30 @@ with `readCString`. A `declare class` with fields is the struct itself. Write
 its type with `& CPtr`, `declare const origin: Point & CPtr`, and copy it out
 with `readStruct(origin)`. That call panics on a `NULL` pointer, so it needs a
 build with `--allow-panics`.
+
+An array a C library defines, such as SQLite's `const char sqlite3_version[]`,
+is a `CAddress`. The name is the address of the first element: a `CPtr` that is
+never `null`. Read a text with `readCString`, and any other array with
+`readCBytes` and a length you know, because the declaration does not carry one:
+
+<!-- allow-panics: reads C's array with `readCString`, whose `NULL` test the checker keeps although a `CAddress` is never `null` yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { readCString } from "nish:unsafe";
+
+// C: extern const char sqlite3_version[];
+declare const sqlite3_version: CAddress;
+
+export const main = (): i32 => {
+  console.log(readCString(sqlite3_version));
+  return 0;
+};
+```
+
+Declaring an array as a `CPtr` compiles and reads the wrong thing: the first
+bytes of the array, taken as an address. `CAddress` is only the type of a
+`declare const`. Nothing is assigned to it, and a function that receives the
+address takes a `CPtr`.
 
 A write is refused in a program with threads, because another thread may be
 using the variable: set it through a C function that takes the library's lock.

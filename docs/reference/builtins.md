@@ -768,6 +768,12 @@ An array.
 
 </scalar-card>
 
+<scalar-card title="CAddress" icon="phosphor/regular/cube" href="#caddress">
+
+`CAddress`: the type of a `declare const` whose C variable is an array.
+
+</scalar-card>
+
 <scalar-card title="CPtr" icon="phosphor/regular/cube" href="#cptr">
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes wide (`i8*` in the IR).
@@ -5613,6 +5619,44 @@ interface Array<T>
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
 | `sort(compareFn?: (a: T, b: T) => number): this` | Sort in place, stably, as `Array.prototype.sort` does: element for element Node's order for any consistent comparator. The comparator is required (NL2620: `a.sort()` compares as strings in JavaScript and is refused, "`sort` needs a comparator: write `xs.sort((a, b) => a - b)`") and is the one argument (NL2619: "`sort` takes one comparator"); only "positive or not" is read of its answer, so `-0` and `NaN` count as zero. A `readonly T[]` ("Cannot `sort` through readonly") and `process.argv` ("`process.argv` is read-only") are refused.<br><br>The comparator is a compile-time function argument: a top-level function, or an arrow reading only the `const` locals and parameters of the function it is written in; an arrow reading a `let` is refused. The sort costs one scratch array of `n` elements, released before it returns. `(a, b) => a - b` is checked arithmetic on `i32` elements: two a full range apart (`[2147483647, -1]`) panic with `attempt to subtract with overflow`, where `(a, b) => (a > b ? 1 : a < b ? -1 : 0)` cannot overflow.<br><br>Where JavaScript leaves the order to the implementation, so does Nish: an array holding `NaN` under `(a, b) => a - b`, or a comparator that is not a consistent order, comes out a permutation of its elements but not necessarily Node's permutation; give `NaN` a place of its own in the comparator to agree. Under Node and `--emit-ts` the call is the platform's own `Array.prototype.sort`. Capability: none. |
+
+### CAddress
+
+`CAddress`: the type of a `declare const` whose C variable is an array. The
+name reads as the array's address, a `CPtr` that is never null, and reading
+it loads nothing. `readCString` still tests its argument for `null`, so the
+example is built with `--allow-panics`.
+
+```ts
+import { readCString } from "nish:unsafe";
+
+declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+
+export function main(): i32 {
+  console.log(readCString(sqlite3_version));
+  return 0;
+}
+```
+
+The declaration says nothing about the array's length or its elements, so
+the program reads them as C documents them: `readCString` for text that ends
+in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+(`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+what it points to; that one is a `CPtr`.
+
+It is written nowhere else: a local, a parameter or a field that holds the
+address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+an array C left writable. A wasm32 build refuses it, as it does every C
+variable.
+
+```ts
+interface CAddress
+```
+
+| Member | |
+| --- | --- |
+| `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
 
 ### CPtr
 
