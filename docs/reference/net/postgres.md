@@ -86,7 +86,7 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 const config = new PgConfig();
@@ -94,9 +94,9 @@ config.user = "app";
 config.database = "app";
 const nonce = new Array<u8>(18);
 if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
-const password = secret(passwordBytes); // a u8[] the program read from its secret store
 const lifecycle = pgLifecycle(); // once per program: every connection can share it
 if (!lifecycle.ok) { return; }
+const password = secret(passwordBytes); // a u8[] the program read from its secret store
 const conn = new PgConnection(config, password, nonce, lifecycle.value);
 wipe(password); // the connection keeps its own copy
 // write conn.outputBuffer()[conn.outputStart() .. conn.outputEnd()), then conn.sent(n)
