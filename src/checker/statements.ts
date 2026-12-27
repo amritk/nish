@@ -1568,7 +1568,6 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
     }
   }
   let hasDefault = false
-  let lastTerminates = false
   let broke = false
   // The labels of the run of empty clauses that share the next body.
   let group: i32[] = []
@@ -1605,7 +1604,6 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
         )
       }
     }
-    let terminates = false
     if (body.children.length > 0 || i === clauses.length - 1) {
       captureNarrowings(kept, before, scope)
       const clauseScope = scope.child()
@@ -1614,7 +1612,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       }
       ctx.pushLoop(LOOP_SWITCH, label)
       const errors = ctx.sink.count()
-      terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
+      const terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
       // The last body falls out of the bottom. Any other that runs on is
       // refused below, and counts as the `break` it lacks, so that what is
@@ -1622,8 +1620,10 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       if (!terminates) {
         snapshotExit(ctx, switchFrame, clauseScope)
       }
-      if (clauseBroke || !terminates) {
+      if (clauseBroke || (!terminates && i === clauses.length - 1)) {
         broke = true
+      }
+      if (clauseBroke || !terminates) {
         for (const member of group) {
           reaching.push(member)
         }
@@ -1634,14 +1634,16 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       // refusal costs this clause alone: the flag is cleared so that the
       // clauses after it are still checked, as `checkStatements` clears it
       // between statements. A `switch` whose head was refused keeps it.
+      // Only a clause refused here is known to lack a `break`: one that
+      // reported something else may end in a `return` all the same.
       if (!terminates && i < clauses.length - 1 && !ctx.errored && ctx.sink.count() === errors) {
         refuseFallthrough(ctx, clause, clauses[i + 1])
         ctx.errored = false
+        broke = true
       }
       group = []
       groupDefault = false
     }
-    lastTerminates = terminates
     i = i + 1
   }
   // A value no label names falls past every clause, as it was before the
@@ -1684,7 +1686,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   // a `default` catches it, or the discriminant is a union's tag and the
   // labels name every tag it can hold; a `break` or a last clause that falls
   // out of the bottom reaches it too.
-  return (hasDefault || covered) && !broke && lastTerminates
+  return (hasDefault || covered) && !broke && clauses.length > 0
 }
 
 /** `clause` has statements, can reach its own end, and `next` is the clause it would run into. */
