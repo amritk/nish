@@ -1752,7 +1752,7 @@ export const checkGenericCallBound = (
     // where a type parameter is bound beforehand (`findCause`'s witness).
     const deferred =
       (functional && isFunctionParameter(parameters.children[i])) ||
-      isContextualLiteral(args.children[i]) ||
+      isContextualLiteral(unwrapParens(args.children[i])) ||
       isGatheredRest(args.children[i]) ||
       (preset.length > 0 && args.children[i].kind === NodeKind.Null)
     // WP31 §7: an argument keeps its range, so `identity(r)` binds `T` to it.

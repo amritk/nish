@@ -1269,8 +1269,9 @@ const refuseDefaultImport = (ctx: CheckContext, at: Node, name: string, specifie
 /**
  * Refuses the `CPtr` parameters `collectParams` held back, on every function
  * of the module being checked that no call of a `declare function` registered
- * as a C callback (WP66 S6). A function is registered only where it is named,
- * which is its own module, since an exported one keeps the refusal.
+ * as a C callback (WP66 S6). It runs once every instantiation is checked,
+ * because a function given to a function parameter is registered by the
+ * instantiation that passes it on, which another module may declare.
  */
 export const reportCPtrParams = (ctx: CheckContext): void => {
   const sigs = ctx.program.cptrParamSigs

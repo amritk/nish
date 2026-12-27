@@ -241,6 +241,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.27.emitJsonCheckPattern$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: emitJsonCheckPattern$arrow0
@@ -5206,7 +5214,7 @@ function layoutClass(program: CheckedProgram, table: TypeTable, type: i32): Stru
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct
-  pointer program: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:20 TypeTable.isStruct -> @TypeTable.isStruct
@@ -5237,7 +5245,7 @@ function foreignCountWidth(program: CheckedProgram, table: TypeTable, type: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: isUnsignedScalar layoutClass nish_panic_index
-  pointer program: size=1136 writesThrough=false captured=false passedTo=layoutClass#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=layoutClass#0
   pointer table: size=248 writesThrough=false captured=false passedTo=layoutClass#1
   stackSites=0 stackLocals=0
   callee +0:7 isUnsignedScalar -> @isUnsignedScalar
@@ -5444,7 +5452,7 @@ function markTemplateImplements(program: CheckedProgram, decl: Node): void -> @m
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: CheckedProgram.struct CheckedProgram.structTemplate nish_panic_index
-  pointer program: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:14 iface: Node (const)

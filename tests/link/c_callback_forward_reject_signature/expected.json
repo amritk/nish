@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_forward_reject_signature/main.ts","line":4,"column":62,"endLine":4,"endColumn":63,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 2 of `cb_each`: expected (i32) => i32, got (i64) => i32"}
