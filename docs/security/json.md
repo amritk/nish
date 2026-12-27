@@ -1293,7 +1293,9 @@ pack in `tests/json-schema-suite-format`, packed at the same commit. The 88 are
 listed by name, with the reason, in `tests/link/std_json_format/disagree.ts`: 58
 of `idn-hostname` and 8 of `idn-email`, which are formats this module does not
 know and so passes, and 22 of `hostname`, which take a Punycode decoder or
-IDNA's tables to refuse. A test that disagrees and is not listed fails the run,
+IDNA's tables to refuse.
+
+A test that disagrees and is not listed fails the run,
 and so does a listed one that has come to agree ("formats: every case agrees
 with upstream or is listed", "formats: the listed cases"). A program that acts
 on an internationalised name must not take `format` as proof that IDNA allows it.

@@ -3279,11 +3279,14 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
   stackSites=0 stackLocals=0
   local +0:7 n: i32 (let)
   local +1:7 first: i32 (let)
-  local +2:7 last: i32 (let)
-  local +3:7 i: i32 (let)
-  local +5:11 c: i32 (const)
-  callee +5:29 jfUnitAt -> @nish.jfUnitAt
-  callee +11:17 jfIsLdh -> @nish.jfIsLdh
+  local +2:7 second: i32 (let)
+  local +3:7 beforeLast: i32 (let)
+  local +4:7 last: i32 (let)
+  local +5:7 reserved: boolean (let)
+  local +6:7 i: i32 (let)
+  local +8:11 c: i32 (const)
+  callee +8:29 jfUnitAt -> @nish.jfUnitAt
+  callee +20:17 jfIsLdh -> @nish.jfIsLdh
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
