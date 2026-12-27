@@ -552,7 +552,8 @@ typedef struct nishsqlite_conn {
 #define NISH_SQLITE_PLAIN 1
 
 /* The thread's lent record (`nishsqlite_cursor_lend`): the header of the one
- * view a `withRecord` call reads, and the table lengths the lend hid. While
+ * view a `withRecord` call reads, and the table lengths the lend hid. A SQL
+ * function's call (`function_call`) hides the tables the same way. While
  * `nishsqlite_lending` is set the thread's three tables read as empty, so
  * every handle lookup answers NULL and every call that names a handle answers
  * SQLITE_MISUSE, with no check on any call's path (the lend clears the
@@ -3062,10 +3063,35 @@ static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
   return SQLITE_OK;
 }
 
-/* The lent cursor's cached pair, which the give-back puts back, so the walk's
- * next call on it hits the pair as it did before the lend. */
+/* The cursor lookup's cached pair, which `tables_show` puts back, so the
+ * walk's next call on it hits the pair as it did before. */
 static NISH_TLS int32_t nishsqlite_lent_h;
 static NISH_TLS nishsqlite_cursor *nishsqlite_lent_cur;
+
+/* Hides the thread's three tables until `tables_show`: every handle then
+ * names nothing. The cached pair would answer its cursor past the hidden
+ * tables; with the tables empty no lookup fills it again until `tables_show`,
+ * which puts it back: with every handle naming nothing, no call can give a
+ * slot back in between. */
+static void tables_hide(void) {
+  nishsqlite_lending = 1;
+  nishsqlite_hidden[0] = nishsqlite_dbs.len;
+  nishsqlite_hidden[1] = nishsqlite_stmts.len;
+  nishsqlite_hidden[2] = nishsqlite_cursors.len;
+  nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
+  nishsqlite_lent_h = nishsqlite_last_h;
+  nishsqlite_lent_cur = nishsqlite_last_cur;
+  cursor_forget();
+}
+
+static void tables_show(void) {
+  nishsqlite_dbs.len = nishsqlite_hidden[0];
+  nishsqlite_stmts.len = nishsqlite_hidden[1];
+  nishsqlite_cursors.len = nishsqlite_hidden[2];
+  nishsqlite_lending = 0;
+  nishsqlite_last_h = nishsqlite_lent_h;
+  nishsqlite_last_cur = nishsqlite_lent_cur;
+}
 
 nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_cursor *cur = cursor_of(h);
@@ -3077,22 +3103,8 @@ nish_array *nishsqlite_cursor_lend(int32_t h) {
     nishsqlite_lend_rc = rc;
     return NULL;
   }
-  nishsqlite_lending = 1;
   nishsqlite_lend_mx = mx;
-  nishsqlite_hidden[0] = nishsqlite_dbs.len;
-  nishsqlite_hidden[1] = nishsqlite_stmts.len;
-  nishsqlite_hidden[2] = nishsqlite_cursors.len;
-  nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
-  /* The cached pair names the lent cursor (this lookup filled it) and would
-   * answer it past the hidden tables; with the tables empty no lookup fills it
-   * again until the give-back, which puts it back: with every handle naming
-   * nothing, no call can give a slot back while the lend holds. It is kept
-   * from the pair itself, not from `h` and `cur`, which would then be held
-   * across the record's read, and only here, so a lend refused inside the
-   * lend (its lookup answered NULL) keeps nothing. */
-  nishsqlite_lent_h = nishsqlite_last_h;
-  nishsqlite_lent_cur = nishsqlite_last_cur;
-  cursor_forget();
+  tables_hide();
   return &nishsqlite_window;
 }
 
@@ -3107,12 +3119,177 @@ int32_t nishsqlite_cursor_give_back(nish_array *window) {
   nishsqlite_window.len = 0;
   nishsqlite_window.cap = 0;
   nishsqlite_window.data = NULL;
-  nishsqlite_dbs.len = nishsqlite_hidden[0];
-  nishsqlite_stmts.len = nishsqlite_hidden[1];
-  nishsqlite_cursors.len = nishsqlite_hidden[2];
-  nishsqlite_lending = 0;
-  nishsqlite_last_h = nishsqlite_lent_h;
-  nishsqlite_last_cur = nishsqlite_lent_cur;
+  tables_show();
   sqlite3_mutex_leave(nishsqlite_lend_mx);
   return SQLITE_OK;
+}
+
+/* ---- SQL functions ------------------------------------------------------ */
+
+/* A SQL function written in the program. SQLite is given `function_call`
+ * below and the program's number for the function, never a function of the
+ * program: `nishsqlite_step_with` lends the program's dispatcher for one step,
+ * and with none lent a call is an error of the statement.
+ *
+ * While the dispatcher runs the thread's handle tables are hidden, as inside a
+ * record's lend, so a step, a prepare or a close on any connection of the
+ * thread answers SQLITE_MISUSE and SQLite is not entered again beneath its own
+ * call. The dispatcher reaches the call's arguments and result by the call's
+ * number, which names it only while it runs. */
+
+typedef void (*nishsqlite_dispatcher)(int32_t call);
+
+static NISH_TLS nishsqlite_dispatcher nishsqlite_dispatch;
+static NISH_TLS sqlite3_context *nishsqlite_call_ctx; /* NULL when no call runs */
+static NISH_TLS sqlite3_value **nishsqlite_call_argv;
+static NISH_TLS int32_t nishsqlite_call_argc;
+static NISH_TLS uint32_t nishsqlite_call_seq;
+
+static void function_call(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
+  if (nishsqlite_dispatch == NULL) {
+    sqlite3_result_error(ctx, "a statement that calls a function of the program needs stepWith", -1);
+    return;
+  }
+  tables_hide();
+  nishsqlite_call_ctx = ctx;
+  nishsqlite_call_argc = argc;
+  nishsqlite_call_argv = argv;
+  nishsqlite_dispatch((int32_t)++nishsqlite_call_seq);
+  nishsqlite_call_ctx = NULL;
+  tables_show();
+}
+
+/* Registers `name` with `nargs` arguments, or any number for -1, as the
+ * program's function `id`. SQLITE_DIRECTONLY always: a view, a trigger or an
+ * index in a file the program did not write cannot call it. */
+int32_t nishsqlite_create_function(int32_t h, int32_t id, const char *name, int32_t nargs,
+                                   int32_t deterministic) {
+  sqlite3 *db = db_of(h);
+  if (db == NULL) return SQLITE_MISUSE;
+  int flags = SQLITE_UTF8 | SQLITE_DIRECTONLY | (deterministic ? SQLITE_DETERMINISTIC : 0);
+  return sqlite3_create_function_v2(db, name, nargs, flags, (void *)(intptr_t)id, function_call, NULL,
+                                    NULL, NULL);
+}
+
+/* `nishsqlite_step`, with `dispatch` lent to the functions the step calls. A
+ * dispatcher that calls this again is refused by the hidden tables, and the
+ * outer step's dispatcher is put back. */
+int32_t nishsqlite_step_with(int32_t h, nishsqlite_dispatcher dispatch) {
+  nishsqlite_dispatcher outer = nishsqlite_dispatch;
+  nishsqlite_dispatch = dispatch;
+  int32_t rc = nishsqlite_step(h);
+  nishsqlite_dispatch = outer;
+  return rc;
+}
+
+/* The running call, when `call` is its number; NULL otherwise. */
+static inline sqlite3_context *call_of(int32_t call) {
+  return (uint32_t)call == nishsqlite_call_seq ? nishsqlite_call_ctx : NULL;
+}
+
+/* Argument `i` of the running call; NULL for one that is not there. */
+static sqlite3_value *arg_of(int32_t call, int32_t i) {
+  return call_of(call) && i >= 0 && i < nishsqlite_call_argc ? nishsqlite_call_argv[i] : NULL;
+}
+
+/* These answer 0, SQLITE_NULL and NULL where there is no value, as the
+ * column readers do. */
+int32_t nishsqlite_call_function(int32_t call) {
+  sqlite3_context *ctx = call_of(call);
+  return ctx ? (int32_t)(intptr_t)sqlite3_user_data(ctx) : 0;
+}
+
+int32_t nishsqlite_arg_count(int32_t call) { return call_of(call) ? nishsqlite_call_argc : 0; }
+
+int32_t nishsqlite_arg_type(int32_t call, int32_t i) {
+  sqlite3_value *v = arg_of(call, i);
+  return v ? sqlite3_value_type(v) : SQLITE_NULL;
+}
+
+int64_t nishsqlite_arg_i64(int32_t call, int32_t i) {
+  sqlite3_value *v = arg_of(call, i);
+  return v ? sqlite3_value_int64(v) : 0;
+}
+
+double nishsqlite_arg_f64(int32_t call, int32_t i) {
+  sqlite3_value *v = arg_of(call, i);
+  return v ? sqlite3_value_double(v) : 0.0;
+}
+
+const char *nishsqlite_arg_text(int32_t call, int32_t i) {
+  sqlite3_value *v = arg_of(call, i);
+  return v ? (const char *)sqlite3_value_text(v) : NULL;
+}
+
+/* Copies argument `i` into `buf` at `at` and answers its length, with
+ * `nishsqlite_column_into`'s rules and refusals. */
+int32_t nishsqlite_arg_into(int32_t call, int32_t i, uint8_t *buf, uint64_t n, int32_t at) {
+  if (call_of(call) == NULL || at < 0 || (uint64_t)at > n) return -SQLITE_MISUSE;
+  sqlite3_value *v = arg_of(call, i);
+  if (v == NULL) return -SQLITE_RANGE;
+  int type = sqlite3_value_type(v);
+  const void *p = type == SQLITE_BLOB ? sqlite3_value_blob(v) : (const void *)sqlite3_value_text(v);
+  if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
+  int32_t len = sqlite3_value_bytes(v);
+  if (p != NULL && (uint64_t)len <= n - (uint64_t)at) memcpy(buf + at, p, (size_t)len);
+  return len;
+}
+
+/* The call whose result may be set: `call` running, with no error set yet.
+ * SQLite reads an error's text from the result, so a value set after one would
+ * replace the message. A setter answers nothing, since one that fails has
+ * failed the statement. */
+static sqlite3_context *result_of(int32_t call) {
+  sqlite3_context *ctx = call_of(call);
+  return ctx && ctx->isError == 0 ? ctx : NULL;
+}
+
+void nishsqlite_result_i64(int32_t call, int64_t v) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_int64(ctx, v);
+}
+
+void nishsqlite_result_f64(int32_t call, double v) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_double(ctx, v);
+}
+
+void nishsqlite_result_null(int32_t call) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_null(ctx);
+}
+
+void nishsqlite_result_text(int32_t call, const char *text) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_text(ctx, text, -1, SQLITE_TRANSIENT);
+}
+
+/* Fails the statement with SQLITE_MISUSE, for a result the caller refused. */
+void nishsqlite_result_misuse(int32_t call) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_error_code(ctx, SQLITE_MISUSE);
+}
+
+/* `buf[off, off + len)` as text, or as a blob, with `nishsqlite_bind_bytes`'s
+ * window; one outside the buffer is `nishsqlite_result_misuse`. */
+void nishsqlite_result_bytes(int32_t call, const uint8_t *buf, uint64_t n, int32_t off, int32_t len,
+                             int32_t blob) {
+  if (off < 0 || len < 0 || (uint64_t)off + (uint64_t)len > n) {
+    nishsqlite_result_misuse(call);
+    return;
+  }
+  sqlite3_context *ctx = result_of(call);
+  if (ctx == NULL) return;
+  const void *p = len == 0 ? (const void *)"" : (const void *)(buf + off);
+  if (blob) {
+    sqlite3_result_blob(ctx, p, len, SQLITE_TRANSIENT);
+  } else {
+    sqlite3_result_text(ctx, (const char *)p, len, SQLITE_TRANSIENT);
+  }
+}
+
+/* Fails the statement with `message` (SQLITE_ERROR). */
+void nishsqlite_result_error(int32_t call, const char *message) {
+  sqlite3_context *ctx = result_of(call);
+  if (ctx) sqlite3_result_error(ctx, message, -1);
 }

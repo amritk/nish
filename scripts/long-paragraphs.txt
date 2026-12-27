@@ -165,7 +165,7 @@ docs/security/sandbox.md 11
 docs/security/secret.md 4
 docs/security/serve.md 6
 docs/security/shm.md 3
-docs/security/sqlite.md 25
+docs/security/sqlite.md 24
 docs/security/static.md 4
 docs/security/temporal-tz.md 7
 docs/security/tls.md 40

@@ -99,12 +99,13 @@ struct Database (class) size=4 align=4 exported
   method reopenCursorCode -> @nish.Database.reopenCursorCode
   method closeToReopen -> @nish.Database.closeToReopen
   method prepare -> @nish.Database.prepare
+  method createFunction -> @nish.Database.createFunction
   method error -> @nish.Database.error
   method lastInsertRowid -> @nish.Database.lastInsertRowid
   method changes -> @nish.Database.changes
   method close -> @nish.Database.close
 struct Statement (class) size=4 align=4 exported
-  field handle: i32 index=0 offset=0
+  field handle: i32 index=0 offset=0 readonly
   constructor -> @nish.Statement.constructor
   method bindI64 -> @nish.Statement.bindI64
   method bindF64 -> @nish.Statement.bindF64
@@ -124,6 +125,23 @@ struct Statement (class) size=4 align=4 exported
   method columnText -> @nish.Statement.columnText
   method columnInto -> @nish.Statement.columnInto
   method error -> @nish.Statement.error
+struct FunctionCall (class) size=4 align=4 exported
+  field call: i32 index=0 offset=0
+  constructor -> @nish.FunctionCall.constructor
+  method id -> @nish.FunctionCall.id
+  method argCount -> @nish.FunctionCall.argCount
+  method argType -> @nish.FunctionCall.argType
+  method argI64 -> @nish.FunctionCall.argI64
+  method argF64 -> @nish.FunctionCall.argF64
+  method argText -> @nish.FunctionCall.argText
+  method argInto -> @nish.FunctionCall.argInto
+  method resultI64 -> @nish.FunctionCall.resultI64
+  method resultF64 -> @nish.FunctionCall.resultF64
+  method resultNull -> @nish.FunctionCall.resultNull
+  method resultText -> @nish.FunctionCall.resultText
+  method resultTextBytes -> @nish.FunctionCall.resultTextBytes
+  method resultBlob -> @nish.FunctionCall.resultBlob
+  method resultError -> @nish.FunctionCall.resultError
 struct Cursor (class) size=24 align=8 exported
   field rowIo: u8[] index=0 offset=0
   field handle: i32 index=1 offset=8
@@ -359,6 +377,72 @@ function nishsqlite_cursor_step_status(h: i32): i32 -> @nishsqlite_cursor_step_s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   stackSites=0 stackLocals=0
+function nishsqlite_create_function(h: i32, id: i32, name: string, nargs: i32, deterministic: i32): i32 -> @nishsqlite_create_function
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_step_with(h: i32, dispatch: (i32) => void): i32 -> @nishsqlite_step_with
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_call_function(call: i32): i32 -> @nishsqlite_call_function
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_count(call: i32): i32 -> @nishsqlite_arg_count
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_type(call: i32, i: i32): i32 -> @nishsqlite_arg_type
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_i64(call: i32, i: i32): i64 -> @nishsqlite_arg_i64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_f64(call: i32, i: i32): f64 -> @nishsqlite_arg_f64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_text(call: i32, i: i32): string | null -> @nishsqlite_arg_text
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_arg_into(call: i32, i: i32, buf: u8[], n: u64, at: i32): i32 -> @nishsqlite_arg_into
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishsqlite_result_i64(call: i32, v: i64): void -> @nishsqlite_result_i64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_result_f64(call: i32, v: f64): void -> @nishsqlite_result_f64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_result_null(call: i32): void -> @nishsqlite_result_null
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_result_text(call: i32, text: string): void -> @nishsqlite_result_text
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_result_misuse(call: i32): void -> @nishsqlite_result_misuse
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishsqlite_result_bytes(call: i32, buf: readonly u8[], n: u64, off: i32, len: i32, blob: i32): void -> @nishsqlite_result_bytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function nishsqlite_result_error(call: i32, message: string): void -> @nishsqlite_result_error
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
 function sqlite3_errstr(code: i32): string | null -> @sqlite3_errstr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
@@ -407,6 +491,10 @@ function steppedRowid(h: i32, r: i64): Result<i64, i32> -> @nish.steppedRowid
   stackSites=3 stackLocals=0
   local +0:9 status: i32 (const)
   callee +0:23 nishsqlite_cursor_step_status -> @nishsqlite_cursor_step_status
+function stepped(rc: i32): Result<boolean, i32> -> @nish.stepped
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  escaping: rc
+  stackSites=3 stackLocals=0
 function codeOf(r: i32): i32 -> @nish.codeOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -567,6 +655,15 @@ function Database.prepare(this: Database, sql: string): Result<Statement, Sqlite
   callee +4:18 Database.error -> @nish.Database.error
   callee +4:29 codeOf -> @nish.codeOf
   callee +6:15 new Statement -> @nish.Statement.constructor
+function Database.createFunction(this: Database, id: i32, name: string, args: i32, deterministic: boolean): Result<void, i32> -> @nish.Database.createFunction [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via nishsqlite_create_function
+  escaping: args id name
+  calls: nish.done nish_str_index_of nish_str_index_of_from nishsqlite_create_function
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=2 stackLocals=0
+  callee +0:12 done -> @nish.done
+  callee +0:17 nishsqlite_create_function -> @nishsqlite_create_function
 function Database.error(this: Database, code: i32): SqliteError -> @nish.Database.error [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via nish.messageFor
@@ -671,11 +768,11 @@ function Statement.clearBindings(this: Statement): Result<void, i32> -> @nish.St
 function Statement.step(this: Statement): Result<boolean, i32> -> @nish.Statement.step [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_step
-  calls: nishsqlite_step
+  calls: nish.stepped nishsqlite_step
   pointer this: size=4 writesThrough=false captured=false
-  stackSites=3 stackLocals=0
-  local +0:11 rc: i32 (const)
-  callee +0:21 nishsqlite_step -> @nishsqlite_step
+  stackSites=1 stackLocals=0
+  callee +0:12 stepped -> @nish.stepped
+  callee +0:20 nishsqlite_step -> @nishsqlite_step
 function Statement.reset(this: Statement): Result<void, i32> -> @nish.Statement.reset [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_reset
@@ -760,6 +857,127 @@ function Statement.error(this: Statement, code: i32): SqliteError -> @nish.State
   callee +0:12 new SqliteError -> @nish.SqliteError.constructor
   callee +0:34 messageFor -> @nish.messageFor
   callee +0:51 nishsqlite_stmt_errmsg -> @nishsqlite_stmt_errmsg
+function FunctionCall.constructor(this: FunctionCall, call: i32): void -> @nish.FunctionCall.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: call
+  pointer this: size=4 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function FunctionCall.id(this: FunctionCall): i32 -> @nish.FunctionCall.id [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_call_function
+  calls: nishsqlite_call_function
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_call_function -> @nishsqlite_call_function
+function FunctionCall.argCount(this: FunctionCall): i32 -> @nish.FunctionCall.argCount [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_arg_count
+  calls: nishsqlite_arg_count
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_arg_count -> @nishsqlite_arg_count
+function FunctionCall.argType(this: FunctionCall, i: i32): i32 -> @nish.FunctionCall.argType [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_arg_type
+  escaping: i
+  calls: nishsqlite_arg_type
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_arg_type -> @nishsqlite_arg_type
+function FunctionCall.argI64(this: FunctionCall, i: i32): i64 -> @nish.FunctionCall.argI64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_arg_i64
+  escaping: i
+  calls: nishsqlite_arg_i64
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_arg_i64 -> @nishsqlite_arg_i64
+function FunctionCall.argF64(this: FunctionCall, i: i32): f64 -> @nish.FunctionCall.argF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_arg_f64
+  escaping: i
+  calls: nishsqlite_arg_f64
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_arg_f64 -> @nishsqlite_arg_f64
+function FunctionCall.argText(this: FunctionCall, i: i32): string | null -> @nish.FunctionCall.argText [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_arg_text
+  escaping: i
+  calls: nish_str_new nishsqlite_arg_text
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_arg_text -> @nishsqlite_arg_text
+function FunctionCall.argInto(this: FunctionCall, i: i32, buf: u8[], at: i32): Result<i32, i32> -> @nish.FunctionCall.argInto [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  sharedWrite: +0:20
+  escaping: at i
+  calls: nish.codeOf nishsqlite_arg_into
+  pointer this: size=4 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nishsqlite_arg_into#2
+  stackSites=2 stackLocals=0
+  local +0:11 n: i32 (const)
+  callee +0:20 nishsqlite_arg_into -> @nishsqlite_arg_into
+  callee +2:18 codeOf -> @nish.codeOf
+function FunctionCall.resultI64(this: FunctionCall, v: i64): void -> @nish.FunctionCall.resultI64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_i64
+  escaping: v
+  calls: nishsqlite_result_i64
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 nishsqlite_result_i64 -> @nishsqlite_result_i64
+function FunctionCall.resultF64(this: FunctionCall, v: f64): void -> @nish.FunctionCall.resultF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_f64
+  escaping: v
+  calls: nishsqlite_result_f64
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 nishsqlite_result_f64 -> @nishsqlite_result_f64
+function FunctionCall.resultNull(this: FunctionCall): void -> @nish.FunctionCall.resultNull [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_null
+  calls: nishsqlite_result_null
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 nishsqlite_result_null -> @nishsqlite_result_null
+function FunctionCall.resultText(this: FunctionCall, text: string): void -> @nish.FunctionCall.resultText [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_misuse
+  escaping: text
+  calls: nish_str_index_of nish_str_index_of_from nishsqlite_result_misuse nishsqlite_result_text
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:7 nishsqlite_result_misuse -> @nishsqlite_result_misuse
+  callee +2:7 nishsqlite_result_text -> @nishsqlite_result_text
+function FunctionCall.resultTextBytes(this: FunctionCall, buf: readonly u8[], off: i32, len: i32): void -> @nish.FunctionCall.resultTextBytes [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_bytes
+  escaping: len off
+  calls: nishsqlite_result_bytes
+  pointer this: size=4 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nishsqlite_result_bytes#1
+  stackSites=0 stackLocals=0
+  callee +0:5 nishsqlite_result_bytes -> @nishsqlite_result_bytes
+function FunctionCall.resultBlob(this: FunctionCall, buf: readonly u8[], off: i32, len: i32): void -> @nish.FunctionCall.resultBlob [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_bytes
+  escaping: len off
+  calls: nishsqlite_result_bytes
+  pointer this: size=4 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nishsqlite_result_bytes#1
+  stackSites=0 stackLocals=0
+  callee +0:5 nishsqlite_result_bytes -> @nishsqlite_result_bytes
+function FunctionCall.resultError(this: FunctionCall, message: string): void -> @nish.FunctionCall.resultError [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nishsqlite_result_misuse
+  escaping: message
+  calls: nish_str_index_of nish_str_index_of_from nishsqlite_result_error nishsqlite_result_misuse
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:7 nishsqlite_result_misuse -> @nishsqlite_result_misuse
+  callee +2:7 nishsqlite_result_error -> @nishsqlite_result_error
 function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32 -> @nishsqlite_cursor_count_range
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign

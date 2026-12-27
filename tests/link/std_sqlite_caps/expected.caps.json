@@ -19,7 +19,7 @@
               "witnesses": {
                 "ffi": [
                   { "function": "main", "at": "main.ts:7:14", "calls": "openDatabase" },
-                  { "function": "openDatabase", "at": "std/sqlite.ts:395:18", "calls": "nishsqlite_open" }
+                  { "function": "openDatabase", "at": "std/sqlite.ts:459:18", "calls": "nishsqlite_open" }
                 ]
               },
               "panics": []
@@ -110,7 +110,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.close", "at": "std/sqlite.ts:1475:17", "calls": "nishsqlite_cursor_close" }
+                  { "function": "Cursor.close", "at": "std/sqlite.ts:1777:17", "calls": "nishsqlite_cursor_close" }
                 ]
               },
               "panics": []
@@ -121,7 +121,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.columnI64", "at": "std/sqlite.ts:1318:12", "calls": "nishsqlite_cursor_column_i64" }
+                  { "function": "Cursor.columnI64", "at": "std/sqlite.ts:1620:12", "calls": "nishsqlite_cursor_column_i64" }
                 ]
               },
               "panics": []
@@ -132,11 +132,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.columnInto", "at": "std/sqlite.ts:1335:20", "calls": "nishsqlite_cursor_column_into" }
+                  { "function": "Cursor.columnInto", "at": "std/sqlite.ts:1637:20", "calls": "nishsqlite_cursor_column_into" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1335:66", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1637:66", "proven": true }
               ]
             },
             {
@@ -145,7 +145,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.columnType", "at": "std/sqlite.ts:1303:20", "calls": "nishsqlite_cursor_column_type" }
+                  { "function": "Cursor.columnType", "at": "std/sqlite.ts:1605:20", "calls": "nishsqlite_cursor_column_type" }
                 ]
               },
               "panics": []
@@ -156,8 +156,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:999:18", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1001:20", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:1301:18", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1303:20", "allowed": true }
               ]
             },
             {
@@ -166,14 +166,14 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.countRange", "at": "std/sqlite.ts:1202:20", "calls": "nishsqlite_cursor_count_range" }
+                  { "function": "Cursor.countRange", "at": "std/sqlite.ts:1504:20", "calls": "nishsqlite_cursor_count_range" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1211:63", "proven": true },
-                { "kind": "array-length", "at": "std/sqlite.ts:1215:30", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1215:30", "allowed": true },
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1217:67", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1513:63", "proven": true },
+                { "kind": "array-length", "at": "std/sqlite.ts:1517:30", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1517:30", "allowed": true },
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1519:67", "proven": true }
               ]
             },
             {
@@ -182,12 +182,12 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.error", "at": "std/sqlite.ts:1486:34", "calls": "describe" },
-                  { "function": "describe", "at": "std/sqlite.ts:270:16", "calls": "sqlite3_errstr" }
+                  { "function": "Cursor.error", "at": "std/sqlite.ts:1788:34", "calls": "describe" },
+                  { "function": "describe", "at": "std/sqlite.ts:323:16", "calls": "sqlite3_errstr" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:1486:12", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:1788:12", "allowed": true }
               ]
             },
             {
@@ -196,7 +196,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.first", "at": "std/sqlite.ts:1024:18", "calls": "nishsqlite_cursor_first" }
+                  { "function": "Cursor.first", "at": "std/sqlite.ts:1326:18", "calls": "nishsqlite_cursor_first" }
                 ]
               },
               "panics": []
@@ -207,7 +207,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.keyI64", "at": "std/sqlite.ts:1133:17", "calls": "nishsqlite_key_i64" }
+                  { "function": "Cursor.keyI64", "at": "std/sqlite.ts:1435:17", "calls": "nishsqlite_key_i64" }
                 ]
               },
               "panics": []
@@ -218,7 +218,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.keyReset", "at": "std/sqlite.ts:1122:17", "calls": "nishsqlite_key_reset" }
+                  { "function": "Cursor.keyReset", "at": "std/sqlite.ts:1424:17", "calls": "nishsqlite_key_reset" }
                 ]
               },
               "panics": []
@@ -229,7 +229,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.keyText", "at": "std/sqlite.ts:1148:17", "calls": "nishsqlite_key_text" }
+                  { "function": "Cursor.keyText", "at": "std/sqlite.ts:1450:17", "calls": "nishsqlite_key_text" }
                 ]
               },
               "panics": []
@@ -240,11 +240,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.keyTextBytes", "at": "std/sqlite.ts:1161:17", "calls": "nishsqlite_key_bytes" }
+                  { "function": "Cursor.keyTextBytes", "at": "std/sqlite.ts:1463:17", "calls": "nishsqlite_key_bytes" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1161:51", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1463:51", "proven": true }
               ]
             },
             {
@@ -253,7 +253,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.last", "at": "std/sqlite.ts:1034:18", "calls": "nishsqlite_cursor_last" }
+                  { "function": "Cursor.last", "at": "std/sqlite.ts:1336:18", "calls": "nishsqlite_cursor_last" }
                 ]
               },
               "panics": []
@@ -264,7 +264,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.next", "at": "std/sqlite.ts:1045:18", "calls": "nishsqlite_cursor_next" }
+                  { "function": "Cursor.next", "at": "std/sqlite.ts:1347:18", "calls": "nishsqlite_cursor_next" }
                 ]
               },
               "panics": []
@@ -275,7 +275,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.nextRowid", "at": "std/sqlite.ts:1087:38", "calls": "nishsqlite_cursor_next_rowid" }
+                  { "function": "Cursor.nextRowid", "at": "std/sqlite.ts:1389:38", "calls": "nishsqlite_cursor_next_rowid" }
                 ]
               },
               "panics": []
@@ -286,7 +286,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.previous", "at": "std/sqlite.ts:1055:18", "calls": "nishsqlite_cursor_previous" }
+                  { "function": "Cursor.previous", "at": "std/sqlite.ts:1357:18", "calls": "nishsqlite_cursor_previous" }
                 ]
               },
               "panics": []
@@ -297,7 +297,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.previousRowid", "at": "std/sqlite.ts:1098:38", "calls": "nishsqlite_cursor_previous_rowid" }
+                  { "function": "Cursor.previousRowid", "at": "std/sqlite.ts:1400:38", "calls": "nishsqlite_cursor_previous_rowid" }
                 ]
               },
               "panics": []
@@ -308,56 +308,56 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.readRow", "at": "std/sqlite.ts:1416:20", "calls": "nishsqlite_cursor_read_row" }
+                  { "function": "Cursor.readRow", "at": "std/sqlite.ts:1718:20", "calls": "nishsqlite_cursor_read_row" }
                 ]
               },
               "panics": [
-                { "kind": "divide", "at": "std/sqlite.ts:1412:28", "proven": true },
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1416:60", "proven": true },
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1416:82", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1429:25", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1434:57", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1434:101", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1435:7", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1437:29", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1438:7", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1441:17", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1441:20", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1441:38", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1441:41", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1441:65", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1441:68", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1441:93", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1441:96", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1442:9", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1443:9", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1443:15", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1444:9", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1444:15", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1445:26", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1448:9", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1452:23", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1452:26", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1453:26", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1453:29", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1454:27", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1454:30", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1454:62", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1454:65", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1455:27", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1455:30", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1456:28", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1456:31", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1457:29", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1457:32", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1457:64", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1457:67", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1459:9", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1459:15", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1460:9", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1460:15", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1462:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1463:7", "proven": true }
+                { "kind": "divide", "at": "std/sqlite.ts:1714:28", "proven": true },
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1718:60", "proven": true },
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1718:82", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1731:25", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1736:57", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1736:101", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1737:7", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1739:29", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1740:7", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1743:17", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1743:20", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1743:38", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1743:41", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1743:65", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1743:68", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1743:93", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1743:96", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1744:9", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1745:9", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1745:15", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1746:9", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1746:15", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1747:26", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1750:9", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1754:23", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1754:26", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1755:26", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1755:29", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1756:27", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1756:30", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1756:62", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1756:65", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1757:27", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1757:30", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1758:28", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1758:31", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1759:29", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1759:32", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1759:64", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1759:67", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1761:9", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1761:15", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1762:9", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1762:15", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1764:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1765:7", "proven": true }
               ]
             },
             {
@@ -373,11 +373,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.record", "at": "std/sqlite.ts:1244:20", "calls": "nishsqlite_cursor_record" }
+                  { "function": "Cursor.record", "at": "std/sqlite.ts:1546:20", "calls": "nishsqlite_cursor_record" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:1244:58", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1546:58", "proven": true }
               ]
             },
             {
@@ -386,7 +386,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.rowid", "at": "std/sqlite.ts:1288:12", "calls": "nishsqlite_cursor_rowid" }
+                  { "function": "Cursor.rowid", "at": "std/sqlite.ts:1590:12", "calls": "nishsqlite_cursor_rowid" }
                 ]
               },
               "panics": []
@@ -397,7 +397,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.seek", "at": "std/sqlite.ts:1177:18", "calls": "nishsqlite_cursor_seek" }
+                  { "function": "Cursor.seek", "at": "std/sqlite.ts:1479:18", "calls": "nishsqlite_cursor_seek" }
                 ]
               },
               "panics": []
@@ -408,7 +408,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Cursor.seekRowid", "at": "std/sqlite.ts:1111:18", "calls": "nishsqlite_cursor_seek_rowid" }
+                  { "function": "Cursor.seekRowid", "at": "std/sqlite.ts:1413:18", "calls": "nishsqlite_cursor_seek_rowid" }
                 ]
               },
               "panics": []
@@ -419,16 +419,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "pop", "at": "std/sqlite.ts:1368:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1370:59", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1371:22", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1371:37", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1371:65", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1372:7", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1373:7", "allowed": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1375:33", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1376:35", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1377:9", "allowed": true }
+                { "kind": "pop", "at": "std/sqlite.ts:1670:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1672:59", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1673:22", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1673:37", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1673:65", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1674:7", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1675:7", "allowed": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1677:33", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1678:35", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1679:9", "allowed": true }
               ]
             },
             {
@@ -437,8 +437,8 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.begin", "at": "std/sqlite.ts:443:12", "calls": "Database.exec" },
-                  { "function": "Database.exec", "at": "std/sqlite.ts:433:17", "calls": "nishsqlite_exec" }
+                  { "function": "Database.begin", "at": "std/sqlite.ts:507:12", "calls": "Database.exec" },
+                  { "function": "Database.exec", "at": "std/sqlite.ts:497:17", "calls": "nishsqlite_exec" }
                 ]
               },
               "panics": []
@@ -449,7 +449,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.beginRead", "at": "std/sqlite.ts:474:17", "calls": "nishsqlite_begin_read" }
+                  { "function": "Database.beginRead", "at": "std/sqlite.ts:538:17", "calls": "nishsqlite_begin_read" }
                 ]
               },
               "panics": []
@@ -460,7 +460,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.changes", "at": "std/sqlite.ts:660:12", "calls": "nishsqlite_changes" }
+                  { "function": "Database.changes", "at": "std/sqlite.ts:756:12", "calls": "nishsqlite_changes" }
                 ]
               },
               "panics": []
@@ -471,7 +471,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.close", "at": "std/sqlite.ts:673:17", "calls": "nishsqlite_close" }
+                  { "function": "Database.close", "at": "std/sqlite.ts:769:17", "calls": "nishsqlite_close" }
                 ]
               },
               "panics": []
@@ -482,8 +482,8 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.closeToReopen", "at": "std/sqlite.ts:605:20", "calls": "Cursor.close" },
-                  { "function": "Cursor.close", "at": "std/sqlite.ts:1475:17", "calls": "nishsqlite_cursor_close" }
+                  { "function": "Database.closeToReopen", "at": "std/sqlite.ts:669:20", "calls": "Cursor.close" },
+                  { "function": "Cursor.close", "at": "std/sqlite.ts:1777:17", "calls": "nishsqlite_cursor_close" }
                 ]
               },
               "panics": []
@@ -494,8 +494,8 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.commit", "at": "std/sqlite.ts:453:12", "calls": "Database.exec" },
-                  { "function": "Database.exec", "at": "std/sqlite.ts:433:17", "calls": "nishsqlite_exec" }
+                  { "function": "Database.commit", "at": "std/sqlite.ts:517:12", "calls": "Database.exec" },
+                  { "function": "Database.exec", "at": "std/sqlite.ts:497:17", "calls": "nishsqlite_exec" }
                 ]
               },
               "panics": []
@@ -508,19 +508,30 @@
               "panics": []
             },
             {
+              "name": "Database.createFunction",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "Database.createFunction", "at": "std/sqlite.ts:725:17", "calls": "nishsqlite_create_function" }
+                ]
+              },
+              "panics": []
+            },
+            {
               "name": "Database.cursorError",
               "exported": true,
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.cursorError", "at": "std/sqlite.ts:536:12", "calls": "Database.error" },
-                  { "function": "Database.error", "at": "std/sqlite.ts:641:51", "calls": "nishsqlite_errmsg" }
+                  { "function": "Database.cursorError", "at": "std/sqlite.ts:600:12", "calls": "Database.error" },
+                  { "function": "Database.error", "at": "std/sqlite.ts:737:51", "calls": "nishsqlite_errmsg" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:530:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:534:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:534:36", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:594:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:598:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:598:36", "allowed": true }
               ]
             },
             {
@@ -529,7 +540,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:524:12", "calls": "nishsqlite_cursor_open" }
+                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:588:12", "calls": "nishsqlite_cursor_open" }
                 ]
               },
               "panics": []
@@ -540,7 +551,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.endRead", "at": "std/sqlite.ts:484:17", "calls": "nishsqlite_end_read" }
+                  { "function": "Database.endRead", "at": "std/sqlite.ts:548:17", "calls": "nishsqlite_end_read" }
                 ]
               },
               "panics": []
@@ -551,12 +562,12 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.error", "at": "std/sqlite.ts:641:51", "calls": "nishsqlite_errmsg" }
+                  { "function": "Database.error", "at": "std/sqlite.ts:737:51", "calls": "nishsqlite_errmsg" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:641:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:641:51", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:737:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:737:51", "allowed": true }
               ]
             },
             {
@@ -565,7 +576,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.exec", "at": "std/sqlite.ts:433:17", "calls": "nishsqlite_exec" }
+                  { "function": "Database.exec", "at": "std/sqlite.ts:497:17", "calls": "nishsqlite_exec" }
                 ]
               },
               "panics": []
@@ -576,7 +587,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.lastInsertRowid", "at": "std/sqlite.ts:650:12", "calls": "nishsqlite_last_insert_rowid" }
+                  { "function": "Database.lastInsertRowid", "at": "std/sqlite.ts:746:12", "calls": "nishsqlite_last_insert_rowid" }
                 ]
               },
               "panics": []
@@ -587,14 +598,14 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.openCursor", "at": "std/sqlite.ts:507:20", "calls": "Database.cursorHandle" },
-                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:524:12", "calls": "nishsqlite_cursor_open" }
+                  { "function": "Database.openCursor", "at": "std/sqlite.ts:571:20", "calls": "Database.cursorHandle" },
+                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:588:12", "calls": "nishsqlite_cursor_open" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:509:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:511:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:511:15", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:573:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:575:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:575:15", "allowed": true }
               ]
             },
             {
@@ -603,15 +614,15 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.prepare", "at": "std/sqlite.ts:625:20", "calls": "nishsqlite_prepare" }
+                  { "function": "Database.prepare", "at": "std/sqlite.ts:689:20", "calls": "nishsqlite_prepare" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:623:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:623:18", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:627:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:629:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:629:15", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:687:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:687:18", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:691:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:693:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:693:15", "allowed": true }
               ]
             },
             {
@@ -620,14 +631,14 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.reopenCursor", "at": "std/sqlite.ts:560:18", "calls": "Database.error" },
-                  { "function": "Database.error", "at": "std/sqlite.ts:641:51", "calls": "nishsqlite_errmsg" }
+                  { "function": "Database.reopenCursor", "at": "std/sqlite.ts:624:18", "calls": "Database.error" },
+                  { "function": "Database.error", "at": "std/sqlite.ts:737:51", "calls": "nishsqlite_errmsg" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:560:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:564:14", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:567:12", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:624:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:628:14", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:631:12", "allowed": true }
               ]
             },
             {
@@ -636,8 +647,8 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.reopenCursorCode", "at": "std/sqlite.ts:591:20", "calls": "Database.cursorHandle" },
-                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:524:12", "calls": "nishsqlite_cursor_open" }
+                  { "function": "Database.reopenCursorCode", "at": "std/sqlite.ts:655:20", "calls": "Database.cursorHandle" },
+                  { "function": "Database.cursorHandle", "at": "std/sqlite.ts:588:12", "calls": "nishsqlite_cursor_open" }
                 ]
               },
               "panics": []
@@ -648,11 +659,180 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Database.rollback", "at": "std/sqlite.ts:462:12", "calls": "Database.exec" },
-                  { "function": "Database.exec", "at": "std/sqlite.ts:433:17", "calls": "nishsqlite_exec" }
+                  { "function": "Database.rollback", "at": "std/sqlite.ts:526:12", "calls": "Database.exec" },
+                  { "function": "Database.exec", "at": "std/sqlite.ts:497:17", "calls": "nishsqlite_exec" }
                 ]
               },
               "panics": []
+            },
+            {
+              "name": "FunctionCall.argCount",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argCount", "at": "std/sqlite.ts:1089:12", "calls": "nishsqlite_arg_count" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.argF64",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argF64", "at": "std/sqlite.ts:1120:12", "calls": "nishsqlite_arg_f64" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.argI64",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argI64", "at": "std/sqlite.ts:1110:12", "calls": "nishsqlite_arg_i64" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.argInto",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argInto", "at": "std/sqlite.ts:1149:20", "calls": "nishsqlite_arg_into" }
+                ]
+              },
+              "panics": [
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1149:54", "proven": true }
+              ]
+            },
+            {
+              "name": "FunctionCall.argText",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argText", "at": "std/sqlite.ts:1131:12", "calls": "nishsqlite_arg_text" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/sqlite.ts:1131:12", "allowed": true }
+              ]
+            },
+            {
+              "name": "FunctionCall.argType",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.argType", "at": "std/sqlite.ts:1100:12", "calls": "nishsqlite_arg_type" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.id",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.id", "at": "std/sqlite.ts:1080:12", "calls": "nishsqlite_call_function" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultBlob",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultBlob", "at": "std/sqlite.ts:1219:5", "calls": "nishsqlite_result_bytes" }
+                ]
+              },
+              "panics": [
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1219:40", "proven": true }
+              ]
+            },
+            {
+              "name": "FunctionCall.resultError",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultError", "at": "std/sqlite.ts:1231:7", "calls": "nishsqlite_result_misuse" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultF64",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultF64", "at": "std/sqlite.ts:1171:5", "calls": "nishsqlite_result_f64" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultI64",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultI64", "at": "std/sqlite.ts:1162:5", "calls": "nishsqlite_result_i64" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultNull",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultNull", "at": "std/sqlite.ts:1178:5", "calls": "nishsqlite_result_null" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultText",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultText", "at": "std/sqlite.ts:1191:7", "calls": "nishsqlite_result_misuse" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "FunctionCall.resultTextBytes",
+              "exported": true,
+              "capabilities": ["ffi"],
+              "witnesses": {
+                "ffi": [
+                  { "function": "FunctionCall.resultTextBytes", "at": "std/sqlite.ts:1207:5", "calls": "nishsqlite_result_bytes" }
+                ]
+              },
+              "panics": [
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1207:40", "proven": true }
+              ]
             },
             {
               "name": "RowRecord.bigEndian",
@@ -660,14 +840,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:1742:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1743:12", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1747:30", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1748:49", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1751:23", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1752:23", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1752:81", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1753:35", "proven": true }
+                { "kind": "overflow", "at": "std/sqlite.ts:2044:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2045:12", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:2049:30", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2050:49", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2053:23", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2054:23", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2054:81", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:2055:35", "proven": true }
               ]
             },
             {
@@ -676,15 +856,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "array-length", "at": "std/sqlite.ts:1538:31", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1538:31", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1538:57", "allowed": true },
-                { "kind": "array-length", "at": "std/sqlite.ts:1539:34", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1539:34", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1539:62", "allowed": true },
-                { "kind": "array-length", "at": "std/sqlite.ts:1540:33", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1540:33", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1540:61", "allowed": true }
+                { "kind": "array-length", "at": "std/sqlite.ts:1840:31", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1840:31", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1840:57", "allowed": true },
+                { "kind": "array-length", "at": "std/sqlite.ts:1841:34", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1841:34", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1841:62", "allowed": true },
+                { "kind": "array-length", "at": "std/sqlite.ts:1842:33", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1842:33", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1842:61", "allowed": true }
               ]
             },
             {
@@ -700,16 +880,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:1614:87", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1629:13", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1631:7", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1634:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1637:15", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1639:14", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1642:11", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1643:11", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1646:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1646:13", "proven": true }
+                { "kind": "overflow", "at": "std/sqlite.ts:1916:87", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1931:13", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1933:7", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1936:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1939:15", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1941:14", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1944:11", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1945:11", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1948:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1948:13", "proven": true }
               ]
             },
             {
@@ -718,7 +898,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1718:42", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:2020:42", "proven": true }
               ]
             },
             {
@@ -727,13 +907,13 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "RowRecord.read", "at": "std/sqlite.ts:1558:13", "calls": "Cursor.record" },
-                  { "function": "Cursor.record", "at": "std/sqlite.ts:1244:20", "calls": "nishsqlite_cursor_record" }
+                  { "function": "RowRecord.read", "at": "std/sqlite.ts:1860:13", "calls": "Cursor.record" },
+                  { "function": "Cursor.record", "at": "std/sqlite.ts:1546:20", "calls": "nishsqlite_cursor_record" }
                 ]
               },
               "panics": [
-                { "kind": "array-length", "at": "std/sqlite.ts:1562:20", "proven": true },
-                { "kind": "oom", "at": "std/sqlite.ts:1562:20", "allowed": true }
+                { "kind": "array-length", "at": "std/sqlite.ts:1864:20", "proven": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1864:20", "allowed": true }
               ]
             },
             {
@@ -742,7 +922,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1657:12", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1959:12", "proven": true }
               ]
             },
             {
@@ -751,7 +931,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:1701:23", "proven": true }
+                { "kind": "overflow", "at": "std/sqlite.ts:2003:23", "proven": true }
               ]
             },
             {
@@ -760,7 +940,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1689:12", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1991:12", "proven": true }
               ]
             },
             {
@@ -776,9 +956,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1584:28", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1586:11", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1587:11", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1886:28", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1888:11", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1889:11", "proven": true }
               ]
             },
             {
@@ -794,11 +974,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindBlob", "at": "std/sqlite.ts:778:17", "calls": "nishsqlite_bind_bytes" }
+                  { "function": "Statement.bindBlob", "at": "std/sqlite.ts:874:17", "calls": "nishsqlite_bind_bytes" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:778:55", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:874:55", "proven": true }
               ]
             },
             {
@@ -807,7 +987,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindF64", "at": "std/sqlite.ts:720:17", "calls": "nishsqlite_bind_f64" }
+                  { "function": "Statement.bindF64", "at": "std/sqlite.ts:816:17", "calls": "nishsqlite_bind_f64" }
                 ]
               },
               "panics": []
@@ -818,7 +998,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindI64", "at": "std/sqlite.ts:709:17", "calls": "nishsqlite_bind_i64" }
+                  { "function": "Statement.bindI64", "at": "std/sqlite.ts:805:17", "calls": "nishsqlite_bind_i64" }
                 ]
               },
               "panics": []
@@ -829,7 +1009,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindNull", "at": "std/sqlite.ts:730:17", "calls": "nishsqlite_bind_null" }
+                  { "function": "Statement.bindNull", "at": "std/sqlite.ts:826:17", "calls": "nishsqlite_bind_null" }
                 ]
               },
               "panics": []
@@ -840,7 +1020,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindText", "at": "std/sqlite.ts:747:17", "calls": "nishsqlite_bind_text" }
+                  { "function": "Statement.bindText", "at": "std/sqlite.ts:843:17", "calls": "nishsqlite_bind_text" }
                 ]
               },
               "panics": []
@@ -851,11 +1031,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.bindTextBytes", "at": "std/sqlite.ts:763:17", "calls": "nishsqlite_bind_bytes" }
+                  { "function": "Statement.bindTextBytes", "at": "std/sqlite.ts:859:17", "calls": "nishsqlite_bind_bytes" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:763:55", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:859:55", "proven": true }
               ]
             },
             {
@@ -864,7 +1044,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.clearBindings", "at": "std/sqlite.ts:788:17", "calls": "nishsqlite_clear_bindings" }
+                  { "function": "Statement.clearBindings", "at": "std/sqlite.ts:884:17", "calls": "nishsqlite_clear_bindings" }
                 ]
               },
               "panics": []
@@ -875,7 +1055,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnBytes", "at": "std/sqlite.ts:886:12", "calls": "nishsqlite_column_bytes" }
+                  { "function": "Statement.columnBytes", "at": "std/sqlite.ts:977:12", "calls": "nishsqlite_column_bytes" }
                 ]
               },
               "panics": []
@@ -886,7 +1066,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnCount", "at": "std/sqlite.ts:838:12", "calls": "nishsqlite_column_count" }
+                  { "function": "Statement.columnCount", "at": "std/sqlite.ts:929:12", "calls": "nishsqlite_column_count" }
                 ]
               },
               "panics": []
@@ -897,7 +1077,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnF64", "at": "std/sqlite.ts:873:12", "calls": "nishsqlite_column_f64" }
+                  { "function": "Statement.columnF64", "at": "std/sqlite.ts:964:12", "calls": "nishsqlite_column_f64" }
                 ]
               },
               "panics": []
@@ -908,7 +1088,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnI64", "at": "std/sqlite.ts:861:12", "calls": "nishsqlite_column_i64" }
+                  { "function": "Statement.columnI64", "at": "std/sqlite.ts:952:12", "calls": "nishsqlite_column_i64" }
                 ]
               },
               "panics": []
@@ -919,11 +1099,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnInto", "at": "std/sqlite.ts:916:20", "calls": "nishsqlite_column_into" }
+                  { "function": "Statement.columnInto", "at": "std/sqlite.ts:1007:20", "calls": "nishsqlite_column_into" }
                 ]
               },
               "panics": [
-                { "kind": "ffi-length", "at": "std/sqlite.ts:916:59", "proven": true }
+                { "kind": "ffi-length", "at": "std/sqlite.ts:1007:59", "proven": true }
               ]
             },
             {
@@ -932,11 +1112,11 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnText", "at": "std/sqlite.ts:898:12", "calls": "nishsqlite_column_text" }
+                  { "function": "Statement.columnText", "at": "std/sqlite.ts:989:12", "calls": "nishsqlite_column_text" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:898:12", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:989:12", "allowed": true }
               ]
             },
             {
@@ -945,7 +1125,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.columnType", "at": "std/sqlite.ts:849:12", "calls": "nishsqlite_column_type" }
+                  { "function": "Statement.columnType", "at": "std/sqlite.ts:940:12", "calls": "nishsqlite_column_type" }
                 ]
               },
               "panics": []
@@ -963,12 +1143,12 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.error", "at": "std/sqlite.ts:932:51", "calls": "nishsqlite_stmt_errmsg" }
+                  { "function": "Statement.error", "at": "std/sqlite.ts:1023:51", "calls": "nishsqlite_stmt_errmsg" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:932:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:932:51", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:1023:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:1023:51", "allowed": true }
               ]
             },
             {
@@ -977,7 +1157,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.finalize", "at": "std/sqlite.ts:827:17", "calls": "nishsqlite_finalize" }
+                  { "function": "Statement.finalize", "at": "std/sqlite.ts:918:17", "calls": "nishsqlite_finalize" }
                 ]
               },
               "panics": []
@@ -988,7 +1168,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.reset", "at": "std/sqlite.ts:816:17", "calls": "nishsqlite_reset" }
+                  { "function": "Statement.reset", "at": "std/sqlite.ts:907:17", "calls": "nishsqlite_reset" }
                 ]
               },
               "panics": []
@@ -999,7 +1179,7 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "Statement.step", "at": "std/sqlite.ts:799:21", "calls": "nishsqlite_step" }
+                  { "function": "Statement.step", "at": "std/sqlite.ts:897:20", "calls": "nishsqlite_step" }
                 ]
               },
               "panics": []
@@ -1010,17 +1190,17 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "openDatabase", "at": "std/sqlite.ts:395:18", "calls": "nishsqlite_open" }
+                  { "function": "openDatabase", "at": "std/sqlite.ts:459:18", "calls": "nishsqlite_open" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:393:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:393:16", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:398:21", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:399:12", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:399:16", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:401:10", "allowed": true },
-                { "kind": "oom", "at": "std/sqlite.ts:401:13", "allowed": true }
+                { "kind": "oom", "at": "std/sqlite.ts:457:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:457:16", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:462:21", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:463:12", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:463:16", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:465:10", "allowed": true },
+                { "kind": "oom", "at": "std/sqlite.ts:465:13", "allowed": true }
               ]
             },
             {
@@ -1029,15 +1209,15 @@
               "capabilities": ["ffi"],
               "witnesses": {
                 "ffi": [
-                  { "function": "sqliteVersion", "at": "std/sqlite.ts:225:18", "calls": "sqlite3_libversion_number" }
+                  { "function": "sqliteVersion", "at": "std/sqlite.ts:278:18", "calls": "sqlite3_libversion_number" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/sqlite.ts:226:10", "allowed": true },
-                { "kind": "divide", "at": "std/sqlite.ts:226:13", "proven": true },
-                { "kind": "divide", "at": "std/sqlite.ts:226:28", "proven": true },
-                { "kind": "divide", "at": "std/sqlite.ts:226:29", "proven": true },
-                { "kind": "divide", "at": "std/sqlite.ts:226:49", "proven": true }
+                { "kind": "oom", "at": "std/sqlite.ts:279:10", "allowed": true },
+                { "kind": "divide", "at": "std/sqlite.ts:279:13", "proven": true },
+                { "kind": "divide", "at": "std/sqlite.ts:279:28", "proven": true },
+                { "kind": "divide", "at": "std/sqlite.ts:279:29", "proven": true },
+                { "kind": "divide", "at": "std/sqlite.ts:279:49", "proven": true }
               ]
             }
           ]

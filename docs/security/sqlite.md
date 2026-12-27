@@ -13,7 +13,7 @@ are named by the "SQLite's compile-time options" section of
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
 it is patched. There are three Medium findings, two fixed and one open, and
-nine Low: three fixed, five open and one decided ([Findings](#findings)). The
+ten Low: three fixed, six open and one decided ([Findings](#findings)). The
 expression depth limit bounds an expression as written (SQL-10, fixed), not one
 SQLite builds out of several (SQL-11, open).
 
@@ -23,8 +23,8 @@ SQLite builds out of several (SQL-11, open).
 | --- | --- |
 | `runtime/sqlite/sqlite3.c` | The amalgamation, upstream 3.54.1, unchanged |
 | `runtime/sqlite/sqlite3.h` | Its public header, upstream 3.54.1, unchanged |
-| `runtime/sqlite/nish-sqlite.c` | The `nishsqlite_*` adapters `nish/sqlite` calls: handles, and the bounds of a buffer SQLite reads or writes; the B-tree cursors (`nishsqlite_cursor_*`, `nishsqlite_key_*`, `nishsqlite_begin_read`, `nishsqlite_end_read`) and the authorizer that invalidates them; the allocator hook that puts a large page cache's pages on huge pages (`nsh_*`, `nishsqlite_huge_want`); the `#include "sqlite3.c"` that makes it SQLite's one unit |
-| `std/sqlite.ts` | `nish/sqlite`, the module over the adapters, `Cursor` and `Database.beginRead`, `endRead`, `openCursor` among them |
+| `runtime/sqlite/nish-sqlite.c` | The `nishsqlite_*` adapters `nish/sqlite` calls: handles, and the bounds of a buffer SQLite reads or writes; the B-tree cursors (`nishsqlite_cursor_*`, `nishsqlite_key_*`, `nishsqlite_begin_read`, `nishsqlite_end_read`) and the authorizer that invalidates them; the allocator hook that puts a large page cache's pages on huge pages (`nsh_*`, `nishsqlite_huge_want`); the one function SQLite is given for every SQL function of the program, its registration and its calls (`function_call`, `nishsqlite_create_function`, `nishsqlite_step_with`, `nishsqlite_arg_*`, `nishsqlite_result_*`); the `#include "sqlite3.c"` that makes it SQLite's one unit |
+| `std/sqlite.ts` | `nish/sqlite`, the module over the adapters, `Cursor` and `Database.beginRead`, `endRead`, `openCursor` among them, and the SQL functions: `Database.createFunction`, `stepWith` and `FunctionCall` |
 
 Out of scope: the program's own SQL.
 
@@ -67,16 +67,21 @@ its message readable; its statements are already finalized. `columnText` reads
 a value SQLite fails to convert under memory pressure as `null`, the same as
 SQL `NULL` (SQL-2).
 
-SQL text, file names, the VFS name, a cursor's table and column names, and
-the strings `bindText` and `keyText` take reach C as `const char *`, where a
-NUL byte would end them early. Each of those functions looks for a NUL byte
-before the call and answers `SQLITE_MISUSE`, binding, appending or opening
-nothing, rather than passing a shortened string; the check is what proves the
-FFI's own `ffi-nul` site, so the module has none and a `--deny-panics` caller
-compiles. `tests/link/std_sqlite_nul` compiles under `--deny-panics`, so the
-compile fails when any of the eight checks is removed, and reads
-`SQLITE_MISUSE` from each (`openDatabase` on its path and its VFS name, `exec`,
-`prepare`, `bindText`, `openCursor` on its name and its columns, `keyText`).
+SQL text, file names, the VFS name, a cursor's table and column names, an SQL
+function's name, and the strings `bindText`, `keyText`, `resultText` and
+`resultError` take reach C as `const char *`, where a NUL byte would end them
+early. Each of those functions looks for a NUL byte before the call and
+answers `SQLITE_MISUSE`, binding, appending or opening nothing, rather than
+passing a shortened string (`resultText` and `resultError` answer nothing, and
+fail the statement with that code). The check is what proves the FFI's own
+`ffi-nul` site, so the module has none.
+
+`tests/link/std_sqlite_nul` compiles under `--deny-panics`, so the compile
+fails when any of the eleven checks is removed. It reads `SQLITE_MISUSE` from
+nine of them (`openDatabase` on its path and its VFS name, `exec`, `prepare`,
+`bindText`, `openCursor` on its name and its columns, `keyText`,
+`createFunction`). `tests/link/std_sqlite_functions` reads the other two inside
+a call ("text with a NUL", "a message with a NUL over a value").
 `bindTextBytes` and `bindBlob` take a length and pass NUL bytes through.
 
 An adapter answer below 0 carries its code negated, and `std/sqlite.ts` reads
@@ -726,6 +731,49 @@ What is read from the code only: that a flush runs before every barrier and
 every wal-index unlock, so another connection never reads a frame index the
 file does not hold yet. No check in the suite fails without it.
 
+### SQL functions
+
+`Database.createFunction` gives SQLite a name, a number of arguments, the
+program's own number for the function and one C function, `function_call`. It
+gives SQLite no function of the program. `stepWith` lends the program's
+dispatcher to `function_call` for one step and puts the outer one back after
+it. A call that comes with no dispatcher lent, from `step` or `exec`, is an
+error of the statement.
+
+SQLite forbids a function to close or step its own connection beneath the
+call. While the dispatcher runs, the thread's handle tables are hidden, as
+inside a `withRecord` lend, so every handle names nothing and every call of the
+module on it answers `SQLITE_MISUSE`.
+
+Each check below is one of `tests/link/std_sqlite_functions`, and fails, or ends
+the program, when what it is cited for is removed.
+
+| What | Check |
+| --- | --- |
+| A plain `step` or `exec` that reaches a function fails with SQLite's error | "step fails", "exec fails", "a plain step of the second row fails" |
+| The outer dispatcher is back after a `stepWith` refused inside a call | "every call in the dispatcher is refused", "the call after it reaches the same dispatcher" |
+| Every handle is refused while the dispatcher runs, and answers again after it | "every call in the dispatcher is refused", "the cursor still has its row", "the other statement still has its row" |
+| A view, a trigger, an index or a column default cannot call a function: each is `SQLITE_DIRECTONLY` | "a view", "a trigger", "its message", "a column default" |
+| A call's number names it while it runs: a call that has returned, or was never made, reads nothing and sets nothing | "a call that has returned", "a call never made", "read after it" |
+| An argument index outside the call's is answered before SQLite | "every type, and one past each end" |
+| `argInto` writes only a value that fits the buffer after `at` | "argInto too long writes nothing", "argInto below the buffer", "argInto past the buffer" |
+| `resultTextBytes` and `resultBlob` read only inside the buffer | "a window past the buffer", "a window before the buffer", "a window of negative length" |
+| The first failure of a call stands, whatever is set after it | "the first failure stands" |
+| A registration on a closed connection is refused | "a closed connection" |
+
+A result is handed over `SQLITE_TRANSIENT`, so SQLite copies it and reads no
+Nish memory after the setter returns. `argText` answers a Nish string of its
+own. A result longer than SQLite's limit fails the step with `SQLITE_TOOBIG`
+("sqlite-link: under a limit of 1000 bytes, an SQL function's result of 1001
+fails the step with SQLITE_TOOBIG, set as text, as text bytes and as a blob").
+
+A panic in the dispatcher ends the program, as one in any callback does: it
+does not unwind through SQLite. The dispatcher's arguments can come from an
+untrusted file's rows, so a dispatcher that panics on one ends the program at
+that file's choosing.
+
+What no check reaches is SQL-12.
+
 ### The page cache's memory
 
 The adapter's constructor wraps SQLite's default allocator
@@ -786,6 +834,7 @@ program that wants an exclusive file has no VFS name to ask for it (SQL-W1).
 | SQL-9 | Low | `std/sqlite.ts` (`Database.reopenCursor`, `reopenCursorCode`, `cursorHandle`, `Cursor.selectRow`) | `reopenCursor`, whose doc said it allocates nothing, left two `Result`s in the caller's arena on every success: `cursorHandle`'s `Ok(h)` and its own `Ok()`. Each is a `Result` whose error is the class `SqliteError`, so neither packs into a word and each is an arena object, 16 bytes apiece. A server whose event loop never returns reopens its cursors on every read and grew without end: on the code before the fix, the check below reads 12,800 bytes after 200 passes of two reopens, 32 a reopen. A reopen also forgets the columns `selectRow` chose, and `selectRow` built a new buffer on every call, so a loop that chose them again after each reopen grew by that buffer a pass. | **Fixed.** `cursorHandle` answers a plain `i32`, negative for its refusal, so `reopenCursor` leaves only its own `Ok()`, 16 bytes a success, and its doc says so; `reopenCursorCode`, the reopen a loop that never returns uses, answers `Result<void, i32>`, which packs into a word, and allocates nothing, a refusal included. `reopenCursor`'s own `Ok()` stays: the type cannot change, a shared `Ok()` would make two answers `===`, and a `Result` field on `Database` would stop an arrow capturing the connection. `selectRow` empties and refills its buffer, which keeps its storage, so it allocates only for a list longer than any before. "link/std_sqlite_cursor_record: exits with 0 and stdout matches expected.out" fails without each part: its line "and the arena grows by one 16-byte Ok a reopen" reads 12,800 with a boxed `cursorHandle`, and "and the arena does not grow" fails with `reopenCursorCode` built on `reopenCursor`, and reads 11,200 with a `selectRow` that builds a new buffer, each reading `Arena.used()` around 200 passes that reopen two cursors each. |
 | SQL-10 | Medium | `scripts/build.sh` (SQLite's compile options) | `SQLITE_MAX_EXPR_DEPTH=0` removed SQLite's limit on expression depth. The text of a database file's schema goes through the same parser as a statement, so a file could hold one expression written deep enough to overflow the stack and end the process, `PRAGMA quick_check` included, since it reads the schema first. | **Fixed** for an expression as written; SQL-11 is one SQLite builds out of several. The limit is 100 ([Compile options](#compile-options)). A schema with an expression written deeper answers `SQLITE_CORRUPT` to the first statement that reads it, and `quick_check` answers the same. "link/std_sqlite_expr_depth: exits with 0 and stdout matches expected.out" ends on a signal with the option at `0`, and fails with it at `1000`. |
 | SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | `SQLITE_MAX_EXPR_DEPTH` is checked on each expression as it is written. SQLite then puts one expression inside another without checking the depth of the result: a generated column that reads another generated column, and a subquery in a `FROM` clause or a view that SQLite merges into the query that reads it. A schema whose every expression is within the limit can so make SQLite recurse deep enough to overflow the stack, and `PRAGMA quick_check` can reach it too. In a native build that ends the process, and nothing shows more than that. Under `--profile wasi` the 64 KiB stack has no guard (as GFX-23 in [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) records for wasm) and sits above static data, so the overflow can write over that data: the program can trap, stop on a wrong error, hang, or carry on with wrong results. Medium, as SQL-10 was: a file's author can end a native process that reads the file, and in a wasi build can corrupt memory, all of it inside the module's own. It is the same with the limit at `0`. | **Open.** No compile option in `scripts/build.sh` bounds it without taking a SQLite feature away: a lower limit is still checked on one expression at a time. A bound belongs in SQLite's own code, which is vendored unchanged. Until then a native build opens a file from an untrusted source in a process of its own, and a wasi build does not open one ([Trust model](#trust-model)). |
+| SQL-12 | Low | `runtime/sqlite/nish-sqlite.c` (`nishsqlite_arg_into`, `call_of`) | Two answers of an SQL function's call are read from the code only, and no check fails without either: `argInto`'s `SQLITE_NOMEM` when SQLite cannot convert an argument to text, and a call's number after it wraps. The number has 32 bits, so a `FunctionCall` kept past its call could name a running one again after 2^32 calls on the thread. It would read or answer that call, never freed memory. `argText` reads a failed conversion as `null`, as `columnText` does (SQL-2) | **Open.** A check needs an allocation that fails inside the call, and 2^32 calls. |
 
 ## Trust model
 
@@ -812,6 +861,9 @@ Under `--profile wasi` the 64 KiB stack has no guard (GFX-23 in
 [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md)) and sits above static data, so an overflow need not end the
 program: it can overwrite that data and carry on with wrong results, or hang. Do
 not open an untrusted file there.
+A file's schema cannot call a function the program registers with
+`createFunction` ([SQL functions](#sql-functions)): a view or a trigger that
+names one is an error.
 Loadable extensions are compiled out (below), so a database or a statement
 cannot load code.
 
@@ -996,6 +1048,9 @@ statement of the program's, are read at 99 levels and refused at 101 and at
 subqueries are accepted and 13 refused, and a common table expression is read
 50 times and refused at 51.
 
+`tests/link/std_sqlite_functions` pins the [SQL functions](#sql-functions)
+("link/std_sqlite_functions: exits with 0 and stdout matches expected.out").
+
 In `tests/run.js`, section `sqlite-link`:
 
 - "sqlite-link: runtime/sqlite/README.md records the SHA3-256 of sqlite3.c and sqlite3.h as they are"
@@ -1023,6 +1078,10 @@ In `tests/run.js`, section `sqlite-link`:
   — the page cache's memory (SQL-8).
 - "sqlite-link: the page cache's slabs, engaged, written, freed and shared by four threads, run clean under ASan and UBSan"
   — the same test under the sanitizers, less the `RLIMIT_AS` child.
+- "sqlite-link: under --threads, std_sqlite_functions prints its expected output"
+  — the state of an SQL function's call is the thread's own in that build too.
+- "sqlite-link: under a limit of 1000 bytes, an SQL function's result of 1001 fails the step with SQLITE_TOOBIG, set as text, as text bytes and as a blob"
+  — SQLite's length limit holds on a function's result.
 
 ## WP67 S5: `SqliteError` is an `Error`
 

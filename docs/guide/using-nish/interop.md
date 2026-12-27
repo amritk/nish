@@ -2014,7 +2014,9 @@ C called the callback `visit` after the call that registered it returned
 ```
 
 So a callback a library keeps after the call returns, as
-`sqlite3_create_function` keeps one, is not something to hand it. A panic
+`sqlite3_create_function` keeps one, is not something to hand it. For SQLite,
+[`nish/sqlite`](sqlite.md#sql-functions) registers a C function of its own and
+lends yours for each step. A panic
 inside the callback ends the program as any panic does; it never unwinds
 through C, and a build with `--deny-panics` refuses a call that hands C a
 callback, because nothing can prove C keeps those rules. The callback's

@@ -9437,7 +9437,8 @@ export const main = (): void => {
   `` C called the callback `visit` after the call that registered it returned ``
   (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
   the call, as `sqlite3_create_function` keeps one, is therefore not a use
-  this rule allows. The counter is per function, not per call: while two
+  this rule allows; `nish/sqlite` registers a C function of its own instead,
+  and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
   threads each run a call that passed the same function, C on either thread
   may call it, and the check cannot tell which registration it came through.
   On `wasm32` the counter is a plain global, so the thread half is not

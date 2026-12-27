@@ -3405,9 +3405,10 @@ from `nish/crypto/ct`.
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
 `exec` and `prepare` for a `Statement` you bind, step and reset as often as you
-like, and every failure a `Result`. SQLite itself is compiled into your
-program, so there is nothing to install. It has a page of its own,
-[SQLite](sqlite.md).
+like, and every failure a `Result`. A query can also
+[call a function of your program](sqlite.md#sql-functions). SQLite itself is
+compiled into your program, so there is nothing to install. It has a page of
+its own, [SQLite](sqlite.md).
 
 ## `nish/signals`
 

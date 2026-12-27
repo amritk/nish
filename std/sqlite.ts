@@ -64,6 +64,30 @@
  *     }
  *     db.endRead().expect("end")  // closes `ix`
  *
+ * **SQL can call a function of the program.** `Database.createFunction` gives
+ * a function a name, a number of arguments and a number the program chooses;
+ * `stepWith` steps a statement with the program's one dispatcher lent to
+ * SQLite for that step, and the dispatcher reads which function was called and
+ * its arguments, and sets its result, through a `FunctionCall`.
+ *
+ *     const SLUG: i32 = 1
+ *     const dispatch = (call: i32): void => {
+ *       const f = new FunctionCall(call)
+ *       if (f.id() === SLUG) {
+ *         f.resultText(slugify(f.argText(0) ?? ""))
+ *       }
+ *     }
+ *     db.createFunction(SLUG, "slug", 1, true).expect("register")
+ *     const q = db.prepare("SELECT id FROM t WHERE slug(name) = ?1").expect("prepare")
+ *     q.bindText(1, "ada-lovelace").expect("bind")
+ *     while (stepWith(q, dispatch).expect("step")) {
+ *       // q.columnI64(0) is the row's id
+ *     }
+ *
+ * SQLite keeps no function of the program: a plain `step`, or an `exec`, that
+ * reaches a registered function fails with `SQLITE_ERROR` and a message naming
+ * `stepWith`.
+ *
  * **Closing is explicit.** `close` finalizes every statement the connection
  * still has, so a statement never outlives its database; `finalize` frees one
  * statement early. A connection and its statements belong to the thread that
@@ -133,6 +157,35 @@ declare function nishsqlite_cursor_rowid(h: i32): i64
 declare function nishsqlite_cursor_next_rowid(h: i32): i64
 declare function nishsqlite_cursor_previous_rowid(h: i32): i64
 declare function nishsqlite_cursor_step_status(h: i32): i32
+declare function nishsqlite_create_function(
+  h: i32,
+  id: i32,
+  name: string,
+  nargs: i32,
+  deterministic: i32
+): i32
+declare function nishsqlite_step_with(h: i32, dispatch: (call: i32) => void): i32
+declare function nishsqlite_call_function(call: i32): i32
+declare function nishsqlite_arg_count(call: i32): i32
+declare function nishsqlite_arg_type(call: i32, i: i32): i32
+declare function nishsqlite_arg_i64(call: i32, i: i32): i64
+declare function nishsqlite_arg_f64(call: i32, i: i32): f64
+declare function nishsqlite_arg_text(call: i32, i: i32): string | null
+declare function nishsqlite_arg_into(call: i32, i: i32, buf: u8[], n: u64, at: i32): i32
+declare function nishsqlite_result_i64(call: i32, v: i64): void
+declare function nishsqlite_result_f64(call: i32, v: f64): void
+declare function nishsqlite_result_null(call: i32): void
+declare function nishsqlite_result_text(call: i32, text: string): void
+declare function nishsqlite_result_misuse(call: i32): void
+declare function nishsqlite_result_bytes(
+  call: i32,
+  buf: readonly u8[],
+  n: u64,
+  off: i32,
+  len: i32,
+  blob: i32
+): void
+declare function nishsqlite_result_error(call: i32, message: string): void
 declare function sqlite3_errstr(code: i32): string | null
 declare function sqlite3_libversion_number(): i32
 
@@ -310,6 +363,17 @@ const steppedRowid = (h: i32, r: i64): Result<i64, i32> => {
     return Ok(r)
   }
   return Err(status)
+}
+
+/** A step's answer: `true` with a row, `false` when finished, or the code. */
+const stepped = (rc: i32): Result<boolean, i32> => {
+  if (rc === SQLITE_ROW) {
+    return Ok(true)
+  }
+  if (rc === SQLITE_DONE) {
+    return Ok(false)
+  }
+  return Err(rc)
 }
 
 /**
@@ -630,6 +694,38 @@ export class Database {
   }
 
   /**
+   * Registers a SQL function of the program, which SQL on this connection can
+   * then call as `name(...)` in a statement stepped with `stepWith`. The
+   * dispatcher given there is told `id`.
+   *
+   * The same name with another `args` is a second function. The same name and
+   * `args` again replaces the first, and a built-in's name replaces the
+   * built-in, on this connection only. A view, a trigger or an index cannot
+   * call the function (`SQLITE_DIRECTONLY`), so a database file the program
+   * did not write cannot either.
+   *
+   * @param id The program's own number for the function. 0 is also what
+   *   `FunctionCall.id` answers when no call is running, so count from 1.
+   * @param name The name SQL calls it by, copied; case does not matter. At most
+   *   255 bytes.
+   * @param args How many arguments it takes, or -1 for any number. A statement
+   *   that calls it with another number fails in `prepare`.
+   * @param deterministic Whether the same arguments always give the same
+   *   result. SQLite may then call it once where the arguments do not change
+   *   from row to row.
+   * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` for a closed connection, a
+   *   name that is too long or holds a NUL, or an `args` below -1 or above
+   *   SQLite's limit; or `SQLITE_BUSY` for replacing a function while a
+   *   statement of the connection is part way through its rows.
+   */
+  createFunction(id: i32, name: string, args: i32, deterministic: boolean): Result<void, i32> {
+    if (name.indexOf("\u0000") >= 0) {
+      return Err(SQLITE_MISUSE)
+    }
+    return done(nishsqlite_create_function(this.handle, id, name, args, deterministic ? 1 : 0))
+  }
+
+  /**
    * The error for `code`, which this connection's last call answered. Ask
    * before the next call, since the next call replaces the connection's
    * message. Allocates the `SqliteError`.
@@ -679,8 +775,8 @@ export class Database {
  * columns from 0, as in SQLite.
  */
 export class Statement {
-  /** The adapter's handle. */
-  private handle: i32
+  /** The adapter's handle, a number, which `stepWith` passes on. */
+  readonly handle: i32
 
   /**
    * Wraps an adapter handle. A program gets a `Statement` from
@@ -790,20 +886,15 @@ export class Statement {
 
   /**
    * Runs the statement to its next row. Call `reset` to run it again from
-   * the start, with the same bindings.
+   * the start, with the same bindings. A statement that calls a function of
+   * the program (`Database.createFunction`) needs `stepWith`: here such a call
+   * fails the statement with `SQLITE_ERROR`.
    *
    * @returns `true` with a row to read, `false` when it has finished, or `Err`
    *   with the extended result code, such as `SQLITE_CONSTRAINT_UNIQUE`.
    */
   step(): Result<boolean, i32> {
-    const rc: i32 = nishsqlite_step(this.handle)
-    if (rc === SQLITE_ROW) {
-      return Ok(true)
-    }
-    if (rc === SQLITE_DONE) {
-      return Ok(false)
-    }
-    return Err(rc)
+    return stepped(nishsqlite_step(this.handle))
   }
 
   /**
@@ -930,6 +1021,217 @@ export class Statement {
    */
   error(code: i32): SqliteError {
     return new SqliteError(code, messageFor(code, nishsqlite_stmt_errmsg(this.handle)))
+  }
+}
+
+/**
+ * `Statement.step`, for a statement that may call a function the program
+ * registered with `Database.createFunction`. SQLite is lent `dispatch` for
+ * this one step and calls it once for every such call. A statement that
+ * calls none steps as `step` does, so a program may use this for every one.
+ *
+ * `dispatch` runs inside SQLite's step, on this thread. While it runs, every
+ * other call into this module, on any connection, fails with `SQLITE_MISUSE`
+ * or answers as for a handle that names nothing: it cannot step, prepare, open
+ * or close. A panic in it ends the program.
+ *
+ * @param statement The statement to step.
+ * @param dispatch A top-level function, given the number of a call, which
+ *   `new FunctionCall(call)` reads.
+ * @returns As `step`: `true` with a row to read, `false` when it has finished,
+ *   or `Err` with the extended result code. A function that failed through
+ *   `resultError` is `SQLITE_ERROR`, its text in `statement.error(code)`.
+ */
+export const stepWith = (statement: Statement, dispatch: (call: i32) => void): Result<boolean, i32> =>
+  stepped(nishsqlite_step_with(statement.handle, dispatch))
+
+/**
+ * One call SQL made to a function of the program: its arguments, counted from
+ * 0, and its result. It names the call only while the dispatcher `stepWith`
+ * lent is running it. After that, its setters do nothing, `argInto` answers
+ * `SQLITE_MISUSE`, and its other readers answer as for an argument that is not
+ * there.
+ *
+ * The last result set is the one SQL sees, and a call that sets none answers
+ * NULL. A setter answers nothing, because one that fails fails the statement:
+ * `stepWith` answers the code. The first failure of a call stands, and what is
+ * set after it changes nothing.
+ */
+export class FunctionCall {
+  /** The call's number. */
+  private call: i32
+
+  /**
+   * Wraps the number a dispatcher was given.
+   *
+   * @param call The dispatcher's parameter.
+   */
+  constructor(call: i32) {
+    this.call = call
+  }
+
+  /**
+   * Which function was called.
+   *
+   * @returns The `id` it was registered with, or 0 when this call is not
+   *   running.
+   */
+  id(): i32 {
+    return nishsqlite_call_function(this.call)
+  }
+
+  /**
+   * How many arguments the call has, for a function registered with -1.
+   *
+   * @returns The number of arguments; 0 when this call is not running.
+   */
+  argCount(): i32 {
+    return nishsqlite_arg_count(this.call)
+  }
+
+  /**
+   * The type of argument `i`.
+   *
+   * @param i The argument's index, from 0.
+   * @returns One of `SQLITE_INTEGER` to `SQLITE_NULL`; `SQLITE_NULL` for an
+   *   argument that is not there.
+   */
+  argType(i: i32): i32 {
+    return nishsqlite_arg_type(this.call, i)
+  }
+
+  /**
+   * Argument `i` as an integer, converted as `Statement.columnI64` converts.
+   *
+   * @param i The argument's index, from 0.
+   * @returns The value; 0 for NULL or an argument that is not there.
+   */
+  argI64(i: i32): i64 {
+    return nishsqlite_arg_i64(this.call, i)
+  }
+
+  /**
+   * Argument `i` as a floating-point value, converted as SQLite converts.
+   *
+   * @param i The argument's index, from 0.
+   * @returns The value; 0 for NULL or an argument that is not there.
+   */
+  argF64(i: i32): f64 {
+    return nishsqlite_arg_f64(this.call, i)
+  }
+
+  /**
+   * Argument `i` as a new string, cut at its first NUL. The string is a copy,
+   * so it may outlive the call. Allocates on every call; `argInto` does not.
+   *
+   * @param i The argument's index, from 0.
+   * @returns The text, or `null` for NULL or an argument that is not there.
+   */
+  argText(i: i32): string | null {
+    return nishsqlite_arg_text(this.call, i)
+  }
+
+  /**
+   * Copies argument `i` — a blob's bytes, anything else as text — into `buf`
+   * at `at`, and answers its length. It copies only when all of it fits, so a
+   * length larger than `buf.length - at` means nothing was written and says
+   * how much room is needed.
+   *
+   * @param i The argument's index, from 0.
+   * @param buf The caller's buffer, written in place.
+   * @param at Where in `buf` the copy starts, in bytes.
+   * @returns The argument's length in bytes (0 for NULL), or `Err` with
+   *   `SQLITE_RANGE` for an argument that is not there, `SQLITE_MISUSE` for an
+   *   `at` outside `0..buf.length` or a call that is not running, or
+   *   `SQLITE_NOMEM` when SQLite cannot convert the value to text.
+   */
+  argInto(i: i32, buf: u8[], at: i32): Result<i32, i32> {
+    const n: i32 = nishsqlite_arg_into(this.call, i, buf, toU64(buf.length), at)
+    if (n < 0) {
+      return Err(codeOf(n))
+    }
+    return Ok(n)
+  }
+
+  /**
+   * Sets the result to an integer.
+   *
+   * @param v The value.
+   */
+  resultI64(v: i64): void {
+    nishsqlite_result_i64(this.call, v)
+  }
+
+  /**
+   * Sets the result to a floating-point value; a NaN is NULL in SQL.
+   *
+   * @param v The value.
+   */
+  resultF64(v: f64): void {
+    nishsqlite_result_f64(this.call, v)
+  }
+
+  /**
+   * Sets the result to SQL NULL, which it is until something is set.
+   */
+  resultNull(): void {
+    nishsqlite_result_null(this.call)
+  }
+
+  /**
+   * Sets the result to `text`, which SQLite copies. Text holding a NUL byte
+   * fails the statement with `SQLITE_MISUSE`; `resultTextBytes` takes a length
+   * and NUL bytes too. Text over SQLite's limit, 1,000,000,000 bytes, fails it
+   * with `SQLITE_TOOBIG`.
+   *
+   * @param text The value.
+   */
+  resultText(text: string): void {
+    if (text.indexOf("\u0000") >= 0) {
+      nishsqlite_result_misuse(this.call)
+    } else {
+      nishsqlite_result_text(this.call, text)
+    }
+  }
+
+  /**
+   * Sets the result to `buf[off, off + len)` as text, copied, so `buf` may
+   * change after the call; a window outside `buf` fails the statement with
+   * `SQLITE_MISUSE`. The bytes should be UTF-8 and may hold a NUL.
+   *
+   * @param buf The bytes to read from.
+   * @param off Where the text starts in `buf`, in bytes.
+   * @param len The text's length in bytes.
+   */
+  resultTextBytes(buf: readonly u8[], off: i32, len: i32): void {
+    nishsqlite_result_bytes(this.call, buf, toU64(buf.length), off, len, 0)
+  }
+
+  /**
+   * Sets the result to `buf[off, off + len)` as a blob, copied, as
+   * `resultTextBytes` does.
+   *
+   * @param buf The bytes to read from.
+   * @param off Where the blob starts in `buf`, in bytes.
+   * @param len The blob's length in bytes.
+   */
+  resultBlob(buf: readonly u8[], off: i32, len: i32): void {
+    nishsqlite_result_bytes(this.call, buf, toU64(buf.length), off, len, 1)
+  }
+
+  /**
+   * Fails the statement: `stepWith` answers `Err(SQLITE_ERROR)`, and
+   * `statement.error(code)` has `message`, which SQLite copies. A message
+   * holding a NUL byte fails it with `SQLITE_MISUSE` instead.
+   *
+   * @param message The text to report.
+   */
+  resultError(message: string): void {
+    if (message.indexOf("\u0000") >= 0) {
+      nishsqlite_result_misuse(this.call)
+    } else {
+      nishsqlite_result_error(this.call, message)
+    }
   }
 }
 
