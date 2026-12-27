@@ -2269,7 +2269,7 @@ A value is `T`-typed however it reached the receiver: a local inferred from a
 read through `this`, and the result of a generic call that returns its
 argument (`reject_generic_member_through_local`); a field of `new Box<T>(t)`,
 an element of `[t]` (`reject_generic_member_through_expression`); and a
-`Result<T, E>`'s `value`, `pop()` on a `T[]`, an assignment's value and `this`
+`Result<T, E>`'s `value`, `pop()` on a `T[]` and `this`
 copied into a local (`reject_generic_member_through_payload`). What decides it is where
 the value came from, never its type — at `T = Point` a `T` and a `Point` are
 one type, and only the `T` is refused

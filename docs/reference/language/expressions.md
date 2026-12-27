@@ -194,8 +194,8 @@ is evaluated exactly once.
   `reject_arr_element_bitwise_f64`;
   `tests/differential/corpus/bit_compound_target`
 
-**`++x --x x++ x--`** work on a numeric mutable local only, and give the new
-/ old value.
+**`++x --x x++ x--`** work on a numeric mutable local only, and are statements:
+neither form gives a value, so the two spellings mean the same.
 
 - *Lowering:* load, `add 1`, store.
 - *Tests:* `cf_incdec`; `reject_cf_incdec_param`, `reject_cls_field_incdec`

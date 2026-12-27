@@ -657,12 +657,11 @@ A narrowing ends at any assignment to the variable (`cur = cur.next` reads
 the narrowed `cur` on the right and then drops it) and before a loop whose
 body, condition, or update assigns the variable, because the second
 iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-`reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-`&&` or `||` chain the same holds operand by operand: an operand that
-assigns the variable ends its narrowing for every operand after it and for
-the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-is refused, and a test after the assignment narrows again
-(`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+`reject_null_narrowing_leaks` for a use after the guarded block). Inside
+the guarded block the same holds statement by statement: after
+`if (p !== null) { p = null`, a test that reads `p.v` is refused, and a new
+test of `p` narrows it again
+(`tests/cases/reject_null_narrowing_assigned_in_chain`).
 Constants and parameters keep their narrowing for the whole region.
 Property paths are not narrowed: `if (n.next !== null) n.next.v` is
 rejected; copy into a local first *(CLI only)*.

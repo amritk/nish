@@ -1386,8 +1386,8 @@ names it), it is not a `for...of` binding, which names an element, and no
 other use of it leaves a second name. Reading an integer element or field,
 `.length`, an array method on it, `===`, iterating over it, `wipe`, and
 handing it to a builtin, or to a function or method the whole-program
-facts say keeps nothing of it, are all such uses. An initialiser, an
-assignment's value, a field or element store, a literal's element, a
+facts say keeps nothing of it, are all such uses. An initialiser, the
+right-hand side of an assignment, a field or element store, a literal's element, a
 ternary arm, either side of `??`, the argument of `Ok` or `Err`, a later declarator of the same statement, a `return`, an argument of a method of
 another value (`rows.push(raw)`, `m.set(k, raw)`), a read by an arrow
 that captures it (a data-parallel body or a spawned task), and a function or constructor

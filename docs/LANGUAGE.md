@@ -783,12 +783,11 @@ value, so nothing is boxed; `null` takes its type from context. A
   the narrowed `cur` on the right and then drops it) and before a loop whose
   body, condition, or update assigns the variable, because the second
   iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-  `reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-  `&&` or `||` chain the same holds operand by operand: an operand that
-  assigns the variable ends its narrowing for every operand after it and for
-  the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-  is refused, and a test after the assignment narrows again
-  (`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+  `reject_null_narrowing_leaks` for a use after the guarded block). Inside
+  the guarded block the same holds statement by statement: after
+  `if (p !== null) { p = null`, a test that reads `p.v` is refused, and a new
+  test of `p` narrows it again
+  (`tests/cases/reject_null_narrowing_assigned_in_chain`).
   Constants and parameters keep their narrowing for the whole region.
   Property paths are not narrowed: `if (n.next !== null) n.next.v` is
   rejected; copy into a local first *(CLI only)*.
@@ -4051,7 +4050,7 @@ export const main = (): i32 => {
   read through `this`, and the result of a generic call that returns its
   argument (`reject_generic_member_through_local`); a field of `new Box<T>(t)`,
   an element of `[t]` (`reject_generic_member_through_expression`); and a
-  `Result<T, E>`'s `value`, `pop()` on a `T[]`, an assignment's value and `this`
+  `Result<T, E>`'s `value`, `pop()` on a `T[]` and `this`
   copied into a local (`reject_generic_member_through_payload`). What decides it is where
   the value came from, never its type — at `T = Point` a `T` and a `Point` are
   one type, and only the `T` is refused
@@ -10544,8 +10543,8 @@ is evaluated exactly once.
   `reject_arr_element_bitwise_f64`;
   `tests/differential/corpus/bit_compound_target`
 
-**`++x --x x++ x--`** work on a numeric mutable local only, and give the new
-/ old value.
+**`++x --x x++ x--`** work on a numeric mutable local only, and are statements:
+neither form gives a value, so the two spellings mean the same.
 
 - *Lowering:* load, `add 1`, store.
 - *Tests:* `cf_incdec`; `reject_cf_incdec_param`, `reject_cls_field_incdec`
@@ -12674,8 +12673,8 @@ path by path rather than counted, because "wiped on one arm of an `if`" is not
     other use of it leaves a second name. Reading an integer element or field,
     `.length`, an array method on it, `===`, iterating over it, `wipe`, and
     handing it to a builtin, or to a function or method the whole-program
-    facts say keeps nothing of it, are all such uses. An initialiser, an
-    assignment's value, a field or element store, a literal's element, a
+    facts say keeps nothing of it, are all such uses. An initialiser, the
+    right-hand side of an assignment, a field or element store, a literal's element, a
     ternary arm, either side of `??`, the argument of `Ok` or `Err`, a later declarator of the same statement, a `return`, an argument of a method of
     another value (`rows.push(raw)`, `m.set(k, raw)`), a read by an arrow
     that captures it (a data-parallel body or a spawned task), and a function or constructor
@@ -18474,9 +18473,7 @@ keeps the values stored:
   runs, after a join could have released it.
 
 Only a `string` or a `string | null` is carried this way. An array or an object
-holds pointers of its own, which no caller follows a level further down. Only a
-store that is its own statement is carried: an assignment's value is its
-right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+holds pointers of its own, which no caller follows a level further down.
 
 Inside the function the value is still in memory. A loop whose pass stores into
 an `xs` declared outside it gets no pass scope, and a `using a = arena()` block
