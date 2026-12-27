@@ -8,3 +8,8 @@ int32_t cb_each(int32_t n, int32_t (*f)(int32_t)) {
   }
   return sum;
 }
+
+/* The same, for a caller who may have no callback: `NULL` adds up to -1. */
+int32_t cb_each_or_none(int32_t n, int32_t (*f)(int32_t)) {
+  return f == 0 ? -1 : cb_each(n, f);
+}

@@ -82,9 +82,8 @@ the sha256 of each file it packs, all under `tests/draft2020-12/`:
 That is 442 groups and 1,542 tests: every file of the draft but its
 `optional/format/` ones, which are three here and otherwise in
 [`tests/json-schema-suite-format/`](../json-schema-suite-format/). That pack is
-from an older revision, the tag 23.2.0, so it lacks the format tests added
-between that tag and the commit pinned here. The link tests run every test of
-the files they read, except for the groups and tests
+from the commit pinned here, so one commit answers for both. The link tests run
+every test of the files they read, except for the groups and tests
 [the validator does not answer yet](#what-the-validator-does-not-answer-yet).
 
 ## The format

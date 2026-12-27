@@ -240,15 +240,20 @@
 #                            not, so the caller keeps every object it compiled
 #                            (`nish run`'s module cache, src/driver/build-cache.ts).
 #                            The inputs' file names must differ.
-#   --link-lib <name>        debug, speed and size only: link the C library
+# The --link-* flags take the debug, speed and size profiles, and a page's, wasm
+# and wasm-host, as "C in a page" below says. Any other refuses them, exit 2.
+#   --link-file <file>       read --link-* flags from <file>, one argument a line,
+#                            in the same order and under the same checks. An empty
+#                            file is a program with no C.
+#   --link-lib <name>        link the C library
 #                            <name> (-l<name>, after the inputs and before -lm);
 #                            <name> is [A-Za-z0-9_][A-Za-z0-9_.+-]*, so it is
 #                            never a flag. A package's `nish.link.libraries`
 #                            (WP66 S7, docs/security/package-link.md).
-#   --link-source <file.c>   debug, speed and size only: compile the C file, an
+#   --link-source <file.c>   compile the C file, an
 #                            absolute path, with the profile's flags and link
 #                            it with the program. A package's `nish.link.sources`.
-#   --link-depends <file.c>  debug, speed and size only: print, as a make rule
+#   --link-depends <file.c>  print, as a make rule
 #                            (clang -M), the files it lists for the compile of
 #                            that source with this profile's flags, and link
 #                            nothing.
@@ -258,18 +263,33 @@
 #                            absolute path (`nish.link.includeDirs`, WP99 S11).
 #   --link-define <define>   after the same two: compile that one source with
 #                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
-#   --link-dir <dir>         debug, speed and size only: look for every
+#   --link-dir <dir>         no page: look for every
 #                            --link-lib in <dir>, an absolute path, first
 #                            (-L<dir>). `nish.link.libraryDirs`.
-#   --link-prebuilt <file>   debug, speed and size only: link the .a or .o file,
+#   --link-prebuilt <file>   link the .a or .o file,
 #                            an absolute path, as it is, after the sources.
 #                            `nish.link.staticLibraries` and `objects`.
 #   --link-framework <name>  a macOS link only: -framework <name>.
 #                            `nish.link.frameworks`.
-#   --link-rpath <path>      debug, speed and size only, and no Windows target:
+#   --link-rpath <path>      no page, and no Windows target:
 #                            a run path of the binary, $ORIGIN, a path under
 #                            $ORIGIN/ or an absolute one; macOS is given
 #                            @loader_path for $ORIGIN. `nish.link.rpath`.
+#
+# C in a page (WP115): the wasm and wasm-host profiles compile each
+# --link-source against a WASI sysroot's headers and link it with
+# runtime/page-libc.c and that sysroot's libc.a, found as the wasi profile finds
+# them; a --link-prebuilt is a wasm32 .o or .a, and --link-lib takes m, c and
+# pthread, which name what is already there. The page still imports nothing for
+# its C: printf writes to the console's stand-in, and C that reaches a file, a
+# socket or anything else a page has not is refused by name, exit 2
+# (runtime/page-libc/check.mjs). The stack is 1 MiB, below everything else, so
+# an overflow traps. A page with C exports what its .ll defines, under wasm too,
+# and `_initialize` when its C has constructors, for the loader to call first.
+# --threads takes no C.
+#   --c-heap <MiB>           what malloc has, 1 to 1024 and 16 by default. It is
+#                            part of the page's memory from the start, so a
+#                            --memory has to hold it.
 #
 # Works on Linux (clang + lld preferred, GNU ld tolerated) and macOS (Apple ld64
 # or Homebrew llvm). Set CC to pick a compiler (default: clang on PATH).
@@ -303,6 +323,7 @@ link_dirs=()                           # --link-dir <dir>: -L<dir>, before every
 link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a package ships
 link_frameworks=()                     # --link-framework <name>
 link_rpaths=()                         # --link-rpath <path>
+c_heap_mib=""                          # --c-heap <MiB>: malloc's memory in a page that links C (WP115)
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
 cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
@@ -359,6 +380,25 @@ while [ $# -gt 0 ]; do
     --inline)
       [ -n "${2-}" ] || { echo "error: --inline needs a file to write" >&2; exit 2; }
       inline_to="$2"; shift 2 ;;
+    --c-heap)
+      [ -n "${2-}" ] || { echo "error: --c-heap needs a size in MiB" >&2; exit 2; }
+      c_heap_mib="$2"; shift 2 ;;
+    --link-file)
+      # Its arguments take the place of the flag, so each meets the checks below.
+      # Only the --link-* flags, which all take one value: a file of them is
+      # what a package's `nish.link` became, and says nothing of the build.
+      [ -f "${2-}" ] || { echo "error: --link-file: '${2-}' is not a file" >&2; exit 2; }
+      link_file="$2"; shift 2
+      file_args=()
+      while IFS= read -r flag || [ -n "$flag" ]; do
+        case "$flag" in
+          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
+          *) echo "error: --link-file: $link_file has '$flag' where a --link- flag belongs" >&2; exit 2 ;;
+        esac
+        IFS= read -r value || [ -n "$value" ] || { echo "error: --link-file: $link_file ends after $flag, which takes a value" >&2; exit 2; }
+        file_args+=("$flag" "$value")
+      done < "$link_file"
+      set -- ${file_args[@]+"${file_args[@]}"} "$@" ;;
     --link-lib)
       [[ "${2-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || { echo "error: --link-lib takes a library name of letters, digits, _ . + and -, not '${2-}'" >&2; exit 2; }
       link_libs+=("-l$2"); shift 2 ;;
@@ -501,6 +541,35 @@ if [ -n "$memory_mib" ]; then
     *) if [ "${#memory_mib}" -le 4 ] && [ "$memory_mib" -le 4096 ]; then memory_ok=1; else memory_ok=0; fi ;;
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
+fi
+# C in a page (WP115). `page_c` is 1 for a page that links any: a package's
+# source, a library it ships built, or the C library by one of its names.
+page_c=0
+case "$profile" in
+  wasm|wasm-host)
+    if [ $((${#link_dirs[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
+      echo "error: --link-dir, --link-framework and --link-rpath find a library the system has, and a page has none: name the library's sources with --link-source instead" >&2
+      exit 2
+    fi
+    for i in ${link_libs[@]+"${link_libs[@]}"}; do
+      case "$i" in
+        -lm|-lc|-lpthread) ;;
+        *) echo "error: --link-lib ${i#-l}: a page has no system libraries to link: name the library's sources with --link-source instead" >&2; exit 2 ;;
+      esac
+    done
+    if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_prebuilt[@]})) -gt 0 ]; then page_c=1; fi
+    if [ "$page_c" = 1 ] && [ "$threads" = 1 ]; then
+      echo "error: a --threads page cannot link C: its C library has one thread" >&2
+      exit 2
+    fi ;;
+esac
+if [ -n "$c_heap_mib" ]; then
+  [ "$page_c" = 1 ] || { echo "error: --c-heap is malloc's memory in a page that links C (--profile wasm or wasm-host, with a --link-source, --link-prebuilt or --link-lib), and this links none" >&2; exit 2; }
+  case "$c_heap_mib" in
+    *[!0-9]*|0*) heap_ok=0 ;;
+    *) if [ "${#c_heap_mib}" -le 4 ] && [ "$c_heap_mib" -le 1024 ]; then heap_ok=1; else heap_ok=0; fi ;;
+  esac
+  [ "$heap_ok" = 1 ] || { echo "error: --c-heap takes a whole number of MiB from 1 to 1024, not '$c_heap_mib'" >&2; exit 2; }
 fi
 # The memories (WP59): --memories, else NISH_WASM_MEMORIES, else the default
 # (S3): two under wasm-host without --threads, the module `nish --target
@@ -1028,7 +1097,8 @@ if [ -n "$link_depends" ]; then
   case "$profile" in
     debug) exec "$CC" "${common[@]}" "${depends[@]}" ;;
     speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
-    *) echo "error: --link-depends takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    wasm|wasm-host) ;;                 # below, where a page's flags are known
+    *) echo "error: --link-depends takes the debug, speed, size, wasm and wasm-host profiles, not '$profile'" >&2; exit 2 ;;
   esac
 fi
 
@@ -1156,6 +1226,54 @@ wasm_lto=()
 if [ "$opt" = speed ]; then wasm_level=(-O2 -flto); wasm_sqlite_level=(-O2); wasm_lto=("-Wl,--lto-O2"); fi
 wasm_simd=()
 if [ "$cpu" = simd128 ]; then wasm_simd=(-msimd128); fi
+# The WASI sysroot and compiler-rt's builtins, for the two links that stand on
+# wasi-libc. <who> opens the message when one is missing.
+find_wasi_sysroot() {                  # <who>: sets `sysroot`
+  local d
+  sysroot=${WASI_SYSROOT:-}
+  for d in /usr/lib/wasi-sysroot /opt/wasi-sdk/share/wasi-sysroot /usr/share/wasi-sysroot; do
+    [ -n "$sysroot" ] || { [ -d "$d" ] && sysroot=$d; }
+  done
+  if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib" ]; then
+    echo "error: $1 needs a WASI sysroot (wasi-libc headers and libc.a) and none was found." >&2
+    echo "       Install wasi-sdk's sysroot (https://github.com/WebAssembly/wasi-sdk/releases: wasi-sysroot-<ver>.tar.gz," >&2
+    echo "       or apt install wasi-libc) and set WASI_SYSROOT=<dir> if it is not in one of the default locations" >&2
+    echo "       (/usr/lib/wasi-sysroot, /opt/wasi-sdk/share/wasi-sysroot, /usr/share/wasi-sysroot). See docs/INSTALL.md." >&2
+    exit 2
+  fi
+}
+find_wasi_builtins() {                 # <who>: sets `builtins`, the archive, and `libs`, empty when clang finds it itself
+  local f
+  # clang links compiler-rt's wasm32 builtins from its resource dir (wasi-sdk and Debian's
+  # libclang-rt-<ver>-dev-wasm32 put it there); wasi-libc's strtoll needs its __multi3.
+  # Otherwise look for wasi-sdk's separate libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz
+  # unpacked next to the sysroot, or WASI_BUILTINS=<file>, and name libc explicitly
+  # (wasi-libc's libc.a includes libm) so clang stops looking for the archive itself.
+  libs=()
+  builtins="$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a"
+  if [ ! -f "$builtins" ]; then
+    for f in "${WASI_BUILTINS:-}" "$sysroot/lib/wasm32-wasi/libclang_rt.builtins-wasm32.a" \
+             "$sysroot/lib/libclang_rt.builtins-wasm32.a" "$sysroot"/../libclang_rt.builtins-wasm32*/libclang_rt.builtins-wasm32.a; do
+      if [ -n "$f" ] && [ -f "$f" ]; then builtins=$f; libs=(-nodefaultlibs -lc "$f"); break; fi
+    done
+    if [ ${#libs[@]} -eq 0 ]; then
+      echo "error: $1 needs compiler-rt's wasm32 builtins (libclang_rt.builtins-wasm32.a) and clang has none." >&2
+      echo "       Install libclang-rt-<ver>-dev-wasm32, or unpack wasi-sdk's libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz" >&2
+      echo "       into $sysroot/lib/wasm32-wasi/ or point WASI_BUILTINS at the .a file. See docs/INSTALL.md." >&2
+      exit 2
+    fi
+  fi
+}
+# What a package's C compiles with for a page.
+if [ "$page_c" = 1 ] || { [ -n "$link_depends" ] && [[ "$profile" = wasm* ]]; }; then
+  find_wasi_sysroot "a page that links C"
+  page_libc="$(cd "$(dirname "$0")/../runtime" && pwd)/page-libc"
+  page_compile=(--target=wasm32-wasi --sysroot="$sysroot" -isystem "$page_libc" -mbulk-memory -ffp-contract=off -ffunction-sections -fdata-sections)
+  if [ "$debug" = 1 ]; then page_compile+=(-g); fi
+  # Never LTO bitcode: its triple is the sysroot's, and the page's is not.
+  source_compile=("${page_compile[@]}" "${wasm_sqlite_level[@]}" ${wasm_simd[@]+"${wasm_simd[@]}"})
+  if [ -n "$link_depends" ]; then exec "$CC" "${source_compile[@]}" "${depends[@]}"; fi
+fi
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 
@@ -1429,10 +1547,17 @@ case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_
 # --link-include or --link-define: those are one package's, and a flag on the
 # link line is every input's, so such a source is compiled here on its own.
 # The files a package ships built follow, then where to look and what for.
-if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_prebuilt[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
+own_flags() {                          # <n>: sets `own`, the -I and -D of link_sources[n]
+  local i
+  own=()
+  for ((i = 0; i < ${#link_flags[@]}; i++)); do
+    if [ "${link_flag_of[$i]}" = $(($1 + 1)) ]; then own+=("${link_flags[$i]}"); fi
+  done
+}
+if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_prebuilt[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
   case "$profile" in
     debug|speed|size) ;;
-    *) echo "error: --link-lib, --link-source, --link-dir, --link-prebuilt, --link-framework and --link-rpath take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    *) echo "error: --link-lib, --link-source, --link-dir, --link-prebuilt, --link-framework and --link-rpath take the debug, speed, size, wasm and wasm-host profiles, not '$profile'" >&2; exit 2 ;;
   esac
   link_darwin="$darwin"
   if [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; then link_darwin=1; fi
@@ -1445,10 +1570,7 @@ if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_preb
   source_compile=("${compile[@]}")
   if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi
   for ((n = 0; n < ${#link_sources[@]}; n++)); do
-    own=()
-    for ((i = 0; i < ${#link_flags[@]}; i++)); do
-      if [ "${link_flag_of[$i]}" = $((n + 1)) ]; then own+=("${link_flags[$i]}"); fi
-    done
+    own_flags "$n"
     if [ ${#own[@]} = 0 ]; then inputs+=("${link_sources[$n]}"); continue; fi
     make_work
     "$CC" "${source_compile[@]}" "${own[@]}" -c "${link_sources[$n]}" -o "$work/link$n.o" &
@@ -1474,6 +1596,56 @@ if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_preb
     link_libs+=(-Xlinker -rpath -Xlinker "$i")
   done
 fi
+# Runs `page_link`, the link of a page with C, and says of a refusal what the
+# page can do about it.
+run_page_link() {
+  local name undefined status=0
+  "${page_link[@]}" "$@" 2> "$work/page.err" || status=$?
+  if [ "$status" = 0 ]; then cat "$work/page.err" >&2; return; fi
+  # An object of another target stops the link; in an archive it is only passed
+  # over, and what it defines is then undefined.
+  if grep -Eq 'unknown file type|neither Wasm object file nor LLVM bitcode' "$work/page.err"; then
+    cat "$work/page.err" >&2
+    echo "error: a page links wasm: build that --link-prebuilt with --target=wasm32-wasi" >&2
+    exit 2
+  fi
+  undefined=$(sed -nE 's/.*undefined symbol: (.*)$/\1/p' "$work/page.err" | sort -u)
+  if [ -n "$undefined" ]; then
+    while IFS= read -r name; do
+      echo "error: nothing in the page defines $name: the source that does belongs in the package's nish.link sources, and a page's C library has no other" >&2
+    done <<< "$undefined"
+    exit 2
+  fi
+  cat "$work/page.err" >&2
+  if grep -q 'initial memory too small' "$work/page.err"; then
+    echo "error: a page with C has a 1 MiB stack and, where the C allocates, a heap of ${c_heap_mib:-16} MiB, which do not fit its --memory $memory_mib: name a larger --memory or a smaller --c-heap" >&2
+    exit 2
+  fi
+  exit 1
+}
+# A page whose C has constructors exports `_initialize` (runtime/page-libc.c),
+# which runs them once. The link map lists `__wasm_call_ctors` only when there
+# is a constructor for it to call, so a page with none exports nothing of C's. A
+# --link-prebuilt always has it, so what a library holds is not guessed at.
+link_page_c() {
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
+  if [ ${#link_prebuilt[@]} = 0 ]; then
+    run_page_link "-Wl,-Map=$work/page.map"
+    if ! grep -q '(__wasm_call_ctors)' "$work/page.map"; then return; fi
+  fi
+  run_page_link -Wl,--export=_initialize
+}
+# Refuses a page that still imports what its C asked for.
+check_page_c() {
+  local i lls=()
+  for i in "${inputs[@]}"; do
+    case "$i" in *.ll) lls+=("$i") ;; esac
+  done
+  if ! "${NODE:-node}" "$page_libc/check.mjs" "$out" ${lls[@]+"${lls[@]}"}; then
+    rm -f "$out"
+    exit 2
+  fi
+}
 # --lib: one object holding every input, with nothing global but the names on
 # `$work/keep`, then an archive of it or a shared object linked from it.
 llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, else the system's
@@ -1841,17 +2013,27 @@ case "$profile${lib:+ library}" in
     make_work
     "$CC" "${wasm_compile[@]}" -DNISH_WASM_MULTI3_ONLY -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c" -o "$work/multi3.o"
     multi3_lib=("-Wl,--start-lib,$work/multi3.o,--end-lib")
-    if [ "$profile" = wasm ] && [ "$debug" = 1 ]; then
-      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
-      "$CC" --target=wasm32-unknown-unknown -nostdlib \
-        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
-    elif [ "$profile" = wasm ]; then
-      "$CC" "${wasm_compile[@]}" \
-        ${tls[@]+"${tls[@]}"} \
-        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
-    else
+    # A page's C: runtime/page-libc.c, each source, and what ships built, all
+    # objects before the C library that answers them. page-libc.c is never LTO
+    # bitcode, so the code generator's own calls find its malloc.
+    page_objects=()
+    if [ "$page_c" = 1 ]; then
+      find_wasi_builtins "a page that links C"
+      "$CC" "${source_compile[@]}" "-DNISH_C_HEAP_BYTES=$((${c_heap_mib:-16} * 1048576))" -c "$page_libc.c" -o "$work/page-libc.o" &
+      pids+=("$!")
+      page_objects=("$work/page-libc.o")
+      for ((n = 0; n < ${#link_sources[@]}; n++)); do
+        own_flags "$n"
+        "$CC" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$n]}" -o "$work/link$n.o" &
+        pids+=("$!")
+        page_objects+=("$work/link$n.o")
+      done
+      # link_page_c waits for them, while the Nish side compiles.
+      page_objects+=(${link_prebuilt[@]+"${link_prebuilt[@]}"}
+        "$("$CC" --target=wasm32-wasi --sysroot="$sysroot" -print-file-name=libc.a)" "$builtins")
+    fi
+    # A page with C exports what the .ll defines under either profile.
+    if [ "$profile" = wasm-host ] || [ "$page_c" = 1 ]; then
       # Panic sites (WP50 stage 3). For a program whose loader guards panics
       # the compiler tags each call of a runtime panic `!nish.site !{i32 N}`
       # and lists the sites at the end of the module as
@@ -2055,6 +2237,10 @@ case "$profile${lib:+ library}" in
       fi
       # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
       memory=(-Wl,-z,stack-size=65536)
+      # C keeps its arrays on the stack; below everything, an overflow leaves
+      # memory and traps, where it would otherwise write over the data.
+      # shellcheck disable=SC2054 # as above
+      if [ "$page_c" = 1 ]; then memory=(-Wl,-z,stack-size=1048576 -Wl,--stack-first); fi
       if [ -n "$memory_mib" ]; then
         bytes=$((memory_mib * 1048576))
         memory+=("-Wl,--initial-memory=$bytes" "-Wl,--max-memory=$bytes")
@@ -2088,13 +2274,15 @@ case "$profile${lib:+ library}" in
       # memory 1 (under LTO neither the objects nor the map list data
       # symbols); the rewrite drops that export, and wasm-opt, below, runs on
       # the rewritten module.
-      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ]; then
+      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ] || [ "$page_c" = 1 ]; then
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
         data_end=()
         if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
-        "$CC" --target=wasm32-unknown-unknown -nostdlib \
-          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+        # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+        page_link=("$CC" --target=wasm32-unknown-unknown -nostdlib
+          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"}
+          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")
+        if [ "$page_c" = 1 ]; then link_page_c; check_page_c; else "${page_link[@]}"; fi
         if [ "$wasm_memories" = 2 ]; then
           # A --memory build's memory 1 is fixed as memory 0 is: it never
           # grows, so the page's views of it are never detached.
@@ -2111,7 +2299,9 @@ case "$profile${lib:+ library}" in
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
           "${host_inputs[@]}" "${multi3_lib[@]}" -o "$out"
       fi
-      if [ "${NISH_WASM_OPT:-1}" = 0 ]; then
+      if [ "$profile" = wasm ]; then
+        :                              # as without C: no pass of its own
+      elif [ "${NISH_WASM_OPT:-1}" = 0 ]; then
         wasm_opt="no wasm-opt, NISH_WASM_OPT=0"
       elif command -v wasm-opt >/dev/null 2>&1; then
         # --opt speed runs wasm-opt at -O2, as the compile (-O3 and -O4 timed
@@ -2141,42 +2331,25 @@ case "$profile${lib:+ library}" in
           printf ']);\n'
         } > "$inline_to"
       fi
+    elif [ "$debug" = 1 ]; then
+      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
+      "$CC" --target=wasm32-unknown-unknown -nostdlib \
+        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+    else
+      "$CC" "${wasm_compile[@]}" \
+        ${tls[@]+"${tls[@]}"} \
+        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
     fi ;;
   wasi)
-    sysroot=${WASI_SYSROOT:-}
-    for d in /usr/lib/wasi-sysroot /opt/wasi-sdk/share/wasi-sysroot /usr/share/wasi-sysroot; do
-      [ -n "$sysroot" ] || { [ -d "$d" ] && sysroot=$d; }
-    done
-    if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib" ]; then
-      echo "error: the wasi profile needs a WASI sysroot (wasi-libc headers and libc.a) and none was found." >&2
-      echo "       Install wasi-sdk's sysroot (https://github.com/WebAssembly/wasi-sdk/releases: wasi-sysroot-<ver>.tar.gz," >&2
-      echo "       or apt install wasi-libc) and set WASI_SYSROOT=<dir> if it is not in one of the default locations" >&2
-      echo "       (/usr/lib/wasi-sysroot, /opt/wasi-sdk/share/wasi-sysroot, /usr/share/wasi-sysroot). See docs/INSTALL.md." >&2
-      exit 2
-    fi
+    find_wasi_sysroot "the wasi profile"
     wasm_ld=$("$CC" -print-prog-name=wasm-ld)
     if [ ! -x "$wasm_ld" ]; then
       echo "error: the wasi profile needs wasm-ld (install lld; on macOS: brew install llvm@18)" >&2
       exit 2
     fi
-    # clang links compiler-rt's wasm32 builtins from its resource dir (wasi-sdk and Debian's
-    # libclang-rt-<ver>-dev-wasm32 put it there); wasi-libc's strtoll needs its __multi3.
-    # Otherwise look for wasi-sdk's separate libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz
-    # unpacked next to the sysroot, or WASI_BUILTINS=<file>, and name libc explicitly
-    # (wasi-libc's libc.a includes libm) so clang stops looking for the archive itself.
-    libs=()
-    if [ ! -f "$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a" ]; then
-      for f in "${WASI_BUILTINS:-}" "$sysroot/lib/wasm32-wasi/libclang_rt.builtins-wasm32.a" \
-               "$sysroot/lib/libclang_rt.builtins-wasm32.a" "$sysroot"/../libclang_rt.builtins-wasm32*/libclang_rt.builtins-wasm32.a; do
-        if [ -n "$f" ] && [ -f "$f" ]; then libs=(-nodefaultlibs -lc "$f"); break; fi
-      done
-      if [ ${#libs[@]} -eq 0 ]; then
-        echo "error: the wasi profile needs compiler-rt's wasm32 builtins (libclang_rt.builtins-wasm32.a) and clang has none." >&2
-        echo "       Install libclang-rt-<ver>-dev-wasm32, or unpack wasi-sdk's libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz" >&2
-        echo "       into $sysroot/lib/wasm32-wasi/ or point WASI_BUILTINS at the .a file. See docs/INSTALL.md." >&2
-        exit 2
-      fi
-    fi
+    find_wasi_builtins "the wasi profile"
     # SQLite builds on wasi-libc as it is: the amalgamation sees __wasi__ and
     # takes dot-file locking, no mmap and no WAL shared memory.
     sqlite_objects --target=wasm32-wasi --sysroot="$sysroot" "${wasm_sqlite_level[@]}" -DNDEBUG -ffp-contract=off \

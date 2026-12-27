@@ -73,10 +73,10 @@ export const sqliteObjectsSections = () => {
           env: env(extra),
         })
       const runOut = (out) => spawnSync(path.join(sqDir, out), [], { encoding: "utf8" })
-      // Every runtime unit but the wasm subset, which a native link never compiles.
+      // Every runtime unit but the two a wasm page has, which a native link never compiles.
       const runtimeUnits = fs
         .readdirSync(path.join(root, "runtime"))
-        .filter((f) => f.endsWith(".c") && f !== "runtime-wasm.c").length
+        .filter((f) => f.endsWith(".c") && !["runtime-wasm.c", "page-libc.c"].includes(f)).length
       const program = "tests/link/sqlite_link/main.ts"
       // The units of runtime/sqlite/: every `.c` but the amalgamation, which the
       // `nish/sqlite` adapter includes so its cursor calls reach SQLite's static

@@ -3263,18 +3263,31 @@ function jfIsLdh(c: i32): boolean -> @nish.jfIsLdh
   stackSites=0 stackLocals=0
   callee +0:38 jfIsAlpha -> @nish.jfIsAlpha
   callee +0:54 jfIsDigit -> @nish.jfIsDigit
+function jfIsHostLabel(s: string, from: i32, to: i32): boolean -> @nish.jfIsHostLabel
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from s
+  calls: nish.jfUnitAt
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  callee +1:17 jfUnitAt -> @nish.jfUnitAt
+  callee +1:45 jfUnitAt -> @nish.jfUnitAt
+  callee +5:16 jfUnitAt -> @nish.jfUnitAt
+  callee +5:52 jfUnitAt -> @nish.jfUnitAt
+  callee +9:6 jfUnitAt -> @nish.jfUnitAt
+  callee +9:42 jfUnitAt -> @nish.jfUnitAt
+  callee +9:85 jfUnitAt -> @nish.jfUnitAt
 function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHostnameRange
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from s
-  calls: nish.jfIsLdh nish.jfUnitAt
+  escaping: from s to
+  calls: nish.jfIsHostLabel nish.jfIsLdh nish.jfUnitAt
   stackSites=0 stackLocals=0
-  local +0:7 n: i32 (let)
-  local +1:7 first: i32 (let)
-  local +2:7 last: i32 (let)
-  local +3:7 i: i32 (let)
-  local +5:11 c: i32 (const)
-  callee +5:29 jfUnitAt -> @nish.jfUnitAt
-  callee +11:17 jfIsLdh -> @nish.jfIsLdh
+  local +0:7 start: i32 (let)
+  local +1:7 i: i32 (let)
+  local +3:11 c: i32 (const)
+  callee +3:20 jfUnitAt -> @nish.jfUnitAt
+  callee +5:12 jfIsHostLabel -> @nish.jfIsHostLabel
+  callee +9:17 jfIsLdh -> @nish.jfIsLdh
+  callee +14:10 jfIsHostLabel -> @nish.jfIsHostLabel
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
@@ -3969,6 +3982,7 @@ import FLAG_READONLY from "../syntax/nodes" -> const FLAG_READONLY
 import FLAG_REST from "../syntax/nodes" -> const FLAG_REST
 import FLAG_STATIC from "../syntax/nodes" -> const FLAG_STATIC
 import Node from "../syntax/nodes" -> struct Node
+import CADDRESS_NAME from "./types" -> const CADDRESS_NAME
 import CPTR_NAME from "./types" -> const CPTR_NAME
 import K_ARRAY from "./types" -> const K_ARRAY
 import K_NULLABLE from "./types" -> const K_NULLABLE
@@ -4199,13 +4213,14 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckContext.errorType CheckContext.textOf CheckedProgram.alias CheckedProgram.enumNamed CheckedProgram.importNamed CheckedProgram.struct CheckedProgram.structTemplate StringMap.get StringSet.add StringSet.has TypeTable.arrayOf TypeTable.maskOf TypeTable.readonlyArrayOf TypeTable.regionOf TypeTable.structOf TypeTable.typeName TypeTable.vectorOf aliasType deferInstantiation elementType instantiateAlias instantiateWritten isGenericAlias namesRegion nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new resolveDyn resolveEnumMemberType resolveHostHandle resolveRanged resolveResult resolveTemporalType resolveType scalarNamed simdImportMessage simdLaneType simdMaskLane simdMaskWidth typedArrayElement
-  pointer node: size=40 writesThrough=true captured=true passedTo=resolveResult#0 resolveTemporalType#0 resolveEnumMemberType#0 resolveRanged#0 resolveHostHandle#0 resolveDyn#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateAlias#3 instantiateWritten#3 deferInstantiation#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 instantiateAlias#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveResult#3 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 resolveDyn#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateAlias#0 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 instantiateAlias#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=resolveResult#0 CheckContext.errorType#1 resolveTemporalType#0 resolveEnumMemberType#0 resolveRanged#0 resolveHostHandle#0 resolveDyn#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateAlias#3 instantiateWritten#3 deferInstantiation#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 instantiateAlias#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveResult#3 CheckContext.errorType#0 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 resolveDyn#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateAlias#0 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 instantiateAlias#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
-  local -120:9 name: string (const)
-  local -119:9 args: Node (const)
-  local -118:9 argc: i32 (const)
-  callee -115:12 resolveResult -> @resolveResult
+  local -128:9 name: string (const)
+  local -127:9 args: Node (const)
+  local -126:9 argc: i32 (const)
+  callee -123:12 resolveResult -> @resolveResult
+  callee -118:12 CheckContext.errorType -> @CheckContext.errorType
   local -110:9 dot: i32 (const)
   callee -104:5 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
   callee -102:12 resolveTemporalType -> @resolveTemporalType

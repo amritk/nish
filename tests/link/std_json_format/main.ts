@@ -1,5 +1,5 @@
-// `nish/json-format` (std/json-format.ts): every case of JSON-Schema-Test-Suite's
-// draft 2020-12 `optional/format` through the dispatcher, a pass count pinned
+// `nish/json-format` (std/json-format.ts): JSON-Schema-Test-Suite's draft
+// 2020-12 `optional/format`, all but `ecmascript-regex`, through the dispatcher, a pass count pinned
 // per format, and the edges the suite does not reach.
 import { Suite } from "nish/testing";
 import { jftSuiteChecks } from "./suite";
