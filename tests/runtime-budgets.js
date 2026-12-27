@@ -1523,8 +1523,17 @@ export const SQLITE_BUILD_DEFINES = [
  * `cell_order` 198 → 258, which now inlines `cell_local` (104), and `first_int` (131)
  * is inlined into its one caller. Raised to the next 256-byte boundary, with 162 bytes
  * left.
+ * Measured **19,670 bytes** on 2026-12-27 by clang 18.1.3 (+1,094), once a program's own
+ * functions answer calls from SQL (`createFunction`, `stepWith` and `FunctionCall`): the
+ * trampoline SQLite calls, `function_call` 120; `nishsqlite_create_function` 180 and
+ * `nishsqlite_step_with` 29; the argument reads 382 with `arg_of`, of which
+ * `nishsqlite_arg_into` is 192; the results 332 with `result_of`;
+ * `nishsqlite_call_function` 30; and `tables_hide` 106 with `tables_show` 70, which a
+ * cursor's lend now shares (`nishsqlite_cursor_lend` 242 → 146 and
+ * `nishsqlite_cursor_give_back` 114 → 55). Raised to the next 256-byte boundary, with
+ * 42 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 18688
+const RUNTIME_SQLITE_TEXT_BUDGET = 19712
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

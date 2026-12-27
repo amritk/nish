@@ -253,7 +253,7 @@ a copy of `countWhere` that calls it directly, so there is no function
 pointer and nothing to allocate at run time. That decides the rules:
 
 - **The parameter can only be called, or passed on** to another function
-  parameter. It is not a value, so storing, returning or comparing it is
+  parameter, a [C callback](../using-nish/interop.md) included. It is not a value, so storing, returning or comparing it is
   `NL2334`; type the parameter through an alias (`type F = (x: i32) => i32`,
   then `f: F`) when you need a [function reference](function-references.md).
 - **An arrow may read the `const` locals and the parameters of the function

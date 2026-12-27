@@ -231,6 +231,14 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -4641,7 +4649,7 @@ function listIndex(set: i32): i32 -> @listIndex
 function listAt(program: CheckedProgram, at: i32): i32[] -> @listAt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: at
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 none: i32[] (const)
 function listOfEnum(ctx: CheckContext, enumType: i32, set: i32): boolean -> @listOfEnum
@@ -6378,7 +6386,7 @@ function memoSlot(program: CheckedProgram, enumType: i32, current: i32, first: i
   sharedWrite: via growMemo
   escaping: current enumType first keep second
   calls: growMemo memoMix memoRead nish_panic_overflow
-  pointer program: size=1136 writesThrough=true captured=false passedTo=growMemo#0
+  pointer program: size=1144 writesThrough=true captured=false passedTo=growMemo#0
   stackSites=0 stackLocals=0
   callee +0:5 growMemo -> @growMemo
   local +2:9 memo: i32[] (const)
@@ -6399,7 +6407,7 @@ function growMemo(program: CheckedProgram): void -> @growMemo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: memoRead memoSlot nish_panic nish_panic_index nish_panic_overflow
-  pointer program: size=1136 writesThrough=true captured=false passedTo=memoSlot#0
+  pointer program: size=1144 writesThrough=true captured=false passedTo=memoSlot#0
   stackSites=0 stackLocals=0
   local -4:9 old: i32[] (const)
   local -3:9 slots: i32 (const)
@@ -6482,7 +6490,7 @@ function exhaustedMessage(name: string): string -> @exhaustedMessage
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null -> @tagVariable [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq testedRead unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0 CheckedProgram.isEnumMember#2

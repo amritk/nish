@@ -231,6 +231,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -4283,21 +4291,21 @@ const JSON_PUT_STRING_KERNEL: string = "nish_json_put_string" [exported]
 function isIndexOfAnyWalk(program: CheckedProgram, sig: FunctionSig): boolean -> @isIndexOfAnyWalk [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isTextModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isTextModule -> @isTextModule
 function isRegexScanWalk(program: CheckedProgram, sig: FunctionSig): boolean -> @isRegexScanWalk [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isRegexModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isRegexModule -> @isRegexModule
 function isAesSeam(program: CheckedProgram, sig: FunctionSig): i32 -> @isAesSeam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isCryptoAesModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -4309,42 +4317,42 @@ function aesKernelOf(seam: i32): string -> @aesKernelOf [exported]
 function isSha256Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @isSha256Seam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:27 stdModuleName -> @stdModuleName
 function isChacha20Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @isChacha20Seam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:27 stdModuleName -> @stdModuleName
 function isDitToggle(program: CheckedProgram, sig: FunctionSig): boolean -> @isDitToggle [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   callee +0:3 FunctionSig.definedIn -> @FunctionSig.definedIn
 function isCrc32Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @isCrc32Seam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isCompressChecksumModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isCompressChecksumModule -> @isCompressChecksumModule
 function isAdler32Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @isAdler32Seam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isCompressChecksumModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isCompressChecksumModule -> @isCompressChecksumModule
 function bytesWalkOf(program: CheckedProgram, sig: FunctionSig): i32 -> @bytesWalkOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isBytesModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -4356,14 +4364,14 @@ function bytesKernelOf(walk: i32): string -> @bytesKernelOf [exported]
 function isJsonPutStringWalk(program: CheckedProgram, sig: FunctionSig): boolean -> @isJsonPutStringWalk [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isJsonModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isJsonModule -> @isJsonModule
 function isJsonPutF64Walk(program: CheckedProgram, sig: FunctionSig): boolean -> @isJsonPutF64Walk [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isJsonModule nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isJsonModule -> @isJsonModule

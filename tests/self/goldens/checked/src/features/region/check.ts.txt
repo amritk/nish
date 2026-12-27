@@ -231,6 +231,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -4265,7 +4273,7 @@ const REGION_CHILD_NEW: i32 = 13 [exported]
 function isRegionSource(program: CheckedProgram): boolean -> @isRegionSource [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isRegionModule
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isRegionModule -> @isRegionModule
 function isRegionTemplate(template: StructTemplateInfo): boolean -> @isRegionTemplate [exported]
@@ -4318,7 +4326,7 @@ function regionRoleOf(sig: FunctionSig | null): i32 -> @regionRoleOf [exported]
 function regionRoleIn(program: CheckedProgram, sig: FunctionSig): i32 -> @regionRoleIn [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn isRegionSource regionRoleOf src_features_region_check$.roleNamed
-  pointer program: size=1136 writesThrough=false captured=false passedTo=isRegionSource#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=isRegionSource#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=regionRoleOf#0 FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   callee +0:12 regionRoleOf -> @regionRoleOf
@@ -4328,7 +4336,7 @@ function regionRoleIn(program: CheckedProgram, sig: FunctionSig): i32 -> @region
 function isRegionIntrinsic(program: CheckedProgram, sig: FunctionSig): boolean -> @isRegionIntrinsic [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isChildMaker regionRoleIn
-  pointer program: size=1136 writesThrough=false captured=false passedTo=regionRoleIn#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=regionRoleIn#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=regionRoleIn#1
   stackSites=0 stackLocals=0
   local +0:9 role: i32 (const)
