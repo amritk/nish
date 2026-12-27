@@ -34,6 +34,7 @@ import {
   gfxShader,
   gfxUniform,
 } from "nish/gfx/pass"
+import { WGSL_TONE } from "nish/gfx/wgsl"
 
 /** A bay's length along the nave, in world units. */
 export const NAVE_BAY: f64 = 4.0
@@ -50,7 +51,9 @@ export const NAVE_QUALITY_MAX: i32 = 4
  * Every loop has a constant bound and breaks on its uniform count, and the
  * shader samples no texture, so nothing sits in non-uniform control flow.
  */
-export const NAVE_WGSL: string = `
+export const NAVE_WGSL: string =
+  WGSL_TONE +
+  `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
   let x = f32((i << 1u) & 2u);
@@ -275,8 +278,7 @@ fn shafts(ro: vec3<f32>, rd: vec3<f32>, t: f32, j: f32) -> f32 {
 // and a dither of under one 8-bit step from the pixel 'p', so the dark
 // haze does not band.
 fn tone(x: vec3<f32>, uv: vec2<f32>, p: vec2<f32>) -> vec3<f32> {
-  let y = max(x, vec3<f32>(0.0));
-  var c = clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+  var c = gfxToneAces(x);
   let v = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
   c = c * (0.55 + 0.45 * pow(clamp(v, 0.0, 1.0), 0.3));
   c = pow(c, vec3<f32>(0.85));

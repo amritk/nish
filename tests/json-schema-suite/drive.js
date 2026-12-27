@@ -30,8 +30,26 @@ import {
 const here = import.meta.dirname
 const leftOutFile = path.join(here, "left-out.txt")
 
-/** Files whose formats `nish schema` does not know: `std/json-pointer.ts` reads them (tests/link/std_json_pointer). */
-const NOT_KEYWORDS = new Set(["optional/format/json-pointer", "optional/format/relative-json-pointer"])
+/** The files of the keywords `nish schema` writes as constraints. The rest are for `std/` (README.md says which). */
+const KEYWORDS = new Set([
+  "const",
+  "enum",
+  "uniqueItems",
+  "multipleOf",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "minItems",
+  "maxItems",
+  "minProperties",
+  "maxProperties",
+  "optional/bignum",
+  "optional/float-overflow",
+])
 
 const arrayOf = (type) => ({ type: "array", items: { type } })
 const NUMBERS = [{ type: "number" }, { type: "integer" }]
@@ -213,7 +231,7 @@ const main = (argv) => {
   for (const line of lines) {
     const space = line.indexOf(" ")
     const file = line.slice(0, space)
-    if (line === "" || line.startsWith("#") || NOT_KEYWORDS.has(file)) {
+    if (line === "" || line.startsWith("#") || !KEYWORDS.has(file)) {
       continue
     }
     const group = readJson(line.slice(space + 1))

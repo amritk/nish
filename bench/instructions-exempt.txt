@@ -16,6 +16,7 @@ std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime
 std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
 std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no counted program reads a window's input
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
+std/gfx/bloom.ts: declares and records a std/gfx runner's passes, draws and shaders; no counted program opens a pass
 std/gfx/image.ts: pure image checks and tables over the GPU images a std/gfx runner makes; no counted program draws an image
 std/gfx/stream.ts: a live sound stream paced by the device's clock through nish-gfx.c; a counted run links no shim and plays no sound
 std/gfx/stream.wasm32.ts: the wasm32 twin of std/gfx/stream.ts, built only for --target wasm32 and drained by nish/page/gfx's WebAudio, which a native counted run cannot load
@@ -36,6 +37,8 @@ std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for
 std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
 std/host/datagram.ts: the native twin of std/host/datagram.wasm32.ts, whose calls answer DATAGRAM_UNSUPPORTED with no session behind them; a count of it measures no datagram work, and tests/link/std_host_datagram pins its answers
 std/host/datagram.wasm32.ts: the wasm32 twin of std/host/datagram.ts, built only for --target wasm32 and driven by runtime/page-datagram.mjs's WebTransport, which a native counted run cannot load
+std/host/device.ts: the native twin of std/host/device.wasm32.ts, whose calls answer DEVICE_UNSUPPORTED with no page behind them; a count of it measures no vibration or share, and tests/link/std_host_device pins its answers
+std/host/device.wasm32.ts: the wasm32 twin of std/host/device.ts, built only for --target wasm32 and driven by runtime/page-device.mjs's navigator, which a native counted run cannot load
 std/host/fetch.ts: the native twin of std/host/fetch.wasm32.ts, whose calls answer FETCH_UNSUPPORTED with no page behind them; a count of it measures no request, and tests/link/std_host_fetch pins its answers
 std/host/fetch.wasm32.ts: the wasm32 twin of std/host/fetch.ts, built only for --target wasm32 and driven by runtime/page-fetch.mjs's fetch, which a native counted run cannot load
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers

@@ -281,6 +281,7 @@ shown).
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
+| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
@@ -305,6 +306,7 @@ shown).
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
+| [`nish/host/device`](#nishhostdevice) | `deviceVibrate`, `deviceShare` and `deviceShareState`: a phone's vibration and share sheet, which a `wasm32` game's page reaches for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, in the macOS Keychain or in the Linux Secret Service |
@@ -1438,16 +1440,34 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` does not decode an `xn--` label's Punycode.
+- `hostname` refuses a label whose third and fourth characters are hyphens
+  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
+  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
+  hold such names, and some servers use them (`r3---a.example.com`), so do not
+  use `hostname` to decide whether a name can be looked up. The
+  domain of an `email` follows the same rule. The Punycode is not decoded, so a
+  malformed label, or a name that IDNA refuses, can pass.
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.
 
 `uri` and its relatives are checked against RFC 3986 and RFC 3987 here rather
 than by `nish/net/url`, which refuses valid URIs that could mislead a client,
-such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
-`optional/format` for these formats gives the suite's answer
-(`tests/link/std_json_format`).
+such as a percent-encoded host.
+
+For every format this module checks, each case of JSON-Schema-Test-Suite's
+`optional/format` gets the suite's answer, except two of `regex`, a
+backreference and a lookbehind, and 22 of `hostname` that need the Punycode
+decoded or IDNA's tables. Those 22, and the 66 invalid `idn-email` and `idn-hostname` cases that answer unknown, are listed
+by name in `tests/link/std_json_format/disagree.ts`.
+
+## `nish/json-schema`
+
+`nish/json-schema` checks a value against a JSON Schema your program reads
+while it runs: a file, a request body, a part of an OpenAPI document. For a
+schema you know when you write the program, a class is shorter
+([Schema classes](schema-classes.md)). See
+[Validating with a JSON Schema](json-schema.md).
 
 ## `nish/yaml`
 
@@ -3124,6 +3144,61 @@ export const main = (): i32 => {
 };
 ```
 
+## `nish/host/device`
+
+`nish/host/device` lets a game built with `--target wasm32` vibrate the phone
+and open its share sheet. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its request into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+it between steps.
+
+| Call | Does |
+| --- | --- |
+| `deviceVibrate(ms)` | asks for one vibration of 1 to 1,000 milliseconds; `false` for any other |
+| `deviceShare(title, text)` | asks for the share sheet; `false` when it was not asked for |
+| `deviceShareState()` | how the last share went, as one of the states below |
+
+| State | Means |
+| --- | --- |
+| `DEVICE_IDLE` | nothing has been shared yet |
+| `DEVICE_WAITING` | the page has the request: it waits for a tap, or the sheet is open |
+| `DEVICE_SHARED` | the player picked where to share to |
+| `DEVICE_CANCELLED` | nothing was shared: the player closed the sheet, no tap came in time, or the browser refused |
+| `DEVICE_UNSUPPORTED` | there is no share sheet here |
+
+**Vibration.** `startGame` acts before each step, and a `nish/gfx` page once a
+frame, before that frame's steps. Requests made before the page next acts are
+one, the last. A later request replaces a vibration still running. `true` is not
+a promise that the phone moved: an iPhone has no vibration for web pages, and the
+game is not told.
+
+**Sharing.** The page shares the title, the text and its own address, which the
+game cannot change. `title` and `text` are at most 1,024 bytes of UTF-8 each.
+`deviceShare` answers `false` when one is longer, while the last share waits and
+where there is no share sheet. A browser opens the sheet only close after a tap
+or a key. When it refuses for want of one, the page asks once more on the next,
+for up to 10 seconds. `DEVICE_SHARED` does not say where the player shared to.
+
+[Vibrating and sharing](browser-games.md#vibrating-and-sharing) shows a game
+that does both, and the security record is
+[docs/security/host-device.md](../../security/host-device.md).
+
+The module adds about 2 KB of storage to a program that imports it. On a native
+target it compiles, both calls answer `false` and the state is
+`DEVICE_UNSUPPORTED`:
+
+<!-- nish:ok -->
+```ts
+import { DEVICE_UNSUPPORTED, deviceShare, deviceShareState, deviceVibrate } from "nish/host/device";
+
+export const main = (): i32 => {
+  console.log(deviceVibrate(40));
+  console.log(deviceShare("Home run!", "I hit one 412 feet"));
+  console.log(deviceShareState() === DEVICE_UNSUPPORTED);
+  return 0;
+};
+```
+
 ## `nish/base64`
 
 `nish/base64` writes standard base64 (RFC 4648 §4): the alphabet
@@ -4065,6 +4140,13 @@ them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
 blocking `tlsConnect` put the client on a TCP socket and check the server
 themselves, against the system's roots or ones you name.
 [TLS client](tls-client.md) shows them.
+
+`nish/net/tls/prf12` and `nish/net/tls/record12` are two parts of TLS 1.2 for a
+client: the key schedule (`tls12Prf`, `tls12ExtendedMasterSecret`,
+`tls12KeysInto`, `tls12VerifyData`) and one direction's record protection
+(`Tls12RecordProtection`), for the ECDHE suites with AES-GCM or
+ChaCha20-Poly1305. They are not a handshake, and the TLS client does not use
+them: it speaks TLS 1.3 only.
 
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
 server accepts with `Http1Connection.acceptWebSocket`, and a client makes its

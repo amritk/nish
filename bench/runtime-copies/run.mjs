@@ -10,15 +10,24 @@
 //     --validate         build, run every case once and check its pinned
 //                        checksum, and stop: no timing
 //     --instructions     count, instead of timing, the instructions one
-//                        iteration of every case executes in each build (the
-//                        copies left out), under valgrind's cachegrind with
+//                        iteration of every case executes in each column,
+//                        and those of it in glibc's memcpy and memmove
+//                        (COPY_FN; a copy inlined as moves counts in the
+//                        total only), under valgrind's cachegrind with
 //                        --cache-sim=no, NISH_SIMD=base and glibc's string
 //                        functions pinned: a run of 2N iterations less a run
 //                        of N, over N, so start-up cancels. The figure
 //                        README.md's tables rest on. bench/run.mjs also
 //                        preloads fixed-key.so, for the `Map` and `Set`
 //                        hash key; main.ts hashes no string, so it has no
-//                        key to pin
+//                        key to pin. Each byte-identical copy is counted
+//                        too, and the last lines print the A-vs-A band: the
+//                        widest distance of a copy from its build, in Ir an
+//                        iteration (and the total's in percent). The pins
+//                        hold it near 0.1 Ir (0.11 at most in README's
+//                        sweep): the copy's longer path and the ring's
+//                        set-up move a whole run by a few dozen Ir, not an
+//                        iteration
 //     --rounds N         timed rounds a case runs at least (default 11); the
 //                        median is reported with the min–max spread
 //     --cpu <cpu>        x86-64, the baseline and the default, or x86-64-v3,
@@ -250,7 +259,18 @@ const which = (tool) => {
 /** The iterations the shorter of a count's two runs takes; the longer takes twice. */
 const COUNT_ITERATIONS = 500
 
-/** The instructions `main <case> <iterations>` executes under cachegrind, the whole process. */
+/**
+ * glibc's copy entry points by symbol: memcpy, memmove, mempcpy and the
+ * variants their ifuncs pick (`__memmove_sse2_unaligned_erms` under the
+ * pinned tunables), and the `_chk` forms. A copy the compiler inlined as
+ * moves is in no such function, so it counts in the total only.
+ */
+const COPY_FN = /^(__)?(mem(cpy|move)|mempcpy)/
+
+/**
+ * The instructions `main <case> <iterations>` executes under cachegrind, the
+ * whole process (`total`), and those inside COPY_FN's functions (`memcpy`).
+ */
 const countRun = (valgrind, column, c, iterations) => {
   const dir = path.dirname(column.bin)
   const file = path.join(dir, `${path.basename(column.bin)}-${c.name}-${iterations}.cachegrind`)
@@ -275,12 +295,23 @@ const countRun = (valgrind, column, c, iterations) => {
       `cachegrind ${column.id} ${c.name} ${iterations}: ${r.error?.message ?? `exit ${r.status}`}\n${r.stderr}`
     )
   }
-  const m = /^summary: (\d+)$/m.exec(fs.readFileSync(file, "utf8"))
+  const text = fs.readFileSync(file, "utf8")
   fs.rmSync(file)
+  const m = /^summary: (\d+)$/m.exec(text)
   if (m === null) {
     fail(`cachegrind ${column.id} ${c.name}: no summary line`)
   }
-  return Number(m[1])
+  // Each `fn=` line names the function the `<line> <Ir>` lines after it count for.
+  let memcpy = 0
+  let inCopy = false
+  for (const line of text.split("\n")) {
+    if (line.startsWith("fn=")) {
+      inCopy = COPY_FN.test(line.slice(3))
+    } else if (inCopy && /^\d+ \d+$/.test(line)) {
+      memcpy += Number(line.slice(line.indexOf(" ") + 1))
+    }
+  }
+  return { total: Number(m[1]), memcpy }
 }
 
 if (instructions) {
@@ -288,28 +319,53 @@ if (instructions) {
   if (valgrind === null || spawnSync(valgrind, ["--version"]).status !== 0) {
     fail("--instructions needs valgrind on PATH")
   }
-  const counted = columns.filter((col) => !col.id.endsWith("-copy"))
   console.log(
     `instructions: cachegrind --cache-sim=no, NISH_SIMD=${PINNED_SIMD}, glibc pinned, built --cpu ${cpu};` +
       ` one iteration is a run of ${2 * COUNT_ITERATIONS} less a run of ${COUNT_ITERATIONS}, over ${COUNT_ITERATIONS}` +
       (baseCompiler !== null ? `; base: built by ${path.relative(root, baseCompiler)}` : "")
   )
-  const W = [14, 10, 14, 9]
+  const W = [14, 10, 14, 9, 10]
   const row = (cells) => cells.map((x, i) => (i < 2 ? x.padEnd(W[i]) : x.padStart(W[i]))).join(" ")
-  console.log(row(["case", "column", "an iteration", "vs nish"]))
+  const pct = (a, b) => (100 * (a - b)) / b
+  // A case whose loop calls no glibc copy can read a hair below 0, the two
+  // runs' start-ups differing by a few Ir: print it as 0, not -0.
+  const whole = (x) => String(Math.round(x) || 0)
+  const signed = (p) => `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`
+  console.log(row(["case", "column", "an iteration", "vs nish", "memcpy"]))
+  // The A-vs-A band: the widest distance, over the cases, of a byte-identical
+  // copy from its build. With the pins above a copy reads within about 0.1 Ir
+  // of its build; a wider band means a pin no longer holds and no row can be read.
+  const band = new Map()
   for (const c of cases) {
-    let nish = 0
-    for (const col of counted) {
-      const per =
-        (countRun(valgrind, col, c, 2 * COUNT_ITERATIONS) - countRun(valgrind, col, c, COUNT_ITERATIONS)) /
-        COUNT_ITERATIONS
-      if (col.id === "nish") {
-        nish = per
-      }
-      const vs =
-        col.id === "nish" ? "" : `${per >= nish ? "+" : ""}${((100 * (per - nish)) / nish).toFixed(1)}%`
-      console.log(row([c.name, col.id, per.toFixed(0), vs]))
+    const per = new Map()
+    for (const col of columns) {
+      const hi = countRun(valgrind, col, c, 2 * COUNT_ITERATIONS)
+      const lo = countRun(valgrind, col, c, COUNT_ITERATIONS)
+      per.set(col.id, {
+        total: (hi.total - lo.total) / COUNT_ITERATIONS,
+        memcpy: (hi.memcpy - lo.memcpy) / COUNT_ITERATIONS,
+      })
     }
+    const nish = per.get("nish")
+    for (const col of columns) {
+      const p = per.get(col.id)
+      const vs = col.id === "nish" ? "" : signed(pct(p.total, nish.total))
+      console.log(row([c.name, col.id, whole(p.total), vs, whole(p.memcpy)]))
+      if (col.id.endsWith("-copy")) {
+        const of = per.get(col.id.slice(0, -"-copy".length))
+        const b = band.get(col.id) ?? { ir: 0, total: 0, memcpy: 0 }
+        b.ir = Math.max(b.ir, Math.abs(p.total - of.total))
+        b.total = Math.max(b.total, Math.abs(pct(p.total, of.total)))
+        b.memcpy = Math.max(b.memcpy, Math.abs(p.memcpy - of.memcpy))
+        band.set(col.id, b)
+      }
+    }
+  }
+  for (const [id, b] of band) {
+    console.log(
+      `band: ${id.slice(0, -"-copy".length)} vs ${id}, the widest over ${cases.length} case(s):` +
+        ` total ±${b.ir.toFixed(2)} Ir (±${b.total.toFixed(3)}%), memcpy ±${b.memcpy.toFixed(2)} Ir`
+    )
   }
   process.exit(0)
 }

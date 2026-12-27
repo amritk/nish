@@ -1707,11 +1707,13 @@ export class StructInfo {
  */
 export class CGlobalInfo {
   name: string
-  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  /** What the name reads as: the declared type, or `CPtr` where `layout` or `address` is set. */
   type: i32
   /** `declare let`: the program may write it. */
   mutable: boolean
   exported: boolean
+  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
+  address: boolean
   /** The declarator, whose first child is the name a diagnostic points at. */
   decl: Node
   origin: SourceFile
@@ -1727,6 +1729,7 @@ export class CGlobalInfo {
     this.type = type
     this.mutable = mutable
     this.exported = false
+    this.address = false
     this.decl = decl
     this.origin = origin
     this.layout = null
@@ -1963,6 +1966,28 @@ export class EnumInfo {
       i = i + 1
     }
     return ""
+  }
+
+  /**
+   * The values an enum value can hold, each once, in declaration order: a
+   * value's index here is its ordinal (`enumOrdinal`), and the length is
+   * `enumCount`. Never empty, because an enum with no members is refused.
+   */
+  distinctValues(): i32[] {
+    const seen = new StringSet()
+    return this.memberValues.filter((value) => seen.add(`${value}`))
+  }
+
+  /** Whether each value is its own ordinal: the distinct values are 0, 1, ... in order. */
+  isDense(): boolean {
+    let next = 0
+    for (const value of this.distinctValues()) {
+      if (value !== next) {
+        return false
+      }
+      next = next + 1
+    }
+    return true
   }
 }
 
@@ -2601,7 +2626,12 @@ export class CheckedProgram {
    * into one `bitcast`.
    */
   nodeCoercions: i32[]
-  /** `NodeKind.Case` node id -> the folded label, which a `switch` needs as a constant. */
+  /**
+   * `NodeKind.Case` node id -> the folded label, which a `switch` needs as a
+   * constant; and an `enumOrdinal(k)` or `enumCount(k)` call's node id -> the
+   * enum's count. Both are kept per generic instance, where `k`'s enum, and so
+   * the count, may differ.
+   */
   nodeCaseValues: i64[]
   /**
    * `NodeKind.Member` node id -> the integer an enum member stands for (WP23). There

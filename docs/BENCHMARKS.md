@@ -8478,40 +8478,49 @@ is in both sides, and the twin's sum uses a checked add, as Nish's `+=` is.
 node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's build/nish>
 ```
 
-Base: `main` at `cc70c182`. After: this PR's squash commit, whose bench code
-produced the table. CPU `Intel(R) Xeon(R) Processor`, 5 rounds, median shown;
-the widest spread of any cell across rounds was 0.0, and the rows the change
-cannot reach (the scalars, `CPtr`, a handle, the buffer pair) are identical
-between the two compilers, which is the A-vs-A band. Instructions a call:
+Base: `main` at `e9fec918`. After: this PR's squash commit, whose bench code
+produced the table. CPU `Intel(R) Xeon(R) Processor @ 2.30GHz`, 5 rounds, median
+shown; the widest spread of any cell across rounds was 0.0, and the rows the
+change cannot reach (the scalars, `CPtr`, a handle, a literal, a proved local,
+the buffer pair) are identical between the two compilers, which is the A-vs-A
+band. Instructions a call:
 
 | shape | C | base | after | after over C |
 | --- | --- | --- | --- | --- |
-| `i32` | 8.0 | 7.0 | 7.0 | −1.0 |
+| `i32` | 8.0 | 8.0 | 8.0 | 0.0 |
 | `f64` | 6.0 | 6.0 | 6.0 | 0.0 |
 | `u8` | 7.0 | 7.0 | 7.0 | 0.0 |
 | `CPtr` | 7.1 | 7.0 | 7.0 | −0.1 |
 | a handle class | 11.0 | 11.0 | 11.0 | 0.0 |
 | a literal `string` argument | 11.1 | 11.1 | 11.1 | 0.0 |
 | a `string` local proved NUL-free | 11.1 | 11.1 | 11.1 | 0.0 |
-| an unproved 16-byte `string` | 11.1 | 40.0 | 31.0 | 20.0 |
-| an unproved 1,024-byte `string` | 11.0 | 349.0 | 214.0 | 203.0 |
-| a `string` result (16 bytes) | 49.1 | 114.0 | 98.0 | 49.0 |
-| a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
+| the same unproved 16-byte `string` every call | 11.1 | 30.0 | 11.0 | 0.0 |
+| the same unproved 1,024-byte `string` every call | 11.0 | 213.0 | 11.0 | 0.0 |
+| another 16-byte `string` each call | 14.0 | 34.0 | 26.0 | 12.0 |
+| another 1,024-byte `string` each call | 14.0 | 217.0 | 219.0 | 205.0 |
+| a `string` result (16 bytes) | 49.1 | 97.0 | 76.0 | 27.0 |
+| a `string \| null` result | 50.1 | 98.0 | 90.0 | 39.9 |
 | a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
 
 The over-C column is the bench's own figure, computed from the unrounded
 counts before rounding, so a cell can differ by 0.1 from the rounded columns
-beside it (the `string` result's 98.0 less 49.1 prints 49.0).
+beside it.
 
-A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
-pays its NUL search, 9 instructions a call less than on `main` at 16 bytes
-and 135 less at 1,024 (8-byte words tested in place under 32 bytes, one libc
-`strchr` from 32 on, in place of `nish_str_index_of`); a result pays its arena
-copy, 16 less for `string` and 15 for `string | null` (one `strchr` for the
-terminator in place of a byte loop). The C twin's result
-caller takes `strlen` of the answer and copies nothing, so the 49 left is the
-copy itself, which the safety of a Nish `string` needs.
-[`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does.
+A scalar, a pointer, a handle and a buffer cross at C's cost, and so does a
+string the loop never assigns, whose NUL search now runs once for the loop. A
+string that differs on every call pays its search: 8 instructions less than on
+`main` at 16 bytes, where the search compares vectors in place, and 2 more at
+1,024, where one more length test stands ahead of the same `strchr`. A result
+pays its arena copy, 21 less for `string` and 8 for `string | null`, because the
+helper fills the new string itself. The C twin's result caller takes `strlen` of
+the answer and copies nothing, so what is left is the copy, which the safety of
+a Nish `string` needs. The loops of one shape share a function with the others,
+so a new shape in `main.ts` can move the registers another one saves: adding the
+two "each call" loops to that function cost `result` 10 instructions a call, and
+they have a function of their own.
+[`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does,
+WP66 S9's earlier cut (40.0 to 31.0 at 16 bytes, 349.0 to 214.0 at 1,024)
+included.
 `--check` fails a scalar, `CPtr` or handle shape that costs more than C, or a
 string shape that rises past its figure in `run.mjs` by more than its `SLACK`
 of 0.5 instructions, which holds with the default `--rounds 1` because every
@@ -8746,6 +8755,13 @@ at floor 1,024 against base reads 0.0% on every case:
 Wall time is not claimed: on this container (Intel Xeon @ 2.10GHz, 4 cores)
 `ring-1000` read 2.3% slower in one 16-round run and 2.0% faster in another,
 and `ring-200`, which runs the same code at both floors, moved up to 3.7%.
+
+A second sweep, of 0, 64, 128 and 256 against `main` at 529beaed with each
+case's `memcpy` `Ir` and an A-vs-A band, kept the floor at 256: below it a
+view cuts a receive's `memcpy` by about a third and raises its total past the
+band (floor 128 raises `ring-200` by 5 `Ir` an iteration, against a band of
+±0.11). Its instruction and callgrind tables, five rounds a side, are in
+[`bench/runtime-copies/README.md`](https://github.com/amritk/nish/blob/main/bench/runtime-copies/README.md#the-floor-swept-again-memcpy-and-a-band).
 
 ## WP93 S5: a signals graph's propagation in context and closure form
 

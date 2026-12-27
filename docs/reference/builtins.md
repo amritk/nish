@@ -78,6 +78,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 
 </scalar-card>
 
+<scalar-card title="enum​Count" icon="phosphor/regular/function" href="#enumcount">
+
+How many distinct values the enum of `value` has, as a constant: the length of a table indexed by `enumOrdinal`.
+
+</scalar-card>
+
+<scalar-card title="enum​Ordinal" icon="phosphor/regular/function" href="#enumordinal">
+
+The 0-based index of `value` among its enum's distinct values, in declaration order.
+
+</scalar-card>
+
 <scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
 
 `e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
@@ -756,6 +768,12 @@ An array.
 
 </scalar-card>
 
+<scalar-card title="CAddress" icon="phosphor/regular/cube" href="#caddress">
+
+`CAddress`: the type of a `declare const` whose C variable is an array.
+
+</scalar-card>
+
 <scalar-card title="CPtr" icon="phosphor/regular/cube" href="#cptr">
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes wide (`i8*` in the IR).
@@ -1307,6 +1325,83 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### enumCount
+
+How many distinct values the enum of `value` has, as a constant: the length
+of a table indexed by `enumOrdinal`. Members that share a value count once.
+
+It takes a value because a call has no explicit type arguments, and only the
+type of `value` decides the answer: `enumCount(Level.Low)` and
+`enumCount(level)` are the same constant. The argument is still evaluated,
+so a call written there runs.
+
+Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+compiler no more about the length than the number itself would there, and a
+count put in a variable first tells it nothing. It cannot initialize a
+module-level constant.
+
+It takes the same types as `enumOrdinal`, and refuses any other as
+`` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
+Node are as for `enumOrdinal`. Capability: none.
+
+```ts
+const enumCount: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+any value of the enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the number of distinct values.
+
+</scalar-field>
+
+### enumOrdinal
+
+The 0-based index of `value` among its enum's distinct values, in declaration
+order. It turns an enum into a table index:
+`weights[enumOrdinal(level)]`. Members that share a value share an index, so
+the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+build whose C host put a number that is no member of the enum in an array or
+an object: take an `i32` from a host and `switch` it into the enum.
+
+The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+it indexes an array known to hold `N` elements with no bounds check. An enum
+whose values are `0` to `N-1` in order holds its index already, as every
+string enum does, and the call costs nothing, or one comparison in a wasm
+module, whose page can pass any number. Any other enum is a `switch`,
+and a member named in the call is a constant.
+
+`value` may be of any enum, numeric or string, or of a type parameter that
+each call of the generic binds to an enum. Any other type is refused as
+`` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
+exactly one argument, and like every function it is not a value.
+
+`--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+would each need a different lookup (NL4013). Run under Node without it, the call
+throws: a JavaScript value does not say which enum it belongs to.
+Capability: none.
+
+```ts
+const enumOrdinal: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+a value of an enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+its index, `0` for the first member.
 
 </scalar-field>
 
@@ -5524,6 +5619,44 @@ interface Array<T>
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
 | `sort(compareFn?: (a: T, b: T) => number): this` | Sort in place, stably, as `Array.prototype.sort` does: element for element Node's order for any consistent comparator. The comparator is required (NL2620: `a.sort()` compares as strings in JavaScript and is refused, "`sort` needs a comparator: write `xs.sort((a, b) => a - b)`") and is the one argument (NL2619: "`sort` takes one comparator"); only "positive or not" is read of its answer, so `-0` and `NaN` count as zero. A `readonly T[]` ("Cannot `sort` through readonly") and `process.argv` ("`process.argv` is read-only") are refused.<br><br>The comparator is a compile-time function argument: a top-level function, or an arrow reading only the `const` locals and parameters of the function it is written in; an arrow reading a `let` is refused. The sort costs one scratch array of `n` elements, released before it returns. `(a, b) => a - b` is checked arithmetic on `i32` elements: two a full range apart (`[2147483647, -1]`) panic with `attempt to subtract with overflow`, where `(a, b) => (a > b ? 1 : a < b ? -1 : 0)` cannot overflow.<br><br>Where JavaScript leaves the order to the implementation, so does Nish: an array holding `NaN` under `(a, b) => a - b`, or a comparator that is not a consistent order, comes out a permutation of its elements but not necessarily Node's permutation; give `NaN` a place of its own in the comparator to agree. Under Node and `--emit-ts` the call is the platform's own `Array.prototype.sort`. Capability: none. |
+
+### CAddress
+
+`CAddress`: the type of a `declare const` whose C variable is an array. The
+name reads as the array's address, a `CPtr` that is never null, and reading
+it loads nothing. `readCString` still tests its argument for `null`, so the
+example is built with `--allow-panics`.
+
+```ts
+import { readCString } from "nish:unsafe";
+
+declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+
+export function main(): i32 {
+  console.log(readCString(sqlite3_version));
+  return 0;
+}
+```
+
+The declaration says nothing about the array's length or its elements, so
+the program reads them as C documents them: `readCString` for text that ends
+in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+(`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+what it points to; that one is a `CPtr`.
+
+It is written nowhere else: a local, a parameter or a field that holds the
+address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+an array C left writable. A wasm32 build refuses it, as it does every C
+variable.
+
+```ts
+interface CAddress
+```
+
+| Member | |
+| --- | --- |
+| `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
 
 ### CPtr
 

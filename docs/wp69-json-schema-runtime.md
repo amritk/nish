@@ -1,7 +1,8 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: proposed, design only; nothing in `runtime/`, `src/` or `std/` is
-built.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
+**Status: S1, `nish/json-schema` for draft 2020-12, and S6, every `format`
+test of the suite run or listed, are built; S7 and S2 to S5
+([§7](#7-stages)) are not.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
 (`daveshanley/vacuum`).
@@ -126,6 +127,25 @@ are live and what a few of them mean.
 default is Spectral's (§3), and stopping is cheaper. With all errors, the
 order is the one ajv reports in, so the linter's findings come out in
 Spectral's order.
+
+ajv does not follow the order of the schema's text. It groups the keywords by
+the type they apply to, and each group has an order of its own:
+
+1. any type: `$dynamicRef`, `$ref`, `const`, `enum`, `not`, `anyOf`, `oneOf`,
+   `allOf`, `if`;
+2. numbers: `maximum`, `minimum`, `exclusiveMaximum`, `exclusiveMinimum`,
+   `multipleOf`, `format`;
+3. strings: `maxLength`, `minLength`, `pattern`, `format`;
+4. arrays: `maxItems`, `minItems`, `prefixItems`, `items`, `contains`,
+   `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
+5. objects: `maxProperties`, `minProperties`, `required`, `propertyNames`,
+   `additionalProperties`, `properties`, `patternProperties`,
+   `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`.
+
+`type` comes before all of them, with one exception: when it names a single
+type and the schema has a keyword of that type's group, it comes at the start
+of that group, after the first one. The guide page lists where this module
+still differs from ajv.
 
 ### 4.4 Formats when asked
 
@@ -258,7 +278,7 @@ states) is the decision.
 ## 6. How it is tested
 
 - **JSON-Schema-Test-Suite** for draft-04, draft-06, draft-07, 2019-09 and
-  2020-12, `optional/format` included; parts are already vendored under
+  2020-12, `optional/format` included; 2020-12's are vendored under
   `tests/json-schema-suite` and `tests/json-schema-suite-format`. A skipped
   file is listed with its reason.
 - **A differential against ajv 8 configured as Spectral configures it** (§3),
@@ -276,6 +296,9 @@ states) is the decision.
   refused, a redirect to one refused, each cap.
 
 ## 7. Stages
+
+Built in the order S1, S6, S7, S2, S3, S4, S5. S6 and S7 came out of S1's
+review, so they are numbered last and built before S2.
 
 - **S1: the core validator, 2020-12.** In-memory `$ref`, `$defs`, `$id`,
   `$anchor`, `$dynamicRef`; every applicator and assertion keyword; the first
@@ -295,6 +318,16 @@ states) is the decision.
   how the differential gets ajv's answers: generated once by a script run by
   hand with ajv outside the repository, and committed beside the corpus with
   a `--check` mode, rather than ajv as a dev dependency run by the test.
+- **S6: every `format` test of the suite.** `tests/json-schema-suite-format`
+  is packed at the commit `tests/json-schema-suite` is pinned to, and every
+  case runs with the suite's own verdict. The cases answered differently are
+  listed by name with their reason: `hostname` ones that need Punycode decoding
+  or IDNA's tables, and those of `idn-hostname` and `idn-email`, which are not
+  implemented. An unlisted one, and a listed one that has come to agree, fail
+  the test.
+- **S7: the name-length limit.** The guide page names the refusal "a
+  member's name is too long to check", and a test fails when the limit is
+  removed.
 
 ## 8. Not planned
 

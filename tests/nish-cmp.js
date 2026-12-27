@@ -3210,6 +3210,7 @@ const S2_REST_TESTING = [
   "tests/link/std_json_format/main.ts",
   "tests/link/std_json_number/main.ts",
   "tests/link/std_json_pointer/main.ts",
+  "tests/link/std_json_schema/main.ts",
   "tests/link/std_json_typed/main.ts",
   "tests/link/std_json_value/main.ts",
   "tests/link/std_json_value_ranges/main.ts",
@@ -36865,6 +36866,35 @@ const DECLARED = [
     why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
   })),
   ...FETCH_H2_ALPN_DECLARED,
+  // Two new gRPC programs: what a server's memory does over many calls, and a reply read through a slow window.
+  ...Object.entries({
+    "tests/link/net_grpc_memory/main.ts": ["grpc.ll", "main.ll", "peers.ll", "rig.ll", "taken.ll"],
+    "tests/link/net_grpc_window/main.ts": ["grpc.ll", "main.h", "main.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "Keep a gRPC server's memory flat over any number of calls",
+      why: "a program new in this change, compared against the older std/ the reference ships: `GrpcServer` here keeps its reply buffers in fields, and the HTTP server's structs it lays out have grown since",
+    }))
+  ),
+  ...Object.entries({
+    "tests/link/net_grpc_memory/main.ts": [
+      "buffer-pool.ll",
+      "http2-tls.ll",
+      "net_tls_record_common_bytes.ll",
+      "peer.ll",
+      "record.ll",
+    ],
+    "tests/link/net_grpc_window/main.ts": ["buffer-pool.ll", "http2-tls.ll", "peer.ll", "record.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "BufferPool.give and giveSecret answer false for a misused give",
+      why: "the reference's `BufferPool.give` panics on a misused give, where here it and the methods that give a borrowed buffer back return a boolean, so the pool, the record layer and the modules that declare them move and renumber",
+    }))
+  ),
 ]
 
 /**

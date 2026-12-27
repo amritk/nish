@@ -826,6 +826,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-lines" }]
                 }
               },
+              "/json-schema": {
+                "type": "page",
+                "title": "JSON Schema",
+                "filepath": "docs/guide/using-nish/json-schema.md",
+                "head": {
+                  "title": "JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-schema" }]
+                }
+              },
               "/compression": {
                 "type": "page",
                 "title": "Compression",
@@ -1878,6 +1888,21 @@
                           ]
                         }
                       },
+                      "/json-schema": {
+                        "type": "page",
+                        "title": "json-schema",
+                        "filepath": "docs/reference/json-schema.md",
+                        "head": {
+                          "title": "json-schema · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-schema" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-schema"
+                            }
+                          ]
+                        }
+                      },
                       "/json-tokenizer": {
                         "type": "page",
                         "title": "json-tokenizer",
@@ -2205,6 +2230,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/audio"
+                                }
+                              ]
+                            }
+                          },
+                          "/bloom": {
+                            "type": "page",
+                            "title": "bloom",
+                            "filepath": "docs/reference/gfx/bloom.md",
+                            "head": {
+                              "title": "bloom · Nish",
+                              "meta": [{ "property": "og:title", "content": "bloom" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/bloom"
                                 }
                               ]
                             }
@@ -2979,6 +3019,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/host/datagram.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/device": {
+                            "type": "page",
+                            "title": "device",
+                            "filepath": "docs/reference/host/device.md",
+                            "head": {
+                              "title": "device · Nish",
+                              "meta": [{ "property": "og:title", "content": "device" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/device"
+                                }
+                              ]
+                            }
+                          },
+                          "/device.wasm32": {
+                            "type": "page",
+                            "title": "device.wasm32",
+                            "filepath": "docs/reference/host/device.wasm32.md",
+                            "head": {
+                              "title": "device.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "device.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/device.wasm32"
                                 }
                               ]
                             }
@@ -4024,6 +4094,21 @@
                               ]
                             }
                           },
+                          "/prf12": {
+                            "type": "page",
+                            "title": "prf12",
+                            "filepath": "docs/reference/net/tls/prf12.md",
+                            "head": {
+                              "title": "prf12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "prf12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/prf12"
+                                }
+                              ]
+                            }
+                          },
                           "/record": {
                             "type": "page",
                             "title": "record",
@@ -4065,6 +4150,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/net/tls/record-server"
+                                }
+                              ]
+                            }
+                          },
+                          "/record12": {
+                            "type": "page",
+                            "title": "record12",
+                            "filepath": "docs/reference/net/tls/record12.md",
+                            "head": {
+                              "title": "record12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "record12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/record12"
                                 }
                               ]
                             }
@@ -5087,6 +5187,16 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-fetch" }]
                     }
                   },
+                  "/host-device": {
+                    "type": "page",
+                    "title": "nish/host/device and its page half",
+                    "filepath": "docs/security/host-device.md",
+                    "head": {
+                      "title": "nish/host/device and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/device and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-device" }]
+                    }
+                  },
                   "/secret": {
                     "type": "page",
                     "title": "nish:secret",
@@ -5261,6 +5371,16 @@
                       "title": "TLS 1.3 · Nish",
                       "meta": [{ "property": "og:title", "content": "TLS 1.3" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/tls" }]
+                    }
+                  },
+                  "/tls12": {
+                    "type": "page",
+                    "title": "TLS 1.2 client primitives",
+                    "filepath": "docs/security/tls12.md",
+                    "head": {
+                      "title": "TLS 1.2 client primitives · Nish",
+                      "meta": [{ "property": "og:title", "content": "TLS 1.2 client primitives" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/tls12" }]
                     }
                   },
                   "/quic": {

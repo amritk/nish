@@ -44,6 +44,7 @@ import {
   NodeKind,
 } from "../syntax/nodes"
 import {
+  CADDRESS_NAME,
   CPTR_NAME,
   K_ARRAY,
   K_NULLABLE,
@@ -508,6 +509,14 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Result") {
     return resolveResult(node, args, argc, ctx)
+  }
+
+  // `checkCGlobal` takes the one place it may stand without coming here.
+  if (name === CADDRESS_NAME) {
+    return ctx.errorType(
+      node,
+      `\`${CADDRESS_NAME}\` is only the whole type of a \`declare const\`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a \`${CPTR_NAME}\``
+    )
   }
 
   // `Kind.Array`, which the parser keeps as the dotted text of the reference.
@@ -1307,6 +1316,7 @@ export const builtinTypeName = (name: string): boolean => {
     name === "ReadonlyArray" ||
     name === "Result" ||
     name === "HostHandle" ||
+    name === CADDRESS_NAME ||
     name === "integer"
   )
 }

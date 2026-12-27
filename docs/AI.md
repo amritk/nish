@@ -1534,6 +1534,10 @@ export const main = (): i32 => {
   out with `indexOf("\u0000")`. **A `string` result is copied** and never
   freed. Declare it `string | null` with `??`, since a `NULL` would panic; one
   the caller must `free` is `CPtr | null`.
+- **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
+  top-level function by name, not an arrow or a variable. C may call it only
+  during the call (`ffi-callback` panic). `null` needs the parameter declared
+  `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
   (NL2755). One with fields is not itself exported (NL2746). An export may name
@@ -1548,6 +1552,8 @@ export const main = (): i32 => {
   `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
   exported (NL2930). No write in a program with threads (NL3069), and no C
   variable at all on wasm32 (NL2920).
+- **A C array** is `declare const table: CAddress`: its address, a `CPtr` never
+  `null`, read with `readCString` or `readCBytes` and never assigned (NL2943).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
@@ -2532,7 +2538,8 @@ Readiness: `pollCreate()`, `pollAdd(loop, fd, events, token)`, `pollModify`
 timeout **or a signal**), `pollWaitBatch`, `pollWaitBatchUs`; or
 `await readable(fd)` / `await writable(fd)` from `nish:async`. Above them:
 `fetch` / `fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts);
-https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false),
+https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false;
+async https fetches with one `RequestInit.pool` share an HTTP/2 connection),
 `DnsClient` / `resolveHost` ([`nish/net/dns`](../std/net/dns.ts)),
 `PreforkConfig` / `preforkListener` ([`nish/net/prefork`](../std/net/prefork.ts)).
 Worked loops:
@@ -2934,7 +2941,7 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/compress/inflate-reader`](../std/compress/inflate-reader.ts): `InflateReader(limit)` for a gzip, zlib or bare DEFLATE body in pieces, with no panic: `startGzip` / `startZlib`, then `read`, `feed` and `endInput`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md#a-reader-that-never-panics)
 - [`nish/net/postgres`](../std/net/postgres.ts): a list is one parameter, `= any($1::int8[])`, bound with `paramIntArray`, never spliced SQL; `PgBatcher` batches keyed reads. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#array-parameters)
 - [`nish/net/serve`](../std/net/serve.ts): `await serve(port, router, limits, handle)`, an `async` server. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/async-server.md)
-- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
+- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
 

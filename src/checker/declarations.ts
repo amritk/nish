@@ -46,6 +46,7 @@ import {
 import { CGlobalInfo, FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
+  CADDRESS_NAME,
   isForeignBuffer,
   isHostWindow,
   isForeignType,
@@ -769,6 +770,19 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
     )
     return null
   }
+  // An array has no value to load, so `CAddress` names its address. Anywhere
+  // but the whole type of a `declare const` it falls to `resolveType`'s refusal.
+  if (
+    constant &&
+    !joined &&
+    first.kind === NodeKind.TypeRef &&
+    first.text === CADDRESS_NAME &&
+    first.children[0].children.length === 0
+  ) {
+    const array = new CGlobalInfo(name, T_CPTR, false, decl, ctx.source)
+    array.address = true
+    return array
+  }
   const type = resolveType(first, ctx)
   const info = new CGlobalInfo(name, type, !constant, decl, ctx.source)
   const bare = ctx.table.stripNull(type)
@@ -778,7 +792,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
   if (joined && (layout === null || opaque)) {
     ctx.error(
       annotation,
-      `\`${spelled}\` is an intersection of types, and a C variable is a scalar, a \`CPtr\` or a \`declare class\`: only a class with fields is joined, as \`Point & CPtr\``
+      `\`${spelled}\` is an intersection of types, and a C variable is a scalar, a \`CPtr\`, a \`CAddress\` or a \`declare class\`: only a class with fields is joined, as \`Point & CPtr\``
     )
     return null
   }
@@ -823,7 +837,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
   if (type === T_VOID || !isForeignType(ctx.table, type)) {
     ctx.error(
       decl.children[1],
-      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a C variable is a scalar, a \`CPtr\` or a \`declare class\``
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a C variable is a scalar, a \`CPtr\`, a \`CAddress\` or a \`declare class\``
     )
     return null
   }
@@ -923,11 +937,12 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       // WP66 S6: a C function pointer, given the C entry of a top-level
       // function named at each call (`checkCallbackArgument` in
       // `src/features/fnrefs/fnrefs.ts`). C passes and takes its values as machine words, so
-      // the signature holds what one register carries; a null is C's to pass
-      // and never this program's, so the type is not nullable.
-      if (bare !== sig.paramTypes[i] || !isCallbackSignature(ctx.table, bare)) {
+      // the signature holds what one register carries. `F | null` passes
+      // `NULL` (WP99 S25), held at the call to the literal: a null callback is
+      // a request the C function documents, never a value the program computes.
+      if (!isCallbackSignature(ctx.table, bare)) {
         rule =
-          "a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls"
+          "the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls"
       }
     } else if (!isForeignType(ctx.table, sig.paramTypes[i])) {
       // S3.3: `CPtr | null` passes, because the call site is where a null is
