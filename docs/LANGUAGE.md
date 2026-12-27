@@ -4452,8 +4452,9 @@ export const main = (): i32 => {
 - **A function parameter may be called and passed on, and nothing else.**
   Passing it to another function-typed parameter forwards the callee as part
   of the key, so the innermost call is still direct
-  (`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-  in an array is
+  (`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+  [callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+  that callee. Storing, returning, comparing or putting it in an array is
   `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
   (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 - **An arrow may read the `const` locals and the parameters of the function
@@ -9511,7 +9512,8 @@ export const main = (): void => {
   `` C called the callback `visit` after the call that registered it returned ``
   (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
   the call, as `sqlite3_create_function` keeps one, is therefore not a use
-  this rule allows. The counter is per function, not per call: while two
+  this rule allows; `nish/sqlite` registers a C function of its own instead,
+  and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
   threads each run a call that passed the same function, C on either thread
   may call it, and the check cannot tell which registration it came through.
   On `wasm32` the counter is a plain global, so the thread half is not
@@ -9549,6 +9551,30 @@ export const main = (): void => {
   (`c_callback_reject_variable`). The address is of the function named at
   the call, so none of these has one. A [function reference](#function-references)
   is still a tag this program's dispatchers read, never an address.
+- **Or a function parameter passed on.** A function whose own parameter is
+  written as an inline function type may hand that parameter to C, so a
+  library can take a program's function and keep the `declare function` to
+  itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+  ```ts
+  declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+  export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+  ```
+
+  [Each call of `each` is compiled for its callee](#function-parameters), so
+  C is given the function that call named, and may call it while the C call
+  runs, which is less than while `each` runs. C's parameter may be `| null`; `each`'s
+  own may not, since a nullable parameter is a variable.
+- **A passed-on function keeps every rule here.** An arrow is still NL2877 and
+  one that captures NL2878, reported where the arrow is written
+  (`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+  many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
+  (`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+  generic function has no one address, and an arrow that calls it has none
+  either: write a function that calls it, and name that. The parameter is
+  still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+  is NL2587, also when a top-level function has the same name (`_shadow`).
 - **The cost.** Around the call: the counter's load, add and store and an
   atomic add before C, the same after. In the entry, over a C callback: the
   counter's load, a compare and a branch, then a tail call to the function.
@@ -15850,7 +15876,10 @@ is the runtime's `sliceArray`, which applies the same check with the same
 words, so the two agree on every input; `map`, `filter`, `some`, `every`,
 `find`, `findIndex`, `forEach` and `reduce` are the platform's own `Array.prototype` methods
 there, and an answer that holds records inline is copied with the runtime's
-`copyRecords`, as the native `push` copies.
+`copyRecords`, as the native `push` copies. In a `?.` chain the two are written
+as links of it, `sliceOf(h?.xs)?.(1)` and `.map(copyIn)`, so a missing link
+skips them and their arguments, as the native chain does
+(`optional_chain_array_method`).
 
 ### Bulk writes: `set` and `fill`
 
@@ -20065,9 +20094,11 @@ holds a call, a step or an element read, which would then run twice
 
 The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
-one instance and by reference in another (`P` and `P | null`), or element
-types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
-`reject_emit_ts_instances`). Write a function per element type.
+one instance and by reference in another (`P` and `P | null`), or two
+element types whose zeros in `new Array<T>(n)`, whose literals (`0` and `0n`)
+or whose arithmetic (`+` over `i32` and `f64`) differ (NL4013,
+`reject_emit_ts_instances`, `reject_emit_ts_instances_literal`). Write a
+function per element type.
 
 A generic no instance reaches (a function, a method, or the methods and
 constructor of a class no type argument list names) has no types and no native

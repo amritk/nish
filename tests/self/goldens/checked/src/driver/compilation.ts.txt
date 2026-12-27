@@ -268,6 +268,14 @@ function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @emitTemplateAppend$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.27.emitJsonCheckPattern$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: emitJsonCheckPattern$arrow0
@@ -5570,7 +5578,7 @@ function Compilation.markHostDescribed(this: Compilation): void -> @Compilation.
 function Compilation.check(this: Compilation): boolean -> @Compilation.check [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: Checker.bindImports Checker.checkBodies Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseWindowsBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
+  calls: Checker.bindImports Checker.checkBodies Checker.checkCPtrParams Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseWindowsBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
   pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.warnUnsafeImports#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseWindowsBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
   stackSites=6 stackLocals=6
   callee -27:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
@@ -5635,105 +5643,107 @@ function Compilation.check(this: Compilation): boolean -> @Compilation.check [ex
   local +103:9 working: boolean (let)
   local +106:18 unit: ModuleUnit (const)
   callee +108:13 Checker.drainInstantiations -> @Checker.drainInstantiations
-  callee +117:5 Compilation.markHostDescribed -> @Compilation.markHostDescribed
-  local +120:16 unit: ModuleUnit (const)
-  callee +121:7 Checker.recheckStorage -> @Checker.recheckStorage
-  callee +123:5 Compilation.rejectRootWithArenas -> @Compilation.rejectRootWithArenas
-  callee +124:5 Compilation.rejectRootInShim -> @Compilation.rejectRootInShim
-  callee +125:5 Compilation.rejectRootInWasiLoader -> @Compilation.rejectRootInWasiLoader
-  callee +126:5 Compilation.rejectOverloadsInInterop -> @Compilation.rejectOverloadsInInterop
-  callee +127:5 Compilation.rejectInstantiatedStructClashes -> @Compilation.rejectInstantiatedStructClashes
-  callee +128:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +131:5 Compilation.rejectAsync -> @Compilation.rejectAsync
+  local +113:16 unit: ModuleUnit (const)
+  callee +115:7 Checker.checkCPtrParams -> @Checker.checkCPtrParams
+  callee +121:5 Compilation.markHostDescribed -> @Compilation.markHostDescribed
+  local +124:16 unit: ModuleUnit (const)
+  callee +125:7 Checker.recheckStorage -> @Checker.recheckStorage
+  callee +127:5 Compilation.rejectRootWithArenas -> @Compilation.rejectRootWithArenas
+  callee +128:5 Compilation.rejectRootInShim -> @Compilation.rejectRootInShim
+  callee +129:5 Compilation.rejectRootInWasiLoader -> @Compilation.rejectRootInWasiLoader
+  callee +130:5 Compilation.rejectOverloadsInInterop -> @Compilation.rejectOverloadsInInterop
+  callee +131:5 Compilation.rejectInstantiatedStructClashes -> @Compilation.rejectInstantiatedStructClashes
   callee +132:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +141:9 gathered: boolean (let)
-  local +142:16 unit: ModuleUnit (const)
-  local +145:13 none: Node | null (const)
-  local +152:18 unit: ModuleUnit (const)
-  callee +153:9 ParentTable.link -> @ParentTable.link
-  local +158:11 refModules: RefModule[] (const)
-  local +159:16 unit: ModuleUnit (const)
-  callee +161:9 new RefModule -> @RefModule.constructor
-  callee +164:9 resolveReferences -> @resolveReferences
-  local +165:11 r: i32 (let)
-  callee +170:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +178:9 TypeTable.anyClosure -> @TypeTable.anyClosure
-  local +179:11 unitAt: i32 (let)
-  local +180:11 compareAt: i32 (let)
-  local +181:11 u: i32 (let)
-  local +183:15 program: CheckedProgram (const)
-  local +184:20 info: StructInfo (const)
-  callee +185:11 computeLayout -> @computeLayout
-  local +187:13 c: i32 (let)
-  callee +189:15 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
-  local +198:15 program: CheckedProgram (const)
-  local +199:15 node: Node (const)
-  local +200:15 shown: string (const)
-  callee +200:23 TypeTable.typeName -> @TypeTable.typeName
-  callee +201:9 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +201:64 closureCompareMessage -> @closureCompareMessage
-  local +209:16 unit: ModuleUnit (const)
-  local +210:13 program: CheckedProgram (const)
-  local +211:18 finding: HandleFinding (const)
-  callee +211:29 handleDisposes -> @handleDisposes
-  callee +212:9 DiagnosticSink.report -> @DiagnosticSink.report
-  local +215:16 unit: ModuleUnit (const)
-  local +216:13 program: CheckedProgram (const)
-  local +217:18 finding: HandleFinding (const)
-  callee +217:29 handleFindings -> @handleFindings
-  callee +218:9 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +223:10 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +224:18 unit: ModuleUnit (const)
-  local +225:15 program: CheckedProgram (const)
-  local +226:20 finding: HandleFinding (const)
-  callee +226:31 handleTies -> @handleTies
-  callee +227:11 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +231:5 Compilation.rejectWideSpreads -> @Compilation.rejectWideSpreads
-  callee +232:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +238:11 checked: CheckedProgram[] (const)
-  local +239:16 unit: ModuleUnit (const)
-  callee +242:5 spellCSymbolsApart -> @spellCSymbolsApart
-  callee +243:5 Compilation.rejectForeignShadows -> @Compilation.rejectForeignShadows
-  callee +244:5 refuseCGlobals -> @refuseCGlobals
-  callee +245:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +248:5 Compilation.rejectCLibrarySymbols -> @Compilation.rejectCLibrarySymbols
+  callee +135:5 Compilation.rejectAsync -> @Compilation.rejectAsync
+  callee +136:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +145:9 gathered: boolean (let)
+  local +146:16 unit: ModuleUnit (const)
+  local +149:13 none: Node | null (const)
+  local +156:18 unit: ModuleUnit (const)
+  callee +157:9 ParentTable.link -> @ParentTable.link
+  local +162:11 refModules: RefModule[] (const)
+  local +163:16 unit: ModuleUnit (const)
+  callee +165:9 new RefModule -> @RefModule.constructor
+  callee +168:9 resolveReferences -> @resolveReferences
+  local +169:11 r: i32 (let)
+  callee +174:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +182:9 TypeTable.anyClosure -> @TypeTable.anyClosure
+  local +183:11 unitAt: i32 (let)
+  local +184:11 compareAt: i32 (let)
+  local +185:11 u: i32 (let)
+  local +187:15 program: CheckedProgram (const)
+  local +188:20 info: StructInfo (const)
+  callee +189:11 computeLayout -> @computeLayout
+  local +191:13 c: i32 (let)
+  callee +193:15 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  local +202:15 program: CheckedProgram (const)
+  local +203:15 node: Node (const)
+  local +204:15 shown: string (const)
+  callee +204:23 TypeTable.typeName -> @TypeTable.typeName
+  callee +205:9 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +205:64 closureCompareMessage -> @closureCompareMessage
+  local +213:16 unit: ModuleUnit (const)
+  local +214:13 program: CheckedProgram (const)
+  local +215:18 finding: HandleFinding (const)
+  callee +215:29 handleDisposes -> @handleDisposes
+  callee +216:9 DiagnosticSink.report -> @DiagnosticSink.report
+  local +219:16 unit: ModuleUnit (const)
+  local +220:13 program: CheckedProgram (const)
+  local +221:18 finding: HandleFinding (const)
+  callee +221:29 handleFindings -> @handleFindings
+  callee +222:9 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +227:10 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +228:18 unit: ModuleUnit (const)
+  local +229:15 program: CheckedProgram (const)
+  local +230:20 finding: HandleFinding (const)
+  callee +230:31 handleTies -> @handleTies
+  callee +231:11 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +235:5 Compilation.rejectWideSpreads -> @Compilation.rejectWideSpreads
+  callee +236:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +242:11 checked: CheckedProgram[] (const)
+  local +243:16 unit: ModuleUnit (const)
+  callee +246:5 spellCSymbolsApart -> @spellCSymbolsApart
+  callee +247:5 Compilation.rejectForeignShadows -> @Compilation.rejectForeignShadows
+  callee +248:5 refuseCGlobals -> @refuseCGlobals
   callee +249:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +256:11 contexts: CheckContext[] (const)
-  local +257:11 programs: CheckedProgram[] (const)
-  local +258:16 unit: ModuleUnit (const)
-  local +262:11 mode: BuildMode (const)
-  callee +262:18 buildModeOf -> @buildModeOf
-  callee +264:5 refuseHostReferences -> @refuseHostReferences
-  callee +265:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +274:18 program: CheckedProgram (const)
-  callee +275:9 forgetProofs -> @forgetProofs
-  callee +278:7 layoutInlineArrays -> @layoutInlineArrays
-  callee +279:7 proveCallSiteRanges -> @proveCallSiteRanges
-  callee +284:5 Compilation.settleCompactClasses -> @Compilation.settleCompactClasses
-  callee +286:5 Compilation.reportArenaLoops -> @Compilation.reportArenaLoops
-  callee +287:5 Compilation.reportContractBreaks -> @Compilation.reportContractBreaks
-  callee +288:5 Compilation.reportUnboundedPasses -> @Compilation.reportUnboundedPasses
-  callee +289:5 Compilation.denyRetention -> @Compilation.denyRetention
-  callee +290:5 Compilation.checkParallel -> @Compilation.checkParallel
-  callee +291:5 Compilation.keyEnumsBySymbol -> @Compilation.keyEnumsBySymbol
-  callee +292:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +297:9 Options.recordsPanics -> @Options.recordsPanics
-  local +298:13 facts: FactsTable (const)
-  callee +298:21 Compilation.analyze -> @Compilation.analyze
-  callee +299:7 resolvePanicSites -> @resolvePanicSites
-  callee +300:7 Compilation.denyPanicSites -> @Compilation.denyPanicSites
-  callee +301:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +305:5 Compilation.refuseCapabilities -> @Compilation.refuseCapabilities
-  callee +306:5 Compilation.refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
-  callee +307:5 Compilation.refuseNarrowGrants -> @Compilation.refuseNarrowGrants
-  callee +308:5 Compilation.refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
-  callee +309:5 Compilation.refuseWindowsBuiltins -> @Compilation.refuseWindowsBuiltins
-  callee +310:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +313:5 Compilation.checkCapabilityLock -> @Compilation.checkCapabilityLock
+  callee +252:5 Compilation.rejectCLibrarySymbols -> @Compilation.rejectCLibrarySymbols
+  callee +253:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +260:11 contexts: CheckContext[] (const)
+  local +261:11 programs: CheckedProgram[] (const)
+  local +262:16 unit: ModuleUnit (const)
+  local +266:11 mode: BuildMode (const)
+  callee +266:18 buildModeOf -> @buildModeOf
+  callee +268:5 refuseHostReferences -> @refuseHostReferences
+  callee +269:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +278:18 program: CheckedProgram (const)
+  callee +279:9 forgetProofs -> @forgetProofs
+  callee +282:7 layoutInlineArrays -> @layoutInlineArrays
+  callee +283:7 proveCallSiteRanges -> @proveCallSiteRanges
+  callee +288:5 Compilation.settleCompactClasses -> @Compilation.settleCompactClasses
+  callee +290:5 Compilation.reportArenaLoops -> @Compilation.reportArenaLoops
+  callee +291:5 Compilation.reportContractBreaks -> @Compilation.reportContractBreaks
+  callee +292:5 Compilation.reportUnboundedPasses -> @Compilation.reportUnboundedPasses
+  callee +293:5 Compilation.denyRetention -> @Compilation.denyRetention
+  callee +294:5 Compilation.checkParallel -> @Compilation.checkParallel
+  callee +295:5 Compilation.keyEnumsBySymbol -> @Compilation.keyEnumsBySymbol
+  callee +296:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +301:9 Options.recordsPanics -> @Options.recordsPanics
+  local +302:13 facts: FactsTable (const)
+  callee +302:21 Compilation.analyze -> @Compilation.analyze
+  callee +303:7 resolvePanicSites -> @resolvePanicSites
+  callee +304:7 Compilation.denyPanicSites -> @Compilation.denyPanicSites
+  callee +305:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +309:5 Compilation.refuseCapabilities -> @Compilation.refuseCapabilities
+  callee +310:5 Compilation.refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
+  callee +311:5 Compilation.refuseNarrowGrants -> @Compilation.refuseNarrowGrants
+  callee +312:5 Compilation.refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
+  callee +313:5 Compilation.refuseWindowsBuiltins -> @Compilation.refuseWindowsBuiltins
   callee +314:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +317:5 Compilation.reportHygiene -> @Compilation.reportHygiene
+  callee +317:5 Compilation.checkCapabilityLock -> @Compilation.checkCapabilityLock
   callee +318:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +322:7 Compilation.reportPortability -> @Compilation.reportPortability
+  callee +321:5 Compilation.reportHygiene -> @Compilation.reportHygiene
+  callee +322:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +326:7 Compilation.reportPortability -> @Compilation.reportPortability
 function Compilation.reportHygiene(this: Compilation): void -> @Compilation.reportHygiene [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.add
@@ -7605,14 +7615,14 @@ function passedOnlyTo(f: FunctionFacts | null, name: string): string -> @passedO
 function importsCollection(program: CheckedProgram, name: string): boolean -> @importsCollection
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 imp: ImportBinding (const)
 function declarationNameOf(program: CheckedProgram, name: string): Node | null -> @declarationNameOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownAlias CheckedProgram.ownEnum CheckedProgram.struct CheckedProgram.structTemplate nish_panic_index
-  pointer program: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.ownAlias#0 CheckedProgram.ownEnum#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.ownAlias#0 CheckedProgram.ownEnum#0
   stackSites=0 stackLocals=0
   local +0:9 struct: StructInfo | null (const)
   callee +0:18 CheckedProgram.struct -> @CheckedProgram.struct
@@ -7751,7 +7761,7 @@ function windowsCallSites(program: CheckedProgram, node: Node, out: Node[]): voi
   sharedWrite: +0:5
   escaping: node
   calls: nish_array_grow windowsCallSites
-  pointer program: size=1136 writesThrough=false captured=false passedTo=windowsCallSites#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=windowsCallSites#0
   pointer node: size=40 writesThrough=true captured=true
   pointer out: size=0 writesThrough=true captured=false passedTo=windowsCallSites#2
   stackSites=0 stackLocals=0
@@ -7760,7 +7770,7 @@ function windowsCallSites(program: CheckedProgram, node: Node, out: Node[]): voi
 function windowsBuiltinName(program: CheckedProgram, call: Node): string -> @windowsBuiltinName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: builtinNameOf dottedName isTemporalStaticCall nish_panic_index receiverIsValue
-  pointer program: size=1136 writesThrough=false captured=false passedTo=receiverIsValue#0 isTemporalStaticCall#0 builtinNameOf#0
+  pointer program: size=1144 writesThrough=false captured=false passedTo=receiverIsValue#0 isTemporalStaticCall#0 builtinNameOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=isTemporalStaticCall#1 builtinNameOf#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -7811,6 +7821,6 @@ function (root) => ...(root: string, self: Compilation): RootLoad -> @Compilatio
   stackSites=0 stackLocals=0
   callee +0:39 Compilation.discoverRoot -> @Compilation.discoverRoot
 function (unit) => ...(unit: ModuleUnit): CheckedProgram -> @Compilation.checkBuilders$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1136
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1144
   pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0

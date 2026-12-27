@@ -13,6 +13,10 @@ export declare function arraySet<T>(dst: T[], src: readonly T[], offset?: number
 export declare function arraySetAt<T>(dst: T[], src: readonly T[], offset?: number | bigint): void;
 /** `xs.slice(start, end)` as `--emit-ts` writes it: an out-of-range bound panics, as the native one does. */
 export declare function sliceArray<T>(a: readonly T[], start?: number | bigint, end?: number | bigint): T[];
+/** `sliceArray` over `a` as a link of a `?.` chain: `undefined` where the chain stopped. */
+export declare function sliceOf<T>(
+  a: readonly T[] | null | undefined,
+): ((start?: number | bigint, end?: number | bigint) => T[]) | undefined;
 /** The answer of `xs.map`, `xs.filter` or `xs.slice` with each record copied, as an array holds it inline. */
 export declare function copyRecords<T>(a: T[]): T[];
 /** `new Array<T>(n)`: `--emit-ts` writes `T` out, so the zero it fills with is not what `T` is read from. */
