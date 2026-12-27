@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1138
+export const RULE_COUNT: i32 = 1139
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -397,6 +397,8 @@ const diagnosticRules = (): string[] => [
   "NL2466",
   "`, which is not associative: `parallelReduce` folds each block from the identity and then combines the blocks, which is a left fold only for an associative operator",
   "NL2349",
+  " is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's",
+  "NL2941",
   "` has both a parameter with a default and a rest parameter, which this version does not combine: write every argument before the rest, or pass the rest as an array",
   "NL2599",
   " and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`",

@@ -1564,8 +1564,11 @@ export const main = (): i32 => {
   return a child from the function whose `using` opened its parent, and in a
   class that owns both declare the parent's field first. A factory borrows the
   parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
-- **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
-  function from the page's module named by `--host`, where scalars, enums,
+- **A page links C too** (`--target wasm32`): pass `--emit-link <file>` to
+  `nish` and `--link-file <file>` to `build.sh`. Declare a `size_t` as `u32`
+  there. No C variable and no `cErrno`: return the value from a function.
+- **A function the page's own TypeScript supplies is no `declare function`**:
+  import it from the module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
 - A function that calls C, and all above it, loses `readnone` and `willreturn`.
 

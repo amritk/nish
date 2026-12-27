@@ -266,8 +266,9 @@ $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host --opt speed --cpu simd128
 ```
 
-`nish --link` does not take either flag yet; link with `build.sh` to use
-them.
+For [C in your page](c-in-a-page.md#speed) or
+[`nish:simd`](../language/simd.md), give `nish` the `--cpu simd128` as well.
+`--opt speed` is `build.sh`'s alone, and `nish --link` takes neither.
 
 ### Profiling a wasm module
 
@@ -512,11 +513,9 @@ literal or JSX, is refused with a message to move that code into a module the
 host file imports (NL3049).
 
 A host module exists only in a freestanding wasm
-build: a native or WASI build that imports one is refused (NL3050), and so is a
-`declare function` in any build that makes a page module, `--target wasm32` or
-`--emit-dts` with no `--target` (NL2666), whose functions the page supplies
-through a host module instead. `--target wasm32-wasi --emit-dts` is a WASI
-program, which links C, so `declare function` stays legal there. A call to a host function is an `ffi` call, so `--deny ffi` refuses it.
+build: a native or WASI build that imports one is refused (NL3050). In a page,
+a `declare function` is not one of the page's functions but
+[C, linked into the module](c-in-a-page.md). A call to a host function is an `ffi` call, so `--deny ffi` refuses it.
 
 `--emit-ts` keeps the `import` as written, so the TypeScript reading calls the
 page's own functions. With Vite, list the host modules in the plugin's `host`
@@ -1183,11 +1182,9 @@ A function you define may not take a declared name either, since its symbol
 would be the C one, unless it is private and named like a C library function
 (`abs`, `free`, …): those always get a symbol of their own.
 
-A build that makes a page module, `--target wasm32` or `--emit-dts` with no
-`--target`, refuses `declare function` (NL2666): a page supplies its functions
-through a [host module](#functions-the-page-supplies-host-modules) instead. A
-`--target wasm32-wasi` build links C, so it keeps `declare function` even with
-`--emit-dts`.
+A page's module calls C in the same way, linked by a command of its own:
+[C in a page](c-in-a-page.md). The functions your page's own TypeScript supplies
+come from a [host module](#functions-the-page-supplies-host-modules) instead.
 
 For a whole library, `nish c-import` writes these declarations from its
 header: see [Binding a C library](c-import.md).
@@ -1229,8 +1226,9 @@ reads it, and `nish run` and `--link` link what it names:
 - These refusals (NL3059, NL3060, NL3061) come from every compile that
   emits IR, a compile to IR or `--json` too, not only from `nish run` and
   `--link`.
-- Only the native profiles (`speed`, `size`, `debug`) link it. `--link
-  --profile wasi` refuses each entry of a `nish.link` (NL3060).
+- The native profiles (`speed`, `size`, `debug`) link it, and so does
+  [a page](c-in-a-page.md#what-nishlink-may-name), which takes some of the
+  keys. `--link --profile wasi` refuses each entry of a `nish.link` (NL3060).
 
 A library that its own build links with more than a name takes these keys
 beside `libraries` and `sources`. Each is an array of strings:
@@ -1867,9 +1865,9 @@ constructor, no `readonly`, no `extends`, no `export` (NL2746). It cannot
 appear in an exported function's or class's signature, nor can any type that
 holds one (a `Result`, an array, a generic instance or a class with such a
 field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
-target's pointer, four bytes under `--profile wasi`. A build a web page loads
-(freestanding wasm, or one that writes `--emit-dts`) has no C to lend a struct
-to and refuses a `declare class` (NL2757). Any other field type is refused,
+target's pointer, four bytes under `--profile wasi` and `--target wasm32`. A
+build with `--emit-dts` and no `--target` cannot tell which it is, so it refuses
+one (NL2941). Any other field type is refused,
 since it has no C spelling; that includes `number`, whose width `--number-mode` picks, written
 directly or through a type alias (NL2755):
 
@@ -2108,8 +2106,7 @@ The compiler saves errno the moment C returns, before it copies a `string`
 result or allocates, so nothing Nish does afterwards moves the value you read.
 Each thread reads its own. A program that never names `cErrno` pays nothing;
 one that does pays a store and a load around every C call in the program. A
-wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
-there. The rules are in
+page refuses `cErrno`: have a C function return the value instead. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
 ### C variables: `declare const` and `declare let`

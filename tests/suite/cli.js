@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { spawnSeed } from "../self/seed.js"
 import { standsAlone, typeCheckDeclarations } from "../typecheck.js"
+import { runPageCallChecks } from "../page-c/calls.js"
 import { PAGE_LIBC_CODE_BUDGET } from "../runtime-budgets.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import {
@@ -11516,9 +11517,10 @@ export const pageCSections = () => {
   // ---- page-c: a page that links C sources ------------------------------------
   //
   // scripts/build.sh compiles a package's C into a wasm page (WP115 S1), against
-  // runtime/page-libc.c and a WASI sysroot's libc.a. The IR is written by hand,
-  // so nothing here waits on what the compiler makes of a `nish.link`, and Node
-  // is the page.
+  // runtime/page-libc.c and a WASI sysroot's libc.a. The IR here is written by
+  // hand, so nothing waits on what the compiler makes of a `nish.link`; the
+  // compiler's own pages are tests/page-c/calls.js, called at the end. Node is
+  // the page.
   if (!selects("page-c")) {
     return
   }
@@ -11845,4 +11847,7 @@ export const pageCSections = () => {
       `counts: ${counts?.join(" ")}\n${shown(compiled)}\n${shown(archived)}\n${shown(built.run)}`
     )
   }
+
+  const objects = { wasm: object, archive, host: hostObject, hostArchive }
+  runPageCallChecks({ root, nish: NISH, out, env, build, check, shown, objects })
 }

@@ -1,6 +1,6 @@
 // WP53 B1.2's checks (docs/wp53-ffi-buffers-handles.md): a `u8[]` handed to a
 // `declare function`, its `ffi-length` site, its `--target wasm32-wasi` build,
-// its refusal in a freestanding `--target wasm32` build (NL2666), and a
+// the same call in a page's `--target wasm32` build (WP115 S2), and a
 // freestanding `--profile wasm` link of host IR. They live beside `tests/run.js`, which calls
 // `runFfiBufferChecks` with its own helpers, so that file stays under Biome's
 // size limit. A record cites each check by its exact name.
@@ -67,8 +67,7 @@ export const runFfiBufferChecks = ({ only, has, check, skip, shown, nish, root, 
         exportHeader.includes("int64_t peek(const nish_array *b);"),
       exportHeader || shown(exportBuilt)
     )
-    // A page module links no C (NL2666), so the glue's copy-back is reached by
-    // a buffer the module itself writes.
+    // The glue's copy-back, reached by a buffer the module itself writes.
     const pageWritten = write(
       "page_written.ts",
       [
@@ -447,8 +446,8 @@ export const runFfiBufferChecks = ({ only, has, check, skip, shown, nish, root, 
   // wasm32-wasi` build of ffi_buffer_write assembles, and llc reads its data
   // pointer as a 32-bit load at the header's offset 16 and its `n <= len` as an
   // i64 compare: the header is `{i64 len, i64 cap, i8* data}` on both targets.
-  // A plain `--target wasm32` build is freestanding and links no C, so it
-  // refuses the `declare function` and names the host module (WP50 S2). The
+  // A plain `--target wasm32` build is a page's, whose C scripts/build.sh links
+  // (WP115 S2), and calls the same `write`. The
   // freestanding `--profile wasm` route links IR compiled for the host, so it is
   // held separately: linked against a stub `write` with B1's own signature, the
   // symbol resolves, nothing is imported, and `main` hands the stub exactly the
@@ -483,17 +482,14 @@ export const runFfiBufferChecks = ({ only, has, check, skip, shown, nish, root, 
         /i64\.le_u/.test(asm),
       shown(w32Llc)
     )
-    const free = nishSync([bufCase, "--target", "wasm32", "-o", path.join(wasmBufDir, "refused.ll")], {
+    const free = nishSync([bufCase, "--target", "wasm32", "-o", path.join(wasmBufDir, "page.ll")], {
       cwd: root,
       encoding: "utf8",
     })
+    const freeIr = free.status === 0 ? fs.readFileSync(path.join(wasmBufDir, "page.ll"), "utf8") : ""
     check(
-      "ffi_buffer: a freestanding --target wasm32 build refuses `declare function write` and names the host module",
-      free.status === 1 &&
-        free.stderr.includes(
-          "`declare function write` declares a C function, and a wasm module a page loads links no C"
-        ) &&
-        free.stderr.includes("(`--host`)"),
+      "ffi_buffer: a page's --target wasm32 build declares `write` and checks its count as wasm32-wasi does",
+      freeIr.includes("declare i64 @write(i32, i8*, i64)") && freeIr.includes("icmp ule i64 3, "),
       shown(free)
     )
 

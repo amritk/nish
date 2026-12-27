@@ -8556,9 +8556,9 @@ declare function sum(xs: readonly u16[], n: u64): u32;
   32 bits there and the length check is the same 64-bit compare, but a C
   function whose count is a `size_t` takes 32 bits: declare its count `u64`
   only on a target where `size_t` is 64 bits, until a later release gives the
-  count a target-width type. A freestanding wasm build (`--target wasm32`)
-  refuses a `declare function`, so a buffer declaration is for `--profile
-  wasi` there (see "Host modules" below).
+  count a target-width type. For a page or a `--profile wasi` build, write
+  `CountedBy<Float32Array, "n">` and a `u32` count, and pass
+  `toU32(v.length)` (`tests/page-c/calls`).
 
 #### `CountedBy`: a buffer that names its count
 
@@ -9034,12 +9034,13 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   class of the program, declares a class that holds one only as an opaque
   `typedef struct Holder Holder;` (`tests/ffi-struct.js`, `docs/wp27-ffi.md`
   §9g).
-- **It is a native build's.** A wasm module a page loads — freestanding wasm,
-  or any build that writes `--emit-dts` — links no C to lend a struct to, and
-  its IR is laid out for wasm32 later: `` `declare class Point` declares a C
-  struct, and a wasm module a page loads links no C to lend it to `` (NL2757,
-  `tests/wordings/nl2757_declare_class_emit_dts`, `nl2757_declare_class_wasm32`).
-  A `--profile wasi` build is wasm32 from the start and keeps it.
+- **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
+  out for wasm32, so a page lends one to the C it links
+  (`tests/page-c/calls`). A build with `--emit-dts` and no `--target` makes a
+  page's module without knowing it is wasm32, so a pointer field, whose size
+  differs, is refused there: `` Field `next` of `declare class Node` is a
+  pointer, which is eight bytes in this build and four in the wasm module a
+  page loads `` (NL2941, `tests/link/ffi_layout_page_pointer`).
 - **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
   any class without a constructor (`reject_ffi_struct_new_args`), and an object
   literal typed as one is
@@ -9552,6 +9553,32 @@ does not hold for a source whose meaning is "whatever this C function does"
 other way round: a golden `.ll`, an `llvm-as` pass, a native round trip against
 real libc, and the attribute assertions.
 
+#### C in a page
+
+**A page's module calls C.** A build with `--target wasm32`, or with
+`--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
+as a native build does. Their C is linked into the module, so the page imports
+nothing for it. A C variable and `cErrno` are refused there: a C function that
+answers the value stands in for each.
+
+- **`--emit-link <file>` writes what to link**: the entries of the root's
+  `nish.link`, and of every dependency's it grants, one argument a line for
+  `scripts/build.sh --link-file`. The file is written on every compile, empty
+  when nothing is named. It is for a page's module: a native or WASI build, and
+  `--link`, refuse the flag. A page with something to link and no
+  `--emit-link` is refused, and nothing is written (exit 2,
+  `tests/page-c/calls.js`).
+- **The keys**: `sources`, `includeDirs`, `defines`, `objects` and
+  `staticLibraries` link as natively, and an object is one for wasm32. In
+  `libraries`, `m`, `c` and `pthread` are in the C library every such page has.
+  Any other library, and `libraryDirs`, `pkgConfig`, `frameworks` and `rpath`,
+  are native code's: `` `z` in `libraries` is native code's, and a page is a
+  wasm module: name the library's C files in `sources` `` (NL3060).
+- **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **C constructors run once**, before any export is called: the loader calls the
+  module's `_initialize` when the program links anything.
+- **A refused program writes no link file.**
+
 #### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it
@@ -9633,11 +9660,9 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   lose `readnone` and `willreturn` as for a C declaration. `wasm-ld` makes it
   an import with no `--allow-undefined`.
 - **A host module exists only in a freestanding wasm build.** A native or
-  `--target wasm32-wasi` build that imports one is refused (NL3050). A build
-  that makes a page module (`--target wasm32`, or `--emit-dts` with no
-  `--target`) refuses a `declare function` (NL2666): the module links no C, so
-  the declaration would be an import the page does not supply. `--target
-  wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
+  `--target wasm32-wasi` build that imports one is refused (NL3050). A
+  function imported from a host module is the page's; a `declare function` in
+  the same program is C's, which the page links (see "C in a page" above).
 - **The loader and its types.** `--emit-dts` adds
   `Imports = { host: typeof import("./host") }` to the `.d.ts`, and `load`
   takes it. The loader passes a function through by reference when every
@@ -18468,7 +18493,8 @@ nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
 `x86-64-v3` is the name of a level. It is the only level Nish
-accepts.
+accepts for a native program. A page has a level of its own,
+[`simd128`](#a-pages-level-simd128).
 
 **The catch:** on a processor without AVX2, which the level includes, the program
 stops with an "illegal instruction" error. Use the flag for servers you control, not for a
@@ -18480,9 +18506,9 @@ download anyone may run.
 the module, the runtime and, when the program calls it, SQLite (each
 `runtime/sqlite/*.c` unit) are all compiled, and linked, with
 `-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2
-and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a` and every
-other value are a usage error (exit 2, one line), and so is the flag with
-`--profile wasi` or with a `--target` that is not x86-64.
+and FMA. It is the **one** native level: `native`, `x86-64-v4`, `armv8.2-a` and
+every other value but `simd128` are a usage error (exit 2, one line), and so is
+`x86-64-v3` with `--profile wasi` or with a `--target` that is not x86-64.
 
 Without `--target` the host's triple is the one checked, so a host that is not
 x86-64 refuses it the same way; an x86-64 `--target` on such a host is not
@@ -18490,9 +18516,20 @@ refused, and fails at the link as a toolchain error.
 `scripts/build.sh --cpu x86-64-v3` is the same build, and refuses the `wasm` and
 `wasi` profiles.
 
+#### A page's level: `simd128`
+
+**`--cpu simd128`** is for a page's module: it needs `--target wasm32`, and with
+any other target or with `--profile wasi` it is a usage error (exit 2). It writes
+`"target-features"="+simd128"` on every function the program defines, and
+without it no byte of the IR changes. LLVM inlines a C function only into a
+caller that allows every instruction the function does, so with this flag, and
+`--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
+into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
+browser with wasm SIMD.
+
 #### What stays the same
 
-**It changes the link and nothing else.** The IR is byte for byte the IR
+**`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
 without it, so the flag changes no operation's meaning; and
 `-ffp-contract=off` keeps the code generator from contracting a multiply and
 an add into one fused, once-rounded instruction the source did not write, so

@@ -104,8 +104,8 @@ export const buildsWasmModule = (opts: Options): boolean => isWasmBuild(opts) ||
  * Whether the build makes a module a page instantiates (WP50 §3): a
  * freestanding wasm build, or an `--emit-dts` compile whose IR
  * `scripts/build.sh --profile wasm-host` links. Only there may a program
- * import a host module, and only there is `declare function` refused, since
- * a C library on wasm stays a `--profile wasi` program.
+ * import a host module. Its C is linked in from the sources `--emit-link`
+ * names, so a `declare function` of any other module is C's, as natively.
  */
 export const buildsPageModule = (opts: Options): boolean =>
   isFreestandingWasmBuild(opts) || (opts.emitDts.length > 0 && !isWasmBuild(opts))
@@ -136,7 +136,7 @@ const declaresForeign = (programs: CheckedProgram[]): boolean => {
 
 /** How C reads a plain `char` on the build's target, which is the host when none is named. */
 const charSignOfBuild = (opts: Options): string => {
-  if (isWasmBuild(opts)) {
+  if (buildsWasmModule(opts)) {
     return charSignOf("wasm32-wasi")
   }
   const target = resolveTarget(opts.target.length > 0 ? opts.target : "host")

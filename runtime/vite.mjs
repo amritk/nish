@@ -8,7 +8,8 @@
  * `host`.) In
  * `vite build` an import that resolves to one is answered with a generated
  * module. The plugin compiles the entry with `nish --target wasm32 --emit-dts`,
- * links the IR with `scripts/build.sh --profile wasm-host --inline`, and the
+ * links the IR, and the C its `nish.link` names (`--emit-link`), with
+ * `scripts/build.sh --profile wasm-host --inline`, and the
  * generated module calls the loader's `loadSync` on the inlined bytes and
  * re-exports each export by name. The page fetches nothing and awaits nothing.
  * In `vite serve` the import is left to Vite, which serves the TypeScript.
@@ -172,6 +173,12 @@ function nishStoreOf(raw, readOnly) {
   return store;
 }
 
+/** The C files a link file names: the ones a change of which changes the module. */
+function linkedFiles(link) {
+  const lines = link.split("\n");
+  return lines.filter((_, i) => lines[i - 1] === "--link-source" || lines[i - 1] === "--link-prebuilt");
+}
+
 /** Vite's default `resolve.extensions`, in the order it tries them. */
 const VITE_EXTENSIONS = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".json"];
 
@@ -225,14 +232,16 @@ export default function nish(options = {}) {
     mkdirSync(dir, { recursive: true });
     const ll = path.join(dir, `${stem}.ll`);
     const dts = path.join(dir, `${stem}.d.ts`);
+    const link = path.join(dir, `${stem}.link`);
     const host = (options.host ?? []).flatMap((h) => ["--host", path.resolve(root, h)]);
-    await run(compiler, [entry, "--target", "wasm32", ...host, "--emit-dts", dts, "-o", ll], { cwd: root });
-    return { dir, stem, ll, types: readFileSync(dts, "utf8") };
+    const outputs = ["--emit-dts", dts, "--emit-link", link, "-o", ll];
+    await run(compiler, [entry, "--target", "wasm32", ...host, ...outputs], { cwd: root });
+    return { dir, stem, ll, link, types: readFileSync(dts, "utf8") };
   };
 
   /** Compile and link one entry; resolves to the paths the generated module imports. */
   const buildEntry = async (entry) => {
-    const { dir, stem, ll, types } = await compileEntry(entry);
+    const { dir, stem, ll, link, types } = await compileEntry(entry);
     const loader = path.join(dir, `${stem}.mjs`);
     const loaderText = readFileSync(loader, "utf8");
     // The generated module imports `loadSync`. A compiler older than it writes
@@ -256,10 +265,12 @@ export default function nish(options = {}) {
     const needsRuntime = /^declare (?!extern_weak)[^"\n]*@nish_/m.test(ir) || loaderText.includes("raw.nish_arena_mark(");
     const inline = path.join(dir, `${stem}.bytes.mjs`);
     const inputs = needsRuntime ? [ll, runtimeWasm] : [ll];
-    await run("bash", [buildScript, ...inputs, "-o", path.join(dir, `${stem}.wasm`), "--profile", "wasm-host", "--inline", inline], {
-      cwd: root,
-    });
-    return { loader, inline, types, hosts: hostModules(types, dir) };
+    const linked = readFileSync(link, "utf8");
+    // build.sh refuses a heap for C in a page that links none.
+    const heap = linked === "" || options.cHeap === undefined ? [] : ["--c-heap", String(options.cHeap)];
+    const wasm = ["-o", path.join(dir, `${stem}.wasm`), "--profile", "wasm-host", "--inline", inline];
+    await run("bash", [buildScript, ...inputs, ...wasm, "--link-file", link, ...heap], { cwd: root });
+    return { loader, inline, types, hosts: hostModules(types, dir), sources: linkedFiles(linked) };
   };
 
   /**
@@ -350,7 +361,9 @@ export default function nish(options = {}) {
         ];
         return `${lines.join("\n")}\n`;
       }
-      const { loader, inline, types, hosts } = await buildEntry(entry);
+      const { loader, inline, types, hosts, sources } = await buildEntry(entry);
+      // `vite build --watch` rebuilds for a change of the C, which no import names.
+      for (const source of sources) this.addWatchFile?.(source);
       const imports = importsFor(hosts);
       const names = exportNames(types);
       // The module's own bindings are prefixed, so an export named `bytes`,

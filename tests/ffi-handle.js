@@ -1,7 +1,7 @@
 // WP53 H1.2's wasm checks (docs/wp53-ffi-buffers-handles.md): the close a
 // `using` of a handle class emits, on a `--target wasm32-wasi` build and on the
-// `--profile wasi` route, and the refusal of its `declare function` in a
-// freestanding `--target wasm32` build (NL2666). They live beside `tests/run.js`, which
+// `--profile wasi` route, and the same close in a page's `--target wasm32`
+// build (WP115 S2). They live beside `tests/run.js`, which
 // calls `runFfiHandleChecks` with its own helpers, so that file stays under
 // Biome's size limit. A record cites each check by its exact name.
 import fs from "node:fs"
@@ -19,8 +19,8 @@ export const runFfiHandleChecks = ({ only, has, check, skip, shown, nish, root, 
   const nishSync = (args, options) => spawnSync(nish, withAllowPanics(nish, args), options)
   // WP53 H1.2 on wasm. A `--target wasm32-wasi` build of ffi_handle_file
   // assembles, and llc gives its `counted_fclose` the handle's pointer as an
-  // i32; a freestanding `--target wasm32` build links no C and refuses its
-  // `declare function`s (WP50 S2). The `--profile wasi` route
+  // i32; a page's `--target wasm32` build calls the same C, which
+  // scripts/build.sh links (WP115 S2). The `--profile wasi` route
   // links IR compiled for the host with runtime.c and the case's own driver
   // against wasi-libc, and runs it under Node's WASI: each `File` reads from
   // `fmemopen` there, and the run prints the native expected output, so every
@@ -55,17 +55,14 @@ export const runFfiHandleChecks = ({ only, has, check, skip, shown, nish, root, 
         /call\s+counted_fclose\n/.test(asm),
       shown(w32Llc)
     )
-    const free = nishSync([handleCase, "--target", "wasm32", "-o", path.join(wasmDir, "refused.ll")], {
+    const free = nishSync([handleCase, "--target", "wasm32", "-o", path.join(wasmDir, "page.ll")], {
       cwd: root,
       encoding: "utf8",
     })
+    const freeIr = free.status === 0 ? fs.readFileSync(path.join(wasmDir, "page.ll"), "utf8") : ""
     check(
-      "ffi_handle: a freestanding --target wasm32 build refuses `declare function counted_fclose` and names the host module",
-      free.status === 1 &&
-        free.stderr.includes(
-          "`declare function counted_fclose` declares a C function, and a wasm module a page loads links no C"
-        ) &&
-        free.stderr.includes("(`--host`)"),
+      "ffi_handle: a page's --target wasm32 build closes the handle with `counted_fclose`",
+      freeIr.includes("declare i32 @counted_fclose(i8*)") && freeIr.includes("call i32 @counted_fclose(i8* "),
       shown(free)
     )
 

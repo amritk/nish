@@ -1379,7 +1379,7 @@ export class Compilation {
       return false
     }
     // A module `nish c-import` wrote for another data model (WP66 D3).
-    const modelRefusal = dataModelRefusal(source.text, isWasmBuild(this.opts))
+    const modelRefusal = dataModelRefusal(source.text, buildsWasmModule(this.opts))
     if (modelRefusal !== null) {
       this.sink.report(source, modelRefusal.start, modelRefusal.end, modelRefusal.message)
       return false

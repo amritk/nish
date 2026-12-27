@@ -1,0 +1,1 @@
+Field `next` of `declare class Node` is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's
