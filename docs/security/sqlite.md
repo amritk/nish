@@ -752,7 +752,7 @@ the program, when what it is cited for is removed.
 | --- | --- |
 | A plain `step` or `exec` that reaches a function fails with SQLite's error | "step fails", "exec fails", "a plain step of the second row fails" |
 | The outer dispatcher is back after a `stepWith` refused inside a call | "every call in the dispatcher is refused", "the call after it reaches the same dispatcher" |
-| Every handle is refused while the dispatcher runs, and answers again after it | "every call in the dispatcher is refused", "the cursor's handle answers outside the call", "the cursor still has its row", "the cursor beside it still has its row", "the other statement still has its row" |
+| Every handle is refused while the dispatcher runs, and answers again after it | "every call in the dispatcher is refused", "the cursor's handle answers outside the call", "the cursor still has its row", "the other statement still has its row" |
 | A view, a trigger, a new index or a column default of a file cannot call a function: each is `SQLITE_DIRECTONLY` | "a view", "a trigger", "its message", "a column default" |
 | Nor can a `CHECK`, a generated column or an index in a schema read before the function was registered: SQLite applies that flag to these only while it parses the schema, so `createFunction` drops the parsed schemas | "a CHECK: refused", "a stored column: refused", "a virtual column: refused", "an indexed expression: refused", "a partial index: refused", "REINDEX: refused", "integrity_check: refused", "a replaced built-in" |
 | A registration while a statement of the connection runs is `SQLITE_BUSY`, since that statement points into the schema it would drop | "a new name while a statement runs" |

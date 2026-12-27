@@ -354,9 +354,13 @@ const callbackNullMessage = (callee: string): string =>
   `\`null\` is not a callback \`declare function ${callee}\` takes: its parameter has no \`| null\`, because ` +
   "nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`"
 
-/** Whether an error is reported for exactly the source of `arrow`, from any module's body. */
+/**
+ * Whether an error is reported where `arrow` starts, from any module's body.
+ * The start is enough: two arrows of one module never share one, since an
+ * arrow inside another begins after its `=>`.
+ */
 const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean =>
-  sink.items.some((item) => item.source === origin && item.start === arrow.start && item.end === arrow.end)
+  sink.items.some((item) => item.source === origin && item.start === arrow.start)
 
 /**
  * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
