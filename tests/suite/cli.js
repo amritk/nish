@@ -11769,7 +11769,10 @@ export const pageCSections = () => {
   const oneSource = ["--link-source", at("report.c")]
   const hostObject = path.join(out, "host.o")
   spawnSync(process.env.CC || "clang", ["-c", at("count.c"), "-o", hostObject])
-  const archiver = ["llvm-ar", "llvm-ar-18"].find(has) ?? "ar"
+  // Asked of clang, as build.sh asks for its own.
+  const archiver = spawnSync(process.env.CC || "clang", ["-print-prog-name=llvm-ar"], {
+    encoding: "utf8",
+  }).stdout.trim()
   const hostArchive = path.join(out, "libhost.a")
   spawnSync(archiver, ["rcs", hostArchive, hostObject])
   for (const [flags, message] of [
