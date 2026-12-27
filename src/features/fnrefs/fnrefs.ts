@@ -355,14 +355,8 @@ const callbackNullMessage = (callee: string): string =>
   "nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`"
 
 /** Whether an error is reported for exactly the source of `arrow`, from any module's body. */
-const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean => {
-  for (const item of sink.items) {
-    if (item.source === origin && item.start === arrow.start && item.end === arrow.end) {
-      return true
-    }
-  }
-  return false
-}
+const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean =>
+  sink.items.some((item) => item.source === origin && item.start === arrow.start && item.end === arrow.end)
 
 /**
  * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
