@@ -1869,7 +1869,7 @@ holds one (a `Result`, an array, a generic instance or a class with such a
 field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
 target's pointer, four bytes under `--profile wasi` and `--target wasm32`. A
 build with `--emit-dts` and no `--target` cannot tell which it is, so it refuses
-one (NL2945). Any other field type is refused,
+one (NL2952). Any other field type is refused,
 since it has no C spelling; that includes `number`, whose width `--number-mode` picks, written
 directly or through a type alias (NL2755):
 

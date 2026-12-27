@@ -1,0 +1,1 @@
+The callback of `find` stores into `qs`, and the array holds its records inline

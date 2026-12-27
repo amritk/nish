@@ -868,7 +868,7 @@ wasi` build does (`tests/ffi-struct.js`, `tests/page-c/calls`). A build that
 writes `--emit-dts` and names no target is compiled once for the host and its
 IR recompiled for wasm32 later. Every scalar has one size on both, so such a
 layout is right there too, but a pointer field would have the host's: that
-field is refused, naming the flag (NL2945,
+field is refused, naming the flag (NL2952,
 `tests/link/ffi_layout_page_pointer`). Debug info still describes a pointer member as 64 bits wide on
 wasm32, as it does for every pointer the compiler emits; the offsets it gives
 are the layout's.

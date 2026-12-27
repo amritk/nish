@@ -28833,6 +28833,7 @@ function chacha20HeaderMask(hpKey: u8[], sample: u8[]): u8[] | null -> @nish.cha
   callee +4:3 wipe<u32[]> -> @nish.wipe$arr.u32
   callee +5:3 ditLeave -> @nish.ditLeave
 module std/net/tls/record-server.ts [package nish]
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import TLS_LEVEL_APPLICATION from "nish/net/tls" -> const TLS_LEVEL_APPLICATION
 import TLS_LEVEL_HANDSHAKE from "nish/net/tls" -> const TLS_LEVEL_HANDSHAKE
 import TLS_LEVEL_INITIAL from "nish/net/tls" -> const TLS_LEVEL_INITIAL
@@ -29641,23 +29642,22 @@ function TlsRecordServer.write(this: TlsRecordServer, data: u8[], off: i32, len:
   local +36:13 room: i32 (const)
   callee +43:10 TlsRecordServer.sealRecord -> @nish.TlsRecordServer.sealRecord
 function TlsRecordServer.read(this: TlsRecordServer, buf: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordServer.read [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
   escaping: len off
-  calls: nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.tlsRecordWindowFits
+  calls: nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.tlsRecordWindowFits nish.tryCopyBytes
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.process#0
-  pointer buf: size=0 writesThrough=true captured=false
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  callee -27:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -21:11 start: i32 (const)
-  local -20:11 end: i32 (const)
-  local -14:11 avail: i32 (const)
-  local -12:13 n: i32 (const)
-  local -11:13 plain: u8[] (const)
-  callee -7:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
-  local -4:16 j: i32 (let)
-  local -2:15 from: i32 (const)
-  callee +9:7 TlsRecordServer.process -> @nish.TlsRecordServer.process
+  callee -23:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -17:11 start: i32 (const)
+  local -16:11 end: i32 (const)
+  local -10:11 avail: i32 (const)
+  local -8:13 n: i32 (const)
+  local -7:13 plain: u8[] (const)
+  callee -5:41 tryCopyBytes -> @nish.tryCopyBytes
+  callee -4:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  callee +5:7 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.close(this: TlsRecordServer): void -> @nish.TlsRecordServer.close [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -29737,6 +29737,7 @@ function TlsRecordServer.interest(this: TlsRecordServer): i32 -> @nish.TlsRecord
   local +26:11 ticketHello: boolean (const)
   local +28:11 ticketOwed: boolean (const)
 module std/net/tls/record.ts [package nish]
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
 import AesKey from "nish/crypto/aes" -> struct AesKey
 import aesGcmOpen from "nish/crypto/aes" -> function @nish.aesGcmOpen
@@ -29839,6 +29840,24 @@ function tlsNextTrafficSecret(hashLength: i32, trafficSecret: Secret<u8[]>): Sec
 function tlsRecordWindowFits(length: i32, off: i32, len: i32): boolean -> @nish.tlsRecordWindowFits [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function innerEnd(inner: readonly u8[], length: i32): i32 -> @nish.innerEnd
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer inner: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 kept: u64 (let)
+  local +1:7 start: u64 (let)
+  local +2:7 k: i32 (let)
+  local +5:11 low: u32 (const)
+  local +7:11 high: u32 (const)
+  local +12:11 word: u64 (const)
+  local +13:11 zero: u64 (const)
+  local +19:11 word: u64 (const)
+  local +20:11 zero: u64 (const)
+  local +26:9 base: i32 (const)
+  local +27:7 end: i32 (let)
+  local +28:12 j: i32 (let)
+  local +29:11 b: i32 (const)
+  local +30:11 keep: i32 (const)
 function tlsWriteRecordHeader(out: u8[], at: i32, type: i32, len: i32): void -> @nish.tlsWriteRecordHeader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -30058,10 +30077,10 @@ function TlsRecordProtection.seal(this: TlsRecordProtection, type: i32, data: u8
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at len off type
-  calls: nish.TlsRecordProtection.aesForSuite nish.TlsRecordProtection.nonceInto nish.aesGcmSeal nish.chacha20Poly1305Seal nish.tlsNextSequence nish.tlsRecordWindowFits nish.tlsWriteRecordHeader nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsRecordProtection.aesForSuite nish.TlsRecordProtection.nonceInto nish.aesGcmSeal nish.chacha20Poly1305Seal nish.tlsNextSequence nish.tlsRecordWindowFits nish.tlsWriteRecordHeader nish.tryCopyBytes nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.nonceInto#0 nish.TlsRecordProtection.aesForSuite#0
-  pointer data: size=0 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsWriteRecordHeader#0 nish.tlsWriteRecordHeader#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsWriteRecordHeader#0 nish.tryCopyBytes#0 nish.tlsWriteRecordHeader#0
   stackSites=2 stackLocals=2
   callee -34:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
   callee -12:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
@@ -30074,29 +30093,27 @@ function TlsRecordProtection.seal(this: TlsRecordProtection, type: i32, data: u8
   local +11:11 body: i32 (const)
   callee +12:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
   local +16:11 plaintext: u8[] (const)
-  local +20:9 j: i32 (let)
-  local +21:14 k: i32 (let)
-  local +26:11 aad: u8[] (const)
-  callee +27:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
-  local +28:11 nonce: u8[] (const)
-  callee +29:5 TlsRecordProtection.nonceInto -> @nish.TlsRecordProtection.nonceInto
-  local +30:11 aes: AesKey | null (const)
-  callee +30:32 TlsRecordProtection.aesForSuite -> @nish.TlsRecordProtection.aesForSuite
-  local +31:11 sealed: u8[] | null (const)
-  callee +33:11 aesGcmSeal -> @nish.aesGcmSeal
-  callee +34:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
-  local +40:11 ciphertext: u8[] (const)
-  callee +41:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
-  local +43:9 k: i32 (let)
-  local +44:14 i: i32 (let)
+  callee +17:44 tryCopyBytes -> @nish.tryCopyBytes
+  local +21:11 aad: u8[] (const)
+  callee +22:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
+  local +23:11 nonce: u8[] (const)
+  callee +24:5 TlsRecordProtection.nonceInto -> @nish.TlsRecordProtection.nonceInto
+  local +25:11 aes: AesKey | null (const)
+  callee +25:32 TlsRecordProtection.aesForSuite -> @nish.TlsRecordProtection.aesForSuite
+  local +26:11 sealed: u8[] | null (const)
+  callee +28:11 aesGcmSeal -> @nish.aesGcmSeal
+  callee +29:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
+  local +35:11 ciphertext: u8[] (const)
+  callee +37:10 tryCopyBytes -> @nish.tryCopyBytes
+  callee +40:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
 function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.TlsRecordProtection.open [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at len off
-  calls: nish.TlsRecordProtection.aesForSuite nish.TlsRecordProtection.nonceInto nish.aesGcmOpen nish.chacha20Poly1305Open nish.tlsNextSequence nish.tlsRecordLength nish.tlsRecordWindowFits nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsRecordProtection.aesForSuite nish.TlsRecordProtection.nonceInto nish.aesGcmOpen nish.chacha20Poly1305Open nish.innerEnd nish.tlsNextSequence nish.tlsRecordLength nish.tlsRecordWindowFits nish.tryCopyBytes nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.nonceInto#0 nish.TlsRecordProtection.aesForSuite#0
-  pointer record: size=0 writesThrough=false captured=false passedTo=nish.tlsRecordLength#0
-  pointer out: size=0 writesThrough=true captured=false
+  pointer record: size=0 writesThrough=false captured=false passedTo=nish.tlsRecordLength#0 nish.tryCopyBytes#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=2 stackLocals=2
   callee -42:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
   local -39:11 declared: i32 (const)
@@ -30109,27 +30126,24 @@ function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: 
   local +13:11 next: i64 (const)
   callee +13:23 tlsNextSequence -> @nish.tlsNextSequence
   local +18:11 sealed: u8[] (const)
-  local +19:9 j: i32 (let)
-  local +20:14 k: i32 (let)
-  local +24:11 aad: u8[] (const)
-  local +27:11 k: i32 (let)
-  local +34:11 nonce: u8[] (const)
-  callee +35:5 TlsRecordProtection.nonceInto -> @nish.TlsRecordProtection.nonceInto
-  local +36:11 aes: AesKey | null (const)
-  callee +36:32 TlsRecordProtection.aesForSuite -> @nish.TlsRecordProtection.aesForSuite
-  local +37:11 opened: u8[] | null (const)
-  callee +38:22 aesGcmOpen -> @nish.aesGcmOpen
-  callee +38:60 chacha20Poly1305Open -> @nish.chacha20Poly1305Open
-  local +43:11 inner: u8[] (const)
-  local +47:11 innerLength: i32 (const)
-  local +54:9 last: i32 (let)
-  local +55:9 found: i32 (let)
-  local +56:14 k: i32 (let)
-  local +57:13 b: i32 (const)
-  local +58:13 keep: i32 (const)
-  callee +65:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local +69:9 k: i32 (let)
-  local +70:14 i: i32 (let)
+  callee +19:10 tryCopyBytes -> @nish.tryCopyBytes
+  local +22:11 aad: u8[] (const)
+  local +23:9 j: i32 (let)
+  local +25:11 k: i32 (let)
+  local +32:11 nonce: u8[] (const)
+  callee +33:5 TlsRecordProtection.nonceInto -> @nish.TlsRecordProtection.nonceInto
+  local +34:11 aes: AesKey | null (const)
+  callee +34:32 TlsRecordProtection.aesForSuite -> @nish.TlsRecordProtection.aesForSuite
+  local +35:11 opened: u8[] | null (const)
+  callee +36:22 aesGcmOpen -> @nish.aesGcmOpen
+  callee +36:60 chacha20Poly1305Open -> @nish.chacha20Poly1305Open
+  local +41:11 inner: u8[] (const)
+  local +45:11 innerLength: i32 (const)
+  local +51:11 end: i32 (const)
+  callee +51:22 innerEnd -> @nish.innerEnd
+  local +55:11 last: i32 (const)
+  callee +57:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  callee +57:63 tryCopyBytes -> @nish.tryCopyBytes
 function (bytes) => ...(bytes: u8[]): i32 -> @nish.TlsRecordProtection.installHeld$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
@@ -32540,6 +32554,7 @@ function TlsClient.clearOutput(this: TlsClient, level: i32): void -> @nish.TlsCl
   pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 module std/net/tls/record-client.ts [package nish]
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import TLS_LEVEL_APPLICATION from "nish/net/tls" -> const TLS_LEVEL_APPLICATION
 import TLS_LEVEL_HANDSHAKE from "nish/net/tls" -> const TLS_LEVEL_HANDSHAKE
 import TLS_LEVEL_INITIAL from "nish/net/tls" -> const TLS_LEVEL_INITIAL
@@ -33200,25 +33215,23 @@ function TlsRecordClient.write(this: TlsRecordClient, data: u8[], off: i32, len:
   local +40:13 room: i32 (const)
   callee +47:10 TlsRecordClient.sealRecord -> @nish.TlsRecordClient.sealRecord
 function TlsRecordClient.read(this: TlsRecordClient, buf: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordClient.read [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
   escaping: len off
-  calls: nish.TlsRecordClient.fail nish.TlsRecordClient.process nish.tlsRecordWindowFits
+  calls: nish.TlsRecordClient.fail nish.TlsRecordClient.process nish.tlsRecordWindowFits nish.tryCopyBytes
   pointer this: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0 nish.TlsRecordClient.process#0
-  pointer buf: size=0 writesThrough=true captured=false
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  callee -33:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -27:11 start: i32 (const)
-  local -26:11 end: i32 (const)
-  callee -23:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  local -20:11 avail: i32 (const)
-  local -18:11 n: i32 (let)
-  local -14:13 plain: u8[] (const)
-  callee -10:9 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  local -7:16 k: i32 (let)
-  local -5:15 at: i32 (const)
-  local -4:15 from: i32 (const)
-  callee +7:7 TlsRecordClient.process -> @nish.TlsRecordClient.process
+  callee -25:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -19:11 start: i32 (const)
+  local -18:11 end: i32 (const)
+  callee -15:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  local -12:11 avail: i32 (const)
+  local -10:11 n: i32 (let)
+  local -6:13 plain: u8[] (const)
+  callee -4:41 tryCopyBytes -> @nish.tryCopyBytes
+  callee -3:9 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  callee +5:7 TlsRecordClient.process -> @nish.TlsRecordClient.process
 function TlsRecordClient.close(this: TlsRecordClient): void -> @nish.TlsRecordClient.close [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -42398,7 +42411,7 @@ function csub(r: u32): u32 -> @nish.csub
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: r
   stackSites=0 stackLocals=0
-function reduce(p: u64): u32 -> @nish.reduce
+function reduce(p: u64): u32 -> @nish.______std_crypto_mldsa$.reduce
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.csub
   stackSites=0 stackLocals=0
@@ -42406,9 +42419,9 @@ function reduce(p: u64): u32 -> @nish.reduce
   callee +1:10 csub -> @nish.csub
 function mul(a: u32, b: u32): u32 -> @nish.mul
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.reduce
+  calls: nish.______std_crypto_mldsa$.reduce
   stackSites=0 stackLocals=0
-  callee +0:38 reduce -> @nish.reduce
+  callee +0:38 reduce -> @nish.______std_crypto_mldsa$.reduce
 function ntt(zetas: u32[], f: u32[], o: u32): void -> @nish.ntt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
@@ -42532,7 +42545,7 @@ function useHint(hint: u8, r: u32): u32 -> @nish.useHint
 function mldsa65Verify(pub: u8[], msg: u8[], ctx: u8[], sig: u8[]): boolean -> @nish.mldsa65Verify [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sampleInBall
-  calls: nish.Shake128.constructor nish.Shake256.absorb nish.Shake256.constructor nish.Shake256.reset nish.Shake256.squeezeInto nish.expandA nish.invNtt nish.ntt nish.readHints nish.readT1 nish.readZ nish.reduce nish.sampleInBall nish.useHint nish.zetaTable
+  calls: nish.Shake128.constructor nish.Shake256.absorb nish.Shake256.constructor nish.Shake256.reset nish.Shake256.squeezeInto nish.______std_crypto_mldsa$.reduce nish.expandA nish.invNtt nish.ntt nish.readHints nish.readT1 nish.readZ nish.sampleInBall nish.useHint nish.zetaTable
   pointer pub: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1 nish.readT1#0
   pointer msg: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
   pointer ctx: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
@@ -42583,7 +42596,7 @@ function mldsa65Verify(pub: u8[], msg: u8[], ctx: u8[], sig: u8[]): boolean -> @
   local +52:11 at: u32 (let)
   local +53:16 j: i32 (let)
   local +58:14 j: i32 (let)
-  callee +59:14 reduce -> @nish.reduce
+  callee +59:14 reduce -> @nish.______std_crypto_mldsa$.reduce
   callee +61:5 invNtt -> @nish.invNtt
   local +62:9 at: u32 (let)
   local +63:14 j: i32 (let)

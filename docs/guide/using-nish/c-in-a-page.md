@@ -140,7 +140,7 @@ const pond = new Float32Array(64);
 
 export const settle = (by: f32): f32 => {
   const lent = new Float32Array(pond.length);
-  for (let i = 0; i < pond.length; i++) {
+  for (let i = 0; i < pond.length && i < lent.length; i++) {
     lent[i] = pond[i];
   }
   const sum = fade(lent, toU32(lent.length), by);

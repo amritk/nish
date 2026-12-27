@@ -7470,7 +7470,7 @@ out for wasm32, so a page lends one to the C it links
 page's module without knowing it is wasm32, so a pointer field, whose size
 differs, is refused there: `` Field `next` of `declare class Node` is a
 pointer, which is eight bytes in this build and four in the wasm module a
-page loads `` (NL2945, `tests/link/ffi_layout_page_pointer`).
+page loads `` (NL2952, `tests/link/ffi_layout_page_pointer`).
 
 **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
 any class without a constructor (`reject_ffi_struct_new_args`), and an object

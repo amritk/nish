@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1145
+export const RULE_COUNT: i32 = 1152
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -237,6 +237,8 @@ const diagnosticRules = (): string[] => [
   "NL2572",
   "`, which implements `Compact`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object",
   "NL4020",
+  "`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`",
+  "NL2950",
   "` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name",
   "NL2706",
   "` values: an arrow stored as this type captures values, and two references to one arrow with different captures are different functions; compare each with `null`, or compare the values the arrows read",
@@ -283,6 +285,8 @@ const diagnosticRules = (): string[] => [
   "NL2338",
   "`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site",
   "NL2832",
+  " parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead",
+  "NL2947",
   "`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`",
   "NL2723",
   ": a presence field is a `boolean` that is not `readonly` and records whether one other field's key was given; it is off the wire, so no option renames it, makes it optional or records it",
@@ -377,6 +381,8 @@ const diagnosticRules = (): string[] => [
   "NL2347",
   '`CountedBy` takes a buffer of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, and the name of its count parameter as a string literal, e.g. `CountedBy<u8[], "len">`',
   "NL2810",
+  "` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`",
+  "NL2946",
   " parameters, and Nish passes at most two, the element and its index: JavaScript's third, the array itself, is the receiver the call already names, so read that instead",
   "NL2698",
   "` cannot be exported: the runtime moves the objects its elements point to between calls, so a page has no layout it could read; export a function that reads it instead",
@@ -396,7 +402,7 @@ const diagnosticRules = (): string[] => [
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
   "NL2431",
   " is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's",
-  "NL2945",
+  "NL2952",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
   "NL2466",
   "` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `",
@@ -581,6 +587,8 @@ const diagnosticRules = (): string[] => [
   "NL2761",
   "`: only a value of a class or interface the program declares has fields an object spread copies one by one, so set each field by name",
   "NL2705",
+  ": every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string",
+  "NL2945",
   "[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first",
   "NL2824",
   "` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself",
@@ -935,6 +943,8 @@ const diagnosticRules = (): string[] => [
   "NL2870",
   ": a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value",
   "NL2791",
+  "` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers",
+  "NL2951",
   "` has a rest parameter, which a call through a function parameter does not gather; declare it `",
   "NL2601",
   "` is a method: a function reference names a top-level function, and a method needs its receiver",
@@ -1091,6 +1101,8 @@ const diagnosticRules = (): string[] => [
   "NL2114",
   "`: a fixed-length array inside a `declare class` is written element by element (`",
   "NL2816",
+  "and the array holds its records inline: `find` answers a reference to the element",
+  "NL2949",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
   "; a page's module has one symbol of a name, so rename the host module's function",
@@ -1674,6 +1686,8 @@ const diagnosticRules = (): string[] => [
   "NL2096",
   "` takes no type arguments: only a generic ",
   "NL2325",
+  "`find` is not supported over an array of `",
+  "NL2948",
   "`Math.clz32` expects an i32 or a u32, got ",
   "NL2460",
   "`Math.clz64` expects an i64 or a u64, got ",
