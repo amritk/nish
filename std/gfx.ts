@@ -184,6 +184,8 @@ import {
   nishgfx_texture_create,
   nishgfx_texture_release,
   nishgfx_texture_write,
+  nishgfx_window_keep_awake,
+  nishgfx_window_safe_area,
   nishgfx_window_set_fullscreen,
   nishgfx_window_target_create,
   nishgfx_window_target_release,
@@ -196,6 +198,8 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_KEEP_AWAKE,
+  GFX_APP_LANDSCAPE,
   GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
@@ -334,6 +338,7 @@ import {
 import {
   GFX_PAD_RUMBLE,
   GFX_PADS,
+  GFX_SAFE_EDGES,
   GFX_TIME_FIXED,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
@@ -749,6 +754,19 @@ export class App {
   windowDepth: i32
   /** Whether the window fills its display. */
   fullscreen: boolean
+  /**
+   * Whether the screen stays on while the game runs: false by default, set
+   * before the app starts. A page holds a wake lock while it shows, and a
+   * browser without one, or that refuses it, changes nothing.
+   */
+  keepAwake: boolean
+  /**
+   * Whether a page holds the screen in landscape while the canvas fills it:
+   * false by default, set before the app starts. It needs `fullscreen`, and a
+   * browser that cannot turn the screen, as an iPhone's cannot, changes
+   * nothing. A window ignores it.
+   */
+  landscape: boolean
   /** Whether a frame waits for the display's refresh: true by default. */
   vsync: boolean
   /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
@@ -791,6 +809,8 @@ export class App {
     this.width = 960
     this.height = 540
     this.fullscreen = false
+    this.keepAwake = false
+    this.landscape = false
     this.vsync = true
     this.offscreen = false
     this.dynamicResolution = false
@@ -827,6 +847,8 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FRAMES_IN_FLIGHT] = toF64(gfxFramesInFlight(app))
   GFX_APP[GFX_APP_MODE] = toF64(app.mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS)
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
+  GFX_APP[GFX_APP_KEEP_AWAKE] = app.keepAwake ? 1.0 : 0.0
+  GFX_APP[GFX_APP_LANDSCAPE] = app.landscape ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
   GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
@@ -979,6 +1001,10 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   if (app.fullscreen) {
     native.fullscreen(gpu)
   }
+  if (app.keepAwake) {
+    native.keepAwake(gpu)
+  }
+  native.safeEdges(gpu)
   return gfxLoop(gpu, native, app)
 }
 
@@ -1806,11 +1832,14 @@ class GfxNative {
   events: i32
   /** Whether a drain has read that the window moved display since the last `takeDisplayChanged`. */
   displayChanged: boolean
+  /** What the window's safe area answered last, made once so a turn allocates nothing. */
+  edges: i32[]
 
   /** A pump that has read no event. */
   constructor() {
     this.events = 0
     this.displayChanged = false
+    this.edges = [0, 0, 0, 0]
   }
 
   /**
@@ -1944,6 +1973,33 @@ class GfxNative {
   }
 
   /**
+   * Holds the machine's screen saver off until `gpu`'s window closes; offscreen it does nothing.
+   *
+   * @param gpu the context
+   */
+  keepAwake(gpu: GpuContext): void {
+    const w = gpu.window
+    if (w !== null) {
+      nishgfx_window_keep_awake(w)
+    }
+  }
+
+  /**
+   * Writes what covers `gpu`'s window into `GFX_SAFE_EDGES`: nothing, when
+   * offscreen or when SDL does not say.
+   *
+   * @param gpu the context
+   */
+  safeEdges(gpu: GpuContext): void {
+    const w = gpu.window
+    const edges = this.edges
+    const known = w !== null && nishgfx_window_safe_area(w, edges, toU64(edges.length)) === 0
+    for (let i: i32 = 0; i < edges.length && i < GFX_SAFE_EDGES.length; i++) {
+      GFX_SAFE_EDGES[i] = known ? edges[i] : 0
+    }
+  }
+
+  /**
    * Moves the window system's pending events into `gpu`'s window queue.
    *
    * @param gpu the context
@@ -2023,6 +2079,7 @@ class GfxNative {
         break
       }
     }
+    this.safeEdges(gpu)
     gfxPushMotion()
     if (playLock()) {
       sched.request()

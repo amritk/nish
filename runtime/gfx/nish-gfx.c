@@ -456,6 +456,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.height = ev.window.data2 > 0 ? (uint32_t)ev.window.data2 : 0;
       break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
       e.kind = NISHGFX_EVENT_DISPLAY_CHANGED;
       break;
     case SDL_EVENT_FINGER_DOWN:
@@ -584,6 +585,31 @@ int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
 int32_t nishgfx_window_set_fullscreen(NishGfxWindow *w, int32_t on) {
   if (w == NULL) return -1;
   return SDL_SetWindowFullscreen(w->window, on != 0) ? 0 : -1;
+}
+
+int32_t nishgfx_window_keep_awake(NishGfxWindow *w) {
+  if (w == NULL) return -1;
+  return SDL_DisableScreenSaver() ? 0 : -1;
+}
+
+/* `points` covered of an edge `length` points long, in device pixels. */
+static int32_t edge_pixels(int64_t points, int length, float density) {
+  if (points <= 0 || length <= 0) return 0;
+  return round_i32((float)(points < length ? points : length) * density);
+}
+
+int32_t nishgfx_window_safe_area(NishGfxWindow *w, int32_t *out, size_t n) {
+  if (w == NULL || out == NULL || n < 4) return -1;
+  SDL_Rect r;
+  int width = 0, height = 0;
+  if (!SDL_GetWindowSafeArea(w->window, &r) || !SDL_GetWindowSize(w->window, &width, &height)) return -1;
+  float density = SDL_GetWindowPixelDensity(w->window);
+  if (!(density > 0.0f) || density > 16.0f) density = 1.0f;
+  out[0] = edge_pixels(r.x, width, density);
+  out[1] = edge_pixels(r.y, height, density);
+  out[2] = edge_pixels((int64_t)width - r.x - r.w, width, density);
+  out[3] = edge_pixels((int64_t)height - r.y - r.h, height, density);
+  return 0;
 }
 
 uint32_t nishgfx_display_refresh_millihz(NishGfxWindow *w) {

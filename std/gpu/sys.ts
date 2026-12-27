@@ -307,6 +307,25 @@ export declare function nishgfx_events_wait(window: NishGfxWindow, timeout_ms: i
  */
 export declare function nishgfx_window_set_fullscreen(window: NishGfxWindow, on: i32): i32
 /**
+ * Hold the machine's screen saver off until the video system closes with the
+ * last window.
+ *
+ * @param window the window the screen stays on for
+ * @returns 0, or -1 when SDL refuses it or the window is null
+ */
+export declare function nishgfx_window_keep_awake(window: NishGfxWindow): i32
+/**
+ * How much of each edge of the window a notch, rounded corners or system bars
+ * cover, in device pixels.
+ *
+ * @param window the window
+ * @param out where the left, top, right and bottom edge are written
+ * @param n the words `out` holds, 4 or more
+ * @returns 0, or -1 with `out` as it was when SDL does not say, an argument is
+ * null or `n` is too small
+ */
+export declare function nishgfx_window_safe_area(window: NishGfxWindow, out: i32[], n: u64): i32
+/**
  * The refresh rate of the display the window is on.
  *
  * @param window the window
