@@ -2749,6 +2749,18 @@
                           }
                         }
                       },
+                      "/png": {
+                        "type": "page",
+                        "title": "png",
+                        "filepath": "docs/reference/png.md",
+                        "head": {
+                          "title": "png · Nish",
+                          "meta": [{ "property": "og:title", "content": "png" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/png" }
+                          ]
+                        }
+                      },
                       "/raster": {
                         "type": "page",
                         "title": "raster",

@@ -118,6 +118,7 @@
     "std-ui-app": { "n": 5000, "instructions": 334490918, "commit": "93f479412", "valgrind": "valgrind-3.22.0" },
     "std-ui-paint": { "n": 1000, "instructions": 231618469, "commit": "93f479412", "valgrind": "valgrind-3.22.0" },
     "std-font": { "n": 3000, "instructions": 202900390, "commit": "665a67406", "valgrind": "valgrind-3.22.0" },
+    "std-png": { "n": 150, "instructions": 148462608, "commit": "00e0e7d48", "valgrind": "valgrind-3.22.0" },
     "std-ui-text": { "n": 1000, "instructions": 85763913, "commit": "665a67406", "valgrind": "valgrind-3.22.0" },
     "await-all-nowait": { "n": 1000000, "instructions": 46414433, "commit": "9debe8d3", "valgrind": "valgrind-3.22.0" },
     "std-credential": { "n": 2000, "instructions": 168638681, "commit": "56467a29", "valgrind": "valgrind-3.22.0" },
