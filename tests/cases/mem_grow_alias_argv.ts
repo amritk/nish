@@ -161,6 +161,70 @@ const growRenamed = (word: string): i32 => {
   return words.items.length;
 };
 
+class Holder {
+  held: string[];
+  constructor(words: string[]) {
+    this.held = words;
+  }
+}
+
+class Counted {
+  count: i32;
+  constructor(words: string[]) {
+    this.count = words.length;
+  }
+}
+
+const pushHeld = (words: string[], word: string): i32 => {
+  const holder = new Holder(words);
+  for (let k = 0; k < 3000; k++) {
+    holder.held.push(word);
+  }
+  return holder.held.length;
+};
+
+// The helper grows it through the field a constructor stored it in.
+const growHeld = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  pushHeld(process.argv, word);
+  return words.items.length;
+};
+
+const giveTo = (words: string[], word: string, take: (words: string[]) => void): i32 => {
+  const own = keep(new Words(), word);
+  take(words);
+  return own.items.length;
+};
+
+const pushCaptured = (words: string[], word: string): i32 => {
+  const taken: string[][] = [];
+  giveTo(words, word, (given) => {
+    taken.push(given);
+  });
+  for (let k = 0; k < 3000; k++) {
+    taken[0].push(word);
+  }
+  return taken.length;
+};
+
+// The helper grows it through an array an arrow captured and put it in.
+const growCaptured = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  pushCaptured(process.argv, word);
+  return words.items.length;
+};
+
+const countNew = (words: string[], word: string): i32 => {
+  const own = keep(new Words(), word);
+  return new Counted(words).count + own.items.length;
+};
+
+// The constructor only reads it, so what this builds is released.
+const lastCounted = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  return countNew(process.argv, word) + words.items.length - process.argv.length;
+};
+
 // Stores into it through the local, so what it stores is kept.
 const storeLast = (word: string): i32 => {
   const all = process.argv;
@@ -189,6 +253,11 @@ export const main = (): i32 => {
   show("answered", n);
   growRenamed("h");
   show("renamed", n);
+  growHeld("i");
+  show("held", n);
+  growCaptured("j");
+  show("captured", n);
+  console.log(`counted ${lastCounted("i")}`);
   storeLast("e");
   show("store", n);
   return 0;

@@ -4448,7 +4448,12 @@ class FactCollector {
       return false
     }
     for (const other of call.children[1].children) {
-      if (unwrapParens(other) !== arg && this.meetsArgument(other, arg)) {
+      if (unwrapParens(other) === arg || !this.meetsArgument(other, arg)) {
+        continue
+      }
+      // A compile-time function is memory only through what it captures.
+      const at = boundParamIndex(call, callee, unwrapParens(other))
+      if (at < 0 || !callee.isCompileTime(at) || capturesOf(callee).length > 0) {
         return false
       }
     }
@@ -4462,11 +4467,7 @@ class FactCollector {
    */
   newKeeps(node: Node, arg: Node, pointer: PointerParamFacts): boolean {
     const program = this.unit.program
-    const type = intrinsicType(program, node)
-    if (type < 0 || !this.table.isStruct(type)) {
-      return false
-    }
-    const ctor = constructorOf(program, this.table, type)
+    const ctor = constructorOf(program, this.table, intrinsicType(program, node))
     if (ctor === null || ctor.body() === null) {
       return false
     }
