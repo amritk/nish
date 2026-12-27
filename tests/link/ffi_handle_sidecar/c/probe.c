@@ -1,21 +1,19 @@
-// WP89 S5a: includes the header `nish --emit-header` wrote for this program
-// and declares, with types it would contradict, every name the header must
-// leave out: the handle class `Stack`, its method and the library module's
-// functions that take or give one. If the header declared any of them, this
-// file would not compile. `twice` names no handle, so the header declares it.
+// WP89 S5a, WP99 S15: includes the header `nish --emit-header` wrote for this
+// program and calls the library module's handle functions through it, then
+// closes the handle with the `Stack_free` the header offers.
 //
 // `args` writes the header as `nish.h`, alone in its directory: the header's
 // own `#include "nish.h"` then names itself, which its include guard has
 // already closed, so it compiles with no `-I` for the runtime's header, which
-// a package's C sources are not given. A header that declared a handle
-// function would need the runtime's types too, and fail here either way.
+// a package's C sources are not given. `NISH_SYMBOL` is the one macro of that
+// header the prototypes of a class's members use, so it is defined here.
 #include <stdlib.h>
+#define NISH_STRINGIFY_(x) #x
+#define NISH_STRINGIFY(x) NISH_STRINGIFY_(x)
+#define NISH_SYMBOL(name) __asm__(NISH_STRINGIFY(__USER_LABEL_PREFIX__) name)
 #include "../../../../build/test/link/ffi_handle_sidecar-h/nish.h"
 
-typedef int Stack;
-long Stack_depth(char, char, char);
-long openStack(char, char, char);
-long depth(char, char, char);
+static int closed;
 
 typedef struct { int n; } Cell;
 
@@ -29,6 +27,16 @@ Cell *cell_open(int n) {
 
 int cell_read(Cell *c) { return c->n; }
 
-void cell_close(Cell *c) { free(c); }
+void cell_close(Cell *c) {
+  closed++;
+  free(c);
+}
 
-int probe(int n) { return twice(n) + 1; }
+// `twice(n)`, and one more only when the free closed the cell it opened.
+int probe(int n) {
+  int before = closed;
+  struct Stack *s = openStack(twice(n));
+  int deep = depth(s);
+  Stack_free(s);
+  return deep + (closed - before);
+}

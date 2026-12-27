@@ -239,8 +239,8 @@ export const words = (text: string): i32 => {
 ```
 
 A function that takes an out class or a struct with fields (`wc_total`,
-`wc_last` above) is not exported: a struct's layout is built and read only in
-the module that declares it. Call it there, from a function of your own in
+`wc_last` above) is not exported: only the module that
+declares a struct can name it. Call it there, from a function of your own in
 that module, or generate the module with `allow` naming only the functions a
 program imports.
 

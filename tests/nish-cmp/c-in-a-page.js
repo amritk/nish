@@ -143,4 +143,12 @@ const dataModel = {
   why: "the program imports a module `nish c-import` wrote for wasm32, and `--emit-dts` makes it a page module, which is ILP32: the reference checks it against the native LP64 and refuses it, and the candidate compiles it; a build without `--emit-dts` is still refused",
 }
 
-export const declared = [...programs, ...linkedPrograms, dataModel]
+// Compared only under `--no-sidecars`: both refuse it in a default run, which passes `--emit-napi`.
+const layoutExport = {
+  program: "tests/link/export_layout_importer/main.ts",
+  file: "exit",
+  changelog: "the C header writes enums, handle classes and declare class structs",
+  why: "the program exports a function that gives a `declare class` layout: the reference refuses that in every build, and the candidate compiles it in a native one",
+}
+
+export const declared = [...programs, ...linkedPrograms, dataModel, layoutExport]
