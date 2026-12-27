@@ -89,6 +89,7 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("hostname: empty", isHostname(""), false);
   t.eqBool("hostname: a reserved label that is no A-label", isHostname("ab--cd"), false);
   t.eqBool("hostname: x, then not n", isHostname("xa--cd"), false);
+  t.eqBool("hostname: n second, but not x", isHostname("an--cd"), false);
   t.eqBool("hostname: a reserved label later on", isHostname("a.ab--cd.com"), false);
   t.eqBool("hostname: a reserved label last", isHostname("example.ab--cd"), false);
   t.eqBool("hostname: -- second and third", isHostname("a--b.com"), true);
