@@ -1,0 +1,1 @@
+`case 2` runs into `case 1`: end it with `break` or `return`; if both labels should do the same work, write them together (`case 2: case 1:`); if one does extra work first, put the shared part in a function both call

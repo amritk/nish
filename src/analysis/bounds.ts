@@ -6567,9 +6567,10 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
   if (stmt.kind === NodeKind.Switch) {
     const label = takeLabel(walk)
     walkExpression(walk, state, stmt.children[0])
-    // A clause can be entered from the discriminant or fallen into from the
-    // one above it, so each is walked from the state the whole `switch` is
-    // sound under and nothing it decided survives past the closing brace.
+    // A clause is entered from the discriminant alone, and any of them may be
+    // the one that ran before the code after the `switch`, so each is walked
+    // from the state the whole `switch` is sound under and nothing it decided
+    // survives past the closing brace.
     forgetAcross(walk, state, stmt)
     // A `break` in a clause leaves the `switch`, not a loop around it, and the
     // state after the `switch` is already the pruned one, so its states go no
