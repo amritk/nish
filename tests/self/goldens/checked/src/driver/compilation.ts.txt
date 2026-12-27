@@ -6213,32 +6213,31 @@ function Compilation.denyRetention(this: Compilation): void -> @Compilation.deny
   callee -11:9 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.warnUnsafeImports(this: Compilation): void -> @Compilation.warnUnsafeImports [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  calls: Compilation.identityOf Compilation.isLibraryFile Compilation.warnUnsafeImport nish_array_grow nish_panic_index nish_str_concat nish_str_eq unsafeMemoryHazard
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.isLibraryFile#0 Compilation.identityOf#0 Compilation.warnUnsafeImport#0 Compilation.warnUnsafeImport#0
+  sharedWrite: via Compilation.isLibraryFile
+  calls: Compilation.identityOf Compilation.isLibraryFile Compilation.warnUnsafeImport nish_str_eq
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.isLibraryFile#0 Compilation.identityOf#0 Compilation.warnUnsafeImport#0
   stackSites=0 stackLocals=0
-  local -22:16 unit: ModuleUnit (const)
-  local -21:13 imports: ImportBinding[] (const)
-  callee -17:9 Compilation.isLibraryFile -> @Compilation.isLibraryFile
-  callee -17:28 Compilation.identityOf -> @Compilation.identityOf
-  local -13:11 decl: Node (let)
-  local -12:11 named: string[] (let)
-  local -11:11 hazards: string[] (let)
-  local -10:18 imp: ImportBinding (const)
-  callee -8:11 Compilation.warnUnsafeImport -> @Compilation.warnUnsafeImport
-  local -3:15 hazard: string (const)
-  callee -3:24 unsafeMemoryHazard -> @unsafeMemoryHazard
-  callee +4:7 Compilation.warnUnsafeImport -> @Compilation.warnUnsafeImport
-function Compilation.warnUnsafeImport(this: Compilation, unit: ModuleUnit, decl: Node, hazards: string[]): void -> @Compilation.warnUnsafeImport [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local +0:16 unit: ModuleUnit (const)
+  local +1:13 imports: ImportBinding[] (const)
+  callee +5:9 Compilation.isLibraryFile -> @Compilation.isLibraryFile
+  callee +5:28 Compilation.identityOf -> @Compilation.identityOf
+  local +9:11 warned: Node | null (let)
+  local +10:18 imp: ImportBinding (const)
+  callee +13:11 Compilation.warnUnsafeImport -> @Compilation.warnUnsafeImport
+function Compilation.warnUnsafeImport(this: Compilation, unit: ModuleUnit, decl: Node): void -> @Compilation.warnUnsafeImport [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
-  calls: CheckContext.performance nish_alloc_struct
+  calls: CheckContext.performance nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq unsafeMemoryHazard
   pointer this: size=344 writesThrough=false captured=false
   pointer unit: size=120 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.performance#1
-  pointer hazards: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:7 CheckContext.performance -> @CheckContext.performance
+  stackSites=2 stackLocals=2
+  local +0:11 named: string[] (const)
+  local +1:11 hazards: string[] (const)
+  local +2:16 imp: ImportBinding (const)
+  local +3:13 hazard: string (const)
+  callee +3:42 unsafeMemoryHazard -> @unsafeMemoryHazard
+  callee +11:7 CheckContext.performance -> @CheckContext.performance
 function Compilation.inRootPackage(this: Compilation, source: SourceFile): boolean -> @Compilation.inRootPackage [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

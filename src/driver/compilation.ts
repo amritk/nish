@@ -4096,29 +4096,28 @@ export class Compilation {
       ) {
         continue
       }
-      let decl = imports[0].decl
-      let named: string[] = []
-      let hazards: string[] = []
+      let warned: Node | null = null
       for (const imp of imports) {
-        if (imp.decl !== decl) {
-          this.warnUnsafeImport(unit, decl, hazards)
-          decl = imp.decl
-          named = []
-          hazards = []
-        }
-        const hazard = unsafeMemoryHazard(imp.importedName)
-        // One name imported under two local ones is one function to warn of.
-        if (hazard.length > 0 && named.indexOf(imp.importedName) < 0) {
-          named.push(imp.importedName)
-          hazards.push(`\`${imp.importedName}\` is unsafe: ${hazard}`)
+        if (warned === null || imp.decl !== warned) {
+          warned = imp.decl
+          this.warnUnsafeImport(unit, imp.decl)
         }
       }
-      this.warnUnsafeImport(unit, decl, hazards)
     }
   }
 
   /** The one warning of `warnUnsafeImports` for the statement `decl`, or none when it takes no memory function. */
-  warnUnsafeImport(unit: ModuleUnit, decl: Node, hazards: string[]): void {
+  warnUnsafeImport(unit: ModuleUnit, decl: Node): void {
+    const named: string[] = []
+    const hazards: string[] = []
+    for (const imp of unit.checker.program.unsafeImports) {
+      const hazard = imp.decl === decl ? unsafeMemoryHazard(imp.importedName) : ""
+      // One name imported under two local ones is one function to warn of.
+      if (hazard.length > 0 && named.indexOf(imp.importedName) < 0) {
+        named.push(imp.importedName)
+        hazards.push(`\`${imp.importedName}\` is unsafe: ${hazard}`)
+      }
+    }
     if (hazards.length > 0) {
       unit.checker.ctx.performance(decl, hazards.join("; "))
     }
