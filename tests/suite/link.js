@@ -4044,7 +4044,7 @@ export const main = (): number => {
       })
       const judged = gzipSmallCheck.judge(String(emitted.stdout ?? ""))
       check(
-        `link/std_gzip_small: each of the ${gzipSmallCheck.CASES.length} members compressSmall writes (stored, fixed and dynamic blocks, the 32 KB window's edge, 300 seeded inputs) gunzips to its input under Node's zlib`,
+        `link/std_gzip_small: each of the ${gzipSmallCheck.CASES.length} members compressSmall writes (stored, fixed and dynamic blocks, the 32 KB window's edge, 300 seeded inputs, 60 skewed ones for the codes' length limit) gunzips to its input under Node's zlib`,
         emitted.status === 0 && judged.lines === gzipSmallCheck.CASES.length && judged.problems.length === 0,
         judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
       )

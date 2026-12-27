@@ -99,6 +99,7 @@ import {
   REGION_SPECIFIER,
   SECRET_SPECIFIER,
   STRING_SPECIFIER,
+  unsafeMemoryHazard,
   unsafeModule,
 } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -2320,6 +2321,7 @@ export class Compilation {
       unit.checker.bindImports(targets)
     }
     this.table.viewer = ""
+    this.warnUnsafeImports()
     // WP18 G7: `Box<i32>` in a signature annotation, where `Box` is imported.
     // Pass 1 could only write the request down — it runs before any import but
     // an enum or an alias is bound — and it is made here, once every module
@@ -4091,6 +4093,53 @@ export class Compilation {
       }
     }
     this.sink.warnings = kept
+  }
+
+  /**
+   * NL9032: one warning at each `import` statement of the root package that
+   * takes a memory function from `nish:unsafe`, called or not. The import is
+   * what lets an unchecked access past the no-panic scope, so it is where the
+   * author is told what the scope no longer holds for them.
+   *
+   * `std/` says nothing, its own module compiled as the entry included, and
+   * neither does a dependency: the reader cannot change either, and whether a
+   * dependency may reach these at all is the root's `unsafe` grant to say.
+   */
+  warnUnsafeImports(): void {
+    for (const unit of this.modules) {
+      const imports = unit.checker.program.unsafeImports
+      if (
+        imports.length === 0 ||
+        unit.packageName !== ROOT_PACKAGE ||
+        this.isLibraryFile(this.identityOf(unit.path))
+      ) {
+        continue
+      }
+      let warned: Node | null = null
+      for (const imp of imports) {
+        if (warned === null || imp.decl !== warned) {
+          warned = imp.decl
+          this.warnUnsafeImport(unit, imp.decl)
+        }
+      }
+    }
+  }
+
+  /** The one warning of `warnUnsafeImports` for the statement `decl`, or none when it takes no memory function. */
+  warnUnsafeImport(unit: ModuleUnit, decl: Node): void {
+    const named: string[] = []
+    const hazards: string[] = []
+    for (const imp of unit.checker.program.unsafeImports) {
+      const hazard = imp.decl === decl ? unsafeMemoryHazard(imp.importedName) : ""
+      // One name imported under two local ones is one function to warn of.
+      if (hazard.length > 0 && named.indexOf(imp.importedName) < 0) {
+        named.push(imp.importedName)
+        hazards.push(`\`${imp.importedName}\` is unsafe: ${hazard}`)
+      }
+    }
+    if (hazards.length > 0) {
+      unit.checker.ctx.performance(decl, hazards.join("; "))
+    }
   }
 
   /** Whether `source` is a module of the root package, the program's own code. */
