@@ -1670,7 +1670,8 @@ export class Importer {
     this.defines = args.defines
     this.std = args.std
     // Which default it is waits for `--lang`, which may come after the flag.
-    this.maxAstBytes = args.maxAstBytes > 0 ? args.maxAstBytes : args.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    const byLanguage = args.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
+    this.maxAstBytes = args.maxAstBytes > 0 ? args.maxAstBytes : byLanguage
     this.cxx = args.cxx
     return ""
   }

@@ -267,7 +267,6 @@ const isTakenName = (name: string): boolean =>
   builtinTypeName(name) ||
   isCReservedSymbol(name) ||
   name.startsWith("nish_") ||
-  name === "Error" ||
   name === "Ok" ||
   name === "Err" ||
   name === "Function" ||
@@ -1457,11 +1456,13 @@ export class CppImporter {
     let why = "its name is not an ASCII identifier"
     if (isIdent(short)) {
       // A `_` at the end does not take a name out of C's reserved prefixes.
-      why = short.startsWith("nish_")
-        ? "a name Nish reserves for its runtime"
-        : isTakenName(short)
+      if (short.startsWith("nish_")) {
+        why = "a name Nish reserves for its runtime"
+      } else {
+        why = isTakenName(short)
           ? "a name C reserves for itself"
           : c.claimName(short, this.names, this.owners, claimant)
+      }
     }
     if (why.length === 0) {
       return short
