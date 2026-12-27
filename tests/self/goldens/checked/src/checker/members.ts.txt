@@ -3425,7 +3425,7 @@ function jfFind(s: string, from: i32, to: i32, a: i32, b: i32): i32 -> @nish.jfF
 function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLiteral
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from s to
-  calls: nish.jfIpv6Range nish.jfIsHex nish.jfLower nish.jfUnitAt nish.jfUriRun
+  calls: nish.jfFind nish.jfIpv6Range nish.jfIsHex nish.jfLower nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   callee +0:21 jfLower -> @nish.jfLower
   callee +0:29 jfUnitAt -> @nish.jfUnitAt
@@ -3436,7 +3436,8 @@ function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLitera
   callee +5:28 jfUnitAt -> @nish.jfUnitAt
   callee +8:34 jfUnitAt -> @nish.jfUnitAt
   local +11:9 rest: i32 (const)
-  callee +15:10 jfUriRun -> @nish.jfUriRun
+  callee +15:10 jfFind -> @nish.jfFind
+  callee +15:48 jfUriRun -> @nish.jfUriRun
 function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @nish.jfAuthority
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from iri s to
