@@ -36,6 +36,16 @@ extern struct chain32 address_chains[2];
 extern const char *address_names[2];
 extern void (*address_hooks[3])(int);
 
+// An array of pointers to functions that return a function pointer.
+extern void (*(*address_hook_makers[3])(int))(int);
+// An enum without a name, declared after a struct whose `volatile` is behind a pointer.
+struct address_kinds { struct { volatile int a; } *before; enum { KIND_A, KIND_B } kind; int n; };
+extern struct address_kinds address_kinded[2];
+// No Nish type, and read well enough to know it is not `volatile`.
+extern __int128 address_wide[2];
+struct address_widest { __int128 wide; };
+extern struct address_widest address_wides[2];
+
 // Not bound: `readCBytes` may merge or drop a read that C must see happen.
 extern volatile int address_volatile[3];
 extern address_live address_volatile_named;
@@ -78,3 +88,26 @@ int address_reserved(struct CAddress *p);
 
 // Not an array: C's own pointer variable, whose pointee has no Nish type.
 extern int (*address_pointer)[4];
+
+// Pointers too, however many brackets the type holds: to an array, and to a
+// function with a parameter that is one.
+extern void (*(*address_to_hooks)[3])(int);
+extern int (*(*address_to_maker)(int (*)[3]))(int);
+
+// Not bound: what `typeof` names is not followed, and here it is `volatile`.
+extern volatile int address_register;
+typedef __typeof__(address_register) address_register_type;
+extern address_register_type address_registers[4];
+struct address_device { address_register_type value[2]; };
+extern struct address_device address_devices[2];
+// `_Atomic` is one answer, through a typedef or not.
+typedef _Atomic int address_atomic;
+extern address_atomic address_atomics[3];
+extern _Atomic int address_atomics_direct[3];
+// A typedef of an array of a struct without a name, as a field.
+typedef struct { volatile int a; } address_pair[2];
+struct address_pairs { address_pair pair; };
+extern struct address_pairs address_paired[2];
+// A nullability word beside the typedef does not hide what it names.
+typedef int *volatile address_slot;
+extern address_slot _Nonnull address_slots[2];

@@ -719,6 +719,8 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
+  /** Every word of the spelling was understood, so a refused type is still known not to be `volatile`. */
+  known: boolean = false
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
   length: i32 = -1
   /** For `BASE_ARRAY` with a `length`: the element's spelling, `T`. */
@@ -779,6 +781,39 @@ const firstDeclarator = (spelling: string): i32 => {
     return caret
   }
   return caret >= 0 && caret < star ? caret : star
+}
+
+/**
+ * Where the group that holds the declared name opens, given the first group at
+ * `star`: `(*[3])` in `void (*(*[3])(int))(int)`. What follows its stars and
+ * what follows its parenthesis are the outermost parts of the type. A `(` with
+ * no star behind it opens a parameter list, which is no part of the declarator.
+ */
+const nameGroup = (spelling: string, star: i32): i32 => {
+  let at = star
+  let opened = -1
+  for (let i = star + 2; i < spelling.length; i++) {
+    const c = spelling.charCodeAt(i)
+    if (opened >= 0) {
+      if (c !== 42 && c !== 94) {
+        return at // `(` with neither `*` nor `^` behind it
+      }
+      at = opened
+      opened = -1
+    } else if (c === 40) {
+      opened = i // `(`
+    } else if (c === 91 || c === 41) {
+      return at // `[` or `)`
+    }
+  }
+  return at
+}
+
+/** Whether the group at `at` declares an array, `(*const [3])`, not a pointer. */
+const isArrayGroup = (spelling: string, at: i32): boolean => {
+  const bracket = spelling.indexOf("[", at)
+  const list = spelling.indexOf("(", at + 1)
+  return bracket >= 0 && bracket < spelling.indexOf(")", at) && (list < 0 || bracket < list)
 }
 
 /** A refused type with its reason. */
@@ -855,6 +890,19 @@ const splitParams = (list: string): string[] => {
 const withoutConst = (spelling: string): string =>
   spelling.startsWith("const ") ? spelling.slice(6) : spelling
 
+/**
+ * The typedef that `spelling` may be a use of, without the qualifiers clang
+ * writes on either side (`hook _Nonnull const`), or `spelling` itself when it
+ * has a declarator. A tag's first word is a keyword, which names no typedef.
+ */
+const typedefWord = (spelling: string): string => {
+  const bare = withoutConst(spelling)
+  const space = bare.indexOf(" ")
+  return space < 0 || bare.indexOf("*") >= 0 || bare.indexOf("(") >= 0 || bare.indexOf("[") >= 0
+    ? bare
+    : bare.slice(0, space)
+}
+
 /** What the array `spelling` holds, or `spelling` itself when it has no brackets. */
 const elementSpelling = (spelling: string): string => {
   const open = spelling.indexOf("[")
@@ -864,6 +912,9 @@ const elementSpelling = (spelling: string): string => {
 /** Whether clang spells `spelling` with a struct, union or enum the header gives no name. */
 const isUnnamed = (spelling: string): boolean =>
   spelling.indexOf("(unnamed") >= 0 || spelling.indexOf("(anonymous") >= 0
+
+/** Whether `spelling`, which `isUnnamed`, holds an enum: `enum (unnamed enum at <path>:3:1)`. */
+const isUnnamedEnum = (spelling: string): boolean => hasWord(spelling.slice(0, spelling.indexOf("(")), "enum")
 
 /** Whether `t` is one pointer to a function, spelled or through a typedef of either. */
 const isFunctionPointer = (t: CType): boolean =>
@@ -2132,7 +2183,8 @@ class Importer {
       r.volatileField = r.volatileField || this.holdsVolatile(inner)
     }
     for (const spelling of r.fieldTypes) {
-      r.volatileField = r.volatileField || this.volatileElements(spelling)
+      // A field of a type without a name is in `r.unnamed`, or is an enum or a pointer.
+      r.volatileField = r.volatileField || (!isUnnamed(spelling) && this.volatileElements(spelling))
     }
     return r.volatileField
   }
@@ -2195,7 +2247,7 @@ class Importer {
     if (t.base === BASE_ARRAY && t.pointers === 0) {
       // C assigns no array, so its name is a `const` whatever C says of the elements.
       return this.volatileElements(v.qualType)
-        ? "!an array of `volatile` elements, which a load the optimizer may merge cannot read"
+        ? "!an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read"
         : `export declare const ${this.word(v.name, AS_IDENT)}: CAddress`
     }
     const type = this.variableType(t)
@@ -2294,7 +2346,7 @@ class Importer {
    * `typedef struct in in;` by its tag would not end.
    */
   typedefTarget(spelling: string): string {
-    const index = this.typedefs.get(withoutConst(spelling), -1)
+    const index = this.typedefs.get(typedefWord(spelling), -1)
     return index >= 0 && index < this.typedefTypes.length ? this.typedefTypes[index] : ""
   }
 
@@ -2310,19 +2362,30 @@ class Importer {
     return target.length > 0 && this.isVolatile(target)
   }
 
-  /** Whether `spelling` is `volatile`, or a struct that holds a field that is, or an array of either. */
+  /**
+   * Whether `spelling` is `volatile`, or a struct that holds a field that is, or
+   * an array of either. A type `resolve` cannot read, such as a `typeof`, may
+   * be, so it is taken as one.
+   */
   volatileElements(spelling: string): boolean {
     if (this.isVolatile(spelling)) {
       return true
     }
     const element = elementSpelling(spelling)
-    const t = this.resolve(element)
-    if (t.base === BASE_ARRAY && t.pointers === 0) {
-      // A typedef of an array, or the row of an array of them.
-      const target = this.typedefTarget(element)
-      return target.length > 0 && this.volatileElements(target)
+    const target = this.typedefTarget(element)
+    if (target.length > 0) {
+      return this.volatileElements(target)
     }
-    return t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))
+    let t = this.resolve(spelling)
+    if (t.base === BASE_ARRAY && firstDeclarator(spelling) < 0) {
+      t = this.resolve(element)
+    }
+    if (t.pointers > 0) {
+      return false
+    }
+    return t.base === BASE_RECORD
+      ? this.holdsVolatile(this.recordOf(t.tag))
+      : t.base === BASE_REFUSED && !t.known
   }
 
   /** The record that the struct or union `node` declares when it has no name, else `before`. */
@@ -2389,7 +2452,7 @@ class Importer {
       const child = this.doc.at(children, i)
       if (this.kindIs(child, "FieldDecl")) {
         const type = this.qualType(child)
-        if (isUnnamed(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
+        if (isUnnamed(type) && !isUnnamedEnum(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
           r.unnamed.push(nameless)
         }
         r.fieldNames.push(this.text(child, "name"))
@@ -2764,11 +2827,18 @@ class Importer {
         return refusedType("a type whose parentheses do not match")
       }
       const after = trimSpaces(spelling.slice(close + 1))
-      if (spelling.slice(star, close).indexOf("[") >= 0) {
+      // `void (*(*)[3])(int)` has the brackets of an array and is a pointer to
+      // one, and `int (*(*)(int (*)[3]))(int)` has a parameter's: only the
+      // group that holds the name says which the type is.
+      const inner = nameGroup(spelling, star)
+      if (isArrayGroup(spelling, inner)) {
         const array = new CType()
         array.base = BASE_ARRAY
         array.reason = after.startsWith("(") ? "an array of function pointers" : "an array of pointers"
         return array
+      }
+      if (inner > star && trimSpaces(spelling.slice(closingParen(spelling, inner) + 1)).startsWith("[")) {
+        return refusedType("a pointer to an array")
       }
       if (after.startsWith("[")) {
         // `int (*(*)(void))[4]`: a group inside the first is a function
@@ -2920,6 +2990,7 @@ class Importer {
     } else {
       t = this.builtinType(isShort ? "short" : builtin, longs, isUnsigned, isSigned)
     }
+    t.known = named.length === 0 && (tagWord.length === 0 || isIdent(tagName))
     t.pointers = pointers
     t.constBase = constBase
     t.constPointee = pointers > 0 && pointeeConst

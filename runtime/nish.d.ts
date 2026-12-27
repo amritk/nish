@@ -6398,7 +6398,8 @@ declare interface CPtr {
 /**
  * `CAddress`: the type of a `declare const` whose C variable is an array. The
  * name reads as the array's address, a `CPtr` that is never null, and reading
- * it loads nothing.
+ * it loads nothing. `readCString` still tests its argument for `null`, so the
+ * example is built with `--allow-panics`.
  *
  * ```ts
  * import { readCString } from "nish:unsafe";

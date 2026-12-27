@@ -8126,8 +8126,7 @@ declare function calloc(count: u64, size: u64): CPtr | null;
 declare function free(block: CPtr): void;
 ```
 
-- **It may be written in a `declare function` signature, on a [C
-  variable](#a-c-variable-declare-const-and-declare-let), and on a local that
+- **It may be written in a `declare function` signature and on a local that
   holds one, and nowhere else.** A field, an array element, a `Result` arm, a
   type argument, and the parameters (except a
   [callback's](#a-c-callback-a-top-level-function-c-calls-back)) or return
@@ -9183,7 +9182,8 @@ console.log(readCString(sqlite3_version)) // 3.54.1
 ```
 
 It is passed to any C function that takes a `CPtr`, and its elements are read
-with `readCString`, or with `readCBytes` and a length this program knows: the
+with `readCString`, which tests its argument for `NULL` and so needs a build
+with `--allow-panics`, or with `readCBytes` and a length this program knows: the
 declaration carries no length, and nothing checks the one it is given.
 `CAddress` is written there and nowhere else: as a parameter, a result, a
 field, a local or a `declare let`, or with `| null`, it is NL2941, and

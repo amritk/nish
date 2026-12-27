@@ -1522,7 +1522,7 @@ export const main = (): i32 => {
 ```
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
-  with its count, a `declare class` or a callback; a return is a scalar, `void`, a `CPtr`,
+  with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
   a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
@@ -1547,12 +1547,12 @@ export const main = (): i32 => {
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`
   (read and write), with no initialiser. Copy it to a local before a `!== null`
   test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
-  reads it (NL2929): the declaring module writes it. An array
-  is `declare const table: CAddress`, its address, read with `readCString` or
-  `readCBytes` and never assigned (NL2942). A struct is
+  reads it (NL2929): the declaring module writes it. A struct is
   `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
   exported (NL2930). No write in a program with threads (NL3069), and no C
   variable at all on wasm32 (NL2920).
+- **A C array** is `declare const table: CAddress`: its address, a `CPtr` never
+  `null`, read with `readCString` or `readCBytes` and never assigned (NL2942).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
