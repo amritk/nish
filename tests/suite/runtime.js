@@ -10459,3 +10459,56 @@ int main(int argc, char **argv) {
     }
   }
 }
+
+export const tiersSections = () => {
+  if (!picks("tiers")) {
+    return
+  }
+  // The import rule of `std/`'s tiers (`.claude/linting.md` → "The library's
+  // tiers"). `tests/fixtures/tiers/` is linted at the paths biome.json's overrides
+  // match, in a tree of its own that has the repository's biome.json and plugins;
+  // each fixture marks the imports that must be refused, so a rule that fires too
+  // little and one that fires too much both fail.
+  if (selects("tiers")) {
+    const dir = path.join(buildDir, "tiers")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.cpSync(path.join(root, "tests", "fixtures", "tiers"), dir, { recursive: true })
+    fs.cpSync(path.join(root, "biome-plugins"), path.join(dir, "biome-plugins"), { recursive: true })
+    // Without `vcs`, whose ignore file is the repository's and leaves out build/.
+    const config = JSON.parse(fs.readFileSync(path.join(root, "biome.json"), "utf8"))
+    fs.writeFileSync(
+      path.join(dir, "biome.json"),
+      JSON.stringify({ ...config, root: true, vcs: { enabled: false } })
+    )
+    const linted = spawnSync(
+      path.join(root, "node_modules", ".bin", "biome"),
+      ["lint", "--max-diagnostics=none", "--reporter=json", "."],
+      { cwd: dir, encoding: "utf8", timeout: 120000 }
+    )
+    let refused = null
+    try {
+      refused = JSON.parse(linted.stdout)
+        .diagnostics.filter((d) => d.category === "lint/style/noRestrictedImports")
+        .map((d) => `${d.location.path}:${d.location.start.line}`)
+    } catch {
+      // Not a report: every check below fails with what biome printed.
+    }
+    const fixtures = fs
+      .readdirSync(path.join(root, "tests", "fixtures", "tiers"), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .sort()
+    for (const file of fixtures) {
+      const want = fs
+        .readFileSync(path.join(dir, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) => (line.endsWith("// refused") ? [`${file}:${i + 1}`] : []))
+      const missed = want.filter((at) => !refused?.includes(at))
+      const extra = (refused ?? []).filter((at) => at.startsWith(`${file}:`) && !want.includes(at))
+      check(
+        `tiers: biome.json refuses the imports ${file} marks and no others`,
+        linted.status === 1 && want.length > 0 && missed.length === 0 && extra.length === 0,
+        `not refused: ${missed.join(" ")}\nrefused: ${extra.join(" ")}\nbiome exited ${linted.status}: ${linted.stderr}`
+      )
+    }
+  }
+}

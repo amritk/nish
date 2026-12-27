@@ -11,6 +11,12 @@
 //             1         loadgen POST: the same with Content-Type, Content-Length
 //                       and a 60-byte JSON body
 //             2         browser GET: sixteen fields of a browser's lengths
+//             3         chunked POST: sixteen chunks whose sizes are one to three
+//                       hex digits, read through the codec's hex decoder
+//             4         escaped GET: a target of fifty-one percent escapes, which
+//                       the program decodes with nish/net/url's `percentDecode`
+//                       after each head, under every parser (the frozen parsers
+//                       hold no decoder of their own)
 //
 // Each iteration feeds one request to one kept-alive parser in the mode
 // nish/net/http1-server runs it in (`keepText` off), and calls `next()` until
@@ -19,6 +25,7 @@
 // stdout (the method and target spans, the field spans, the content length,
 // the body bytes) and the timed loop's nanoseconds on stderr.
 import { HTTP1_BODY, HTTP1_END, HTTP1_HEAD, HTTP1_NEED_MORE, Http1Parser } from "nish/net/http1-codec"
+import { percentDecode } from "nish/net/url"
 import { now, parseArgs, report } from "../crypto/lib/gen"
 import { H1A_BODY, H1A_END, H1A_HEAD, H1A_NEED_MORE, H1aParser } from "./old"
 import { H1B_BODY, H1B_END, H1B_HEAD, H1B_NEED_MORE, H1bParser } from "./old-copy"
@@ -48,8 +55,58 @@ const tokenText = (n: i32, seed: i32): string => {
   return parts.join("")
 }
 
+/**
+ * A POST of sixteen chunks and the last, empty one. The sizes take one, two
+ * and three digits, both cases of letter and no letter at all.
+ */
+const chunkedRequest = (): u8[] => {
+  const crlf: string = "\r\n"
+  const text: string = tokenText(512, 13)
+  const sizes: string[] = [
+    "5",
+    "1a",
+    "2F",
+    "100",
+    "c",
+    "3e",
+    "7B",
+    "40",
+    "9",
+    "aF",
+    "11",
+    "1c0",
+    "E",
+    "5d",
+    "80",
+    "Fa",
+  ]
+  const lengths: i32[] = [5, 26, 47, 256, 12, 62, 123, 64, 9, 175, 17, 448, 14, 93, 128, 250]
+  const parts: string[] = []
+  parts.push(`POST /api/items HTTP/1.1${crlf}Host: 10.0.0.2:8080${crlf}`)
+  parts.push(`Content-Type: application/json${crlf}Transfer-Encoding: chunked${crlf}${crlf}`)
+  for (let i: i32 = 0; i < toI32(sizes.length) && i < toI32(lengths.length); i++) {
+    parts.push(`${sizes[i]}${crlf}${text.substring(0, lengths[i])}${crlf}`)
+  }
+  parts.push(`0${crlf}${crlf}`)
+  return toBytes(parts.join(""))
+}
+
+/** A GET whose path and query hold fifty-one escapes, UTF-8 and reserved bytes, in both cases. */
+const escapedRequest = (): u8[] => {
+  const crlf: string = "\r\n"
+  const words: string = "%E2%82%AC-%c3%a9t%C3%A9%20caf%c3%A9%2F%7e%5Bx%5d%3A%3b%26"
+  const target: string = `/s/${words}/${words}?q=${words}`
+  return toBytes(`GET ${target} HTTP/1.1${crlf}Host: 10.0.0.2:8080${crlf}Accept: */*${crlf}${crlf}`)
+}
+
 /** The request `head` names, as bytes. */
 const requestOf = (head: i32): u8[] => {
+  if (head === 3) {
+    return chunkedRequest()
+  }
+  if (head === 4) {
+    return escapedRequest()
+  }
   const crlf: string = "\r\n"
   const lines: string[] = []
   if (head === 2) {
@@ -147,7 +204,20 @@ const headSum = (
   return mix(sum, contentLength)
 }
 
-const runNew = (request: u8[], iterations: i32): i32 => {
+/**
+ * The target `head[start, end)` percent-decoded into `out`, folded into `sum0`
+ * as its decoded length and last byte; `sum0` itself when `out` is empty,
+ * which is every head but the escaped GET.
+ */
+const targetSum = (sum0: u32, head: u8[], start: i32, end: i32, out: u8[]): u32 => {
+  if (out.length === 0) {
+    return sum0
+  }
+  const n: i32 = percentDecode(head, start, end - start, out, 0, 0)
+  return mix(mix(sum0, n), byteAt(out, n - 1))
+}
+
+const runNew = (request: u8[], out: u8[], iterations: i32): i32 => {
   const p = new Http1Parser(MAX_TARGET, MAX_HEADER_BYTES, MAX_HEADERS, MAX_BODY)
   p.keepText = false
   const n: i32 = toI32(request.length)
@@ -169,6 +239,7 @@ const runNew = (request: u8[], iterations: i32): i32 => {
           p.spans,
           p.contentLength
         )
+        sum = targetSum(sum, p.head, p.targetStart, p.targetEnd, out)
       } else if (event === HTTP1_BODY) {
         sum = mix(sum, p.bodyLen)
       } else if (event === HTTP1_NEED_MORE || p.status !== 0) {
@@ -182,7 +253,7 @@ const runNew = (request: u8[], iterations: i32): i32 => {
   return 0
 }
 
-const runOld = (request: u8[], iterations: i32): i32 => {
+const runOld = (request: u8[], out: u8[], iterations: i32): i32 => {
   const p = new H1aParser(MAX_TARGET, MAX_HEADER_BYTES, MAX_HEADERS, MAX_BODY)
   p.keepText = false
   const n: i32 = toI32(request.length)
@@ -204,6 +275,7 @@ const runOld = (request: u8[], iterations: i32): i32 => {
           p.spans,
           p.contentLength
         )
+        sum = targetSum(sum, p.head, p.targetStart, p.targetEnd, out)
       } else if (event === H1A_BODY) {
         sum = mix(sum, p.bodyLen)
       } else if (event === H1A_NEED_MORE || p.status !== 0) {
@@ -217,7 +289,7 @@ const runOld = (request: u8[], iterations: i32): i32 => {
   return 0
 }
 
-const runOldCopy = (request: u8[], iterations: i32): i32 => {
+const runOldCopy = (request: u8[], out: u8[], iterations: i32): i32 => {
   const p = new H1bParser(MAX_TARGET, MAX_HEADER_BYTES, MAX_HEADERS, MAX_BODY)
   p.keepText = false
   const n: i32 = toI32(request.length)
@@ -239,6 +311,7 @@ const runOldCopy = (request: u8[], iterations: i32): i32 => {
           p.spans,
           p.contentLength
         )
+        sum = targetSum(sum, p.head, p.targetStart, p.targetEnd, out)
       } else if (event === H1B_BODY) {
         sum = mix(sum, p.bodyLen)
       } else if (event === H1B_NEED_MORE || p.status !== 0) {
@@ -257,23 +330,24 @@ export const main = (): i32 => {
   if (a === null) {
     return 2
   }
-  if (a.size > 2) {
-    writeError("http1-parse: the head is 0, 1 or 2\n")
+  if (a.size > 4) {
+    writeError("http1-parse: the head is 0 to 4\n")
     return 2
   }
   const request: u8[] = requestOf(a.size)
+  const out: u8[] = new Array<u8>(a.size === 4 ? toI32(request.length) : 0)
   if (a.iterations === 1) {
     // One iteration is the checking run: the head's length, for the table.
     writeError(`bytes ${toI32(request.length)}\n`)
   }
   if (a.kernel === "new") {
-    return runNew(request, a.iterations)
+    return runNew(request, out, a.iterations)
   }
   if (a.kernel === "old") {
-    return runOld(request, a.iterations)
+    return runOld(request, out, a.iterations)
   }
   if (a.kernel === "old-copy") {
-    return runOldCopy(request, a.iterations)
+    return runOldCopy(request, out, a.iterations)
   }
   writeError(`http1-parse: no parser named ${a.kernel}\n`)
   return 2
