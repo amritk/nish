@@ -12531,6 +12531,8 @@ The message of an error contains:
 ` declares a C function, and a wasm module a page loads links no C: export `
 ```
 
+**Retired**: `declare function` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now and its C is linked through `--emit-link` (tests/page-c/calls)
+
 ## NL2667
 
 The message of an error contains:
@@ -14247,6 +14249,8 @@ The message of an error contains:
 ```log
 ` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
+
+**Retired**: `declare class` refused in a wasm module a page loads, until a page linked C (WP115 S2); one compiles now with wasm32's layout (tests/page-c/calls)
 
 ## NL2758
 
