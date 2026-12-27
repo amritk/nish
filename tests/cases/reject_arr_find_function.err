@@ -1,0 +1,1 @@
+`find` is not supported over an array of `(i32) => i32`

@@ -766,8 +766,8 @@ change the other (`tests/cases/arr_struct_push_copy`).
 `push` may move the block (`nish_array_grow` bumps a fresh one and copies)
 and `pop` hands the slot back to the next `push`, so a pointer taken before
 either names memory that is no longer the element. A `const` bound to `a[i]`
-or `a.pop()`, and the variable of a `for (const p of a)`, are element
-references; using one after a `push` or `pop` on the same array — or after a
+or `a.pop()`, or to `a.find(f)`, and the variable of a `for (const p of a)`,
+are element references; using one after a `push` or `pop` on the same array — or after a
 call that could push through it, which is any call handed the array as a
 non-`readonly` parameter — is
 `` `p` refers to an element of `ps`, and `ps.push(...)` may move or reuse
@@ -801,7 +801,7 @@ array, a `Set` or a `Map`'s `keys()` or `values()`. A union, a `T | null` and a
 
 So is every built-in that keeps or answers what it is given:
 
-- an array's `push`, `pop`, `slice`, `sort`, `filter` and `map`;
+- an array's `push`, `pop`, `slice`, `sort`, `filter`, `map` and `find`;
 - a `Map`'s `set`, `get`, `keys` and `values`, and a `Set`'s `add`, `keys` and
   `values`;
 - `Ok` and `Err`, and a `Result`'s `value`, `error`, `context`, `expect`,
@@ -810,7 +810,7 @@ So is every built-in that keeps or answers what it is given:
   `findCause`;
 - `lend` of `nish:async`;
 - the parameters of an arrow written as the argument of `forEach`, `map`,
-  `filter`, `some`, `every`, `findIndex` or `sort`.
+  `filter`, `some`, `every`, `find`, `findIndex`, `reduce` or `sort`.
 
 When the body shows that `a` and `b` may be one object, `a.ps` and `b.ps` are
 one array. All the slots of one array are taken to be one value, so two
