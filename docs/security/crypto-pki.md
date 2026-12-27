@@ -414,7 +414,12 @@ These hold by reading the code, and no check fails without them:
   not a number. A setting whose policy cannot be read counts if it denies and
   not if it trusts. `security` writes no such setting.
 - `nishpki_verdict` ignores "trust root", as opposed to "trust as root", on a
-  certificate that is not self-issued.
+  certificate that is not self-issued. An empty list of settings means "trust
+  root", so it is ignored on such a certificate too.
+- `nishpki_verdict` lets a deny win over a trust in the same list of settings,
+  whichever comes first.
+- `nishpki_trust_read` writes a skip for a domain it cannot list and for a
+  certificate whose DER it cannot copy.
 - `nishpki_trust_read` reads the system and user domains as well as the admin
   one, and trusts a certificate the system domain holds with no setting for TLS.
   The checks set the admin domain alone: a change to the user's asks on the
@@ -473,9 +478,9 @@ Mac. It adds authorities of its own to the admin settings with `security
 add-trusted-cert` and dials a server under each. "keychain-roots: every server is
 answered when SSL_CERT_FILE holds the roots" first shows that nothing but the
 settings refuses one. No bundle on the machine holds
-either root, so a refused connection alone would not show that a deny removes
-one: each check also merges a file holding each root with the settings, and says
-whether the root is kept. The checks that decide it:
+the root of any authority the section makes, so a refused connection alone would
+not show that a deny removes one: each check also merges a file holding each root
+it dials with the settings, and says whether the root is kept. The checks that decide it:
 
 - "keychain-roots: neither root is trusted before a setting says so";
 - "keychain-roots: a root the admin settings trust is trusted";

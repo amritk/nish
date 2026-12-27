@@ -9585,8 +9585,7 @@ export const stdJsonRecoverSections = async () => {
       ]
       // `over` only signs `under`: it gets no setting and no server.
       const authorities = ["good", "bad", ...narrowed.map(({ ca }) => ca)]
-      // What the machine has been given, so that the end of the check takes back
-      // exactly that: `security` was seen to hang when asked for more.
+      // What the machine has been given, for the end of the check to take back.
       const installed = new Set()
       const settled = new Set()
       const trust = (ca, result, by = []) => {
@@ -9626,6 +9625,14 @@ export const stdJsonRecoverSections = async () => {
             "basicConstraints = critical,CA:TRUE",
             "keyUsage = critical,keyCertSign",
             "subjectKeyIdentifier = hash",
+            // `[ca]` for a certificate another one signs. An OpenSSL that adds no
+            // authority key identifier of its own would leave it without one, and
+            // `nish/crypto/pki` then refuses it whatever the settings say.
+            "[under]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "subjectKeyIdentifier = hash",
+            "authorityKeyIdentifier = keyid",
             "[leaf]",
             "subjectAltName = DNS:localhost",
             "basicConstraints = CA:FALSE",
@@ -9659,7 +9666,7 @@ export const stdJsonRecoverSections = async () => {
           ...selfSigned("over"),
           ...authorities.flatMap((ca) => [
             ...(ca === "under"
-              ? signedBy("over", ca, "ca", `/CN=nish trust test ${ca} ${process.pid}`)
+              ? signedBy("over", ca, "under", `/CN=nish trust test ${ca} ${process.pid}`)
               : selfSigned(ca)),
             ...signedBy(ca, `${ca}-leaf`, "leaf", "/CN=localhost"),
           ]),
@@ -9767,16 +9774,81 @@ export const stdJsonRecoverSections = async () => {
         if (server !== null) {
           server.kill("SIGKILL")
         }
+        // On CI's runners one call here has run into its timeout, for a reason
+        // not known. So the machine's own lists decide, before and after: a
+        // removal killed by its timeout passes only if what it was to remove is
+        // gone, and any other failure still fails.
         options.timeout = 20000
-        const undone = [...settled].map(distrust)
-        for (const ca of installed) {
-          const sha1 = new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint
-          undone.push(sudo(["delete-certificate", "-Z", sha1.replaceAll(":", ""), systemKeychain]))
+        const timedOut = (r) => r.error?.code === "ETIMEDOUT"
+        const calls = []
+        const timed = (what, run) => {
+          const start = Date.now()
+          const r = run()
+          calls.push({ what, ms: Date.now() - start, r })
+          return r
         }
+        /** A command that only lists, asked once more when it times out. */
+        const list = (...args) => {
+          const ask = () => timed(args[0], () => sudo(args))
+          const first = ask()
+          return timedOut(first) ? ask() : first
+        }
+        /**
+         * Takes `cas` back with `remove`, and again those that a call which timed
+         * out left behind. `listed` is what the machine holds of them, or null
+         * when it cannot say.
+         */
+        const takeBack = (cas, remove, listed) => {
+          const before = listed()
+          for (const ca of cas) {
+            remove(ca)
+          }
+          let left = listed()
+          if (left !== null && left.length > 0 && calls.some(({ r }) => timedOut(r))) {
+            for (const ca of left) {
+              remove(ca)
+            }
+            left = listed()
+          }
+          return { before, left, clean: before?.length === cas.length && left?.length === 0 }
+        }
+        // The settings first: the admin domain lists only certificates it finds
+        // in a keychain, so a setting left behind would not show afterwards.
+        const added = [...installed]
+        const withSetting = [...settled]
+        const settings = takeBack(
+          withSetting,
+          (ca) => timed(`remove-trusted-cert ${ca}`, () => distrust(ca)),
+          () => {
+            const r = list("dump-trust-settings", "-d")
+            const none = `${r.stdout}${r.stderr}`.includes("No Trust Settings were found")
+            return r.status === 0 || (none && !timedOut(r))
+              ? withSetting.filter((ca) => r.stdout.includes(`nish trust test ${ca} ${process.pid}`))
+              : null
+          }
+        )
+        const sha1 = (ca) =>
+          new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint.replaceAll(":", "")
+        const certificates = takeBack(
+          added,
+          (ca) =>
+            timed(`delete-certificate ${ca}`, () =>
+              sudo(["delete-certificate", "-Z", sha1(ca), systemKeychain])
+            ),
+          () => {
+            const r = list("find-certificate", "-a", "-Z", systemKeychain)
+            return r.status === 0 ? added.filter((ca) => r.stdout.includes(sha1(ca))) : null
+          }
+        )
+        const told = calls.map(({ what, ms, r }) => `${what}: ${ms} ms, ${shown(r)}`).join("\n")
+        for (const { what, ms } of calls.filter(({ r }) => timedOut(r))) {
+          console.log(`NOTE  keychain-roots: security ${what} was killed by its timeout after ${ms} ms`)
+        }
+        const removals = calls.filter(({ what }) => /^(remove|delete)-/.test(what))
         check(
           "keychain-roots: every setting and certificate is taken back",
-          undone.every((r) => r.status === 0),
-          failed(undone)
+          settings.clean && certificates.clean && removals.every(({ r }) => r.status === 0 || timedOut(r)),
+          `settings ${JSON.stringify(settings)}\ncertificates ${JSON.stringify(certificates)}\n${told}`
         )
         fs.rmSync(home, { recursive: true, force: true })
       }

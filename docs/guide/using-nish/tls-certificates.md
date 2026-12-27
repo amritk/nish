@@ -66,9 +66,9 @@ string and the Keychain is not read at all.
 
 When macOS cannot list one of the three, the store counts it in `skipped`, and a
 root denied only there is not dropped. When the settings are larger than 16 MiB,
-or grow while they are read, none of them is applied and that is counted as one
-skip. When macOS lists a certificate but cannot read its settings, that
-certificate is denied.
+or have grown past the space made for them by the second time they are read, none
+of them is applied and that is counted as one skip. When macOS lists a
+certificate but cannot read its settings, that certificate is denied.
 
 A setting for something other than TLS, such as mail, is ignored. Two kinds of
 setting for TLS are simplified. A trust limited to one application, host
