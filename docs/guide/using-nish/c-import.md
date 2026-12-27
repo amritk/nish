@@ -315,8 +315,10 @@ The comment at the end of the module names every function, variable, struct and
 macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
-- a variadic function (`printf`), one that takes a `va_list`, and one that
-  returns a function pointer or takes a pointer to one;
+- a variadic function (`printf`), one that takes a `va_list`, one that returns
+  a function pointer, and one that takes a pointer to one spelled in place
+  (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
+  an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
 - a function whose [callback](#callbacks) takes or returns a struct by value,
   is variadic, takes another function pointer, or returns a pointer;
 - an `inline` function that is not `static`, and a `static` one the header
