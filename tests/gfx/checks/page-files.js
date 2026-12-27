@@ -18,6 +18,7 @@ const STREAM = "page-gfx-stream.mjs"
 const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
 const IMAGE = "page-gfx-image.mjs"
+const SCREEN = "page-gfx-screen.mjs"
 const SOCKET = "page-socket.mjs"
 const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
 const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
@@ -239,6 +240,13 @@ const MUTANTS = [
     moves: "files",
   },
   {
+    guard: "fetches the screen file for every game",
+    was: "if (!keepAwake && !landscape && game.layout?.GFX_SAFE_EDGES === undefined) {",
+    to: "if (false) {",
+    scenario: "plain",
+    moves: "files",
+  },
+  {
     guard: "fetches the sprite file for every game",
     was: "if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {",
     to: "if (false) {",
@@ -353,7 +361,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, SCREEN, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(

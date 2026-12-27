@@ -600,6 +600,34 @@ const cChecks = ({ check, root, buildDir }, prefix) => {
   }
 }
 
+const GUIDE = "docs/guide/using-nish/gfx-games.md"
+
+/** The guide's page and its game for a phone: the line every edge needs, and the game itself linked. */
+const guideChecks = ({ check, shown, nish, root, buildDir }, prefix) => {
+  const page = fs.readFileSync(path.join(root, GUIDE), "utf8")
+  const games = [...page.matchAll(/<!-- nish:ok -->\n```ts\n([\s\S]*?)```/g)]
+    .map(([, text]) => text)
+    .filter((text) => text.includes("app.keepAwake = true;"))
+  const viewport = /<meta name="viewport" content="[^"]*\bviewport-fit=cover"/
+  check(
+    `gfx screen: ${GUIDE} shows one game for a phone, and the viewport its edges need`,
+    games.length === 1 &&
+      viewport.test(page) &&
+      ["app.landscape = true;", "app.fullscreen = true;", "input.safeLeft"].every((s) =>
+        games[0].includes(s)
+      ),
+    `${games.length}`
+  )
+  const exe = path.join(buildDir, "gfx-screen-guide")
+  fs.writeFileSync(`${exe}.ts`, games[0] ?? "")
+  const built = spawnSync(nish, [`${exe}.ts`, "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check(`gfx screen: the game for a phone in ${GUIDE} links natively`, built.status === 0, shown(built))
+}
+
 const NATIVE_EDGES = ["edges 0 0 0 0", "edges 47 5 11 21", "edges 0 0 0 0"]
 
 /** tests/gfx/screen-native.ts in a window under Xvfb, with keepAwake and without. */
@@ -767,6 +795,7 @@ export default (helpers) => {
     )
   } else {
     cChecks(helpers, prefix)
+    guideChecks(helpers, prefix)
     windowChecks(helpers, prefix)
   }
   if (!(has("wasm-ld") || has("wasm-ld-18"))) {
