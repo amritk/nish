@@ -50,9 +50,9 @@ the link recipe; speed is -O3 with LTO
 
 </scalar-field>
 
-<scalar-field name="--cpu" type="x86-64-v3">
+<scalar-field name="--cpu" type="x86-64-v3|simd128">
 
-allow AVX2; such a binary needs it to start
+allow AVX2, or a page's wasm vectors
 
 </scalar-field>
 
@@ -151,6 +151,12 @@ a C header for the exports
 <scalar-field name="--emit-dts" type="&lt;file.d.ts&gt;">
 
 their typings, and a &lt;file>.mjs loader
+
+</scalar-field>
+
+<scalar-field name="--emit-link" type="&lt;file&gt;">
+
+a page's nish.link, for build.sh --link-file
 
 </scalar-field>
 
