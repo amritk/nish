@@ -730,7 +730,7 @@ export const cEnumMember = (name: string, member: string): string => {
  * types and their limits are matched by shape, since C reserves those shapes,
  * and nish.h's names by its prefix.
  */
-const isIncludedName = (name: string): boolean => {
+export const isIncludedName = (name: string): boolean => {
   if (name.startsWith("int") || name.startsWith("uint")) {
     return name.endsWith("_t")
   }
@@ -1246,7 +1246,7 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
  * stage0's `src/` holds these in a `Set`. A chain of comparisons is what the language
  * has, and it costs about what hashing the name would have cost anyway.
  */
-const isCKeyword = (name: string): boolean =>
+export const isCKeyword = (name: string): boolean =>
   name === "auto" ||
   name === "bool" ||
   name === "break" ||
@@ -1379,7 +1379,7 @@ const isCReserved = (name: string): boolean =>
 const cParamName = (name: string): string => (isCReserved(name) ? `${name}_` : name)
 
 /** `name`, with as many `_` after it as make it new to `taken`, which it joins. */
-const freeName = (name: string, taken: StringSet): string =>
+export const freeName = (name: string, taken: StringSet): string =>
   taken.add(name) ? name : freeName(`${name}_`, taken)
 
 /**
@@ -2124,11 +2124,11 @@ const compactHeld = (unit: ModuleUnit, type: i32): StructInfo | null => {
  * The name a clash diagnostic points at, or the declaration for a constructor,
  * which has none: `nameNode` in `src/driver/compilation.ts`, for the same reason.
  */
-const sigNameNode = (sig: FunctionSig): Node =>
+export const sigNameNode = (sig: FunctionSig): Node =>
   sig.decl.kind === NodeKind.Constructor ? sig.decl : sig.decl.children[0]
 
 /** Whether a header or an N-API shim declares `fn`: not `main`, and not one C cannot spell. */
-const declaredInC = (table: TypeTable, fn: ExternalFunction): boolean =>
+export const declaredInC = (table: TypeTable, fn: ExternalFunction): boolean =>
   fn.sig.name !== "main" && cPrototype(table, fn).length > 0
 
 /**
@@ -2203,7 +2203,7 @@ export const guardStem = (outFile: string): string => {
  * that alternation is anchored at the leftmost `.` from which some arm
  * reaches the end of the string, which for `add.d.ts` is the `.d`.
  */
-const stripHeaderSuffix = (stem: string): string => {
+export const stripHeaderSuffix = (stem: string): string => {
   if (endsWithFold(stem, ".d.ts")) {
     return stem.substring(0, stem.length - 5)
   }

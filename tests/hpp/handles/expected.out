@@ -1,0 +1,29 @@
+open 1 id 1 live 1
+close 1
+scope live 0
+moved 0 2
+close 2
+assigned 3 live 1
+self 3 live 1
+passed 3 live 1
+close 3
+reset 0 live 0
+vector live 3
+close 10
+erased, first 11 live 2
+close 11
+close 12
+released 0 live 1
+close 20
+maybe 0 1
+or zero 0 0 30
+close 30
+try 0 no door -4 live 0
+try 1 40 live 1
+taken 0 40
+step 42
+step step -2
+close 40
+room 50 live 1
+close 50
+end live 0

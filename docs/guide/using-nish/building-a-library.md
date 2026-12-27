@@ -116,6 +116,136 @@ the library.
 
 Nothing makes the host call `nish_init`. One that does not is not checked.
 
+## From C++
+
+`--emit-hpp` writes a second header over the C one, for a C++17 or later host.
+It needs `--emit-header` too, since it includes that file and declares nothing
+the C header does not:
+
+<!-- nish:ok -->
+```ts
+// spool.ts
+declare function tmpfile(): CPtr | null;
+declare function fputc(byte: i32, file: CPtr): i32;
+declare function fclose(file: CPtr): i32;
+
+export class Spool {
+  readonly file: CPtr | null;
+  constructor() {
+    this.file = tmpfile();
+  }
+  put(byte: u8): boolean {
+    const file = this.file;
+    return file !== null && fputc(toI32(byte), file) >= 0;
+  }
+  [Symbol.dispose](): void {
+    const file = this.file;
+    if (file !== null) {
+      fclose(file);
+    }
+  }
+}
+
+export const openSpool = (): Spool => new Spool();
+export const greet = (name: string): string => `hello, ${name}`;
+export const half = (n: i32): Result<i32, string> => {
+  if (n % 2 !== 0) {
+    return Err(`${n} is odd`);
+  }
+  return Ok(n / 2);
+};
+export const total = (cells: readonly f64[]): f64 => {
+  let sum: f64 = 0.0;
+  for (const cell of cells) {
+    sum += cell;
+  }
+  return sum;
+};
+```
+
+```console
+$ nish spool.ts --link libspool.a --lib static --emit-header spool.h --emit-hpp spool.hpp
+```
+
+```cpp
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "spool.hpp"
+
+int main() {
+  nish_init(NISH_LIB_THREADS, NISH_LIB_ABI);
+  {
+    spool::Spool s = spool::openSpool();
+    if (!s.put(65)) return 1;
+  }  // The destructor closes the file here.
+
+  const std::vector<double> cells = {1.5, 2.5, 3.0};
+  std::printf("%g\n", spool::total(cells));
+
+  const std::string greeting{spool::greet("C++")};
+  std::puts(greeting.c_str());
+
+  const auto odd = spool::half(7);
+  if (!odd) std::puts(std::string{odd.error()}.c_str());
+  nish_reset_arena();
+  return 0;
+}
+```
+
+```console
+$ clang++ -std=c++17 host.cpp libspool.a -I$NISH/runtime -lm -pthread -o host
+$ ./host
+7
+hello, C++
+7 is odd
+```
+
+Everything is in a namespace named after the file, so `spool.hpp` gives
+`spool::`. A character a C++ name cannot hold becomes `_`, a name that would start with a
+digit or `_` gets an `n` in front, and one C++ or its library already has gets a
+`_` at its end.
+
+| In Nish | In the C++ header |
+| --- | --- |
+| a handle class | a class that owns the handle and closes it in its destructor |
+| `string`, `string \| null` parameter | `std::string_view`, `std::optional<std::string_view>`, copied into the arena |
+| an array of numbers, as a parameter | `nish::span`, over your own elements |
+| `string` or an array of numbers, returned | `std::string_view` or `nish::span` over the arena |
+| `Result<T, E>`, returned | `nish::result<T, E>` |
+| a number, `boolean`, numeric enum, struct or any other array | as in the C header |
+
+- **A handle object can be moved and not copied**, so one object closes it,
+  once. `get()` lends the C handle, `release()` gives it up, and `reset()`
+  closes it early. A moved-from, released or reset object is empty, and so is
+  one from a function that returned `null`: test it with `if (s)`. Passing an
+  empty object where a handle is needed ends the process with a message.
+  Where a Nish parameter is `Spool | null`, pass a pointer to the object, or
+  `nullptr`.
+- **The compiler does not order closes across handles.** Declare a parent
+  before its children, so that they close first, and let every object go before
+  `nish_reset_arena()`: the handle is in the arena.
+- **Text needs no NUL at its end and may hold one inside.** Its length is what
+  crosses, both ways.
+- **What comes back is a view.** A returned `std::string_view` or `nish::span`,
+  one inside a result too, is valid until the arena is reset or released. Copy
+  it into a `std::string` or `std::vector` to keep it.
+- **`nish::result` is `std::expected`, and `nish::span` is `std::span`, where
+  the C++ library has them**, which depends on the library as well as on
+  `-std=`. Otherwise they are small classes of the header's own. Both have
+  `has_value()`, `*`, `value()`, `value_or()` and `error()`. They differ when
+  you ask for the arm that is not there: `std::expected::value()` throws, and
+  the header's own class ends the process, so it also works under
+  `-fno-exceptions`. Files compiled for different standards link into one
+  program, but one cannot hand the other a `nish::result` or a handle object
+  when the two standards give different types.
+
+A function the C header names as "not declared" is named the same way here, in a
+comment with its signature, and so is a constructor: open a handle with an
+exported function, like `openSpool`. A name that would not compile in C++ is
+refused, with what to rename
+([NL4023](../../reference/diagnostics/nl4xxx.md)).
+
 ## When the library panics
 
 A failed check or a `panic` in the library ends the whole process, host

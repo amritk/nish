@@ -272,6 +272,11 @@ exported functions and the runtime's `nish_` entry points. It needs
 `--emit-header <file.h>` too, and exits 2 without it:
 [Building a library for C](building-a-library.md).
 
+**`--emit-hpp <file.hpp>`** — writes a C++17 header over the one
+`--emit-header <file.h>` writes, which it includes: it exits 2 without that
+flag, or when both name one file
+([From C++](building-a-library.md#from-c)).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
@@ -324,7 +329,7 @@ The rules are in the language reference, [Profile-guided
 builds](../../LANGUAGE.md#profile-guided-builds).
 
 The sidecars that let C, Node and WebAssembly call your code —
-`--emit-header`, `--emit-napi`, `--emit-dts` — and host modules have a page of
+`--emit-header`, `--emit-hpp`, `--emit-napi`, `--emit-dts` — and host modules have a page of
 their own: [Calling Nish from other languages](interop.md).
 
 ### SQLite is linked when your program calls it
@@ -576,7 +581,7 @@ when a program is [run under Node](terminal.md#where-it-runs).
 
 `--emit-ts` writes a directory instead of IR, so it exits 2 if you also
 pass `-o`, `--link`, `--emit-ast`, `--emit-checked`, `--emit-header`,
-`--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
+`--emit-hpp`, `--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
 directory. It also exits 2 when a
 module lies above the directory of the others (`../shared/s.ts`), or when two
 modules would land on one file — a module of your own at `nish/pair.ts` and

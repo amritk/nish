@@ -48,6 +48,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | Flag | Writes | For |
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
+| `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -1088,6 +1089,10 @@ $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime.c host.c -o host -I$NISH
 $ ./host
 add(2, 3) = 5
 ```
+
+For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
+that close themselves and text and buffers in the C++ library's types:
+[From C++](building-a-library.md#from-c).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function

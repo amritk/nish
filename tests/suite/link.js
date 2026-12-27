@@ -9026,6 +9026,195 @@ int main(void) {
   }
 }
 
+export const hppSections = async () => {
+  if (!picks("hpp")) {
+    return
+  }
+  // --- WP99 S18: `--emit-hpp`, the C++ header over the C one ---
+  // `tests/hpp/<case>/` holds a library, a C++ host that reaches it through
+  // `lib.hpp` alone, and what the host prints under every standard below.
+  if (!HAS_CLANG && (!only || "hpp".includes(only))) {
+    skip("hpp: the libraries and their C++ hosts are built with clang, and clang is missing")
+  } else if (!only || "hpp".includes(only)) {
+    const limit = { encoding: "utf8", timeout: 120_000 }
+    const work = path.join(buildDir, "hpp")
+    fs.rmSync(work, { recursive: true, force: true })
+    fs.mkdirSync(work, { recursive: true })
+    const hppDir = path.join(root, "tests", "hpp")
+    const warnings = ["-Wall", "-Wextra", "-Werror"]
+    // Writes both headers of `source` to `out`, `lib.hpp` unless `stem` says
+    // other. A `nish.h` there would stand in for the runtime's own.
+    const emit = (source, out, stem = "lib", args = []) => {
+      const line = [
+        source,
+        "-o",
+        `${out}/`,
+        "--emit-header",
+        path.join(out, stem === "lib" ? "lib.h" : `c-${stem}.h`),
+      ]
+      line.push("--emit-hpp", path.join(out, `${stem}.hpp`), ...args)
+      return spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, ...limit })
+    }
+    // The plan's two standards, then the two shapes clang's library may not
+    // have: a real `std::expected`, and a host built without exceptions.
+    const gxx = "g++"
+    const HAS_GXX = has(gxx) && !IS_MACHO
+    const hasExpected =
+      HAS_GXX &&
+      spawnSync(gxx, ["-std=c++23", "-x", "c++", "-fsyntax-only", "-"], {
+        input: "#include <expected>\n#ifndef __cpp_lib_expected\n#error none\n#endif\n",
+      }).status === 0
+    const compilers = [
+      ["clang++", "-std=c++17"],
+      ["clang++", "-std=c++23"],
+    ]
+    if (HAS_GXX) {
+      compilers.push([gxx, "-std=c++17", "-fno-exceptions"])
+    }
+    if (hasExpected) {
+      compilers.push([gxx, "-std=c++23"])
+    } else {
+      skip("hpp: `std::expected` itself, which needs a g++ whose C++23 library has it")
+    }
+
+    const names = fs.readdirSync(hppDir)
+    const built = {}
+    await Promise.all(
+      names.map(async (name) => {
+        const dir = path.join(hppDir, name)
+        const out = path.join(work, name)
+        fs.mkdirSync(out)
+        const archive = path.join(out, "liblib.a")
+        const lib = await emit(path.join(dir, "lib.ts"), out, "lib", ["--lib", "static", "--link", archive])
+        check(`hpp ${name}: the library builds, and writes both headers`, lib.status === 0, shown(lib))
+        if (lib.status !== 0) {
+          return
+        }
+        built[name] = { out, archive }
+        const expected = fs.readFileSync(path.join(dir, "expected.out"), "utf8")
+        await Promise.all(
+          compilers.map(async ([compiler, ...flags], i) => {
+            const exe = path.join(out, `host${i}`)
+            const line = [...flags, ...warnings, "-I", out, "-I", path.join(root, "runtime")]
+            line.push(path.join(dir, "host.cpp"), archive, "-lm", "-pthread", "-o", exe)
+            const linked = await spawnAsync(compiler, line, limit)
+            const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
+            check(
+              `hpp ${name}: a ${compiler} ${flags.join(" ")} host prints what it should`,
+              ran.status === 0 && ran.stdout === expected,
+              shown(ran)
+            )
+          })
+        )
+      })
+    )
+
+    const syntax = (file, include, ...flags) => {
+      const line = ["-std=c++17", "-fsyntax-only", ...warnings, ...flags]
+      line.push("-I", include, "-I", path.join(root, "runtime"), file)
+      return spawnAsync("clang++", line, limit)
+    }
+
+    if (built.values) {
+      const { out, archive } = built.values
+      const header = fs.readFileSync(path.join(out, "lib.hpp"), "utf8")
+      check(
+        "hpp values: a function the C header does not declare is named with its reason, and not declared",
+        ["lib.h", "lib.hpp"].every((file) => {
+          const text = fs.readFileSync(path.join(out, file), "utf8")
+          return (
+            text.includes(
+              "/* countDigits(digits: integer<0, 9>[]): number: not declared; no C spelling for one of its types. */"
+            ) && !/\bcountDigits\(/.test(text.replace(/\/\*[\s\S]*?\*\//g, ""))
+          )
+        }),
+        header
+      )
+
+      // One program from a C++17 and a C++23 unit.
+      if (hasExpected) {
+        const unit = path.join(hppDir, "values", "unit.cpp")
+        const object = async (name, ...flags) => {
+          const file = path.join(out, `${name}.o`)
+          const line = ["-c", "-O0", `-DUNIT=${name}`, ...flags, ...warnings]
+          line.push("-I", out, "-I", path.join(root, "runtime"), unit, "-o", file)
+          return [file, await spawnAsync(gxx, line, limit)]
+        }
+        const [[old, oldBuilt], [fresh, freshBuilt]] = await Promise.all([
+          object("old", "-std=c++17"),
+          object("fresh", "-std=c++23", "-DUNIT_MAIN"),
+        ])
+        const exe = path.join(out, "mixed")
+        const linked = await spawnAsync(gxx, [old, fresh, archive, "-lm", "-pthread", "-o", exe], limit)
+        const ran = linked.status === 0 ? await spawnAsync(exe, [], limit) : linked
+        check(
+          "hpp values: a C++17 and a C++23 unit of one program each keep their own result type",
+          ran.status === 0 && ran.stdout === "4 4 -8 -8\n",
+          [oldBuilt, freshBuilt, ran].map(shown).join("\n")
+        )
+      }
+    }
+
+    // The namespace is the file's name made an identifier no header has.
+    const named = path.join(work, "names-of-files")
+    fs.mkdirSync(named)
+    const one = path.join(named, "one.ts")
+    fs.writeFileSync(one, "export const one = (): i32 => 1;\n")
+    const other = path.join(named, "other.ts")
+    fs.writeFileSync(other, "export const other = (): i32 => 2;\n")
+    const stems = [
+      ["my-lib", "my_lib", one, "one"],
+      ["class", "class_", other, "other"],
+      ["2d", "n2d", one, "one"],
+      ["_x", "n_x", one, "one"],
+      ["std", "std_", one, "one"],
+      ["nish", "nish_", one, "one"],
+      ["EOF", "EOF_", one, "one"],
+    ]
+    await Promise.all(
+      stems.map(async ([stem, space, source, fn]) => {
+        const wrote = await emit(source, named, stem)
+        const user = path.join(named, `${stem}-user.cpp`)
+        fs.writeFileSync(user, `#include "${stem}.hpp"\nint use() { return ${space}::${fn}(); }\n`)
+        const read = wrote.status === 0 ? await syntax(user, named) : wrote
+        check(`hpp: ${stem}.hpp declares namespace ${space}`, read.status === 0, shown(read))
+      })
+    )
+    const both = path.join(named, "both.cpp")
+    fs.writeFileSync(
+      both,
+      `#include "my-lib.hpp"\n#include "class.hpp"\n#include "my-lib.hpp"\nint use() { return my_lib::one() + class_::other(); }\n`
+    )
+    const read = await syntax(both, named)
+    check(
+      "hpp: one C++ file includes two libraries' headers, and one of them twice",
+      read.status === 0,
+      shown(read)
+    )
+
+    // Command lines that cannot write one.
+    const h = path.join(named, "x.h")
+    const hpp = path.join(named, "x.hpp")
+    for (const [claim, args, message] of [
+      ["without --emit-header", ["--emit-hpp", hpp], "--emit-hpp needs --emit-header <file.h>"],
+      [
+        "over the C header",
+        ["--emit-header", h, "--emit-hpp", path.join(named, ".", "..", path.basename(named), "x.h")],
+        "--emit-hpp and --emit-header name one file",
+      ],
+      ["with no file", ["--emit-hpp"], "--emit-hpp needs a file"],
+      ["with --emit-ts", ["--emit-ts", `${named}/`, "--emit-hpp", hpp], "--emit-hpp"],
+    ]) {
+      const r = await spawnAsync(NISH, [one, ...args], { cwd: root, ...limit })
+      check(
+        `hpp: --emit-hpp ${claim} is refused`,
+        r.status === 2 && r.stderr.includes(message) && !fs.existsSync(h) && !fs.existsSync(hpp),
+        shown(r)
+      )
+    }
+  }
+}
+
 export const stdJsonValueRangesSections = async () => {
   if (!picks("stdJsonValueRanges")) {
     return
