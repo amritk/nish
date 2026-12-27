@@ -6895,14 +6895,13 @@ function checkCall(ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
 function namesCallback(ctx: CheckContext, want: i32, arg: Node): boolean -> @namesCallback
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: want
-  calls: TypeTable.isFnRef TypeTable.isNullable TypeTable.stripNull unwrapParens
+  calls: TypeTable.isCallback TypeTable.isNullable unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
-  callee +0:3 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee +0:21 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +1:5 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +1:35 unwrapParens -> @unwrapParens
+  callee +0:3 TypeTable.isCallback -> @TypeTable.isCallback
+  callee +0:35 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +0:65 unwrapParens -> @unwrapParens
 function refuseForeignNullable(ctx: CheckContext, sig: FunctionSig, i: i32, arg: Node, got: i32, shown: string): boolean -> @refuseForeignNullable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

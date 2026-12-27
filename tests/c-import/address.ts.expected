@@ -19,6 +19,7 @@ export declare const address_rows: CAddress
 export declare const address_grid: CAddress
 export declare const address_points: CAddress
 export declare const address_plains: CAddress
+export declare const address_chains: CAddress
 export declare const address_names: CAddress
 export declare const address_hooks: CAddress
 
@@ -29,6 +30,7 @@ export declare const address_hooks: CAddress
  *   struct address_joined: an anonymous member
  *   struct address_wrapped: field `named` is an unnamed struct, union or enum
  *   struct address_plain: an anonymous member
+ *   struct address_rack: field `rows` is an array of arrays
  *   address_volatile: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_named: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_pointers: a `volatile` variable, which a load the optimizer may merge cannot read
@@ -38,5 +40,21 @@ export declare const address_hooks: CAddress
  *   address_boards: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_joins: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_wraps: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_port_rows: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_port_aliases: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_racks: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   typedef address_twin: a struct tag and a typedef both name `address_twin`
+ *   struct address_twin: a struct tag and a typedef both name `address_twin`
+ *   address_twins: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   struct address_twin2: a struct tag and a typedef both name `address_twin2`
+ *   typedef address_twin2: a struct tag and a typedef both name `address_twin2`
+ *   address_twins2: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   typedef address_twin3: a struct tag and a typedef both name `address_twin3`
+ *   struct address_twin3: a struct tag and a typedef both name `address_twin3`
+ *   address_twins3: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_inners: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   struct address_twin4: a struct tag and a typedef both name `address_twin4`
+ *   typedef address_twin4: a struct tag and a typedef both name `address_twin4`
+ *   address_twins4: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_pointer: a pointer to an array
  */

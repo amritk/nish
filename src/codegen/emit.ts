@@ -1411,7 +1411,7 @@ export class Emitter {
       // WP66 S6: a callback is a C function pointer (`callbackEntry`).
       const type = sig.paramTypes[i]
       params.push(
-        isForeignBuffer(this.table, type) || this.table.isFnRef(this.table.stripNull(type))
+        isForeignBuffer(this.table, type) || this.table.isCallback(type)
           ? "i8*"
           : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
       )
@@ -2541,7 +2541,7 @@ export class Emitter {
       const want = sig.paramTypes[i]
       // Only a function-typed parameter of a foreign callee takes a callback,
       // so every other argument skips the scan of `callbackArgs`.
-      if (sig.foreign() && this.table.isFnRef(this.table.stripNull(want))) {
+      if (sig.foreign() && this.table.isCallback(want)) {
         // WP99 S25: the checker lets only the literal `null` name no function.
         const callback = callbackOf(this, args.children[i])
         let entry = "null"

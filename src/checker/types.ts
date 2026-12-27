@@ -1159,6 +1159,11 @@ export class TypeTable {
     return type >= 0 && this.kinds[type] === K_FNREF
   }
 
+  /** Whether a `declare function`'s parameter of `type` is a callback: `F`, or `F | null` (WP99 S25). */
+  isCallback(type: i32): boolean {
+    return this.isFnRef(this.stripNull(type))
+  }
+
   // ---- Dynamic dispatch (WP60 S2) -----------------------------------------
 
   /** `Dyn<iface>`, where `iface` is an interface's struct type. */

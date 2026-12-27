@@ -772,7 +772,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
     !joined &&
     first.kind === NodeKind.TypeRef &&
     first.text === CADDRESS_NAME &&
-    first.children.length === 0
+    first.children[0].children.length === 0
   ) {
     const array = new CGlobalInfo(name, T_CPTR, false, decl, ctx.source)
     array.address = true

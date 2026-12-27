@@ -781,6 +781,20 @@ const firstDeclarator = (spelling: string): i32 => {
   return caret >= 0 && caret < star ? caret : star
 }
 
+/** A refused type with its reason. */
+const refusedType = (reason: string): CType => {
+  const t = new CType()
+  t.reason = reason
+  return t
+}
+
+/** A function pointer no callback is passed as, with its reason. */
+const refusedCallback = (reason: string): CType => {
+  const t = refusedType(reason)
+  t.base = BASE_FNPTR
+  return t
+}
+
 /**
  * The type of a function with parameters `list` and result `result`, both as
  * clang spells them, or of a pointer to one.
@@ -804,19 +818,14 @@ const functionType = (base: i32, result: string, list: string): CType => {
  */
 const functionPointer = (spelling: string, star: i32, close: i32): CType => {
   const group = spelling.slice(star + 2, close)
-  let why = ""
   if (spelling.indexOf("(^") === star) {
-    why = "a block"
-  } else if (group.indexOf("(") >= 0) {
-    why = "a pointer to a function that returns a function pointer"
-  } else if (group.indexOf("*") >= 0) {
-    why = "a pointer to a function pointer"
+    return refusedCallback("a block")
   }
-  if (why.length > 0) {
-    const other = new CType()
-    other.base = BASE_FNPTR
-    other.reason = why
-    return other
+  if (group.indexOf("(") >= 0) {
+    return refusedCallback("a pointer to a function that returns a function pointer")
+  }
+  if (group.indexOf("*") >= 0) {
+    return refusedCallback("a pointer to a function pointer")
   }
   const fn = functionType(BASE_FNPTR, spelling.slice(0, star), trimSpaces(spelling.slice(close + 1)))
   fn.nullable = hasWord(group, "_Nullable")
@@ -827,6 +836,16 @@ const functionPointer = (spelling: string, star: i32, close: i32): CType => {
 /** `spelling` without a leading `const`. */
 const withoutConst = (spelling: string): string =>
   spelling.startsWith("const ") ? spelling.slice(6) : spelling
+
+/** What the array `spelling` holds, or `spelling` itself when it has no brackets. */
+const elementSpelling = (spelling: string): string => {
+  const open = spelling.indexOf("[")
+  return trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling)
+}
+
+/** Whether clang spells `spelling` with a struct, union or enum the header gives no name. */
+const isUnnamed = (spelling: string): boolean =>
+  spelling.indexOf("(unnamed") >= 0 || spelling.indexOf("(anonymous") >= 0
 
 /** Whether `t` is one pointer to a function, spelled or through a typedef of either. */
 const isFunctionPointer = (t: CType): boolean =>
@@ -850,13 +869,6 @@ const splitParams = (list: string): string[] => {
   }
   out.push(trimSpaces(list.slice(from)))
   return out
-}
-
-/** A refused type with its reason. */
-const refusedType = (reason: string): CType => {
-  const t = new CType()
-  t.reason = reason
-  return t
 }
 
 /**
@@ -906,7 +918,7 @@ class CRecord {
   className: string = ""
   fieldNames: string[]
   fieldTypes: string[]
-  /** The structs and unions defined inside it without a name, which no field's spelling can look up. */
+  /** The nameless structs and unions it holds by value, which no field's spelling can look up. */
   unnamed: i32[]
   fieldBitfields: boolean[]
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
@@ -926,8 +938,12 @@ class CRecord {
   fit: i32
   isUnion: boolean = false
   complete: boolean = false
-  /** Whether a field of its own is `volatile`; `holdsVolatile` also asks the structs inside it. */
+  /** Whether a field of its own is `volatile` or, once `volatileKnown`, one of a struct inside it. */
   volatileField: boolean = false
+  /** `Importer.holdsVolatile` has asked the structs inside it. */
+  volatileKnown: boolean = false
+  /** A typedef and a tag share its name, so a use of the name may mean the other struct. */
+  twinned: boolean = false
   inHeader: boolean = false
   /** Named by a `typedef struct { ... } name;`, not by a tag of its own. */
   typedefNamed: boolean = false
@@ -2099,28 +2115,28 @@ class Importer {
 
   /**
    * Whether record `index` has a `volatile` field: its own, one of a struct or
-   * an array of structs inside it, or one of a struct it gives no name. An array
-   * global asks this of any element, not only of a record that `fits`.
+   * an array of structs inside it, or one of a struct it gives no name. A
+   * `twinned` one may, as its name may mean the other struct, and so may one
+   * not read, such as a struct defined inside that other one. An array global
+   * asks this of any element, not only of a record that `fits`. Each record is
+   * asked once: a chain of structs with two fields each doubles at every step.
    */
   holdsVolatile(index: i32): boolean {
     if (index < 0 || index >= this.records.length) {
-      return false
-    }
-    const r = this.records[index]
-    if (r.volatileField) {
       return true
     }
+    const r = this.records[index]
+    if (r.volatileKnown || r.volatileField || r.twinned) {
+      return r.volatileField || r.twinned
+    }
+    r.volatileKnown = true
     for (const inner of r.unnamed) {
-      if (this.holdsVolatile(inner)) {
-        return true
-      }
+      r.volatileField = r.volatileField || this.holdsVolatile(inner)
     }
     for (const spelling of r.fieldTypes) {
-      if (this.volatileElements(spelling)) {
-        return true
-      }
+      r.volatileField = r.volatileField || this.volatileElements(spelling)
     }
-    return false
+    return r.volatileField
   }
 
   /** The Nish type of the variable of type `t`, or `!` and the reason it has none. */
@@ -2252,6 +2268,7 @@ class Importer {
         // name`: which one a use means cannot be told, so neither is bound.
         const clash = `a struct tag and a typedef both name \`${name}\``
         this.records[other].nameClash = clash
+        this.records[other].twinned = true
         r.nameClash = clash
         r.key = `typedef ${name}`
         r.className = name
@@ -2274,18 +2291,25 @@ class Importer {
   }
 
   /**
+   * What the typedef `spelling` names, as the header spells it, or "" when it is
+   * no typedef. Only a whole typedef name is one, never a tag: following
+   * `typedef struct in in;` by its tag would not end.
+   */
+  typedefTarget(spelling: string): string {
+    const index = this.typedefs.get(withoutConst(spelling), -1)
+    return index >= 0 && index < this.typedefTypes.length ? this.typedefTypes[index] : ""
+  }
+
+  /**
    * Whether a value of type `spelling` is `volatile`. clang resolves no typedef
-   * under an array, so `vi32[2]` is followed to what `vi32` names here. Only a
-   * whole typedef name is, never a tag: `typedef struct in in;` would not end.
+   * under an array, so `vi32[2]` is followed to what `vi32` names here.
    */
   isVolatile(spelling: string): boolean {
     if (hasWord(ownQualifiers(spelling), "volatile")) {
       return true
     }
-    const open = spelling.indexOf("[")
-    const element = trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling)
-    const index = this.typedefs.get(withoutConst(element), -1)
-    return index >= 0 && index < this.typedefTypes.length && this.isVolatile(this.typedefTypes[index])
+    const target = this.typedefTarget(elementSpelling(spelling))
+    return target.length > 0 && this.isVolatile(target)
   }
 
   /** Whether `spelling` is `volatile`, or a struct that holds a field that is, or an array of either. */
@@ -2293,16 +2317,14 @@ class Importer {
     if (this.isVolatile(spelling)) {
       return true
     }
-    const open = spelling.indexOf("[")
-    const element = this.resolve(trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling))
-    if (open < 0 && element.base === BASE_ARRAY) {
-      // A typedef of an array: what it names has the brackets.
-      const index = this.typedefs.get(withoutConst(spelling), -1)
-      return index >= 0 && index < this.typedefTypes.length && this.volatileElements(this.typedefTypes[index])
+    const element = elementSpelling(spelling)
+    const t = this.resolve(element)
+    if (t.base === BASE_ARRAY && t.pointers === 0) {
+      // A typedef of an array, or the row of an array of them.
+      const target = this.typedefTarget(element)
+      return target.length > 0 && this.volatileElements(target)
     }
-    return (
-      element.base === BASE_RECORD && element.pointers === 0 && this.holdsVolatile(this.recordOf(element.tag))
-    )
+    return t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))
   }
 
   readRecord(node: i32, inHeader: boolean): void {
@@ -2315,6 +2337,7 @@ class Importer {
       // `typedef struct { ... } name;` came first and took `struct name`.
       const clash = `a struct tag and a typedef both name \`${name}\``
       this.records[index].nameClash = clash
+      this.records[index].twinned = true
       this.records[index].key = `typedef ${name}`
       const twin = new CRecord()
       twin.key = key
@@ -2357,11 +2380,17 @@ class Importer {
     r.line = this.here()
     const children = this.inner(node)
     const n = this.count(children)
+    // The nameless struct defined last, which the fields after it are of.
+    let nameless = -1
     for (let i = 0; i < n; i++) {
       const child = this.doc.at(children, i)
       if (this.kindIs(child, "FieldDecl")) {
+        const type = this.qualType(child)
+        if (isUnnamed(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
+          r.unnamed.push(nameless)
+        }
         r.fieldNames.push(this.text(child, "name"))
-        r.fieldTypes.push(this.qualType(child))
+        r.fieldTypes.push(type)
         r.fieldBitfields.push(this.flag(child, "isBitfield"))
         r.volatileField = r.volatileField || this.volatileDecl(child)
         const attrs = this.inner(child)
@@ -2374,7 +2403,7 @@ class Importer {
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
         if (this.text(child, "name").length === 0) {
-          r.unnamed.push(this.recordIds.get(this.text(child, "id"), -1))
+          nameless = this.recordIds.get(this.text(child, "id"), -1)
         }
       } else if (this.kindIs(child, "EnumDecl")) {
         this.noteCharConsts(child)
@@ -2665,7 +2694,7 @@ class Importer {
     if (fnType.indexOf("typeof") >= 0) {
       return "declared with a `typeof` type"
     }
-    if (fnType.indexOf("(unnamed") >= 0 || fnType.indexOf("(anonymous") >= 0) {
+    if (isUnnamed(fnType)) {
       return "declared with an unnamed struct, union or enum"
     }
     if (fnType.indexOf("noreturn") >= 0) {
@@ -2714,7 +2743,7 @@ class Importer {
     }
     // Clang spells a struct, union or enum without a name by where it is,
     // `struct (unnamed struct at <path>:3:1)`: a path, not a type.
-    if (spelling.indexOf("(unnamed") >= 0 || spelling.indexOf("(anonymous") >= 0) {
+    if (isUnnamed(spelling)) {
       return refusedType("an unnamed struct, union or enum")
     }
     const star = firstDeclarator(spelling)
@@ -3201,7 +3230,7 @@ class Importer {
     if (gives.startsWith("!")) {
       return `!a callback that returns ${gives.slice(1)}`
     }
-    if (gives.startsWith("CPtr")) {
+    if (result.pointers > 0) {
       return "!a callback that returns a pointer"
     }
     const signature = `(${list.toText()}) => ${gives}`

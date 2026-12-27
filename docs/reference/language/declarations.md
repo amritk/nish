@@ -6505,7 +6505,8 @@ declare function calloc(count: u64, size: u64): CPtr | null;
 declare function free(block: CPtr): void;
 ```
 
-**It may be written in a `declare function` signature and on a local that
+**It may be written in a `declare function` signature, on a [C
+variable](#a-c-variable-declare-const-and-declare-let), and on a local that
 holds one, and nowhere else.** A field, an array element, a `Result` arm, a
 type argument, and the parameters (except a
 [callback's](#a-c-callback-a-top-level-function-c-calls-back)) or return

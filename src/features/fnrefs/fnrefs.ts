@@ -653,7 +653,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           const at = params !== null && i < params.children.length ? params.children[i] : sig.decl
           // A `declare function`'s function-typed parameter is a C function
           // pointer, given an address and never a tag (WP66 S6).
-          const callback = sig.foreign() && table.isFnRef(table.stripNull(sig.paramTypes[i]))
+          const callback = sig.foreign() && table.isCallback(sig.paramTypes[i])
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }

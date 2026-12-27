@@ -4629,8 +4629,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
  * (WP99 S25), which is `NULL` and names no function.
  */
 const namesCallback = (ctx: CheckContext, want: i32, arg: Node): boolean =>
-  ctx.table.isFnRef(ctx.table.stripNull(want)) &&
-  !(ctx.table.isNullable(want) && unwrapParens(arg).kind === NodeKind.Null)
+  ctx.table.isCallback(want) && !(ctx.table.isNullable(want) && unwrapParens(arg).kind === NodeKind.Null)
 
 /**
  * A `CPtr | null` parameter of a `declare function` takes the literal `null`

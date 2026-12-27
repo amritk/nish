@@ -285,8 +285,10 @@ An array is written `declare const name: CAddress`, the address of its first
 element and no length, so how far it reads is the program's to know:
 `readCBytes(name, n)` past the array's end reads what follows it, as C would.
 The binding cannot be assigned (NL2942), so no program moves C's array. One
-whose elements are `volatile`, or structs with a `volatile` field, is listed
-(`address.h`).
+whose elements are `volatile`, or structs with a `volatile` field at any depth,
+nameless members and typedefs of arrays included, is listed (`address.h`). So is
+one of a struct whose name a tag and a typedef share, as clang spells both the
+same and either may be the `volatile` one.
 
 Three spellings carry more of the header into the module, each through the
 same `word` check. A struct the header only names becomes `declare class X {}`
