@@ -16,7 +16,8 @@ that names the rule. Nothing is open. What no test reaches is under
 | --- | --- |
 | `std/png.ts` | `readPngSize`, `decodePng`, and the class `Reader` they share: `readHeader`, `checkChunk`, `readChunks`, `readChunk`, `readPalette`, `readAlpha`, `inflatedSize`, `joinData`, `inflate`, `drawAll`, `drawValues`, `drawSamples`; `unfilter` and `paeth` |
 
-Out of scope: decompression and the CRC-32 and Adler-32 sums, which are `nish/compress`'s ([compress.md](compress.md)), `readBytesSync`
+Out of scope: decompression and the CRC-32 and Adler-32 sums, which are
+`nish/compress`'s ([compress.md](compress.md)), `readBytesSync`
 ([runtime.md](runtime.md)), and whatever a program does with the pixels.
 
 ## Threat model
@@ -51,8 +52,8 @@ None.
 
 A decode holds three arrays at once: the compressed data, which is at most the
 file; the inflated data, at most 8 bytes a pixel (16 bits a sample, with alpha)
-and one byte for each row of each pass; and the pixels, 4 bytes each. Each chunk is read once, and each
-row of the picture is unfiltered once and drawn once.
+and one byte for each row of each pass; and the pixels, 4 bytes each. Each chunk is
+read once, and each row of the picture is unfiltered once and drawn once.
 
 ## Properties verified
 
@@ -68,13 +69,14 @@ chunk gives with the bytes that are left before anything in it is read, and
 length.
 
 **Every checksum is checked.** The CRC-32 of each chunk up to `IEND`, skipped
-ones too, and the Adler-32 of the image data. Pinned by: `tests/cases/png_refused`.
+ones too, and the Adler-32 of the image data. Pinned by: `tests/cases/png_refused`,
+the "crc-" names and "data-checksum".
 
 **An index past the palette is refused**, not drawn as black. Pinned by:
 `tests/cases/png_refused`, "index-1-bit", "index-2-bits", "index-4-bits" and
 "index-8-bits".
 
-**The pixels are those of the picture.** 537 files are made with `node:zlib` by
+**The pixels are those of the picture.** 538 files are made with `node:zlib` by
 `tests/suite/png-images.js`, which knows the pixels it wrote: each colour type,
 depth and interlacing, each filter, and sizes that leave passes empty. Pinned by:
 `tests/cases/png_decode`.
@@ -86,11 +88,25 @@ every other condition of an `if` or a `?:` was made always true and then always
 false, and each `<`, `<=`, `>` and `>=` was moved by one. The `png_` programs ran again
 after each change, in the i32 number mode. A guard whose change altered nothing those
 programs print is untested: no test here shows what it is for, or that it is needed.
-@@SURVIVORS@@
+They were read one by one, and are of two kinds:
+
+- **Ranges that are only there for the prover.** It cannot see that an offset, a depth,
+  a pass or a length is in range, so the code asks again before it indexes, and no file
+  was found that gets the other answer: in `moved`, `readU8`, `readU16`, `readU32`,
+  `valuesOf`, `lastValueOf`, `passSide`, `rowBytes`, `byteOf`, `sampleAt`, `unfilter`,
+  `bitsPerPixel`, `joinData`, `drawAll`, `drawValues` and `drawSamples`, the first test
+  of `checkChunk`, the early return of `inflatedSize`, and `room < 0` and `end < 0` in
+  `decode`.
+- **Tests whose other answer gives the same picture**: a tie of Paeth's predictor,
+  `hasClear` beside a colour that is already none, `most > 0` and `v < 256` in `table`,
+  and `size > I32_MOST` beside `room < 0`, each of which covers for the other.
+
+One boundary is neither: that the image data may inflate to exactly as many times its
+size as DEFLATE can reach, and no more, is tested on both sides but not at the byte.
 
 ## Tests
 
-- `node tests/run.js png_`: `png_decode` compares 537 pictures with the pixels they
+- `node tests/run.js png_`: `png_decode` compares 538 pictures with the pixels they
   were made from, `png_refused` holds one spoiled file for each refusal, and
   `png_limits` the caller's budget.
 - The fuzz target `png` (`tests/fuzz/targets/png.ts`): an input is a whole file, read as

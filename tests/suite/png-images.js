@@ -246,6 +246,12 @@ const goodPictures = () => {
     ],
   })
   add("chunks", "suggested-palette", { ...usual, extra: [chunk("PLTE", Buffer.from([1, 2, 3]))] })
+  // 256 colours at most, whatever the depth of the picture is.
+  add("chunks", "suggested-palette-16-bit", {
+    ...usual,
+    depth: 16,
+    extra: [chunk("PLTE", Buffer.alloc(768, 7))],
+  })
   // Bits of a tRNS sample above the depth are ignored.
   add("chunks", "key-with-high-bits", { ...usual, colour: 0, depth: 4, clear: true, keyBits: 0xa50 })
   add("chunks", "alpha-for-each-colour", { ...usual, colour: 3, clear: true, alphaForAll: true })
