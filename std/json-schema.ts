@@ -428,7 +428,7 @@ const dialectNamed = (uri: string): i32 => {
 
 /** The dialect the schema `root` names in its `$schema`: draft-07 without one, `-1` for a dialect unknown here. */
 const dialectOf = (doc: JsonDocument, root: JsonValue): i32 => {
-  const named: i32 = doc.kind(root) === JSON_VALUE_OBJECT ? doc.get(root, "$schema") : JSON_VALUE_NONE
+  const named: i32 = doc.get(root, "$schema")
   if (named < 0) {
     return SCHEMA_DRAFT_07
   }
