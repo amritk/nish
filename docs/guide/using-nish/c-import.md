@@ -278,16 +278,52 @@ struct with a `volatile` field is listed and not bound. A program with threads
 may read a variable and not write it. See
 [C variables](interop.md#c-variables-declare-const-and-declare-let).
 
+A function pointer variable is a `CPtr` too, which Nish code cannot call. An
+array (`extern const char version[]`) is a
+[`CAddress`](interop.md#c-variables-declare-const-and-declare-let), the address
+of its first element: its length, if the header gives one, is not in the
+module.
+
+## Callbacks
+
+A parameter that is a pointer to a function is a function type, and the call
+[names a top-level function](interop.md#calling-c-from-nish-declare-function)
+of yours:
+
+```c
+int each(int (*_Nullable visit)(void *ctx, int n), void *_Nullable ctx);
+void sort(void *base, size_t count, size_t size,
+          int (*compare)(const void *, const void *));
+```
+
+```ts
+export declare function each(visit: ((arg0: CPtr | null, arg1: i32) => i32) | null, ctx: CPtr | null): i32
+export declare function sort(base: CPtr | null, count: u64, size: u64, compare: (arg0: CPtr | null, arg1: CPtr | null) => i32): void
+```
+
+Every pointer C hands the callback is a `CPtr | null`, a `char *` and one the
+header marks `_Nonnull` included. C may call the function only while the
+call you passed it to is running, so do not pass one to a function that keeps
+it for later, as `sqlite3_create_function` does. The header does not say which
+functions those are, and the module does not mark them.
+
+A callback the header marks `_Nullable` also takes `null`. An unmarked one does
+not: when the library's documentation says `NULL` is allowed, as SQLite's does
+for `sqlite3_exec`, set `"nullable": true` on that parameter in the
+[overrides file](#overrides-what-the-header-cannot-say).
+
 ## What is not bound
 
 The comment at the end of the module names every function, variable, struct and
 macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
-- a variadic function (`printf`), one that takes a `va_list`, one that takes
-  or returns a function pointer (a callback): a function that takes a callback
-  can be declared by hand, with a function type for that parameter (see
-  [a callback C calls](interop.md#calling-c-from-nish-declare-function));
+- a variadic function (`printf`), one that takes a `va_list`, one that returns
+  a function pointer, and one that takes a pointer to one spelled in place
+  (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
+  an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
+- a function whose [callback](#callbacks) takes or returns a struct by value,
+  is variadic, takes another function pointer, or returns a pointer;
 - an `inline` function that is not `static`, and a `static` one the header
   gives no body, which have no symbol to link, and a `static` one whose C
   wrapper clang does not compile. Any other `static` function whose type this
@@ -314,8 +350,10 @@ bind today:
 - a function declared `_Noreturn` or `noreturn`, with a calling convention
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
-- a variable that is an array, a union, a struct with no `declare class`,
-  `volatile`, thread-local, `static`, weak, `dllimport` on a Windows target,
+- a variable that is a pointer to an array, a union, a struct with no
+  `declare class`, `volatile`, an array whose elements or their fields are
+  `volatile` or of a type `nish c-import` cannot read (`_Atomic`, `typeof`),
+  thread-local, `static`, weak, `dllimport` on a Windows target,
   or declared with an `asm` label, an `alias` attribute or its own alignment;
   a variable called `errno`, or named like a function the C library or the
   start-up code defines (`puts`, `main`); and every variable on wasm32, which

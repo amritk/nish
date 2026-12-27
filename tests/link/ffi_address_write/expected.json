@@ -1,0 +1,1 @@
+{"file":"tests/link/ffi_address_write/main.ts","line":5,"column":3,"endLine":5,"endColumn":8,"severity":"error","code":"NL2943","doc":"docs/reference/diagnostics/nl2xxx.md#nl2943","message":"Cannot assign to `table` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable"}

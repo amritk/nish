@@ -4207,17 +4207,23 @@ function callbackNamedMessage(shown: string, callee: string): string -> @callbac
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
+function callbackNullMessage(callee: string): string -> @callbackNullMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
 function checkCallbackArgument(ctx: CheckContext, arg: Node, scope: Scope, want: i32, callee: string): i32 -> @checkCallbackArgument [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: callee want
-  calls: CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync FunctionSig.requiredArity FunctionSig.writtenArity Scope.lookup StringSet.constructor TypeTable.assignable asyncReferenceMessage callbackArrowMessage callbackCaptureMessage callbackMethodMessage callbackNamedMessage callbackTemplateMessage checkExpression declaredNames firstCapture foreignReferenceMessage guardReferenceMessage isGuardType nish_array_grow nish_panic_index nish_str_eq partialReferenceMessage referenceTypeOf unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.template#0 CheckContext.errorType#0 CheckContext.signature#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 declaredNames#0 firstCapture#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 checkExpression#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 checkExpression#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
+  calls: CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync FunctionSig.requiredArity FunctionSig.writtenArity Scope.lookup StringSet.constructor TypeTable.assignable asyncReferenceMessage callbackArrowMessage callbackCaptureMessage callbackMethodMessage callbackNamedMessage callbackNullMessage callbackTemplateMessage checkExpression declaredNames firstCapture foreignReferenceMessage guardReferenceMessage isGuardType nish_array_grow nish_panic_index nish_str_eq partialReferenceMessage referenceTypeOf unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.template#0 CheckContext.errorType#0 CheckContext.signature#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 CheckContext.errorType#1 declaredNames#0 firstCapture#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 checkExpression#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 checkExpression#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 checkExpression#2 Scope.lookup#0 checkExpression#2 checkExpression#2
   stackSites=1 stackLocals=1
-  local -51:9 bare: Node (const)
-  callee -51:16 unwrapParens -> @unwrapParens
+  local -54:9 bare: Node (const)
+  callee -54:16 unwrapParens -> @unwrapParens
+  callee -52:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -52:32 callbackNullMessage -> @callbackNullMessage
   local -49:11 own: StringSet (const)
   callee -49:17 new StringSet -> @StringSet.constructor
   callee -48:5 declaredNames -> @declaredNames
@@ -4395,7 +4401,7 @@ function refuseCharSign(contexts: CheckContext[], mode: BuildMode): void -> @ref
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign
-  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher TypeTable.isFnRef classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList refuseCharSign rejectDynAcrossAbi
+  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher TypeTable.isCallback classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList refuseCharSign rejectDynAcrossAbi
   pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0
   pointer mode: size=16 writesThrough=false captured=false passedTo=refuseCharSign#1 hostVisible#0
   stackSites=1 stackLocals=1
@@ -4422,7 +4428,7 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   local +26:17 at: Node (const)
   local +29:17 callback: boolean (const)
   callee +29:28 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +29:45 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +29:45 TypeTable.isCallback -> @TypeTable.isCallback
   callee +30:28 holdsFnRef -> @holdsFnRef
   callee +31:13 CheckContext.error -> @CheckContext.error
   callee +31:27 hostReferenceMessage -> @hostReferenceMessage

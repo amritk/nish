@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1138
+export const RULE_COUNT: i32 = 1141
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -289,8 +289,6 @@ const diagnosticRules = (): string[] => [
   "NL2592",
   "`sort` takes one comparator: write `xs.sort((a, b) => a - b)`, a function answering a negative number, zero or a positive number (without one JavaScript compares the elements as strings)",
   "NL2619",
-  ", and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls",
-  "NL2882",
   "` is a `Secret` parameter, which its caller owns and wipes: wiped here, the caller would go on reading zeros and wipe it again. Leave the wipe to the caller, which knows when it is done",
   "NL2548",
   " and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`",
@@ -369,6 +367,8 @@ const diagnosticRules = (): string[] => [
   "NL2703",
   "` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead",
   "NL2589",
+  ", and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls",
+  "NL2882",
   ": a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one",
   "NL2903",
   "` is given the address of the function named at the call, so a reference held in a variable or computed by an expression cannot be its callback; name the function itself",
@@ -387,6 +387,8 @@ const diagnosticRules = (): string[] => [
   "NL2772",
   "`: a `Mutex` reaches a task as its argument or as a field of the class its argument is, never deeper, so which tasks share a lock is a question the checker can answer",
   "NL2473",
+  " takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`",
+  "NL2941",
   "` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead",
   "NL2844",
   "` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested",
@@ -395,6 +397,8 @@ const diagnosticRules = (): string[] => [
   "NL2431",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
   "NL2466",
+  "` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `",
+  "NL2942",
   "`, which is not associative: `parallelReduce` folds each block from the identity and then combines the blocks, which is a left fold only for an associative operator",
   "NL2349",
   "` has both a parameter with a default and a rest parameter, which this version does not combine: write every argument before the rest, or pass the rest as an array",
@@ -565,6 +569,8 @@ const diagnosticRules = (): string[] => [
   "NL3064",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
+  "` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable",
+  "NL2943",
   "` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's",
   "NL2327",
   "` writes the argument `exposeWith` hands it, a channel out of `expose` its result type does not name: return what it computes instead",
@@ -1137,6 +1143,8 @@ const diagnosticRules = (): string[] => [
   "NL2609",
   " is not supported yet; keep the class's own `kind` field and `switch` on it",
   "NL2935",
+  ", and a C variable is a scalar, a `CPtr`, a `CAddress` or a `declare class`",
+  "NL2927",
   "` is generic: a function reference names one non-generic top-level function",
   "NL2725",
   "` mentions a type parameter no other argument binds; annotate the parameter",
@@ -1343,8 +1351,6 @@ const diagnosticRules = (): string[] => [
   "NL2611",
   "Template literal hole must be string, number, or boolean, got ",
   "NL2238",
-  ", and a C variable is a scalar, a `CPtr` or a `declare class`",
-  "NL2927",
   "` is a built-in type name and cannot be used for a type alias",
   "NL2275",
   "`; a function argument must have exactly its parameter's type",
