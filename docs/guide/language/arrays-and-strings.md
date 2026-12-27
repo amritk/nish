@@ -246,8 +246,9 @@ array's record. Two rules follow.
 
 - **Do not use the answer after the array changes.** After a `push` or a `pop`,
   or a store to that element, find it again. The compiler refuses a `push` or
-  `pop` through the array's own name while the answer is in use, as it does for
-  `const p = items[0]`. It does not follow a second name for the same array.
+  `pop` it can see while the answer is in use, as it does for
+  `const p = items[0]`: through the array's own name, or through a second name
+  this function gives it. [Bounds](#bounds) says which names it follows.
 - **Write the callback in the call, and keep it to reading** (NL2944). It must be
   an arrow function written there, so `items.find((item) => isFree(item))` and
   not `items.find(isFree)`. It may read arrays and write a record's fields. It
@@ -445,7 +446,22 @@ export const main = (): i32 => {
 An array of arrays is written `i32[][]`. An array of an `interface` type
 that no class implements stores the records themselves back to back, which
 is why holding one of its elements across a `push` onto the same array is
-refused. An array of class instances, of an interface some class implements,
+refused.
+
+A second name for the array counts too: after `const qs = ps`, an
+element of `ps` cannot be held across `qs.push(...)`, and two parameters of
+one element type are treated as the same array. The parameter of a callback
+given to a method such as `forEach` is not, when the function shows which arrays
+the method passes it.
+
+`xs` and `ys` are one array after `const pick = c ? xs : ys`, and so are the
+array fields of two objects pushed into one array. A literal, a `Map`, a `Set`
+or a `Result` that holds the array gives it a second name too. A function or
+constructor you call by its name does not, so what one returns or keeps is not
+checked. Index the array again after the `push`, or copy the fields you need out
+first.
+
+An array of class instances, of an interface some class implements,
 or of a `T | null` holds a pointer to each element instead
 ([Arrays of records are contiguous](../../reference/language/expressions.md#arrays-of-records-are-contiguous)).
 

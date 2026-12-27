@@ -462,6 +462,15 @@ string.
 | U-FUTURE-COLON-VERSION | `isUri("s://[v1:a]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1:a]"'` | a colon for the point |
 | U-FUTURE-BRACKET | `isUri("s://[v1.[]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.[]"'` | a bracket after the point |
 | U-FUTURE-SLASHLESS | `isUri("s://[v1.a@b]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.a@b]"'` | an at sign after the point |
+| U-FUTURE-PCT | `isUri("s://[v1.%41]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.%41]"'` | a percent-encoded letter after the point |
+| U-FUTURE-PCT-UPPER | `isUri("s://[v1.%C3a]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.%C3a]"'` | a percent-encoded octet first, with an upper-case digit |
+| U-FUTURE-PCT-LOWER | `isUri("s://[v1.a%c3b]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.a%c3b]"'` | a percent-encoded octet in the middle, with a lower-case digit |
+| U-FUTURE-PCT-LAST | `isUri("s://[v1.a:b%41]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.a:b%41]"'` | a percent-encoded octet last |
+| U-FUTURE-PCT-CUT | `isUri("s://[v1.a%4]")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.a%4]"'` | a percent-encoding cut by the bracket |
+| U-FUTURE-COLON | `isUri("s://[v1.a:b]")` | `true` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[v1.a:b]"'` | a colon after the point |
+| U-FUTURE-SUB-DELIMS | `isUri("s://[vF.!$&]")` | `true` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[vF.!$&]"'` | sub-delims alone after the point |
+| R-FUTURE-PCT | `isUriReference("//[v1.%41]/a")` | `false` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"//[v1.%41]/a"'` | a percent-encoded letter in the IPvFuture of a relative reference |
+| R-FUTURE-COLON | `isUriReference("//[v1.a:b]/a")` | `true` | R-IPVFUTURE | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"//[v1.a:b]/a"'` | an IPvFuture in a relative reference |
 | U-ASCII-SCHEME | `isUri("sé:a")` | `false` | R-ASCII | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"sé:a"'` | a character past ASCII in the scheme |
 | U-ASCII-USER | `isUri("s://é@h")` | `false` | R-ASCII | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://é@h"'` | a character past ASCII in the user |
 | U-ASCII-HOST | `isUri("s://é")` | `false` | R-ASCII | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://é"'` | a character past ASCII in the host |

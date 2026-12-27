@@ -444,11 +444,58 @@ function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.fi
   local +1:12 i: i32 (let)
   local +2:11 x: P (const)
   callee +3:9 (p) => ... -> @nish_main$arrow8
+function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.find$$P$fn.16.nish_main$arrow9 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: xs
+  calls: nish_main$arrow9
+  pointer xs: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  local +2:11 x: P (const)
+  callee +3:9 (p) => ... -> @nish_main$arrow9
+function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.find$$P$fn.17.nish_main$arrow10 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: xs
+  calls: nish_main$arrow10
+  pointer xs: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  local +2:11 x: P (const)
+  callee +3:9 (p) => ... -> @nish_main$arrow10
 import Map from "nish/collections" -> generic class Map
 import Array.prototype.find from "nish/array" -> generic function find
 import Array.prototype.some from "nish/array" -> generic function some
 struct P (interface) size=4 align=4
   field x: i32 index=0 offset=0
+struct Dot (interface) size=8 align=4
+  field kind: Kind.Dot index=0 offset=0 readonly
+  field r: i32 index=1 offset=4
+struct Bar (interface) size=8 align=4
+  field kind: Kind.Bar index=0 offset=0 readonly
+  field w: i32 index=1 offset=4
+struct Note (interface) size=16 align=8
+  field text: string index=0 offset=0
+  field marks: i32[] index=1 offset=8
+function size(s: Dot | Bar): i32 -> @size
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function barOf(w: i32): Dot | Bar -> @barOf
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: w
+  calls: nish_alloc_struct
+  stackSites=0 stackLocals=0
+  local +0:9 bar: Bar (const)
+function noteOf(text: string): Note | null -> @noteOf
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: text
+  calls: nish_alloc_struct nish_str_eq
+  stackSites=0 stackLocals=0
+function weigh(n: Note | null): i32 -> @weigh
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer n: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function isTwo(p: P): boolean -> @isTwo
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer p: size=4 writesThrough=false captured=false
@@ -460,7 +507,7 @@ function count(ps: readonly P[]): i32 -> @count
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish.Map$str$i32.constructor nish.Map$str$i32.set nish.find$$P$fn.16.nish_main$arrow0 nish.find$$P$fn.16.nish_main$arrow1 nish.find$$P$fn.16.nish_main$arrow2 nish.find$$P$fn.16.nish_main$arrow3 nish.find$$P$fn.16.nish_main$arrow4 nish.find$$P$fn.16.nish_main$arrow5 nish.find$$P$fn.16.nish_main$arrow6 nish.find$$P$fn.16.nish_main$arrow7 nish.find$$P$fn.16.nish_main$arrow8 nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_from_i32
+  calls: barOf nish.Map$str$i32.constructor nish.Map$str$i32.set nish.find$$P$fn.16.nish_main$arrow0 nish.find$$P$fn.16.nish_main$arrow1 nish.find$$P$fn.16.nish_main$arrow2 nish.find$$P$fn.16.nish_main$arrow3 nish.find$$P$fn.16.nish_main$arrow4 nish.find$$P$fn.16.nish_main$arrow5 nish.find$$P$fn.16.nish_main$arrow6 nish.find$$P$fn.16.nish_main$arrow7 nish.find$$P$fn.16.nish_main$arrow8 nish.find$$P$fn.16.nish_main$arrow9 nish.find$$P$fn.17.nish_main$arrow10 nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_from_i32 noteOf
   stackSites=4 stackLocals=2
   local +0:9 ps: P[] (const)
   local +1:9 seen: i32[] (const)
@@ -493,6 +540,16 @@ function main(): i32 -> @nish_main [exported entry]
   local +31:9 byLoop: P | undefined (const)
   callee +31:18 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow8
   local +32:16 q: P (const)
+  local +41:9 shape: Dot | Bar (const)
+  callee +41:17 barOf -> @barOf
+  local +42:9 byUnion: P | undefined (const)
+  callee +42:19 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow9
+  callee +42:34 size -> @size
+  local +44:9 note: Note | null (const)
+  callee +44:16 noteOf -> @noteOf
+  local +45:9 byNullable: P | undefined (const)
+  callee +45:22 find<P, (p) => ...> -> @nish.find$$P$fn.17.nish_main$arrow10
+  callee +45:37 weigh -> @weigh
 function (p) => ...(p: P): boolean -> @nish_main$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isTwo
@@ -554,6 +611,20 @@ function (p) => ...(p: P, ps: P[]): boolean -> @nish_main$arrow8
   pointer ps: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 q: P (const)
+function (p) => ...(p: P, shape: Dot | Bar): boolean -> @nish_main$arrow9
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: shape
+  calls: size
+  pointer p: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:34 size -> @size
+function (p) => ...(p: P, note: Note | null): boolean -> @nish_main$arrow10
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: weigh
+  pointer p: size=4 writesThrough=false captured=false
+  pointer note: size=16 writesThrough=false captured=false passedTo=weigh#0
+  stackSites=0 stackLocals=0
+  callee +0:37 weigh -> @weigh
 function same<i32>(a: i32, b: i32): boolean -> @same$i32 [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

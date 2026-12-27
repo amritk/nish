@@ -1,0 +1,2 @@
+`r` refers to an element of `xs`, and `out.push(...)` may move or reuse that storage
+index `xs` again afterwards rather than holding the element across it

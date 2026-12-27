@@ -87,6 +87,40 @@ function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (field) => ... -> @leadsToInline$arrow1
+function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsClassOf$arrow0
+  calls: holdsClassOf$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @holdsClassOf$arrow0
+function some<Local, (known) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.ArrayNames.joinParameter$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ArrayNames.joinParameter$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (known) => ... -> @ArrayNames.joinParameter$arrow0
+function some<Node, (p) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.31.ArrayNames.parameterRead$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ArrayNames.parameterRead$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (p) => ... -> @ArrayNames.parameterRead$arrow0
+function some<ArrayPlace, (left) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.24.RefWalk.sameArray$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.sameArray$arrow0
+  calls: RefWalk.sameArray$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (left) => ... -> @RefWalk.sameArray$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -3426,7 +3460,7 @@ function jfFind(s: string, from: i32, to: i32, a: i32, b: i32): i32 -> @nish.jfF
 function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLiteral
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from s to
-  calls: nish.jfIpv6Range nish.jfIsHex nish.jfLower nish.jfUnitAt nish.jfUriRun
+  calls: nish.jfFind nish.jfIpv6Range nish.jfIsHex nish.jfLower nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   callee +0:21 jfLower -> @nish.jfLower
   callee +0:29 jfUnitAt -> @nish.jfUnitAt
@@ -3437,7 +3471,8 @@ function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLitera
   callee +5:28 jfUnitAt -> @nish.jfUnitAt
   callee +8:34 jfUnitAt -> @nish.jfUnitAt
   local +11:9 rest: i32 (const)
-  callee +15:10 jfUriRun -> @nish.jfUriRun
+  callee +15:10 jfFind -> @nish.jfFind
+  callee +15:48 jfUriRun -> @nish.jfUriRun
 function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @nish.jfAuthority
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from iri s to

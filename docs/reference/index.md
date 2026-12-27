@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 50 modules.
+Drawing into a frame of pixels and making short sounds: 53 modules.
 
 </scalar-card>
 
@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 66 modules.
 
 </scalar-card>
 
@@ -201,6 +201,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
+| [`nish/gfx/shapes`](gfx/shapes.md) | The shapes a scene starts from: a box, a plane, a sphere, a cylinder, a cone and a torus, ready for `gfxMesh`. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
@@ -220,8 +221,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/texture.wasm32`](gpu/texture.wasm32.md) |  |
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
+| [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |
+| [`nish/sound/mixer`](sound/mixer.md) | Sounds placed in a world, and heard by two ears in it. |
 | [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
@@ -320,9 +323,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
+| [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |
 | [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
 | [`nish/net/tls/record-server`](net/tls/record-server.md) | A TLS 1.3 server over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls`'s `TlsServer`, sans-IO. |
 | [`nish/net/tls/record`](net/tls/record.md) | The TLS 1.3 record layer (RFC 8446 §5): the framing of a byte stream into records, the protection of one direction of it under a traffic secret, and the next secret a KeyUpdate moves to. |
+| [`nish/net/tls/record12`](net/tls/record12.md) | TLS 1.2 record protection for the opt-in client profile (`docs/wp75-tls-client-reach.md`): RFC 5246 §6.2.3.3 AEAD records under AES-GCM (RFC 5288) and ChaCha20-Poly1305 (RFC 7905). |
 | [`nish/net/tls/schedule`](net/tls/schedule.md) | The TLS 1.3 key schedule and transcript hash (RFC 8446 §4.4.1, §7.1, §7.3) for the three cipher suites `nish/net/tls` negotiates. |
 | [`nish/net/tls/ticket`](net/tls/ticket.md) | TLS 1.3 session tickets a server seals for itself (RFC 8446 §4.6.1), and the strike register that makes each one single-use (§8.1). |
 | [`nish/net/tls/verify`](net/tls/verify.md) | The TLS client's one authentication seam: whether the server a `TlsRecordClient` reached is the one its `serverName` says, decided at `TLS_RECORD_AUTH` and handed to the connection as its verdict. |

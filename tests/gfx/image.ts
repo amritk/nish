@@ -56,7 +56,7 @@ const CELL: i32 = 8
 const NONE: f64 = 0.0
 const FULL: f64 = 1.0
 // The floats an instance is: x, y, half size and slot, then u, v, layer and
-// mip level. The images have one level, so a level past 0 only minifies.
+// mip level. Every image is made with one level, so a level past 0 only minifies.
 const INSTANCE_FLOATS: i32 = 8
 
 // A cell reads one point of its image, so the grid holds no blend of two
@@ -138,6 +138,7 @@ const wrote = (done: boolean): void => {
 /** Declares an image of the size, layers and format. */
 const made = (width: i32, height: i32, layers: i32, format: i32): i32 => {
   const desc = new GfxImageDesc(width, height)
+  desc.mips = false
   desc.layers = layers
   desc.format = format
   return gfxImage(desc)
@@ -174,6 +175,7 @@ const paint = (): void => {
     greys.push(255)
   }
   const desc = new GfxImageDesc(8, 1)
+  desc.mips = false
   IMAGES[2] = gfxImage(desc)
   wrote(gfxImageWrite(IMAGES[2], 0, greys))
   IMAGES[3] = made(8, 1, 1, GFX_FORMAT_RGBA8)

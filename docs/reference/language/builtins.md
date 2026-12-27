@@ -4487,8 +4487,8 @@ what comes back (`arr_find_callback_writes`), as under Node.
 [stores its records inline](expressions.md#arrays-of-records-are-contiguous). Writing a
 field of the answer writes the array's record, as under Node
 (`arr_find_inline`), and holding the answer across a `push` or `pop` of the
-array is refused as for `ps[i]` (`reject_arr_find_held_push`,
-`_default_held_push`). So is `ps.find(f) ?? d` beside something that moves the
+array, through a second name as well (`reject_arr_find_alias`), is refused as
+for `ps[i]` (`reject_arr_find_held_push`, `_default_held_push`). So is `ps.find(f) ?? d` beside something that moves the
 array first: as an operand (`_default_operand`), as the argument of a `push`
 (`_default_pushed`) or as the record a field is stored in (`_default_stored`).
 

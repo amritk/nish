@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 8cc734a8f48fbc4c4d57a2dfd0475d3b48204d471a3ead295e0ee651a08b7f2d
+// vector-contract-sha256: eca6615918875e59386cb014bd3b0a26377494191c315056275b76d679ca466d
 
 import { Suite } from "nish/testing";
 import { isIri, isIriReference } from "nish/json-format";
@@ -7561,6 +7561,132 @@ const clause_I_SAME_FUTURE_BRACKET = (t: Suite): boolean => t.eqBool("[I-SAME-FU
 const clause_I_SAME_FUTURE_SLASHLESS = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-SLASHLESS] an at sign after the point (R-ASCII-SAME, R-SAME)", isIri("s://[v1.a@b]"), false);
 
 /**
+ * a percent-encoded letter after the point
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_PCT = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-PCT] a percent-encoded letter after the point (R-ASCII-SAME, R-SAME)", isIri("s://[v1.%41]"), false);
+
+/**
+ * a percent-encoded octet first, with an upper-case digit
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_PCT_UPPER = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-PCT-UPPER] a percent-encoded octet first, with an upper-case digit (R-ASCII-SAME, R-SAME)", isIri("s://[v1.%C3a]"), false);
+
+/**
+ * a percent-encoded octet in the middle, with a lower-case digit
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_PCT_LOWER = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-PCT-LOWER] a percent-encoded octet in the middle, with a lower-case digit (R-ASCII-SAME, R-SAME)", isIri("s://[v1.a%c3b]"), false);
+
+/**
+ * a percent-encoded octet last
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_PCT_LAST = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-PCT-LAST] a percent-encoded octet last (R-ASCII-SAME, R-SAME)", isIri("s://[v1.a:b%41]"), false);
+
+/**
+ * a percent-encoding cut by the bracket
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_PCT_CUT = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-PCT-CUT] a percent-encoding cut by the bracket (R-ASCII-SAME, R-SAME)", isIri("s://[v1.a%4]"), false);
+
+/**
+ * a colon after the point
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_COLON = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-COLON] a colon after the point (R-ASCII-SAME, R-SAME)", isIri("s://[v1.a:b]"), true);
+
+/**
+ * sub-delims alone after the point
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_FUTURE_SUB_DELIMS = (t: Suite): boolean => t.eqBool("[I-SAME-FUTURE-SUB-DELIMS] sub-delims alone after the point (R-ASCII-SAME, R-SAME)", isIri("s://[vF.!$&]"), true);
+
+/**
+ * a percent-encoded letter in the IPvFuture of a relative reference
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_R_SAME_FUTURE_PCT = (t: Suite): boolean => t.eqBool("[R-SAME-FUTURE-PCT] a percent-encoded letter in the IPvFuture of a relative reference (R-ASCII-SAME, R-SAME)", isIriReference("//[v1.%41]/a"), false);
+
+/**
+ * an IPvFuture in a relative reference
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_R_SAME_FUTURE_COLON = (t: Suite): boolean => t.eqBool("[R-SAME-FUTURE-COLON] an IPvFuture in a relative reference (R-ASCII-SAME, R-SAME)", isIriReference("//[v1.a:b]/a"), true);
+
+/**
  * every IRI is an IRI reference
  *
  * R-REFERENCE — RFC 3987 §2.2, DEFINITION:
@@ -8341,6 +8467,15 @@ export const main = (): i32 => {
   ran = `${ran}${clause_I_SAME_FUTURE_COLON_VERSION(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_FUTURE_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_FUTURE_SLASHLESS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_PCT_UPPER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_PCT_LOWER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_PCT_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_PCT_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_FUTURE_SUB_DELIMS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_SAME_FUTURE_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_SAME_FUTURE_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_IRI_IS_REFERENCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_UNRESERVED(t) ? "1" : "0"}`;
   const code: i32 = t.done();

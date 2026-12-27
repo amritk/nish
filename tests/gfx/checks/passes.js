@@ -1433,13 +1433,23 @@ export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${fi
   return grid
 }
 
-/** Each of `mutants` drawn by the page built in `dir` from tests/gfx/`file`.ts, whose cells read `grid`. */
+/**
+ * Each of `mutants` drawn by the page built in `dir` from tests/gfx/`file`.ts,
+ * whose cells read `grid`. A mutant edits page-gfx.mjs, or its `source`, a page
+ * file that imports no other: tests/gfx/chromium.js serves one page file from
+ * elsewhere, so a mutant page-gfx.mjs imports the edited `source` from `dir`,
+ * which it serves at /app/.
+ */
 export const drawnMutants = (helpers, { file, dir, grid, mutants }) => {
   const pages = path.join(helpers.buildDir, `gfx-${file}-drawn`)
   fs.rmSync(pages, { recursive: true, force: true })
   fs.mkdirSync(pages, { recursive: true })
-  mutants.forEach(({ guard, was, to, cells }, i) => {
-    const copy = writePages(pages, `page-${i}`, [[was, to]])
+  mutants.forEach(({ guard, was, to, cells, source }, i) => {
+    let copy = writePages(pages, `page-${i}`, [[was, to]], source)
+    if (copy.file !== null && source !== undefined) {
+      fs.copyFileSync(path.join(path.dirname(copy.file), source), path.join(dir, `mutant-${i}.mjs`))
+      copy = writePages(pages, `page-${i}`, [[`"./${source}"`, `"/app/mutant-${i}.mjs"`]])
+    }
     const answer = copy.file === null ? {} : chromiumRead(helpers, dir, copy.file)
     const pixels = answer.pixels ?? []
     const got = gridRead(pixels)
