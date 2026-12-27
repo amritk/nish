@@ -21,14 +21,12 @@ import { runFfiStructChecks } from "../ffi-struct.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
-  INDEX_OF_ANY_EDGES,
+  IS_MACHO,
   LINK_JOBS,
   LINK_READ_LATER,
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
-  TEXT_EDGES,
-  TEXT_REFUSALS,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
@@ -37,6 +35,7 @@ import {
   cases,
   casesDir,
   check,
+  ciJob,
   clearCaseState,
   dealtHere,
   doNothing,
@@ -64,7 +63,11 @@ import {
   spawnNish,
   wasmHostLink,
   wasmHostTools,
+  linkedSpecimens,
+  pickedLinkTests,
+  picks,
 } from "./harness.js"
+import { INDEX_OF_ANY_EDGES, TEXT_EDGES, TEXT_REFUSALS, withoutExact } from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
@@ -77,7 +80,7 @@ export const stdTemporalTzdataSections = () => {
   // build with the flag runs, a zone the source never names misses under
   // `named` with a note naming the full flag, and a wasm32 build that reaches
   // the host's database at two sites is refused once.
-  if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
+  if (SHARD === 1 && picks("temporalTzdata") && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
     const tzDir = path.join(buildDir, "temporal-tzdata")
     fs.rmSync(tzDir, { recursive: true, force: true })
     fs.mkdirSync(tzDir, { recursive: true })
@@ -287,14 +290,17 @@ export const poolLinkSelectedSections = async () => {
   // log moves while the pool runs. A program of `LINK_SERIAL` holds the report
   // at its place until the pool has drained and it has run alone; the programs
   // after it are reported then, in order, with it.
-  const linkSelected = linkTests.filter((name) => (!only || name.includes(only)) && linkShard(name) === SHARD)
+  const linkSelected = pickedLinkTests.filter((name) => linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
   // `--link-results`: a program whose every input matches a run in which all
   // its checks passed replays that run's record (tests/link-results.js). An
   // `--update-link-goldens` run writes goldens, so it neither reads nor keeps.
   const linkResults = openLinkResults({
     file: UPDATE_LINK_GOLDENS ? null : LINK_RESULTS_FILE,
-    base: LINK_RESULTS_FILE === null ? "" : linkResultsBase({ nish: NISH, argv: process.argv.slice(2) }),
+    base:
+      LINK_RESULTS_FILE === null
+        ? ""
+        : linkResultsBase({ nish: NISH, argv: withoutExact(process.argv.slice(2)) }),
     never: LINK_READ_LATER,
   })
   const runOrReplay = async (name) => {
@@ -344,7 +350,7 @@ export const crossLinkSections = async () => {
   // program prints, reads a file and keeps its lines in SQLite, so the runtime,
   // the C library and runtime/sqlite/ must all be built for the target. The
   // refusals (src/compile.ts `crossLinkFor`) are checked here too: NL3066 and
-  // NL3068 also have tests/wordings cases, and NL3067 and NL3065 are provoked
+  // NL3068 also have tests/wordings and tests/link/cross_* cases, and NL3067 and NL3065 are provoked
   // only here (tests/wordings/unreachable.txt).
   if (dealtHere("crossLink")) {
     const crossDir = path.join(buildDir, "cross-link")
@@ -415,6 +421,124 @@ export const main = (): i32 => {
       !fs.existsSync(path.join(crossDir, `${out}-ir`))
     const detail = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
 
+    // WP78 S3: the release guide's workflow. Its `Build` and `Archive` steps are
+    // read out of the page and run here, by `bash -e` as a runner does, on
+    // examples/release-binaries and with the compiler under test as `nish`: the
+    // `linux` job's on Linux, the `macos` job's on macOS. That lane is deferred on
+    // a pull request, so Linux also runs the `macos` job's with stand-ins for
+    // `nish` and `lipo`, which hold the page's triples, paths and names. The steps
+    // that install, attest, upload and publish need GitHub and are not run.
+    const recipe = fs.readFileSync(path.join(root, "docs/guide/using-nish/releasing-binaries.md"), "utf8")
+    const recipeDir = (job) => path.join(crossDir, `recipe-${job}`)
+    /** The script of the step `name` of the page's `job`; one that fails if the page has none. */
+    const recipeStep = (job, name) => {
+      const yaml = /^```yaml\n([\s\S]*?)^```/m.exec(recipe)?.[1] ?? ""
+      const run = new RegExp(`^ {6}- name: ${name}\\n {8}run: \\|\\n((?: {10}.*\\n?|\\n)+)`, "m").exec(
+        ciJob(yaml, job)
+      )
+      return run === null
+        ? `echo "the page's ${job} job has no ${name} step" >&2; exit 9\n`
+        : run[1].replace(/^ {10}/gm, "")
+    }
+    /** The line of the page's `sh` fences that holds `needle`; one that fails if none does. */
+    const recipeLine = (needle) =>
+      [...recipe.matchAll(/^```sh\n([\s\S]*?)^```/gm)]
+        .flatMap((m) => m[1].split("\n"))
+        .find((l) => l.includes(needle)) ?? `echo "the page has no command with ${needle}" >&2; exit 9`
+    /** Runs `script` in `dir` of the directory `job` was built in, with that job's `bin/` first on PATH. */
+    const recipeRun = (job, script, dir = "") =>
+      spawnSync("bash", ["-e", "-c", script], {
+        cwd: path.join(recipeDir(job), dir),
+        encoding: "utf8",
+        env: env({
+          PATH: `${path.join(recipeDir(job), "bin")}${path.delimiter}${process.env.PATH}`,
+          NISH_SYSROOT: "",
+        }),
+      })
+    /** Makes the directory `job` is built in: the example, and the `tools` its PATH starts with, by name. */
+    const recipeCheckout = (job, tools) => {
+      fs.mkdirSync(path.join(recipeDir(job), "bin"), { recursive: true })
+      fs.copyFileSync(
+        path.join(root, "examples/release-binaries/main.ts"),
+        path.join(recipeDir(job), "main.ts")
+      )
+      for (const [name, script] of Object.entries(tools)) {
+        fs.writeFileSync(path.join(recipeDir(job), "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+      }
+    }
+    /** Runs the page's `job` on the example, and checks what it archived and that the page's checksum line accepts it. `note` ends each check's name. */
+    const recipeBuild = (job, tools = { nish: `exec '${NISH}' "$@"` }, note = "") => {
+      const sumFile = `SHA256SUMS-${job}`
+      recipeCheckout(job, tools)
+      const built = recipeRun(job, recipeStep(job, "Build"))
+      const archived = recipeRun(job, recipeStep(job, "Archive"))
+      const release = path.join(recipeDir(job), "release")
+      const files = fs.existsSync(release) ? fs.readdirSync(release).sort().join(" ") : ""
+      check(
+        `cross_link: the release guide's ${job} job builds and archives both architectures${note}`,
+        built.status === 0 &&
+          archived.status === 0 &&
+          files === `${sumFile} hello-${job}-arm64.tar.gz hello-${job}-x86_64.tar.gz`,
+        `build: ${detail(built)}\narchive: ${detail(archived)}\nrelease/: ${files}`
+      )
+      // One archive beside the list, as someone who downloaded it has.
+      for (const arch of ["x86_64", "arm64"]) {
+        const download = `download-${arch}`
+        fs.mkdirSync(path.join(recipeDir(job), download))
+        const archive = `hello-${job}-${arch}.tar.gz`
+        const fetched = recipeRun(job, `cp release/${sumFile} release/${archive} ${download}`)
+        const sums = recipeRun(job, recipeLine(sumFile), download)
+        const unpacked = recipeRun(job, `tar -xzf ${archive}`, download)
+        check(
+          `cross_link: the release guide's checksum command accepts ${archive} alone, and it unpacks to hello${note}`,
+          fetched.status === 0 &&
+            sums.status === 0 &&
+            sums.stdout === `${archive}: OK\n` &&
+            unpacked.status === 0 &&
+            fs.existsSync(path.join(recipeDir(job), download, "hello")),
+          `${detail(fetched)}\n${detail(sums)}\n${detail(unpacked)}`
+        )
+      }
+    }
+    /** Runs the macOS `Archive` step again with the page's universal-binary lines where the page puts them. */
+    const recipeUniversal = () => {
+      const lines = ["mkdir dist/macos-universal", "lipo -create", "hello-macos-universal"]
+        .map((needle) => `${recipeLine(needle)}\n`)
+        .join("")
+      const r = recipeRun(
+        "macos",
+        `rm -r release\n${recipeStep("macos", "Archive").replace(/^cd release$/m, (cd) => lines + cd)}`
+      )
+      const sums = path.join(recipeDir("macos"), "release", "SHA256SUMS-macos")
+      const listed = fs.existsSync(sums) ? fs.readFileSync(sums, "utf8") : ""
+      return {
+        ok: r.status === 0 && listed.includes("  hello-macos-universal.tar.gz\n"),
+        detail: `${detail(r)}\n${listed}`,
+      }
+    }
+    /** Whether a run of an unpacked binary exited 0 and named the machine it was built for. */
+    const greets = (r, machine) => r.status === 0 && r.stdout === `hello from ${machine}\n`
+    // The page ends its statements with `;`, as every guide page does, and the
+    // formatted example does not. The example alone opens with a doc comment.
+    const pageProgram = (/^```ts\n([\s\S]*?)^```/m.exec(recipe)?.[1] ?? "").replace(/;$/gm, "")
+    check(
+      "cross_link: the release guide's program is examples/release-binaries/main.ts",
+      pageProgram.length > 0 &&
+        fs
+          .readFileSync(path.join(root, "examples/release-binaries/main.ts"), "utf8")
+          .replace(/^\/\*\*[\s\S]*?\*\/\n/, "") === pageProgram,
+      pageProgram
+    )
+    /** A counted skip for `what`, or a failure on CI's x86-64 Linux runner, which installs every tool this section uses. */
+    const lacking = (what, missing) => {
+      const text = `cross_link: ${what}: ${missing.join(", ")} not installed`
+      if (process.env.GITHUB_ACTIONS === "true" && process.platform === "linux" && process.arch === "x64") {
+        check(text, false, "CI installs these, and a skip there would read as a pass nobody ran")
+      } else {
+        skip(text)
+      }
+    }
+
     if (process.platform === "darwin") {
       // A Linux triple from macOS: refused before anything is compiled.
       const r = link("linux-from-mac", ["--target", "x86_64-unknown-linux-gnu"], { NISH_SYSROOT: "/" })
@@ -463,6 +587,30 @@ export const main = (): i32 => {
           crossEntries.length === 4 && plainEntries.every((e) => crossEntries.includes(e)),
           `native ${plainEntries.join(" ")}\ncross ${crossEntries.join(" ")}`
         )
+        recipeBuild("macos")
+        const own = recipeRun("macos", `./download-${hostArch}/hello`)
+        check(
+          "cross_link: the release guide's binary for this Mac runs, exit 0",
+          greets(own, `darwin ${process.arch}`),
+          detail(own)
+        )
+        const holdsOnly = (arch, not) =>
+          holds(`recipe-macos/download-${arch}/hello`, arch) &&
+          !holds(`recipe-macos/download-${arch}/hello`, not)
+        check(
+          "cross_link: each of the release guide's macOS binaries holds its own architecture alone",
+          holdsOnly("x86_64", "arm64") && holdsOnly("arm64", "x86_64")
+        )
+        const joined = recipeUniversal()
+        const universal = recipeRun("macos", "./dist/macos-universal/hello")
+        check(
+          "cross_link: the release guide's lipo command makes one binary for both architectures, and it runs",
+          joined.ok &&
+            holds("recipe-macos/dist/macos-universal/hello", "x86_64") &&
+            holds("recipe-macos/dist/macos-universal/hello", "arm64") &&
+            greets(universal, `darwin ${process.arch}`),
+          `${joined.detail}\n${detail(universal)}`
+        )
       }
     } else if (process.platform !== "linux") {
       skip(`cross_link: ${process.platform} is not a host the cross link runs or refuses on`)
@@ -470,9 +618,94 @@ export const main = (): i32 => {
       const mac = link("mac", ["--target", "aarch64-apple-darwin"], { NISH_SYSROOT: "/" })
       check(
         "cross_link: --link --target a macOS triple on Linux is refused, NL3068, exit 2, and writes nothing",
-        refused(mac, "mac", "NL3068", "a macOS binary is linked on macOS"),
+        refused(mac, "mac", "NL3068", "https://nishlang.com/using-nish/releasing-binaries"),
         detail(mac)
       )
+      if (!has("shasum")) {
+        lacking("the release guide's macos job with stand-in tools", ["shasum"])
+      } else {
+        // The stand-in's "binary" is the triple it was asked for, so what is unpacked says which build it came from.
+        const nish = (triple) =>
+          `[ "$*" = "main.ts --link $3 --target $5" ] || exit 2\necho "${triple}" > "$3"`
+        // `-verify_arch` as the real one answers it, by its exit status, and `-create` as a concatenation.
+        const lipo = `case "$2 $#" in
+"-verify_arch 3") [ "$(sed 's/^aarch64/arm64/; s/-.*//' "$1")" = "$3" ] ;;
+"-output 5") [ "$1" = "-create" ] || exit 2; cat "$4" "$5" > "$3" ;;
+*) exit 2 ;;
+esac`
+        recipeBuild("macos", { nish: nish("$5"), lipo }, " (stand-in nish and lipo)")
+        // Nish 0.75.0 on a Mac ignores which macOS triple it is given.
+        for (const triple of ["aarch64-apple-darwin", "x86_64-apple-darwin"]) {
+          const job = `macos-only-${triple}`
+          recipeCheckout(job, { nish: nish(triple), lipo })
+          const built = recipeRun(job, recipeStep("macos", "Build"))
+          check(
+            `cross_link: the release guide's macos job fails when nish builds both binaries for ${triple} (stand-in nish and lipo)`,
+            built.status === 1 &&
+              ["x86_64", "arm64"].every((arch) =>
+                fs.existsSync(path.join(recipeDir(job), `dist/macos-${arch}/hello`))
+              ),
+            detail(built)
+          )
+        }
+        const triples = recipeRun("macos", "cat download-x86_64/hello download-arm64/hello")
+        check(
+          "cross_link: each of the release guide's macOS archives holds the build for its own triple (stand-in nish and lipo)",
+          triples.stdout === "x86_64-apple-darwin\naarch64-apple-darwin\n",
+          detail(triples)
+        )
+        const joined = recipeUniversal()
+        const inside = recipeRun("macos", "tar -xzOf release/hello-macos-universal.tar.gz hello")
+        check(
+          "cross_link: the release guide's universal binary is archived from both builds, and the sums list it (stand-in nish and lipo)",
+          joined.ok && inside.stdout === triples.stdout,
+          `${joined.detail}\n${detail(inside)}`
+        )
+      }
+      // CI's `examples` job reads the release example's stdout pin for x86-64 Linux
+      // alone, so scripts/smoke.sh runs here as each host: a stand-in `uname`, and
+      // a stand-in `nish` whose binary prints what the example does there.
+      const smokeDir = path.join(crossDir, "smoke")
+      for (const from of [
+        "scripts/smoke.sh",
+        "scripts/nish-compiler.sh",
+        "examples/release-binaries",
+        "tests/smoke",
+      ]) {
+        fs.cpSync(path.join(root, from), path.join(smokeDir, from), { recursive: true })
+      }
+      const smokeTools = {
+        uname: 'echo "$SMOKE_UNAME"',
+        nish: `printf '#!/bin/sh\\necho "hello from %s"\\n' "$SMOKE_MACHINE" > "$3" && chmod +x "$3"`,
+      }
+      fs.mkdirSync(path.join(smokeDir, "bin"))
+      for (const [name, script] of Object.entries(smokeTools)) {
+        fs.writeFileSync(path.join(smokeDir, "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+      }
+      for (const [uname, machine] of [
+        ["Linux x86_64", "linux x64"],
+        ["Linux aarch64", "linux arm64"],
+        ["Darwin arm64", "darwin arm64"],
+        ["Darwin x86_64", "darwin x64"],
+      ]) {
+        const smoked = spawnSync("bash", ["scripts/smoke.sh"], {
+          cwd: smokeDir,
+          encoding: "utf8",
+          env: env({
+            PATH: `${path.join(smokeDir, "bin")}${path.delimiter}${process.env.PATH}`,
+            NISH: path.join(smokeDir, "bin", "nish"),
+            CC: "unused",
+            SMOKE_UPDATE: "",
+            SMOKE_UNAME: uname,
+            SMOKE_MACHINE: machine,
+          }),
+        })
+        check(
+          `cross_link: scripts/smoke.sh finds the release example's stdout pin on ${uname} (stand-in uname and nish)`,
+          smoked.status === 0 && smoked.stdout.includes("smoke: 1 program(s) built"),
+          detail(smoked)
+        )
+      }
       const noSysroot = link("no-sysroot", ["--target", other], { NISH_SYSROOT: "" })
       check(
         `cross_link: --link --target ${other} with NISH_SYSROOT empty is refused, NL3066, exit 2, and writes nothing`,
@@ -508,7 +741,7 @@ export const main = (): i32 => {
           : `/usr/${gnu}/lib/libc.so (libc6-dev-*-cross)`,
       ].filter((m) => m.length > 0)
       if (missing.length > 0) {
-        skip(`cross_link: the ${other} link and its qemu run: ${missing.join(", ")} not installed`)
+        lacking(`the ${other} link and its qemu run`, missing)
       } else {
         const input = path.join(crossDir, "input.txt")
         fs.writeFileSync(input, "one\ntwo lines\nthree\n\nfour, the longest line\n")
@@ -574,6 +807,28 @@ export const main = (): i32 => {
           viaRelative.status === 0 && entries().join(" ") === crossEntries.join(" "),
           `${detail(viaRelative)}\n${entries().join(" ")}`
         )
+        if (process.arch === "x64") {
+          recipeBuild("linux")
+          const own = recipeRun("linux", "./download-x86_64/hello")
+          const emulated = recipeRun("linux", `${qemu} -L /usr/${gnu} ./download-arm64/hello`)
+          check(
+            `cross_link: the release guide's Linux binaries run, exit 0, the ARM64 one under ${qemu}`,
+            greets(own, "linux x64") && greets(emulated, "linux arm64"),
+            `${detail(own)}\n${detail(emulated)}`
+          )
+          const floors = ["x86_64", "arm64"].map((arch) =>
+            recipeRun("linux", recipeLine("readelf -V"), `download-${arch}`)
+          )
+          check(
+            "cross_link: the release guide's readelf command names one glibc version for each Linux binary",
+            floors.every((r) => r.status === 0 && /^GLIBC_2\.\d+\n$/.test(r.stdout)),
+            floors.map(detail).join("\n")
+          )
+        } else {
+          skip(
+            `cross_link: the release guide's linux job, whose commands are an x86-64 machine's, on ${process.arch}`
+          )
+        }
         // build.sh on its own makes a relative --sysroot absolute before it
         // compiles SQLite inside runtime/sqlite/. Clang here finds the target's
         // headers whatever the sysroot names, so the link alone cannot show a
@@ -653,6 +908,7 @@ exec clang "$@"
   -print-prog-name=*) echo true; exit 0 ;;
 esac
 printf '%s\\n' "$@" > "$(mktemp "$SHIM_CALLS/call.XXXXXX")"
+case " $* " in *" -E "*) seq -f "void nish_init%.0f(void);" "\${SHIM_ENTRIES-1}" ;; esac
 while [ $# -gt 0 ]; do
   if [ "$1" = -o ]; then : > "$2"; fi
   shift
@@ -718,6 +974,25 @@ done
           )
         }
       }
+      // A library also preprocesses nish.h and joins its objects, each a call of its own.
+      const dylib = shimmed("dylib", ["--profile", "speed", "--target", intel, "--lib", "shared"])
+      check(
+        `cross_link: scripts/build.sh --target ${intel} --lib shared hands the preprocessor, the joins and the link the triple and xcrun's SDK`,
+        dylib.r.status === 0 &&
+          ["-E", "-r", "-dynamiclib"].every((flag) => dylib.argvs.some((a) => a.includes(flag))) &&
+          dylib.argvs.every((a) => a.includes(`--target=${intel}`) && a[a.indexOf("-isysroot") + 1] === sdk),
+        `${detail(dylib.r)}\n${dylib.argvs.map((a) => a.join(" ")).join("\n")}`
+      )
+      // The stand-in's empty objects define nothing, and grep reads no input when its pattern file
+      // is empty: more names than a pipe holds stop a writer piped into it, with status 141.
+      const wide = shimmed("wide", ["--profile", "speed", "--target", intel, "--lib", "shared"], {
+        SHIM_ENTRIES: "30000",
+      })
+      check(
+        "cross_link: scripts/build.sh --lib shared links when nish.h names 30000 functions and the objects define none",
+        wide.r.status === 0 && wide.argvs.some((a) => a.includes("-dynamiclib")),
+        detail(wide.r)
+      )
       const untargeted = shimmed("native", ["--profile", "speed"], { SHIM_SDK: "" })
       check(
         "cross_link: scripts/build.sh on macOS with no --target passes no triple and no SDK, and asks xcrun for none",
@@ -758,6 +1033,50 @@ done
           detail(r)
         )
       }
+
+      // A package's link inputs, under the same stand-ins: what reaches a macOS link,
+      // and dsymutil, which reads a linked image and fails on an archive.
+      const packageC = path.join(crossDir, "darwin-package.c")
+      const dsymCalls = path.join(crossDir, "darwin-dsymutil-calls")
+      fs.writeFileSync(packageC, "int package_c(void) { return 1; }\n")
+      shim("recording-dsymutil", `printf '%s\\n' "$*" >> "$SHIM_DSYM"\n`)
+      shim("writing-ar", `: > "$2"\n`)
+      shim(
+        "package-cc",
+        `case "\${1-}" in
+  -print-prog-name=dsymutil) echo "${path.join(shims, "recording-dsymutil")}"; exit 0 ;;
+  -print-prog-name=llvm-ar) echo "${path.join(shims, "writing-ar")}"; exit 0 ;;
+esac
+exec "${path.join(shims, "recording-cc")}" "$@"
+`
+      )
+      const packaged = (name, flags) => {
+        fs.writeFileSync(dsymCalls, "")
+        const ran = shimmed(
+          name,
+          ["--profile", "debug", "-g", "--link-source", packageC, "--link-define", "PACKAGE_C=1", ...flags],
+          { CC: path.join(shims, "package-cc"), SHIM_DSYM: dsymCalls }
+        )
+        return { ...ran, dsym: fs.readFileSync(dsymCalls, "utf8") }
+      }
+      const framed = packaged("package-program", ["--link-framework", "Cocoa", "--link-rpath", "$ORIGIN/lib"])
+      const framedLink = framed.argvs.filter((a) => !a.includes("-c")).map((a) => a.join(" "))
+      check(
+        "cross_link: scripts/build.sh on macOS hands the link a package's framework, and its run path from @loader_path",
+        framed.r.status === 0 &&
+          framedLink.length === 1 &&
+          framedLink[0].includes("-framework Cocoa") &&
+          framedLink[0].includes("-Xlinker -rpath -Xlinker @loader_path/lib"),
+        `${detail(framed.r)}\n${framedLink.join("\n")}`
+      )
+      const archived = packaged("package-static", ["--lib", "static"])
+      check(
+        "cross_link: scripts/build.sh -g on macOS runs dsymutil on a program with a package's flagged source, and not on a static library with one",
+        framed.dsym === `${path.join(crossDir, "darwin-package-program")}\n` &&
+          archived.r.status === 0 &&
+          archived.dsym === "",
+        `${detail(framed.r)}\n${framed.dsym}--- static\n${detail(archived.r)}\n${archived.dsym}`
+      )
 
       // Each CPU-feature unit picks its kernel from the target's own macros, so
       // an x86-64 macOS build on an arm64 host holds no ARM kernel. Read from
@@ -1232,6 +1551,7 @@ done
         "std_json_conformance",
         "std_json_equal",
         "std_json_format",
+        "std_json_schema",
         "std_json_tokenizer",
         "std_json_typed",
         "std_json_value",
@@ -1642,6 +1962,9 @@ export const jsonCoerceCorpusSections = () => {
 }
 
 export const classPrivateSections = () => {
+  if (!picks("classPrivate")) {
+    return
+  }
   // --- private classes and interfaces of one name, WP57 S3d ---
   if (selects("class-private")) {
     const outDir = path.join(buildDir, "class_private")
@@ -1966,6 +2289,9 @@ export const classPrivateSections = () => {
 }
 
 export const stdRelativeImportSections = () => {
+  if (!picks("stdRelativeImport")) {
+    return
+  }
   // #3344: a relative import from one std/ module to another stays in package
   // `nish`, with its `std/...` name, as its `nish/` spelling would
   // (`resolveImport` in src/driver/compilation.ts). std/ itself now spells every such
@@ -2018,6 +2344,9 @@ export const stdRelativeImportSections = () => {
 }
 
 export const stdRandomReversedSections = () => {
+  if (!picks("stdRandomReversed")) {
+    return
+  }
   // `Rng.nextInt(6, 1)` asks for an empty range: `tests/link/std_random/reversed.ts`
   // prints one roll and then panics with the documented message, exit 1, under
   // the Node prelude and natively, the same bytes on both streams.
@@ -2091,6 +2420,9 @@ export const stdRandomReversedSections = () => {
 }
 
 export const runFfiStringChecksSections = () => {
+  if (!picks("runFfiStringChecks")) {
+    return
+  }
   runFfiStringChecks({ only, check, shown, nish: NISH, root, buildDir })
   runFfiStructChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
@@ -2102,6 +2434,9 @@ export const runFfiStringChecksSections = () => {
 }
 
 export const stdJsonTokenizerSections = () => {
+  if (!picks("stdJsonTokenizer")) {
+    return
+  }
   // `nish/json-tokenizer` against Node's own parser: the token stream the native
   // tokenizer gives every y_ file of JSONTestSuite (`app --tokens`, strings as the
   // hex of their UTF-8 and numbers as the bits of `numberF64`) is rebuilt into a
@@ -2386,6 +2721,9 @@ export const stdJsonTokenizerSections = () => {
 }
 
 export const stdTextIndexOfSections = async () => {
+  if (!picks("stdTextIndexOf")) {
+    return
+  }
   // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
   // the walker `std/text.ts` writes under Node, so the four programs that call it
   // print the same and exit the same both ways: the edges, and the empty, long
@@ -4780,6 +5118,9 @@ export const main = (): number => {
 }
 
 export const linkSpecimensSize0Sections = () => {
+  if (!picks("linkSpecimensSize0")) {
+    return
+  }
   // ---- The gate on the prebuilt runtime objects ------------------------------------
   //
   // The links above are fast because `runtime.c`, `runtime-os.c` and the driver
@@ -4800,6 +5141,8 @@ export const linkSpecimensSize0Sections = () => {
   // honest narrowing is a counted skip, the way the `.text` budgets have one, and
   // not a weaker comparison.
   if (linkSpecimens.size > 0) {
+    // For the trace alone: these are the cases an exact run chose its specimens from.
+    linkedSpecimens()
     for (const [key, spec] of linkSpecimens) {
       const label = key.length === 0 ? "the default runtime" : `the runtime built with ${key}`
       // Both links write one path and are moved aside after: ld64's LC_UUID, and
@@ -4835,6 +5178,9 @@ export const linkSpecimensSize0Sections = () => {
 }
 
 export const cImportSections = () => {
+  if (!picks("cImport")) {
+    return
+  }
   // ---- WP66 S2: `nish c-import` writes a Nish module from a C header ------------
   // `tests/c-import/goldens.js` holds each header's module to its checked-in
   // golden; here it runs against the compiler under test, the vendored
@@ -4918,8 +5264,8 @@ export const main = (): i32 => {
       // one cost left is the copy a `const char *` result is made into a
       // `string` with, which is what keeps it valid after C frees it.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
-        "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+        "runtime/sqlite/sqlite3.h": { bound: 243, typed: 67, untypedPositions: 243, atCost: 222 },
+        "tests/c-import/survey.h": { bound: 29, typed: 22, untypedPositions: 7, atCost: 28 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -4973,6 +5319,181 @@ export const main = (): i32 => {
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
           surveyRow.costs.map((c) => c.name).join() === "survey_name",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
+      )
+
+      // WP99 S2: `tests/c-import/chars.h` for this host, linked with the C it
+      // declares and run on negative values, and the module's record of the
+      // plain `char` it assumed. The refusal of the other signedness is
+      // `tests/link/c_import_char_sign`; here the same target passes and a
+      // module that binds no plain `char` records nothing to refuse.
+      const charsModule = path.join(cImportDir, "chars.ts")
+      const chars = cImport(["chars.h", "-o", charsModule])
+      const charsText = chars.status === 0 ? fs.readFileSync(charsModule, "utf8") : ""
+      fs.writeFileSync(
+        charsModule,
+        `${charsText}
+declare function chars_letters(): CPtr
+export const run = (): i32 => {
+  const s = new sample()
+  s.small = chars_schar(toI8(-5))
+  s.wide = chars_short(toI16(-300))
+  s.pair[0] = chars_int16(toI16(-30000))
+  s.pair[1] = toI16(chars_int8(toI8(-128)))
+  const b = new OutI16()
+  const small = s.small
+  const wide = s.wide
+  console.log(\`\${small} \${wide} \${chars_sum(s)} \${chars_not(small < 0)}\`)
+  chars_store(null, b, chars_letters())
+  console.log(\`\${b.value}\`)
+  return 0
+}
+`
+      )
+      const charsC = path.join(cImportDir, "chars.c")
+      fs.writeFileSync(
+        charsC,
+        `#include <stddef.h>
+#include ${JSON.stringify(path.join(fixtures, "chars.h"))}
+signed char chars_schar(signed char c) { return c; }
+short chars_short(short s) { return s; }
+int8_t chars_int8(int8_t c) { return c; }
+int16_t chars_int16(int16_t s) { return s; }
+char chars_plain(char c) { return c; }
+bool chars_not(bool b) { return !b; }
+int chars_sum(const struct sample *s) { return s->small + s->wide + s->pair[0] + s->pair[1]; }
+void chars_store(signed char *a, short *b, char *c) { if (a != NULL) *a = -7; *b = -32768; *c = 0; }
+char *chars_letters(void) { static char letters[4]; return letters; }
+int chars_flags(bool *flags) { return flags[0]; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const charsLl = path.join(cImportDir, "chars.ll")
+      const charsBuilt = spawnNish([charsModule, "-o", charsLl], { encoding: "utf8" })
+      const charsExe = path.join(cImportDir, "chars")
+      const charsLinked =
+        charsBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                charsLl,
+                path.join(root, "runtime", "runtime.c"),
+                charsC,
+                "-o",
+                charsExe,
+              ],
+              { encoding: "utf8" }
+            )
+          : charsBuilt
+      const charsRun = charsLinked.status === 0 ? spawnSync(charsExe, [], { encoding: "utf8" }) : charsLinked
+      check(
+        "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
+        charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
+        shown(charsRun)
+      )
+      const armChars = path.join(cImportDir, "chars-arm.ts")
+      const armShort = path.join(cImportDir, "chars-short-arm.ts")
+      const arm = ["--target", "aarch64-unknown-linux-gnu"]
+      const armRuns = [
+        cImport(["chars.h", ...arm, "-o", armChars]),
+        cImport(["chars-short.h", ...arm, "-o", armShort]),
+      ]
+      const armText = armRuns.every((r) => r.status === 0) ? fs.readFileSync(armChars, "utf8") : ""
+      // nish-function: the `declare function` lines c-import writes, not a Nish program
+      check(
+        "c-import: a plain char is a u8 for aarch64 Linux, and the module records that it is unsigned there",
+        armText.includes("\n// Plain char: unsigned\n") &&
+          armText.includes("function chars_plain(c: u8): u8\n") &&
+          armText.includes("function chars_schar(c: i8): i8\n"),
+        `${armRuns.map(shown).join("\n")}\n${armText}`
+      )
+      // A header whose constants alone read a plain `char`: the enumerators and
+      // the macro record the sign, and their values follow it.
+      const constRuns = [
+        ["char-consts.h", "consts-x86.ts", "x86_64-unknown-linux-gnu"],
+        ["char-consts.h", "consts-arm.ts", arm[1]],
+        ["char-consts-plain.h", "consts-plain-arm.ts", arm[1]],
+      ].map(([header, name, target]) => {
+        const file = path.join(cImportDir, name)
+        const run = cImport([header, "--target", target, "-o", file])
+        return { file, run, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      const constValues = (text) =>
+        [...text.matchAll(/^export const (\w+): \w+ = (-?\d+)$/gm)].map((m) => `${m[1]}=${m[2]}`).join(" ")
+      check(
+        "c-import: a constant that depends on whether plain char is signed records the sign, and one that does not records nothing",
+        constRuns[0].text.includes("\n// Plain char: signed\n") &&
+          constValues(constRuns[0].text) ===
+            "MARK_TOP=-1 MARK_NEXT=0 MARK_NARROW=-56 MARK_COPY=-1 MARK_BYTE=-128" &&
+          constRuns[1].text.includes("\n// Plain char: unsigned\n") &&
+          constValues(constRuns[1].text) ===
+            "MARK_TOP=255 MARK_NEXT=256 MARK_NARROW=200 MARK_COPY=255 MARK_BYTE=128" &&
+          constValues(constRuns[2].text) ===
+            "KEY_A=65 KEY_NEXT=66 KEY_PAIR=24930 KEY_FIXED=200 KEY_SIZE=1 KEY_ESC=27" &&
+          !constRuns[2].text.includes("// Plain char"),
+        constRuns.map((r) => r.text).join("\n")
+      )
+      // Each source of the dependence on its own, so no other one hides its loss.
+      const lonely = [
+        ["literal", "enum lone { LONE = '\\377' };\n"],
+        ["cast", "enum lone { LONE = (char)200 };\n"],
+        ["typedef", "typedef char letter;\nenum lone { LONE = (letter)200 };\n"],
+        ["macro", "#define LONE '\\377'\n"],
+        ["reference", '#include "lone-literal.h"\nenum copy { COPY = LONE };\n'],
+        ["pair", "enum pair { FIRST = '\\377', SECOND };\n"],
+        ["next", '#include "lone-pair.h"\nenum next { NEXT = SECOND };\n'],
+        ["nested", "struct outer {\n  enum { INNER = '\\377' } mark;\n};\n#define LONE INNER\n"],
+      ].map(([name, text]) => {
+        const header = path.join(cImportDir, `lone-${name}.h`)
+        const file = path.join(cImportDir, `lone-${name}.ts`)
+        fs.writeFileSync(header, text)
+        const run = cImport([header, "--target", "x86_64-unknown-linux-gnu", "-o", file])
+        return { name, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      check(
+        "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator, the one after it and one inside a struct each record the sign alone",
+        lonely.every((l) => l.text.includes("\n// Plain char: signed\n")),
+        lonely.map((l) => `${l.name}:\n${l.text}`).join("\n")
+      )
+      const buildFor = (file, target) =>
+        spawnNish([file, "--target", target, "-o", path.join(cImportDir, "for.ll")], { encoding: "utf8" })
+      const x86 = "x86_64-unknown-linux-gnu"
+      const armOnArm = buildFor(armChars, arm[1])
+      const armOnX86 = buildFor(armChars, x86)
+      const shortOnX86 = buildFor(armShort, x86)
+      const constsOnX86 = buildFor(constRuns[1].file, x86)
+      check(
+        "c-import: the unsigned-char module builds for aarch64 Linux and is refused for x86-64, and one that binds no plain char builds for both",
+        armOnArm.status === 0 &&
+          armOnX86.status === 1 &&
+          armOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+          constsOnX86.status === 1 &&
+          constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
+          shortOnX86.status === 0,
+        [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
+      )
+      // C variables of the small signed types (S8): a plain `char` that only a
+      // variable binds still records the sign, so the other target refuses it.
+      const armGlobals = path.join(cImportDir, "globals-chars-arm.ts")
+      const armGlobalsRun = cImport(["globals-chars.h", ...arm, "-o", armGlobals])
+      const armGlobalsText = armGlobalsRun.status === 0 ? fs.readFileSync(armGlobals, "utf8") : ""
+      const globalsOnArm = buildFor(armGlobals, arm[1])
+      const globalsOnX86 = buildFor(armGlobals, x86)
+      check(
+        "c-import: a C variable of plain char is a u8 for aarch64 Linux, a signed char an i8 and a short an i16, and its module is refused for x86-64",
+        armGlobalsText.includes("\n// Plain char: unsigned\n") &&
+          [
+            "declare let small: i8",
+            "declare let wide: i16",
+            "declare const floor_of: i16",
+            "declare let ready: boolean",
+            "declare let letter: u8",
+          ].every((line) => armGlobalsText.includes(`${line}\n`)) &&
+          globalsOnArm.status === 0 &&
+          globalsOnX86.status === 1 &&
+          globalsOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed"),
+        `${[armGlobalsRun, globalsOnArm, globalsOnX86].map(shown).join("\n")}\n${armGlobalsText}`
       )
 
       const out = path.join(cImportDir, "out.ts")
@@ -5224,8 +5745,16 @@ export const main = (): i32 => {
           '{ "functions": { "inc_fn": { "x": {} } } }',
           "`inc_fn` is not bound (declared in another header)",
         ],
-        ["refuse.h", '{ "functions": { "s_helper": {} } }', "`s_helper` is not bound (static or inline)"],
-        ["refuse.h", '{ "functions": { "i_helper": {} } }', "`i_helper` is not bound (static or inline)"],
+        [
+          "refuse.h",
+          '{ "functions": { "s_helper": {} } }',
+          "`s_helper` is an empty object, which changes nothing",
+        ],
+        [
+          "refuse.h",
+          '{ "functions": { "i_helper": {} } }',
+          "`i_helper` is an empty object, which changes nothing",
+        ],
         ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is not bound (variadic)"],
         [
           "refuse.h",
@@ -5297,7 +5826,11 @@ export const main = (): i32 => {
       // A file, a "functions" object or a parameter object that says nothing,
       // and the claims a header already contradicts.
       noOpRefusals.push(
-        ["buffers.h", "{}", 'the file holds neither "allow" nor "functions", so it changes nothing'],
+        [
+          "buffers.h",
+          "{}",
+          'the file holds none of "allow", "functions" and "macros", so it changes nothing',
+        ],
         ["buffers.h", '{ "functions": {} }', '"functions" is an empty object, which changes nothing'],
         [
           "buffers.h",
@@ -5461,6 +5994,392 @@ export const main = (): i32 => {
         shown(tripRan)
       )
 
+      /** Links the modules compiled into `dir` with `cFiles` and runs the program. */
+      const runWithC = (dir, cFiles) => {
+        const exe = path.join(dir, "program")
+        const modules = llFilesIn(dir).map((name) => path.join(dir, name))
+        const built = spawnSync(
+          "bash",
+          [
+            path.join(root, "scripts", "build.sh"),
+            ...modules,
+            path.join(root, "runtime", "runtime.c"),
+            ...cFiles,
+            "-o",
+            exe,
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        return built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 30_000 }) : built
+      }
+
+      // WP99 S9: `owned.h`'s handle classes, compiled, linked with
+      // `tests/c-import/owned-impl.c` and run. Every handle is closed once, in
+      // the reverse of the order they were made, and one C gave no object is
+      // closed without a call and refused by a method that needs its pointer.
+      const ownedTs = path.join(cImportDir, "owned.ts")
+      const ownedGen = cImport(["owned.h", "--overrides", "owned.overrides.json", "-o", ownedTs])
+      check("c-import: owned.h is imported for the host", ownedGen.status === 0, shown(ownedGen))
+      const ownedRun = (flags, uses) => {
+        const dir = path.join(cImportDir, `owned-${flags}`)
+        fs.mkdirSync(dir, { recursive: true })
+        const entry = path.join(cImportDir, `owned-main-${flags}.ts`)
+        fs.writeFileSync(
+          entry,
+          `import { cell, file, image, node } from "./owned"
+
+export const main = (): i32 => {
+  using f = new file("abc", 1)
+  using g = new file("def", ${flags})
+${uses}
+  return 0
+}
+`
+        )
+        const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
+        return compiled.status === 0 ? runWithC(dir, [path.join(fixtures, "owned-impl.c")]) : compiled
+      }
+      const ownedOk = ownedRun(
+        1,
+        `  using i = new image(3, 4, "t")
+  using n = new node()
+  using c = new cell()
+  const b: u8[] = [1, 2, 3]
+  f.file_label(null)
+  f.file_label("x")
+  i.image_draw(f)
+  console.log(\`\${f.opened()} \${n.opened()} \${c.opened()}\`)
+  console.log(\`\${n.node_depth()} \${f.file_read(b)} \${f.file_write(b)} \${f.file_tag(2, "q")}\`)
+  console.log(\`\${f.file_copy(g)} \${f.file_error() ?? "none"} \${f.file_p(5, 6)} \${i.image_width()}\`)`
+      )
+      check(
+        "c-import: owned.h's handles are used through their methods and each closed once, last made first",
+        ownedOk.status === 0 &&
+          ownedOk.stdout ===
+            "open abc\nopen def\nlabel null\nlabel x\ndraw 3 a\ntrue true false\n7 3 12 115\n97100 none 56 3\n" +
+              "pool_free\nimage_free\nclose d\nclose a\n",
+        shown(ownedOk)
+      )
+      const ownedEmpty = ownedRun(0, "  console.log(`${f.file_copy(g)}`)")
+      check(
+        "c-import: a method lent a handle C gave no object for is a misuse",
+        ownedEmpty.status === 1 && ownedEmpty.stderr.includes("file_copy: an empty handle"),
+        shown(ownedEmpty)
+      )
+
+      // The classes and names those headers clash over compile too. Each module
+      // is imported: a handle class cannot leave an entry.
+      for (const [name, use, call] of [
+        ["owned-names", "misuse", "misuse()"],
+        ["owned-pick", "PAIR_WIDTH_macro", "PAIR_WIDTH_macro(1)"],
+      ]) {
+        const dir = path.join(cImportDir, `${name}-out`)
+        fs.mkdirSync(dir, { recursive: true })
+        fs.copyFileSync(path.join(fixtures, `${name}.ts.expected`), path.join(cImportDir, `${name}.ts`))
+        const entry = path.join(cImportDir, `${name}-main.ts`)
+        fs.writeFileSync(
+          entry,
+          `import { ${use} } from "./${name}"\n\nexport const main = (): i32 => ${call}\n`
+        )
+        const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
+        check(`c-import: the ${name}.h module compiles`, compiled.status === 0, shown(compiled))
+      }
+
+      // WP99 S9: `wrappers.h`'s static functions and macros, reached through the
+      // companion C file c-import writes beside the module. The companion finds
+      // the header from its own directory, not from the one the import ran in.
+      const wrapTs = path.join(cImportDir, "wrappers.ts")
+      const wrapC = path.join(cImportDir, "wrappers.c")
+      const wrapArgs = [
+        "wrappers.h",
+        "--overrides",
+        "wrappers.overrides.json",
+        "-D",
+        "WRAP_SCALE=3",
+        "-o",
+        wrapTs,
+      ]
+      const wrapGen = cImport(wrapArgs)
+      const wrapEntry = path.join(cImportDir, "wrappers-main.ts")
+      fs.writeFileSync(
+        wrapEntry,
+        `import {
+  ADD_ARG0_macro,
+  both_inline,
+  label_inline,
+  pool,
+  puts_macro,
+  scaled_inline,
+  shadowed_inline,
+  twice_inline__,
+} from "./wrappers"
+
+export const main = (): i32 => {
+  using p = new pool(4)
+  console.log(\`\${p.POOL_TAKE(3)} \${p.pool_used()}\`)
+  p.POOL_RESET()
+  console.log(\`\${p.pool_used()} \${scaled_inline(5)} \${twice_inline__(6)} \${shadowed_inline(7)}\`)
+  console.log(\`\${label_inline() ?? "none"} \${both_inline(true, false)} \${both_inline(true, true)}\`)
+  console.log(\`\${ADD_ARG0_macro(2)} \${puts_macro(41)}\`)
+  return 0
+}
+`
+      )
+      // `ADD_ARG0` reads the variable its wrapper's parameter must not hide, and
+      // `puts` stays libc's own, which this constructor calls.
+      const wrapVar = path.join(cImportDir, "wrappers-var.c")
+      fs.writeFileSync(
+        wrapVar,
+        "#include <stdio.h>\nint arg0 = 40;\n" +
+          '__attribute__((constructor)) static void greet(void) { puts("libc"); fflush(stdout); }\n'
+      )
+      const wrapDir = path.join(cImportDir, "wrappers-out")
+      fs.mkdirSync(wrapDir, { recursive: true })
+      const wrapCompiled =
+        wrapGen.status === 0
+          ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8", timeout: 120_000 })
+          : wrapGen
+      const wrapRan = wrapCompiled.status === 0 ? runWithC(wrapDir, [wrapC, wrapVar]) : wrapCompiled
+      check(
+        "c-import: a static function and a typed macro are called through the companion C file",
+        wrapRan.status === 0 && wrapRan.stdout === "libc\n7 7\n0 15 12 8\npool false true\n42 42\n",
+        shown(wrapRan)
+      )
+
+      // WP99 S9 with S2 and S8: `signed char`, `short`, `_Bool` and plain `char`
+      // through a handle's methods and through the companion, negative both
+      // ways, beside variables that point at the handle's struct. Reading one
+      // gives a pointer nothing frees, so only the handle is freed.
+      const narrowTs = path.join(cImportDir, "owned-globals.ts")
+      const narrowGen = cImport([
+        "owned-globals.h",
+        "--overrides",
+        "owned-globals.overrides.json",
+        "-o",
+        narrowTs,
+      ])
+      const narrowEntry = path.join(cImportDir, "owned-globals-main.ts")
+      fs.writeFileSync(
+        narrowEntry,
+        `import {
+  HALF_macro,
+  HALF_macro_,
+  is_odd_inline,
+  meter,
+  meter_default,
+  meter_fixed,
+  narrow_inline,
+  narrow_inline_,
+  next_letter_inline,
+  NOT_macro,
+} from "./owned-globals"
+
+export const main = (): i32 => {
+  using m = new meter(-5)
+  console.log(\`\${m.meter_low()} \${m.meter_add(-100, -400)} \${m.meter_twice()} \${m.meter_letter(65)}\`)
+  console.log(\`\${m.meter_above(-505, false)} \${m.meter_above(-505, true)} \${m.METER_SET(-7)}\`)
+  console.log(\`\${narrow_inline_(-257)} \${is_odd_inline(-1)} \${next_letter_inline(65)}\`)
+  console.log(\`\${HALF_macro_(-300)} \${NOT_macro(true)} \${NOT_macro(false)}\`)
+  const lent = meter_default
+  console.log(\`\${narrow_inline} \${HALF_macro} \${lent !== null && lent === meter_fixed}\`)
+  return 0
+}
+`
+      )
+      const narrowDir = path.join(cImportDir, "owned-globals-out")
+      fs.mkdirSync(narrowDir, { recursive: true })
+      const narrowCompiled =
+        narrowGen.status === 0
+          ? spawnNish([narrowEntry, "-o", `${narrowDir}/`], { encoding: "utf8", timeout: 120_000 })
+          : narrowGen
+      const narrowRan =
+        narrowCompiled.status === 0
+          ? runWithC(narrowDir, [
+              path.join(cImportDir, "owned-globals.c"),
+              path.join(fixtures, "owned-globals-impl.c"),
+            ])
+          : narrowCompiled
+      check(
+        "c-import: the narrow integers keep their width and sign through a handle's methods and the companion",
+        narrowRan.status === 0 &&
+          narrowRan.stdout ===
+            "-5 -505 -1010 66\nfalse true -7\n-1 true 66\n-150 false true\n-2 -3 true\nfree -7\n",
+        shown(narrowRan)
+      )
+
+      // A second import replaces its own companion. A C file c-import did not
+      // write is somebody's source, so it is kept and the import refused.
+      fs.rmSync(wrapTs, { force: true })
+      const wrapAgain = cImport(wrapArgs)
+      check(
+        "c-import: an import replaces the companion it wrote before",
+        wrapAgain.status === 0,
+        shown(wrapAgain)
+      )
+      // A module that needs no companion any more names the one left beside it,
+      // and says nothing of a C file c-import did not write.
+      const plainH = path.join(cImportDir, "plain.h")
+      fs.writeFileSync(plainH, "int plain(int x);\n")
+      const leftNote = `the module needs no companion now, and ${wrapC} is left from an earlier import`
+      const wrapLeft = cImport([plainH, "-o", wrapTs])
+      check(
+        "c-import: a companion left from an earlier import is named and kept",
+        wrapLeft.status === 0 && wrapLeft.stderr.includes(leftNote) && fs.existsSync(wrapC),
+        shown(wrapLeft)
+      )
+      fs.writeFileSync(wrapC, "int mine;\n")
+      const wrapOther = cImport([plainH, "-o", wrapTs])
+      check(
+        "c-import: a C file c-import did not write is not named as a companion",
+        wrapOther.status === 0 && !wrapOther.stderr.includes("companion"),
+        shown(wrapOther)
+      )
+      fs.rmSync(wrapTs, { force: true })
+      const wrapTaken = cImport(wrapArgs)
+      check(
+        "c-import: a C file c-import did not write is kept, and the import refused",
+        wrapTaken.status === 1 &&
+          wrapTaken.stderr.includes("is not a companion c-import wrote, and the module needs one there") &&
+          fs.readFileSync(wrapC, "utf8") === "int mine;\n" &&
+          !fs.existsSync(wrapTs),
+        shown(wrapTaken)
+      )
+
+      // Nor is a directory of that name replaced.
+      fs.mkdirSync(path.join(cImportDir, "taken.c"), { recursive: true })
+      const takenTs = path.join(cImportDir, "taken.ts")
+      const wrapDirTaken = cImport([...wrapArgs.slice(0, -1), takenTs])
+      check(
+        "c-import: a directory where the companion goes refuses the import",
+        wrapDirTaken.status === 1 &&
+          wrapDirTaken.stderr.includes("is not a companion c-import wrote") &&
+          !fs.existsSync(takenTs),
+        shown(wrapDirTaken)
+      )
+
+      // A header named by an absolute path is included by it, and `-D NAME` is
+      // the 1 clang makes it. An `-o` without `.ts` gets `.c` after its name.
+      const bareH = path.join(cImportDir, "bare.h")
+      fs.writeFileSync(
+        bareH,
+        "#if BARE != 1\n#error BARE\n#endif\nstatic inline int bare(int x) { return x; }\n"
+      )
+      const bareRun = cImport([bareH, "-D", "BARE", "-o", path.join(cImportDir, "bare.nish")])
+      const bareC = path.join(cImportDir, "bare.nish.c")
+      check(
+        "c-import: a companion defines a bare -D as 1 and includes an absolute header by its path",
+        bareRun.status === 0 &&
+          fs.readFileSync(bareC, "utf8").includes(`\n#define BARE 1\n#include "${fs.realpathSync(bareH)}"\n`),
+        shown(bareRun)
+      )
+
+      // Two signatures for one macro; a JSON fixture cannot spell a repeated key.
+      const twiceJson = path.join(cImportDir, "twice.overrides.json")
+      fs.writeFileSync(
+        twiceJson,
+        '{ "macros": { "POOL_TAKE": "int(struct pool *, int)", "POOL_TAKE": "int(struct pool *, long)" } }'
+      )
+      const twiceRun = cImport(["wrappers.h", "--overrides", twiceJson, "-D", "WRAP_SCALE=3", "-o", takenTs])
+      check(
+        "c-import: a macro typed twice is refused",
+        twiceRun.status === 1 && twiceRun.stderr.includes('"macros" holds the key "POOL_TAKE" twice'),
+        shown(twiceRun)
+      )
+
+      // A clang whose answer c-import cannot use is refused, not read past: each
+      // stand-in passes every run through but the one it spoils.
+      const spoiled = (name, when, spoil, header, message) => {
+        const cc = path.join(cImportDir, `clang-${name}`)
+        fs.writeFileSync(
+          cc,
+          `#!/bin/bash\ncase " $* " in\n  ${when}) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`
+        )
+        fs.chmodSync(cc, 0o755)
+        const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
+        const args = [
+          `${header}.h`,
+          "--overrides",
+          `${header}.overrides.json`,
+          "-D",
+          "WRAP_SCALE=3",
+          "-o",
+          spoiledTs,
+        ]
+        const run = cImport(args, { CC: cc })
+        check(
+          `c-import: a clang that spoils ${name} is refused with "${message}"`,
+          run.status === 1 && run.stderr.includes(message) && !fs.existsSync(spoiledTs),
+          shown(run)
+        )
+      }
+      const textDump = '*" -ast-dump "*'
+      // Each edits the first mark clang wrote, so no other line is at fault.
+      const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+      const unreadMarks = "cannot read the ownership attributes"
+      spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
+      spoiled(
+        "an ownership word",
+        textDump,
+        badMark("s/ownership_[a-z]+/ownership_lends/"),
+        "owned",
+        unreadMarks
+      )
+      spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
+      spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
+      spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
+      spoiled(
+        "the wrappers",
+        '*" -emit-llvm "*',
+        "echo no >&2; exit 1",
+        "wrappers",
+        "clang refused the C wrappers"
+      )
+      // The constants are probed through the same file: only the signatures' text spells `nish_macro_`.
+      spoiled(
+        "the signatures",
+        '*" -ast-dump=json "*"/probe.c "*',
+        'if grep -q nish_macro_ "${@: -1}"; then echo no >&2; exit 1; fi; exec clang "$@"',
+        "wrappers",
+        'clang refuses the signatures in "macros"'
+      )
+
+      // The zlib case's module and companion are what its Regenerate line
+      // writes. zlib.h is read for x86_64, so only that host has its headers.
+      if (process.platform === "linux" && process.arch === "x64") {
+        const zlibCase = path.join(root, "tests", "link", "c_import_zlib_wrappers")
+        const zlibDir = path.join(cImportDir, "zlib")
+        fs.cpSync(path.join(zlibCase, "c"), path.join(zlibDir, "c"), { recursive: true })
+        const zlibText = fs.readFileSync(path.join(zlibCase, "stream.ts"), "utf8")
+        const zlibLine = zlibText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+        const zlibArgs = zlibLine.slice("// Regenerate: nish ".length).split(" ")
+        const zlibRun = spawnNish(zlibArgs, { cwd: zlibDir, encoding: "utf8", timeout: 120_000 })
+        // zlib.h is the host's, and each release adds constants, structs and
+        // functions the case does not bind. Its constants, opaque classes and list
+        // of what is not bound are left out; what the overrides select is compared.
+        const selected = (text) =>
+          text
+            .replace(/^\/\* Not bound:[\s\S]*?\*\/\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?export const Z(?:LIB)?_\w+: .*\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?(?:export )?declare class [\s\S]*?\}\n/gm, "")
+            .replace(/\n{2,}/g, "\n")
+        const differing = ["stream.ts", "stream.c"].flatMap((name) => {
+          const file = path.join(zlibDir, name)
+          const want = selected(fs.readFileSync(path.join(zlibCase, name), "utf8")).split("\n")
+          const got = fs.existsSync(file) ? selected(fs.readFileSync(file, "utf8")).split("\n") : []
+          const at = Array.from({ length: Math.max(want.length, got.length) }, (_, i) => i).find(
+            (i) => want[i] !== got[i]
+          )
+          return at === undefined
+            ? []
+            : [`${name}: expected ${JSON.stringify(want[at])}, got ${JSON.stringify(got[at])}`]
+        })
+        check(
+          "c-import: the zlib case's module and companion are what its Regenerate line writes",
+          zlibRun.status === 0 && differing.length === 0,
+          `${differing.join("\n")}\n${shown(zlibRun)}`
+        )
+      }
+
       // A count C writes back through a pointer is bound as an out class
       // (`OutU8` for `unsigned char *`, `OutU32` for `uint32_t *`); the module
       // compiles, links and reads back the count C wrote.
@@ -5619,6 +6538,41 @@ export const main = (): i32 => {
         guide.slice(wcHeaderAt, guide.indexOf("```", wcHeaderAt)) ===
           fs.readFileSync(path.join(fixtures, "wc.h"), "utf8") &&
           wcGuide === fs.readFileSync(path.join(fixtures, "wc.ts.expected"), "utf8")
+      )
+      // Its store.h example, a handle class and a companion, is pinned the same way.
+      const guideHolds = (fence, file) =>
+        guide.includes(`\n\`\`\`${fence}\n${fs.readFileSync(path.join(fixtures, file), "utf8")}\`\`\`\n`)
+      check(
+        "c-import: the guide's store.h example is the header, module and companion tests/c-import pins",
+        guideHolds("c store.h", "store.h") &&
+          guideHolds("json store.overrides.json", "store.overrides.json") &&
+          guideHolds("ts store.ts", "store.ts.expected") &&
+          guideHolds("c store.c", "store.c.expected")
+      )
+      // Its main.ts is compiled here, not by the docs section: that compiles each
+      // module of a program alone too, and a handle class cannot leave an entry.
+      const storeDir = path.join(cImportDir, "store")
+      fs.mkdirSync(storeDir, { recursive: true })
+      const storeMainAt = guide.indexOf('from "./store"')
+      fs.writeFileSync(
+        path.join(storeDir, "main.ts"),
+        guide.slice(
+          guide.lastIndexOf("```ts main.ts\n", storeMainAt) + "```ts main.ts\n".length,
+          guide.indexOf("```", storeMainAt)
+        )
+      )
+      fs.copyFileSync(path.join(fixtures, "store.ts.expected"), path.join(storeDir, "store.ts"))
+      const storeRun = spawnNish(
+        [path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep],
+        {
+          encoding: "utf8",
+          timeout: 120_000,
+        }
+      )
+      check(
+        "c-import: the guide's program over store.h compiles",
+        storeMainAt > 0 && storeRun.status === 0,
+        shown(storeRun)
       )
 
       // Every function sqlite3.h declares is either bound or listed as not
@@ -6285,8 +7239,9 @@ export const main = (): i32 => {
   // default panic rule, the link test's checked-in classes are current, and the
   // command line is held to its exit statuses: 0 written or current, 1 refused
   // or stale, 2 usage. `tests/schema-corpus` decodes instances of each
-  // validation keyword, and `tests/json-schema-suite/drive.js` the upstream
-  // suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
+  // validation keyword and compares each module with the one its own schema
+  // (`--emit-schema`) generates, and `tests/json-schema-suite/drive.js` the
+  // upstream suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
   // no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
   // classes' decode is `tests/link/schema_decode`.
   if (!only || "schema".includes(only)) {
@@ -6294,7 +7249,9 @@ export const main = (): i32 => {
     fs.rmSync(schemaDir, { recursive: true, force: true })
     fs.mkdirSync(schemaDir, { recursive: true })
     const fixtures = path.join(root, "tests", "schema")
-    const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
+    const usageLine =
+      "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n" +
+      "       nish schema --emit-schema <module.ts> -o <schema.json> [--check]\n"
     const schema = (args, cwd) =>
       // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
       spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
@@ -6303,7 +7260,7 @@ export const main = (): i32 => {
       timeout: 300_000,
     })
     check(
-      "schema: every tests/schema file writes its golden module, and every refused one its pointer",
+      "schema: every tests/schema file writes its golden module and comes back from the schema of it, and every refused one its pointer",
       goldens.status === 0,
       shown(goldens)
     )
@@ -6311,7 +7268,7 @@ export const main = (): i32 => {
     // The generated checks against documents: one compiled program per harness.
     for (const [label, script] of [
       [
-        "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
+        "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets, and so do the classes of its reverse schema",
         path.join(root, "tests", "schema-corpus", "corpus.js"),
       ],
       [
@@ -6719,6 +7676,117 @@ export const main = (): i32 => {
       shown(plainRefusal)
     )
 
+    // `--emit-schema`: the module is the input, the schema the output, and the
+    // exit statuses are the forward direction's.
+    fs.writeFileSync(input, text)
+    const forward = schema(["in.json", "-o", "source.ts"])
+    const reverse = schema(["--emit-schema", "source.ts", "-o", "back.json"])
+    const back = path.join(schemaDir, "back.json")
+    const backText = fs.existsSync(back) ? fs.readFileSync(back, "utf8") : ""
+    check(
+      "schema: --emit-schema writes the 2020-12 schema of a module, exit 0 and nothing on stderr",
+      forward.status === 0 &&
+        reverse.status === 0 &&
+        reverse.stderr === "" &&
+        backText.startsWith('{\n  "$schema": "https://json-schema.org/draft/2020-12/schema",\n') &&
+        backText.endsWith("}\n"),
+      shown(reverse)
+    )
+    const reverseCurrent = schema(["--emit-schema", "source.ts", "-o", "back.json", "--check"])
+    check(
+      "schema: --emit-schema --check on the schema it would write exits 0",
+      reverseCurrent.status === 0,
+      shown(reverseCurrent)
+    )
+    fs.writeFileSync(back, "{}\n")
+    const reverseStale = schema(["--emit-schema", "source.ts", "-o", "back.json", "--check"])
+    check(
+      "schema: --emit-schema --check on another schema exits 1, says so and leaves it alone",
+      reverseStale.status === 1 &&
+        reverseStale.stderr === "schema: back.json is stale; regenerate it\n" &&
+        fs.readFileSync(back, "utf8") === "{}\n",
+      shown(reverseStale)
+    )
+    const reverseMissing = schema(["--emit-schema", "source.ts", "-o", "missing.json", "--check"])
+    check(
+      "schema: --emit-schema --check on a schema that is not there exits 1 and writes nothing",
+      reverseMissing.status === 1 && !fs.existsSync(path.join(schemaDir, "missing.json")),
+      shown(reverseMissing)
+    )
+    fs.writeFileSync(path.join(schemaDir, `hand${raw}.ts`), "export class Hand {}\n")
+    const reverseRefused = schema(["--emit-schema", `hand${raw}.ts`, "-o", "back.json"])
+    check(
+      "schema: --emit-schema refuses a module nish schema did not write, its name escaped, and leaves the schema on disk as it was",
+      reverseRefused.status === 1 &&
+        reverseRefused.stderr.startsWith(`schema: hand${escaped}.ts: line 1: `) &&
+        reverseRefused.stderr.trimEnd().split("\n").length === 1 &&
+        fs.readFileSync(back, "utf8") === "{}\n",
+      shown(reverseRefused)
+    )
+
+    // Every value is written once: a copy of the text so far for each one takes
+    // gigabytes here. `ulimit -v` is a no-op where the system has none.
+    const largeFields = Array.from({ length: 2000 }, (_, i) => [
+      `f${i}`,
+      { type: "string", default: "x", examples: ["a b"], "x-a": [i] },
+    ])
+    fs.writeFileSync(
+      path.join(schemaDir, "large.json"),
+      JSON.stringify({ title: "Large", type: "object", properties: Object.fromEntries(largeFields) })
+    )
+    const bounded = (args) =>
+      spawnSync("sh", ["-c", 'ulimit -v 524288 2>/dev/null; exec "$0" "$@"', NISH, "schema", ...args], {
+        cwd: schemaDir,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const largeForward = bounded(["large.json", "-o", "large.ts"])
+    const largeReverse = bounded(["--emit-schema", "large.ts", "-o", "large-back.json"])
+    check(
+      "schema: a class of 2,000 fields goes to its module and back in 512 MB",
+      largeForward.status === 0 && largeReverse.status === 0,
+      `${shown(largeForward)}\n${shown(largeReverse)}`
+    )
+    const reverseNone = schema(["--emit-schema", "none.ts", "-o", "new.json"])
+    check(
+      "schema: --emit-schema of a module that is not there exits 1 and writes nothing",
+      reverseNone.status === 1 &&
+        reverseNone.stderr === "schema: cannot read none.ts\n" &&
+        !fs.existsSync(path.join(schemaDir, "new.json")),
+      shown(reverseNone)
+    )
+
+    // Every message that names a path or an argument: one per call site, for a
+    // site that skipped the escaping would print the character.
+    const oddName = `n${raw}\n.json`
+    const shownOdd = `n${escaped}\\u000a.json`
+    const put = (content) => fs.writeFileSync(path.join(schemaDir, oddName), content)
+    const escapedMessages = [
+      [[`gone${oddName}`, "-o", "new.ts"], `cannot read gone${shownOdd}`],
+      [["in.json", "-o", "new.ts", `--x${raw}`], `--x${escaped}`],
+      [[oddName, "-o", "new.ts"], `${shownOdd}: not JSON (at byte `, "{"],
+      [[oddName, "-o", "new.ts"], `${shownOdd}: #: the root is not an object schema`, "{}"],
+      [[oddName, "-o", `gone${raw}/out.ts`], `cannot write gone${escaped}/out.ts`, text],
+      [[oddName, "-o", `gone${raw}.ts`, "--check"], `gone${escaped}.ts is stale; regenerate it`, text],
+    ]
+    const leaked = []
+    for (const [args, message, content] of escapedMessages) {
+      if (content !== undefined) {
+        put(content)
+      }
+      const ran = schema(args)
+      const lines = ran.stderr.replace(usageLine, "").split("\n")
+      const kept = lines.length === 2 && lines[0].startsWith("schema: ") && lines[0].includes(message)
+      if (ran.status === 0 || !kept) {
+        leaked.push(shown(ran))
+      }
+    }
+    check(
+      "schema: a control character in a path or an argument is printed as its escape",
+      leaked.length === 0,
+      leaked.join("\n")
+    )
+
     const help = schema(["--help"])
     check(
       "schema: --help prints the usage on stdout and exits 0",
@@ -6761,6 +7829,32 @@ export const main = (): i32 => {
       [
         ["in.json", "-o", "new.ts", "--omit", "#/properties/a", "--omit", "#/properties/a"],
         "--omit #/properties/a: the pointer is named twice",
+      ],
+      [["--emit-schema", "-o", "new.ts"], "no module given"],
+      [["--emit-schema", "in.json"], "no output file given (-o)"],
+      [
+        ["--emit-schema", "in.json", "-o", "in.json"],
+        "-o in.json is the module itself, which the schema would overwrite",
+      ],
+      ...[
+        ["--root", "A"],
+        ["--name", "#/properties/a=A"],
+        ["--allow-unknown", "k"],
+        ["--omit", "#/properties/a"],
+        ["--drop-vendor"],
+        ["--exact-numbers"],
+        ["--formats-as-tags"],
+        ["--camel"],
+        ["--coerce"],
+        ["--presence"],
+        ["--defs-only"],
+      ].map((flag) => [
+        ["--emit-schema", "in.json", "-o", "new.ts", ...flag],
+        `${flag[0]} shapes a module, and --emit-schema writes a schema`,
+      ]),
+      [
+        ["--camel", "in.json", "-o", "new.ts", "--emit-schema"],
+        "--camel shapes a module, and --emit-schema writes a schema",
       ],
     ]
     for (const [args, message] of usage) {
@@ -7300,7 +8394,567 @@ console.log(JSON.stringify(out))
   }
 }
 
+export const cImport2Sections = () => {
+  if (!picks("cImport2")) {
+    return
+  }
+  // --- WP99 S8: a variable only a Windows target can refuse ---
+  // `goldens.js` writes every header for one target, and `__declspec(dllimport)`
+  // is an attribute only a Windows target's AST carries, so this header is read
+  // for one here.
+  if (!only || "c-import".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("c-import: a dllimport variable: no clang")
+    } else {
+      const dir = path.join(buildDir, "c-import-dllimport")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, "dll.h"),
+        "extern __declspec(dllimport) int shared;\nextern int plain;\n"
+      )
+      const run = spawnNish(["c-import", "dll.h", "--target", "x86_64-w64-windows-gnu", "-o", "dll.ts"], {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const text = run.status === 0 ? fs.readFileSync(path.join(dir, "dll.ts"), "utf8") : ""
+      check(
+        "c-import: a `dllimport` variable is listed as not bound, and its plain neighbour is bound",
+        text.includes("\nexport declare let plain: i32\n") &&
+          !text.includes("declare let shared") &&
+          text.includes(" *   shared: declared `dllimport`, so it is reached through an import table\n"),
+        shown(run)
+      )
+    }
+  }
+
+  // --- WP99 S8: a header's variables, bound by c-import, read and written in C's memory ---
+  // The goldens pin the text c-import writes; this links that text with the C
+  // file that defines the variables, so a wrong type or symbol fails here.
+  if (!only || "c-import".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("c-import: a header's variables link and run: no clang")
+    } else {
+      const dir = path.join(buildDir, "c-import-variables")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const files = {
+        "vars.h":
+          "#include <stdint.h>\ntypedef struct { int32_t x; int32_t y; } spot;\n" +
+          "extern const int32_t limit;\nextern int64_t total;\nextern _Bool ready;\n" +
+          "extern double ratio;\nextern spot origin;\nint64_t total_in_c(void);\n",
+        "vars.c":
+          '#include "vars.h"\nconst int32_t limit = 7;\nint64_t total = 5;\n_Bool ready = 0;\n' +
+          "double ratio = 1.5;\nspot origin = { 3, 4 };\n" +
+          "int64_t total_in_c(void) { return ready ? total : -1; }\n",
+        "main.ts":
+          'import { limit, total, ready, ratio, originCoded, set, total_in_c } from "./vars"\n\n' +
+          "export const main = (): i32 => {\n  set()\n" +
+          "  console.log(`${limit} ${total} ${total_in_c()} ${ready} ${ratio} ${originCoded()}`)\n  return 0\n}\n",
+        "package.json":
+          '{ "name": "c-import-variables", "private": true, "nish": { "link": { "sources": ["vars.c"] } } }\n',
+      }
+      for (const [name, text] of Object.entries(files)) {
+        fs.writeFileSync(path.join(dir, name), text)
+      }
+      const nish = (args) => spawnNish(args, { cwd: dir, encoding: "utf8", timeout: 60000 })
+      const bound = nish(["c-import", "vars.h", "-o", "vars.ts"])
+      if (bound.status === 0) {
+        // A struct's layout stays in its module, and only that module writes a variable,
+        // so the reader of `origin` and the writer of the two are added there.
+        const vars = path.join(dir, "vars.ts")
+        fs.writeFileSync(
+          vars,
+          `import { readStruct, wrappingAdd, wrappingMul } from "nish:unsafe"\n${fs.readFileSync(vars, "utf8")}\n` +
+            "export const originCoded = (): i32 => {\n  const at: spot = readStruct(origin)\n  return wrappingAdd(wrappingMul(at.x, 100), at.y)\n}\n" +
+            "export const set = (): void => {\n  total = toI64(limit)\n  ready = true\n}\n"
+        )
+      }
+      const built = bound.status === 0 ? nish(["main.ts", "-o", "out/", "--link", "vars"]) : bound
+      const ran =
+        built.status === 0
+          ? spawnSync(path.join(dir, "vars"), [], { encoding: "utf8", timeout: 60000 })
+          : built
+      check(
+        "c-import: a header's variables link with the C file that defines them, and a write is seen by C",
+        ran.status === 0 && ran.stdout === "7 7 7 true 1.5 304\n",
+        shown(ran)
+      )
+    }
+  }
+
+  // --- WP99 S8: `&` joins types in a C variable alone ---
+  // The parser refuses it on a module constant, so it is checked here for the
+  // same reason as the line break below.
+  if (!only || "ffi_global_joined_elsewhere".includes(only)) {
+    const dir = path.join(buildDir, "ffi-global-joined-elsewhere")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, "main.ts"),
+      "declare class Point {\n  x: i32;\n  y: i32;\n}\nconst origin: Point & CPtr = 0;\n\n" +
+        "export const main = (): i32 => 0;\n"
+    )
+    const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+    check(
+      "ffi_global_joined_elsewhere: `Point & CPtr` on a module constant is a syntax error",
+      run.status === 1 && run.stderr.includes("main.ts:5:21: syntax error: expected `;`, found `&`"),
+      shown(run)
+    )
+  }
+
+  // --- WP99 S8: `declare` and its `const` stand on one line ---
+  // A line break after `declare` makes it an expression statement, which the
+  // parser refuses. It is checked here and not as a `tests/link` case, since the
+  // refusal is no rule of C variables and holds for any stray name at module level.
+  if (!only || "ffi_global_newline".includes(only)) {
+    const dir = path.join(buildDir, "ffi-global-newline")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, "main.ts"),
+      "declare\nconst limit: i32 = 4\n\nexport const main = (): i32 => limit\n"
+    )
+    const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+    check(
+      "ffi_global_newline: `declare` alone on a line does not make the `const` below it a C variable",
+      run.status === 1 && run.stderr.includes("found `IDENT`"),
+      shown(run)
+    )
+  }
+}
+
+export const interopLibSections = async () => {
+  if (!picks("interopLib")) {
+    return
+  }
+  // --- WP99 S14: a library a C host links, `--lib static|shared` ---
+  // The library is written here and its host is tests/interop/lib-output/host.c.
+  // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
+  // host's lines and the hook's) and its stderr (the runtime's message).
+  if (!HAS_CLANG && (!only || "interop-lib".includes(only))) {
+    skip("interop-lib: the libraries and their C host are built with clang, and clang is missing")
+  } else if (!only || "interop-lib".includes(only)) {
+    const limit = { encoding: "utf8", timeout: 60_000 }
+    const work = path.join(buildDir, "interop-lib")
+    fs.rmSync(work, { recursive: true, force: true })
+    fs.mkdirSync(work, { recursive: true })
+    const lib = path.join(work, "lib.ts")
+    // `quad` answers; the others each end in a panic, one per path the runtime
+    // prints through: `panic`, a failed index or slice, `expect`'s chain. The program's own
+    // `main` must stay out of the library, where it would clash with the host's.
+    fs.writeFileSync(
+      lib,
+      `import { trimStart } from "nish/text";
+import { twice } from "./twice";
+
+export const quad = (n: number): number => twice(twice(n));
+
+export const trimmed = (s: string): string => trimStart(s);
+
+export const at = (xs: readonly number[], i: number): number => xs[i];
+
+export const part = (s: string, end: number): string => s.slice(1, end);
+
+export const boom = (message: string): void => panic(message);
+
+const load = (why: string): Result<number, string> => (why.length > 0 ? Err(why) : Ok(0));
+
+export const expected = (why: string): number => load(why).expect("load");
+
+export const main = (): void => {
+  console.log(quad(1));
+};
+`
+    )
+    fs.writeFileSync(
+      path.join(work, "twice.ts"),
+      `// A module of lib.ts's own, so its export is one the header declares too.
+export const twice = (n: number): number => n + n;
+`
+    )
+    const sharedExt = IS_MACHO ? "dylib" : "so"
+    const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
+    // Compiles the library into its own directory, with its header beside it.
+    const buildLibrary = async (dir, kind, args, source = lib) => {
+      const out = path.join(work, dir)
+      fs.mkdirSync(out, { recursive: true })
+      const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
+      const line = [source, "-o", `${out}/`]
+      line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
+      return {
+        out,
+        file,
+        built: await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, timeout: 120_000 }),
+      }
+    }
+    const libraries = await Promise.all([
+      buildLibrary("static", "static", ["--profile", "speed"]),
+      buildLibrary("shared", "shared", ["--profile", "speed"]),
+      buildLibrary("static-threads", "static", ["--profile", "debug", "--threads"]),
+      buildLibrary("shared-threads", "shared", ["--profile", "size", "--threads"]),
+    ])
+    // Links host.c, with nish.h's thread mode as given, against one library.
+    const linkHost = ({ out, file }, threads) => {
+      const exe = path.join(out, threads ? "host-threads" : "host")
+      const line = [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        ...(threads ? ["-DNISH_THREADS"] : []),
+        "-I",
+        out,
+        "-I",
+        path.join(root, "runtime"),
+      ]
+      line.push(
+        path.join(root, "tests", "interop", "lib-output", "host.c"),
+        file,
+        `-Wl,-rpath,${out}`,
+        "-lm",
+        "-pthread",
+        "-o",
+        exe
+      )
+      const linked = spawnSync("clang", line, limit)
+      return linked.status === 0 ? (mode) => spawnSync(exe, mode ? [mode] : [], limit) : () => linked
+    }
+    // Without its comments, which name runtime functions a host cannot call.
+    const nishH = fs
+      .readFileSync(path.join(root, "runtime", "nish.h"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+    const chained = `load: ${"a".repeat(2000)}`
+    // Per mode of host.c: its exit status, the lines after `12 nish`, and stderr. `atexit` is the
+    // host's own handler, which `exit` runs and `_exit` does not.
+    const modes = [
+      ["", 0, "atexit\n", "", "calls two exports and exits 0"],
+      [
+        "boom",
+        1,
+        "hook 4 [bang]\natexit\n",
+        "bang\n",
+        "`panic` gives the hook its message, then exits 1 through the host's atexit handler",
+      ],
+      [
+        "index",
+        1,
+        "hook 26 [index out of range: 7 >= 2]\n",
+        "index out of range: 7 >= 2\n",
+        "a failed index gives the hook its message, then exits 1 past the host's atexit handler",
+      ],
+      [
+        "slice",
+        1,
+        "hook 38 [slice out of range: [1, 9) of length 4]\n",
+        "slice out of range: [1, 9) of length 4\n",
+        "a failed slice gives the hook its message, then exits 1",
+      ],
+      [
+        "expect",
+        1,
+        `hook 1024 [${chained.slice(0, 40)}]\natexit\n`,
+        `${chained}\n`,
+        "`expect` gives the hook the first 1024 bytes and stderr all of them",
+      ],
+      [
+        "again",
+        1,
+        "hook 4 [bang]\natexit\n",
+        "bang\nagain\n",
+        "a hook that panics is not entered a second time",
+      ],
+      ["unset", 1, "atexit\n", "bang\n", "a null hook is no hook"],
+    ]
+    for (const library of libraries) {
+      const label = path.basename(library.out)
+      const threads = label.endsWith("-threads")
+      check(
+        `interop-lib ${label}: \`--lib\` with \`--link\` writes the library`,
+        library.built.status === 0 && fs.existsSync(library.file),
+        shown(library.built)
+      )
+      if (library.built.status !== 0) {
+        continue
+      }
+      const run = linkHost(library, threads)
+      for (const [mode, status, hooked, stderr, claim] of modes) {
+        const r = run(mode)
+        check(
+          `interop-lib ${label}: ${claim}`,
+          r.status === status && r.stdout === `12 nish\n${hooked}` && r.stderr === stderr,
+          shown(r)
+        )
+      }
+      const abi = run("abi")
+      check(
+        `interop-lib ${label}: nish_init refuses a host with another NISH_LIB_ABI, through the hook`,
+        abi.status === 1 &&
+          abi.stdout.startsWith("hook 71 [nish_init: ") &&
+          abi.stderr === "nish_init: the host's nish.h has another NISH_LIB_ABI than this library\n",
+        shown(abi)
+      )
+      const other = linkHost(library, !threads)("")
+      const told = threads
+        ? "with --threads: compile the host with -DNISH_THREADS"
+        : "without --threads: compile the host without -DNISH_THREADS"
+      check(
+        `interop-lib ${label}: nish_init refuses a host whose NISH_THREADS differs, before any export runs`,
+        other.status === 1 &&
+          other.stdout.startsWith("hook ") &&
+          other.stderr === `nish_init: this library was built ${told}\n`,
+        shown(other)
+      )
+      // What the file exports: the header's functions, and names the runtime owns.
+      const shared = label.startsWith("shared")
+      const nm = spawnSync(
+        nmTool,
+        IS_MACHO ? ["-gU", library.file] : ["-g", "--defined-only", ...(shared ? ["-D"] : []), library.file],
+        limit
+      )
+      const names = nm.stdout
+        .split("\n")
+        .map((l) => /^[0-9a-f]* ?[A-Zu] (\S+)$/.exec(l)?.[1] ?? "")
+        .filter((name) => name !== "")
+        .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
+      const own = names.filter((name) => !name.startsWith("nish_")).sort()
+      check(
+        `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
+        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed twice",
+        `${own.join(" ")}\n${nm.stderr}`
+      )
+      // Which runtime names: those nish.h spells, so none of the runtime's own.
+      const hidden = names.filter(
+        (name) => name.startsWith("nish_") && !new RegExp(`\\b${name}\\b`).test(nishH)
+      )
+      check(
+        `interop-lib ${label}: every nish_ name it exports is one nish.h declares`,
+        names.includes("nish_init") && names.includes("nish_set_panic_hook") && hidden.length === 0,
+        `not in nish.h: ${hidden.join(" ")}`
+      )
+      check(
+        `interop-lib ${label}: the export list is not left beside the library`,
+        !fs.existsSync(`${library.file}.exports`),
+        library.file
+      )
+    }
+
+    const abiOf = (file, macro) =>
+      new RegExp(`^#define ${macro} (\\d+)$`, "m").exec(
+        fs.readFileSync(path.join(root, "runtime", file), "utf8")
+      )?.[1]
+    check(
+      "interop-lib: the runtime's NISH_BUILT_ABI is nish.h's NISH_LIB_ABI",
+      abiOf("nish.h", "NISH_LIB_ABI") !== undefined &&
+        abiOf("nish.h", "NISH_LIB_ABI") === abiOf("runtime.c", "NISH_BUILT_ABI"),
+      `${abiOf("nish.h", "NISH_LIB_ABI")} and ${abiOf("runtime.c", "NISH_BUILT_ABI")}`
+    )
+
+    // Refused command lines: nothing is written, and the line says why.
+    const refused = path.join(work, "refused")
+    fs.mkdirSync(refused, { recursive: true })
+    const target = path.join(refused, "libno.a")
+    const none = path.join(refused, "none.ts")
+    fs.writeFileSync(none, "const id = (n: number): number => n;\nconsole.log(`${id(1)}`);\n")
+    const header = ["--emit-header", path.join(refused, "no.h")]
+    // C cannot hold a `Builder`. Only the header's checks say so, so the line
+    // without a header is refused before it could export one.
+    const builder = path.join(refused, "builder.ts")
+    fs.writeFileSync(
+      builder,
+      'import { Builder, builder } from "nish:string";\n\nexport const lines = (): Builder[] => [builder()];\n'
+    )
+    const cli = [
+      [[builder, "--link", target, "--lib", "static"], 2, "--lib needs --emit-header <file.h>"],
+      [[builder, "--link", target, "--lib", "static", ...header], 1, "`lines` takes or answers a `Builder`"],
+      [[lib, "--lib", "static", ...header], 2, "--lib needs --link <file>"],
+      [[lib, "--link", target, "--lib"], 2, "--lib needs `static` or `shared`"],
+      [[lib, "--link", target, "--lib", "object"], 2, "object"],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--profile", "wasi"],
+        2,
+        "--lib writes a native library",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--target", "wasm32"],
+        2,
+        "--lib writes a native library",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--target", "x86_64-w64-windows-gnu"],
+        2,
+        "--lib does not write a library for x86_64-w64-windows-gnu yet",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--sandbox"],
+        2,
+        "`--sandbox` cannot be used with --lib",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--pgo-generate", path.join(refused, "p")],
+        2,
+        "--pgo-generate",
+      ],
+      [[lib, "--lib", "static", "--emit-ts", refused], 2, "`--lib` cannot be used with --emit-ts"],
+      [
+        [none, "--link", target, "--lib", "static", ...header],
+        1,
+        "--lib: the program exports no function a C host can call",
+      ],
+    ]
+    for (const [args, status, message] of cli) {
+      const r = spawnNish(args, { ...limit, cwd: refused })
+      check(
+        `interop-lib: nish ${args
+          .slice(1)
+          .map((a) => path.basename(a))
+          .join(" ")} is refused (${message})`,
+        r.status === status && r.stderr.includes(message) && !fs.existsSync(target),
+        shown(r)
+      )
+    }
+    const irOf = (dir) =>
+      fs
+        .readdirSync(path.join(work, dir))
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(work, dir, f))
+    const runtimeC = path.join(root, "runtime", "runtime.c")
+    const list = path.join(refused, "names")
+    fs.writeFileSync(list, "quad\nabsent\n")
+    const plain = irOf("static")
+    const gfxIr = path.join(refused, "gfx.ll")
+    fs.writeFileSync(gfxIr, "declare i32 @nishgfx_init()\n")
+    const script = [
+      [["--lib", "object", ...plain, runtimeC], 2, "--lib takes static or shared, not 'object'"],
+      [
+        ["--lib", "static", "--lib-exports", path.join(refused, "gone"), ...plain, runtimeC],
+        2,
+        "is not a file",
+      ],
+      [["--lib-exports", list, ...plain, runtimeC], 2, "--lib-exports takes --lib"],
+      [["--lib", "static", ...plain], 2, "--lib needs runtime/runtime.c among its inputs"],
+      [
+        ["--lib", "static", "--lib-exports", list, ...plain, runtimeC],
+        1,
+        "names 'absent', which no input defines",
+      ],
+      [
+        ["--lib", "static", "--profile", "wasm-host", ...plain, runtimeC],
+        2,
+        "--lib takes the debug, speed and size profiles, not 'wasm-host'",
+      ],
+      [["--lib", "static", "--pgo-generate", ...plain, runtimeC], 2, "--lib does not take --pgo-*"],
+      [
+        ["--lib", "static", "--runtime-objects", path.join(refused, "o"), ...plain, runtimeC],
+        2,
+        "--lib compiles its own objects",
+      ],
+      [
+        ["--lib", "static", "--target", "x86_64-w64-windows-gnu", "--sysroot", "/usr", ...plain, runtimeC],
+        2,
+        "a Windows library is not supported",
+      ],
+      [["--lib", "static", gfxIr, runtimeC], 2, "the module calls runtime/gfx/"],
+      [["--lib", "static", "--threads", ...plain, runtimeC], 2, "the runtime differ on --threads"],
+      [["--lib", "static", ...irOf("static-threads"), runtimeC], 2, "the runtime differ on --threads"],
+    ]
+    for (const [args, status, message] of script) {
+      const r = spawnSync("bash", [path.join(root, "scripts", "build.sh"), "-o", target, ...args], {
+        ...limit,
+        cwd: refused,
+      })
+      const flags = args.filter((a) => !/\.(ll|c)$/.test(a)).map((a) => path.basename(a))
+      check(
+        `interop-lib: build.sh ${flags.join(" ")} is refused (${message})`,
+        r.status === status && r.stderr.includes(message) && !fs.existsSync(target),
+        shown(r)
+      )
+    }
+
+    // WP99 S8: a C variable the library reads is C's, so no list of the
+    // library's exports names it, `export declare` or not. The host has
+    // variables of the same names, which meet the library's own in a link if
+    // one is exported.
+    const cGlobals = path.join(work, "c-globals")
+    fs.mkdirSync(path.join(cGlobals, "c"), { recursive: true })
+    const globalsLib = path.join(cGlobals, "lib.ts")
+    fs.writeFileSync(
+      globalsLib,
+      `import { readStruct } from "nish:unsafe";
+
+declare class Spot {
+  x: i32;
+  y: i32;
+}
+declare const limit: i32;
+export declare let level: i32;
+declare const origin: Spot & CPtr;
+
+export const lift = (by: i32): i32 => {
+  const at: Spot = readStruct(origin);
+  level += by;
+  return level + limit + at.y;
+};
+`
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "c", "state.c"),
+      "const int limit = 7;\nint level = 10;\nstruct { int x, y; } origin = {1, 2};\n"
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "package.json"),
+      '{ "name": "c-globals", "private": true, "nish": { "link": { "sources": ["c/state.c"] } } }\n'
+    )
+    const globalsHost = path.join(cGlobals, "host.c")
+    fs.writeFileSync(
+      globalsHost,
+      `#include "lib.h"
+#include <stdio.h>
+int limit = 100, level = 200, origin = 300;
+int main(void) {
+  nish_init(NISH_LIB_THREADS, NISH_LIB_ABI);
+  printf("%d ", (int)lift(3));
+  printf("%d %d %d\\n", limit, level, origin);
+  return 0;
+}
+`
+    )
+    await Promise.all(
+      ["static", "shared"].map(async (kind) => {
+        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
+        const written = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
+        check(
+          `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
+          /\blift\(/.test(written) && !/\b(limit|level|origin)\b/.test(written),
+          `${shown(built)}\n${written}`
+        )
+        const flags = IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(kind === "shared" ? ["-D"] : [])]
+        const nm = spawnSync(nmTool, [...flags, file], limit)
+        const variables = nm.stdout.split("\n").filter((l) => /\b_?(limit|level|origin)$/.test(l))
+        check(
+          `interop-lib c-globals-${kind}: the library exports the function and no C variable`,
+          nm.status === 0 && /\b_?lift$/m.test(nm.stdout) && variables.length === 0,
+          shown(nm)
+        )
+        const exe = path.join(out, "host")
+        const line = ["-Wall", "-Werror", "-I", out, "-I", path.join(root, "runtime"), globalsHost, file]
+        line.push(`-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
+        const linked = spawnSync("clang", line, limit)
+        const ran = linked.status === 0 ? spawnSync(exe, [], limit) : linked
+        check(
+          `interop-lib c-globals-${kind}: a host with variables of those names links it, and each side keeps its own`,
+          ran.status === 0 && ran.stdout === "22 100 200 300\n",
+          shown(ran)
+        )
+      })
+    )
+  }
+}
+
 export const stdJsonValueRangesSections = async () => {
+  if (!picks("stdJsonValueRanges")) {
+    return
+  }
   // `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
   // come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
   // where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
@@ -7437,6 +9091,9 @@ export const stdJsonValueRangesSections = async () => {
 }
 
 export const yamlJsonOptionsNodeSections = () => {
+  if (!picks("yamlJsonOptionsNode")) {
+    return
+  }
   // The YAML options answer under Node what they answer natively: a resolved key
   // is spelled with JavaScript's own number text there, and NaN and the
   // infinities are V8's. The program names each check it makes, so its native
@@ -7467,6 +9124,9 @@ export const yamlJsonOptionsNodeSections = () => {
 }
 
 export const stdJsonRecoverSections = async () => {
+  if (!picks("stdJsonRecover")) {
+    return
+  }
   // What a golden cannot show of `nish/json-recover`: its errors and its partial
   // trees come from jsonc-parser. Every error and every value of
   // `tests/json-recover/` has to be what jsonc-parser 2.2 made of the document,
@@ -7825,6 +9485,585 @@ export const stdJsonRecoverSections = async () => {
         )
       } finally {
         security("delete-keychain", keychain)
+        fs.rmSync(home, { recursive: true, force: true })
+      }
+    }
+  }
+
+  // --- the credential store on a Linux Secret Service (WP77 S3) ---
+  // First against a `secret-tool` made here, which can be told to fail in every
+  // way the real one does and records what it was given; then against the real
+  // one and a gnome-keyring-daemon of the check's own, on a bus of its own, so
+  // the user's keyring is never opened.
+  if (selects("credential-secret-service")) {
+    if (process.platform !== "linux") {
+      skip(
+        `credential-secret-service: nish/credential on the Secret Service (needs Linux; this is ${process.platform})`
+      )
+    } else {
+      const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-secret-service-")))
+      const exe = path.join(home, "store")
+      const bin = path.join(home, "bin")
+      const items = path.join(home, "items.json")
+      const calls = path.join(home, "calls.jsonl")
+      const index = path.join(home, "config", "tool", "credentials.index")
+      const hex = (text) => Buffer.from(text).toString("hex")
+      const b64 = (text) => Buffer.from(text).toString("base64")
+      // MODE says how it fails: a comma-separated list of the words below. The
+      // name of a command kills that command before it does anything. "moving"
+      // has another process move the secret to a file just before a lookup.
+      // "twice" has a second match in a locked collection: `clear` removes the
+      // first and ends with 0, and only `search` still finds the other. "older"
+      // has that match unlocked, with another secret in it.
+      const stub = `#!${process.execPath}
+const fs = require("node:fs")
+const [command, ...args] = process.argv.slice(2)
+const input = command === "store" ? fs.readFileSync(0) : Buffer.alloc(0)
+fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ command, args, input: input.toString("latin1") }) + "\\n")
+const mode = (process.env.MODE ?? "").split(",")
+if (mode.includes(command)) process.kill(process.pid, "SIGKILL")
+if (mode.includes("moving") && command === "lookup") {
+  const env = { ...process.env, MODE: "full" }
+  require("node:child_process").spawnSync(${JSON.stringify(exe)}, ["auto", "set", "alice", "new"], { env })
+}
+const file = ${JSON.stringify(items)}
+const items = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
+const save = () => fs.writeFileSync(file, JSON.stringify(items))
+const at = args.indexOf("--")
+const key = args.slice(at + 1).join(" ")
+const end = (status) => process.exit(status)
+if (at < 0 || args.length - at !== 5) end(2)
+if (mode.includes("absent")) end(1)
+if (command === "store") {
+  if (mode.includes("full")) end(1)
+  // The real one keeps 8192 bytes, says so on stderr, and exits 0.
+  items[key] = input.subarray(0, 8192).toString("latin1")
+  save()
+  if (mode.includes("killed")) process.kill(process.pid, "SIGKILL")
+} else if (command === "search") {
+  if (mode.includes("twice")) process.stdout.write("[/2]\\nlabel = tool\\n")
+  else if (key in items) process.stdout.write("[/1]\\nlabel = tool\\n" + (mode.includes("locked") ? "" : "secret = " + items[key] + "\\n"))
+} else if (command === "lookup") {
+  if (mode.includes("locked") || !(key in items)) end(1)
+  process.stdout.write(items[key])
+} else if (command === "clear") {
+  if (mode.includes("locked") || mode.includes("kept") || !(key in items)) end(1)
+  if (mode.includes("older")) items[key] = "nish-credential:b2xkZXI="
+  else delete items[key]
+  save()
+  if (mode.includes("cleared")) end(1)
+  if (mode.includes("cut")) process.kill(process.pid, "SIGKILL")
+}
+`
+      const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config") }
+      const options = { cwd: home, encoding: "utf8", timeout: 180000 }
+      const shim = path.join(home, "move.so")
+      // The MODE "moved" has another process store alice's secret anew, as auto
+      // does, once the call has read the index.
+      const moved = {
+        LD_PRELOAD: shim,
+        MOVE_AT: `/${hex("alice")}`,
+        MOVE: `'${exe}' auto set alice new >/dev/null`,
+      }
+      // One call in a fresh process: its answer, where the account is then, and the detail.
+      const call = (mode, ...args) => {
+        const r = spawnSync(exe, args, {
+          ...options,
+          env: { ...env, PATH: bin, MODE: mode, ...(mode === "moved" ? moved : {}) },
+        })
+        return r.status === 0 ? r.stdout.replace(/\n$/, "") : shown(r)
+      }
+      const recorded = () =>
+        fs.existsSync(calls)
+          ? fs
+              .readFileSync(calls, "utf8")
+              .trimEnd()
+              .split("\n")
+              .map((line) => JSON.parse(line))
+          : []
+      const held = () => (fs.existsSync(items) ? JSON.parse(fs.readFileSync(items, "utf8")) : {})
+      const listed = () =>
+        fs.existsSync(index) ? fs.readFileSync(index, "utf8").split("\n").slice(1, -2).join("|") : "no index"
+      const files = () => fs.readdirSync(path.dirname(index)).filter((name) => /^[0-9a-f]+$/.test(name))
+      const reset = () => {
+        for (const made of [items, calls, path.join(home, "config")]) {
+          fs.rmSync(made, { recursive: true, force: true })
+        }
+      }
+      // Each step is [mode, arguments, what the call prints, the index after it].
+      const story = (name, steps, after = () => true) => {
+        reset()
+        const wrong = []
+        for (const [mode, args, want, lines] of steps) {
+          const got = call(mode, ...args)
+          if (got !== want || listed() !== lines) {
+            wrong.push(
+              `${mode} ${args.join(" ").slice(0, 60)}\n  want ${want} [${lines}]\n  got  ${got} [${listed()}]`
+            )
+          }
+        }
+        const kept = after()
+        check(
+          `credential-secret-service: ${name}`,
+          wrong.length === 0 && kept,
+          `${wrong.join("\n")}\nafter: ${kept}\n${JSON.stringify(recorded())}`
+        )
+      }
+      const tool = path.join(bin, "secret-tool")
+      const inService = `secret-service ${hex("alice")}`
+      const inFile = `file ${hex("alice")}`
+      const inBoth = `file+secret-service ${hex("alice")}`
+      const OK_SERVICE = "OK secret-service\n"
+      const OK_FILE = "OK file\n"
+      const GONE = "NOT_FOUND NOT_FOUND\nno secret for that account"
+      const elsewhere = "another backend holds that account: delete it first"
+      const service = (...args) => ["service", ...args]
+      const auto = (...args) => ["auto", ...args]
+      const file = (...args) => ["file", ...args]
+      const key = "service tool account alice"
+      try {
+        fs.mkdirSync(bin)
+        fs.writeFileSync(tool, stub, { mode: 0o755 })
+        const built = spawnNish(
+          [
+            path.join(linkDir, "std_credential_secret_service", "main.ts"),
+            "-o",
+            home + path.sep,
+            "--link",
+            exe,
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        check("credential-secret-service: the program builds", built.status === 0, shown(built))
+        const source = path.join(linkDir, "std_credential_secret_service", "move.c")
+        const cc = spawnSync(
+          "clang",
+          ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, source, "-ldl"],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        check("credential-secret-service: the shim that moves a secret builds", cc.status === 0, shown(cc))
+
+        story(
+          "each call runs secret-tool with the attributes after --, and the secret on stdin alone",
+          [
+            ["", service("set", "-w", "hunter2"), OK_SERVICE, `secret-service ${hex("-w")}`],
+            ["", service("get", "-w"), "hunter2 secret-service\n", `secret-service ${hex("-w")}`],
+            ["", service("delete", "-w"), "OK NOT_FOUND\n", ""],
+          ],
+          () => {
+            const attributes = ["--", "service", "tool", "account", "-w"]
+            const want = [
+              {
+                command: "store",
+                args: ["--label=tool", ...attributes],
+                input: `nish-credential:${b64("hunter2")}`,
+              },
+              { command: "lookup", args: attributes, input: "" },
+              { command: "clear", args: attributes, input: "" },
+              { command: "search", args: attributes, input: "" },
+            ]
+            return JSON.stringify(recorded()) === JSON.stringify(want) && files().length === 0
+          }
+        )
+        story(
+          "a secret of 6129 bytes is stored whole, and one of 6130 starts no tool",
+          [
+            ["", service("set", "alice", "#6129"), OK_SERVICE, inService],
+            [
+              "",
+              service("set", "alice", "#6130"),
+              "STORE secret-service\nthe secret is too long for the Secret Service backend",
+              inService,
+            ],
+          ],
+          () => recorded().length === 1 && held()[key].length === 8188
+        )
+        story("with no service, a store made with the backend keeps nothing", [
+          ["absent", service("set", "alice", "x"), `STORE NOT_FOUND\n${tool} ended with status 1`, ""],
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          ["absent", service("get", "alice"), `STORE secret-service\n${tool} ended with status 1`, inService],
+          [
+            "absent",
+            service("delete", "alice"),
+            `STORE secret-service\n${tool} ended with status 1`,
+            inService,
+          ],
+          ["", service("get", "alice"), "x secret-service\n", inService],
+        ])
+        story("a locked item is neither missing nor dropped", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          [
+            "locked",
+            service("get", "alice"),
+            "STORE secret-service\nthe Secret Service item is locked or could not be read",
+            inService,
+          ],
+          [
+            "locked",
+            service("delete", "alice"),
+            "STORE secret-service\nthe Secret Service item is locked or could not be removed",
+            inService,
+          ],
+          ["", service("get", "alice"), "x secret-service\n", inService],
+        ])
+        const matchLeft = "the Secret Service item is locked or could not be removed"
+        story("a delete whose clear left a locked match keeps the line until that is gone", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          ["twice", service("delete", "alice"), `STORE secret-service\n${matchLeft}`, inService],
+          ["", service("delete", "alice"), GONE, ""],
+        ])
+        story("a delete that cannot look after its clear keeps the line", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          [
+            "search",
+            service("delete", "alice"),
+            `STORE secret-service\n${tool} did not finish: status 137`,
+            inService,
+          ],
+          ["", service("delete", "alice"), GONE, ""],
+        ])
+        story("a delete whose clear failed after it worked drops the line", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          ["cleared", service("delete", "alice"), GONE, ""],
+        ])
+        story(
+          "an item another program wrote is refused",
+          [
+            ["", service("set", "alice", "x"), OK_SERVICE, inService],
+            ["", service("set", "bob", "y"), OK_SERVICE, `${inService}|secret-service ${hex("bob")}`],
+          ],
+          () => {
+            const refused = [
+              "hunter2",
+              `nish-credential:${b64("x")}\n`,
+              `nish-credentiaL:${b64("x")}`,
+              "nish-credential:eA=",
+              "nish-credential:e===",
+              "nish-credential",
+            ]
+            return refused.every((value) => {
+              fs.writeFileSync(items, JSON.stringify({ [key]: value }))
+              return call("", ...service("get", "alice")).startsWith(
+                "STORE secret-service\nthe Secret Service item is not one"
+              )
+            })
+          }
+        )
+        story(
+          "auto keeps a secret in a file when no service answers, and get and delete act on that file",
+          [
+            ["absent", auto("set", "alice", "x"), OK_FILE, inFile],
+            ["", auto("get", "alice"), "x file\n", inFile],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          () => recorded().length === 1 && files().length === 0
+        )
+        story(
+          "auto moves a secret between a file and the service, and leaves no old copy",
+          [
+            ["full", auto("set", "alice", "one"), OK_FILE, inFile],
+            ["", auto("set", "alice", "two"), OK_SERVICE, inService],
+            ["", auto("get", "alice"), "two secret-service\n", inService],
+          ],
+          () => {
+            const there = files().length === 0 && key in held()
+            const back = call("full", ...auto("set", "alice", "three"))
+            const read = call("", ...auto("get", "alice"))
+            return (
+              there && back === OK_FILE && read === "three file\n" && listed() === inFile && !(key in held())
+            )
+          }
+        )
+        story(
+          "auto leaves the old secret stored when it cannot remove it",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            [
+              "full,locked",
+              auto("set", "alice", "new"),
+              "STORE secret-service\nthe Secret Service item is locked or could not be read",
+              inService,
+            ],
+            [
+              "full,kept",
+              auto("set", "alice", "new"),
+              "STORE secret-service\nthe Secret Service item is locked or could not be removed",
+              inService,
+            ],
+            ["", auto("get", "alice"), "old secret-service\n", inService],
+          ],
+          () => files().length === 0
+        )
+        story(
+          "auto moves to a file when the old item is gone, before or in spite of a failed clear",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            ["full,cleared", auto("set", "alice", "new"), OK_FILE, inFile],
+            ["", auto("set", "alice", "back"), OK_SERVICE, inService],
+            ["full,cut", auto("set", "alice", "newer"), OK_FILE, inFile],
+            ["", auto("set", "alice", "again"), OK_SERVICE, inService],
+          ],
+          () => {
+            fs.rmSync(items)
+            return call("full", ...auto("set", "alice", "last")) === OK_FILE && listed() === inFile
+          }
+        )
+        const stopped = `${tool} did not finish: status 137`
+        story(
+          "a store that was stopped keeps its line, and auto writes no file over it",
+          [
+            ["killed", auto("set", "alice", "x"), `STORE secret-service\n${stopped}`, inService],
+            ["", auto("get", "alice"), "x secret-service\n", inService],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+            ["killed", service("set", "alice", "y"), `STORE secret-service\n${stopped}`, inService],
+            ["", service("get", "alice"), "y secret-service\n", inService],
+          ],
+          () => files().length === 0
+        )
+        story(
+          "a delete removes the item and a file left beside it",
+          [["", auto("set", "alice", "x"), OK_SERVICE, inService]],
+          () => {
+            fs.writeFileSync(path.join(path.dirname(index), hex("alice")), "old", { mode: 0o600 })
+            const gone = call("", ...auto("delete", "alice")) === "OK NOT_FOUND\n" && listed() === ""
+            return gone && files().length === 0 && !(key in held())
+          }
+        )
+        story(
+          "a store that was stopped over a file removes what it stored and keeps the file",
+          [
+            ["absent", auto("set", "alice", "old"), OK_FILE, inFile],
+            ["killed", auto("set", "alice", "new"), `STORE file\n${stopped}`, inFile],
+            ["", auto("get", "alice"), "old file\n", inFile],
+          ],
+          () => !(key in held())
+        )
+        story("a store made with one backend does not write over what another holds", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          ["", file("set", "alice", "y"), `STORE secret-service\n${elsewhere}`, inService],
+          ["locked", file("set", "alice", "y"), `STORE secret-service\n${elsewhere}`, inService],
+          ["absent", file("set", "alice", "y"), `STORE secret-service\n${elsewhere}`, inService],
+          ["", file("get", "alice"), "x secret-service\n", inService],
+          ["", file("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ["", file("set", "alice", "y"), OK_FILE, inFile],
+          ["", service("set", "alice", "z"), `STORE file\n${elsewhere}`, inFile],
+        ])
+        story(
+          "a line whose backend holds nothing is replaced (#3976)",
+          [["", service("set", "alice", "x"), OK_SERVICE, inService]],
+          () => {
+            fs.rmSync(items)
+            const toFile = call("", ...file("set", "alice", "y")) === OK_FILE && listed() === inFile
+            fs.rmSync(path.join(path.dirname(index), hex("alice")))
+            const toService =
+              call("", ...service("set", "alice", "z")) === OK_SERVICE && listed() === inService
+            return toFile && toService
+          }
+        )
+        story("a get finds a secret that a set moves to a file while it looks", [
+          ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+          ["moving", auto("get", "alice"), "new file\n", inFile],
+        ])
+        story("a get finds a secret that a set moves to the service while it looks", [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("get", "alice"), "new secret-service\n", inService],
+        ])
+        story("backendOf and accounts do too", [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("where", "alice"), "secret-service secret-service\n", inService],
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("accounts", "alice"), "alice secret-service\n", inService],
+        ])
+        const both = [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["killed,clear", auto("set", "alice", "new"), `STORE file\n${stopped}`, inBoth],
+        ]
+        const nothing = () => files().length === 0 && Object.keys(held()).length === 0
+        story(
+          "a delete removes an item that a stopped set left beside the file, or nothing",
+          [
+            ...both,
+            ["", auto("get", "alice"), "old file\n", inBoth],
+            ["clear", auto("delete", "alice"), `STORE file\n${stopped}`, inBoth],
+            ["", auto("get", "alice"), "old file\n", inBoth],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        const mayBeLeft = "the secret is in a file, and an old copy may be left: "
+        story(
+          "a move to a file whose clear left a locked match keeps the file, and names the item",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            ["full,twice", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${matchLeft}`, inBoth],
+            ["twice", auto("get", "alice"), "new file\n", inBoth],
+            ["full,twice", auto("set", "alice", "newer"), OK_FILE, inBoth],
+            ["twice", auto("delete", "alice"), `STORE file\n${matchLeft}`, inBoth],
+            ["", auto("get", "alice"), "newer file\n", inBoth],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        story("a move to a file does not go back to a secret that is not the old one", [
+          ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+          ["full,older", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${matchLeft}`, inBoth],
+          ["", auto("get", "alice"), "new file\n", inBoth],
+        ])
+        story(
+          "a delete removes an old item that a move to a file could not",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            ["full,clear", auto("set", "alice", "new"), `STORE secret-service\n${stopped}`, inService],
+            ["", auto("get", "alice"), "old secret-service\n", inService],
+            ["full,cut,search", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${stopped}`, inBoth],
+            ["", auto("get", "alice"), "new file\n", inBoth],
+            ["", file("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        story(
+          "a set over a file with an item beside it",
+          [
+            ...both,
+            ["", service("set", "alice", "x"), `STORE file\n${elsewhere}`, inBoth],
+            ["", file("set", "alice", "x"), OK_FILE, inBoth],
+            ["full", auto("set", "alice", "y"), OK_FILE, inBoth],
+            ["", auto("get", "alice"), "y file\n", inBoth],
+            ["", auto("set", "alice", "z"), OK_SERVICE, inService],
+            ["", auto("get", "alice"), "z secret-service\n", inService],
+          ],
+          () => files().length === 0
+        )
+        story("a refused set over a line whose file is gone still names the item", both, () => {
+          fs.rmSync(path.join(path.dirname(index), hex("alice")))
+          const refused = `STORE NOT_FOUND\n${tool} ended with status 1`
+          return call("full", ...service("set", "alice", "x")) === refused && listed() === inBoth
+        })
+        story(
+          "a delete answers for a file whose item is gone, and names a path it will not touch",
+          [["", auto("set", "alice", "x"), OK_SERVICE, inService]],
+          () => {
+            const at = path.join(path.dirname(index), hex("alice"))
+            fs.rmSync(items)
+            fs.writeFileSync(at, "old", { mode: 0o600 })
+            const removed = call("", ...auto("delete", "alice")) === "OK NOT_FOUND\n" && listed() === ""
+            const stored = call("", ...auto("set", "alice", "x")) === OK_SERVICE
+            fs.symlinkSync("elsewhere", at)
+            const refused = `STORE secret-service\n${at} is not a file only this user can reach`
+            const named = call("", ...auto("delete", "alice")) === refused && !(key in held())
+            fs.unlinkSync(at)
+            return removed && stored && named && call("", ...auto("delete", "alice")) === GONE && nothing()
+          }
+        )
+        story("a secret-tool that is a link is run", [], () => {
+          const target = path.join(bin, "target")
+          fs.renameSync(tool, target)
+          fs.symlinkSync("target", tool)
+          const stored = call("", ...service("set", "alice", "x")) === OK_SERVICE
+          fs.renameSync(target, tool)
+          return stored
+        })
+
+        const needs = ["secret-tool", "gnome-keyring-daemon", "dbus-run-session"]
+        const onPath = (name) =>
+          (process.env.PATH ?? "")
+            .split(":")
+            .filter((dir) => dir.startsWith("/"))
+            .map((dir) => path.join(dir, name))
+            .find((entry) => fs.existsSync(entry))
+        const missing = needs.filter((name) => onPath(name) === undefined)
+        if (missing.length > 0) {
+          skip(`credential-secret-service: the real Secret Service (needs ${missing.join(", ")} on PATH)`)
+        } else {
+          const runtime = path.join(home, "run")
+          fs.mkdirSync(runtime, { mode: 0o700 })
+          reset()
+          // The daemon stays in the foreground, so its process id is the shell's
+          // own child, and it is stopped by that id. A new home has no keyring:
+          // --unlock makes one with the password it reads.
+          const session = [
+            'mkfifo "$XDG_RUNTIME_DIR/ready"',
+            'printf throwaway | gnome-keyring-daemon --foreground --unlock --components=secrets >"$XDG_RUNTIME_DIR/ready" 2>/dev/null & daemon=$!',
+            "trap 'kill \"$daemon\"' EXIT",
+            // It prints its settings once it is up. The daemon keeps the pipe open.
+            'read -r _ <"$XDG_RUNTIME_DIR/ready"',
+            // Its settings can come before its name is on the bus.
+            "answers() { for _ in 1 2 3 4 5 6 7 8 9 10; do secret-tool search -- probe probe >/dev/null 2>&1 && return 0; done; return 1; }",
+            "answers || exit 90",
+            '"$1" trips || exit 91',
+            '"$1" service set locked hunter2 || exit 92',
+            '"$1" service set twice hunter2 || exit 94',
+            // secret-tool reads its arguments in the locale's encoding.
+            "echo ---",
+            'LC_ALL=C "$1" service set é plain',
+            'LC_ALL=C "$1" auto set é plain',
+            "secret-tool lock --collection=login || exit 93",
+            "echo ---",
+            '"$1" service get locked',
+            '"$1" service delete locked',
+            '"$1" service set locked other',
+            '"$1" auto set locked other',
+            // Another item with the same names, in the collection that is never locked.
+            "echo ---",
+            `other() { printf nish-credential:${b64("x")} | secret-tool store --collection=session --label=other service tool account twice of other; }`,
+            "other || exit 95",
+            '"$1" service delete twice',
+            "secret-tool search -- service tool account twice of other 2>&1",
+            '"$1" service where twice',
+            "other || exit 96",
+            '"$1" auto set twice "#6130"',
+            "secret-tool search -- service tool account twice of other 2>&1",
+          ].join("\n")
+          // With a display, the daemon would ask the person there to unlock what
+          // the test locked. `timeout` stops everything the session started, the
+          // bus and the daemon included; spawnSync would stop its own child only.
+          const { DISPLAY: _display, WAYLAND_DISPLAY: _wayland, ...noDisplay } = env
+          const command = [onPath("dbus-run-session"), "--", "bash", "-c", session, "session", exe]
+          const real = spawnSync("timeout", ["-k", "5", "150", ...command], {
+            ...options,
+            env: {
+              ...noDisplay,
+              LC_ALL: "C.UTF-8",
+              XDG_RUNTIME_DIR: runtime,
+              XDG_DATA_HOME: path.join(home, "data"),
+            },
+          })
+          const found = onPath("secret-tool")
+          const [trips, locale, locked, twice] = String(real.stdout).split("---\n")
+          const said = `status ${real.status}\n${real.stdout}${real.stderr}`
+          check(
+            "credential-secret-service: every round trip passes against a real Secret Service",
+            real.status === 0 && (trips ?? "").includes(" passed, 0 failed"),
+            said
+          )
+          check(
+            "credential-secret-service: a real secret-tool refuses a name its locale cannot read, and auto uses a file",
+            locale === `STORE NOT_FOUND\n${found} ended with status 2\n${OK_FILE}\n`,
+            said
+          )
+          check(
+            "credential-secret-service: a locked item is neither missing, dropped nor written over",
+            locked ===
+              [
+                "STORE secret-service\nthe Secret Service item is locked or could not be read\n",
+                "STORE secret-service\nthe Secret Service item is locked or could not be removed\n",
+                `STORE secret-service\n${found} ended with status 1\n`,
+                "STORE secret-service\nthe Secret Service item is locked or could not be read\n",
+              ].join(""),
+            said
+          )
+          check(
+            "credential-secret-service: a real clear that leaves a locked match is not the end of a delete or a move",
+            twice ===
+              [
+                `STORE secret-service\n${matchLeft}\n`,
+                "secret-service secret-service\n\n",
+                `STORE file\nthe secret is in a file, and an old copy may be left: ${matchLeft}\n`,
+              ].join(""),
+            said
+          )
+        }
+      } finally {
         fs.rmSync(home, { recursive: true, force: true })
       }
     }

@@ -125,10 +125,11 @@ answers null where `server.connection(slot)` would panic
 `examples/file-server.ts` and `examples/prefork-server.ts` are built this way
 and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
-outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
-millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
-made. It also answers an `Err` for a configuration every connection would
-refuse (a cap out of range, WebTransport without QUIC datagrams, a connection
+outside 1 to 65,536 as an `Err`, where `new Http3Server` makes a server of no
+slots, which accepts no connection, and a bad worker pair as an `Err`, where
+`new Http3Server` panics. It also answers an `Err` for a configuration every
+connection would refuse (a cap out of range, an `idleTimeout` or `headTimeout`
+below one millisecond, WebTransport without QUIC datagrams, a connection
 window too small for the request streams), naming the rule as
 `http3ConfigFault(config, quicConfig)` does; `new Http3Server` accepts one,
 and then closes every connection it accepts with H3_INTERNAL_ERROR.
@@ -589,6 +590,33 @@ one 4-vCPU box at 30,000 requests a second, `minEvents` 64 with
 run-to-run noise, and added about 2 ms to the median latency at both
 ([the benchmarks](../../BENCHMARKS.md#batched-ring-waits-minevents-and-maxwaitms)).
 
+Two more limits say what `HttpHandler` does when requests arrive faster than
+the program answers them. Both are in milliseconds, and both are 0, which is
+off, by default:
+
+- `HandlerLimits.lifoAfterMs`: while the oldest queued request has waited
+  longer than this, `h.take()` gives out the newest one. Below it, the oldest
+  goes first as always. A pipelined request may count as new or wait behind
+  the other connections' requests, and which is not promised, so `lifoAfterMs`
+  alone does not share the server fairly between connections.
+- `HandlerLimits.shedAfterMs`: before it returns, `h.wait()` answers `503` with
+  `Retry-After: 1` to every request queued longer than this, and those are not
+  handed to the program. `h.shed()` counts them.
+
+Set `shedAfterMs` above `lifoAfterMs` whenever you set the latter. Newest
+first alone leaves an old request waiting while newer ones keep arriving.
+
+Both compare a request's age as of the last `h.wait()`, and only `h.wait()`
+sheds, so a request that passes the limit after it can still be handed over.
+Time spent in the kernel before the handler read the request does not count.
+To use them, take a bounded number of requests a turn, and call `h.wait(0)`
+instead of a longer wait while `h.ready()` is true: a wait that blocks with a
+request queued can shed it when it returns. Ask `h.ready()` after the last
+answer of the turn, because an answer can queue its connection's next
+request. `h.oldestWaitMs()` is
+the age of the oldest queued request, which is worth exporting as a metric
+either way. One connection's answers always go out in the order it asked.
+
 A loop that holds nothing but one ring listener's connections, and at most
 `signalFd()`, waits on the ring itself on Linux 5.11 and later, with either
 call, while the listener uses one ring (rings it reserved and has not
@@ -1015,7 +1043,8 @@ export const main = (): i32 => {
 A server that is not part of a group leaves `workerIndex` at `-1` and
 `workerCount` at `0`. Any other pair outside `0 <= workerIndex < workerCount
 <= 255` stops the program with a panic when the `QuicListener` or
-`Http3Server` is built, naming the pair:
+`Http3Server` is built, naming the pair (`openHttp3Server` answers the same
+words as an `Err` instead):
 
 ```log
 nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255

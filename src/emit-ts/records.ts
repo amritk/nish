@@ -474,6 +474,8 @@ const fillZero = (walk: Walk, type: Node): string => {
     name === "number" ||
     name === "integer" ||
     name === "i32" ||
+    name === "i8" ||
+    name === "i16" ||
     name === "u8" ||
     name === "u16" ||
     name === "u32" ||

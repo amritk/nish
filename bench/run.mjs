@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 104 programs, and the
+//     --instructions    count the instructions each of the 117 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1033,6 +1033,12 @@ const FIXED_KEY = "fixed-key.so"
  */
 const PINNED_THREADS = "1"
 
+/** The font bench/std-font.ts and bench/std-ui-text.ts read, placed in `dir`, where the program runs. */
+const fontFile = (dir) => {
+  fs.copyFileSync(path.join(root, "tests", "fonts", "roboto-subset.ttf"), path.join(dir, "font.ttf"))
+  return {}
+}
+
 /**
  * The store bench/std-credential.ts reads, planted in `dir` as
  * std/credential.ts lays one out, and the environment that names it. The
@@ -1076,6 +1082,7 @@ const STD_COUNTED = [
   { name: "std-threads", what: "scope spawns into proven slots, and parallelMapInto" },
   { name: "std-json-typed", what: "jsonDecode of a nested document into fresh objects" },
   { name: "std-json-constraints", what: "jsonDecode checking each constraints keyword, pass and fail" },
+  { name: "std-json-coerce", what: "jsonDecodeCoerce of clean, string-spelled and incomplete records" },
   { name: "std-cli-args", what: "Cli.parse of three command lines over one tree" },
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
@@ -1086,6 +1093,10 @@ const STD_COUNTED = [
   },
   { name: "std-net-quic-packet", what: "QUIC headers written and parsed, varints and packet numbers" },
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
+  {
+    name: "std-net-tls12",
+    what: "TLS 1.2 key derivation, and records sealed and opened under its three AEADs",
+  },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
   {
@@ -1110,6 +1121,10 @@ const STD_COUNTED = [
     what: "gzip and zlib round trips, one-shot and through GzipWriter and GzipReader",
   },
   {
+    name: "std-compress-inflate-reader",
+    what: "InflateReader over gzip, zlib and bare DEFLATE streams fed 1500 bytes at a time",
+  },
+  {
     name: "std-term-frame",
     what: "Screen text, clear and flush of an 80x24 frame, half of it changed each frame",
   },
@@ -1120,6 +1135,15 @@ const STD_COUNTED = [
   {
     name: "std-synth",
     what: "synthSilence and synthTone buffers through gameWriteSamples, the sound ring and host text",
+  },
+  {
+    name: "sound-foley",
+    what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
+  },
+  { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
+  {
+    name: "sound-mixer",
+    what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
   },
   {
     name: "std-temporal-arith",
@@ -1196,6 +1220,10 @@ const STD_COUNTED = [
     what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
   },
   {
+    name: "std-json-schema",
+    what: "SchemaCompiler.compile of a 2020-12 schema and Schema.validate of 64 orders, a quarter of them invalid",
+  },
+  {
     name: "std-release",
     what: "release base and tag checks, the update cache's parse and freshness, and version compares",
   },
@@ -1240,6 +1268,10 @@ const STD_COUNTED = [
     what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
+    name: "std-gfx-math",
+    what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
+  },
+  {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
   },
@@ -1254,6 +1286,20 @@ const STD_COUNTED = [
   {
     name: "std-ui-app",
     what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
+  },
+  {
+    name: "std-ui-paint",
+    what: "a panel of 8 bordered rows over nish/ui/paint and nish/ui/paint-cpu: one row recoloured and its rectangle redrawn a round, a text one round in 8 and the panel's gap one in 64",
+  },
+  {
+    name: "std-font",
+    what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
+    fixture: fontFile,
+  },
+  {
+    name: "std-ui-text",
+    what: "a column of 8 texts in a font over nish/ui/text and nish/ui/atlas: a text changed, broken into lines and redrawn a round, the width one round in 32 and a font size one in 64",
+    fixture: fontFile,
   },
   {
     name: "await-all-nowait",

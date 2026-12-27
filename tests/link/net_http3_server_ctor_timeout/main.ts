@@ -1,29 +1,32 @@
-// `new Http3Server` refuses an `idleTimeout` below one millisecond when the
-// server is made, before any peer's Initial reaches a slot. It checks only the
-// slot count and the two timeouts there: the other rules `Http3Connection`
-// checks are still met at a slot's first Initial, which fails that connection
-// with H3_INTERNAL_ERROR (H3-12), and `openHttp3Server` answers every one of
-// them as an `Err` before it builds the server. A server of one-millisecond
-// timeouts is made, and one of `idleTimeout` 0 panics in its constructor, on
-// stderr, with
-//
-//     Http3Server: idleTimeout of 0, outside 1 to 2147483647
-//
-// and exits 1, with no datagram read. `expected.stderr` pins the message.
-import { udpBind } from "nish:net";
-import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
+// `new Http3Server` takes an `idleTimeout` or `headTimeout` below one
+// millisecond as it takes every other value `Http3Connection` refuses: the
+// server is made, and each connection fails with H3_INTERNAL_ERROR (0x102)
+// at its slot's first Initial, with no panic (H3-12). `openHttp3Server`
+// answers both as an `Err` before it builds the server
+// (`net_http3_server_bad_idle_timeout`, `net_http3_server_bad_head_timeout`).
+import { netLocalPort, udpBind } from "nish:net";
 import { Http3Server } from "nish/net/http3-server";
-import { h3Config, H3Limits, h3QuicConfig } from "../net_http3/peer";
+import { H3Limits, H3Peer, h3Config, h3Hex, h3QuicConfig, h3WireConnect } from "../net_http3/peer";
+import { listenerEntropy } from "../net_http3_server/loopback";
+import { n32, n64 } from "../net_quic_frame/typed";
 
-export const main = (): i32 => {
+/** What one client sees of a server made with these two timeouts. */
+const report = (idle: i32, head: i32): void => {
+  const limits = new H3Limits();
   const fd: i32 = udpBind("127.0.0.1", 0, 0);
   const config = h3Config();
-  config.idleTimeout = 1;
-  config.headTimeout = 1;
-  const good = new Http3Server(h3QuicConfig(new H3Limits()), config, fd, 4, new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE));
-  console.log(`one-millisecond timeouts make a server of ${good.size()} slots`);
-  config.idleTimeout = 0;
-  const bad = new Http3Server(h3QuicConfig(new H3Limits()), config, fd, 4, new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE));
-  console.log(`unreachable: ${bad.size()}`);
+  config.idleTimeout = idle;
+  config.headTimeout = head;
+  const server = new Http3Server(h3QuicConfig(limits), config, fd, n32(4), listenerEntropy());
+  const p: H3Peer = h3WireConnect(server, netLocalPort(fd), limits);
+  p.settle();
+  const failed: string = p.h3.errorCode === n64(0) ? "none" : `0x${h3Hex(p.h3.errorCode)}`;
+  console.log(`idle ${idle}, head ${head}: ${server.size()} slots, connection error ${failed}`);
+};
+
+export const main = (): i32 => {
+  report(n32(60000), n32(10000));
+  report(n32(0), n32(10000));
+  report(n32(60000), n32(0));
   return 0;
 };

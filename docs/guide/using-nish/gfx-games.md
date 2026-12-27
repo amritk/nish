@@ -16,11 +16,12 @@ draws its own pixels instead of sprites can still use the loop, through
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
 | boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
+| pictures on your own shapes | [`gfxImage`, `gfxBindImage`](gfx-images.md) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
-`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh` and
-`nish/gfx/clock`.
+`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
+`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -459,6 +460,8 @@ bindings are fixed, in group 0:
 | 7 | the frame's block that [`gfxFrameUniform`](#meshes) fills, `var<uniform> f: array<vec4<f32>, 64>` |
 | 8 | the depth `gfxBindDepth` names, `texture_depth_2d` |
 | 9 | the linear `sampler_comparison` that reads binding 8 |
+| 10, 11, 12, 13 | the [images](gfx-images.md) `gfxBindImage` names, `texture_2d_array<f32>` |
+| 14 | a linear sampler that repeats |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -518,8 +521,9 @@ shader that compiled, and `GFX_SHADER_UNDECLARED` (`"no such shader"`) for
 an id below 0, past the last shader, or never declared.
 
 A target or shader past the caps answers -1 from `gfxTarget` or
-`gfxShader`. The runner keeps 16 bind groups, one for each set of targets
-bound to 1, 2 and 3, made the first frame a draw binds them;
+`gfxShader`. The runner keeps 16 bind groups, one for each set of targets,
+storage, depth and [images](gfx-images.md) that a draw binds, made the first
+frame a draw binds them;
 `gfxPassGroupsRebuilt()` counts the groups the last frame made, so a
 steady chain reads 0 after its first frame, and a frame that binds more
 than 16 sets makes some again every frame.
@@ -580,9 +584,9 @@ A draw of a depth-testing shader into a target with no depth, the scene
 among them, is refused: `gfxDraw` answers false and the frame is not ready.
 `gfxShaderDepth` answers -1 for a depth mode it does not know.
 
-A frame's records go into fixed tables, and the targets, pipelines and bind
-groups are made before the first frame, so the passes allocate nothing. In a
-browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
+A frame's records go into fixed tables, the targets and pipelines are made
+before the first frame, and a bind group is made the first frame a draw binds
+it, so the passes allocate nothing in your program. In a browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
 same frames.
 
 ### Meshes
@@ -1644,17 +1648,13 @@ A bot rides your runner until you first turn, and again after ten seconds
 with no turn.
 
 The frame is fifteen draws. `setup` declares everything they use: a scene
-target of [float colour with depth](#bright-colours-and-depth), five bloom
-targets that halve from a half to a thirty-second of the window, and two
-storage buffers.
+target of [float colour with depth](#bright-colours-and-depth), a
+[bloom](gfx-shaders.md#a-glow-around-bright-parts) of five levels, which halve
+from a half to a thirty-second of the window, and two storage buffers.
 
 ```ts
 keep(ID_HDR, gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM, gfxTargetScaled(2, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 1, gfxTargetScaled(4, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 2, gfxTargetScaled(8, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 3, gfxTargetScaled(16, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 4, gfxTargetScaled(32, GFX_FORMAT_RGBA16F))
+gfxBloomSetup(LEVELS)
 keep(ID_INSTANCES, gfxStorage(INSTANCE_ROWS * ROW_BYTES))
 keep(ID_SEGMENTS, gfxStorage(TRAIL_ROWS * ROW_BYTES))
 ```
@@ -1681,38 +1681,22 @@ gfxStorageBind(id(ID_SEGMENTS))
 gfxDrawInstanced(id(ID_TRAILS), 36, TRAIL_ROWS)
 ```
 
-The bloom goes down five levels and back up four. Each level down is a
-13-tap filter of the level above. The first reads the scene and keeps only
-what is brighter than the threshold in uniform float 23; the rest keep
-everything. Each level up adds a 3 by 3 tent of the level below onto the one
-above it, with `GFX_LOAD_KEEP` and `GFX_BLEND_ADD`.
+The bloom is one call. It draws nine times, down five levels and back up four,
+and answers the target that holds the glow of what is brighter than the
+threshold:
 
 ```ts
-let from: i32 = hdr
-for (let i: i32 = 0; i < LEVELS; i++) {
-  const level: i32 = id(ID_BLOOM + i)
-  gfxPass(level, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
-  gfxBind(1, from)
-  gfxDraw(id(ID_DOWN), 3)
-  gfxUniform(23, 0.0)
-  from = level
-}
-for (let i: i32 = LEVELS - 1; i > 0; i--) {
-  gfxPass(id(ID_BLOOM + i - 1), GFX_LOAD_KEEP, 0.0, 0.0, 0.0, 1.0)
-  gfxBind(1, id(ID_BLOOM + i))
-  gfxDraw(id(ID_UP), 3)
-}
+const glow: i32 = gfxBloom(hdr, THRESHOLD)
 ```
 
-The final pass is one full-screen triangle into the scene. It adds the
-bloom's top level to the float scene, maps the sum through the ACES curve
-and encodes sRGB once: in the shader, or by the scene target when its
-format already does.
+The final pass is one full-screen triangle into the scene. It adds the glow to
+the float scene, maps the sum through the ACES curve and encodes sRGB once: in
+the shader, or by the scene target when its format already does.
 
 ```ts
 gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
 gfxBind(1, hdr)
-gfxBind(2, id(ID_BLOOM))
+gfxBind(2, glow)
 gfxUniform(28, toF64(gfxPassWidth()))
 gfxUniform(29, toF64(gfxPassHeight()))
 gfxDraw(id(ID_FINAL), 3)
@@ -1731,7 +1715,7 @@ gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, floats)
 ```
 
 The page entry, `examples/gfx/demos/web/trails.ts`, sets
-`app.maxPixelRatio = 1.5`. Ten of the frame's draws fill a whole target, so
+`app.maxPixelRatio = 1.5`. Eleven of the frame's draws fill a whole target, so
 a phone's ratio of 3 would cost four times the pixels of 1.5.
 
 Besides the harness's flags, the demo takes these:
@@ -1987,6 +1971,9 @@ gfxPlaySoundWith(COIN, 0.8, 0.0, 2.0, 20000.0)
 gfxMasterVolume(0.5)
 ```
 
+Samples held as `f32[]` are added with `gfxAddSound32`,
+which is `gfxAddSound` in every other way.
+
 The rate runs from 0.25 to 4 times the sound's own speed, and the cutoff of
 the low-pass filter from 20 to 20000 Hz, where 20000 is no filter. Both are
 set when the sound starts and hold until it ends. For distance, work out the
@@ -2018,6 +2005,65 @@ after each window turn. A machine with no audio device runs the same game in
 silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
 purpose. On a page a browser lets audio start only after the player touches
 it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
-canvas, and every play before that is silent. `startGfx(canvas, url, {
+canvas, or the first pad press, and every play before that is silent. `startGfx(canvas, url, {
 AudioContext })` takes another context class, for a test or a page that
 routes sound its own way.
+
+### Sound made while the game runs
+
+`nish/gfx/stream` plays stereo sound the game computes as it goes: an engine
+that follows the throttle, or music that follows the play. Each step, ask how
+many frames it needs, make that many and push them. They play one after
+another with no gap:
+
+```ts
+import { gfxStreamNeeds, gfxStreamPush, GFX_STREAM_QUEUE_MAX, GFX_STREAM_RATE } from "nish/gfx/stream"
+
+const block = new Float32Array(2 * GFX_STREAM_QUEUE_MAX) // left, right, left, right, ...
+const phase = new Float64Array(1) // how far through its wave the sound is, from 0 to 1
+
+// In the step hook: a saw wave at `hz`, a little louder on the left.
+const engine = (hz: f64): void => {
+  const frames = gfxStreamNeeds()
+  let turn = phase[0]
+  for (let i = 0; i < frames && i < GFX_STREAM_QUEUE_MAX; i++) {
+    turn += hz / toF64(GFX_STREAM_RATE)
+    turn -= Math.floor(turn)
+    block[2 * i] = toF32(0.3 * (turn - 0.5))
+    block[2 * i + 1] = toF32(0.2 * (turn - 0.5))
+  }
+  phase[0] = turn
+  if (frames > 0) {
+    gfxStreamPush(block, frames)
+  }
+}
+```
+
+A frame is a left and a right sample, at 48000 frames a second.
+`gfxStreamNeeds` answers a multiple of 128, or 0 when enough is queued. Keep
+what the sound depends on, like `phase` here, from one block to the next, and
+move a volume over a block instead of at its edge: a jump is heard as a click.
+
+The stream keeps itself 32 ms ahead at first (`gfxStreamLead`, in frames).
+When a slow step lets it run dry the player hears silence,
+`gfxStreamUnderruns` goes up by one however long the silence lasts, and the
+lead grows by about 11 ms, up to 99 ms. It does not shrink again.
+
+`gfxStreamPush` answers the frames it queued: all of them, or 0 when it
+refuses. It refuses fewer than one frame, more than the samples hold, and more
+than fit in the queue of 8192 frames; `gfxStreamRefused` counts those. A sample
+past -4 to 4 is held to the nearest end, and a NaN is played as 0. The stream
+is added to the voices, so `gfxMute`, `gfxMasterVolume` and the limit on loud
+sums reach it too.
+
+To stop, fade to 0 and call `gfxStreamClose`, which drops what is queued. A
+game that only stops pushing counts an underrun.
+
+With no audio device, and on a page before the first key, pointer, touch or
+pad press, the blocks are dropped in the time they would have played for, so
+the game makes the same ones. A browser stops the frames of a hidden tab, so
+the sound stops with the game. Coming back counts as an underrun like any
+other, so the lead grows.
+
+The page asks the browser for sound at 48000 Hz. In a browser that refuses, the
+stream still plays but may click where two blocks join.

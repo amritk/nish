@@ -544,11 +544,11 @@ class Framebuffer
 | `clear(): void` | Set every pixel to black. |
 | `fill(colour: i32): void` | Set every pixel to `colour`'s low 24 bits. |
 | `get(x: i32, y: i32): i32` | The colour of the pixel at `x`, `y`, or black off the framebuffer. |
-| `pixelData(): i32[]` | The pixels, one `0xRRGGBB` colour each at `y * pixelWidth() + x`, for `rasterFrame` to draw into. A `tryResize` to another size replaces the array, so read it again after one. |
+| `pixelData(): i32[]` | The pixels, one `0xRRGGBB` colour each at `y * pixelWidth() + x`, for `rasterFrame` to draw into. A `tryResize` to another size changes the array's length, and may put a new array in its place, so read it again after one. |
 | `pixelHeight(): i32` | Pixels down. |
 | `pixelWidth(): i32` | Pixels across. |
 | `set(x: i32, y: i32, colour: i32): void` | Set the pixel at `x`, `y` to `colour`'s low 24 bits; a pixel off the framebuffer is not drawn. |
-| `tryResize(width: i32, height: i32): Result<void, string>` | Make the framebuffer `width × height` and black, replacing the array only when the size changes, or leave it as it was and answer `Err`. |
+| `tryResize(width: i32, height: i32): Result<void, string>` | Make the framebuffer `width × height` and black, or leave it as it was and answer `Err`. A size the framebuffer has room for keeps the array. A larger one replaces it with one that has room for the new size, or for half as many pixels again as before if that is more, so a window dragged larger a pixel at a time replaces it a few times and not at each step. |
 
 ### PixelBytes
 

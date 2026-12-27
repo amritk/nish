@@ -120,7 +120,7 @@ otherwise leave the module it meant outside the scope without a word
 **The root package's `"nish"` field is one object, written once, whose keys
 are `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link`, each
 written once**, and anything else is an error (NL3036) where `package.json`
-writes it (`link`, the C libraries and sources a package links, has rules of
+writes it (`link`, the C libraries, sources, flags and prebuilt files a package links, has rules of
 its own: a bad shape is NL3059, a bad entry NL3060 and a dependency's entry
 the root does not grant NL3061,
 [`docs/security/package-link.md`](../../../security/package-link.md)): a second
@@ -167,7 +167,12 @@ operands, compute in `u32`/`u64` (the width's unsigned type), or write the
 operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`, `wrappingSub(x, y)`,
 `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an `op=`, `wrappingSub(0, x)`
 for a negation and `x = wrappingAdd(x, 1)` or `x = wrappingSub(x, 1)` for `++`
-and `--`.
+and `--`. An `i8` or `i16` operator is never proven, whatever bounds its
+operands, and has no such form: its hint is to compute in `i32` and convert the
+result with `toI8` or `toI16`. The `i32` operation is proven by a guard that
+holds each operand between 0 and a limit. The walk records no lower bound below
+zero, so where an operand may be negative the hint is the `wrapping*` form,
+which is exact on widened `i8`s or `i16`s (`small_signed_prelude`).
 
 A proven one is accepted, and so is every `wrapping*` call, which is defined to
 wrap and is not a site (`tests/cases/reject_deny_panics_overflow`,

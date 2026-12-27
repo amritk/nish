@@ -121,8 +121,18 @@ import {
   temporalFromMessage,
   temporalOutsideMessage,
 } from "../features/temporal/global"
-import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
+import {
+  CGlobalInfo,
+  CGlobalWrite,
+  CheckedProgram,
+  FieldInfo,
+  FunctionSig,
+  STRUCT_INTERFACE,
+  StructInfo,
+  TemplateInfo,
+} from "./program"
 import { coercesTo } from "./structs"
+import { dynFromOther, dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "../features/simd/simd"
 import {
@@ -140,6 +150,7 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
   T_BOOL,
@@ -345,12 +356,61 @@ export const checkExpression = (ctx: CheckContext, expr: Node, scope: Scope, wan
  */
 export const recordCoercion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
   if (!coercesTo(ctx, from, want)) {
-    return false
+    return ctx.table.hasDyn && refuseDynConversion(ctx, node, from, want)
+  }
+  if (ctx.table.hasDyn) {
+    recordDynConversion(ctx, node, from, want)
   }
   // A nullable variant stays nullable as its union; everything else that
   // converts is a non-null struct, and lands on the non-null target.
   ctx.program.nodeCoercions[node.id] = from
   ctx.program.nodeTypes[node.id] = from === ctx.table.stripNull(from) ? ctx.table.stripNull(want) : want
+  return true
+}
+
+/**
+ * Records `node` as a conversion of class `from` when `want` is a `Dyn<I>`:
+ * the tag is the class's place in the interface's member list (WP60 §3.2).
+ */
+const recordDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): void => {
+  if (!ctx.table.isDyn(want)) {
+    return
+  }
+  const iface = ctx.table.dynInterface(want)
+  ctx.table.addDynMember(iface, from)
+  ctx.program.dynConversions.push(node)
+  ctx.program.dynConversionClasses.push(from)
+  ctx.program.dynConversionIfaces.push(iface)
+}
+
+/**
+ * Reports a struct that cannot become `want`, when that is a `Dyn<I>`: a class that does
+ * not declare `implements I`, or a plain interface value, which names no
+ * class to tag. Answers whether it reported, so the caller's general
+ * mismatch is not reported over it.
+ */
+const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
+  if (!ctx.table.isDyn(want)) {
+    return false
+  }
+  const iface = ctx.table.typeName(ctx.table.dynInterface(want))
+  if (ctx.table.isDyn(from) && ctx.table.dynInterface(from) !== ctx.table.dynInterface(want)) {
+    // `Dyn<J>` to `Dyn<I>`: the tag indexes `J`'s member list, which names
+    // no class `I`'s dispatchers know.
+    ctx.error(node, dynFromOther(ctx.table.typeName(from), iface))
+    ctx.program.nodeTypes[node.id] = want
+    return true
+  }
+  const source: StructInfo | null = ctx.table.isStruct(from) ? ctx.program.structByType(from) : null
+  if (source === null) {
+    return false
+  }
+  const shown = ctx.table.typeName(from)
+  ctx.error(
+    node,
+    source.kind === STRUCT_INTERFACE ? dynFromPlain(shown, iface) : dynNotImplemented(shown, iface)
+  )
+  ctx.program.nodeTypes[node.id] = want
   return true
 }
 
@@ -1054,7 +1114,7 @@ export const checkNumericLiteral = (
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in i32`)
   }
   const wide = type === T_I64 || type === T_U64
-  if (!wide && !isUnsigned(type)) {
+  if (!wide && !isUnsigned(type) && !isNarrowSigned(type)) {
     return type
   }
   const spelled = ctx.table.typeName(type)
@@ -1084,6 +1144,14 @@ export const checkNumericLiteral = (
   // 2^bits - 1 as an f64, exact for every width below u64 (whose only
   // literals here are exponents, at most 2^53 by now).
   if (isUnsigned(type) && numericLiteralValue(text) > Math.pow(2.0, toF64(intBits(type))) - 1.0) {
+    return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
+  }
+  // `i8` and `i16`: 2^(bits - 1) is the minimum's magnitude, which only a
+  // minus may write, as `-2147483648` is at `i32`.
+  if (
+    isNarrowSigned(type) &&
+    numericLiteralValue(text) > Math.pow(2.0, toF64(intBits(type) - 1)) - (negated ? 0.0 : 1.0)
+  ) {
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
   }
   return type
@@ -1269,6 +1337,11 @@ const checkIdentifier = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     ctx.program.nodeConstants[expr.id] = constant
     return constant.type
   }
+  const cGlobal = ctx.program.cGlobal(expr.text)
+  if (cGlobal !== null) {
+    ctx.program.bindCGlobal(expr.id, cGlobal)
+    return cGlobal.type
+  }
   // WP51: a top-level function named as a value is a reference to it.
   const reference = functionReference(ctx, expr)
   if (reference >= 0) {
@@ -1412,6 +1485,32 @@ const checkUnary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   return ctx.errorType(expr, `Unsupported unary operator \`${op}\``)
 }
 
+/**
+ * Bind the assignment target `target` to `info`, the C variable it names
+ * (WP99 S8), and record the write, which a build with threads refuses. `false`
+ * for a `declare const` and for an import, which TypeScript makes read-only
+ * (TS2632); both are refused here.
+ */
+const writeCGlobal = (ctx: CheckContext, target: Node, info: CGlobalInfo): boolean => {
+  if (!info.mutable) {
+    ctx.error(
+      target,
+      `Cannot assign to \`${target.text}\` because it is a \`declare const\`: a C variable this program writes is declared with \`declare let\``
+    )
+    return false
+  }
+  if (info.origin !== ctx.source) {
+    ctx.error(
+      target,
+      `Cannot assign to \`${target.text}\` because it is imported from \`${info.origin.path}\`: only the module that declares a C variable writes it, so export a function there that does`
+    )
+    return false
+  }
+  ctx.program.bindCGlobal(target.id, info)
+  ctx.program.cGlobalWrites.push(new CGlobalWrite(info, ctx.source, target))
+  return true
+}
+
 /** `++x`, `x--`: an assignment in disguise, so the target's rules apply. */
 const checkIncrement = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const target = expr.children[0]
@@ -1448,7 +1547,8 @@ const checkIncrement = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
       if (ctx.program.constant(target.text) !== null) {
         return ctx.errorType(target, `Cannot assign to \`${target.text}\` because it is a module constant`)
       }
-      return T_ERROR
+      const info = ctx.program.cGlobal(target.text)
+      return info !== null && writeCGlobal(ctx, target, info) ? type : T_ERROR
     }
     if (!local.mutable) {
       const what = local.storage === STORAGE_PARAM ? "parameter" : "const"
@@ -4073,6 +4173,12 @@ const checkAssignment = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   if (local === null) {
     if (ctx.program.constant(target.text) !== null) {
       return ctx.errorType(target, `Cannot assign to \`${target.text}\` because it is a module constant`)
+    }
+    const info = ctx.program.cGlobal(target.text)
+    if (info !== null) {
+      return writeCGlobal(ctx, target, info)
+        ? assignInto(ctx, expr, scope, null, info.type, info.name, "variable")
+        : T_ERROR
     }
     return ctx.errorType(target, unknownIdentifier(ctx, target.text))
   }

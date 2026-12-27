@@ -106,9 +106,11 @@ a size table. A program must exit 0 unless it carries `// smoke: exit <n>`;
 `// smoke: argv <args>` gives it a command line, `// smoke: args <flags>`
 extra compiler flags, and `// smoke: skip <reason>` leaves out a file that
 declares `main` but is not a native program (a browser page's entry).
-Each program's stdout must match its pin, `tests/smoke/<name>.stdout`, so an
-example whose output changes fails; `SMOKE_UPDATE=1 npm run smoke` rewrites
-the pins from the run. CI's `examples` job runs it with `NISH=build/nish`.
+Each program's stdout must match its pin, `tests/smoke/<name>.stdout`, or
+`tests/smoke/<name>.<host>.stdout` on a host that has one (`linux-arm64`,
+`darwin-arm64`, `darwin-x64`), so an example whose output changes fails; `SMOKE_UPDATE=1 npm run smoke` rewrites
+the pins that host reads from the run. CI's `examples` job runs it with
+`NISH=build/nish`.
 `release.yml` separately smoke-tests each unpacked tarball: `--version`, then
 linking and running `hello.ts` and a program that imports `nish/text`, from a
 directory unrelated to both the checkout and the unpack.
@@ -180,8 +182,8 @@ Releases ride a train; nothing is published from a developer machine.
    Opening the pull request needs **Settings > Actions > General > Workflow
    permissions > "Allow GitHub Actions to create and approve pull requests"**.
    Without it the branch is still pushed and the job warns with a link to open
-   the pull request by hand. Neither this workflow nor the `release` and `npm` jobs read a
-   repository secret; `playground`, beside `npm`, reads two.
+   the pull request by hand. No workflow reads a
+   repository secret.
 
 2. **Approve the Release pull request's waiting run.** "Approve and run" on it
    is the start of a release, and a person's decision. Until it, the required
@@ -209,10 +211,19 @@ Releases ride a train; nothing is published from a developer machine.
      commits the notes do not name. The lock compares the branch's base with the
      commit the notes were written at and refuses it, so no check starts and it
      cannot merge until it is unlocked and rebuilt.
-   - A merge that changes `docs/site/break/` or the version files conflicts
-     with a locked Release pull request. Unlock it. GitHub starts no `pull_request` workflow on a
-     conflicted pull request, so the rebuild then waits for the next merge to
-     `main`, or for `release-pr.yml` run by hand.
+   - **What merges during a lock does not conflict with it.** The Release pull
+     request writes only the changelog, the version in `package.json`,
+     `package-lock.json` and `src/driver/branding.ts`, and
+     `docs/site/break/version.mjs`, and no other pull request writes those
+     lines. The job stages them by name and fails if anything else changed.
+     It used to rebuild `docs/site/break/` too, with the version inside, so any
+     merge that moved `nish --help` or the game's sources conflicted (0.76.0
+     did, twice). A generated file that has to name the version keeps it in a
+     file of its own.
+   - Were it to conflict all the same (a hand edit of a version line), unlock
+     it and run `release-pr.yml` by hand: GitHub starts no `pull_request`
+     workflow on a conflicted pull request, so removing the label alone does
+     not rebuild it until the next merge to `main`.
    - A lock that lands while the job is pushing a new commit is taken off
      again, with a comment, because nobody approved that commit.
 
@@ -286,15 +297,9 @@ Releases ride a train; nothing is published from a developer machine.
    published as the server image's seed; a red `interop` after a good publish
    is re-run alone (or fixed in a patch release), not a reason to delete the
    release.
-   `playground` runs there too: it calls `playground.yml`, which builds
-   `playground/dist` from the tag and deploys it to playground.nishlang.com on
-   Cloudflare Pages. Nothing waits on it, and a red one leaves the last site up:
-   re-run it alone while its release is the newest (an older one would put the
-   older site back), or run the `playground` workflow by hand from `main` with
-   `deploy` ticked. Unlike `npm` it does need a token, a repository secret; until
-   the owner has done the one-time setup in
-   [`playground/README.md`](../playground/README.md#deploying) the job fails and
-   names the secret that is missing.
+   The playground is not deployed from here: Cloudflare builds it from `main`
+   when the Release PR's merge changes `package.json`
+   ([`playground/README.md`](../playground/README.md#deploying)).
 
 If a release is wrong, delete the GitHub release and the tag, fix, and release
 a *new* patch version; never move a tag CI has already built. To preview the

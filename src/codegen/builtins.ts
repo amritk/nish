@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction, isFdBuiltin, isPathBuiltin } from "../checker/builtins"
+import { conversionTarget, isBuiltinFunction, isFdBuiltin, isPathBuiltin } from "../checker/builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -41,7 +41,7 @@ import { emitStructCopy, structInfoOf } from "./classes"
 import { emitWrapping } from "./ops"
 import { emitCountResult, emitStatusResult, privateAbi } from "./result"
 import { internalErrorFor } from "../support/ice"
-import { paramValue } from "./ir"
+import { IRBlock, paramValue } from "./ir"
 import { emitSimdCall, isSimdAccess } from "../features/simd/simd"
 import {
   bufferSignature,
@@ -75,12 +75,7 @@ import {
   T_F32,
   T_F64,
   T_I32,
-  T_I64,
   T_STRING,
-  T_U16,
-  T_U32,
-  T_U64,
-  T_U8,
   TypeTable,
 } from "../checker/types"
 
@@ -178,35 +173,6 @@ export const emitConversion = (emitter: Emitter, value: string, from: i32, to: i
     op = isUnsigned(from) ? "zext" : "sext"
   }
   return emitter.fn.emitValue(`${op} ${fromTy} ${value} to ${toTy}`)
-}
-
-/** The type a plain-identifier conversion builtin targets, or -1 when the name is not one. */
-const builtinConversionTarget = (name: string): i32 => {
-  if (name === "toI32") {
-    return T_I32
-  }
-  if (name === "toI64") {
-    return T_I64
-  }
-  if (name === "toU8") {
-    return T_U8
-  }
-  if (name === "toU16") {
-    return T_U16
-  }
-  if (name === "toU32") {
-    return T_U32
-  }
-  if (name === "toU64") {
-    return T_U64
-  }
-  if (name === "toF32") {
-    return T_F32
-  }
-  if (name === "toF64") {
-    return T_F64
-  }
-  return -1
 }
 
 // ---- Math ---------------------------------------------------------------------------
@@ -553,6 +519,76 @@ const emitMulHigh = (emitter: Emitter, expr: Node): string => {
   const midCarry = fn.emitValue(`lshr i64 ${mid}, 32`)
   const upper = fn.emitValue(`add i64 ${p11}, ${high10}`)
   return fn.emitValue(`add i64 ${upper}, ${midCarry}`)
+}
+
+/**
+ * `enumOrdinal(k)`. An enum whose values are 0, 1, ... in order is its own
+ * ordinal, so nothing is emitted: every string enum, and most numeric ones.
+ * Any other is a `switch` from value to index. A member written in the call
+ * folds to its index.
+ *
+ * In a wasm module the first kind is compared with the count, and a value that
+ * is no member answers 0. A page returns an enum from a host function and
+ * writes enums into the exported memory, and neither is checked on the way in,
+ * while the bounds check the ordinal's range removes is what would stop it.
+ *
+ * The default edge answers 0 and is not `unreachable`: `new Array<K>(n)` is
+ * zero-filled, so an element of an enum with no member 0 can hold a value that
+ * is no member, and the ordinal's range must hold for that one too. The first
+ * value takes that edge as well, so an enum of one value is the constant 0.
+ */
+const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
+  const arg = firstArgument(expr)
+  const value = emitter.emitExpression(arg)
+  const base = emitter.table.enumBase(emitter.typeOf(arg))
+  const info = emitter.program.enumNamed(emitter.table.nameOf(base))
+  if (info === null) {
+    process.exit(
+      internalErrorFor(
+        `emitter: \`${emitter.table.typeName(base)}\` is no enum of the program`,
+        emitter.opts.json
+      )
+    )
+  }
+  const values = info.distinctValues()
+  let i = 0
+  for (const v of values) {
+    if (value === `${v}`) {
+      return `${i}`
+    }
+    i = i + 1
+  }
+  if (values.length === 1) {
+    return "0"
+  }
+  const fn = emitter.fn
+  if (info.isDense()) {
+    if (!buildsWasmModule(emitter.opts)) {
+      return value
+    }
+    const member = fn.emitValue(`icmp ult i32 ${value}, ${values.length}`)
+    return fn.emitValue(`select i1 ${member}, i32 ${value}, i32 0`)
+  }
+  const done = fn.newBlock("enum.ordinal")
+  const incoming: string[] = [`[ 0, %${fn.current.label} ]`]
+  const arms: IRBlock[] = []
+  const table: string[] = []
+  for (const v of values) {
+    // The first value's ordinal is the default edge's answer already.
+    if (v !== values[0]) {
+      const arm = fn.newBlock("enum.member")
+      table.push(`    i32 ${v}, label %${arm.label}`)
+      arms.push(arm)
+      incoming.push(`[ ${arms.length}, %${arm.label} ]`)
+    }
+  }
+  fn.emit(`switch i32 ${value}, label %${done.label} [\n${table.join("\n")}\n  ]`)
+  for (const arm of arms) {
+    fn.placeBlock(arm)
+    fn.emit(`br label %${done.label}`)
+  }
+  fn.placeBlock(done)
+  return fn.emitValue(`phi i32 ${incoming.join(", ")}`)
 }
 
 // ---- Process, files and the arena ------------------------------------------------------
@@ -1011,7 +1047,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (isSimdExport(name)) {
     return emitSimdCall(emitter, expr, name)
   }
-  const target = builtinConversionTarget(name)
+  const target = conversionTarget(name)
   if (target >= 0) {
     const arg = firstArgument(expr)
     return emitConversion(emitter, emitter.emitExpression(arg), emitter.typeOf(arg), target)
@@ -1041,6 +1077,14 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   // algorithm (WP41).
   if (name === "mulHighIsNative") {
     return isWasmBuild(emitter.opts) ? "false" : "true"
+  }
+  if (name === "enumOrdinal") {
+    return emitEnumOrdinal(emitter, expr)
+  }
+  if (name === "enumCount") {
+    // The value is not read, but a call that makes it still runs.
+    emitter.emitExpression(firstArgument(expr))
+    return `${emitter.program.nodeCaseValues[expr.id]}`
   }
   // `nish:unsafe`: an element access with no bounds check, and `+ - *` with no
   // `nsw`. Neither calls anything.
@@ -1583,7 +1627,7 @@ export const identifierBuiltinCalleesNamed = (
   }
   const args = call.children[1]
   const firstType = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1
-  const target = builtinConversionTarget(name)
+  const target = conversionTarget(name)
   if (target >= 0) {
     const intrinsic = firstType >= 0 ? conversionIntrinsic(table, firstType, target) : ""
     if (intrinsic.length > 0) {
@@ -1852,6 +1896,10 @@ export const identifierBuiltinCalleesNamed = (
   // `mulHigh` is an `i128` multiply natively and four `i64` ones on wasm32;
   // `mulHighIsNative` is a constant. Neither calls anything.
   if (name === "mulHigh" || name === "mulHighIsNative") {
+    return out
+  }
+  // The value itself, a `switch` or a constant.
+  if (name === "enumOrdinal" || name === "enumCount") {
     return out
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {

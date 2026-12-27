@@ -47,8 +47,8 @@
  * of writes between two frames is one layout. What is marked during a frame, by a
  * measure function, waits for the next one and asks for it.
  *
- * `nish/ui/layout` computes the positions. Paint is a stub: a frame records which
- * nodes it was asked for and draws nothing.
+ * `nish/ui/layout` computes the positions. A frame records which nodes it laid out
+ * and which only look different, and `nish/ui/paint` draws from those two lists.
  */
 
 import { Layout } from "./layout"
@@ -124,6 +124,9 @@ export class Dirty {
   private readonly moved: UiNode[] = []
   private readonly lateLayout: UiNode[] = []
   private readonly latePaint: UiNode[] = []
+  // How many frames there were, so that `nish/ui/paint` notices one it missed.
+  /** @internal */
+  frames: f64 = 0
   /**
    * Called at the first mark after a frame. It does nothing until a runner sets
    * it. Set it before the first node is made, or draw a frame after: a mark that
@@ -221,6 +224,7 @@ export class Dirty {
       return
     }
     this.busy = true
+    this.frames += 1
     this.layout()
     this.repaint()
     this.waiting = false
@@ -261,7 +265,7 @@ export class Dirty {
     }
   }
 
-  // The paint stub. A node that was laid out has no mark left, so it is not in the list.
+  // A node that was laid out has no mark left, so it is not in the list.
   private repaint(): void {
     empty(this.painted)
     for (const n of this.paintDirty) {

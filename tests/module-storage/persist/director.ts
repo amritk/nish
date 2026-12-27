@@ -27,7 +27,7 @@ class Session {
   running: boolean = true
 
   constructor(seed: i64) {
-    this.director = new BreakDirector(seed, new BreakSettings(), "nish break: arrows move, space serves", false)
+    this.director = new BreakDirector(seed, new BreakSettings(), false)
     this.input = new StepInput(new KeyState())
     this.fb = tryFramebuffer(WIDTH, HEIGHT).unwrapOr(new Framebuffer())
     this.stats = new TermStats()

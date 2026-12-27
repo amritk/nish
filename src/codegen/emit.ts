@@ -32,6 +32,11 @@
 
 import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
 import { ownedCloses } from "../features/handles/handles"
+import {
+  emitCGlobalAssignment,
+  emitCGlobalIncDec,
+  emitCGlobalRead,
+} from "../features/module-storage/c-globals"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
 import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
@@ -113,6 +118,7 @@ import {
   lowerWideDispatcher,
 } from "../features/fnrefs/emit"
 import { WIDE_SET } from "../features/fnrefs/fnrefs"
+import { emitDynConversion, emitDynTag, emitDynTagCheck } from "../features/dyn/emit"
 import {
   emitBreak,
   emitConditional,
@@ -282,12 +288,20 @@ import {
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "../checker/symbols"
-import { HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
+import {
+  cExtendsNarrow,
+  HARDENING_ATTRS,
+  hardeningModuleFlags,
+  resolveTarget,
+  targetHeader,
+  zeroBasedLinks,
+} from "./target"
 import {
   ABI_HOST,
   accessAlign,
   isForeignBuffer,
   isHostWindow,
+  isNarrowSigned,
   T_I32,
   T_STRING,
   T_VOID,
@@ -540,6 +554,8 @@ export class Emitter {
   /** Under `ASYNC_ALL`, the group and the member the call takes its place in. */
   asyncGroup: i32
   asyncMember: i32
+  /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
+  cExtends: boolean
   /** Under `ASYNC_ALL`, each member's frame head, operand count and ABI, for the answers. */
   asyncHeads: string[]
   asyncCounts: i32[]
@@ -615,6 +631,7 @@ export class Emitter {
     this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
+    this.cExtends = isWasmBuild(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -935,8 +952,11 @@ export class Emitter {
     if (sig.dispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitTagCheck(this, sig) // WP51 §6
     }
-    if (sig.dispatcher && sig.refMembers.length === 0) {
-      emitEmptyDispatcher(this) // WP51 §2.3
+    if (sig.dynDispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
+      emitDynTagCheck(this, sig) // WP60 §2.3
+    }
+    if (sig.isDispatcher() && sig.refMembers.length === 0) {
+      emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
     } else if (secretRoleOf(sig) === SECRET_WIPE) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
@@ -1266,7 +1286,8 @@ export class Emitter {
   emitImportDeclarations(): void {
     const seen = new StringSet()
     for (const imp of this.program.imports) {
-      if (imp.constant !== null) {
+      // Nor does a C variable: each load or store of one declares it (WP99 S8).
+      if (imp.constant !== null || imp.cGlobal !== null) {
         continue
       }
       // A builtin import declares nothing: the call it names lowers the same
@@ -1361,10 +1382,19 @@ export class Emitter {
    * (parameter names are omitted, as clang does for declarations).
    */
   /**
+   * The ABI type of what a C function returns, claiming the extension only
+   * where the target's C makes it (`cExtendsNarrow`). A false claim reads the
+   * callee's leftover high bits as part of the value.
+   */
+  foreignResult(abi: string, type: i32): string {
+    return this.cExtends ? foreignExtended(abi, type, true) : abi
+  }
+  /**
    * `declare <ret> @name(<params>)` for a `declare function` (WP27 S1), with no
    * attribute group and no parameter or return attribute but the ABI's own:
-   * `zeroext` on a narrow parameter or result (`foreignExtended`), which says
-   * how the value is passed rather than anything about the body.
+   * `zeroext` or `signext` on a narrow parameter (`foreignExtended`) and, where
+   * C promises it, on a narrow result (`foreignResult`), which says how the
+   * value is passed rather than anything about the body.
    *
    * The emptiness is "no attribute without a proof" applied to a body this
    * compiler cannot see: not `nounwind` (a C++ callee may unwind — undefined
@@ -1383,11 +1413,11 @@ export class Emitter {
       params.push(
         isForeignBuffer(this.table, type) || this.table.isFnRef(type)
           ? "i8*"
-          : foreignExtended(this.llvmAbi(type, ABI_HOST), false)
+          : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
       )
       i = i + 1
     }
-    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
+    const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -1470,7 +1500,7 @@ export class Emitter {
       }
     }
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
     if (result === "void") {
       body.push(`  ${call}`)
@@ -1493,7 +1523,7 @@ export class Emitter {
    * weak definition that answers zero, "not done", so the library's caller
    * takes its own path. A unit linked beside the module may define the name
    * itself, and the linker takes that one: `runtime/gfx/nish-gfx.c` defines
-   * `nishPageGfxPresent`, linked only into a program that calls the gfx shim.
+   * them, linked only into a program that calls the gfx shim.
    */
   pageDefaultFor(sig: FunctionSig): string {
     const params = this.hostParams(sig)
@@ -1540,8 +1570,8 @@ export class Emitter {
    * A host module's export (WP50 S2, `docs/wp50-wasm-host.md` §4): the same
    * empty-attribute declaration, imported from the page's `host` namespace (or
    * from a page module's own, `module`, WP101 S1b) by its own name, so `wasm-ld` leaves it an import and needs no
-   * `--allow-undefined`. A value narrower than i32 is `zeroext`: wasm passes it
-   * as an i32, and the page reads and writes the whole word.
+   * `--allow-undefined`. A value narrower than i32 is extended
+   * (`foreignExtended`): wasm passes it as an i32, and the page reads and writes the whole word.
    */
   hostDeclarationFor(sig: FunctionSig, module: string): string {
     const params = this.hostParams(sig)
@@ -1550,7 +1580,7 @@ export class Emitter {
       `"wasm-import-name"="${sig.name}"`,
     ])
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
   }
 
@@ -1575,7 +1605,7 @@ export class Emitter {
 
   hostAbi(type: i32): string {
     const abi = this.llvmAbi(type, ABI_HOST)
-    return isNarrowAbi(abi) ? `${abi} zeroext` : abi
+    return foreignExtended(abi, type, false)
   }
 
   declarationFor(sig: FunctionSig): string {
@@ -2150,6 +2180,8 @@ export class Emitter {
       if (checkRange && !this.program.nodeProvenRange[expr.id]) {
         emitRangeEntry(this, value, from, to)
       }
+    } else if (from >= 0 && this.table.hasDyn && (this.table.isDyn(from) || this.table.isDyn(to))) {
+      result = emitDynConversion(this, value, from, to)
     } else if (from >= 0) {
       result = this.fn.emitValue(`bitcast ${this.llvm(from)} ${value} to ${this.llvm(this.typeOf(expr))}`)
     }
@@ -2240,7 +2272,7 @@ export class Emitter {
       case NodeKind.This:
         return "%this"
       case NodeKind.Unary:
-        return emitUnary(this, expr)
+        return this.emitUnaryExpression(expr)
       case NodeKind.Binary:
         return this.emitBinaryExpression(expr)
       case NodeKind.Conditional:
@@ -2270,6 +2302,10 @@ export class Emitter {
    * name lowers to the value, with no global and no load.
    */
   emitIdentifier(expr: Node): string {
+    const cGlobal = this.program.cGlobalAt(expr.id)
+    if (cGlobal !== null) {
+      return emitCGlobalRead(this, cGlobal)
+    }
     const constant = this.program.nodeConstants[expr.id]
     if (constant !== null && constant.storage) {
       // WP50 S3: module storage is its static header, declared where imported.
@@ -2338,8 +2374,19 @@ export class Emitter {
     return this.fn.emitValue(`bitcast ${this.llvm(declared)} ${value} to ${this.llvm(read)}`)
   }
 
+  emitUnaryExpression(expr: Node): string {
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
+    return cGlobal !== null && (expr.text === "++" || expr.text === "--")
+      ? emitCGlobalIncDec(this, expr, cGlobal)
+      : emitUnary(this, expr)
+  }
+
   emitBinaryExpression(expr: Node): string {
-    return isAssignmentOperator(expr.text) ? emitAssignment(this, expr) : emitBinary(this, expr)
+    if (!isAssignmentOperator(expr.text)) {
+      return emitBinary(this, expr)
+    }
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
+    return cGlobal !== null ? emitCGlobalAssignment(this, expr, cGlobal) : emitAssignment(this, expr)
   }
 
   /**
@@ -2391,6 +2438,10 @@ export class Emitter {
     }
     if (this.table.isResult(this.typeOf(expr.children[0]))) {
       return emitResultProperty(this, expr, this.typeOf(expr.children[0])) // WP16
+    }
+    if (this.table.hasDyn && this.table.isDyn(this.typeOf(expr.children[0]))) {
+      // A dispatcher's `$d.$tag`, the one member of a `Dyn<I>` (WP60 §2.3).
+      return emitDynTag(this, this.emitExpression(expr.children[0]), this.typeOf(expr.children[0]))
     }
     return emitPropertyAccess(this, expr)
   }
@@ -2515,7 +2566,7 @@ export class Emitter {
       // `declare` (`foreignExtended`).
       // The attribute is a literal, so the pass allocates only the operand.
       const operandAbi = this.llvmAbi(want, calleeAbi)
-      const widened = sig.foreign() && isNarrowAbi(operandAbi) ? " zeroext" : ""
+      const widened = sig.foreign() ? abiExtension(operandAbi, want) : ""
       operands.push(`${operandAbi}${widened} ${value}`)
       operandTypes.push(this.llvmAbi(want, calleeAbi))
       operandValues.push(value)
@@ -2669,7 +2720,7 @@ export class Emitter {
     // saved coming out, before the result is marshalled.
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
-    const callResult = sig.foreign() ? foreignExtended(returnAbi, true) : returnAbi
+    const callResult = sig.foreign() ? this.foreignResult(returnAbi, sig.returnType) : returnAbi
     const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
     if (sig.returnType === T_VOID) {
@@ -2980,26 +3031,41 @@ export const emitProgram = (
 
 /**
  * An integer narrower than i32: a wasm host value, which crosses to the page
- * zero-extended, and a C argument or result, which the caller widens.
+ * extended, and a C argument or result, which the caller widens.
  */
-export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+
+/**
+ * The extension a narrow C value of `type` carries after its ABI type, with
+ * its leading space, or `""` for a wide one. A literal, so a loop may call it.
+ */
+export const abiExtension = (abi: string, type: i32): string => {
+  if (!isNarrowAbi(abi)) {
+    return ""
+  }
+  return isNarrowSigned(type) ? " signext" : " zeroext"
+}
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same
  * C type (#1755): `u8`, `u16` and `boolean` are `unsigned char`,
- * `unsigned short` and `_Bool`, so `zeroext`. x86-64 SysV, Apple arm64 and
+ * `unsigned short` and `_Bool`, so `zeroext`; `i8` and `i16` are `signed char`
+ * and `short`, so `signext` (#2793). x86-64 SysV, Apple arm64 and
  * wasm32 leave the widening of a narrow argument to the caller, and a
  * clang-built callee reads the whole register, so without it C sees whatever
- * high bits produced the value. The same holds for a result coming back.
- * `prefix` places the attribute before the type, as a result takes it. Nish
- * has no signed narrow integer, so `signext` does not arise; an `i8` or `i16`
- * would take `signext` under the same rule.
+ * high bits produced the value. On a value Nish hands to C it is a promise
+ * Nish keeps, so every target gets it; one C hands to Nish carries it only
+ * where C keeps the same promise (`Emitter.cExtends`).
+ * `prefix` places the attribute before the type, as a result takes it.
  */
-export const foreignExtended = (abi: string, prefix: boolean): string => {
+export const foreignExtended = (abi: string, type: i32, prefix: boolean): string => {
+  if (!prefix) {
+    return `${abi}${abiExtension(abi, type)}`
+  }
   if (!isNarrowAbi(abi)) {
     return abi
   }
-  return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+  return isNarrowSigned(type) ? `signext ${abi}` : `zeroext ${abi}`
 }
 
 /**

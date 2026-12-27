@@ -1,1 +1,1 @@
-main.ts:5:41: error: `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time
+main.ts:5:41: error: `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them

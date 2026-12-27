@@ -1,0 +1,15 @@
+// The Worker `nish-playground` that serves playground.nishlang.com
+// (playground/README.md, "Deploying"). Workers Builds runs
+// playground/cloudflare.sh on a push to main, which writes dist/, and then
+// `npx wrangler deploy --config playground/wrangler.jsonc`; the name must stay
+// the dashboard Worker's. It is assets only, with no script: dist/_headers
+// sends COOP and COEP with every path, and a path with no file is answered
+// with dist/404.html and status 404.
+{
+  "name": "nish-playground",
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+}

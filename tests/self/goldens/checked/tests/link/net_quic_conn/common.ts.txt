@@ -48,7 +48,7 @@ function qcDefaultConfig(): QuicServerConfig -> @qcDefaultConfig [exported]
   callee +0:89 n64 -> @n64
   callee +0:97 n64 -> @n64
 function qcServer(config: QuicServerConfig): QuicConnection -> @qcServer [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=768
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=768
   sharedWrite: via nish.QuicConnection.constructor
   calls: fixedEntropy nish.QuicConnection.constructor nish_alloc_struct
   pointer config: size=128 writesThrough=true captured=true passedTo=nish.QuicConnection.constructor#1

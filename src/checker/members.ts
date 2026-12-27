@@ -18,6 +18,7 @@ import {
   temporalOutsideMessage,
 } from "../features/temporal/global"
 import { checkOverloadCall } from "../features/compat/overloads"
+import { dynFieldMessage } from "../features/dyn/messages"
 import {
   ARRAY_LEVEL,
   checkArrayMethod,
@@ -52,7 +53,7 @@ import {
   isCollectionTemplate,
   refuseParameterMember,
 } from "./generics"
-import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import { assignInto, checkExpression, linkedParent, recordCoercion, templateFix } from "./expressions"
 import {
   checkNewError,
   checkWrapCall,
@@ -101,7 +102,7 @@ import { simdCompareMessage } from "../features/simd/simd"
 import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
 import { Scope } from "./symbols"
-import { isNumeric, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
+import { isNumeric, T_BOOL, T_ERROR, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
 
 /**
  * Whether `receiver` is a value rather than a builtin namespace: `x.length`
@@ -239,6 +240,16 @@ export const checkMember = (ctx: CheckContext, expr: Node, scope: Scope): i32 =>
   }
   if (ctx.table.isFnRef(receiver)) {
     return ctx.errorType(expr, opaqueReferenceMessage(ctx.textOf(receiverExpr)))
+  }
+  if (ctx.table.isDyn(receiver)) {
+    // WP60: only a `$dyn.` dispatcher reads the tag; a program calls the
+    // interface's methods, which is all a `Dyn<I>` promises of its class.
+    const current = ctx.current
+    if (expr.text === "$tag" && current !== null && current.dynDispatcher) {
+      return T_I32
+    }
+    ctx.errorAtProperty(expr, dynFieldMessage(ctx.table.typeName(receiver), expr.text))
+    return T_ERROR
   }
   ctx.errorAtProperty(expr, `Unknown property \`${expr.text}\` on ${ctx.table.typeName(receiver)}`)
   return T_ERROR
@@ -466,6 +477,12 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   if (ctx.table.isFnRef(receiver)) {
     return ctx.errorType(expr, opaqueReferenceMessage(ctx.textOf(receiverExpr)))
   }
+  if (ctx.table.isDyn(receiver)) {
+    const arm = ctx.current?.dynDispatcher ?? false
+    return arm
+      ? checkDynArm(ctx, expr, access, args, receiver, scope)
+      : checkDynCall(ctx, expr, access, args, receiver, scope)
+  }
   if (!ctx.table.isStruct(receiver)) {
     // Against the method name, as `errorAtProperty` reports it, so that the
     // fix can carry the whole call.
@@ -533,13 +550,13 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
       return T_ERROR
     }
     if (info.signature(access.text) !== null) {
-      // WP60: a plain `Shape` may hold any implementer, and S1 emits no table
-      // to find the one it holds; a call through `<T extends Shape>` is one
-      // class's direct call per instantiation.
+      // WP60: a plain `Shape` may hold any implementer, and nothing records
+      // which; `<T extends Shape>` is one class's direct call per
+      // instantiation, and a `Dyn<Shape>` carries the tag its call switches on.
       const iface = ctx.table.typeName(info.type)
       ctx.errorAtProperty(
         access,
-        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time`
+        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time, or \`Dyn<${iface}>\` for any of them`
       )
       return T_ERROR
     }
@@ -665,6 +682,72 @@ const checkWalkIterable = (
   ctx.program.nodeCallees[call.id] = open
   ctx.program.nodeCallees[loop.id] = walkReaderOf(ctx, info, access.text)
   return T_VOID
+}
+
+/**
+ * WP60: `d.m(args)` on a `Dyn<I>`, checked against `I`'s signature of `m`.
+ * The call keeps its shape: the dispatcher pass (`src/features/dyn/dispatch.ts`)
+ * later points its callee at the `$dyn.` dispatcher, whose first parameter is
+ * the receiver as a method's `this` is, so every analysis reads it as a call.
+ */
+const checkDynCall = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const iface = ctx.table.dynInterface(receiver)
+  const info = structOf(ctx, iface)
+  const sig = info?.signature(access.text) ?? null
+  if (sig === null) {
+    ctx.errorAtProperty(access, `Unknown method \`${access.text}\` on ${ctx.table.typeName(receiver)}`)
+    return T_ERROR
+  }
+  checkMethodArguments(ctx, expr, sig, args, `${ctx.table.typeName(receiver)}.${access.text}`, scope)
+  // An instantiation's body is checked once per instance, each into its own
+  // table, so the call is recorded with the table its dispatcher goes in.
+  const tables = ctx.program.dynCallTables
+  let k = 0
+  while (k < ctx.program.dynCalls.length && k < tables.length) {
+    if (ctx.program.dynCalls[k] === expr && tables[k] === ctx.program.nodeCallees) {
+      return sig.returnType
+    }
+    k = k + 1
+  }
+  ctx.program.dynCalls.push(expr)
+  tables.push(ctx.program.nodeCallees)
+  ctx.program.dynCallTypes.push(receiver)
+  return sig.returnType
+}
+
+/**
+ * WP60: `this.$m<k>(args)` in a `$dyn.` dispatcher's arm, a direct call of the
+ * member `refMembers[k]`. The tag the switch read says which class the value
+ * holds, so the receiver narrows to it. It is a method call, so every analysis
+ * numbers its receiver and its arguments as it does any other method's.
+ */
+const checkDynArm = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const members = ctx.current?.refMembers ?? []
+  let k = 0
+  for (const member of members) {
+    if (access.text === `$m${k}`) {
+      recordCoercion(ctx, access.children[0], receiver, member.paramTypes[0])
+      checkMethodArguments(ctx, expr, member, args, member.name, scope)
+      ctx.program.nodeCallees[expr.id] = member
+      return member.returnType
+    }
+    k = k + 1
+  }
+  process.exit(internalErrorFor(`checker: no member \`${access.text}\` in a dispatcher`, ctx.table.json))
 }
 
 /**
@@ -1480,10 +1563,10 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
  * WP32: a member of the global `Map` or `Set` that a program may not name, in
  * a module other than `std/collections.ts` (docs/wp32-map.md §4.2, §7).
  * Answers true when it reported one. What a program sees is JavaScript's
- * surface less what this version defers: `keys()` and `values()` are
- * iterators, legal only as the iterable of a `for...of` (`checkWalkIterable`),
- * and `entries` waits for destructuring. A call of `get` is not a method of
- * the class at all (`checkMapGet`), and neither is one of `forEach`
+ * surface less what Nish refuses: `keys()` and `values()` are iterators,
+ * legal only as the iterable of a `for...of` (`checkWalkIterable`), and there
+ * is no `entries`, as `forEach` walks keys with values. A call of `get` is not
+ * a method of the class at all (`checkMapGet`), and neither is one of `forEach`
  * (`checkCollectionForEach`). Every other member is the table's own and
  * is refused as if it did not exist, which under `tsc` it does not.
  */
@@ -1514,9 +1597,13 @@ const refuseCollectionMember = (ctx: CheckContext, info: StructInfo, at: Node, c
     return true
   }
   if (name === "entries") {
+    // The walk to use instead: a `Set`'s callback takes the element alone.
+    const walk = isMap
+      ? "`forEach((value, key) => ...)` visits each key with its value"
+      : "`for...of` walks a `Set`'s elements"
     ctx.errorAtProperty(
       at,
-      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` in this version has no \`entries\`, because a \`[key, value]\` pair is a two-type tuple; \`forEach((value, key) => ...)\` visits each key with its value`
+      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` has no \`entries\`; ${walk}`
     )
     return true
   }

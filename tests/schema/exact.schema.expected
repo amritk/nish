@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Exact",
+  "type": "object",
+  "properties": {
+    "amount": {
+      "description": "Every digit as written.",
+      "type": "number"
+    },
+    "count": {
+      "default": 7,
+      "type": "integer"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    }
+  },
+  "required": [
+    "amount"
+  ]
+}

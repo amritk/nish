@@ -2,12 +2,14 @@
 // key, the signature and its verification — and the refusals §5.1.7 asks for:
 // an S of L or more, a public key that is not the canonical encoding of a
 // point, an R that is not canonical, and a tampered message, key or
-// signature. docs/security/crypto-ecc.md (ECC-5) is the record these pin.
+// signature. Then every case of Wycheproof's ed25519_test.json (`./wycheproof`).
+// docs/security/crypto-ecc.md (ECC-5) is the record these pin.
 import { Suite } from "nish/testing";
 import { ed25519Verify } from "nish/crypto/ed25519";
 import { fromHex, toHex } from "../crypto_x25519/hex";
 import { copyOf, publicKeyPlain, signPlain } from "./plain";
 import { RfcVector, rfcVectors } from "./rfc";
+import { wycheproofEd25519 } from "./wycheproof";
 
 /** `bytes` with byte `at` xored by `mask`. */
 const flip = (bytes: u8[], at: i32, mask: i32): u8[] => {
@@ -164,6 +166,9 @@ export const main = (): i32 => {
   );
   t.ok("a key of order 2 verifies R = the identity, S = 0 when k is even", ed25519Verify(smallOrder, fromHex("62"), zeroSig));
   t.ok("a key of order 2 refuses R = the identity, S = 0 when k is odd", !ed25519Verify(smallOrder, fromHex("61"), zeroSig));
+
+  // --- Wycheproof ---------------------------------------------------------------
+  wycheproofEd25519(t);
 
   return t.done();
 };

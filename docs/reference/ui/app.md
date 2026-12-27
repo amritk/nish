@@ -38,24 +38,30 @@ export const main = (): i32 => {
 
 **In a window**, the program exports a `draw` that calls `UiApp.draw`, and
 hands it to `runApp`. A user interface sets the `App`'s `mode` to
-`GFX_RUN_WAIT_EVENTS`. A game leaves the mode alone, draws its own pass first
-and then calls `UiApp.draw`, which puts the tree over the game in the same
-frame. The program holds the `App` itself because in the browser the page
-calls the hooks the program exports.
+`GFX_RUN_WAIT_EVENTS`. A game leaves the mode alone, sets `painter`, draws its
+own pass first and then calls `UiApp.draw`, so the tree is over the game in
+the same frame. The program holds the `App` itself because in the browser the
+page calls the hooks the program exports.
 
 </scalar-callout>
 
 <scalar-detail title="One frame">
 
-**One frame** hands the waiting events to `onEvent`, lays out and paints what
-is marked, and then calls `painter`. So a change an event makes is on the
-screen in the frame the event caused. A change `painter` makes is not: it asks
-for the next frame.
+**One frame** hands the waiting events to `onEvent`, lays out what is marked,
+and then draws. So a change an event makes is on the screen in the frame the
+event caused.
 
 </scalar-detail>
 
-`nish/ui/layout` gives each node its box. There is no painter yet, so a program
-sets `painter` to draw the nodes itself.
+<scalar-detail title="What draws">
+
+**What draws** is `nish/ui/paint` and `nish/ui/paint-cpu`, which draw only what
+changed and give the runner the whole picture as the frame's framebuffer. The
+picture is opaque and is under the frame's sprites, so a tree over a game needs
+`painter` instead: a function of the program's own that draws the nodes. A
+change `painter` makes is in the next frame, which it asks for.
+
+</scalar-detail>
 
 ## Classes
 
@@ -72,7 +78,8 @@ class UiApp
 | `new UiApp(ui: Ui)` | Connects a tree to the loop, by setting its `dirty.requestRedraw`. |
 | `height: i32` | The frame's height in pixels, the unit of an event's `y`. It is read with `width`. |
 | `onEvent: OnEvent \| null` | Given each event before the frame it caused is laid out. Leave it `null` in a game that calls `gfxReadInput()` itself: an event is read once, so the two would each see some of them. |
-| `painter: Painter` | Draws the tree. It draws nothing until it is set. |
+| `readonly paint: Paint` | What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. |
+| `painter: Painter \| null` | Draws the tree in place of `paint`. `null` for the picture that `paint` describes. |
 | `readonly ui: Ui` | The tree this draws. |
 | `width: i32` | The frame's width in pixels, as the events last read left it: the unit an event's `x` counts in. It is 0 until events are read, so a program with no `onEvent` never has it. |
 | `draw(): boolean` | Draws one frame of the tree. Call it once from the program's `draw`, after whatever the tree is drawn over. |

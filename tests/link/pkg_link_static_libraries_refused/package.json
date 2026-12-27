@@ -1,0 +1,17 @@
+{
+  "name": "pkg-link-static-libraries-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "staticLibraries": [
+        "/usr/lib/libm.a",
+        "../x.a",
+        "lib/x.so",
+        "lib/x.a\n",
+        "lib/none.a",
+        "lib/script.a",
+        "lib/thin.a"
+      ]
+    }
+  }
+}

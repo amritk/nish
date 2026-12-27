@@ -483,11 +483,11 @@ own name. The `.d.ts` gains
 passes a host object short of a function.
 
 The loader passes a function through as it stands when every value crosses
-unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8` or `u16`
-argument), and wraps it once, at `load`, when a value needs converting: a `u32`
-or `u64` argument is read unsigned, a `u8` or `u16` result is masked to its
-width (a `u32` or `u64` one wraps as wasm's own conversion to `i32` or `i64`
-makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
+unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8`, `u16`,
+`i8` or `i16` argument), and wraps it once, at `load`, when a value needs
+converting: a `u32` or `u64` argument is read unsigned, a `u8` or `u16` result is
+masked to its width and an `i8` or `i16` one sign-extended from it (a `u32` or
+`u64` one wraps as wasm's own conversion to `i32` or `i64` makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
 range-checked (`RangeError` naming the function).
 
 `HostHandle<"kind">` names an object the page keeps in its own table: an `i32`
@@ -1158,6 +1158,9 @@ there would call one of the program's functions, not one of yours.
 A compact class crosses as an opaque handle, and its host links the range
 runtime: see [A compact class in a C host](../language/compact-classes.md#a-compact-class-in-a-c-host).
 
+To hand a C host one `.a`, `.so` or `.dylib` instead of IR to build, see
+[Building a library for C](building-a-library.md).
+
 ## Calling C from Nish: `declare function`
 
 `declare function` names a C function the program calls but does not define.
@@ -1206,17 +1209,17 @@ reads it, and `nish run` and `--link` link what it names:
 - `libraries` are passed to the linker as `-l<name>`, so `"z"` links
   `libz`. A name is printable ASCII letters, digits, `_`, `.`, `+` and `-`,
   and starts with a letter, digit or `_` (so not with `-`, `.` or `+`).
-  Nothing in it can become a flag. There is no pkg-config, so
-  a library outside the linker's default search path is not found unless
-  `LIBRARY_PATH` names its directory. The run cache keys the name, not the
-  file it finds: after rebuilding the library or changing `LIBRARY_PATH`,
-  clear the cache.
+  Nothing in it can become a flag. A library outside the linker's default
+  search path needs `libraryDirs` or `pkgConfig`, below. The run cache does
+  not follow a library the linker finds on its default path: after rebuilding
+  one or changing `LIBRARY_PATH`, clear the cache.
 - `sources` are `.c` files inside the package, by their path relative to
   `package.json`. Each is compiled with clang beside the runtime. A path that
   is absolute, holds a backslash or a character outside printable ASCII,
   climbs out with `..`, or resolves outside the package through a symbolic
   link is refused (NL3060).
-- Any other key in `link` is refused (NL3059), not skipped.
+- The keys for a library that needs more than that are in the next table. Any
+  other key in `link` is refused (NL3059), not skipped.
 - The run cache key holds the link set, each source's bytes and the files
   `clang -M` lists for its compile, so editing `c/mylib.c`, a header, or any
   other file it `#include`s makes the next `nish run` link again. A file
@@ -1227,11 +1230,62 @@ reads it, and `nish run` and `--link` link what it names:
   emits IR, a compile to IR or `--json` too, not only from `nish run` and
   `--link`.
 - Only the native profiles (`speed`, `size`, `debug`) link it. `--link
-  --profile wasi` with a `nish.link` fails the link (exit 3).
+  --profile wasi` refuses each entry of a `nish.link` (NL3060).
+
+A library that its own build links with more than a name takes these keys
+beside `libraries` and `sources`. Each is an array of strings:
+
+| Key | What it does | What an entry is |
+| --- | --- | --- |
+| `pkgConfig` | asks `pkg-config --cflags --libs` for the flags | a package name, such as `"libpng"` |
+| `includeDirs` | `-I` for this package's `sources` | a directory |
+| `defines` | `-D` for this package's `sources` | `NAME` or `NAME=VALUE` |
+| `libraryDirs` | `-L`, where `libraries` are looked for | a directory |
+| `staticLibraries` | links the archive | a `.a` file inside the package |
+| `objects` | links the object file | a `.o` file inside the package |
+| `frameworks` | `-framework`, for a macOS link | a framework name, such as `"Cocoa"` |
+| `rpath` | where the binary looks for shared libraries when it starts | `$ORIGIN` (the binary's directory), a path under `$ORIGIN/`, or an absolute path |
+
+```json package.json
+{
+  "name": "app",
+  "nish": {
+    "link": {
+      "sources": ["c/shim.c"],
+      "includeDirs": ["vendor/include"],
+      "defines": ["SHIM_LEVEL=2"],
+      "staticLibraries": ["vendor/libcodec.a"],
+      "pkgConfig": ["libpng"]
+    }
+  }
+}
+```
+
+- `pkgConfig` needs `pkg-config` on your `PATH`. It runs for `nish run` and
+  `--link`, and not for a compile to IR. Its answer may hold `-I` and `-L` with
+  an absolute directory, `-D` and `-l`. Any other word, `-pthread` and
+  `-Wl,…` included, refuses the entry (NL3060) and names the word; write what
+  the library needs in the other keys instead. A directory it names that does
+  not exist is ignored, as a C compiler ignores it.
+- `includeDirs` and `defines` do nothing in a package that has no `sources`. A
+  C file that two packages list in `sources` is refused when their
+  `includeDirs` or `defines` differ.
+- A directory is relative to `package.json`, and may be absolute or climb out
+  with `..`. One written as inside the package that a symbolic link carries
+  out of it is refused.
+- A `.a` or `.o` file is refused when its contents are not an archive or an
+  object file. A thin archive (`ar rcT`) is refused.
+- A macOS link takes `frameworks` and any other link refuses them; a Windows
+  link refuses `rpath`. A compile to IR takes both.
+- `nish run` links again when an archive, an object, a header `clang -M`
+  lists, a define, or `pkg-config`'s answer changes, and when a file named
+  after one of your `libraries` changes in a `libraryDirs` directory.
 
 A dependency's `nish.link` takes effect only when your root `package.json`
-grants it, entry by entry, under `nish.link.dependencies`. Each library or
-source a dependency names that you have not granted is refused (NL3061). A
+grants it, entry by entry, under `nish.link.dependencies`, and every key above
+needs its own grant. Each entry a dependency names that you have not granted
+in the same words is refused (NL3061). A `libraryDirs` entry you grant is
+searched for every library of the link, not only that dependency's. A
 grant is for the package your root resolves that name to, not for another copy
 nested inside a dependency. If only another dependency can resolve the package,
 as under pnpm, add it to your own `dependencies` so that your grant applies. The
@@ -1265,7 +1319,8 @@ $ $NISH/scripts/build.sh app.ll $NISH/runtime/runtime.c mylib.c -o app
 
 Scalars cross: the integer and float widths (`i32`, `u8`, `u64`, `f64` and
 the rest), `boolean` and `void`. A `u8`, `u16` and `boolean` are C's
-`unsigned char`, `unsigned short` and `_Bool`, and Nish widens them at the call
+`unsigned char`, `unsigned short` and `_Bool`, an `i8` and `i16` are its
+`signed char` and `short`, and Nish widens them at the call
 as the C ABI expects, so `toU8(511)` reaches C as 255. So does a `string` *parameter*, which C reads
 as a NUL-terminated `const char *`:
 
@@ -1743,6 +1798,32 @@ passing it to a Nish function, storing it in a field of another object or
 handing it to the parent's close function is refused, so the child never
 keeps its parent's pointer past the call that opened it.
 
+A `VertexBuffer` also has to close before the `Gpu` it was opened from, and the
+compiler holds you to it. In one block, open the parent first: `using` closes
+in reverse. A function that opens its own `Gpu` cannot return a buffer opened
+from it:
+
+```ts
+const leak = (): VertexBuffer => {
+  using g = new Gpu();
+  return new VertexBuffer(g, 64); // refused: `g` closes as this returns
+};
+```
+
+Take the `Gpu` as a parameter instead, and the caller, who owns it, gets the
+same check. A handle class can own both, with the parent's field declared
+first, since fields close in reverse order too. The compiler does not see a C
+function that stores one open handle inside another, a pointer that C hands back
+as an integer, nor what a function you call left behind in a C struct you passed
+it, so for calls like those the order is yours to keep.
+
+It also refuses some programs that are safe. A parent that keeps a C struct or
+another object in a field may hold on to a child you pass it, so after
+`gpu.submit(frame)` a second buffer opened from that `gpu` once `frame`'s block
+has ended is refused. A function's parameters count as one object in the same
+way: fill one in from a handle, and a handle opened from another after that
+block is refused. Open both handles in one block instead.
+
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,
 then closes the handles and gives back the locks, innermost first, and only
@@ -1777,7 +1858,7 @@ export const main = (): i32 => {
 };
 ```
 
-A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, which is embedded by value as C
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
@@ -1806,7 +1887,7 @@ export const main = (): i32 => {
 A C struct that holds an array, such as OpenSSL's `SHA_CTX` with its
 `unsigned int h[5]`, or Linux's `struct utsname` with its `char` arrays, spells
 that field `Record<integer<0, Hi>, T>`: `T name[Hi + 1]`, laid out inside the
-struct as C lays it out. `T` is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`
+struct as C lays it out. `T` is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`
 or `f64`. Read and write it by index:
 
 <!-- nish:ok -->
@@ -2031,12 +2112,52 @@ wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
 there. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
+### C variables: `declare const` and `declare let`
+
+A variable a C library defines is declared the same way: `declare const` to
+read it, `declare let` to read and write it. The type is written, there is no
+initialiser, and the name is the C symbol:
+
+<!-- nish:ok -->
+```ts
+declare const limit: i32;
+declare let level: i32;
+declare function reload(): void;
+
+export const main = (): i32 => {
+  level = limit;
+  reload();
+  return level;
+};
+```
+
+Each read loads what C holds at that moment, and each assignment stores to it.
+A test does not narrow a C variable, because C may change it before the next
+read, so copy a pointer to a local first: `const held = handle`, then
+`if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
+with `readCString`. A `declare class` with fields is the struct itself. Write
+its type with `& CPtr`, `declare const origin: Point & CPtr`, and copy it out
+with `readStruct(origin)`. That call panics on a `NULL` pointer, so it needs a
+build with `--allow-panics`.
+
+A write is refused in a program with threads, because another thread may be
+using the variable: set it through a C function that takes the library's lock.
+A wasm32 module links no C variable, so there each one is refused; declare a
+function that returns the value. C's `errno` is a macro rather than a
+variable, and is read with `cErrno()`. The rules and every refusal are in
+[A C variable](../../reference/language/declarations.md#a-c-variable-declare-const-and-declare-let).
+
+### Sharing one binding between modules
+
 A declared function has no body. One module can bind a library and export
 its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
 module that declares it, as
 [A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. A module that imports a binding cannot export it again. Calling C
+sets out. A C variable is exported and imported the same way, but an importer
+only reads it: to change one, export a function that assigns it from the module
+that declares it. A struct variable is not exported. A module that imports a
+binding cannot export it again. Calling C
 has a cost beyond the call: the compiler cannot prove anything about code it
 cannot see, so it drops the optimisation facts (LLVM's `readnone` and
 `willreturn`) it would otherwise give the caller and everything that calls it. The rules are in

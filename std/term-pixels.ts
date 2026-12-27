@@ -182,12 +182,15 @@ export class Framebuffer {
   private height: i32
   /** One colour per pixel, `y * width + x`. */
   private pixels: i32[]
+  /** The most pixels `pixels` has room for without moving. */
+  private room: i32
 
   /** An empty framebuffer, 0 × 0; `tryResize` sizes it, or `tryFramebuffer` makes one of a size. */
   constructor() {
     this.width = 0
     this.height = 0
     this.pixels = []
+    this.room = 0
   }
 
   /**
@@ -210,7 +213,8 @@ export class Framebuffer {
 
   /**
    * The pixels, one `0xRRGGBB` colour each at `y * pixelWidth() + x`, for `rasterFrame` to draw
-   * into. A `tryResize` to another size replaces the array, so read it again after one.
+   * into. A `tryResize` to another size changes the array's length, and may put a new array in
+   * its place, so read it again after one.
    *
    * @returns The framebuffer's own array, not a copy.
    */
@@ -219,8 +223,10 @@ export class Framebuffer {
   }
 
   /**
-   * Make the framebuffer `width × height` and black, replacing the array only when the size
-   * changes, or leave it as it was and answer `Err`.
+   * Make the framebuffer `width × height` and black, or leave it as it was and answer `Err`.
+   * A size the framebuffer has room for keeps the array. A larger one replaces it with one that has
+   * room for the new size, or for half as many pixels again as before if that is more, so a window
+   * dragged larger a pixel at a time replaces it a few times and not at each step.
    *
    * @param width The new pixels across, 0 or more.
    * @param height The new pixels down, 0 or more.
@@ -229,24 +235,47 @@ export class Framebuffer {
   tryResize(width: i32, height: i32): Result<void, string> {
     const area: i64 = toI64(width) * toI64(height)
     // `area < 0` follows from a negative side; it is written out because it
-    // is what proves `length` below in range.
+    // is what proves `count` below in range.
     if (width < 0 || height < 0 || area < toI64(0) || area > toI64(2147483647)) {
       return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
     }
     const count: i32 = toI32(area)
     // Never taken: the check above keeps `area` in range. It is written out
-    // because it is what proves `length` below.
+    // because it is what proves the array's length in `hold`.
     if (count < 0) {
       return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
     }
     if (width !== this.width || height !== this.height) {
-      const length: integer<0, 2147483647> = count
       this.width = width
       this.height = height
-      this.pixels = new Array<i32>(length)
+      this.hold(count)
     }
     this.pixels.fill(0)
     return Ok()
+  }
+
+  /** Give `pixels` the length `count`, in the room it has when that is enough. */
+  private hold(count: i32): void {
+    const { room } = this
+    if (count >= 0 && count > room) {
+      let length: integer<0, 2147483647> = count
+      // Past this many pixels, half as many again may not fit an i32.
+      if (room >= 0 && room <= 1000000000) {
+        const spare: i32 = room + (room >> 1)
+        if (spare >= 0 && spare > count) {
+          length = spare
+        }
+      }
+      this.pixels = new Array<i32>(length)
+      this.room = length
+    }
+    const pixels: i32[] = this.pixels
+    while (pixels.length > 0 && toI32(pixels.length) > count) {
+      pixels.pop()
+    }
+    while (toI32(pixels.length) < count) {
+      pixels.push(0)
+    }
   }
 
   /**

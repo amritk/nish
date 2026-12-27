@@ -45,8 +45,10 @@ const PROGRAM = `// tests/gfx/checks/audio.js writes and runs this program: nish
 import { App, GFX_EXIT_NO_ADAPTER, runApp, stopApp } from "nish/gfx"
 import {
   GFX_AUDIO,
+  GFX_SOUND_POOL,
   GFX_VOICE_TABLE,
   gfxAddSound,
+  gfxAddSound32,
   gfxMasterVolume,
   gfxMute,
   gfxMuted,
@@ -61,6 +63,10 @@ import { SYNTH_SQUARE, synthSilence, synthTone } from "nish/synth"
 
 // The step hook's phase, then the voices and flags it read on the way.
 const STATE = new Float64Array(8)
+
+/** The pool's sample \`i\` after \`from\`, or 9 outside it. */
+const pooled = (from: i32, i: i32): f64 =>
+  from >= 0 && from < 1048000 && i >= 0 && i < 16 ? toF64(GFX_SOUND_POOL[from + i]) : 9.0
 
 /** The frame: nothing is drawn but the clear. */
 const blank = (alpha: f64): void => {}
@@ -112,11 +118,30 @@ export const main = (): i32 => {
   const past = new Array<f64>(968577)
   past.fill(0.0)
   console.log(\`sound past total \${gfxAddSound(past, 8000)}\`)
+  const past32 = new Float32Array(968577)
+  const one32 = new Float32Array(1)
+  console.log(\`sound32 refused \${gfxAddSound32([], 8000)} \${gfxAddSound32(one32, 7999)} \${gfxAddSound32(one32, 96001)} \${gfxAddSound32(past32, 8000)}\`)
   let last: i32 = 0
-  for (let i: i32 = 0; i < 63; i++) {
+  for (let i: i32 = 0; i < 61; i++) {
     last = gfxAddSound(one, 8000)
   }
-  console.log(\`sound last \${last} over count \${gfxAddSound(one, 8000)}\`)
+  // The same six samples both ways, one after the other in the pool: too
+  // loud, too low, not a number, and three kept as they are.
+  const wide: f64[] = [0.1, -2.0, 3.0, 0.0 / 0.0, -0.7, 1.0]
+  const narrow = new Float32Array(6)
+  for (let i: i32 = 0; i < 6; i++) {
+    narrow[i] = toF32(wide[i])
+  }
+  const from: i32 = toI32(GFX_AUDIO[1])
+  gfxAddSound(wide, 8000)
+  last = gfxAddSound32(narrow, 8000)
+  let same: f64 = 0.0
+  for (let i: i32 = 0; i < 6; i++) {
+    same = pooled(from, i) === pooled(from, 6 + i) ? same + 1.0 : same
+  }
+  console.log(\`sound32 same \${same} of 6\`)
+  console.log(\`sound32 held \${pooled(from, 7)} \${pooled(from, 8)} \${pooled(from, 9)}\`)
+  console.log(\`sound last \${last} over count \${gfxAddSound(one, 8000)} \${gfxAddSound32(one32, 8000)}\`)
   console.log(\`play unknown \${gfxPlaySound(99, 0.5, 0.0)} \${gfxPlaySound(-1, 0.5, 0.0)}\`)
   const first = gfxPlaySound(0, 2.0, -5.0)
   const second = gfxPlaySound(0, -1.0, 0.0 / 0.0)
@@ -176,7 +201,16 @@ const NATIVE_LINES = [
   ["gfxAddSound refuses a rate over 96000 Hz", "sound rate high -1"],
   ["gfxAddSound answers id 0 for a 10 s sound at 8000 Hz", "sound long 0 80000"],
   ["gfxAddSound refuses a sound one sample past the 1048576-sample pool", "sound past total -1"],
-  ["gfxAddSound gives 64 sounds and refuses the 65th", "sound last 63 over count -1"],
+  [
+    "gfxAddSound gives 64 sounds, and refuses the 65th as gfxAddSound32 does",
+    "sound last 63 over count -1 -1",
+  ],
+  [
+    "gfxAddSound32 refuses what gfxAddSound does: no samples, a rate out of range and a sound past the pool",
+    "sound32 refused -1 -1 -1 -1",
+  ],
+  ["gfxAddSound32 stores the samples gfxAddSound does", "sound32 same 6 of 6"],
+  ["gfxAddSound32 holds -2 to -1 and 3 to 1, and takes NaN as 0", "sound32 held -1 1 0"],
   ["gfxPlaySound answers GFX_NO_VOICE for a sound id past the last and for -1", "play unknown -1 -1"],
   [
     "gfxPlaySound holds a volume of 2 to 1 and a pan of -5 to -1, a volume of -1 to 0 and a NaN pan to the middle, and a pan of 5 to 1 while keeping a volume of 0.25",
@@ -463,7 +497,7 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 
 // One mutant of std/gfx/audio.ts whose edits each act only when
 // NISH_GFX_MUTANT names its entry's index, so one link covers every guard.
-// An entry's edits all act under its one index: gfxAddSound's two tests of
+// An entry's edits all act under its one index: each gfxAddSound's two tests of
 // the room left in the pool are dropped together, as either alone is backed
 // by the other. The cap of a sound's length at the pool's stays, so the
 // checker still proves start + length fits i32 with them gone; the
@@ -472,34 +506,46 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 // no mutant: each is backed by a bound after it, so dropping one changes no
 // answer.
 const NATIVE_MUTANTS = [
+  ...["gfxAddSound", "gfxAddSound32"].flatMap((within, k) =>
+    [
+      ["test for no samples", "sound empty -1", [["length < 1 ||", "(!PICKED && length < 1) ||"]]],
+      [
+        "lowest rate",
+        "sound rate low -1",
+        [["rate < GFX_SOUND_RATE_MIN ||", "(!PICKED && rate < GFX_SOUND_RATE_MIN) ||"]],
+      ],
+      [
+        "highest rate",
+        "sound rate high -1",
+        [["rate > GFX_SOUND_RATE_MAX) {", "(!PICKED && rate > GFX_SOUND_RATE_MAX)) {"]],
+      ],
+      [
+        "two tests of the room left in the pool",
+        "sound past total -1",
+        [
+          [
+            "    length > GFX_SOUND_SAMPLES_MAX - start\n",
+            "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n",
+          ],
+          [
+            "|| length > toI32(GFX_SOUND_POOL.length) - start) {",
+            "|| (!PICKED && length > toI32(GFX_SOUND_POOL.length) - start)) {",
+          ],
+        ],
+      ],
+    ].map(([guard, line, edits]) => ({
+      guard: `${within}'s ${guard}`,
+      within,
+      edits,
+      line: k === 0 ? line : "sound32 refused -1 -1 -1 -1",
+    }))
+  ),
   {
-    guard: "gfxAddSound's test for no samples",
-    edits: [["if (length < 1 ||", "if ((!PICKED && length < 1) ||"]],
-    line: "sound empty -1",
-  },
-  {
-    guard: "gfxAddSound's lowest rate",
-    edits: [["rate < GFX_SOUND_RATE_MIN ||", "(!PICKED && rate < GFX_SOUND_RATE_MIN) ||"]],
-    line: "sound rate low -1",
-  },
-  {
-    guard: "gfxAddSound's highest rate",
-    edits: [["rate > GFX_SOUND_RATE_MAX) {", "(!PICKED && rate > GFX_SOUND_RATE_MAX)) {"]],
-    line: "sound rate high -1",
-  },
-  {
-    guard: "gfxAddSound's two tests of the room left in the pool",
+    guard: "gfxAddSound32's hold of a sample to -1 to 1",
     edits: [
-      [
-        "    length > GFX_SOUND_SAMPLES_MAX - start\n",
-        "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n",
-      ],
-      [
-        "|| length > toI32(GFX_SOUND_POOL.length) - start) {",
-        "|| (!PICKED && length > toI32(GFX_SOUND_POOL.length) - start)) {",
-      ],
+      ["toF32(gfxSample(toF64(samples[i])))", "(PICKED ? samples[i] : toF32(gfxSample(toF64(samples[i]))))"],
     ],
-    line: "sound past total -1",
+    line: "sound32 same 6 of 6",
   },
   {
     guard: "gfxPlaySound's test for a sound it holds",
@@ -620,12 +666,28 @@ const nativeMutants = (helpers) => {
   fs.writeFileSync(path.join(from, "main.ts"), main)
   fs.copyFileSync(path.join(root, "std", "gfx", "audio.ts"), path.join(from, "audio.ts"))
   const kit = demoKit(helpers, "audio.js")
+  const picked = (to, i) => to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`)
+  const source = fs.readFileSync(path.join(from, "audio.ts"), "utf8")
+  // gfxAddSound and gfxAddSound32 spell their guards alike, so an entry with a
+  // `within` edits that function's text, and each function is one edit. A text
+  // it lacks is left for kit.mutant to refuse.
   const edits = NATIVE_MUTANTS.flatMap((m, i) =>
-    m.edits.map(([was, to]) => [
-      was,
-      to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`),
-    ])
+    m.within === undefined ? m.edits.map(([was, to]) => [was, picked(to, i)]) : []
   )
+  for (const within of ["gfxAddSound", "gfxAddSound32"]) {
+    const start = source.indexOf(`export const ${within} = `)
+    const whole = source.slice(start, source.indexOf("\n}\n", start))
+    let text = whole
+    for (const [i, m] of NATIVE_MUTANTS.entries()) {
+      for (const [was, to] of m.within === within ? m.edits : []) {
+        if (text.split(was).length !== 2) {
+          edits.push([`${within}: ${was}`, was])
+        }
+        text = text.replace(was, () => picked(to, i))
+      }
+    }
+    edits.unshift([whole, text])
+  }
   const { exe, why } = kit.mutant(
     "audio",
     { from, program: "main.ts", target: "audio.ts", edits },
@@ -1159,8 +1221,8 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page's master gain under mute",
-    was: "!muted && level > 0",
-    to: "level > 0",
+    was: "audio[AUDIO_MUTED] !== 0 ? 0 : ",
+    to: "",
     fails: "gfx audio: a page play while muted is counted and silent, and the master gain is 0",
   },
   {
@@ -1266,14 +1328,14 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page close's stop of every voice",
-    was: "    for (let voice = 0; voice < AUDIO_VOICES; voice++) {\n      halt(voice);\n    }\n    Promise.resolve(context?.close?.())",
-    to: "    Promise.resolve(context?.close?.())",
+    was: "    for (let voice = 0; voice < AUDIO_VOICES; voice++) {\n      halt(voice);\n    }\n    output.close();",
+    to: "    output.close();",
     fails: CLOSED,
   },
   {
     guard: "the page close's drop of the context",
-    was: "    context = null;\n    master = null;\n    voices.length = 0;\n  };",
-    to: "    voices.length = 0;\n  };",
+    was: "    context = null;\n    master = null;\n  };\n  return",
+    to: "  };\n  return",
     fails: CLOSED,
   },
   {
@@ -1314,14 +1376,14 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page's master volume",
-    was: "const level = 1 - audio[AUDIO_LOWERED];",
-    to: "const level = 1;",
+    was: ": 1 - audio[AUDIO_LOWERED];",
+    to: ": 1;",
     fails: MASTERED,
   },
   {
     guard: "the hold on the page's master volume",
-    was: "!muted && level > 0 ? Math.min(level, 1) / AUDIO_SUM : 0;",
-    to: "muted ? 0 : level / AUDIO_SUM;",
+    was: "wanted > 0 ? Math.min(wanted, 1) / AUDIO_SUM : 0;",
+    to: "wanted / AUDIO_SUM;",
     fails: HELD,
   },
   {

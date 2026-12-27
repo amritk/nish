@@ -5435,6 +5435,99 @@ The server µs and the p99 are medians of 5, with the min to max in brackets; th
 **Near saturation.** `bash bench/handler-ring/run.sh --conns 4000 --rate 120000 --rounds 7 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, seven rounds, the offered 120,000 a second above what one core answers. The medians were 76,313 requests a second for `ring@64`, 72,242 for `ring@1`, 76,164 for `ring-copy@1`, 75,243 for `ring-copy@64` and 75,729 for the nap. CPU a request was 12.99, 13.73, 13.00, 13.16 and 13.10 µs: `ring@64` 5.4% below `ring@1` against a 5.3% band, p50 -4.10 ms, p99 -1.02 ms. This run printed no stats line, so it does not say how full the windows were. The batch answers as many requests as plain `pollWait` within noise.
 
 **`ring@1` against main.** `bash bench/handler-ring/run.sh --conns 18000 --think 4.5 --warmup 5 --rounds 12 --compiler <1908baed4 build> --base-compiler <3dbe610b0 build> --designs "ring ring-copy ring-base ring-base-copy" --min-events 1`, run from a worktree at `1908baed4` (#2278's squash commit, the ring side) with `run.sh` as the squash commit of the pull request that added this paragraph carries it (its `ring-base-copy` design is new there), and the base built at `3dbe610b0`, its parent on `main`; `ring-base-copy` is a byte-identical copy of the base build. The four designs interleave over twelve rounds. Medians of twelve: `ring@1` 27.00 µs a request (23.25 to 30.75), `ring-copy@1` 28.13 (25.25 to 34.00), `ring-base@1` 27.26 (20.75 to 35.51), `ring-base-copy@1` 27.50 (25.01 to 34.75). The script reads `ring@1` 0.9% below `ring-base@1`, inside the 4.2% between the branch's two copies and at the 0.9% between the base's two copies, with every per-round range overlapping. Those ranges reach 14 to 30% from their medians, too wide to resolve a gap of a few percent, so this run resolves no difference between the builds, on one workload (18,000 connections, 4.5 ms think). p50 is 0.17 ms against 0.16, and p99 0.49 against 0.48, each inside its build's round-to-round spread. A `minEvents` of 1 never reaches `nr_batch`; what #2278 adds on that path is one counter increment per `io_uring_enter`, for the stats line's `enters`, and since this run resolves no cost from it, the counter stays ungated. Two earlier, shorter runs against an older base read 7.9% above and 3.7% below; this run replaces both.
+
+### Newest first and shedding under overload
+
+**Neither `lifoAfterMs` nor `shedAfterMs` passed the test set for it before the runs**: a lower p50 and p99 in every saturated round, no loss of requests a second past the band, and no change at a light load. Newest first (`lifo`) lowers the median in every saturated round and raises the p99 in 14 of the 15. With shedding as well (`lifo-shed`), the tail falls in every round only at the longer of the two pairs of limits tried, where the server refused 15% to 41% of the requests. Both limits stay off by default. The [networking guide](guide/using-nish/networking.md) says what they do.
+
+`bash bench/handler-ring/run.sh --conns 90000 --think T --rounds 5 --warmup 8 --seconds 15 --designs "ring fifo fifo-copy lifo lifo-shed"` for T = 1.6, 2 and 4, on an Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000, the server on CPU 0 and the load on CPUs 1 to 3. The bench code is that of this section's commit, the squash commit of the pull request that added it, except that the option parsing at start-up and the script's median function were tidied after the runs; the loop and what it links are the same. `std/` is that of `1fbcc8be1`. The 90,000 connections think T seconds between requests, so they offer up to 56,250, 45,000 and 22,500 requests a second. The last is the light load.
+
+Every design is one ring process of the same build. `fifo`, `lifo` and `lifo-shed` answer at most 64 requests a turn, so that a backlog stays in the handler's queue, where the limits act on it. `lifo` sets `lifoAfterMs` to 20, and `lifo-shed` sets that and `shedAfterMs` to 200. The two `lifo` designs also read the oldest request's age before each take, to count the requests taken newest first; their CPU figures include it. `fifo-copy` is a byte-identical copy of `fifo` and gives the noise band. `ring` empties the queue every turn. A fourth run, `--think 1.6 --lifo-after 100 --shed-after 500 --designs "fifo lifo lifo-shed"` with the other options the same, tries longer limits. It has no `fifo-copy`, so it has no band of its own, and its `fifo` was slower than the first run's: compare within a run only.
+
+A lost request is one sent in the window with no answer two seconds after it ended. A shed one was answered `503`, after which its connection thinks and asks again. Neither is in req/s or in a percentile, so where a cell below shows some, that round's percentiles leave them out. `bench/fd-limit/loadgen.c` would count a `503` as answers, so `run.sh` builds these runs a copy that counts them apart.
+
+Per round, p50 / p99 / p99.9 in ms:
+
+| T | limits, ms | round | fifo | fifo-copy | lifo | lifo-shed | ring |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | 1 | 170 / 893 / 909 | 120 / 422 / 438 | 1.7 / 3,506 / 9,306 | 2.1 / 332 / 356 | 108 / 471 / 479 |
+| 1.6 s | 20 / 200 | 2 | 85.0 / 827 / 827 | 324 / 598 / 614 | 1.4 / 2,392 / 4,260 | 137 / 549 / 549 | 59.9 / 332 / 332 |
+| 1.6 s | 20 / 200 | 3 | 105 / 406 / 406 | 42.5 / 565 / 582 | 1.6 / 3,965 / 5,308 | 12.7 / 422 / 446 | 51.7 / 170 / 174 |
+| 1.6 s | 20 / 200 | 4 | 44.5 / 186 / 186 | 59.9 / 291 / 291 | 1.3 / 778 / 1,491 | 133 / 365 / 373 | 26.9 / 549 / 549 |
+| 1.6 s | 20 / 200 | 5 | 42.5 / 130 / 133 | 42.5 / 150 / 150 | 1.4 / 1,982 / 3,113 | 4.8 / 170 / 182 | 41.5 / 51.7 / 53.8 |
+| 2 s | 20 / 200 | 1 | 5.1 / 38.4 / 42.5 | 4.4 / 78.8 / 108 | 1.9 / 7,668 / 9,568 | 2.8 / 114 / 190 | 17.7 / 236 / 248 |
+| 2 s | 20 / 200 | 2 | 87.0 / 762 / 778 | 6.1 / 48.6 / 51.7 | 2.1 / 496 / 1,655 | 4.4 / 162 / 186 | 5.8 / 22.8 / 29.4 |
+| 2 s | 20 / 200 | 3 | 315 / 397 / 406 | 4.5 / 45.6 / 57.9 | 1.5 / 1,262 / 1,786 | 2.8 / 114 / 182 | 16.0 / 252 / 266 |
+| 2 s | 20 / 200 | 4 | 27.4 / 260 / 291 | 74.8 / 565 / 582 | 1.8 / 2,327 / 5,308 | 2.8 / 91.1 / 182 | 17.2 / 582 / 598 |
+| 2 s | 20 / 200 | 5 | 28.9 / 422 / 430 | 4.5 / 89.1 / 99.3 | 1.7 / 2,015 / 3,047 | 3.2 / 57.9 / 162 | 137 / 266 / 274 |
+| 4 s | 20 / 200 | 1 | 3.7 / 13.7 / 16.6 | 4.5 / 16.0 / 19.7 | 4.8 / 16.3 / 26.4 | 4.3 / 14.5 / 17.2 | 5.6 / 15.5 / 19.2 |
+| 4 s | 20 / 200 | 2 | 5.1 / 14.5 / 16.6 | 4.3 / 14.5 / 18.2 | 4.2 / 15.5 / 19.7 | 4.5 / 15.5 / 22.3 | 5.7 / 16.6 / 21.8 |
+| 4 s | 20 / 200 | 3 | 4.8 / 15.7 / 18.7 | 4.8 / 15.5 / 20.2 | 3.9 / 19.2 / 62.0 | 4.3 / 15.5 / 19.2 | 5.2 / 17.7 / 23.8 |
+| 4 s | 20 / 200 | 4 | 3.8 / 18.7 / 22.8 | 4.8 / 15.5 / 22.8 | 4.7 / 16.6 / 22.3 | 3.9 / 16.3 / 20.7 | 5.3 / 16.6 / 21.8 |
+| 4 s | 20 / 200 | 5 | 4.3 / 15.7 / 20.7 | 4.7 / 15.5 / 18.7 | 4.9 / 16.6 / 41.5 | 4.7 / 17.2 / 21.2 | 5.7 / 17.2 / 21.2 |
+| 1.6 s | 100 / 500 | 1 | 365 / 762 / 778 | – | 1.4 / 2,982 / 4,162 | 3.8 / 122 / 126 | – |
+| 1.6 s | 100 / 500 | 2 | 496 / 893 / 909 | – | 1.7 / 2,327 / 4,784 | 4.0 / 283 / 430 | – |
+| 1.6 s | 100 / 500 | 3 | 332 / 893 / 893 | – | 1.6 / 6,357 / 8,520 | 2.8 / 166 / 471 | – |
+| 1.6 s | 100 / 500 | 4 | 647 / 877 / 893 | – | 1.6 / 4,522 / 9,306 | 2.6 / 45.6 / 55.8 | – |
+| 1.6 s | 100 / 500 | 5 | 614 / 860 / 877 | – | 1.6 / 6,619 / 7,406 | 2.2 / 130 / 324 | – |
+
+Per round, req/s, with the window's lost or shed requests in brackets, and the share of requests `lifo` and `lifo-shed` took newest first:
+
+| T | limits, ms | round | fifo | fifo-copy | lifo | lifo-shed | ring | lifo newest | lifo-shed newest |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | 1 | 47,443 | 52,131 | 44,346 (17,821 lost) | 37,185 (240,713 shed) | 50,841 | 98.8% | 90.6% |
+| 1.6 s | 20 / 200 | 2 | 51,295 | 47,072 | 51,499 | 27,671 (315,346 shed) | 53,447 | 91.6% | 95.3% |
+| 1.6 s | 20 / 200 | 3 | 52,212 | 52,568 | 49,839 | 32,221 (280,148 shed) | 53,867 | 85.0% | 86.7% |
+| 1.6 s | 20 / 200 | 4 | 54,506 | 53,579 | 55,432 | 28,089 (311,895 shed) | 53,433 | 73.2% | 86.2% |
+| 1.6 s | 20 / 200 | 5 | 54,679 | 54,370 | 53,672 (1,424 lost) | 37,235 (243,670 shed) | 54,984 | 79.0% | 68.6% |
+| 2 s | 20 / 200 | 1 | 44,924 | 44,714 | 41,338 | 39,784 (70,927 shed) | 43,692 | 77.1% | 38.2% |
+| 2 s | 20 / 200 | 2 | 40,094 | 44,493 | 44,645 | 41,150 (48,794 shed) | 44,923 | 34.6% | 21.8% |
+| 2 s | 20 / 200 | 3 | 39,587 | 44,785 | 44,518 | 42,488 (33,302 shed) | 43,606 | 50.6% | 31.9% |
+| 2 s | 20 / 200 | 4 | 43,639 | 41,887 | 42,335 (6,304 lost) | 32,212 (168,969 shed) | 43,521 | 72.0% | 61.7% |
+| 2 s | 20 / 200 | 5 | 42,927 | 44,636 | 43,607 | 44,449 (4,135 shed) | 42,157 | 43.3% | 14.4% |
+| 4 s | 20 / 200 | 1 | 22,473 | 22,469 | 22,452 | 22,464 | 22,447 | 0.6% | 0.0% |
+| 4 s | 20 / 200 | 2 | 22,480 | 22,467 | 22,454 | 22,476 | 22,448 | 0.0% | 0.0% |
+| 4 s | 20 / 200 | 3 | 22,470 | 22,462 | 22,461 | 22,478 | 22,467 | 1.0% | 0.0% |
+| 4 s | 20 / 200 | 4 | 22,443 | 22,468 | 22,457 | 22,458 | 22,467 | 0.3% | 0.0% |
+| 4 s | 20 / 200 | 5 | 22,444 | 22,442 | 22,474 | 22,501 | 22,454 | 0.4% | 0.0% |
+| 1.6 s | 100 / 500 | 1 | 45,319 | – | 52,094 (10,313 lost) | 28,765 (301,260 shed) | – | 87.0% | 100.0% |
+| 1.6 s | 100 / 500 | 2 | 43,255 | – | 44,606 | 29,857 (275,423 shed) | – | 100.0% | 97.5% |
+| 1.6 s | 100 / 500 | 3 | 44,795 | – | 47,167 (7,702 lost) | 44,293 (118,212 shed) | – | 93.3% | 58.3% |
+| 1.6 s | 100 / 500 | 4 | 41,835 | – | 48,084 (9,225 lost) | 30,775 (290,855 shed) | – | 92.0% | 100.0% |
+| 1.6 s | 100 / 500 | 5 | 42,512 | – | 50,427 | 37,193 (211,594 shed) | – | 81.3% | 86.1% |
+
+Medians of 5 (min to max). Lost and shed are shares of the window's requests, and server µs is CPU per answered request:
+
+| T | limits, ms | design | req/s | p50 ms | p99 ms | p99.9 ms | lost | shed | server µs/req |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | fifo | 52,212 (47,443–54,679) | 85.0 (42.5–170) | 406 (130–893) | 406 (133–909) | 0 | 0 | 18.59 (17.79–20.73) |
+| 1.6 s | 20 / 200 | fifo-copy | 52,568 (47,072–54,370) | 59.9 (42.5–324) | 422 (150–598) | 438 (150–614) | 0 | 0 | 18.29 (17.82–20.82) |
+| 1.6 s | 20 / 200 | lifo | 51,499 (44,346–55,432) | 1.4 (1.3–1.7) | 2,392 (778–3,965) | 4,260 (1,491–9,306) | 0.0% (0.0%–2.6%) | 0 | 18.98 (17.59–22.34) |
+| 1.6 s | 20 / 200 | lifo-shed | 32,221 (27,671–37,235) | 12.7 (2.1–137) | 365 (170–549) | 373 (182–549) | 0 | 36.5% (29.9%–43.4%) | 30.23 (25.98–34.96) |
+| 1.6 s | 20 / 200 | ring | 53,447 (50,841–54,984) | 51.7 (26.9–108) | 332 (51.7–549) | 332 (53.8–549) | 0 | 0 | 17.89 (17.46–19.14) |
+| 2 s | 20 / 200 | fifo | 42,927 (39,587–44,924) | 28.9 (5.1–315) | 397 (38.4–762) | 406 (42.5–778) | 0 | 0 | 21.03 (18.55–24.40) |
+| 2 s | 20 / 200 | fifo-copy | 44,636 (41,887–44,785) | 4.5 (4.4–74.8) | 78.8 (45.6–565) | 99.3 (51.7–582) | 0 | 0 | 18.89 (18.61–22.11) |
+| 2 s | 20 / 200 | lifo | 43,607 (41,338–44,645) | 1.8 (1.5–2.1) | 2,015 (496–7,668) | 3,047 (1,655–9,568) | 0.0% (0.0%–1.0%) | 0 | 20.00 (19.37–22.95) |
+| 2 s | 20 / 200 | lifo-shed | 41,150 (32,212–44,449) | 2.8 (2.8–4.4) | 114 (57.9–162) | 182 (162–190) | 0 | 7.3% (0.6%–25.9%) | 20.90 (18.61–29.24) |
+| 2 s | 20 / 200 | ring | 43,606 (42,157–44,923) | 17.2 (5.8–137) | 252 (22.8–582) | 266 (29.4–598) | 0 | 0 | 20.19 (18.27–22.42) |
+| 4 s | 20 / 200 | fifo | 22,470 (22,443–22,480) | 4.3 (3.7–5.1) | 15.7 (13.7–18.7) | 18.7 (16.6–22.8) | 0 | 0 | 22.67 (21.18–25.34) |
+| 4 s | 20 / 200 | fifo-copy | 22,467 (22,442–22,469) | 4.7 (4.3–4.8) | 15.5 (14.5–16.0) | 19.7 (18.2–22.8) | 0 | 0 | 21.84 (21.42–23.03) |
+| 4 s | 20 / 200 | lifo | 22,457 (22,452–22,474) | 4.7 (3.9–4.9) | 16.6 (15.5–19.2) | 26.4 (19.7–62.0) | 0 | 0 | 21.70 (21.49–23.45) |
+| 4 s | 20 / 200 | lifo-shed | 22,476 (22,458–22,501) | 4.3 (3.9–4.7) | 15.5 (14.5–17.2) | 20.7 (17.2–22.3) | 0 | 0 | 21.77 (21.34–22.92) |
+| 4 s | 20 / 200 | ring | 22,454 (22,447–22,467) | 5.6 (5.2–5.7) | 16.6 (15.5–17.7) | 21.8 (19.2–23.8) | 0 | 0 | 21.47 (20.61–22.98) |
+| 1.6 s | 100 / 500 | fifo | 43,255 (41,835–45,319) | 496 (332–647) | 877 (762–893) | 893 (778–909) | 0 | 0 | 22.70 (21.59–23.33) |
+| 1.6 s | 100 / 500 | lifo | 48,084 (44,606–52,094) | 1.6 (1.4–1.7) | 4,522 (2,327–6,619) | 7,406 (4,162–9,306) | 1.1% (0.0%–1.3%) | 0 | 20.55 (18.95–21.98) |
+| 1.6 s | 100 / 500 | lifo-shed | 30,775 (28,765–44,293) | 2.8 (2.2–4.0) | 130 (45.6–283) | 324 (55.8–471) | 0 | 38.2% (15.2%–41.1%) | 31.87 (22.02–33.91) |
+
+**The band is wide.** `fifo` and `fifo-copy` run the same bytes, and at 2 s their median p99s are 397 and 79 ms. In a saturated round their req/s differ by up to 13.1% and their p99s by up to 15.7 times, in either direction. The cost of a request moves with the host: across `fifo`'s 2 s rounds it was 18.55 to 24.40 µs of server CPU, and its two dearest rounds are its two slowest. Their median req/s differ by 0.7% at 1.6 s and 4.0% at 2 s. At 4 s the two are within 0.11% of each other in req/s in every round.
+
+**Newest first alone moves the wait into the tail.** At 1.6 s and 20 ms, `lifo` cuts the median p50 from 85.0 to 1.4 ms and raises the median p99 from 406 to 2,392 ms. The p99 is higher than `fifo`'s in all five rounds there, in four of five at 2 s and in all five at 100 ms, and the p99.9 is higher in all 15. In 6 of the 15 rounds it also lost requests; `fifo` lost none. The order decides which request waits, so the ones it passes over wait longer. At 20 ms its req/s is above `fifo`'s in 5 of the 10 saturated rounds. At 100 ms it is above in all five, by 3.1% to 18.6%, in the run that has no band to hold that against. At 4 s it took at most 1.0% of requests newest first, its median p99 was 16.6 ms against 15.7, and its p99.9 reached 62.0 ms in one round against a highest of 22.8 for `fifo`.
+
+**Shedding bounds the tail by refusing work.** At 1.6 s with 20 / 200 `lifo-shed` answers 21.6% to 48.5% fewer requests a second than `fifo`, and its p99 is lower in only two of five rounds. At 2 s its p99 is lower than `fifo`'s in four of five rounds, but lower than `fifo-copy`'s in two, so that run resolves no gain. At 100 / 500 its p50, p99 and p99.9 are lower in all five rounds, with a median p99 of 130 ms against 877, and it answers 1.1% to 36.5% fewer requests a second. At 4 s it shed nothing and took nothing newest first. `shedAfterMs` is not a bound on what a client sees, and the p99 passes it at 1.6 s: a request's age leaves out its time in the kernel, and is compared only at each `wait`.
+
+**A `503` costs about what an answer does.** That is where the lost req/s goes. Counting the server's own `503`s with its answers, `lifo-shed` handled a median of 50,601 requests a second at 1.6 s with 20 / 200, for 19.25 µs of CPU each, against 52,212 and 18.59 for `fifo`, and both used 0.97 of the server's one CPU. A shed request still has to be read and replied to, and its client asks again after T. An answer here is one SQLite lookup and 129 bytes. A route that costs much more than a `503` would save more by shedding; this run does not measure one.
+
+**The bounded take.** `ring` against `fifo` is the cost of answering at most 64 a turn, apart from any policy. The median req/s of `fifo` is 2.3% lower at 1.6 s and 1.6% lower at 2 s. The second is inside the 4.0% between the identical copies' medians. The first is outside their 0.7%, though inside the 9.9% of their widest round, and goes with a dearer request: 18.59 µs of server CPU against 17.89. At 1.6 s `fifo`'s p50 is higher in all five rounds, a median of 85.0 ms against 51.7, and its p99 in four. At 4 s, `fifo`'s p50 is lower in all five rounds, a median of 4.3 ms against 5.6, and req/s is level.
 <!-- handler-ring:end -->
 
 <!-- handler-wins:begin -->
@@ -6032,6 +6125,9 @@ The last two columns are as the script printed them, from unrounded timings, so 
 | `feed-cursor-row` | 10,936 / 15,003 (3,041) | 11,752 / 14,096 (2,963) | 816 / 907 |
 
 **A gain from `readRow` is not shown.** `feed-cursor-row` less `feed-cursor-walk` is +1,836 ns at the median and +36 ns at the min; between the copies it is +1,229 and +1,185. At the median the build's difference is more than both noise bands (300 and 907) but less than both builds' IQRs (3,041 and 3,638), so this run shows `readRow` no faster and does not resolve the slowdown beyond that spread. This run was noisier than the one at `143cf516` (`feed`'s band went from 49 to 1,734 ns at the median), so it does not show whether reading each `Mem` once moved the time either. What the row walk still does that the per-column walk does not is decode a 9-byte slot a column into `ints` and `spans`; this run does not measure how much of the time that is.
+
+Tried without the slots on 2026-12-25: [no gain shown](#cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262).
+
 ### `feed-cursor-walk` against a C cursor twin
 
 `bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
@@ -9217,6 +9313,82 @@ bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
 
+<!-- mul-high-curve:begin -->
+
+## X25519 on five 51-bit limbs (WP41 S2)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+
+`std/crypto/x25519.ts` runs its ladder on five 51-bit limbs where the wide
+multiply is one instruction (x86-64 and AArch64), and on the ten 26- and 25-bit
+limbs it had before everywhere else. [The design note](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s2-x25519-on-five-51-bit-limbs)
+says how. The base is `e669202c`, S2 is that commit with this change, and the
+copy is a byte-identical copy of the base's binary.
+
+Microseconds per operation, median (min–max), over 12 interleaved rounds in
+rotated order, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 CPUs, clang
+18.1.3, `--profile speed`, one pinned CPU, 4,000 operations a run. The two runs
+are separate. Every side printed the same checksum. A ratio above 1 is faster
+than the base:
+
+| Run | Workload | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | x25519 | 83.32 µs (79.77 µs–89.62 µs) | 81.35 µs (79.78 µs–102.11 µs) | 34.38 µs (33.83 µs–36.36 µs) | 1.024x | 2.424x | 2.358x |
+| 1 | x25519-base | 80.78 µs (80.12 µs–92.06 µs) | 80.98 µs (79.73 µs–156.70 µs) | 34.37 µs (33.99 µs–69.83 µs) | 0.998x | 2.350x | 2.357x |
+| 2 | x25519 | 81.27 µs (80.26 µs–140.37 µs) | 82.08 µs (80.13 µs–130.03 µs) | 34.27 µs (33.95 µs–38.82 µs) | 0.990x | 2.371x | 2.364x |
+| 2 | x25519-base | 81.32 µs (79.71 µs–82.40 µs) | 80.69 µs (79.60 µs–97.13 µs) | 34.47 µs (33.89 µs–37.78 µs) | 1.008x | 2.359x | 2.352x |
+
+At the median that is 12,002 to 29,090 op/s for `x25519` in the first run and
+12,305 to 29,178 in the second.
+
+On wasm32 (`--profile wasi`, Node 22.24.0's WASI, 1,000 operations a run, 12
+rounds) nothing changed. The bench's module is the same 176,734 bytes on both
+sides, so the differences below are the machine's noise:
+
+| Workload, wasm32 | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 333.94 µs (328.91 µs–600.09 µs) | 336.51 µs (328.71 µs–610.46 µs) | 358.10 µs (328.50 µs–630.82 µs) | 0.992x | 0.933x | 1.001x |
+| x25519-base | 406.94 µs (333.30 µs–627.52 µs) | 364.17 µs (331.48 µs–631.15 µs) | 366.18 µs (339.63 µs–641.76 µs) | 1.117x | 1.111x | 0.981x |
+
+Code size, of a program that makes one `x25519` call:
+
+| An x25519 caller | Base | S2 |
+| --- | ---: | ---: |
+| native `.text`, `--profile speed` | 20,850 B | 13,186 B |
+| native `.text`, `--profile size` | 10,261 B | 9,594 B |
+| wasm32 module, `--profile wasi` | 20,027 B | 20,027 B, the same bytes |
+
+Each side builds the bench from its own tree with its own `build/nish`:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/crypto/curves/main.ts -o curves/ --link curves.app --profile speed --allow-panics
+build/nish bench/crypto/curves/main.ts -o curvesw/ --link curves.wasm --profile wasi --allow-panics
+taskset -c 2 ./curves.app x25519 32 4000                      # then x25519-base
+node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
+```
+
+Against the other languages, `node bench/crypto/run.mjs --only
+x25519,x25519-base` at `fb17381ce` on the same CPU model (11 rounds, OpenSSL 3.0.13, Go 1.27.5,
+rustc 1.97.0) reads, in op/s at the median:
+
+| Workload | Nish | Nish portable | OpenSSL | OpenSSL portable | Go | Go purego | Rust | Node | Band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 23,703 | 21,971 | 27,854 | 22,811 | 24,473 | 21,061 | 18,816 | 23,511 | ±10.1% |
+| x25519-base | 28,504 | 24,074 | 28,679 | — | 24,327 | 15,759 | 53,023 | 13,069 | ±13.4% |
+
+For `x25519`, Nish portable is within the band of OpenSSL's portable build, the
+fastest portable twin (1.038x). For `x25519-base` it takes 0.655x the time of Go
+purego's. OpenSSL has no portable `x25519-base`: it runs the same C whatever the
+mask. Rust's `x25519-base` reads a precomputed table, which Nish does not have,
+and is 1.860x ahead here. An earlier run of the same command, whose commit was
+not recorded, read 3.547x with a band of ±21.2%, so the lead is real and its size
+is not settled. The table in
+[Crypto against other languages](#crypto-against-other-languages) is from before
+this change and is left as it was recorded.
+
+<!-- mul-high-curve:end -->
+
 ## WP92 S6: flexbox layout of 10,000 nodes
 
 `bench/ui-layout` lays out one page of exactly 10,000 nodes with
@@ -9463,3 +9635,643 @@ index 098e8dac..90289780 100755
 ```
 
 </details>
+
+<a id="cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262"></a>
+
+## `Cursor.readRow` without a slot per column: tried, no gain shown (#2262)
+
+Measured on 2026-12-25. `Cursor.readRow` crosses the FFI once a row. The
+adapter writes each column as a 9-byte slot (a type byte and 8 bytes of value
+or length), and `std/sqlite.ts` decodes the slots into the caller's `ints` and
+`spans`. The change tried here takes the slots out: the adapter writes the
+type, offset and length straight into `spans`, and each integer as two `u32`
+halves into a `u32[]` the cursor keeps, in two passes so a refused row still
+writes nothing. The buffer goes from 11 to 16 bytes a column. The record of the
+slots themselves is
+[One call per row: `readRow`](#one-call-per-row-readrow), which left open how
+much of the time their decode is.
+
+**No gain was shown beyond the noise, so it is not in the tree.**
+`feed-cursor-row` is the workload that calls `readRow`. With the change it was
+67 ns slower a call at the median in run A and 79 ns faster in run B. At the
+minimum no difference was shown: 34 ns and 3 ns, inside those runs' bands of 43
+and 15 ns.
+
+The comparison moves more between runs than a band says. A band is two builds
+of the same code within one run, at most 40 ns at the median here. Base less
+change went from -67 to +79 ns at the median, 146 ns apart, and from -34 to
+-3 ns at the minimum, 31 ns apart, on the same two sides. With the base's code
+on every side it was still +27 ns at the median and +3 ns at the minimum. So
+these runs do not rule out a gain or a loss smaller than that spread.
+
+The base is `d34466dfe`; the change is the patch below, applied to it. The
+command, which builds the base's `main.ts` on its own `std/` and `runtime/`
+and interleaves the sides in every round:
+
+```
+node bench/sqlite/run.mjs --base d34466dfe --only feed,feed-cursor-walk,feed-cursor-row
+```
+
+12 interleaved rounds a run, three runs one after another with nothing else
+running, not pinned to a core. The host: 4 CPUs, `Intel(R) Xeon(R) Processor @
+2.60GHz`, x86_64, Linux 6.18.44, clang 18.1.3, SQLite 3.54.1. Every side of
+every run answered `rows 200000 checksum 1510587328 count 10000`.
+
+"Same code" is the base's code on all three sides, run first to size the
+noise. The copy is a second build of the changed side. Cells are nanoseconds a
+call, minimum / median, with the interquartile range in brackets. "Gain" is
+base less change as the bench prints it, so a positive number is the change
+being faster (it rounds after subtracting, so it can be 1 off the cells). The
+band is the build against its own copy.
+
+| Workload | Run | Base | Change | Change, copy | Gain, min / median | Band, min / median |
+| --- | --- | --- | --- | --- | --- | --- |
+| `feed-cursor-row` | Same code | 12,041 / 12,140 (55) | 12,038 / 12,114 (96) | 12,063 / 12,153 (109) | +3 / +27 | 25 / 40 |
+| `feed-cursor-row` | A | 12,049 / 12,093 (93) | 12,084 / 12,160 (111) | 12,040 / 12,144 (117) | -34 / -67 | 43 / 15 |
+| `feed-cursor-row` | B | 12,050 / 12,163 (81) | 12,053 / 12,083 (68) | 12,038 / 12,095 (56) | -3 / +79 | 15 / 11 |
+| `feed-cursor-walk` | Same code | 11,455 / 11,506 (69) | 11,473 / 11,543 (87) | 11,460 / 11,525 (65) | -18 / -37 | 12 / 18 |
+| `feed-cursor-walk` | A | 11,470 / 11,550 (96) | 11,549 / 11,632 (63) | 11,569 / 11,623 (150) | -79 / -82 | 20 / 10 |
+| `feed-cursor-walk` | B | 11,476 / 11,543 (139) | 11,553 / 11,662 (175) | 11,564 / 11,647 (59) | -77 / -120 | 10 / 15 |
+| `feed` | Same code | 21,259 / 21,400 (509) | 21,282 / 21,400 (165) | 21,241 / 21,361 (326) | -23 / 0 | 41 / 39 |
+| `feed` | A | 21,127 / 21,468 (276) | 21,688 / 21,853 (172) | 21,654 / 21,824 (106) | -561 / -386 | 34 / 30 |
+| `feed` | B | 21,297 / 21,389 (233) | 21,614 / 21,778 (247) | 21,681 / 21,798 (161) | -317 / -389 | 67 / 20 |
+
+The change had to beat the wider of the same-code run's two differences on
+`feed-cursor-row` (its band both times: 25 ns at the minimum and 40 ns at the
+median), at the minimum and at the median, in both runs. Run A fails on both.
+Run B passes at the median and fails at the minimum.
+
+`feed-cursor-row` less `feed-cursor-walk`, which reads the same rows a column
+at a time, at the median of the same side:
+
+| Run | Base, ns | Change, ns |
+| --- | --- | --- |
+| Same code | 634 | 571 |
+| A | 543 | 528 |
+| B | 620 | 421 |
+
+`feed` and `feed-cursor-walk` never call `readRow`, and both were slower with
+the change in both runs, by more than their bands. The cause was not measured.
+It also means a difference of this size on `feed-cursor-row` need not come
+from `readRow`.
+
+The change also grew the adapter: `runtime/sqlite/nish-sqlite.c` less
+`sqlite3.c` went from 18,526 to 18,730 bytes of `.text` at `-Oz`, 42 past its
+18,688 ceiling.
+
+### Not measured
+
+- Rows of another shape: `feed-cursor-row` reads one row shape, and a row
+  with more columns decodes more slots.
+- Another CPU, and instruction or cycle counts (`perf` is not on the host).
+
+<details><summary>The patch, against <code>d34466dfe</code></summary>
+
+```diff
+diff --git a/runtime/sqlite/nish-sqlite.c b/runtime/sqlite/nish-sqlite.c
+index 3d0ff53a5..2b1b25cd9 100644
+--- a/runtime/sqlite/nish-sqlite.c
++++ b/runtime/sqlite/nish-sqlite.c
+@@ -2249,7 +2249,10 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
+         uint64_t v = 0;
+         if (sz >= 8) {
+           memcpy(&v, a + sz - 8, 8);
+-          v = __builtin_bswap64(v); /* the runtime is little-endian (readRow, below) */
++#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
++#error "this byte swap assumes a little-endian target"
++#endif
++          v = __builtin_bswap64(v);
+         } else {
+           for (u32 i = sz - sqlite3SmallTypeSizes[t]; i < sz; i++) v = v << 8 | a[i];
+         }
+@@ -2952,39 +2955,44 @@ NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_previous_rowid, (int32_t h),
+ NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_step_status, (int32_t h), (h),
+                          unlocked_step_status(cur))
+ 
+-/* readRow: reads a list of columns of the current row in one call. `io` holds
+- * `n / 11` columns: first their indices, a little-endian u16 each, which it
+- * leaves as they are, then a slot of 9 bytes per column, in order: the type
+- * unlocked_cursor_column_type answers, then 8 bytes, a TEXT or BLOB
+- * column's length, or the value unlocked_cursor_column_i64 answers for the
+- * rest. No TEXT or BLOB is converted to a number. Each column's Mem is
+- * found once, under the one lock the caller holds. The bytes of TEXT and
+- * BLOB columns go to `text` in column order while they fit. Answers the
+- * length they need, SQLITE_TOOBIG past INT32_MAX, or the code column_type
+- * refuses the first bad column with, MISUSE with no row even for an empty
+- * list; after a refusal, or a length over `ntext`, the caller reads nothing
+- * from `io` or `text`. The slots are stored in the machine's order, which
+- * is little-endian on every target the runtime builds for. Codes are
+- * negated. */
+-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+-#error "readRow's slots are little-endian"
+-#endif
+-/* `column_value` for each listed column, with the checks it repeats per
++/* readRow: reads a list of `k` columns of the current row in one call. `io`
++ * holds four words per column, `nio` its length: the value's low and high
++ * halves, its type, then the column's index, which it leaves as it is. The
++ * type is the one unlocked_cursor_column_type answers. A column's
++ * type, offset and length go to `spans`, `nspans` its length, three per
++ * column: the offset and length of a TEXT or BLOB column's bytes in `text`,
++ * and 0 and 0 for the rest. The halves are the value
++ * unlocked_cursor_column_i64 answers for an INTEGER or FLOAT column, and 0
++ * for TEXT, BLOB and NULL: none is converted to a number. The bytes of TEXT
++ * and BLOB columns go to `text` in column order while they fit.
++ *
++ * The first pass reads, checks and sizes every column, keeping its answers in
++ * `io`; `spans` is written only by the second, once no column was refused
++ * and the bytes all fit `ntext`. So a refusal, or a length over `ntext`,
++ * leaves `spans` as it was, and the caller then reads nothing from `io`.
++ *
++ * Answers the length the bytes need, SQLITE_TOOBIG past INT32_MAX, or the
++ * code column_type refuses the first bad column with; SQLITE_MISUSE with no
++ * row even for an empty list, and when `io` or `spans` is too short for `k`
++ * columns. Codes are negated.
++ *
++ * It is `column_value` for each listed column, with the checks it repeats per
+  * column made once a row: the cursor's row, and its record's header, which
+  * is read only when a listed column is a field of the record. Each column
+  * answers what `column_value` would, in the same order, so the first refusal
+  * is the one a column-by-column read would meet. */
+-static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext) {
++static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint32_t *io, uint64_t nio, int32_t k, int32_t *spans, uint64_t nspans, uint8_t *text, uint64_t ntext) {
+   if (cur == NULL || !cur->has_row) return -SQLITE_MISUSE;
+-  uint64_t ncols = n / 11, need = 0;
+-  uint8_t *out = io + 2 * ncols;
++  if (k < 0 || nio < 4 * (uint64_t)k || nspans < 3 * (uint64_t)k) return -SQLITE_MISUSE;
++  uint64_t need = 0;
+   int read = 0;
+-  for (uint64_t k = 0; k < ncols; k++, out += 9) {
+-    int32_t c = io[2 * k] | (io[2 * k + 1] << 8);
++  uint32_t *w = io;
++  for (int32_t i = 0; i < k; i++, w += 4) {
++    uint32_t c = w[3];
+     uint64_t v;
+     int32_t type;
+-    if (c >= cur->ncol) return -SQLITE_RANGE;
+-    if (c == cur->alias) {
++    if (c >= (uint32_t)cur->ncol) return -SQLITE_RANGE;
++    if ((int32_t)c == cur->alias) {
+       if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
+       v = (uint64_t)sqlite3BtreeIntegerKey(cur->bt);
+       type = SQLITE_INTEGER;
+@@ -2994,18 +3002,36 @@ static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uin
+         if (rc != SQLITE_OK) return -rc;
+         read = 1;
+       }
+-      if (c >= cur->nfields) return -SQLITE_SCHEMA;
+-      type = field_value(cur, c, &v, 1, text + need, need <= ntext ? ntext - need : 0);
++      if ((int32_t)c >= cur->nfields) return -SQLITE_SCHEMA;
++      int fits = need <= ntext;
++      type = field_value(cur, (int32_t)c, &v, 1, fits ? text + need : NULL, fits ? ntext - need : 0);
+       if (type == SQLITE_TEXT || type == SQLITE_BLOB) need += v;
+     }
+-    out[0] = (uint8_t)type;
+-    memcpy(out + 1, &v, 8);
++    w[0] = (uint32_t)v;
++    w[1] = (uint32_t)(v >> 32);
++    w[2] = (uint32_t)type;
++  }
++  if (need > INT32_MAX) return -SQLITE_TOOBIG;
++  if (need > ntext) return (int32_t)need;
++  int32_t off = 0;
++  w = io;
++  for (int32_t i = 0; i < k; i++, w += 4, spans += 3) {
++    int32_t type = (int32_t)w[2], len = 0, at = 0;
++    if (type == SQLITE_TEXT || type == SQLITE_BLOB) {
++      len = (int32_t)w[0];
++      at = off;
++      off += len;
++      w[0] = 0;
++    }
++    spans[0] = type;
++    spans[1] = at;
++    spans[2] = len;
+   }
+-  return need > INT32_MAX ? -SQLITE_TOOBIG : (int32_t)need;
++  return (int32_t)need;
+ }
+ 
+-NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_read_row, (int32_t h, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext), (h, io, n, text, ntext),
+-                         unlocked_cursor_read_row(cur, io, n, text, ntext))
++NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_read_row, (int32_t h, uint32_t *io, uint64_t nio, int32_t k, int32_t *spans, uint64_t nspans, uint8_t *text, uint64_t ntext), (h, io, nio, k, spans, nspans, text, ntext),
++                         unlocked_cursor_read_row(cur, io, nio, k, spans, nspans, text, ntext))
+ 
+ /* Copies the current row's record, SQLite's record format whole (its header
+  * of varints, then its fields' bytes), into `buf`, `n` its length, and
+diff --git a/std/sqlite.ts b/std/sqlite.ts
+index ac81ef5ea..152f53a05 100644
+--- a/std/sqlite.ts
++++ b/std/sqlite.ts
+@@ -936,7 +936,16 @@ export class Statement {
+ // Cursor.countRange's two calls: the count, then its counts read back.
+ declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32
+ declare function nishsqlite_cursor_counts_into(h: i32, out: i32[], n: u64): i64
+-declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
++declare function nishsqlite_cursor_read_row(
++  h: i32,
++  io: u32[],
++  nio: u64,
++  k: i32,
++  spans: i32[],
++  nspans: u64,
++  text: u8[],
++  ntext: u64
++): i32
+ declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
+ declare function nishsqlite_lend_code(): i32
+ 
+@@ -979,8 +988,11 @@ const countsWiden = (io: i32[], m: i64, out: i64[]): void => {
+  * `columnI64`).
+  */
+ export class Cursor {
+-  /** `readRow`'s answers from the adapter, sized by `selectRow`. */
+-  private rowIo: u8[]
++  /**
++   * Four words per column `selectRow` chose: its integer's low and high
++   * halves and its type, which the adapter writes, then its index.
++   */
++  private rowIo: u32[]
+   /** The adapter's handle. */
+   private handle: i32
+   /** The columns `selectRow` chose, -1 before it. */
+@@ -1342,7 +1354,7 @@ export class Cursor {
+   /**
+    * Chooses the columns `readRow` reads, in order; a column may repeat. The
+    * list holds until the next `selectRow`, so a loop chooses it once and
+-   * calls `readRow` per row. It keeps one buffer of 11 bytes per column,
++   * calls `readRow` per row. It keeps one buffer of 16 bytes per column,
+    * which grows to the longest list chosen and is otherwise reused, so a
+    * loop that reopens the cursor and chooses its columns again allocates
+    * nothing; it checks no index: `readRow` answers `SQLITE_RANGE` for one
+@@ -1357,25 +1369,20 @@ export class Cursor {
+     if (k > 0xffff) {
+       return Err(SQLITE_MISUSE)
+     }
+-    // Each index goes to the adapter as a little-endian u16; one outside
+-    // 0..65535 is sent as 65535, which no cursor has, so it is RANGE there.
+-    // A slot of 9 bytes per column follows, which `readRow` fills.
+-    // The last list's buffer is emptied and refilled, which keeps its
+-    // storage, so choosing the same columns again after a reopen allocates
+-    // nothing.
+-    const io: u8[] = this.rowIo
++    // One outside 0..65535 is sent as 65535, which no cursor has, so it is
++    // RANGE there. The last list's buffer is emptied and refilled, which
++    // keeps its storage, so choosing the same columns again after a reopen
++    // allocates nothing.
++    const io: u32[] = this.rowIo
+     while (io.length > 0) {
+       io.pop()
+     }
+     for (let i: i32 = 0; i < k && i < toI32(cols.length); i++) {
+-      const c: i32 = cols[i] < 0 || cols[i] > 0xffff ? 0xffff : cols[i]
+-      io.push(toU8(c & 0xff))
+-      io.push(toU8(c >> 8))
+-    }
+-    for (let i: i32 = 0; i < k; i++) {
+-      for (let b: i32 = 0; b < 9; b++) {
+-        io.push(0)
+-      }
++      const c: u32 = cols[i] < 0 || cols[i] > 0xffff ? 0xffff : toU32(cols[i])
++      io.push(0)
++      io.push(0)
++      io.push(0)
++      io.push(c)
+     }
+     this.nsel = k
+     return Ok()
+@@ -1412,8 +1419,17 @@ export class Cursor {
+     if (k < 0 || ni < k || ns / 3 < k) {
+       return Err(SQLITE_MISUSE)
+     }
+-    const io: u8[] = this.rowIo
+-    const n: i32 = nishsqlite_cursor_read_row(this.handle, io, toU64(io.length), text, toU64(text.length))
++    const io: u32[] = this.rowIo
++    const n: i32 = nishsqlite_cursor_read_row(
++      this.handle,
++      io,
++      toU64(io.length),
++      k,
++      spans,
++      toU64(spans.length),
++      text,
++      toU64(text.length)
++    )
+     if (n < 0) {
+       // The adapter answers minus a SQLite result code.
+       return Err(sqliteNegated(n))
+@@ -1421,46 +1437,13 @@ export class Cursor {
+     if (n > toI32(text.length)) {
+       return Ok(n)
+     }
+-    // The slots follow the 2k index bytes: a column's type, then 8
+-    // little-endian bytes, the integer, or a TEXT or BLOB column's length,
+-    // under 2^31 since the row's bytes fit `text`. Those bytes sit in `text`
+-    // one column after another, so each starts where the last one ended.
++    // The adapter wrote `spans`; an `i64[]` cannot cross to it, so each
++    // integer came back as two halves.
+     const nio: i32 = toI32(io.length)
+-    let at: i32 = toI32(toI64(k) + toI64(k))
+-    let s: i32 = 0
+-    let off: i32 = 0
+-    for (
+-      let i: i32 = 0;
+-      i < k && i < toI32(ints.length) && s >= 0 && s <= toI32(spans.length) - 3 && at >= 0 && at <= nio - 9;
+-      i++
+-    ) {
+-      const ty: i32 = toI32(io[at])
+-      spans[s] = ty
+-      if (ty === SQLITE_TEXT || ty === SQLITE_BLOB) {
+-        const len: i32 =
+-          toI32(io[at + 1]) | (toI32(io[at + 2]) << 8) | (toI32(io[at + 3]) << 16) | (toI32(io[at + 4]) << 24)
+-        ints[i] = 0
+-        spans[s + 1] = off
+-        spans[s + 2] = len
+-        const end: i64 = toI64(off) + toI64(len)
+-        off = len >= 0 && end <= toI64(n) ? toI32(end) : n
+-      } else {
+-        ints[i] =
+-          ty === SQLITE_NULL
+-            ? 0
+-            : toI64(
+-                toU64(io[at + 1]) |
+-                  (toU64(io[at + 2]) << toU64(8)) |
+-                  ((toU64(io[at + 3]) << toU64(16)) | (toU64(io[at + 4]) << toU64(24))) |
+-                  ((toU64(io[at + 5]) << toU64(32)) |
+-                    (toU64(io[at + 6]) << toU64(40)) |
+-                    ((toU64(io[at + 7]) << toU64(48)) | (toU64(io[at + 8]) << toU64(56))))
+-              )
+-        spans[s + 1] = 0
+-        spans[s + 2] = 0
+-      }
+-      s += 3
+-      at += 9
++    let at: i32 = 0
++    for (let i: i32 = 0; i < k && i < toI32(ints.length) && at >= 0 && at <= nio - 4; i++) {
++      ints[i] = toI64(toU64(io[at]) | (toU64(io[at + 1]) << toU64(32)))
++      at += 4
+     }
+     return Ok(n)
+   }
+```
+
+</details>
+
+## WP112 S1: what each part of `nish/sound/parts` costs a sample
+
+`bench/sound-parts.ts` with any argument prints what each part of
+[`nish/sound/parts`](guide/using-nish/game-sound.md) costs in nanoseconds a
+sample, over 20,000 blocks of 128:
+
+```sh
+nish bench/sound-parts.ts --profile speed --allow-panics --link /tmp/sound-parts
+cp /tmp/sound-parts /tmp/sound-parts-copy
+taskset -c 2 /tmp/sound-parts time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `13b6352d5`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `Sine.fill` | 3.89 | 3.84 to 4.10 | 3.94 | 3.77 to 4.19 | +1.3 % |
+| `Wave.saw` | 4.01 | 3.97 to 4.28 | 4.03 | 3.95 to 4.31 | +0.6 % |
+| `Wave.square` | 4.68 | 4.40 to 4.94 | 4.69 | 4.51 to 4.71 | +0.2 % |
+| `Wave.triangle` | 5.61 | 5.44 to 5.78 | 5.51 | 5.35 to 5.72 | -1.6 % |
+| `Fm.fill` | 11.11 | 10.66 to 11.46 | 11.25 | 10.85 to 11.52 | +1.3 % |
+| `Noise.white` | 2.18 | 2.13 to 2.45 | 2.22 | 2.16 to 2.24 | +1.6 % |
+| `Noise.pink` | 4.44 | 4.39 to 4.63 | 4.46 | 4.31 to 4.53 | +0.4 % |
+| `Noise.brown` | 4.21 | 4.01 to 4.45 | 4.14 | 4.01 to 4.25 | -1.7 % |
+| `Noise.crackle` | 2.64 | 2.54 to 2.84 | 2.62 | 2.54 to 2.82 | -0.7 % |
+| `Adsr.fill` | 3.99 | 3.83 to 4.27 | 3.97 | 3.93 to 4.09 | -0.6 % |
+| `Decay.fill` | 4.44 | 4.35 to 4.65 | 4.50 | 4.28 to 4.65 | +1.3 % |
+| `Blast.fill` | 4.46 | 4.29 to 4.69 | 4.42 | 4.28 to 4.58 | -0.7 % |
+| `Filter.run, held` | 3.95 | 3.84 to 4.16 | 4.09 | 3.82 to 4.14 | +3.6 % |
+| `Filter.run, moving` | 4.35 | 4.10 to 4.59 | 4.28 | 4.24 to 4.45 | -1.6 % |
+| `Modes.fill, 8 modes` | 6.56 | 6.48 to 6.67 | 6.54 | 6.31 to 6.72 | -0.3 % |
+| `Delay.run` | 9.39 | 9.14 to 9.46 | 9.11 | 9.07 to 9.42 | -2.9 % |
+| `Pluck.fill` | 6.18 | 5.98 to 6.27 | 6.16 | 5.98 to 6.36 | -0.4 % |
+| `resample` | 8.03 | 7.79 to 8.17 | 7.99 | 7.59 to 8.18 | -0.4 % |
+| `mixInto` | 0.62 | 0.60 to 0.63 | 0.62 | 0.60 to 0.62 | +0.6 % |
+| `multiplyInto` | 0.36 | 0.32 to 0.38 | 0.35 | 0.32 to 0.53 | -3.0 % |
+| `fade` | 0.40 | 0.39 to 0.40 | 0.40 | 0.38 to 0.46 | +1.4 % |
+| `softClip` | 0.56 | 0.54 to 0.77 | 0.55 | 0.54 to 0.56 | -1.2 % |
+| `normalise` | 1.31 | 1.30 to 1.52 | 1.30 | 1.26 to 1.31 | -0.7 % |
+
+Every figure includes reading a few samples of the block back, which keeps the
+work from being optimised away. `Filter.run`, `Delay.run`, `multiplyInto`, `fade`,
+`softClip` and `normalise` also include copying a block of noise in for them to
+change, and `mixInto` includes clearing the block it adds to. So the last five
+rows are upper bounds on small loops, not the loops alone. Each note is let go
+half-way, so the `Adsr.fill` row covers its release and the silence after it.
+
+At 48,000 samples a second, 1 ns a sample is 0.0048 % of one core. The
+dearest row, `Fm.fill`, is 0.053 % of one core of this machine for as long as it
+sounds.
+
+What the module adds to a linked program, built on the same machine. These
+programs are not in the repository. Each has one function that makes a block of
+128 samples and returns their sum, which `main` prints; the wasm build exports
+the function and has no `main`. The block comes from:
+
+- no sound: `out.fill(0.25)`.
+- one `Sine`: `new Sine(48000).fill(out, 440.0)`.
+- every part: the `Rack` of `bench/sound-parts.ts`, struck once, with `run` and
+  `check` called once for each part and the checks summed.
+
+The native files are `nish <program> --profile speed --allow-panics --link`, and
+the same with `size`. The wasm files are `nish <program> --target wasm32
+--profile size --allow-panics -o <dir>/`, then `scripts/build.sh <dir>/*.ll
+runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one `Sine` | 19,200 | 19,088 | 3,726 |
+| every part | 42,448 | 40,256 | 21,761 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `13b6352d5` builds, before the
+module existed.
+
+## WP112 S3: what the voices of `nish/sound/mixer` cost
+
+`bench/sound-wasm.mjs` builds `bench/sound-mixer.ts` natively, as WebAssembly
+and as WebAssembly with `--cpu simd128`, and prints what a frame of
+[`nish/sound/mixer`](guide/using-nish/game-sound.md) costs by the number of
+voices, over 3,000 blocks of 128 frames:
+
+```sh
+npm run build
+WASI_SYSROOT=/usr taskset -c 2 node bench/sound-wasm.mjs --runs 5
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, Node
+v22.24.0, 5 interleaved rounds after one that was thrown away. The native and
+the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
+medians of the same code. The bench code is the squash commit on `main` that
+adds this section, on top of `main` at `583eae4f1`. Both
+modules are linked by `scripts/build.sh` with `--profile wasi --opt speed`.
+
+Nanoseconds a frame, the median and then the least and the most. A frame lasts
+20,833 ns, and "% of the core" is of one core of this machine:
+
+| voices | native | wasm | simd128 | native A-vs-A | wasm A-vs-A | % of the core: native | wasm | simd128 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| silence, 0 heard | 4.38 (4.37 to 4.60) | 38.90 (28.82 to 39.19) | 24.06 (13.61 to 28.35) | 0.6 % | 0.5 % | 0.02 | 0.19 | 0.12 |
+| 1 still, 1 heard | 11.70 (11.07 to 12.21) | 45.25 (35.63 to 46.92) | 30.53 (27.09 to 33.32) | 0.4 % | 1.3 % | 0.06 | 0.22 | 0.15 |
+| 1 moving, 1 heard | 13.80 (13.45 to 14.19) | 48.99 (44.09 to 50.29) | 20.32 (19.80 to 20.46) | 5.6 % | 2.2 % | 0.07 | 0.24 | 0.10 |
+| 16 still, 16 heard | 81.77 (78.50 to 84.96) | 325 (310 to 335) | 117 (115 to 119) | 5.3 % | 0.7 % | 0.39 | 1.56 | 0.56 |
+| 16 moving, 16 heard | 106 (102 to 130) | 496 (471 to 510) | 171 (167 to 173) | 0.9 % | 4.5 % | 0.51 | 2.38 | 0.82 |
+| 32 still, 32 heard | 154 (150 to 159) | 622 (618 to 661) | 228 (222 to 232) | 0.2 % | 3.0 % | 0.74 | 2.99 | 1.09 |
+| 32 moving, 32 heard | 200 (191 to 212) | 989 (950 to 1025) | 340 (323 to 342) | 4.0 % | 2.2 % | 0.96 | 4.75 | 1.63 |
+| 64 still, 64 heard | 293 (269 to 307) | 1214 (1177 to 1260) | 438 (423 to 446) | 1.4 % | 2.3 % | 1.41 | 5.83 | 2.10 |
+| 64 moving, 64 heard | 391 (389 to 414) | 1930 (1898 to 1995) | 654 (633 to 674) | 1.4 % | 1.6 % | 1.88 | 9.26 | 3.14 |
+| 256 still, 64 heard | 315 (311 to 335) | 1249 (1211 to 1290) | 469 (456 to 481) | 2.1 % | 4.2 % | 1.51 | 5.99 | 2.25 |
+| 256 moving, 64 heard | 438 (408 to 451) | 1987 (1905 to 2060) | 709 (691 to 714) | 2.0 % | 2.1 % | 2.10 | 9.54 | 3.40 |
+| 64 moving, speakers, 64 heard | 136 (126 to 142) | 464 (448 to 469) | 208 (199 to 214) | 3.0 % | 0.4 % | 0.65 | 2.23 | 1.00 |
+| 64 notes, 64 heard | 350 (330 to 360) | 782 (775 to 826) | 502 (495 to 527) | 0.3 % | 0.4 % | 1.68 | 3.75 | 2.41 |
+| 16 live, 16 heard | 131 (123 to 133) | 336 (317 to 344) | 159 (150 to 167) | 0.1 % | 2.1 % | 0.63 | 1.61 | 0.76 |
+
+The voices are placed and heard through the two ears, unless the row says
+otherwise. "Still" voices and the listener stay where they are; "moving" ones
+circle the listener. "Notes" have no place. "Live" voices are fed a block at a
+time by the program, and copying that block in is counted. Of 256 voices, 64 are
+heard and the rest only keep their place in their sound. The wasm rounds for
+silence run from 29 to 39 ns, so read nothing into the wasm rows below about
+50 ns.
+
+The budget of the plan is 2 % of one 3 GHz core for 64 voices heard natively,
+which is 1,250 cycles a frame. The clock of this machine is not fixed, and it ran
+near 2.9 GHz here, not at the 2.1 GHz of its name. So the rows below were timed
+again beside a loop of known length that measures the clock, in 5 more
+interleaved rounds:
+
+| voices | cycles a frame | % of a core at 3 GHz |
+| --- | ---: | ---: |
+| 64 moving, 64 heard | 1,150 to 1,210 | 1.84 to 1.94 |
+| 256 still, 64 heard | 939 to 986 | 1.50 to 1.58 |
+| 256 moving, 64 heard | 1,275 to 1,334 | 2.04 to 2.13 |
+
+**The budget is met for 64 placed voices, and missed for 256 moving ones of which
+64 are heard**, by 0.04 to 0.13 of a point. The difference is what it costs to
+place the other 192 voices and to choose which 64 are heard. The budget is not
+changed to fit.
+
+A page with SIMD is to stay under 5 % and takes 3.1 % of this core, or 3.4 % with
+256 placed. A page without SIMD has no budget and takes 9.3 %; about 32 moving
+voices fit in 5 %.
+
+The race that chose the filter of one ear, in nanoseconds a sample for one ear.
+All forms have 24 taps. "Lanes" is `f32x4` and "plain" is a loop over `f32`;
+"swept" adds eight taps to the whole block at a time, and "summed" adds every tap
+to one sample:
+
+| filter | native | wasm | simd128 | native A-vs-A | wasm A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lanes, swept over the block | 1.43 (1.39 to 1.59) | 9.27 (8.71 to 9.54) | 3.69 (3.59 to 3.90) | 1.8 % | 0.1 % |
+| lanes, summed a sample at a time | 2.26 (2.14 to 2.33) | 15.87 (15.13 to 16.32) | 3.13 (2.96 to 3.24) | 1.2 % | 0.0 % |
+| plain, swept over the block | 1.64 (1.49 to 1.66) | 11.87 (11.74 to 12.65) | 3.78 (3.64 to 3.99) | 1.5 % | 1.9 % |
+| plain, summed a sample at a time | 7.28 (7.08 to 7.44) | 20.80 (19.97 to 21.24) | 20.87 (20.82 to 21.93) | 1.5 % | 0.1 % |
+| `Ear.add`, still | 1.56 (1.43 to 1.60) | 6.53 (6.21 to 6.69) | 2.22 (2.04 to 2.29) | 3.1 % | 1.4 % |
+| `Ear.add`, moving | 2.31 (2.14 to 2.41) | 12.10 (11.72 to 12.23) | 3.76 (3.60 to 4.02) | 4.2 % | 0.3 % |
+
+`Ear.add` is the shipped code, lanes swept over the block, with the delay and the
+ramp between directions around it. The four forms above it are copies in the
+bench file. On wasm the copies ran slower than the same loop does inside
+`std/sound/ears.ts`, and the cause was not found, so the two groups are not to be
+compared with each other. The copies also put "summed" ahead under `simd128`.
+Putting it in `ears.ts` settled that: `Ear.add`, still, then took 2.25, 8.16 and
+2.74 ns against 1.45, 6.58 and 2.19 ns for "swept" in the same session (native,
+wasm, simd128). So one form ships for all three.
+
+What the module adds to a linked program, built on the same machine. These
+programs are not in the repository. Each has one function that makes a block of
+128 frames and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The block comes from:
+
+- no sound: `out.fill(0.25)`.
+- one placed sound: `new SoundWorld()`, `add`, `playAt` and `mix`.
+- every method: each public method of `SoundWorld`, called once.
+
+The native files are `nish <program> --profile speed --allow-panics --link`, and
+the same with `size`. The wasm files are `nish <program> --target wasm32
+--profile size --allow-panics -o <dir>/`, then `scripts/build.sh <dir>/*.ll
+runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one placed sound | 51,048 | 45,752 | 27,411 |
+| every method | 56,336 | 50,208 | 31,732 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `da1c44416` builds, before the
+module existed.
+
+## WP112 S6: what a footstep, an impact and an effect cost
+
+`bench/sound-foley.ts` with any argument prints what each kind of sound in
+[`nish/sound/foley` and `nish/sound/effects`](guide/using-nish/game-sound.md#footsteps)
+costs in nanoseconds a sample. Each kind is made with 100 seeds of every
+surface, material or named effect it has, and the dearest of those is printed
+beside the whole:
+
+```sh
+nish bench/sound-foley.ts --profile speed --allow-panics --link /tmp/sound-foley
+cp /tmp/sound-foley /tmp/sound-foley-copy
+taskset -c 2 /tmp/sound-foley time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.80GHz, 4 CPUs, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `809ad1d7`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `footstep`, every surface | 12.12 | 12.07 to 12.48 | 12.10 | 12.08 to 12.17 | -0.2 % |
+| `footstep`, dearest: water | 30.95 | 30.82 to 34.48 | 30.93 | 30.85 to 31.31 | -0.1 % |
+| `impact`, every material | 7.92 | 7.89 to 7.95 | 7.92 | 7.87 to 7.95 | +0.1 % |
+| `impact`, dearest: wood | 8.59 | 8.54 to 8.79 | 8.70 | 8.55 to 8.89 | +1.3 % |
+| `scrape`, every material | 30.54 | 30.35 to 30.64 | 30.50 | 30.34 to 30.54 | -0.1 % |
+| `scrape`, dearest | 31.45 | 31.23 to 31.66 | 31.38 | 31.18 to 31.55 | -0.2 % |
+| `shatter`, every material | 14.10 | 14.02 to 14.17 | 14.09 | 14.04 to 14.11 | -0.0 % |
+| `shatter`, dearest: metal | 22.20 | 22.04 to 22.37 | 22.12 | 21.97 to 22.22 | -0.4 % |
+| `Effect.render`, every effect | 23.18 | 23.04 to 23.33 | 23.27 | 23.10 to 23.55 | +0.4 % |
+| `Effect.render`, dearest: the knife | 49.71 | 49.28 to 50.31 | 49.71 | 49.32 to 50.02 | +0.0 % |
+
+Which material makes the dearest scrape changed from round to round, so that row
+names none.
+
+The budget is 2 ms for one second of impact at 48,000 samples a second, which is
+41.7 ns a sample. An impact takes 0.38 ms a second of sound, and a footstep on
+the dearest ground 1.49 ms. The knife, at 2.39 ms a second of sound, is the one
+row above that figure. It lasts about a fifth of a second, so making one takes
+about half a millisecond. All of this happens as a game loads: nothing here is
+called while a sound plays.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one footstep: `footstep(48000, Surface.Gravel, Gait.Walk, 80.0, 1)`.
+- one impact: `impact(48000, Material.Metal, 0.4, 0.8, 1)`.
+- one effect: `new Effect(Start.Laser).render(48000, 1)`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one footstep | 26,224 | 24,832 | 19,075 |
+| one impact | 29,784 | 28,200 | 17,218 |
+| one effect | 55,768 | 52,712 | 32,943 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `da1c44416` builds, before the
+modules existed.

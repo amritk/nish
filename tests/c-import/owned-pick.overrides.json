@@ -1,0 +1,8 @@
+{
+  "allow": ["pair_new", "pair_free", "pair_sum"],
+  "macros": {
+    "PAIR_WIDTH": "int(int)",
+    "PAIR_KILL": "void(struct pair *)",
+    "PAIR_KEEP": "void(struct pair *)"
+  }
+}

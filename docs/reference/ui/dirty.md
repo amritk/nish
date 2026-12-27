@@ -69,8 +69,8 @@ measure function, waits for the next one and asks for it.
 
 </scalar-detail>
 
-`nish/ui/layout` computes the positions. Paint is a stub: a frame records which
-nodes it was asked for and draws nothing.
+`nish/ui/layout` computes the positions. A frame records which nodes it laid out
+and which only look different, and `nish/ui/paint` draws from those two lists.
 
 ## Classes
 

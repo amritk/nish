@@ -1,0 +1,6 @@
+[
+  {
+    "overrides": { "header": "owned.h", "functions": { "file_open": { "return": { "owned": "file_close" } } } },
+    "message": "the header marks `file_open`'s result `ownership_returns`, which \"return\" cannot change"
+  }
+]

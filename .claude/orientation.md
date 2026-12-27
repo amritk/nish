@@ -126,7 +126,7 @@ npm ci                      # install (typescript and biome are dev dependencies
 bash scripts/fetch-seed.sh  # the last release into build/seed/ (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the whole suite; builds its own stage1 from the seed (CI runs it in nine shards)
+npm test                    # the whole suite; builds its own stage1 from the seed (CI runs what a change needs of it, on up to nine shards)
 node tests/run.js <sub>     # only checks whose name contains <sub>
 node tests/run.js self      # the WP14 self-hosting section alone
 npm run test:update         # write missing .ll goldens (the whole suite)
@@ -142,7 +142,7 @@ so a green run without LLVM proves much less than it looks. The run says so:
 the summary is `N passed, M failed, K skipped` and a `DEGRADED:` banner names
 the tools it could not find. Read the skip count, not just the failure count.
 In a fresh container `.claude/hooks/session-start.sh` installs the toolchain and
-fetches the seed so this does not happen quietly.
+the WASI sysroot, and fetches the seed, so this does not happen quietly.
 
 `npm run check` is `tsc --noEmit`: it type-checks `src/`, `std/` and
 `tests/nish/` as TypeScript against `runtime/nish.d.ts`, the declarations of
@@ -157,7 +157,7 @@ takes `src/` to the fixed point with `scripts/bootstrap.sh --verify`.
 ## Definition of done
 
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done) states it — targeted local
-runs, and CI's `test` shards as the full-suite gate — and the checklist is
+runs, and a green `ci-gate` as the gate — and the checklist is
 `docs/ARCHITECTURE.md` → "How to add a construct".
 
 ## Where to read next

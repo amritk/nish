@@ -1,20 +1,26 @@
-# Security record: the HTTP/1.1 client
+# Security record: the HTTP client
 
 The record of `nish/net/fetch`: the blocking client a command-line
 program fetches with (`fetchSync`, `FetchSyncClient` and the proxy helpers),
 and the async `fetch` that waits on `nish:async` instead
-([The async fetch](#the-async-fetch)). It says
+([The async fetch](#the-async-fetch)). Both speak HTTP/1.1, and over https
+HTTP/2 when the server picks it ([HTTP/2](#http2)). It says
 what the client sends and refuses, what bounds every wait and every body, what
 a redirect may carry to another origin, how the proxy settings are read, and
 the test that pins each property. It is written with the code, at base commit
 `b21a21c0`, rather than after an audit. It names functions rather than lines,
 so it holds at any commit that has them.
 
-**Result.** Every byte the client writes goes through `http1RequestHead` and
-every byte it reads through `Http1ResponseParser`, so the framing guarantees of
+**Result.** Every request's head goes through `http1RequestHead`. Over HTTP/1.1
+that is what is written, and every byte read goes through
+`Http1ResponseParser`, so the framing guarantees of
 [`http1-client-codec.md`](http1-client-codec.md) hold here unchanged: a caller's string
-cannot end a line, and a smuggled response is refused, never repaired. Every
-wait has a deadline, and `totalTimeoutMs` bounds a whole fetch, so a server
+cannot end a line, and a smuggled response is refused, never repaired. Over
+HTTP/2 the head that passed is sent by `Http2ClientConnection`, which reads
+every byte that comes back, under the guarantees of
+[`http2-client.md`](http2-client.md).
+
+Every wait has a deadline, and `totalTimeoutMs` bounds a whole fetch, so a server
 that drips its body cannot hold one forever. A body is capped by
 `maxBodyBytes` and by what `readAll` is asked for. With `decodeContent` set, a
 gzip or deflate body is decoded as it is read, and `maxBodyBytes` caps the
@@ -27,9 +33,11 @@ response is never used again, and an error names a URL without its password or
 query.
 
 Seven findings were fixed while the module was written (HF-1 and HF-4 to HF-9,
-Low), one with `decodeContent` (HF-14, Medium) and one in it since (HF-15,
-Medium); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low). https is TLS 1.3 through
-`TlsRecordClient`: the server's chain is checked under the caller's roots, or
+Low), one with `decodeContent` (HF-14, Medium), one in it since (HF-15,
+Medium), and two with HTTP/2, in how a kept connection was chosen over either
+version (HF-16 and HF-17, Low); four are open (HF-2, HF-3, HF-18 and, on Windows, HF-W1, Low).
+
+https is TLS 1.3 through `TlsRecordClient`: the server's chain is checked under the caller's roots, or
 the system's, at the wall clock's time and for the URL's host before a byte of
 the request is sent; no root to trust is a refusal before any connection; there
 is no switch that turns the check off; and a body is whole only once the
@@ -40,10 +48,11 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`, `trusted`, `kept`, `sendH2`, `flushH2`, `pumpH2`, `quietH2`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (every method), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `ready`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientNameIs`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`, `httpClientSameHashes`); and HTTP/2 under both: `HttpClientH2` (every method), `httpClientH2Config`, `HttpClientH2Request`, `httpClientH2Request`, `httpClientH2Name`, `httpClientH2Drops`, `httpClientH2Value`, `httpClientIsBlank`, `httpClientH2Pending`, `httpClientH2Fault`, `httpClientH2Unsent`, `httpClientH2Close`, `httpClientAuthority`, `httpClientPathQuery`; and the connection async fetches share: `HttpClientH2Stream`, `HttpClientBell`, `HttpClientMux`, `HttpClientOrigin` (every method of each), `httpClientAdoptMux`, `httpClientBeginAsync`, `httpClientBellAsync`, `httpClientConnectAsync`, `httpClientJoinAsync`, `httpClientMuxLate`, `httpClientMuxTurnAsync`, `httpClientOwnTurnAsync`, `httpClientPumpMuxAsync`, `httpClientOptionsCopy`, `httpClientSilenceMs`, `httpClientSameText` |
 
 Out of scope: the request writer and response parser of
-`std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the URL
+`std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the HTTP/2
+connection of `std/net/http2-client.ts` ([`http2-client.md`](http2-client.md)), the URL
 parser and resolver of `std/net/url.ts` ([`url.md`](url.md)), the stub
 resolver of `std/net/dns-resolver.ts` ([`dns.md`](dns.md)), and the socket and
 poll builtins of the runtime ([`runtime.md`](runtime.md)), the TLS 1.3
@@ -52,8 +61,9 @@ the chain, name and validity checks and the root loading of
 `std/crypto/pki*.ts` ([`crypto-pki.md`](crypto-pki.md)). This module calls
 them and trusts what they answer; what it adds is the order of the calls, the
 deadlines between them, and the policy for keep-alive, redirects, proxies,
-which roots are trusted and when a TLS connection has ended. Out of scope too
-are the DEFLATE decoder and the checksums of `std/compress/*` and the
+which roots are trusted and when a TLS connection has ended.
+
+Out of scope too are the DEFLATE decoder and the checksums of `std/compress/*` and the
 `Content-Encoding` parser of `std/net/http-compress.ts`
 ([`compress.md`](compress.md)); this module adds which codings it takes, the
 zlib header and trailer around DEFLATE, and the limit it gives a decoder.
@@ -98,8 +108,11 @@ taken for the end of a body.
 | HF-11 | Low | `std/net/fetch.ts` (`httpClientDialAsync`, through `httpClientResolve`) | The async `fetch` looked a name up with the blocking resolver, so a slow nameserver stalled every task in the process for up to `connectTimeoutMs`. | **Fixed.** `httpClientLookupAsync` drives a `DnsResolver` through a `DnsClient` on a poll loop of its own, sleeping on the executor between non-blocking polls, so a slow nameserver parks only the fetching task. It reads the same `/etc/resolv.conf` and `/etc/hosts` as `resolveHost` (`dnsLoadSystem`), or `HttpOptions.dns`, so its servers, tries and timeouts are the blocking path's; its answers go through the same outbound filter, and `connectTimeoutMs` bounds it. Before: the blocking lookup held the only thread, so a DNS server that is a task of the same program could never answer; after: `link/net_fetch_async_dns_slow` holds the answer until another task has fetched, and `literal` prints before `named`. |
 | HF-12 | Low | `std/net/fetch.ts` (`httpClientOpenAsync`) | The async `fetch` refused every https URL with `HTTP_E_TLS`, naming `fetchSync`, because the TLS handshake and record layer blocked; a program that needed https and concurrency had neither in one call. | **Fixed.** The handshake and the record layer are driven from the task (`httpClientSecureAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`), with the roots, the chain, name and validity checks and the error text `fetchSync` uses. Before: `link/net_fetch_async_policy`'s `an https URL is HTTP_E_TLS, naming fetchSync, without a connection`; after: `link/net_fetch_async_https`, whose every refusal is compared with `fetchSync`'s on the same URL. |
 | HF-13 | Medium | the async runtime and `awaitAll` (`runtime/runtime-region.c`, `runtime/runtime-async.c`, `src/features/async/emit.ts`), reached through `fetch` | Two tasks run by one `awaitAll`, each holding a large allocation (from about 256 KB) across an `await`, corrupt each other's memory: a fetch beside a DNS lookup panicked with `DnsResolver.result: 0 is not a lookup in progress`, and once died with SIGSEGV. The same tasks under `spawn` are sound. | **Fixed outside this module** (the `awaitall-regions` stage of WP49, [async.md](async.md) ASYNC-14). Every `awaitAll` call ran in its caller's arena, so the first call to finish and release handed back memory a sibling still held. Each call that waits now has a region of its own, joined to the caller's memory when it finishes. Before: `tests/link/async_await_all_lanes` and `tests/cases/async_await_all_lanes_large` died with SIGSEGV (exit 139); after: both print their expected output. `link/net_fetch_async_dns_slow` still uses `spawn`, which was always sound. |
-| HF-14 | Medium | `std/net/fetch.ts` (`HttpClientDecoder`, `HttpClientInflater`, `httpClientDecodeSpan`) | A decompression bomb. DEFLATE expands up to about 1032 times, so a client that decoded a body under a cap on the bytes it received alone would turn a response well under `maxBodyBytes` into hundreds of times that much memory or work. | **Fixed** with the option that decodes. The decoder is given the body cap in force (`maxBodyBytes`, or the outbound policy's where that is lower) as its limit on decoded bytes, and refuses the first byte past it: the fetch answers `HTTP_E_BODY_TOO_LARGE`. The cap on the encoded bytes stays as it was: in `link/net_http_fetch` and `link/net_fetch_async_coding`, `gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE` serves 2000 bytes of empty gzip members under a cap of 1000, and `a run of empty gzip members decodes to an empty body` serves the same body under a cap of 4000. In `link/net_http_fetch`, `256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll` and its line for the arena, the same pair `past an OutboundPolicy's 1 MiB`, and the pair for `4 MiB of deflated zeros`; in `link/net_fetch_async_coding`, the same three bodies, each `refused each time, and a refusal grows the arena by no more than was measured`. |
-| HF-15 | Medium | `std/net/fetch.ts` (`httpClientGzipHeader`, `HttpClientInflater`) | With `decodeContent`, a gzip member header must cost time linear in its length, however the server cuts it. A header that ran past the bytes received was read again from its first byte when more came, so a long name or comment sent in small pieces cost the square of its length, up to the decoder's 16 KB input, and again for each member. | **Fixed.** The decoder keeps the field and the position it reached (`HttpClientGzipScan`), counted from the header's first byte, and forgets both when a body starts and after each header; the length a header may have is unchanged. `link/net_fetch_gzip_split_header` times two bodies of about the same size sent in one-byte chunks, one of long names and one of short, against each other: before the fix, `long names cost under five times what about the same bytes of short ones do` failed (21.6 times); after it, it passes. [compress.md](compress.md) COMP-27 is the same fix in `GzipReader`. |
+| HF-14 | Medium | `std/net/fetch.ts` (`HttpClientDecoder`, `httpClientDecodeSpan`), over `InflateReader` ([compress.md](compress.md) COMP-28) | A decompression bomb. DEFLATE expands up to about 1032 times, so a client that decoded a body under a cap on the bytes it received alone would turn a response well under `maxBodyBytes` into hundreds of times that much memory or work. | **Fixed** with the option that decodes. The decoder is given the body cap in force (`maxBodyBytes`, or the outbound policy's where that is lower) as its limit on decoded bytes, and refuses the first byte past it: the fetch answers `HTTP_E_BODY_TOO_LARGE`. The cap on the encoded bytes stays as it was: in `link/net_http_fetch` and `link/net_fetch_async_coding`, `gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE` serves 2000 bytes of empty gzip members under a cap of 1000, and `a run of empty gzip members decodes to an empty body` serves the same body under a cap of 4000. In `link/net_http_fetch`, `256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll` and its line for the arena, the same pair `past an OutboundPolicy's 1 MiB`, and the pair for `4 MiB of deflated zeros`; in `link/net_fetch_async_coding`, the same three bodies, each `refused each time, and a refusal grows the arena by no more than was measured`. |
+| HF-15 | Medium | `std/net/fetch.ts` (`HttpClientDecoder`), over `InflateReader` in `std/compress/inflate-reader.ts` | With `decodeContent`, a gzip member header must cost time linear in its length, however the server cuts it. A header that ran past the bytes received was read again from its first byte when more came, so a long name or comment sent in small pieces cost the square of its length, up to the decoder's 16 KB input, and again for each member. | **Fixed.** The decoder keeps the field and the position it reached (`GzipHeaderScan`, held by `InflateReader`), counted from the header's first byte, and forgets both when a body starts and after each header; the length a header may have is unchanged. `link/net_fetch_gzip_split_header` times two bodies of about the same size sent in one-byte chunks, one of long names and one of short, against each other: before the fix, `long names cost under five times what about the same bytes of short ones do` failed (21.6 times); after it, it passes. `GzipReader` keeps its place with the same scanner ([compress.md](compress.md) COMP-27). |
+| HF-16 | Low | `std/net/fetch.ts` (`FetchSyncClient.setProxies`, `open`) | A client reused its open tunnel after `setProxies` gave the https proxy another user or password at the same address, so requests went on under the credentials it had been told to stop using, and a proxy that accounts or refuses by user applied the first one's. | **Fixed.** `setProxies` forgets the open connection's route when the https proxy's text changes, so `open` does not use it again. Before, `h2: another proxy user opens a tunnel of their own` (in `net_http_fetch_tls`) failed; after, it passes. |
+| HF-17 | Low | `std/net/fetch.ts` (`FetchSyncClient.open`, `loadTrust`) | A client reused its open TLS connection after its options named other roots (`rootsPemPath`) or distrusted a key, so a server the new options refuse was sent requests until the connection closed. The roots loaded for the first setting were kept too, so a new connection was still judged by them. | **Fixed.** The client keeps the root path and the distrusted hashes its connection was judged by (copies, so a caller changing the array in place is seen), and `trusted` compares them with the options before the connection or the loaded roots are used again. Before, `h2: other roots are asked of the server again` and `h2: a key distrusted since is asked of the server again` failed; after, they pass, and `h2: an empty distrust list changes nothing` shows an unchanged setting keeps the connection. |
+| HF-18 | Low | `std/net/fetch.ts` (`FetchPool`, `httpClientJoinAsync`) | What an async fetch costs when it is handed a `FetchPool`. A shared HTTP/2 connection holds five descriptors and each fetch waiting for it one more, so a process at its `ulimit -n` answers `HTTP_E_IO` before `maxParked` is reached. About 6 KB for each fetch (21 KB over plain http) is kept until the function that made the pool returns, so one pool held by a loop that never ends grows with the number of fetches. | **Open.** Both are stated on `FetchPool` and in the guide, with the way round: a pool for each batch of work, closed before its function returns, which `tests/link/net_fetch_async_h2_pool_flat` runs over 40 pools. See [Shared connections](#shared-connections). |
 
 ## The async fetch
 
@@ -134,10 +147,11 @@ refused, redacted or followed holds for both by construction. What differs:
   sentence; a body ends at the server's `close_notify` and one cut off
   without it is `HTTP_E_TLS`. Through an http proxy it is a CONNECT tunnel
   first, and bytes after the proxy's `200` belong to TLS.
-- **https is never pooled.** Each https fetch opens its own connection, sends
-  `close_notify` once its body is read and closes it, so no TLS state is
-  kept between fetches or between tasks; `FetchPool` holds plain-http
-  connections only.
+- **https is pooled over HTTP/2 only.** A fetch handed a `FetchPool` may run
+  on an HTTP/2 connection another fetch opened
+  ([Shared connections](#shared-connections)). Every other https fetch, one
+  without a pool or of a server that picks HTTP/1.1, opens its own
+  connection, sends `close_notify` once its body is read and closes it.
 - **The body is read whole before `fetch` answers**, capped by
   `maxBodyBytes` (and by the outbound policy's cap under one), so a body
   without end costs at most that and fails with `HTTP_E_BODY_TOO_LARGE`. The
@@ -156,24 +170,29 @@ refused, redacted or followed holds for both by construction. What differs:
   `await` in it: at DEFLATE's 1032 to 1 that is about 17 MB at most, so a
   cancel or `totalTimeoutMs` can wait for that much decoding. No check
   measures it.
-- **The pool keeps a connection only when it is clean.** `release` hands one
+- **The pool keeps an HTTP/1.1 connection only when it is clean.** `release` hands one
   back only when the response was read to its end, the parser holds no byte
   past it and it was kept alive; `FetchPool.take` reads one byte without
   waiting and closes a connection that answers anything, its end included,
   as HF-7's `quiet` does; at most `maxIdlePerOrigin` per route and 64 in all.
   The route is the origin, or the proxy, so a connection made for one origin
-  never carries another's request. Under an outbound policy no connection is
-  kept or taken, so a connection opened before a check is never reused past it.
-- **A retry is `fetchSync`'s.** A request goes once more on a fresh connection
-  only when a kept one was lost before any byte of the answer and the method is
-  idempotent.
+  never carries another's request. Under an outbound policy no HTTP/1.1
+  connection is kept or taken, so one opened before a check is never reused
+  past it.
+- **A retry has one of two causes.** Over HTTP/1.1 it is `fetchSync`'s: a
+  request goes once more on a fresh connection only when a kept one was lost
+  before any byte of the answer and the method is idempotent. Over HTTP/2 it
+  goes once more, whatever its method, only when the server said it did not
+  process it (RFC 9113 §8.7); a connection that is lost without that word
+  fails its fetches, a GET's included.
 - **Memory is the task's.** What a fetch allocates is released with its task's
   scope; 2,000 fetches, each awaited in an `async` function of its own,
   leave `Arena.used()` where it was (`link/net_fetch_async_flat`), so HF-3
   does not apply to it. A response awaited straight in a loop of one
   function lives in that function's scope until it returns, so a loop in
   `main` that keeps fetching keeps every response: put the fetch in a
-  function the loop awaits.
+  function the loop awaits. A fetch handed a pool keeps more, for longer
+  ([Shared connections](#shared-connections)).
 
 `tests/link/net_fetch_async_policy` pins these against a scripted loopback
 server. It runs itself again under `/usr/bin/env` with `http_proxy` set to the
@@ -196,8 +215,7 @@ async path reaches it by the same call: the httpoxy rule (`HTTP_PROXY` ignored
 under CGI), `https_proxy`, a proxy's userinfo as `Proxy-Authorization`, the
 303 and 307/308 method rules, the outbound policy's cap on a body that is not
 decoded (in `link/net_outbound`; `link/net_fetch_async_coding` pins it for a
-decoded one), and
-`HTTP_E_TOTAL_TIMEOUT`. The async pool's retry of a kept connection lost
+decoded one). The async pool's retry of a kept plain-http connection lost
 before its answer is the same rule as `fetchSync`'s, pinned there; the async
 side has no check of its own for it yet. `link/net_fetch_async` checks
 that a slow fetch does not hold up a second, and `link/net_fetch_async_overlap`
@@ -205,7 +223,9 @@ that `awaitAll` has two requests at the server at once.
 
 `tests/link/net_fetch_async_https` runs `net_http_fetch_tls`'s loopback TLS
 servers and CONNECT proxy and checks: a trusted server answers, by name and
-by IP literal; a connection ends with a `close_notify` and is not pooled; an
+by IP literal; a connection ends with a `close_notify`; an HTTP/1.1 one is not
+pooled, and fetches of a server known to have no HTTP/2 do not wait for one
+another; an
 expired certificate, one for another name, a chain to an untrusted root and
 a good server under other roots are each `HTTP_E_CERTIFICATE` with
 `fetchSync`'s code and sentence; a server that does not speak TLS is
@@ -213,7 +233,7 @@ a good server under other roots are each `HTTP_E_CERTIFICATE` with
 `HTTP_E_TLS`, one with no length ends at it, and an alert is named; a CONNECT
 tunnel through `https_proxy`; and a handshake the server never answers parks
 only its task, shown by order. `tests/link/net_fetch_async_https_flat` checks
-that 200 https fetches past a warm-up leave `Arena.used()` where it was.
+that 200 https fetches without a pool, past a warm-up, leave `Arena.used()` where it was.
 `tests/link/net_fetch_async_dns_slow` checks, by order, that a lookup held by
 its DNS server does not stop another task's fetch; that `HttpOptions.dns`
 names the server; that the answer is `HTTP_E_BLOCKED` under the default
@@ -228,11 +248,198 @@ tested: a connect to a loopback listener completes, or is refused, at once, so
 no local peer leaves the connect pending; it goes through the same
 `httpClientWaitAsync` as the read bound, which is.
 
+## HTTP/2
+
+Unless `HttpOptions.http2` is cleared, an https fetch offers `h2` and then
+`http/1.1` by ALPN; that list is the only thing the option changes in the TLS
+handshake. When the server picks `h2` the request goes out as one stream of an
+`Http2ClientConnection`, which `HttpClientH2` drives; http URLs, and servers
+that pick nothing, stay on HTTP/1.1. The roots, the chain and name checks, the
+proxy, the redirects, the outbound policy, the deadlines and the content
+codings are the same code over either version.
+
+What a server can do over HTTP/2 that it cannot over HTTP/1.1, and what bounds
+it. The checks named `h2:` are in `link/net_http_fetch_tls` (`fetchSync` and
+`FetchSyncClient`) and `link/net_fetch_async_https` (the async `fetch`); both
+have a server of this repository's own on the other end.
+
+| A server may | What holds | Check |
+| --- | --- | --- |
+| send DATA without end | `maxBodyBytes`, or the outbound policy's where that is lower, ends the fetch: `HTTP_E_BODY_TOO_LARGE`, and the connection is closed. A `content-length` past it is refused from the head. Unread DATA is at most the 1 MiB window | `h2: maxBodyBytes ends a body with no length`, `h2: another policy opens its own, and its maxBodyBytes holds` (sync), `h2: whose maxBodyBytes holds` (async) |
+| send a small body that decodes to a large one | the decoded bytes are counted as in HF-14 | `h2: maxBodyBytes counts the decoded bytes` |
+| end a body early, by RST_STREAM or by closing | an error, never a short body | `h2: a stream reset in a body is an error, not a short body`, `h2: a connection dropped in a body is an error, not a short body` |
+| never answer, or keep the stream open with PING frames, interim heads or a dripped body | Silence: `readTimeoutMs`. Anything that keeps bytes coming: only `totalTimeoutMs`, which is 0 (none) by default, because every read starts `readTimeoutMs` again, a PING's included. On a connection several async fetches are using, only the fetch's own stream starts it again. Interim heads also stop at `HTTP1_MAX_INFORMATIONAL` | `h2: a server that never answers is a read timeout`, `h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs`, `h2: totalTimeoutMs ends a body the server stopped sending`, `h2: 32 interim responses are skipped`, `h2: and one more is an error`; `a stalled fetch times out while others on its connection are answered` |
+| send a large or long head | `maxHeaderBytes` for the section, counted as HTTP/1.1 writes it, for a head and for trailers each, and `HTTP_CLIENT_MAX_HEADERS` fields for the two together, both as over HTTP/1.1; the error names the limit. The connection's own limits, on the compressed block and on the decoded list, are 8,256 bytes above it, the 32 bytes HTTP/2 counts for each field. Memory follows what the server sends, not the limit. One bound is HTTP/2's alone: a section in more than 64 frames and one more for every 1,024 bytes of it is refused at any `maxHeaderBytes`, and the error says so ([http2-client.md](http2-client.md#bounds)) | `h2: a head of 256 fields is taken`, `h2: and one of 257 is an error`, `h2: a long field value is read whole`, `h2: a head near maxHeaderBytes is taken however many fields it is in`, `h2: and one past it is an error that names it`, `h2: a head past maxHeaderBytes is an error`, `h2: so is one the connection does not decode`, `h2: and one it does not gather`, `h2: and a trailer section past it`, `h2: and 257 are not` (head and trailers together), `h2: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB`, `h2: a small fetch takes little memory however large maxHeaderBytes is`, `h2: one in frames of 500 is refused, and the error names the limit`. `h2-limits.ts` asks both versions for the same responses, at the default limit and at 4 MB |
+| send trailers | they end the body and reach the program nowhere, so none can stand in for a field of the head | `h2: trailers end the body and are not fields` |
+| answer before the request body is sent | the answer is given, and the rest of the body is not sent: the stream is reset with CANCEL | `h2: a response that comes before the body is sent is the answer`, `h2: and the next fetch is answered` |
+| say it did not process a request (REFUSED_STREAM, or a GOAWAY below its stream) | the request is sent once more, whatever its method, and no more than once. Without that word from the server the HTTP/1.1 rule stands: only an idempotent request on a reused connection that closed with no byte of an answer | `h2: a POST the server says it did not process is sent once more`, `h2: and no more than once: the server saw two requests`; for a shared connection, [below](#shared-connections) |
+
+**What is sent.** The head passes `http1RequestHead` before the stream opens,
+so what HTTP/1.1 refuses is refused here with the same code. `:authority` is
+the caller's `Host`, or the URL's, and no `host` field is sent (`h2: the URL's
+host is :authority, and no host field is sent`, `h2: a Host the caller set is
+:authority instead`). A head of any length goes out, as over HTTP/1.1: the
+connection's output buffer grows to hold it (`h2: a head longer than the output
+is sent whole`). A `content-length` or
+`transfer-encoding` of the caller's own is refused there, as over HTTP/1.1.
+
+`connection`, `keep-alive`, `proxy-connection`, `upgrade` and a `te` other than
+`trailers` are left out, since HTTP/2 forbids them (`h2: the fields of an
+HTTP/1.1 connection are not sent`, `h2: te: trailers is sent`), and
+`proxy-authorization` goes to a proxy, never to the origin. Credentials are sent as never-indexed
+fields, and no field enters a compression table ([http2-client.md](http2-client.md)).
+
+**Which connection is used again.** A `FetchSyncClient` keeps one connection and
+one stream at a time. It uses the connection again only for the same origin,
+proxy and proxy user, outbound policy (the same object), roots and distrusted
+keys, the same `maxHeaderBytes` and body limit, and only while `http2` still
+allows it.
+
+The checks: `h2: other roots are asked of the
+server again`, `h2: a key distrusted since is asked of the server again`, `h2:
+another proxy user opens a tunnel of their own`, `h2: and no proxy is a
+connection of its own`, `h2: is not used under one that refuses its address`,
+`h2: another policy opens its own, and its maxBodyBytes holds`, `h2: a raised
+maxHeaderBytes holds for the next fetch`, `h2: and so does a lowered one` and
+`h2: and not used once http2 is cleared`.
+
+Before each reuse the client reads what the server sent while idle, so a GOAWAY is seen before a request is written (`h2: a
+GOAWAY comes while a connection is idle`, `h2: and no request is written to that
+connection`); a server that keeps it reading longer than
+`HTTP_CLIENT_IDLE_READS` reads loses the connection instead. The async `fetch`
+keeps one only in a `FetchPool`, by the rules below.
+
+### Shared connections
+
+Async https fetches handed one `FetchPool` run as streams of one HTTP/2
+connection. The checks named here are in `tests/link/net_fetch_async_h2_pool`
+unless another case is given.
+
+**Which fetches share.** `HttpClientOrigin.matches` asks for the same origin and
+route, proxy (its credentials included), roots file, distrusted keys,
+`OutboundPolicy` object and response header cap. Anything else opens a
+connection of its own: `origin: another port opens its own connection`, and
+`trust roots:`, `distrusted keys:`, `no policy and a policy:`, `two policies:`,
+`response header limit:` and `proxy: another setting opens its own connection`.
+The `dns` settings are not compared, so a fetch that names another resolver uses
+the connection already open. A policy is not asked about the address again for a
+fetch that joins: it accepted that address when the connection was opened.
+
+The pool is read and the options are copied once, when the fetch starts, so the
+settings a connection is shared under are the ones it was verified with, on
+every redirect hop (`roots changed while a pooled fetch is redirected do not
+open its connection to a fetch that trusts only them`, in
+`tests/link/net_fetch_async_https`). A fetch that starts without a pool shares
+no connection, even when one is attached before it ends (`a pool attached with
+other roots while a fetch is redirected is not given its connection`).
+
+**What bounds it.** Open streams stay at the lower of the server's
+`SETTINGS_MAX_CONCURRENT_STREAMS` and the client's 100, and at one until the
+server's SETTINGS arrive (`the server never saw more than its 4 streams`). At most
+`maxParked` fetches (1024) wait for a stream or for the connection to open; the
+next is answered `HTTP_E_POOL_FULL` before anything is sent (`with 4 streams
+open and 2 fetches waiting, 3 more are answered HTTP_E_POOL_FULL at once`, `the
+3 refused were never sent`).
+
+The line forms before the server's choice of
+protocol is known, so it bounds the first fetches to a server that then picks
+HTTP/1.1 too. A request the server left unprocessed waits again without being
+counted, so those waiting can pass `maxParked` by as many as were running
+(`with the line full, a GOAWAY that processed nothing has all 8 answered, none
+HTTP_E_POOL_FULL`).
+
+A fetch in line is held to its own deadlines (`with no
+stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs
+arrive`), and one whose turn comes too late is not sent (`a request whose turn
+comes after its totalTimeoutMs is not sent`; the wait's own timer nearly always
+ends it first, so no check fails without the last look at the clock before it is
+sent). A pool has places for 64 shared
+connections; with all in use, another key's fetch gets a connection of its own,
+which no check reaches.
+
+**What is sent twice.** A stream above a GOAWAY's last id, or reset with
+`REFUSED_STREAM` before its answer began, goes once more on a fresh connection,
+a POST included (`only the 10 the GOAWAY left unprocessed
+were sent again, POSTs, once each`, `one refused twice is an error`). A fetch
+whose stream the connection refused to open, so that nothing of it was sent,
+takes the same second try. A request the server may have processed is not sent
+again over HTTP/2 (`POST /drop-6/: none is sent twice`, `a connection that dies
+after its GOAWAY fails the 2 requests it had processed`). A server that answers this falsely can have a
+request processed twice, at most.
+
+**What one fetch can do to another.** Every fetch on the connection reads for
+all of them, so one that ends early hands the socket on (`the others go on, on
+the same connection`). `tests/link/net_fetch_async_wake` is a model of that
+hand-off, not a run of `fetch.ts`: it cancels and times out the reading task,
+and its control without the hand-off leaves 299 of 300 tasks waiting. A fetch that
+leaves hands on what it had read (`an answer read by the fetch that leaves wakes
+the one it is for`).
+
+A fetch parked on the socket cannot be woken by another, so it looks again
+within 50 ms if bytes waited for room to be written when it parked, and within a
+second if none did, even when some have come to wait since: when the fetch that waited for room is stopped, the rest still goes
+out (`the POST beside it is sent whole once the server reads again`).
+
+A stalled fetch ends alone at its
+`readTimeoutMs`, which bytes for other streams do not start again (`a stalled
+fetch times out while others on its connection are answered`, `the others go on,
+on the same connection`).
+
+**When a connection is given up.** A fetch that times out on a connection takes
+it out of the pool when the server has been silent for that fetch's
+`readTimeoutMs` with a request to answer (`a connection that went silent takes no
+further fetch`, `short deadlines give up a connection silent for readTimeoutMs`).
+
+With `readTimeoutMs` at 0 it is half of the shorter of `totalTimeoutMs` and the
+policy's own `totalTimeoutMs`, or 30 seconds when neither sets one (`with only totalTimeoutMs, a connection that went silent takes no
+further fetch`), and a cancelled fetch asks the same (`nor when the fetch it left
+unanswered was cancelled`).
+
+The silence counts from the first request sent after the server's last bytes.
+A `totalTimeoutMs` that ends sooner does not (`a fetch whose own deadline is short
+leaves the connection to the others`), and neither does a fetch that times out
+while it waits for a stream. A server that breaks the connection fails every
+fetch on it.
+
+**What it costs, recorded open (HF-18).** A shared connection holds five descriptors
+(its socket and two socket pairs that wake tasks) and each waiting fetch one more, so a program that parks many needs a matching
+`ulimit -n`: past it a fetch fails with `HTTP_E_IO` before `maxParked` is
+reached.
+
+A fetch handed a pool keeps about 6 KB (21 KB over plain http)
+until the function that made the pool returns: a loop that never ends should
+make a pool for each batch, and `close()` it, since a dropped pool leaves its
+idle connections and their descriptors open. `tests/link/net_fetch_async_h2_pool_flat` shows that
+form flat over 40 pools of 100 fetches; one pool held for the whole program
+grows, which no check measures.
+
+`FetchPool.close()` lets go of a connection still being opened as well (`close()
+lets go of a connection that is still being opened`), so it and its descriptors
+go with the fetches that wait on it (`and neither leaves a descriptor open`).
+
+**Proxies and policies.** HTTP/2 to an origin behind a proxy runs inside the
+CONNECT tunnel, itself HTTP/1.1; the proxy sees only the origin's authority (`h2:
+through a CONNECT proxy`, `h2: which was asked for the origin's authority`). An
+outbound policy is asked before the connection, in the same place as for
+HTTP/1.1 ([outbound.md](outbound.md)).
+
+Against another implementation, the `fetch-node-h2:` checks of
+`tests/suite/net.js` run both clients against Node's
+`http2.createSecureServer`: a GET, a POST, a streamed body, trailers and a
+followed redirect, over connections Node reports as `h2` and without an error.
+
+No check drips a body over HTTP/2: the `overdue` that would end it is the one
+the PING check above reaches, and HF-9 pins a drip over HTTP/1.1.
+
 ## Fuzzing
 
-Not fuzzed. The one thing on the wire the module parses itself is the two-byte
+Not fuzzed, and over HTTP/2 the path from the server's bytes to the response is
+not fuzzed as a whole either: the checks above and those of
+[http2-client.md](http2-client.md) are what it rests on. The one thing on the
+wire the module parses itself is the two-byte
 header and four-byte trailer of a zlib body under `decodeContent`, pinned by
-the checks under [Content codings](#content-codings). The rest of the response goes
+the checks under [Content codings](#content-codings). The rest of an
+HTTP/1.1 response goes
 through `Http1ResponseParser`, which `tests/fuzz/targets/http1-client.ts`
 fuzzes, and the URL and `Location` through `urlParse` and `urlResolve`, which
 `url.md` covers. What else it parses is trusted configuration: the proxy
@@ -424,10 +631,13 @@ new one, a POST included (`the close is seen before a GET is sent, and it goes
 on a fresh connection`, `and so does a POST, which no retry could send`).
 
 One the server closes under a request, before a byte of the answer, is retried
-once on a new connection for an idempotent method and never for a POST (`a GET
+once on a new connection for an idempotent method and never for a POST, unless
+the server said over HTTP/2 that it did not process it ([HTTP/2](#http2)): `a GET
 a kept connection closes under, before any byte of answer, is sent again on a
 new one`, the same for a PUT and a DELETE, `a POST is not sent twice: it fails
-with HTTP_E_IO`); a request whose answer was cut off part way, or that a kept
+with HTTP_E_IO`.
+
+A request whose answer was cut off part way, or that a kept
 connection never answers, is not sent again (`a GET whose answer was cut off
 part way is not sent again`, `nor one a kept connection never answers: it is
 HTTP_E_READ_TIMEOUT`).
@@ -628,13 +838,8 @@ decoder, and an empty body never feeds it. The clamp of a larger cap to
 by `a maxBodyBytes past what one array holds still decodes`, shows only on a
 decoded body near 2 GB. No check reaches the `reader === null`
 fallbacks in `HttpClientDecoder.room` and `HttpClientDecoder.read`, because the
-first `feed` builds the reader, or the `crc === null` answer,
-`GZIP_ERR_HEADER`, in `HttpClientInflater.gzipHeader` and the same test in its
-`stream`, because `start` builds the tables for every gzip body. Nor does one
-reach the answers of `HttpClientInflater` and its helpers for a window or an
-index outside its buffers, which its own bookkeeping keeps inside them: those
-tests are what lets the compiler prove that a corrupt body cannot panic the
-program.
+first `feed` builds the reader. The answers no input reaches in the reader
+itself are listed with [compress.md](compress.md) COMP-28.
 
 **Mutation sweep.** Hand-placed mutants of `std/net/fetch.ts`, each run
 against `link/net_http_fetch`, `link/net_http_fetch_f64` and

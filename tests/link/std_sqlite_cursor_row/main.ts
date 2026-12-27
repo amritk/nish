@@ -15,9 +15,11 @@ import {
   OPEN_READWRITE,
   SQLITE_BLOB,
   SQLITE_MISUSE,
+  SQLITE_NULL,
   SQLITE_RANGE,
   SQLITE_SCHEMA,
   SQLITE_TEXT,
+  SQLITE_TOOBIG,
   Cursor,
   openDatabase,
 } from "nish/sqlite";
@@ -91,7 +93,10 @@ export const main = (): i32 => {
           "ALTER TABLE t ADD COLUMN late INTEGER DEFAULT 9;" +
           "WITH RECURSIVE c(x) AS (SELECT 301 UNION ALL SELECT x + 1 FROM c WHERE x < 310)" +
           " INSERT INTO t SELECT x, x, x, '', x'', x, x * 2 FROM c;" +
-          "CREATE INDEX ts ON t (s DESC);"
+          "CREATE INDEX ts ON t (s DESC);" +
+          "CREATE TABLE u (id INTEGER PRIMARY KEY, v, big BLOB);" +
+          "INSERT INTO u VALUES (1, 5000000007, zeroblob(1000000)), (2, -5000000007, NULL)," +
+          " (3, 9223372036854775807, NULL), (4, -9223372036854775807 - 1, NULL), (5, NULL, NULL);"
       )
       .isOk()
   );
@@ -196,6 +201,39 @@ export const main = (): i32 => {
   t.ok("  and readRow on it is MISUSE", i32Err(idx.readRow(ints, spans, text), SQLITE_MISUSE));
   t.ok("  and selectRow on it takes the list", idx.selectRow(pair).isOk());
   t.ok("  which readRow refuses with MISUSE", i32Err(idx.readRow(ints, spans, text), SQLITE_MISUSE));
+
+  // Integers whose halves both count and differ, so neither can be lost,
+  // swapped or sign-extended on its way back.
+  const u = db.openCursor("u", "id,v,big").expect("open u");
+  const most: i64 = 9223372036854775807;
+  const five: i64 = 5000000007;
+  t.ok("integers: selectRow v", u.selectRow([1]).isOk());
+  t.ok("  first", u.first().expect("first") && u.readRow(ints, spans, text).isOk());
+  t.eqI64("  5000000007", ints[0], five);
+  t.ok("  next", u.next().expect("next") && u.readRow(ints, spans, text).isOk());
+  t.eqI64("  -5000000007", ints[0], -five);
+  t.ok("  next", u.next().expect("next") && u.readRow(ints, spans, text).isOk());
+  t.eqI64("  the largest i64", ints[0], most);
+  t.ok("  next", u.next().expect("next") && u.readRow(ints, spans, text).isOk());
+  t.eqI64("  the smallest i64", ints[0], toI64(-1) - most);
+  ints[0] = toI64(-7);
+  for (let i = 0; i < 3; i++) spans[i] = -7;
+  t.ok("  next", u.next().expect("next") && u.readRow(ints, spans, text).isOk());
+  t.eqI64("  NULL's integer is 0", ints[0], toI64(0));
+  t.ok("  and its span is NULL, 0, 0", spans[0] === SQLITE_NULL && spans[1] === 0 && spans[2] === 0);
+
+  // 2148 reads of a 1000000-byte blob need more bytes than an i32 can say.
+  const often = new Array<i32>(2148);
+  for (let i = 0; i < often.length; i++) often[i] = 2;
+  const manyInts = new Array<i64>(2148);
+  const manySpans = new Array<i32>(3 * 2148);
+  for (let i = 0; i < manyInts.length; i++) manyInts[i] = toI64(-7);
+  for (let i = 0; i < manySpans.length; i++) manySpans[i] = -7;
+  t.ok("2148 MB of columns: selectRow", u.seekRowid(toI64(1)).expect("seek") && u.selectRow(often).isOk());
+  t.ok("  readRow is TOOBIG", i32Err(u.readRow(manyInts, manySpans, buf), SQLITE_TOOBIG));
+  t.ok("  and writes no ints or spans", allI64(manyInts, toI64(-7)) && allI32(manySpans, -7));
+  t.ok("close u", u.close().isOk());
+
   t.ok("close", cur.close().isOk());
   t.ok("endRead", db.endRead().isOk());
   t.ok("close the database", db.close().isOk());

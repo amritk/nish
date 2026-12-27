@@ -266,6 +266,12 @@ other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
 given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
 [Cross-compiling](cross-compiling.md).
 
+**`--lib static` or `--lib shared`** — makes `--link <file>` write a library
+for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
+exported functions and the runtime's `nish_` entry points. It needs
+`--emit-header <file.h>` too, and exits 2 without it:
+[Building a library for C](building-a-library.md).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
@@ -703,13 +709,13 @@ Applied, `n / 2` reads `toI32(n / 2)`, and the warning is gone. Apply a
 run's edits together, from the end of the file back, each placed in the
 original text: `a / b / c` gets two edits that both insert `toI32(` at one
 place, and applied that way they nest, `toI32(toI32(a / b) / c)`. Wrapping
-arithmetic (`NL8007`) and `>>>` on an `i32` (`NL8008`) get no `review`: no
+arithmetic (`NL8007`) and `>>>` on an `i8`, `i16` or `i32` (`NL8008`) get no `review`: no
 spelling of them reads the same under Node without costing an instruction
 here. A division gets none either in a generic function; where an operand's
 type differs from the conversion's; for an `i64` or `u64`, which no
 conversion leaves alone; for a `/=` on a field, an element or a ranged
 target, or with a comment before it; or in a file that binds a name
-`toI32`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
+`toI32`, `toI8`, `toI16`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
 [the language reference](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md).
@@ -829,6 +835,9 @@ must be freed), and `--target <triple>` writes the module for another target.
 `-I <dir>`, `-D <name>[=<value>]` and `--std <name>` tell `clang` how to read
 the header, `--include <path>` also binds the headers it includes from there,
 and `--max-ast-bytes <n>` raises the limit on what `clang` may write.
+For a header with `static` functions, or macros the overrides file gives a
+signature, it also writes a C file beside the module, for you to compile with
+the program.
 [Binding a C library](c-import.md) is the whole story.
 
 ## Generating message classes: `nish proto`
@@ -864,21 +873,25 @@ The flags:
 | `--presence` | a `hasX` field for each optional property with no `default`: whether the input gave its key |
 | `--camel` | `snake_case` properties as `camelCase` fields |
 | `--coerce` | mark every class `coerce: true`, so [`jsonDecodeCoerce`](standard-library.md#taking-what-can-be-read-coerce) repairs a bad value instead of failing |
-| `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
+| `--allow-unknown <name>` | keep a keyword `nish schema` does not know as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 | `--formats-as-tags` | keep `format` as a `@format` tag in the JSDoc instead of checking it |
+| `--emit-schema` | the other way: `nish schema --emit-schema <module.ts> -o <schema.json>` writes the schema of a module `nish schema` wrote. Only `--check` goes with it |
 
 The module's header names the schema's file, its `$id`, its SHA-256 and the
 flags that shaped it, quoted so the line pastes back into a shell, so
 `--check` in CI fails when either the schema or the
 command line moved since the module was written.
 
+[A schema from a module](schema-classes.md#a-schema-from-a-module) says what
+`--emit-schema` keeps and what it refuses.
+
 ## Exit codes
 
 | Code | Meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file or schema, or `--check` finding the module stale |
+| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
 | 2 | usage error: an unknown flag, a missing argument, no input files |
 | 3 | toolchain error: no usable `clang`, or the link failed (the `.ll` files are still written); for `nish upgrade`, no answer from the release server, or the installer failed; for `nish c-import`, `clang` cannot run |
 | 70 | internal compiler error: a bug in `nish`, not in your program — please [report it](https://github.com/amritk/nish/issues) with the input, the command line and the message it printed |

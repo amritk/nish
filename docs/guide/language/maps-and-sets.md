@@ -214,11 +214,13 @@ This prints `ada`, `grace`, `total 121`, `x` and `y`, one to a line. The
 test in the second loop skips an age no person has and stops adding past a
 million, which is what proves `total += age` fits an `i32`.
 
-There is no `entries()`, because a `[key, value]` pair holds two types, a
-tuple, which Nish does not have; `ages.forEach((age, name) => ...)` hands you both
-instead (see [forEach](#foreach)). Walking a `Map` directly would mean walking
-its entries, so it is refused with the rewrite: walk `keys()` and call `get`,
-or walk `values()`.
+A `Map` or `Set` has no `entries()`, and `for...of` over a `Map` itself is
+refused. To walk keys with their values, call
+`ages.forEach((age, name) => ...)` (see [forEach](#foreach)). A walk that has to
+stop early, or to assign a local, walks `keys()` and calls `get`, because a
+`forEach` callback cannot `break`, `return` from the function around it, assign that
+function's locals or read its `let`s. For the values alone, walk `values()`,
+and `for...of` walks a `Set`'s elements.
 
 <!-- nish:err NL2375 -->
 ```ts

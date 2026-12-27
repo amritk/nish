@@ -837,9 +837,7 @@ static void nish_par_oom(void) {
 #ifdef NISH_PAR_WASM
   nish_wasm_oom();
 #else
-  nish_panic_claim();
-  (void)!write(2, "nish: out of memory\n", 20);
-  nish_fatal_exit();
+  nish_oom();
 #endif
 }
 

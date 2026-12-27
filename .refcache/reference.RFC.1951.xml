@@ -1,0 +1,12 @@
+<reference anchor="RFC1951" target="https://www.rfc-editor.org/info/rfc1951">
+  <front>
+    <title>DEFLATE Compressed Data Format Specification version 1.3</title>
+    <author fullname="P. Deutsch" initials="P." surname="Deutsch"/>
+    <date month="May" year="1996"/>
+    <abstract>
+      <t>This specification defines a lossless compressed data format that compresses data using a combination of the LZ77 algorithm and Huffman coding, with efficiency comparable to the best currently available general-purpose compression methods. This memo provides information for the Internet community. This memo does not specify an Internet standard of any kind.</t>
+    </abstract>
+  </front>
+  <seriesInfo name="RFC" value="1951"/>
+  <seriesInfo name="DOI" value="10.17487/RFC1951"/>
+</reference>

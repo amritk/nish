@@ -21,7 +21,6 @@ import {
   WASI_SYSROOT,
   buildCaseIn,
   buildDir,
-  caseArgs,
   caseCompile,
   caseCompileArgs,
   caseCompiles,
@@ -57,15 +56,19 @@ import {
   shown,
   skip,
   spawnNish,
+  specimensOf,
   stripHeader,
+  EXACT,
+  goldenCases,
+  picks,
 } from "./harness.js"
 
 const EVERY_SHARD = {
   seed: { gate: "seed.error !== undefined", seconds: 0 },
   compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
-  fileFixtures: { gate: "fileFixtureCases.includes(name)", seconds: 0.2 },
+  fileFixtures: { gate: 'picks("fileFixtures")', seconds: 0.2 },
   nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.6 },
-  panicOracle: { gate: "panicOracle(", seconds: 0 },
+  panicOracle: { gate: 'picks("panicOracle")', seconds: 0 },
   panicOracleFloor: { gate: "only === undefined", seconds: 0 },
   netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
   netSetOption: { gate: '"net_set_option".includes(only)', seconds: 0.3 },
@@ -127,13 +130,8 @@ export const fileSections = async () => {
     const exists = (name, ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))
     const kindOf = (name) =>
       ["err", "stdout"].find((ext) => exists(name, ext)) ?? (exists(name, "out") ? "linked" : "compiled")
-    const byKind = Map.groupBy(selectedCases, kindOf)
-    const specimens = [false, true]
-      .map((threads) =>
-        (byKind.get("linked") ?? []).find((name) => caseArgs(name).includes("--threads") === threads)
-      )
-      .filter((name) => name !== undefined)
-    const shardOf = new Map(specimens.map((name) => [name, 1]))
+    const byKind = Map.groupBy(goldenCases, kindOf)
+    const shardOf = new Map(specimensOf(byKind.get("linked") ?? []).map((name) => [name, 1]))
     for (const group of byKind.values()) {
       let next = 0
       for (const name of group.filter((other) => !shardOf.has(other))) {
@@ -192,18 +190,6 @@ export const fileSections = async () => {
   }
 
   /**
-   * The fixtures, made once in `build/test` before any section runs, because
-   * the cases run natively here and under Node in the differential section,
-   * which may be another shard.
-   */
-  const prepareFileCases = () => {
-    const made = makeFileFixtures(buildDir, { large: true })
-    // Without them file_open_errors would print other errnos and fail with a
-    // diff that does not say why, so a fixture that could not be made is named.
-    check("file fixtures: the FIFO and the socket file_open_errors opens were made", made.ok, made.detail)
-  }
-
-  /**
    * The fixtures are made under a directory whose absolute socket path is longer
    * than `sun_path` (#1405): an absolute bind there is truncated to a stray
    * socket outside the directory, and only a relative bind leaves one in it.
@@ -232,15 +218,27 @@ export const fileSections = async () => {
       }
     }
   }
-  if (
+  const needsFileFixtures =
     !only ||
     "file_".includes(only) ||
     only.startsWith("file_") ||
     "wasi".includes(only) ||
     selectedCases.length === 0 ||
     selectedCases.some((name) => fileFixtureCases.includes(name))
-  ) {
-    prepareFileCases()
+  // The fixtures, made once in `build/test` before any section runs, because
+  // the cases run natively here and under Node in the differential section,
+  // which may be another shard. An exact run makes them whatever it picks,
+  // since any section may run every case.
+  const prepareFileCases = () => (needsFileFixtures ? makeFileFixtures(buildDir, { large: true }) : null)
+  const fileFixtures = prepareFileCases()
+  if (picks("fileFixtures") && fileFixtures !== null) {
+    // Without them file_open_errors would print other errnos and fail with a
+    // diff that does not say why, so a fixture that could not be made is named.
+    check(
+      "file fixtures: the FIFO and the socket file_open_errors opens were made",
+      fileFixtures.ok,
+      fileFixtures.detail
+    )
     checkFileFixturesLongPath()
   }
 
@@ -606,9 +604,9 @@ export const fileSections = async () => {
 
   // Each case is reported as soon as every case before it has been, so the log
   // moves while the corpus runs and a slow case is still named where it sits.
-  const caseRuns = new Array(selectedCases.length).fill(null)
+  const caseRuns = new Array(goldenCases.length).fill(null)
   let reported = 0
-  await pool(selectedCases, defaultJobs(), async (name, at) => {
+  await pool(goldenCases, defaultJobs(), async (name, at) => {
     caseRuns[at] = await runCase(name)
     caseCompiles.set(name, caseRuns[at].compiled)
     while (reported < caseRuns.length && caseRuns[reported] !== null) {
@@ -638,7 +636,7 @@ export const fileSections = async () => {
   // mismatch, fails here in about a second rather than hanging the next run that
   // meets a loop. `sh -c 'kill -9 $$'` is a death before the bound: it must be
   // named by its signal, not reported as the timeout.
-  if (!only || "native run limit".includes(only)) {
+  if (picks("nativeRunLimit") && (!only || "native run limit".includes(only))) {
     const limit = { ...NATIVE_RUN_LIMIT, timeout: 500 }
     const started = Date.now()
     const slept = await runNative("native run limit", "sleep", ["3"], {}, limit)
@@ -662,7 +660,7 @@ export const fileSections = async () => {
   // The windows section once cleared a case's `.ll` with its state, and the
   // sections after it in the same shard skipped the case in silence. Either half
   // of the fix keeps those checks; each is held on its own here.
-  if (SHARD === 1) {
+  if (SHARD === 1 && picks("caseReaders")) {
     const dir = path.join(buildDir, "case-readers")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(path.join(dir, "kept.d"), { recursive: true })
@@ -716,7 +714,7 @@ export const fileSections = async () => {
   // shard would fail when the check broke. Section A is the only place that
   // names a case's `.ll` under `buildDir` (the accessors above are handed it as
   // `dir`); a section that compiles a case itself writes it under a name of its own.
-  if (SHARD === 1) {
+  if (SHARD === 1 && picks("caseLlByHand")) {
     const byHand = llByHand(SUITE.files)
     // runCase's output and perf_clamp_quiet's own compile: each names exactly
     // one site.
@@ -749,7 +747,7 @@ export const fileSections = async () => {
   // panic path it claims to recognise, in a function listed as clean, and must
   // refuse every one; and the same function with an unproven site, which it
   // must leave alone.
-  {
+  if (picks("panicOracle")) {
     const fn = (panics) => ({ functions: [{ name: "f", symbol: "f", module: "m.ts", panics }] })
     const clean = fn([
       { kind: "oom", allowed: true },
@@ -801,7 +799,7 @@ export const fileSections = async () => {
   // a symbol spelling the oracle stopped recognising would take this to zero.
   // A shard reads only the cases dealt to it (`caseShard`), about one shard's share of
   // the corpus's 2,861 functions, so the floor is shared out the same way.
-  if (only === undefined) {
+  if (only === undefined && EXACT === null) {
     const read = caseRuns.reduce((sum, run) => sum + run.panicFunctions, 0)
     const floor = Math.floor(500 / SHARDS)
     check(
@@ -821,7 +819,7 @@ export const fileSections = async () => {
   // turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
   // A constant with no `case` is written as the `default:` name. The source is
   // read as text, so the check also fails when it finds fewer than 20 names.
-  if (SHARD === 1 && selects("panics", "deny_panics")) {
+  if (SHARD === 1 && picks("panicKinds") && selects("panics", "deny_panics")) {
     const source = fs.readFileSync(path.join(root, "src", "analysis/panics.ts"), "utf8")
     const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map(
       (m) => m[1]
@@ -901,7 +899,7 @@ export const fileSections = async () => {
   // `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
   // an `i32` key each have one, an `f64` key none. Each program builds under
   // `--deny-panics`, as the guide's Maps and sets page says it does.
-  if (SHARD === 1 && selects("map_seed", "panics")) {
+  if (SHARD === 1 && picks("mapSeed") && selects("map_seed", "panics")) {
     // Under build/, not a temporary directory: `linkNative` keeps the `.ll` it
     // links as a specimen the end of the run links again.
     const dir = path.join(buildDir, "map-seed")
@@ -1433,7 +1431,7 @@ export const file2Sections = () => {
   // (NL2718), but IR compiled for the host reaches `--profile wasm` unchecked.
   // runtime-wasm.c answers each -38 (`ENOSYS`), so such a module links, imports
   // nothing, and every call says there is no file system: an `Err` of 38.
-  if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
+  if (picks("fileWasmStubs") && (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only))) {
     if (has("wasm-ld")) {
       const stubsTs = path.join(buildDir, "file_wasm_stubs.ts")
       const stubsLl = path.join(buildDir, "file_wasm_stubs.ll")
@@ -1884,6 +1882,28 @@ export const fnrefSections = () => {
         .filter((l) => l.includes("Enumer") || l.includes("enumeration"))
         .join("\n") || gLl.slice(0, 2000)
     )
+    // The small signed integers' own DWARF types (WP99 S2).
+    const narrowSrc = path.join(fnrefDir, "small_signed_g.ts")
+    fs.writeFileSync(
+      narrowSrc,
+      "const widen = (a: i8, b: i16): i32 => toI32(a) + toI32(b)\nexport const main = (): i32 => widen(toI8(1), toI16(2))\n"
+    )
+    const narrowOut = path.join(fnrefDir, "narrow-ir") + path.sep
+    const narrowIr = spawnNish([narrowSrc, "-g", "-o", narrowOut], { cwd: root, encoding: "utf8" })
+    const narrowLlPath = path.join(narrowOut, "small_signed_g.ll")
+    const narrowG =
+      narrowIr.status === 0 && fs.existsSync(narrowLlPath)
+        ? fs.readFileSync(narrowLlPath, "utf8")
+        : shown(narrowIr)
+    check(
+      "-g: an i8 is a signed 8-bit DWARF integer and an i16 a 16-bit one",
+      narrowG.includes('!DIBasicType(name: "signed char", size: 8, encoding: DW_ATE_signed_char)') &&
+        narrowG.includes('!DIBasicType(name: "short", size: 16, encoding: DW_ATE_signed)'),
+      narrowG
+        .split("\n")
+        .filter((l) => l.includes("DIBasicType"))
+        .join("\n") || narrowG.slice(0, 2000)
+    )
     // A nullable reference's tag 0 is `null`: its enumeration names it, so a
     // debugger prints `h = null` rather than `0`.
     const gnSrc = path.join(fnrefDir, "fnref_gn.ts")
@@ -2155,11 +2175,9 @@ export const rejectConstRefusedInitializerSections = () => {
   // names. A `const` whose initializer is refused is declared as the error type,
   // and each case here uses one afterwards; the count is what says those uses
   // stayed silent rather than each reporting `Unknown identifier` or `Unknown function`.
-  for (const name of [
-    "reject_const_refused_initializer",
-    "reject_rng_array_zero_fill",
-    "reject_arrow_as_value",
-  ]) {
+  for (const name of picks("constRefused")
+    ? ["reject_const_refused_initializer", "reject_rng_array_zero_fill", "reject_arrow_as_value"]
+    : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2188,7 +2206,7 @@ export const rejectConstRefusedInitializerSections = () => {
   // `reject_hygiene_held` has a type error and an unread local. The local's
   // finding is held until everything else passes, so the count is what says the
   // type error was reported alone; a `.err` substring could not.
-  for (const name of ["reject_hygiene_held"]) {
+  for (const name of picks("hygieneHeld") ? ["reject_hygiene_held"] : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2210,13 +2228,15 @@ export const rejectConstRefusedInitializerSections = () => {
   // The same blind spot for the handle pass: each `.err` line names one refusal,
   // and the count says nothing else was found, so a check that starts firing
   // twice, or on a body it should skip (an arrow lifted out of its method), fails.
-  for (const [name, count] of [
-    ["reject_ffi_handle_arrow_using", 2],
-    ["reject_ffi_handle_dispose_forms", 15],
-    ["reject_ffi_handle_walk_forms", 8],
-    ["reject_ffi_handle_walk_ctor_param", 6],
-    ["reject_ffi_handle_walk_function_type", 2],
-  ]) {
+  for (const [name, count] of picks("handleRefusals")
+    ? [
+        ["reject_ffi_handle_arrow_using", 2],
+        ["reject_ffi_handle_dispose_forms", 15],
+        ["reject_ffi_handle_walk_forms", 8],
+        ["reject_ffi_handle_walk_ctor_param", 6],
+        ["reject_ffi_handle_walk_function_type", 2],
+      ]
+    : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2238,7 +2258,7 @@ export const rejectConstRefusedInitializerSections = () => {
   // The same blind spot for the parser: the literal skips the broken property to
   // its `,` and parses the next one, where abandoning the literal would report
   // every token after it.
-  if (!only || "reject_computed_skip".includes(only)) {
+  if (picks("computedSkip") && (!only || "reject_computed_skip".includes(only))) {
     const r = caseCompile("reject_computed_skip")
     const errors =
       r === null
@@ -2255,6 +2275,9 @@ export const rejectConstRefusedInitializerSections = () => {
 }
 
 export const unsafeGetSetSections = () => {
+  if (!picks("unsafeGetSet")) {
+    return
+  }
   // `nish:unsafe` under Node: `runtime/nish.mjs` answers the import and installs the
   // five functions, so `unsafe_get_set` and `unsafe_wrapping` run unmodified and must
   // print the `.out` the native round trip in section A is held to -- the wraps at
@@ -2272,9 +2295,61 @@ export const unsafeGetSetSections = () => {
       `--- native (.out)\n${want}--- node\n${shown(run)}`
     )
   }
+
+  // ---- small_signed_prelude: toI8 and toI16 under Node ---------------------------
+  //
+  // An `i64` or `u64` is a BigInt under `runtime/nish.mjs`, where a conversion wraps
+  // it as the native one does; a number clamps, and NaN is 0. #2793.
+  if (!only || "small_signed_prelude".includes(only)) {
+    const probe =
+      "process.stdout.write([toI8(300n), toI8(-1n), toI8(-129n), toI16(40000n), toI16(-1n), " +
+      "toI8(300), toI8(-300), toI8(NaN), toI16(40000), toI16(-40000)].join(' '))"
+    const ran = spawnSync("node", ["--import", path.join(root, "runtime", "nish.mjs"), "-e", probe], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check(
+      "small_signed_prelude: under runtime/nish.mjs toI8 and toI16 wrap a BigInt and clamp a number",
+      ran.status === 0 && ran.stdout === "44 -1 127 -25536 -1 127 -128 0 32767 -32768",
+      shown(ran)
+    )
+    // The hint names two ways out, and each one compiles: a guard never proves an
+    // `i8` or `i16` operation, the same sum in `i32` is proven from 0 up, and
+    // where an operand may be negative `wrappingAdd` on the `i32`s is no site.
+    const hintDir = path.join(buildDir, "small_signed_prelude")
+    fs.rmSync(hintDir, { recursive: true, force: true })
+    fs.mkdirSync(hintDir, { recursive: true })
+    const guard = "  if (x < 0 || x > 60 || y < 0 || y > 60) {\n    return toI8(0)\n  }\n"
+    const build = (name, body, imports = "") => {
+      const file = path.join(hintDir, `${name}.ts`)
+      fs.writeFileSync(file, `${imports}export const add = (a: i8, b: i8): i8 => {\n${body}}\n`)
+      // strict: the hint is the default build's, so this one takes no `--allow-panics`.
+      return spawnSync(NISH, [file, "-o", path.join(hintDir, `${name}.ll`)], { encoding: "utf8" })
+    }
+    const inI8 = build("narrow", `  const x = a\n  const y = b\n${guard}  return x + y\n`)
+    const inI32 = build("wide", `  const x = toI32(a)\n  const y = toI32(b)\n${guard}  return toI8(x + y)\n`)
+    const wrapped = build(
+      "wrapped",
+      "  return toI8(wrappingAdd(toI32(a), toI32(b)))\n",
+      'import { wrappingAdd } from "nish:unsafe"\n'
+    )
+    check(
+      "small_signed_prelude: a guarded i8 sum is refused with the hint to compute in i32, and both sums the hint describes compile",
+      inI8.status === 1 &&
+        inI8.stderr.includes(
+          "no `i8` operation is ever proven, so compute in `i32` and convert the result with `toI8`, which keeps its low bits: a guard that holds each `i32` between 0 and a limit proves the operation, and where one may be negative, `wrappingAdd(x, y)` from `nish:unsafe` is exact on widened `i8`s"
+        ) &&
+        inI32.status === 0 &&
+        wrapped.status === 0,
+      `${shown(inI8)}\n${shown(inI32)}\n${shown(wrapped)}`
+    )
+  }
 }
 
 export const arenaUsingExitPathsSections = () => {
+  if (!picks("arenaUsingExitPaths")) {
+    return
+  }
   // #224: a `nish/threads` program prints the same under Node, through the path
   // docs/RUN_UNDER_NODE.md documents, as it does natively. The std bodies are the
   // sequential meaning and are what Node runs, so a reduce whose blocking used
@@ -2494,6 +2569,9 @@ export const arenaUsingExitPathsSections = () => {
 }
 
 export const rangeExportSections = () => {
+  if (!picks("rangeExport")) {
+    return
+  }
   // WP15 §2.4, the build-mode rule (`hostVisible` in `src/checker/visibility.ts`). A
   // `--link` build with no sidecar, no wasm and no C function declared is its own
   // final link, so an exported function takes the facts its call sites prove:
@@ -2631,6 +2709,9 @@ export const rangeExportSections = () => {
 }
 
 export const ctorEmptyInitSections = () => {
+  if (!picks("ctorEmptyInit")) {
+    return
+  }
   // ---- #740: a constructor's prologue writes `this` ------------------------------------
   // The field initialisers are stored outside the written body, so an empty
   // constructor's `this` is written, while a method that only reads it, and an
@@ -2664,6 +2745,9 @@ export const ctorEmptyInitSections = () => {
 }
 
 export const fnrefEscapeJoinHeapSections = () => {
+  if (!picks("fnrefEscapeJoinHeap")) {
+    return
+  }
   // --- WP93 S1: NL2736's skip for a heap argument changes no allocation ---
   // A call through a set mixing a member that keeps `p` with one that does not
   // is admitted when `p` is a field or element read (`fnref_escape_join_heap`).
@@ -2739,6 +2823,9 @@ export const fnrefEscapeJoinHeapSections = () => {
 }
 
 export const fbS4CountedPanicsSections = () => {
+  if (!picks("fbS4CountedPanics")) {
+    return
+  }
   // Fastest S4: the early index test decides once whether a counted loop's
   // checks can fire; it never drops one. In `fb_s4_counted_panics` the limit
   // reaches `xs.length`; each other case sets the preheader's flag through one
@@ -2932,6 +3019,9 @@ export const fbS4CountedPanicsSections = () => {
 }
 
 export const closureNoAllocSections = () => {
+  if (!picks("closureNoAlloc")) {
+    return
+  }
   // --- WP93 S4: a closure allocates nothing ---
   // `closure_no_alloc` makes closures, keeps them in a local, a stack array and
   // a stack object's field, returns them and calls them: its module calls no
@@ -3011,6 +3101,9 @@ export const closureNoAllocSections = () => {
 }
 
 export const genConstraintIfaceMethodSections = () => {
+  if (!picks("genConstraintIfaceMethod")) {
+    return
+  }
   // --- WP60 S1: `<T extends I>` moves no IR ---
   // A method call through `T extends Counter`, where `Counter` is an interface
   // that declares `bump`, binds `T` to the class at each call site just as a
@@ -3022,6 +3115,223 @@ export const genConstraintIfaceMethodSections = () => {
       "gen_constraint_iface_method: a call through `T extends <interface>` lowers to the same IR as through `T extends <class>`",
       golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
       "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
+    )
+  }
+
+  // --- WP60 S2: a `Dyn<I>` set of one is the direct call ---
+  // `Dyn<Shape>` that only `Square` ever enters lowers to `Square*` with no tag
+  // and its call to `@Square.area` with no dispatcher (docs/wp60-dyn-dispatch.md
+  // §2.3): the IR equals the program that names `Square`, once each file's own
+  // name is taken out.
+  if (!only || "dyn_set_of_one".includes(only)) {
+    const named = (name) =>
+      fs.readFileSync(path.join(casesDir, `${name}.ll`), "utf8").replaceAll(name, "<case>")
+    const dyn = named("dyn_set_of_one")
+    check(
+      "dyn: a set of one is the direct call",
+      dyn === named("dyn_set_of_one_direct") && !dyn.includes("$dyn."),
+      "tests/cases/dyn_set_of_one.ll and dyn_set_of_one_direct.ll differ"
+    )
+  }
+
+  // --- WP60 S2: `Dyn<I>` under the debug profile ---
+  // Each `dyn_*` case links under `--profile debug`, whose dispatchers check the
+  // tag on entry, and prints its `.out` all the same. dyn_call's debug IR then
+  // has `areaOf`'s value retagged to 9, which no member of `Shape`'s set of
+  // three holds: the debug binary must panic with the set message. The speed
+  // golden has no check to reach.
+  if (!only || "dyn_debug".includes(only)) {
+    const dynDir = path.join(buildDir, "dyn-debug")
+    fs.mkdirSync(dynDir, { recursive: true })
+    const cases = fs
+      .readdirSync(casesDir)
+      .filter((f) => /^dyn_.*\.ts$/.test(f))
+      .map((f) => f.slice(0, -3))
+    // A case with no `main` of its own links with the shared driver, as
+    // section A links it, and prints what its `test` returns.
+    for (const name of cases) {
+      const src = path.join(casesDir, `${name}.ts`)
+      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
+      const hasEntry = /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(
+        fs.readFileSync(src, "utf8")
+      )
+      const ll = path.join(dynDir, `${name}.ll`)
+      const exe = path.join(dynDir, name)
+      const emitted = spawnNish([src, "--profile", "debug", "-o", ll], { cwd: root, encoding: "utf8" })
+      const built =
+        emitted.status === 0
+          ? linkNative(exe, ll, { driver: hasEntry ? null : DRIVER_C, libm: true })
+          : emitted
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        `${name}: --profile debug prints its .out`,
+        ran.status === 0 && `${ran.stdout}`.trim() === want,
+        shown(ran)
+      )
+    }
+
+    const ll = path.join(dynDir, "dyn_call.ll")
+    const emitted = spawnNish([path.join(casesDir, "dyn_call.ts"), "--profile", "debug", "-o", ll], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+    const call = "call i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } %s)"
+    check(
+      "dyn_debug: the debug dispatcher checks its tag by a switch over the set",
+      ir.includes(call) &&
+        /switch i32 %\d+, label %dyn\.outside\d* \[ i32 1, label %dyn\.inside\d* i32 2, label %dyn\.inside\d* i32 3,/.test(
+          ir
+        ),
+      emitted.stderr +
+        ir
+          .split("\n")
+          .filter((l) => l.includes("dyn"))
+          .join("\n")
+    )
+    const callLine = ir.split("\n").find((l) => l.includes(call))
+    if (callLine !== undefined) {
+      const forged = ir.replace(
+        callLine,
+        "  %forged = insertvalue { i32, %struct.Shape* } %s, i32 9, 0\n" +
+          callLine.replace("%struct.Shape* } %s)", "%struct.Shape* } %forged)")
+      )
+      const forgedLl = path.join(dynDir, "dyn_debug_forged.ll")
+      fs.writeFileSync(forgedLl, forged)
+      const exe = path.join(dynDir, "dyn_debug_forged")
+      const built = linkNative(exe, forgedLl, { driver: DRIVER_C, libm: true })
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        "dyn_debug: a forged tag outside the set panics under --profile debug",
+        built.status === 0 &&
+          ran.status !== 0 &&
+          `${ran.stderr}`.includes("holds a class outside its place's set"),
+        shown(ran)
+      )
+    }
+    const speed = fs.readFileSync(path.join(casesDir, "dyn_call.ll"), "utf8")
+    check(
+      "dyn_debug: the speed golden checks no tag",
+      !speed.includes("dyn.outside") && !speed.includes("outside its place's set"),
+      speed
+        .split("\n")
+        .filter((l) => l.includes("$dyn"))
+        .join("\n")
+    )
+  }
+
+  // --- WP60 S2: a place's set across modules ---
+  // A parameter is reached from another module through an import and its alias,
+  // from itself, and through a call whose arguments swap the parameters. Each
+  // set is the union of what every module stores, and a class only another
+  // place holds stays out of it (docs/wp60-dyn-dispatch.md §2.4). The program
+  // links as a whole, which is what lets its exported functions take a `Dyn`.
+  if (!only || "dyn_modules".includes(only)) {
+    const dynDir = path.join(buildDir, "dyn-modules")
+    fs.mkdirSync(dynDir, { recursive: true })
+    const member = (name, n) =>
+      `export class ${name} implements Shape {\n  id(k: i32): i32 {\n    return ${n} + k\n  }\n}\n`
+    fs.writeFileSync(
+      path.join(dynDir, "shapes.ts"),
+      `import { Dyn } from "nish:dyn"
+export interface Shape {
+  id(k: i32): i32
+}
+${member("A", 100)}${member("B", 200)}${member("C", 300)}${member("E", 500)}export const show = (s: Dyn<Shape>): i32 => s.id(1)
+export const next = (n: i32, s: Dyn<Shape>): Dyn<Shape> => (n > 0 ? next(n - 1, s) : s)
+export const swap = (n: i32, a: Dyn<Shape>, b: Dyn<Shape>): i32 => (n > 0 ? swap(n - 1, b, a) : a.id(2))
+export const local = (): i32 => show(new A())
+`
+    )
+    fs.writeFileSync(
+      path.join(dynDir, "main.ts"),
+      `import { Dyn } from "nish:dyn"
+import { Shape, A, B, C, E, show as display, next, swap, local } from "./shapes"
+export const main = (): i32 => {
+  const far: Dyn<Shape> = next(2, new C())
+  const own: Dyn<Shape> = new E()
+  console.log(\`\${local()} \${display(new B())} \${far.id(3)} \${own.id(4)}\`)
+  console.log(\`\${swap(3, new A(), new B())} \${swap(2, new A(), new B())}\`)
+  return 0
+}
+`
+    )
+    const want = "101 201 303 504\n202 102\n"
+    for (const profile of ["speed", "debug"]) {
+      const outDir = path.join(dynDir, profile)
+      fs.mkdirSync(outDir, { recursive: true })
+      const exe = path.join(outDir, "dyn_modules")
+      const built = spawnNish(
+        [
+          path.join(dynDir, "main.ts"),
+          "--allow-panics",
+          "--profile",
+          profile,
+          "-o",
+          outDir + path.sep,
+          "--link",
+          exe,
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        `dyn_modules: --profile ${profile} calls each module's class`,
+        ran.status === 0 && ran.stdout === want,
+        shown(ran)
+      )
+      if (profile !== "speed" || built.status !== 0) {
+        continue
+      }
+      const ir = fs
+        .readdirSync(outDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => fs.readFileSync(path.join(outDir, f), "utf8"))
+        .join("\n")
+      // The classes the dispatcher behind the call inside `fn` can run.
+      const defined = (fn) => ir.split(/^define /m).find((d) => d.split("\n")[0].includes(`@${fn}(`)) ?? ""
+      const setOf = (fn) => {
+        const dispatcher = /call [^@\n]*@(\$dyn\.[\w.$]+)\(/.exec(defined(fn))?.[1] ?? "no dispatcher"
+        return [...defined(dispatcher).matchAll(/@([A-Z])\.id\(/g)]
+          .map((m) => m[1])
+          .sort()
+          .join("")
+      }
+      const sets = ["show", "swap"].map((fn) => `${fn}:${setOf(fn)}`).join(" ")
+      check(
+        "dyn_modules: a parameter's set is the union over the modules, and no more",
+        sets === "show:AB swap:AB",
+        sets
+      )
+    }
+  }
+
+  // --- WP60 S2: `-g` in a module that cannot name what a `Dyn` brings it ---
+  // The link cases' own builds pass no `-g`. Under it, a module describes a
+  // class it never imported: `Tone`'s one class by a forward declaration, as
+  // it holds no layout for it, and the `Label` a method returns in full.
+  for (const [name, module, described] of [
+    ["dyn_unnamed_class", "main", /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/],
+    ["dyn_unnamed_in_template", "generic", /name: "Crate"[^\n]*elements: /],
+    ["dyn_unnamed_signature", "main", /name: "Label"[^\n]*elements: /],
+  ]) {
+    if (only && !name.includes(only)) {
+      continue
+    }
+    const outDir = path.join(buildDir, `${name}-g`)
+    fs.mkdirSync(outDir, { recursive: true })
+    const dir = path.join(root, "tests", "link", name)
+    const exe = path.join(outDir, name)
+    const flags = ["--allow-panics", "-g", "-o", outDir + path.sep, "--link", exe]
+    const built = spawnNish([path.join(dir, "main.ts"), ...flags], { cwd: root, encoding: "utf8" })
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const ir = built.status === 0 ? fs.readFileSync(path.join(outDir, `${module}.ll`), "utf8") : ""
+    check(
+      `${name}: -g describes the class ${module}.ts does not import and prints expected.out`,
+      ran.status === 0 &&
+        ran.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8") &&
+        described.test(ir),
+      shown(ran)
     )
   }
 }

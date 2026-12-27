@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build an Nish .ll module (plus optional C sources) into a native binary.
 #
-#   scripts/build.sh <module.ll> [more .ll/.c files...] -o <out> [--profile debug|speed|size|wasm|wasm-host|wasi|napi]
+#   scripts/build.sh <module.ll> [more .ll/.c files...] -o <out> [--profile debug|speed|size|wasm|wasm-host|wasi|napi] [--lib static|shared]
 #
 # The C runtime is eighteen translation units and is named as one: an input
 # <dir>/runtime.c also compiles <dir>/runtime-text.c, the strings and the digits
@@ -101,6 +101,20 @@
 # The instrumented link needs the compiler-rt profile runtime (Ubuntu:
 # libclang-rt-<ver>-dev; it ships with Apple clang and Homebrew llvm).
 # docs/wp9-optimisation.md reports what PGO buys on the benchmark suite.
+#
+# Library (WP99 S14): `--lib static` writes <out> as an archive (.a) and `--lib
+# shared` as a shared object (.so, or a .dylib on macOS), for a C program to
+# link. Every input is compiled to native position-independent code, joined
+# into one object, and every symbol is made local except the program's exports
+# and the nish_* names runtime/nish.h declares, so nothing else of the runtime,
+# a package or a --link-source file can clash with the host's own names.
+#   --lib-exports <file>   the exports, one symbol a line; `nish --link --lib`
+#                          writes it. Without it, every external function of
+#                          the .ll inputs is an export.
+# Native speed, size and debug profiles only, not Windows, with runtime.c among
+# the inputs. There is no LTO: the host's linker need not be LLVM's. A static
+# library's host links -lm, -pthread and each --link-lib itself
+# (docs/guide/using-nish/building-a-library.md).
 #
 # Threads (WP20 T0): `--threads` compiles every input with -DNISH_THREADS, which
 # makes the arena and the RNG seed in runtime/runtime.c thread-local. Pass it
@@ -239,6 +253,23 @@
 #                            that source with this profile's flags, and link
 #                            nothing.
 #                            `nish run` keys its cache on them.
+#   --link-include <dir>     after a --link-source or --link-depends: compile
+#                            that one source, and no other, with -I<dir>, an
+#                            absolute path (`nish.link.includeDirs`, WP99 S11).
+#   --link-define <define>   after the same two: compile that one source with
+#                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
+#   --link-dir <dir>         debug, speed and size only: look for every
+#                            --link-lib in <dir>, an absolute path, first
+#                            (-L<dir>). `nish.link.libraryDirs`.
+#   --link-prebuilt <file>   debug, speed and size only: link the .a or .o file,
+#                            an absolute path, as it is, after the sources.
+#                            `nish.link.staticLibraries` and `objects`.
+#   --link-framework <name>  a macOS link only: -framework <name>.
+#                            `nish.link.frameworks`.
+#   --link-rpath <path>      debug, speed and size only, and no Windows target:
+#                            a run path of the binary, $ORIGIN, a path under
+#                            $ORIGIN/ or an absolute one; macOS is given
+#                            @loader_path for $ORIGIN. `nish.link.rpath`.
 #
 # Works on Linux (clang + lld preferred, GNU ld tolerated) and macOS (Apple ld64
 # or Homebrew llvm). Set CC to pick a compiler (default: clang on PATH).
@@ -266,9 +297,17 @@ wasm_opt=""                            # what the build line says of wasm-opt; s
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
+link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
+link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
+link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
+link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a package ships
+link_frameworks=()                     # --link-framework <name>
+link_rpaths=()                         # --link-rpath <path>
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
 cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
+lib=""                                 # --lib static|shared: a library for a C host (WP99 S14)
+lib_exports=""                         # --lib-exports <file>: the library's exports, one symbol a line
 windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
 darwin=0                               # 1 for --target <arch>-apple-darwin (WP78 S2)
 cross_flags=()                         # what --target adds to every compile and the link
@@ -292,6 +331,15 @@ while [ $# -gt 0 ]; do
     --sysroot)
       [ -n "${2-}" ] || { echo "error: --sysroot needs a directory" >&2; exit 2; }
       cross_sysroot="$2"; shift 2 ;;
+    --lib)
+      case "${2-}" in
+        static|shared) ;;
+        *) echo "error: --lib takes static or shared, not '${2-}'" >&2; exit 2 ;;
+      esac
+      lib="$2"; shift 2 ;;
+    --lib-exports)
+      [ -f "${2-}" ] || { echo "error: --lib-exports: '${2-}' is not a file" >&2; exit 2; }
+      lib_exports="$2"; shift 2 ;;
     --runtime-objects) objects_to="$2"; shift 2 ;;
     --runtime-from) objects_from="$2"; shift 2 ;;
     --sqlite-objects) sqlite_to="$2"; shift 2 ;;
@@ -326,6 +374,41 @@ while [ $# -gt 0 ]; do
         *) echo "error: --link-depends takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_depends="$2"; shift 2 ;;
+    --link-include|--link-define)
+      [ ${#link_sources[@]} -gt 0 ] || [ -n "$link_depends" ] || { echo "error: $1 follows the --link-source or --link-depends it is for" >&2; exit 2; }
+      if [ "$1" = --link-include ]; then
+        case "${2-}" in
+          /*) [ -d "$2" ] || { echo "error: --link-include: $2 is not a directory" >&2; exit 2; } ;;
+          *) echo "error: --link-include takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+        esac
+        link_flags+=("-I$2")
+      else
+        [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*(=.*)?$ ]] || { echo "error: --link-define takes NAME or NAME=VALUE, not '${2-}'" >&2; exit 2; }
+        link_flags+=("-D$2")
+      fi
+      link_flag_of+=(${#link_sources[@]}); shift 2 ;;
+    --link-dir)
+      case "${2-}" in
+        /*) [ -d "$2" ] || { echo "error: --link-dir: $2 is not a directory" >&2; exit 2; } ;;
+        *) echo "error: --link-dir takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_dirs+=("-L$2"); shift 2 ;;
+    --link-prebuilt)
+      case "${2-}" in
+        /*.a|/*.o) [ -f "$2" ] || { echo "error: --link-prebuilt: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-prebuilt takes the absolute path of a .a or .o file, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_prebuilt+=("$2"); shift 2 ;;
+    --link-framework)
+      [[ "${2-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || { echo "error: --link-framework takes a framework name of letters, digits, _ . + and -, not '${2-}'" >&2; exit 2; }
+      link_frameworks+=(-framework "$2"); shift 2 ;;
+    --link-rpath)
+      # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+      case "${2-}" in
+        /*|'$ORIGIN'|'$ORIGIN/'*) ;;
+        *) echo "error: --link-rpath takes \$ORIGIN, a path under \$ORIGIN/ or an absolute path, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_rpaths+=("$2"); shift 2 ;;
     --pgo-generate) pgo=(-fprofile-generate); shift ;;
     --pgo-use)
       [ -f "$2" ] || { echo "error: --pgo-use: profile '$2' not found (run the instrumented binary, then llvm-profdata merge)" >&2; exit 2; }
@@ -530,6 +613,22 @@ if [ -n "$sqlite_to" ] || [ -n "$sqlite_from" ]; then
   [ -z "$sqlite_to" ] || [ -z "$sqlite_from" ] || { echo "error: --sqlite-objects and --sqlite-from are two different builds" >&2; exit 2; }
   [ -z "$sqlite_to" ] || [ -z "$objects_to$objects_from" ] || { echo "error: --sqlite-objects compiles runtime/sqlite/ alone, without --runtime-objects or --runtime-from" >&2; exit 2; }
 fi
+[ -z "$lib_exports" ] || [ -n "$lib" ] || { echo "error: --lib-exports takes --lib" >&2; exit 2; }
+if [ -n "$lib" ]; then
+  case "$profile" in
+    debug|speed|size) ;;
+    *) echo "error: --lib takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+  esac
+  [ "$windows" = 0 ] || { echo "error: --lib does not take --target $cross_target: a Windows library is not supported" >&2; exit 2; }
+  [ ${#pgo[@]} -eq 0 ] || { echo "error: --lib does not take --pgo-*" >&2; exit 2; }
+  [ -z "$objects_to$objects_from$modules_at$sqlite_to$sqlite_from" ] || { echo "error: --lib compiles its own objects, without --runtime-objects, --runtime-from, --module-objects, --sqlite-objects or --sqlite-from" >&2; exit 2; }
+  # The nish_* names a library exports are read from the nish.h beside it.
+  lib_runtime=""
+  for i in "${inputs[@]}"; do
+    case "$i" in */runtime.c|runtime.c) lib_runtime="$(dirname -- "$i")" ;; esac
+  done
+  [ -n "$lib_runtime" ] || { echo "error: --lib needs runtime/runtime.c among its inputs" >&2; exit 2; }
+fi
 [ -n "$out" ] || [ -n "$objects_to" ] || [ -n "$sqlite_to" ] || [ -n "$link_depends" ] || { echo "error: -o <out> is required" >&2; exit 2; }
 
 # The runtime is eighteen translation units, and a caller names one: whoever passes
@@ -654,6 +753,7 @@ fi
 gfx_dir=""
 gfx_prefix=""
 if [ "$gfx_wanted" = 1 ]; then
+  [ -z "$lib" ] || { echo "error: the module calls runtime/gfx/, which --lib cannot put in a library" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
     *) echo "error: the module calls runtime/gfx/, which the $profile profile cannot link: SDL3 and wgpu-native are native libraries; use the debug, speed or size profile" >&2
@@ -924,9 +1024,10 @@ esac
 # not list a file an assembler `.incbin` reads, nor a header that would shadow
 # a listed one if it appeared later (docs/security/package-link.md, PL-6, PL-10).
 if [ -n "$link_depends" ]; then
+  depends=(${link_flags[@]+"${link_flags[@]}"} -Wno-unused-command-line-argument -M "$link_depends")
   case "$profile" in
-    debug) exec "$CC" "${common[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
-    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
+    debug) exec "$CC" "${common[@]}" "${depends[@]}" ;;
+    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
     *) echo "error: --link-depends takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
 fi
@@ -1312,18 +1413,159 @@ fi
 # under `set -u` is a fatal "unbound variable" -- bash 4.4 made it legal, which is
 # why Linux never noticed. `pgo`, `elf`, `strip_flag` and `libs` are all empty on
 # ordinary builds, so please do not simplify these back.
+if [ -n "$lib" ]; then
+  # A native object in place of LTO bitcode, which a host's linker may not
+  # read, and default visibility: what is not listed below is made local.
+  native_compile=(-fPIC)
+  for flag in "${compile[@]}"; do
+    case "$flag" in -flto|-fvisibility=hidden) ;; *) native_compile+=("$flag") ;; esac
+  done
+fi
 case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_objects "${native_compile[@]}" ;; esac
 # A package's own C sources join the inputs here, after the runtime's halves
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
-# its .c name on the one link line, with the profile's flags.
-if [ ${#link_libs[@]} -gt 0 ] || [ ${#link_sources[@]} -gt 0 ]; then
+# its .c name on the one link line, with the profile's flags, unless it has a
+# --link-include or --link-define: those are one package's, and a flag on the
+# link line is every input's, so such a source is compiled here on its own.
+# The files a package ships built follow, then where to look and what for.
+if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_prebuilt[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
   case "$profile" in
-    debug|speed|size) inputs+=(${link_sources[@]+"${link_sources[@]}"}) ;;
-    *) echo "error: --link-lib and --link-source take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    debug|speed|size) ;;
+    *) echo "error: --link-lib, --link-source, --link-dir, --link-prebuilt, --link-framework and --link-rpath take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
+  link_darwin="$darwin"
+  if [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; then link_darwin=1; fi
+  if [ ${#link_frameworks[@]} -gt 0 ] && [ "$link_darwin" = 0 ]; then
+    echo "error: --link-framework takes a macOS link" >&2; exit 2
+  fi
+  if [ ${#link_rpaths[@]} -gt 0 ] && [ "$windows" = 1 ]; then
+    echo "error: --link-rpath: a Windows binary has no run path" >&2; exit 2
+  fi
+  source_compile=("${compile[@]}")
+  if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi
+  for ((n = 0; n < ${#link_sources[@]}; n++)); do
+    own=()
+    for ((i = 0; i < ${#link_flags[@]}; i++)); do
+      if [ "${link_flag_of[$i]}" = $((n + 1)) ]; then own+=("${link_flags[$i]}"); fi
+    done
+    if [ ${#own[@]} = 0 ]; then inputs+=("${link_sources[$n]}"); continue; fi
+    make_work
+    "$CC" "${source_compile[@]}" "${own[@]}" -c "${link_sources[$n]}" -o "$work/link$n.o" &
+    pids+=("$!")
+    inputs+=("$work/link$n.o")
+    # As for the runtime's objects above: clang does not run dsymutil for these.
+    # A static library is no linked image, and a shared one asks for its own.
+    if [ "$debug" = 1 ] && [ -z "$lib" ] && [ "$(uname -s)" = Darwin ]; then dsym=1; fi
+  done
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
+  # Every object goes before every archive: GNU ld takes from an archive only
+  # what an input before it asked for.
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) ;; *) inputs+=("$i") ;; esac
+  done
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) inputs+=("$i") ;; esac
+  done
+  link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
+  for i in ${link_rpaths[@]+"${link_rpaths[@]}"}; do
+    # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+    if [ "$link_darwin" = 1 ]; then i="${i/#'$ORIGIN'/@loader_path}"; fi
+    link_libs+=(-Xlinker -rpath -Xlinker "$i")
+  done
 fi
-case "$profile" in
+# --lib: one object holding every input, with nothing global but the names on
+# `$work/keep`, then an archive of it or a shared object linked from it.
+llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, else the system's
+  local tool
+  tool=$("$CC" "-print-prog-name=llvm-$1")
+  if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; return; fi
+  command -v "$1" || { echo "error: --lib needs llvm-$1 or $1" >&2; return 1; }
+}
+build_library() {
+  local i n=0 darwin=0 objects=() joined=() flags=(${cross_flags[@]+"${cross_flags[@]}"}) defines=() name threaded nm ar objcopy
+  case "$(uname -s)" in Darwin) darwin=1 ;; esac
+  nm=$(llvm_tool nm)
+  if [ "$lib" = static ]; then ar=$(llvm_tool ar); fi
+  if [ "$darwin" = 0 ]; then objcopy=$(llvm_tool objcopy); fi
+  # Joining objects does not compare a thread-local `nish_arena` with a plain
+  # one, which the ordinary link refuses, so a half-threaded build stops here.
+  for i in ${lls[@]+"${lls[@]}"}; do
+    if grep -q '^@nish_arena = external thread_local' "$i"; then threaded=1; else threaded=0; fi
+    if [ "$threaded" != "$threads" ] && grep -q '^@nish_arena = external ' "$i"; then
+      echo "error: $i and the runtime differ on --threads: pass it to both nish and build.sh, or to neither" >&2
+      exit 2
+    fi
+  done
+  make_work
+  for i in "${inputs[@]}"; do
+    case "$i" in *.o|*.a) objects+=("$i"); continue ;; esac
+    n=$((n + 1))
+    objects+=("$work/lib$n.o")
+    # clang warns of the C-only flags `native_compile` holds on a .ll.
+    "$CC" "${native_compile[@]}" -Wno-unused-command-line-argument -c "$i" -o "$work/lib$n.o" &
+    pids+=("$!")
+  done
+  join_jobs || { echo "error: a module did not compile" >&2; exit 1; }
+
+  if [ -n "$lib_exports" ]; then
+    cat -- "$lib_exports" > "$work/exports"
+  else
+    # An external definition has no linkage or visibility word after `define`.
+    for i in ${lls[@]+"${lls[@]}"}; do
+      { grep -E '^define ' "$i" || true; } |
+        { grep -Ev '^define (dso_local )?(internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|hidden|protected) ' || true; } |
+        sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p'
+    done > "$work/exports"
+  fi
+  # The preprocessor drops nish.h's comments, which name functions a host
+  # cannot call.
+  if [ "$threads" = 1 ]; then defines=(-DNISH_THREADS=1); fi
+  "$CC" -E -P ${defines[@]+"${defines[@]}"} ${flags[@]+"${flags[@]}"} "$lib_runtime/nish.h" > "$work/nish.i" || exit 1
+  grep -oE 'nish_[A-Za-z0-9_]+' "$work/nish.i" > "$work/entries"
+
+  if [ "$lld" = 1 ]; then flags+=(-fuse-ld=lld); fi
+  "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "${objects[@]}" -o "$work/all.o" || exit 1
+  # Mach-O spells a C name with a leading underscore, and ld64 fails on a
+  # listed name nothing defines, so the list is cut to what is defined.
+  "$nm" -g --defined-only "$work/all.o" | sed -nE 's/^[0-9a-fA-F]* *[A-Za-z] //p' > "$work/defined"
+  if [ "$darwin" = 1 ]; then sed 's/^_//' "$work/defined" > "$work/plain"; mv "$work/plain" "$work/defined"; fi
+  name=$(grep -vxFf "$work/defined" "$work/exports" | head -n 1 || true)
+  [ -z "$name" ] || { echo "error: --lib-exports names '$name', which no input defines" >&2; exit 1; }
+  # Not a pipe: grep reads none of its input when `$work/defined` is empty, and
+  # pipefail would then fail the build on the SIGPIPE that stops sort.
+  sort -u "$work/exports" "$work/entries" > "$work/names"
+  grep -xFf "$work/defined" "$work/names" > "$work/keep" || true
+  if [ "$darwin" = 1 ]; then
+    sed 's/^/_/' "$work/keep" > "$work/plain"; mv "$work/plain" "$work/keep"
+    "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "-Wl,-exported_symbols_list,$work/keep" "$work/all.o" -o "$work/library.o" || exit 1
+  else
+    "$objcopy" "--keep-global-symbols=$work/keep" "$work/all.o" "$work/library.o" || exit 1
+  fi
+
+  if [ "$lib" = static ]; then
+    # `ar` adds to an archive that exists, so it writes a new one.
+    "$ar" rcs "$work/library.a" "$work/library.o" || exit 1
+    mv -f -- "$work/library.a" "$out"
+    return
+  fi
+  if [ "$darwin" = 1 ]; then
+    joined=(-dynamiclib -Xlinker -install_name -Xlinker "@rpath/${out##*/}" "-Wl,-exported_symbols_list,$work/keep")
+    if [ "$debug" = 1 ]; then dsym=1; fi
+  else
+    # A call from one function of the library to another stays inside it, so two
+    # Nish libraries in one process do not run each other's runtime. Data is
+    # left out of the rule: the host reads `nish_arena` through nish.h, and a
+    # host built without -fPIC holds the one copy both sides must use.
+    # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+    joined=(-shared -Xlinker -soname -Xlinker "${out##*/}" -Wl,-Bsymbolic-functions -Wl,-z,defs)
+  fi
+  if [ "$profile" != debug ]; then joined+=("${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"}); fi
+  "$CC" "${common[@]}" -Wno-unused-command-line-argument "${joined[@]}" "$work/library.o" \
+    ${link_libs[@]+"${link_libs[@]}"} "${syslibs[@]}" -o "$out"
+}
+case "$profile${lib:+ library}" in
+  *" library") build_library ;;
   debug)
     "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   speed|size)

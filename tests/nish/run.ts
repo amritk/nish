@@ -73,9 +73,12 @@
  * `expected.code`, `expected.out`, `expected.ir` and any per-module
  * `<module>.ll` golden for one that must not be. It links under the profile
  * `tests/run.js` gives it: `--profile debug` unless `tests/speed-link.txt`
- * names it or its `args` name a profile.
+ * names it or its `args` name a profile. An `expected.status` beside
+ * `expected.err` is the status that refusal exits with, 1 (a diagnostic)
+ * without the file; 2 is a usage error, and any other value, or no
+ * `expected.err`, fails the case. That compile runs with `NISH_SYSROOT` empty.
  *
- * Four things are skipped rather than passed over in silence, because a skip that
+ * Five things are skipped rather than passed over in silence, because a skip that
  * is counted is a to-do list and one that is not is a green run that proved less
  * than it looks (`.claude/testing.md`):
  *
@@ -83,7 +86,10 @@
  *     job and this runner must never write into `tests/cases`
  *   - the native round trips, when `clang` is missing
  *   - the assembly and the verify, when `llvm-as` or `opt` is missing
- *   - a `.env` case, when `env(1)` is missing or does not honour `-u`
+ *   - a `.env` case, or a link program with an `expected.status`, when `env(1)`
+ *     is missing or does not honour `-u`
+ *   - a link program with an `expected.status`, when the host is not Linux or is
+ *     its `--target`, because what `--link --target` refuses depends on the host
  *
  * Two checks `tests/run.js` makes over the same files are still not made here:
  * the cross-module `declare` / `define` attribute agreement, which wants a
@@ -716,15 +722,27 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   // `runtime.c` compiled with `-DNISH_THREADS=1` defines (WP20 T0). Reading it
   // out of the same `.args` the compile reads is what keeps the two in step.
   let threaded = false;
+  let wasmCase = false;
+  let countsMemories = false;
   const argsRead = readFileSync(`${CASES}/${name}.args`);
   const args: string | null = argsRead.isErr() ? null : argsRead.value;
   if (args !== null) {
     for (const flag of splitWhitespace(args)) {
       if (flag === "--threads") {
         threaded = true;
+      } else if (flag === "--memories") {
+        countsMemories = true;
+      } else if (flag.startsWith("wasm32")) {
+        wasmCase = true;
       }
       argv.push(flag);
     }
+  }
+  // `caseCompileArgs` in tests/suite/harness.js: a wasm32 golden pins the
+  // one-memory lowering unless its `.args` name a count.
+  if (wasmCase && !threaded && !countsMemories) {
+    argv.push("--memories");
+    argv.push("1");
   }
   // The compiler's stdout goes to a file rather than being inherited, for two
   // reasons at once: a dump flag's golden *is* that stream, and every other
@@ -969,7 +987,28 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   // IR alone and reaches the compile's own refusal.
   const windowsRefusal =
     refused && targetAt >= 0 && targetAt + 1 < flags.length && flags[targetAt + 1] === "x86_64-w64-windows-gnu";
-  const link = tools.clang && !windowsRefusal;
+  // `usageRefusal` in tests/run.js: the file names the status of a refusal made
+  // before anything compiles. `--link` provokes it, so it is passed with no clang.
+  const statusRead = readFileSync(`${dir}/expected.status`);
+  const statusText: string | null = statusRead.isErr() ? null : statusRead.value;
+  const refusedStatus = statusText !== null && trim(statusText) === "2" ? 2 : 1;
+  if (statusText !== null) {
+    if (!refused || (trim(statusText) !== "1" && trim(statusText) !== "2")) {
+      t.fail(label, `expected.status is 1 or 2, beside an expected.err: ${trim(statusText)}`);
+      return;
+    }
+    const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`;
+    const target = targetAt >= 0 && targetAt + 1 < flags.length ? flags[targetAt + 1] : "";
+    if (target.length > 0 && (process.platform !== "linux" || target === hostTriple)) {
+      t.skip(label, `\`--link --target ${target}\` is not refused this way on ${process.platform} ${process.arch}`);
+      return;
+    }
+    if (!tools.env) {
+      t.skip(label, "emptying NISH_SYSROOT needs an env(1) with -u, and the probe did not find one");
+      return;
+    }
+  }
+  const link = (tools.clang || statusText !== null) && !windowsRefusal;
   if (link) {
     argv.push("--link");
     argv.push(exe);
@@ -994,14 +1033,19 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     argv.push("debug");
   }
   const work = `${tools.work}/link_${name}`;
-  const status = spawnSyncTo(argv, `${work}.compile.out`, `${work}.compile.err`);
+  // A machine that sets NISH_SYSROOT would link where the case expects a refusal.
+  const compile: string[] = statusText === null ? [] : ["env", "NISH_SYSROOT="];
+  for (const arg of argv) {
+    compile.push(arg);
+  }
+  const status = spawnSyncTo(compile, `${work}.compile.out`, `${work}.compile.err`);
   const diagnostics = readOrEmpty(`${work}.compile.err`);
 
   const expectedErrRead = readFileSync(`${dir}/expected.err`);
   const expectedErr: string | null = expectedErrRead.isErr() ? null : expectedErrRead.value;
   if (expectedErr !== null) {
-    if (status !== 1) {
-      t.fail(label, `expected the compile to fail with 1, got ${status}`);
+    if (status !== refusedStatus) {
+      t.fail(label, `expected the compile to fail with ${refusedStatus}, got ${status}: ${trim(diagnostics)}`);
     } else {
       t.contains(label, diagnostics, trim(expectedErr));
     }

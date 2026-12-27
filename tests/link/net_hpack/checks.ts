@@ -10,7 +10,8 @@
 // the RFC's listing of the dynamic table, entry by entry, and with its size.
 // `huffmanChecks` holds every code of Appendix B, `tableChecks` the eviction
 // and size-update rules C does not reach, and `refusalChecks` every block the
-// decoder must refuse.
+// decoder must refuse. `staticChecks` holds `hpackEncodeStaticField` to the
+// bytes an `HpackEncoder` with an empty dynamic table writes.
 import {
   HPACK_ERR_HUFFMAN_EOS,
   HPACK_ERR_HUFFMAN_PADDING,
@@ -33,6 +34,7 @@ import {
   hpackDecodeInteger,
   hpackDecodeString,
   hpackEncodeInteger,
+  hpackEncodeStaticField,
   hpackEncodeString,
   hpackHuffmanDecode,
   hpackHuffmanEncode,
@@ -915,6 +917,45 @@ export const refusalChecks = (t: Suite): void => {
   t.eqI32("an integer from an empty block", hpackDecodeInteger(noneCursor, 7), HPACK_ERR_TRUNCATED);
 };
 
+/**
+ * One field through `hpackEncodeStaticField` and through a new `HpackEncoder`,
+ * under every pairing of never-indexed and Huffman: the same bytes, `plain`
+ * for a field that may be indexed and is not Huffman-coded.
+ */
+const staticStep = (t: Suite, label: string, name: string, value: string, plain: string): void => {
+  const h = new HpackHuffman();
+  const size: i32 = 4096;
+  for (const never of [false, true]) {
+    for (const huffman of [false, true]) {
+      const got: u8[] = [];
+      hpackEncodeStaticField(h, got, ascii(name), ascii(value), never, huffman);
+      const enc = new HpackEncoder(size);
+      const want: u8[] = [];
+      enc.encodeField(want, ascii(name), ascii(value), never ? HPACK_INDEX_NEVER : HPACK_INDEX_WITHOUT, huffman);
+      const how: string = `${never ? "never indexed" : "indexable"}, ${huffman ? "huffman" : "plain"}`;
+      t.eqStr(`static field, ${label}, ${how}`, hexOf(got), hexOf(want));
+      if (!never && !huffman) {
+        t.eqStr(`static field, ${label}, against hex`, hexOf(got), plain);
+      }
+    }
+  }
+};
+
+export const staticChecks = (t: Suite): void => {
+  staticStep(t, "a whole entry", ":method", "GET", "82");
+  staticStep(t, "the second value of a name", ":method", "POST", "83");
+  staticStep(t, "a name past the four-bit prefix", "user-agent", "a", "0f2b0161");
+  staticStep(t, "a name no entry has", "x-a", "b", "0003782d610162");
+  staticStep(t, "an empty value of a named entry", "accept", "", "93");
+
+  // What it appends to is kept.
+  const h = new HpackHuffman();
+  const block: u8[] = [];
+  hpackEncodeStaticField(h, block, ascii(":method"), ascii("GET"), false, false);
+  hpackEncodeStaticField(h, block, ascii(":scheme"), ascii("https"), false, false);
+  t.eqStr("static fields are appended in turn", hexOf(block), "8287");
+};
+
 /** Every check, for `main` and for the f64 twin. */
 export const hpackChecks = (): i32 => {
   const t = new Suite("hpack");
@@ -922,5 +963,6 @@ export const hpackChecks = (): i32 => {
   huffmanChecks(t);
   tableChecks(t);
   refusalChecks(t);
+  staticChecks(t);
   return t.done();
 };

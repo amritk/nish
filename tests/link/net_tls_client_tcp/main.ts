@@ -15,6 +15,8 @@
 // its root: a good chain opens and carries data both ways to close_notify;
 // a wrong name, an expired leaf, an untrusted root and a CertificateVerify
 // over other bytes each fail with their own alert, which the server reads.
+// `mldsa.ts` holds a chain signed with ML-DSA-65: its P-256 leaf opens, and a
+// leaf with an ML-DSA-65 key of its own is refused.
 import { Suite } from "nish/testing";
 import { netAddress, netClose, netLocalPort, tcpListen } from "nish:net";
 import { monotonicNanos } from "nish:process";
@@ -30,6 +32,8 @@ import {
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
+  TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
+  TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
 } from "nish/net/tls/codec";
 import { TlsClientConfig } from "nish/net/tls/client";
 import { TLS_RECORD_DONE } from "nish/net/tls/record-server";
@@ -42,15 +46,19 @@ import {
   tlsVerifyCertificateVerify,
 } from "nish/net/tls/verify";
 import { TLS_TCP_TIMED_OUT, TlsTcpClient, tlsConnect, tlsConnectWith } from "nish/net/tls-tcp";
+import { mldsa65Verify } from "nish/crypto/mldsa";
 import { X509Certificate, x509ParseCertificate } from "nish/crypto/x509";
 import { leafCertificate, leafPrivate } from "../net_tls_common/server";
 import { chainConfig, expiredLeaf, goodLeaf, loopbackRoot } from "./chain";
 import { Loop, SIGN_OTHER } from "./loop";
+import { mldsaIssuedLeaf, mldsaLeaf, mldsaLeafSignature, mldsaRoot } from "./mldsa";
 
 const CONNECTION_REFUSED: i32 = -111;
 const INVALID: i32 = -22;
 const PIPE: i32 = -32;
 const INTERNAL_ERROR: i32 = 80;
+/** `mldsa65`, the TLS SignatureScheme code point for ML-DSA-65. */
+const MLDSA65: i32 = 0x0905;
 
 /** The decimal number `text` spells, or -1. */
 const decimal = (text: string): i32 => {
@@ -80,9 +88,12 @@ const refusingAddress = (): u8[] => {
 };
 
 /** The trust holding the loopback root alone. */
-const rootTrust = (t: Suite): TlsClientTrust => {
+const rootTrust = (t: Suite): TlsClientTrust => trustOf(t, loopbackRoot());
+
+/** The trust holding the root `der` alone. */
+const trustOf = (t: Suite, der: u8[]): TlsClientTrust => {
   const roots: X509Certificate[] = [];
-  const root: X509Certificate | null = x509ParseCertificate(loopbackRoot());
+  const root: X509Certificate | null = x509ParseCertificate(der);
   if (root === null) {
     t.fail("chain: the root parses", "");
   } else {
@@ -161,6 +172,22 @@ const loopbackChecks = (t: Suite): void => {
   t.eqI32("expired: certificate_expired", expired.failure(), TLS_ALERT_CERTIFICATE_EXPIRED);
   t.eqI32("expired: the server reads it", old.peerAlert, TLS_ALERT_CERTIFICATE_EXPIRED);
   old.shutdown();
+
+  // A P-256 leaf an ML-DSA-65 root signed: the client accepts what it cannot be asked to sign with.
+  const mlTrust: TlsClientTrust = trustOf(t, mldsaRoot());
+  const issued = new Loop(chainConfig([mldsaIssuedLeaf()], ["http/1.1"]));
+  issued.run(new TlsClientConfig("localhost", ["http/1.1"]), mlTrust);
+  t.eqBool("ml-dsa issuer: opened", issued.opened, true);
+  t.eqBool("ml-dsa issuer: no wake lost", issued.failure === "", true);
+  issued.shutdown();
+
+  // A leaf whose own key is ML-DSA-65: no scheme the client offers fits it.
+  const mlLeaf = new Loop(chainConfig([mldsaLeaf()], ["http/1.1"]));
+  const unusable: TlsTcpClient = mlLeaf.run(new TlsClientConfig("localhost", ["http/1.1"]), mlTrust);
+  t.eqBool("ml-dsa leaf: not opened", mlLeaf.opened, false);
+  t.eqI32("ml-dsa leaf: bad_certificate", unusable.failure(), TLS_ALERT_BAD_CERTIFICATE);
+  t.eqI32("ml-dsa leaf: the server reads it", mlLeaf.peerAlert, TLS_ALERT_BAD_CERTIFICATE);
+  mlLeaf.shutdown();
 };
 
 /** `tlsConnect`'s failures below TLS. */
@@ -246,6 +273,43 @@ const verifyChecks = (t: Suite): void => {
   t.eqI32("chain: an unknown root", tlsClientChain(good, "localhost", june2027, untrusted), TLS_ALERT_UNKNOWN_CA);
   const selfSigned: u8[][] = [leafCertificate()];
   t.eqI32("chain: a self-signed leaf with no extensions is bad_certificate", tlsClientChain(selfSigned, "localhost", toI64(1767225700) * toI64(1000), trust), TLS_ALERT_BAD_CERTIFICATE);
+  mldsaVerifyChecks(t, content, june2027);
+};
+
+/** ML-DSA-65 in a chain and in a CertificateVerify: an issuer may have such a key, the leaf may not. */
+const mldsaVerifyChecks = (t: Suite, content: u8[], nowMs: i64): void => {
+  const trust: TlsClientTrust = trustOf(t, mldsaRoot());
+  t.eqI32("chain: a P-256 leaf under an ML-DSA-65 issuer", tlsClientChain([mldsaIssuedLeaf()], "localhost", nowMs, trust), 0);
+  const forged: u8[] = mldsaIssuedLeaf();
+  const last: i32 = toI32(forged.length) - 1;
+  if (last >= 0) {
+    forged[last] ^= 1;
+  }
+  t.eqI32("chain: its ML-DSA-65 signature altered", tlsClientChain([forged], "localhost", nowMs, trust), TLS_ALERT_BAD_CERTIFICATE);
+  const leaf: X509Certificate | null = x509ParseCertificate(mldsaLeaf());
+  if (leaf === null) {
+    t.fail("verify: the ML-DSA-65 leaf parses", "");
+    return;
+  }
+  const signature: u8[] = mldsaLeafSignature();
+  const none: u8[] = [];
+  t.eqBool("verify: the ML-DSA-65 leaf's signature is its key's", mldsa65Verify(leaf.publicKey, content, none, signature), true);
+  // The five schemes the client offers, then mldsa65's own code point, which it does not.
+  const schemes: i32[] = [
+    TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
+    TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
+    MLDSA65,
+  ];
+  let verified: i32 = 0;
+  for (const scheme of schemes) {
+    if (tlsVerifyCertificateVerify(leaf, scheme, content, signature)) {
+      verified++;
+    }
+  }
+  t.eqI32("verify: an ML-DSA-65 leaf under no scheme", verified, 0);
 };
 
 /**

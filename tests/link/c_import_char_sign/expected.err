@@ -1,0 +1,1 @@
+letters.ts:4:16: error: this module was written by nish c-import for a target whose plain `char` is unsigned, and this build's is signed: a C `char` above 127 is another number there, so regenerate the module with `nish c-import --target` for this build

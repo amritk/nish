@@ -36,9 +36,8 @@ const suiteFiles = (root) => {
  * read in place of its call, `netTcpSections()` or the same awaited. A node's
  * own file is `node.getSourceFile()`.
  *
- * A group function is one whose name ends in `Sections`, as
- * `scripts/split-suite.mjs` names them: `summarise` is called with nothing
- * too, and holds no section. The function a call was read in place of is left
+ * A group function is one whose name ends in `Sections`: `summarise` is called
+ * with nothing too, and holds no section. The function a call was read in place of is left
  * out where it is declared, so no statement is in the list twice. One that no
  * call this can follow names stays, for `dealProblems` to refuse
  * (`isUncalledGroup`), and a module nothing imports is read last, so its groups
@@ -247,7 +246,7 @@ export const lessComments = (text) =>
     .join("\n")
 
 /** `text` as if each call and list in it stood on one line. */
-export const onOneLine = (text) =>
+const onOneLine = (text) =>
   text
     .replace(/\s*\n\s*(?=\.\w)/g, "")
     .replace(/\s+/g, " ")

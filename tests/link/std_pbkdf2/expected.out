@@ -9,4 +9,5 @@ PASS  -1 iterations answers null
 PASS  dkLen=0 answers null
 PASS  dkLen=-1 answers null
 PASS  c=1000 keeps no more arena than c=1
-pbkdf2: 11 passed, 0 failed, 0 skipped
+PASS  Wycheproof pbkdf2_hmacsha256: 60 of 60 cases ran (all valid), 0 failed, 0 skipped
+pbkdf2: 12 passed, 0 failed, 0 skipped

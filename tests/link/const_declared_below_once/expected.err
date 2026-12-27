@@ -1,0 +1,1 @@
+order.ts:9:14: error: `LAST` is declared below the module constant `EARLIEST` on line 7 that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line

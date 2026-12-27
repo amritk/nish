@@ -8,8 +8,8 @@ PASS  signature: a character outside base64url is refused
 PASS  signature: one character past a group is refused
 PASS  signature: one byte too many is refused
 PASS  signature: an empty one is refused
-PASS  signature: text that decodes past the 1024-byte buffer is refused
-PASS  signature: text longer than any signature is refused
+PASS  signature: text that decodes to a full 3309-byte buffer is refused by its length
+PASS  signature: text one character longer than any signature is refused before it is decoded
 PASS  payload: one character past a group is refused
 PASS  payload: a character outside base64url is refused
 PASS  payload: stray bits after the last byte are refused
@@ -43,4 +43,18 @@ PASS  public key: a token two bytes into a larger array verifies
 PASS  public key: the window one byte longer takes a third dot and is refused
 PASS  public key: a signature three bytes too long is refused
 PASS  public key: an empty signature is refused
-nish/crypto/jwt refusals: 45 passed, 0 failed, 0 skipped
+PASS  ML-DSA-65: the token verifies
+PASS  ML-DSA-65: verifyOnce names no audience, so it refuses the token's
+PASS  ML-DSA-65: a changed signature is refused
+PASS  ML-DSA-65: a signature one byte short is refused
+PASS  ML-DSA-65: a signature one byte long is refused
+PASS  ML-DSA-65: another payload under the same signature is refused
+PASS  ML-DSA-65: alg ML-DSA-44 is refused
+PASS  ML-DSA-65: alg ML-DSA-87 is refused
+PASS  ML-DSA-65: its token under an Ed25519 key is refused
+PASS  ML-DSA-65: its token under an HS256 key is refused
+PASS  ML-DSA-65: an EdDSA token under its key is refused
+PASS  verifyOnce: an Ed25519 key's own token is refused
+PASS  jwtMlDsa65Key: the key less its last byte is refused
+PASS  jwtMlDsa65Key: the key and one more byte is refused
+nish/crypto/jwt refusals: 59 passed, 0 failed, 0 skipped

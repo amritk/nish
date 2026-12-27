@@ -21,11 +21,12 @@ or `IfStatement` (`tests/cases/reject_top_level_stmt`); a top-level `let`
 names the reason instead (`` Top-level `let` is not supported; a module has no
 top-level code, so only `const` is available ``,
 `reject_const_top_level_let`), and `var` is refused wherever it is written
-([Forbidden constructs](forbidden-constructs-phase-0-validator.md)). Modules have no top-level code, so there is no
-initialisation order to worry about — which is exactly why a top-level `const`
-must be a value the compiler can compute for itself. The one piece of state a
-module keeps is [module storage](#module-storage), a `const` array laid out
-and zero-filled at compile time, which is a declaration, not code.
+([Forbidden constructs](forbidden-constructs-phase-0-validator.md)). A module has
+no top-level code to run, which is why a top-level `const` must be a value the
+compiler can compute for itself; the one order it keeps is that a constant
+[stands below the constants it reads](#module-constants). The one piece of
+state a module keeps is [module storage](#module-storage), a `const` array laid
+out and zero-filled at compile time, which is a declaration, not code.
 
 ## Top-level code
 
@@ -308,13 +309,14 @@ global variable**: no symbol is emitted, no initialiser runs, and every use of
 the name lowers to the value itself — `AREA` below is the literal `64` in the
 IR, not a load (`tests/cases/const_basic`, `const_fold`, `dump_checked_const`).
 That is what lets a module keep its table of kinds and limits while still
-having no top-level code and therefore no initialisation order.
+having no top-level code. Under Node the declarations do run, from the top, so
+their order is held to what works there (below).
 
 **The type annotation is required**, as on every other top-level declaration
 (`` Module constant `answer` needs a type annotation ``,
 `tests/cases/reject_const_no_annotation`), and so is an initialiser.
 
-**The type must be a number type — `i32`, `i64`, `u8`, `u16`, `u32`,
+**The type must be a number type — `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`,
 `u64`, `f32`, `f64` or `number` — or `boolean` or `string`.**
 A class or interface constant would need an allocation, and there is
 no code to run it (`` must be a number, boolean, string, or a `readonly`
@@ -326,10 +328,10 @@ a `new Array<T>(n)` or typed-array `new` of a compile-time length, which is
 
 **The initialiser is an ordinary Nish expression restricted to literals
 and other constants**: the operators of [Operators](expressions.md#operators) over numeric,
-boolean, and string literals, other module constants (declared anywhere in
+boolean, and string literals, other module constants (declared above it in
 the module, or imported), parentheses, and the
-[numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toU8`,
-`toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+[numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toI8`,
+`toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
 call, a `new` (other than [module storage](#module-storage)'s), a local, a
 parameter — is
 `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
@@ -406,10 +408,32 @@ module constant `` covers `=`, `op=`, `++` and `--`
 **A local shadows a constant of the same name**, as it would in TypeScript:
 the scope chain is consulted first (`tests/cases/const_shadow`).
 
-**A constant may name a constant declared later**, in the same module or in
-an imported one, because folding is by need rather than in source order. A
-cycle is `` Module constant `A` is defined in terms of itself ``
-(`tests/cases/reject_const_cycle`).
+**A constant names only constants declared above it.** Under Node an
+initialiser runs where it stands, so reading a constant further down the file
+throws as the module loads. That read is refused, for a native build too:
+`` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it ``
+(NL2657, `tests/cases/reject_const_declared_below`). It is the wording
+[top-level code](#top-level-code) has, and the fix is the same: move the
+constant that is read up. The rule holds for a constant table's elements and
+for a module storage's length (`reject_const_declared_below_table`,
+`reject_const_declared_below_storage`), and for an operand that `&&` or `||`
+would skip (`reject_const_declared_below_skipped`).
+- A function or arrow body and a class field's initialiser run later, so
+  they may read a constant declared anywhere in the module
+  (`tests/link/const_read_later`). In a file with
+  [top-level code](#top-level-code), declare constants above the first
+  statement: a call that runs before the constant's line fails under Node.
+  The compiler looks for one by name within the file, so it does not see a
+  call made through another module.
+- **An imported constant is not checked for order**
+  (`tests/link/const_import_order`). A module runs after the modules it
+  imports, except in an import cycle, where the program's entry decides
+  which runs first and one of them can read the other's constant too early.
+  The compiler does not report that: the native program runs, and under
+  Node the read throws `Cannot access 'Z' before initialization`. A
+  constants module that imports nothing is in no cycle.
+- A cycle is `` Module constant `A` is defined in terms of itself ``
+  (`tests/cases/reject_const_cycle`).
 
 **A string constant is a value**, so it is a receiver like any other string:
 `NAME.length` is the folded literal's byte length
@@ -432,7 +456,7 @@ code runs to build it and nothing can write it (`tests/cases/const_array_u8`,
 parameter all work, and `CLASS[c]` with `c: u8` into a 256-entry table is one
 load the bounds prover has already discharged.
 
-**The element type is `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
+**The element type is `i8`, `i16`, `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
 numbers whose bytes are their value. Anything else is
 `` Constant table `XS` cannot hold string ``
 (`tests/cases/reject_const_array_element_type`).
@@ -749,7 +773,8 @@ is the syntax error an inline object type is anywhere else
 
 **Order does not matter.** An alias may name a class, an interface or an
 alias declared further down the file, because resolution is by need rather
-than in source order — the rule module constants follow. A cycle is
+than in source order: a type is erased, so no order can fail under Node as
+a [module constant](#module-constants)'s can. A cycle is
 `` Type alias `Feet` is defined in terms of itself ``
 (`tests/cases/reject_type_alias_cycle`), the wording the constant cycle uses,
 because it is the same mistake.
@@ -1099,6 +1124,69 @@ or a `string` and keep the enum behind it.
 
 **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
 `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
+
+### Enum ordinals
+
+Two builtins read an enum as a table index. Both are global, like `toI32`, and
+both take a value of any enum, numeric or string.
+
+```ts
+enum Level { Low = 10, Mid = 20, High = 40 }
+
+export function weight(level: Level): i32 {
+  const table: i32[] = [1, 5, 25]
+  return table[enumOrdinal(level)] // no bounds check: the ordinal is integer<0, 2>
+}
+```
+
+- **`enumOrdinal(k)` is the 0-based index of `k` among its enum's distinct
+  values**, in declaration order. Its type is `integer<0, N-1>`, `N` being how
+  many distinct values the enum has, so it indexes an array known to hold `N`
+  elements with no check (`tests/cases/enum_ordinal_indexed`). Members that
+  share a value are one type ([Enums](#enums)) and so share one ordinal, and
+  the members after them count on from there
+  (`enum_ordinal_duplicate_value`). A string enum's ordinal is the one that
+  already represents it (`enum_ordinal_string`).
+- **`enumCount(k)` is `N`**, an `i32` constant. It takes a value because a call
+  has no explicit type arguments; only the type of `k` decides the answer. The
+  argument is still an ordinary expression and is evaluated, so a call in it
+  runs (`enum_count_effect`).
+- **Where the count is known as a length.** The prover reads `enumCount(k)`
+  written as an array's size, `new Array<T>(enumCount(k))`, at most as well as
+  it reads the literal `N` there. Where it does not learn the length, as for
+  `const n = enumCount(k)` and then `new Array<T>(n)`, the index needs a guard.
+  A module-level constant cannot be initialized from either builtin.
+- **What they cost.** An enum whose values are exactly `0` to `N-1` in
+  declaration order, which every string enum and every numeric enum without
+  initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
+  (`enum_ordinal_dense`). The exception is a wasm build, or one with
+  `--emit-dts`, where it is one compare and one `select`
+  (`enum_ordinal_wasm_host`). Any other enum is a `switch` from value to index,
+  and a member named in the call folds to its index (`enum_ordinal_sparse`).
+  `enumCount` emits nothing but its argument.
+- **In a generic both take a type parameter.** Each instantiation is checked
+  with `T` bound to its own type, so one body serves every enum
+  (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
+  refused there (`reject_enum_ordinal_generic_not_enum`). `--emit-ts` writes a
+  generic once, so it refuses one whose instances would be written as
+  different TypeScript, as the ordinals of a dense enum and a sparse one are
+  (NL4013).
+- **Anything but an enum is refused**:
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940,
+  `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
+- **A value that is no member.** The zero fill of `new Array<K>(n)` is the
+  number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
+  first member's (`enum_ordinal_zero_fill`), so the result is always in its
+  range.
+  A page can hand a wasm module any number as an enum, from a host function or
+  through its exported memory, and a number that is no member has ordinal 0 too
+  (`enum_ordinal_wasm_host`).
+- **In a native build an enum that holds its ordinal already is not checked**,
+  as a ranged field read from memory is not. An array, an object or a
+  `Result` that holds enums can cross to a C host, and a host that puts a
+  number that is no member in one breaks the range, so the unchecked index
+  reads outside its table. Take an `i32` from a host and `switch` it into the
+  enum.
 
 ### String enums
 
@@ -1459,7 +1547,7 @@ and on, in load order (`tests/nish/cli.ts`).
 the running compiler rather than relative to the importing file, so the same
 specifier works at any depth. A module the library does not have is
 `` Module `nish/toml` is not part of the standard library (it has:
-collections, compress/checksum, compress/deflate, compress/gzip, compress/zlib, crypto/aes, crypto/base64url, crypto/chacha20poly1305,
+collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, crypto/aes, crypto/base64url, crypto/chacha20poly1305,
 crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/p256,
 crypto/pki, crypto/pki-roots, crypto/rsa, crypto/sha256, crypto/sha512, crypto/x25519, crypto/x509, json, map, pair,
 testing, text, threads) ``
@@ -1978,8 +2066,9 @@ operands must have the same declared type.
 `super(...)`, `super.m()`, a bare `super` — is
 `` `super` is not supported: Nish has no inheritance ``
 (`reject_cls_super`). A class is never a subtype of another class, so
-every method call in a program names exactly one symbol and there is
-nothing for a vtable to decide. The widening `extends` used to provide is
+a method call names exactly one symbol unless its receiver is a
+[`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
+the classes that reach it, never a vtable. For the widening of `extends`, use
 `implements`, below: repeat the fields you were going to inherit as the
 class's first fields and name an interface that declares them. Shared
 behaviour is a free function over that interface.
@@ -3065,8 +3154,8 @@ export const main = (): void => {
   (NL2891, `closure_reject_this`).
 - **Four slots of 8 bytes.** More than four captures is NL2886
   (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
-  array or an object; anything else, a function reference among them, is
-  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  array or an object; anything else, a function reference or a `Dyn<I>` among
+  them, is NL2888 (`closure_reject_slot`, `reject_dyn_closure_capture`), and a scope, lock, guard or channel is
   NL2892 (`closure_reject_guard`).
 - **It is not compared.** `===` and `!==` on a function type some closure is
   stored as are NL2887 (`closure_reject_compare`); a test against `null` is
@@ -6127,9 +6216,10 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
   class at each instantiation, so `s.area()` is a direct call of
   `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
   has no class to run and is refused:
-  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them ``
   (NL2907; `tests/cases/reject_iface_method_on_plain`,
-  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+  `tests/link/iface_method_call`; `Dyn<Shape>` is
+  [below](#dynamic-dispatch-dyni)). Its fields still read on a plain `Shape`.
 - **A `Shape` with methods is made only by `new` of a class.** An object
   literal typed `Shape` would be a plain object under Node, with none of the
   methods:
@@ -6144,6 +6234,140 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
 - **`nish --emit-ts` prints a signature unchanged.** It is already
   TypeScript, so Node and `tsc` hold the implementing classes to it the same
   way.
+
+## Dynamic dispatch: `Dyn<I>`
+
+`Dyn<I>`, from `nish:dyn`, holds an instance of any class that implements the
+interface `I`, chosen at run time, and calls `I`'s methods on it. It is what
+a plain `I` cannot do (NL2907, above): the value carries which class it is.
+
+```ts
+import { Dyn } from "nish:dyn";
+
+const areaOf = (s: Dyn<Shape>): i32 => s.area();
+
+let s: Dyn<Shape> = new Square(3);
+if (wide) {
+  s = new Rect(2, 5);
+}
+areaOf(s);
+```
+
+**A class instance converts where it is made or held.** A `Square` that
+`implements Shape` is assignable to `Dyn<Shape>`; the value is the pair
+`{ i32 tag, %struct.Shape* object }`, the tag being the class's place
+among the classes the program converts to `Dyn<Shape>`, numbered from 1 in
+the order they are declared, generic instances last
+(`tests/cases/dyn_declared_order`). A class that does
+not declare `implements Shape` is
+`` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
+(NL2933; `tests/cases/reject_dyn_not_implemented`,
+`tests/link/dyn_not_implemented`).
+
+**A call is one switch on the tag.** `s.area()` calls
+`$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
+direct call of each class's `area` and the last class as its `default`
+arm, so LLVM can inline each arm as it does a direct call
+(`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
+A module may hold and call a `Dyn<Shape>` whose classes it neither imports
+nor could, private ones included, and use a class its methods take or
+return that it does not import either (`tests/link/dyn_unnamed_class`,
+`dyn_unnamed_signature`, `dyn_unnamed_in_template`).
+A method call on a class instance is still a direct call, `Dyn` elsewhere or
+not (`dyn_member_direct`).
+
+**The set is the place's.** The classes a dispatcher switches over are the
+ones the program puts in the value it is called on, not every class that
+implements the interface: a local holds what its initialiser and its
+assignments give it, a parameter what the calls pass, a return what the body
+returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
+One function body that serves two function arguments takes the classes of
+both (`dyn_shared_instance`).
+
+**A place it cannot follow has every class.** Where the value came by a way
+the compiler does not follow (an `await`, a parameter of a function also used
+as a value), the set is every class the program converts to `Dyn<Shape>`
+(`dyn_unfollowed`, `dyn_async`), and so it is where no class is stored into
+the place at all (`dyn_no_store`).
+
+**A program that converts one class pays nothing.** When `Square` is the only
+class converted to `Dyn<Shape>`, `Dyn<Shape>` is `%struct.Square*` with no
+tag, and the call is the direct call of `@Square.area`, byte for byte the IR
+of the program that names `Square` (`dyn_set_of_one`,
+`dyn_set_of_one_direct`, `dyn_eq_one`). A place with one class in a program
+that converts several has a dispatcher with one arm and no `switch`.
+
+**A program that converts no class still compiles.** No value of
+`Dyn<Shape>` exists, so a call on one cannot run, and its dispatcher is a
+trap (`dyn_no_conversion`).
+
+**More than eight classes at one call is warning NL9031**, a choice at run
+time where a direct call makes none (`tests/wordings/nl9031_dyn_wide_set`).
+
+**The debug profile checks the tag.** Under `--profile debug` each dispatcher
+first checks that the tag is one of its set's and panics with
+`` a `Dyn<Shape>` holds a class outside its place's set `` otherwise. No
+program should reach it; the speed profile emits no check (`tests/run.js`,
+"dyn_debug").
+
+**`===` is identity**: two `Dyn<Shape>` values are equal when they hold
+the same object (`dyn_eq`). The objects and their classes are both compared,
+so two values of different classes are never equal, even when neither class
+has a field and the two objects share an address (`dyn_eq_no_fields`).
+
+**The arena sees every member.** An argument the dispatcher hands on is
+kept wherever one member keeps it, so a loop that passes a fresh object to
+a `Dyn` call stays on the stack only when no member of the set keeps it
+(`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When every
+member keeps it, the call compiles and the object is in the arena, as for a
+direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
+
+**Members that disagree on keeping an argument are refused.** When one
+member keeps it and another does not, the call would allocate for both:
+`` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
+(NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`).
+
+**A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
+any object of the spawner's region (`reject_dyn_spawn`).
+
+**`Dyn<I>` takes one interface that declares a method.** Any other
+argument count is
+`` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
+(NL2931, `tests/link/dyn_arity`), and an interface with no method is
+`` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
+(NL2932; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
+
+**Only a class instance becomes a `Dyn`.** A plain `Shape` names no class to
+tag, and the tag of a `Dyn<Shape>` means nothing to another interface's `Dyn`:
+`` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
+(NL2934; `reject_dyn_from_plain`, `reject_dyn_widen`,
+`tests/link/dyn_from_plain`).
+
+**A `Dyn` lives in locals, parameters and returns.** A field, an array
+element, a `Map` type argument or a `Result` arm of type `Dyn<I>` is
+`` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
+(NL2935; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
+`reject_dyn_stored_map`, `reject_dyn_stored_result`,
+`tests/link/dyn_stored_field`). An arrow stored as a value cannot read one
+either, however few classes the program converts (NL2888,
+`reject_dyn_closure_capture`; [Closures](#closures)).
+
+**A `Dyn` does not cross C or the host.** Its tag is an index this
+program's dispatchers read, so a host-visible function that takes or
+returns one is
+`` Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name ``
+(NL2936; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
+`declare function` parameter refuses it as it does any other struct
+(`reject_dyn_ffi`).
+
+**Only methods are read through a `Dyn`.** A field, even one the
+interface declares, is
+`` a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead ``
+(NL2937; `reject_dyn_field_declared`, `tests/link/dyn_field`).
+
+**`nish --emit-ts` writes the import as `type Dyn<I> = I;`**, so under Node
+a `Dyn<Shape>` is the object itself and the call is JavaScript's own
+(`tests/emit-ts/imports/dyn`).
 
 ## Calling C
 
@@ -6166,7 +6390,7 @@ The spelling is TypeScript's own ambient declaration, and `declare` is a
 **A parameter is a scalar, a `CPtr`, a borrowed `string`, a typed-array
 buffer with its count or a borrowed `declare class`; a return is a scalar, a `CPtr` or
 a copied `string`** — `i32`,
-`i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
+`i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
 pointer below, `string` and `string | null` in either position, and
 [a buffer](#a-typed-array-parameter-a-buffer-and-its-count) and
 [a C struct](#a-declare-class-a-c-struct-lent-by-pointer) as a parameter. Any
@@ -6192,7 +6416,8 @@ stay correct without knowing anything about the callee.
 ABIs give the caller that job and a callee clang built reads the whole
 register, so the `declare` and every `call` carry `zeroext` on each such
 parameter and result; `toU8(511)` reaches C as 255
-(`tests/cases/ffi_narrow_zeroext`):
+(`tests/cases/ffi_narrow_zeroext`). A **parameter** carries it on every target;
+a **result** only where the C ABI promises it, [below](#calling-c):
 
 ```llvm
 declare i32 @widen_u8(i8 zeroext)
@@ -6200,7 +6425,25 @@ declare zeroext i1 @is_odd(i32)
   %3 = call i32 @widen_u8(i8 zeroext %2)
 ```
 
-Nish has no signed integer narrower than `i32`, so no argument takes `signext`.
+An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
+`signext` where those have `zeroext`; `toI8(-3)` reaches C as -3
+(`tests/cases/ffi_small_signed`):
+
+```llvm
+declare i32 @widen_i8(i8 signext)
+declare signext i16 @halve_i16(i16 signext)
+```
+
+A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
+a narrow result undefined, and a C caller there those of a narrow argument. So
+on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
+**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+
+```llvm
+declare i8 @ext8(i32)
+```
 
 ### A `string` parameter: borrowed for the length of the call
 
@@ -6561,10 +6804,12 @@ ffi.ok:
   `using` handle runs at scope exit is the compiler's call, not the program's,
   and is not captured.
 - **Not a global.** errno is a macro over a thread-local accessor in every
-  libc, so there is no `errno` symbol to declare, and `declare let errno: i32`
-  is the parser's
-  `` a module holds only `function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found `IDENT` ``
-  (`reject_ffi_errno_global`).
+  libc, so there is no `errno` symbol to declare as
+  [a C variable](#a-c-variable-declare-const-and-declare-let), and
+  `declare let errno: i32` is refused:
+  `` `declare let errno` is refused: C's `errno` is a macro over a
+  thread-local, not a variable to link against, so read it with `cErrno()`
+  from `nish:unsafe` `` (NL2921, `reject_ffi_errno_let`).
 - **Refused:** an argument (`` `cErrno` expects exactly 0 arguments, got 1 ``,
   `reject_ffi_errno_arg`), a call without the import (NL2456,
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
@@ -6992,6 +7237,49 @@ module constant is never assigned (`_use_after_close_keep_module`,
 built, and is neither lent, called, stored nor aliased (`_ctor_this_lend`,
 `_ctor_this_receiver`, `_ctor_this_store`, `_ctor_this_alias`).
 
+**Not after the handle it was opened from.** A handle opened by a `new` or
+a factory call that was lent a handle, or lent a pointer read from one, is
+**tied** to each handle that call was lent: a library may read the parent
+as it frees the child, so the child closes first
+(`tests/link/ffi_handle_tie`). The tie passes through each opening, so a
+buffer is tied to its device and to the device's instance. It is read from
+what the call is lent and nothing else, so a call whose child in fact keeps
+nothing of a handle it was lent is tied to it all the same.
+
+**Where a tied handle may go.** A lent parameter outlives the call, so a
+factory may return a handle tied only to its own parameters, and the
+caller's `using` is then tied to what the caller lent. These are refused
+(NL2939): returning a handle whose lender this function's `using` closes
+(`reject_handle_tie_return`, `_transitive`), and moving it into a field of
+an owner that does not close it first (`_field`): fields close in the
+reverse of their declaration order, so the lender's field is declared
+before the child's. `reject_handle_tie_routes` holds the other spellings.
+
+**A tied handle's other routes were closed already.** An array of handles
+(`reject_handle_tie_array`), a closure over one (`_capture`) and a `using`
+bound to a handle another block opened (`_wider`) are refused by the rules
+above, whatever the handle is tied to.
+
+**A pointer or a C struct carries the tie.** A handle opened from a local that
+holds a lender's pointer is tied to that lender (`_pointer`), and so is one
+opened from an object the lender was lent beside, such as a struct it filled
+in (`_struct`), or the struct another handle keeps in a field. A class of
+numbers, booleans and strings, or an array of them, can hold no pointer and
+carries no tie. An interface, a union or a function counts as able to hold
+one, even an interface of plain numbers.
+
+**What a closed handle left behind opens nothing.** Opening a `using` from it
+is refused: after the closed handle's block, or on a later
+pass of the loop that opened it (`reject_handle_tie_using`). So declare the
+struct in the block, or the loop body, that opens the handle filling it.
+
+**Two safe shapes are refused with them**, and opening both handles in one
+block is the way out of each. A function's object parameters and `this` count
+as one object, since any of them may be another, so a handle opened from one
+is tied to a handle that was lent beside the other. And a parent that keeps
+an object in a field may keep what it is lent, so once a child lent to it has
+closed, no second child opens from it.
+
 **Two things stay C contracts, as a buffer's count does.** The class's methods
 pass the field only to functions that use it and return, and that neither close
 what it owns nor hand it back: `freopen`, a close through a C wrapper with
@@ -6999,6 +7287,14 @@ another name, `close(fileno(p))`, or a C function returning its argument are
 not seen by the rules above. And the constructor's foreign call returns a
 pointer the object owns: two objects built from one shared pointer would both
 close it.
+
+**The tie follows pointers, not numbers or C's own memory.** A parent's pointer
+that C hands back as an integer is not followed, and neither is a C function
+that stores one open handle inside another: attach a child only to a parent
+that closes after it. A pointer or a struct is followed inside one function and
+not across a call: a helper that returns, or fills in for its caller, a struct
+holding the pointer of a handle its own `using` closes is not refused, and
+neither is a constructor that leaves its own pointer in an object it is given.
 
 ### A `declare class`: a C struct, lent by pointer
 
@@ -7042,7 +7338,7 @@ the struct's size: C may compare or hash the whole struct, and a
 `--profile wasi` (wasm32), where the struct's size and offsets are the ones
 clang gives the same C struct for that target (`tests/ffi-struct.js`).
 
-**A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+**A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, embedded by value** — C's
 `struct timespec it_value;`, not a pointer to one. A `number` field is
 refused whatever the mode and however it is spelled — in parentheses, through a
@@ -7111,7 +7407,7 @@ against clang).
 `tests/link/ffi_array_field_key`: a range from 1, a `string` key, a
 length past the limit).
 
-**An element is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or
+**An element is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or
 `f64`**: `` which has no C element layout `` (NL2814,
 `ffi_array_field_element`: a `CPtr` and a `declare class` element).
 
@@ -7303,6 +7599,109 @@ Db, got Db | null `` (`ffi_opaque_nullable`).
 C by pointer like any other `declare class`. It is now an opaque pointer, and
 `new Db()` is NL2806: a program that built one declares the C function that
 makes it instead, or gives the class the fields C lays out.
+
+### A C variable: `declare const` and `declare let`
+
+**`declare const name: T` reads a variable C defines, and `declare let
+name: T` reads and writes one** (WP99 S8). The symbol is the name, as it is
+for a `declare function`, and the program links whatever defines it:
+
+```ts
+declare const limit: i32
+declare let level: i32
+declare function reload(): void
+
+export const main = (): i32 => {
+  level = limit
+  reload()
+  return level
+}
+```
+
+```llvm
+@limit = external global i32
+@level = external global i32
+  %0 = load i32, i32* @limit
+  store i32 %0, i32* @level
+  call void @reload()
+  %1 = load i32, i32* @level
+```
+
+**Every read is a load where the source makes it, and every write a store.**
+The value is C's to change between any two of them, so it is never folded,
+and a test of it narrows nothing: copy it to a local first
+(`const held = handle`, then `held !== null`). `=`, the compound assignments,
+`++` and `--` all write (`tests/cases/ffi_global`). The load is an ordinary
+one, not a `volatile` one, so LLVM may merge two reads with no call or store
+between them: read a variable a signal handler or a device changes through a
+C function.
+
+**The type is written, and is what C declared**: `i8`, `i16`, `i32`, `i64`,
+`u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
+`declare class`, either pointer with `| null`, or a `declare class` with
+fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
+writes it from the header.
+
+**A `Name` variable is not checked for `NULL`.** A `declare function` that
+returns `Name` is checked at the call, but a read of `declare let held: Cell`
+is the plain load above, and a `NULL` in it goes back to C as a `Cell`.
+Declare the variable `Cell | null` unless C sets it before any Nish code runs
+and never clears it. `nish c-import` writes `| null` for every pointer the
+header does not mark `_Nonnull`.
+
+**A `declare class` with fields declares the struct itself, not a pointer to
+one**, and is written with `& CPtr`: `declare const origin: Point & CPtr` is
+C's `extern struct point origin;`. `Point` is its layout, and the `CPtr` is what
+the name reads as, the struct's address, so
+[`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
+out: `const now: Point = readStruct(origin)`. `readStruct` may panic
+(`ffi-null`), so a default build refuses the call: build with
+`--allow-panics`. This is the only place Nish takes an `&` between types, and
+the only pair: a plain `Point`, a `| null` or a third member is refused
+(`tests/link/ffi_global_struct_bare`). The struct is not written whole, so it
+is never `declare let`. Its layout stays in its module, so an `export` of the
+variable is refused: export a function that returns the field.
+
+Every other variable is exported and imported like a `declare function`, under
+its own name or with `as`, and an importing module reads the same symbol.
+**Only the module that declares a variable writes it**, as a TypeScript import
+is read-only: export a function there that does the write
+(`tests/link/ffi_global_modules`). Two modules may each declare one variable,
+with one type. A struct variable is declared in one module only, because each
+module's `Point` is a type of its own: export a function there that reads it.
+A local or a parameter of the same name hides it, as it hides any module name.
+
+A read or a write charges `ffi` to the function that makes it, so
+`--deny ffi` refuses the program with the chain from `main`
+(`tests/link/ffi_global_deny_ffi`).
+
+| Refused | Code | Case |
+| --- | --- | --- |
+| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32` |
+| `errno` | NL2921 | `ffi_global_errno`, `reject_ffi_errno_let` |
+| no type annotation | NL2922 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
+| an initialiser: C defines the first value | NL2923 | `ffi_global_initialiser` |
+| a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
+| `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
+| an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
+| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
+| a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
+| a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
+| an `export` of a struct variable | NL2930 | `ffi_global_struct_export` |
+| a ranged integer, a promise C never made | NL2385 | `ffi_global_range` |
+| a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
+| a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
+| `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
+| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
+
+**A program with threads reads a C variable and never writes one.** Nothing in
+the declaration says which thread owns it, so a write under `--threads`, or in
+any module of a program that imports `nish/threads`, is NL3069: set it through
+a C function that takes the library's own lock. A read is accepted, because a
+variable set once at start-up is the common case
+(`tests/link/ffi_global_threads_read`), but it is a plain load: a variable
+another thread may be writing is read through a C function too.
 
 ### A binding exported from one module
 
@@ -7693,8 +8092,9 @@ wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
 takes it. The loader passes a function through by reference when every
 value crosses as it stands, and wraps it once, at `load`, when a value
 converts. A `u32` or `u64` argument arrives signed and is read unsigned
-(`>>> 0`, `BigInt.asUintN(64, …)`); a `u8` or `u16` argument needs nothing,
-since the module zero-extends it. A `u8` or `u16` result is masked, a
+(`>>> 0`, `BigInt.asUintN(64, …)`); an `i8`, `i16`, `u8` or `u16` argument
+needs nothing, since the module extends it. A `u8` or `u16` result is masked,
+an `i8` or `i16` one is sign-extended from its low bits, a
 `boolean` crosses as 0 or 1, and a ranged integer result is checked by the
 loader's `rangeOut` (`RangeError` naming the function).
 
@@ -7708,16 +8108,22 @@ the TypeScript reading calls the same functions.
 `std/` module imports `nish/gfx/page`, a host module with no file whose
 text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
 supplies it: its functions are wasm imports from module `nish/page/gfx`,
-beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
-`nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
-is a buffer window as below, so `gfxPresentPixels` lends the caller's array
+beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+`nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
+shows a frame's pixels,
+`nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
+makes an image, and
+`nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
+writes a rectangle of one of its layers (WP113 S1). A module imports only the
+ones it calls. The first and the last are
+buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
 to the page as any window is lent: a copy with two memories, the array itself
 with `--memories 1`. In a build no page instantiates, a native one or
-`--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
+`--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
 linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-does. A call to it is no `ffi` call: it only takes the caller's pixels for
-the frame, so `--deny ffi` and `--deterministic` let a program that presents
-a buffer build (`tests/gfx/checks/present.js`). A program outside `std/`
+defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+the GPU, so `--deny ffi` and `--deterministic` let a program that presents
+a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
 that imports it is refused (NL3064,
 `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
 `tests/link/reject_page_module_user`).

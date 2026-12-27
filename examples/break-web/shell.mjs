@@ -6,14 +6,34 @@
 // break.mjs, is a second import, made only by `nish break`.
 //
 // HELP and VERSION are the built compiler's own `--help` and `--version`:
-// build.mjs writes them into the built copy and records a hash of the help in
-// its manifest, so `--check` fails once the CLI's answer drifts from the page's.
+// build.mjs writes them into the built copies of this file and version.mjs, and
+// its `--check` fails once the CLI's answer drifts from the page's. The version
+// is version.mjs's alone, so this file is the same before and after a release.
+import { version } from "./version.mjs"
 
-/** `nish --help`, as the compiler prints it; build.mjs fills it in. */
-export const HELP = ""
+/**
+ * `nish --help` with `{version}` for the version and `{wall}` for the bricks
+ * under the title, whose length follows the version's; build.mjs fills it in.
+ */
+const TEMPLATE = ""
 
-/** `nish --version`, as the compiler prints it; build.mjs fills it in. */
-export const VERSION = ""
+/** The bricks under a title `width` characters long: `wall` in src/driver/cli-style.ts. */
+const wall = (width) => {
+  const count = Math.floor((width + 1) / 5)
+  return Array.from({ length: count }, (_, i) => (i === count - 4 ? "    " : "▀▀▀▀")).join(" ")
+}
+
+/** The help that `template` gives at version `v`; build.mjs makes the template with it. */
+export const helpAt = (template, v) => {
+  const text = template.replace("{version}", () => v)
+  return text.replace("{wall}", () => wall(text.indexOf("\n")))
+}
+
+/** `nish --help`, as the compiler prints it. */
+export const HELP = helpAt(TEMPLATE, version)
+
+/** `nish --version`, as the compiler prints it. */
+export const VERSION = `nish ${version}`
 
 /** What `answer` gives for the one command that opens the game rather than printing. */
 export const OPEN = Symbol("open")

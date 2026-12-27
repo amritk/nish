@@ -62,7 +62,6 @@ int __main_argc_argv(int argc, char **argv) { return nish_c_main(argc, argv); }
 #include <fcntl.h>
 #include <io.h>
 #include <shellapi.h>
-#include <stdarg.h>
 #endif
 
 #define NISH_COLD __attribute__((noreturn, cold, noinline))
@@ -154,7 +153,12 @@ _Static_assert(offsetof(struct nish_arena, chunks) == 24, "arena layout is ABI")
    defensive answer: no host there gives a parked thread a way to wait. */
 #ifdef NISH_THREADS
 static int nish_panicked;
+/* Set on the thread that claimed. A panic hook that panics claims again on
+   that thread, and parking it would leave nobody to end the process. */
+static _Thread_local int nish_panicking;
 void nish_panic_claim(void) {
+  if (nish_panicking) return;
+  nish_panicking = 1;
   if (__atomic_exchange_n(&nish_panicked, 1, __ATOMIC_ACQ_REL)) {
 #if defined(__wasi__)
     __builtin_trap();
@@ -203,11 +207,33 @@ void nish_fatal_exit(void) {
    RT-11); it is unbuffered, so the message leaves before `_exit`. It used
    `fputs`, whose libc loop finishes a short write but gives up on `EINTR`. */
 static void nish_write_all(int fd, const char *p, uint64_t n);
-static NISH_COLD void nish_die(const char *msg) {
+
+/* A host's own report of a panic (WP99 D5, `nish_set_panic_hook` in nish.h).
+   A native panic prints its message, hands the same bytes to the hook, and
+   then ends the process as it would have without one. A memory fault under
+   `--debug-arena` (`nish_debug_on_fault`) and a sandbox refusal
+   (runtime-sandbox.c) are not panics, and do not call it. Nothing
+   unwinds into the host, and no Nish code runs again over an arena an
+   invariant broke in. The exchange clears the hook as it reads it, so a hook
+   that panics itself cannot be called twice. */
+typedef void (*nish_panic_hook_fn)(const char *msg, size_t len);
+static nish_panic_hook_fn nish_panic_hook;
+void nish_set_panic_hook(nish_panic_hook_fn hook) {
+  __atomic_store_n(&nish_panic_hook, hook, __ATOMIC_RELEASE);
+}
+static void nish_panic_tell(const char *msg, uint64_t len) {
+  nish_panic_hook_fn hook = __atomic_exchange_n(&nish_panic_hook, 0, __ATOMIC_ACQ_REL);
+  if (hook) hook(msg, (size_t)len);
+}
+
+/* `len` bytes that end in the newline the hook is not given. */
+static NISH_COLD void nish_die_with(const char *msg, uint64_t len) {
   nish_panic_claim();
-  nish_write_all(2, msg, strlen(msg));
+  nish_write_all(2, msg, len);
+  nish_panic_tell(msg, len - 1);
   nish_fatal_exit();
 }
+static NISH_COLD void nish_die(const char *msg) { nish_die_with(msg, strlen(msg)); }
 /* A function rather than a macro around `nish_die`: seven call sites each
    loading the message's address cost more than one more symbol does. External
    because runtime-text.c's `nish_str_concat` fails through it too; a wasm link
@@ -856,10 +882,7 @@ typedef struct { uint64_t len; char data[]; } nish_str;
    would burn a core. `EINTR` is retried, the newline's included: the only
    handlers this runtime installs that return (runtime-host.c's and
    runtime-term.c's SIGTSTP) have `SA_RESTART`, but a C host may install one
-   without it. `panic`'s message, `expect`'s, and the
-   arithmetic and out-of-memory panics (`nish_die`) are written here. The
-   index and slice panics and the file and entropy failures use `dprintf`, and
-   runtime-parallel.c's out of memory one `write`: neither retries `EINTR`. */
+   without it. Every panic's message is written here. */
 static void nish_write_all(int fd, const char *p, uint64_t n) {
   uint64_t done = 0;
   ssize_t k;
@@ -869,20 +892,6 @@ static void nish_write_all(int fd, const char *p, uint64_t n) {
     else if (k == 0 || errno != EINTR) break;
   }
 }
-#ifdef _WIN32
-/* msvcrt has no `dprintf`: the two index panics format into a buffer and
-   write it the way every other panic does. Their messages are two numbers
-   and fit 128 bytes. */
-static void nish_dprintf(int fd, const char *fmt, ...) {
-  char buf[128];
-  va_list ap;
-  va_start(ap, fmt);
-  int n = vsnprintf(buf, sizeof buf, fmt, ap);
-  va_end(ap);
-  if (n > 0) nish_write_all(fd, buf, (uint64_t)n < sizeof buf ? (uint64_t)n : sizeof buf - 1);
-}
-#define dprintf nish_dprintf
-#endif
 /* A line and its newline leave in one `write`, so that two processes sharing
    a pipe, such as a server's workers, cannot put one's text between the
    other's text and its newline. The kernel keeps a write to a pipe whole only
@@ -913,6 +922,7 @@ void nish_print(const nish_str *s) { nish_write(s, 1, 1); }
 __attribute__((noreturn)) void nish_panic(const nish_str *s) {
   nish_panic_claim();
   nish_write(s, 2, 1);
+  nish_panic_tell(s->data, s->len);
 #ifdef NISH_FUZZ_ABORT
   abort();
 #endif
@@ -924,8 +934,9 @@ __attribute__((noreturn)) void nish_panic(const nish_str *s) {
    `caused by: <link n>` line per further link, each rendered as
    std/failure.ts's `renderLink` does, then `exit(1)`, the first panic only.
    It writes in pieces from the stack and allocates nothing, so a panic under
-   memory pressure still says why. `text` is a `string` or enum error's text
-   (and `head` null); else `head` is the first `Error` link. A link's words
+   memory pressure still says why. A panic hook is given the first
+   `NISH_SAID_MAX` bytes of the same text; stderr always has all of it.
+   `text` is a `string` or enum error's text (and `head` null); else `head` is the first `Error` link. A link's words
    are its fields' pointers in declaration order (`Error`: name, message,
    cause; `Failure` adds codeText at 3 and location at 5, std/failure.ts's
    field order, which tests/cases/res_expect_chain pins). A link is a
@@ -933,7 +944,16 @@ __attribute__((noreturn)) void nish_panic(const nish_str *s) {
    A control byte or DEL prints as `\xHH`, and the walk stops at a link it
    has seen or after 64 (std/failure.ts's CHAIN_LIMIT). */
 #define NISH_CHAIN_LIMIT 64
-static void nish_write_escaped(const void *str) {
+#define NISH_SAID_MAX 1024
+typedef struct { uint64_t len; char text[NISH_SAID_MAX]; } nish_said;
+static void nish_say(nish_said *said, const char *p, uint64_t n) {
+  nish_write_all(2, p, n);
+  uint64_t room = NISH_SAID_MAX - said->len;
+  if (n > room) n = room;
+  memcpy(said->text + said->len, p, (size_t)n);
+  said->len += n;
+}
+static void nish_say_escaped(nish_said *said, const void *str) {
   const nish_str *s = (const nish_str *)str;
   static const char hex[] = "0123456789abcdef";
   uint64_t start = 0;
@@ -941,19 +961,21 @@ static void nish_write_escaped(const void *str) {
     unsigned char c = (unsigned char)s->data[i];
     if (c >= 32 && c != 127) continue;
     char esc[4] = {'\\', 'x', hex[c >> 4], hex[c & 15]};
-    nish_write_all(2, s->data + start, i - start);
-    nish_write_all(2, esc, 4);
+    nish_say(said, s->data + start, i - start);
+    nish_say(said, esc, 4);
     start = i + 1;
   }
-  nish_write_all(2, s->data + start, s->len - start);
+  nish_say(said, s->data + start, s->len - start);
 }
 __attribute__((noreturn)) void nish_panic_chain(const nish_str *msg, const nish_str *text,
                                                 const void *head, const void *failure_tag) {
   nish_panic_claim();
-  nish_write(msg, 2, 0);
+  nish_said said;
+  said.len = 0;
+  nish_say(&said, msg->data, msg->len);
   if (text) {
-    nish_write_all(2, ": ", 2);
-    nish_write_escaped(text);
+    nish_say(&said, ": ", 2);
+    nish_say_escaped(&said, text);
   }
   const void *seen[NISH_CHAIN_LIMIT];
   int32_t count = 0;
@@ -962,26 +984,27 @@ __attribute__((noreturn)) void nish_panic_chain(const nish_str *msg, const nish_
     _Bool visited = 0;
     for (int32_t i = 0; i < count; i++) visited |= seen[i] == link;
     if (visited || count >= NISH_CHAIN_LIMIT) {
-      nish_write_all(2, "\n(cause chain truncated)", 24);
+      nish_say(&said, "\n(cause chain truncated)", 24);
       break;
     }
     seen[count] = link;
-    if (count++ == 0) nish_write_all(2, ": ", 2);
-    else nish_write_all(2, "\ncaused by: ", 12);
+    if (count++ == 0) nish_say(&said, ": ", 2);
+    else nish_say(&said, "\ncaused by: ", 12);
     if (link[0] == failure_tag) {
-      nish_write_escaped(link[3]);
-      nish_write_all(2, ": ", 2);
-      nish_write_escaped(link[1]);
-      nish_write_all(2, " (", 2);
-      nish_write_escaped(link[5]);
-      nish_write_all(2, ")", 1);
+      nish_say_escaped(&said, link[3]);
+      nish_say(&said, ": ", 2);
+      nish_say_escaped(&said, link[1]);
+      nish_say(&said, " (", 2);
+      nish_say_escaped(&said, link[5]);
+      nish_say(&said, ")", 1);
     } else {
-      nish_write_escaped(link[0]);
-      nish_write_all(2, ": ", 2);
-      nish_write_escaped(link[1]);
+      nish_say_escaped(&said, link[0]);
+      nish_say(&said, ": ", 2);
+      nish_say_escaped(&said, link[1]);
     }
   }
   nish_write_all(2, "\n", 1);
+  nish_panic_tell(said.text, said.len);
 #ifdef NISH_FUZZ_ABORT
   abort();
 #endif
@@ -1271,10 +1294,12 @@ __attribute__((noinline)) void nish_wipe(nish_array *bytes) {
   for (uint64_t i = 0; i < bytes->len; i++) p[i] = 0;
 }
 
+/* The two range panics format on the stack: at most three 64-bit numbers and
+   under 40 bytes of words, so 128 always holds the whole message. */
+#define NISH_RANGE_MAX 128
 void nish_panic_index(uint64_t idx, uint64_t len) {
-  nish_panic_claim();
-  dprintf(2, "index out of range: %" PRIu64 " >= %" PRIu64 "\n", idx, len);
-  nish_fatal_exit();
+  char msg[NISH_RANGE_MAX];
+  nish_die_with(msg, (uint64_t)snprintf(msg, sizeof msg, "index out of range: %" PRIu64 " >= %" PRIu64 "\n", idx, len));
 }
 
 /* `s.slice(start, end)` (WP15 section 4) with a range the string does not
@@ -1286,9 +1311,9 @@ void nish_panic_index(uint64_t idx, uint64_t len) {
    a reader who wrote `s.slice(i - 1)` wants to be told `-1` rather than
    18446744073709551615. The length cannot be negative either way. */
 void nish_panic_slice(int64_t start, int64_t end, int64_t len) {
-  nish_panic_claim();
-  dprintf(2, "slice out of range: [%" PRId64 ", %" PRId64 ") of length %" PRId64 "\n", start, end, len);
-  nish_fatal_exit();
+  char msg[NISH_RANGE_MAX];
+  nish_die_with(msg, (uint64_t)snprintf(msg, sizeof msg,
+      "slice out of range: [%" PRId64 ", %" PRId64 ") of length %" PRId64 "\n", start, end, len));
 }
 
 /* ---- Checked arithmetic (Rust semantics): the failed-check paths. One table
@@ -1302,6 +1327,27 @@ static const char *const nish_arith_panics[6] = {
   "attempt to divide with overflow\n",   "attempt to divide by zero\n"};
 void nish_panic_overflow(uint32_t op) { nish_die(nish_arith_panics[op]); }
 void nish_panic_div(_Bool by_zero) { nish_panic_overflow(4 + by_zero); }
+
+/* What a host calls before any export of a Nish library (WP99 S14): `threads` and `abi` are
+   nish.h's `NISH_LIB_THREADS` and `NISH_LIB_ABI` as the host's compile saw
+   them. A host built the other way round about threads reads `nish_arena`
+   with the wrong storage class, and one built from another header may call an
+   entry point whose shape has moved; both corrupt memory later rather than
+   fail, so both end here with a message instead. */
+#ifdef NISH_THREADS
+#define NISH_BUILT_THREADS 1
+#else
+#define NISH_BUILT_THREADS 0
+#endif
+#define NISH_BUILT_ABI 1
+void nish_init(int32_t threads, int32_t abi) {
+  if (abi != NISH_BUILT_ABI)
+    nish_die("nish_init: the host's nish.h has another NISH_LIB_ABI than this library\n");
+  if (threads != NISH_BUILT_THREADS)
+    nish_die(NISH_BUILT_THREADS
+                 ? "nish_init: this library was built with --threads: compile the host with -DNISH_THREADS\n"
+                 : "nish_init: this library was built without --threads: compile the host without -DNISH_THREADS\n");
+}
 
 #ifdef _WIN32
 /* ---- Windows startup (WP79 S2)

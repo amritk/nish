@@ -1,0 +1,17 @@
+{
+  "name": "pkg-link-library-dirs-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "libraryDirs": [
+        "",
+        "-Wl,-z",
+        "lib\\x",
+        "lib\nx",
+        "C:lib",
+        "missing",
+        "c/none.txt"
+      ]
+    }
+  }
+}

@@ -2,7 +2,9 @@
  * The corpus of `nish schema`'s validation keywords: one directory per keyword
  * family, whose generated class decodes each valid instance and fails each
  * invalid one with `JSON_DECODE_CONSTRAINT` at its pinned byte offset; and the
- * whole documents of `documents/`, which `documents.js` reads.
+ * whole documents of `documents/`, which `documents.js` reads. Each module is
+ * then round-tripped through `--emit-schema`, and the classes that come back
+ * give every document the same answer.
  *
  *     node tests/schema-corpus/corpus.js --nish build/nish-test
  *     node tests/schema-corpus/corpus.js --nish build/nish-test --update
@@ -15,6 +17,8 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
+
+import { roundTrip } from "../schema/round-trip.js"
 import {
   asciiJson,
   DECODE_CONSTRAINT,
@@ -176,7 +180,7 @@ for (const family of families) {
   } else if (!fs.existsSync(golden) || fs.readFileSync(golden, "utf8") !== texts[0]) {
     fail(`${family}: the module is not schema.ts.expected (--update rewrites it)`)
   }
-  modules.push({ name, text: texts[0] })
+  modules.push({ name, text: texts[0], flags })
   const rows = fs
     .readFileSync(path.join(dir, "instances.txt"), "utf8")
     .split("\n")
@@ -211,9 +215,9 @@ for (const family of families) {
         fail(`${family}: nish schema exited ${run.status} without [${coerce.dropped}]: ${run.stderr}`)
         continue
       }
-      modules.push({ name: strict, text: run.text })
+      modules.push({ name: strict, text: run.text, flags })
     }
-    modules.push({ name: `${name}Coerce`, text: coerce.text, strict })
+    modules.push({ name: `${name}Coerce`, text: coerce.text, strict, flags: [...flags, "--coerce"] })
     for (const row of [...rows, { text: "{}", keyword: "missing" }]) {
       documents.push({ ...row, name: `${name}Coerce`, family, coerce: true, dropped: coerce.dropped })
     }
@@ -235,6 +239,35 @@ documents.push(...whole.documents)
 const { error, results } = decodeDocuments(nish, work, modules, documents)
 if (error !== null) {
   fail(`the program: ${error}`)
+}
+
+// §8.1: every module comes back from its own schema, and what it is generated
+// into gives each document the same answer, down to the offset and the text.
+const back = path.join(work, "back")
+fs.mkdirSync(back)
+const reversed = []
+for (const module of modules) {
+  const trip = roundTrip({ nish, work: back, module: module.text, flags: module.flags })
+  if (trip.error !== null) {
+    fail(`${module.name}: round trip: ${trip.error}`)
+  }
+  if (trip.module !== null) {
+    reversed.push({ ...module, text: trip.module })
+  }
+}
+if (reversed.length === modules.length) {
+  const again = decodeDocuments(nish, back, reversed, documents)
+  if (again.error !== null) {
+    fail(`the program of the reversed schemas: ${again.error}`)
+  }
+  for (const [i, got] of again.results.entries()) {
+    if (!isDeepStrictEqual(got, results[i])) {
+      const { family, name, text } = documents[i]
+      fail(
+        `${family}: ${name} of the reversed schema: ${text}: ${JSON.stringify(got)}, not ${JSON.stringify(results[i])}`
+      )
+    }
+  }
 }
 for (const [i, got] of results.entries()) {
   const want = documents[i]
@@ -279,6 +312,6 @@ const invalid = documents.filter((row) => !row.coerce && row.text !== null && ro
 const valid = documents.filter((row) => !row.coerce && row.text !== null && row.keyword === null).length
 console.log(["| Document | Typed | Checked | Kept | Refused | Examples |", ...whole.report].join("\n"))
 console.log(
-  `${families.length} families, ${whole.report.length} documents, ${valid} valid and ${invalid} invalid instances, ${coerced} coerced, ${failed} failed`
+  `${families.length} families, ${whole.report.length} documents, ${valid} valid and ${invalid} invalid instances, ${coerced} coerced, ${reversed.length} modules round-tripped, ${failed} failed`
 )
 process.exit(failed === 0 ? 0 : 1)

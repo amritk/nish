@@ -87,6 +87,7 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
   T_BOOL,
@@ -1646,6 +1647,7 @@ export const newArrayLengthChecked = (
   return (
     isFloat(type) ||
     intBits(type) === 64 ||
+    isNarrowSigned(type) ||
     type === T_I32 ||
     (type === T_U32 && numberMode === NUMBER_MODE_I32)
   )

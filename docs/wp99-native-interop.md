@@ -42,8 +42,8 @@ in each of four places.
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources (`src/compile.ts:2483`) and has no include paths, defines,
-  search paths, static archives, frameworks or `pkg-config`.
+  `.c` sources. Its include paths, defines, search paths, static archives,
+  frameworks and `pkg-config` came with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -61,7 +61,7 @@ it moved that number.
 | Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
 | Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
@@ -82,7 +82,7 @@ ones.
   it with the library, and neither are `buffer`, `nonnull` and `nullable`
   (D11 moves all four into the header).
 - **A host must build with the library's `NISH_THREADS` setting**
-  (`runtime/nish.h:49`). Nothing checks that it did (S14).
+  (`runtime/nish.h:49`). `nish_init` checks that it did (S14).
 
 ## 3. Measured: what `nish c-import` binds today
 
@@ -213,6 +213,59 @@ named file, the `lzma.h`, `pcre2.h` and `openssl/evp.h` rows of S0's table, and
 the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
 flags are described in the
 [user guide](guide/using-nish/c-import.md).
+
+#### After S2
+
+`signed char`, `short`, `_Bool` and plain `char` have a type, so
+`ncurses.h` binds 434 functions (371 typed, 65 untyped positions, 431 at
+C's cost), where it bound 357. The rows below are the survey run with S2 and
+S8 both in the compiler, because S8 landed first and binds the headers' C
+variables. S2 alone took `ncurses.h` from 318 entries left out to 240, and
+S8 took it to 231.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `png.h` | 228 | 5 | 398 | 223 | 69 |
+| `sqlite3.h` | 236 | 64 | 239 | 215 | 75 |
+| `expat.h` | 40 | 32 | 9 | 36 | 35 |
+| `ncurses.h` | 434 | 371 | 65 | 431 | 231 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 | 67 | 243 | 222 | 77 |
+| `tests/c-import/survey.h` (fixture) | 28 | 21 | 7 | 27 | 13 |
+
+The other headers' rows do not move. An `i8` and an `i16` cross `signext`, so a
+call costs what C's own does; a result has none on AArch64 Linux and 64-bit
+Windows, whose C ABI leaves its high bits undefined, and is extended by the
+caller, as C's own caller does there.
+
+#### After S9
+
+The survey again with S9's compiler, on the same machine type and clang
+18.1.3. Only `tests/c-import/survey.h` moves, by its `static inline`
+function: 28 to 29 functions bound, 21 to 22 typed, 27 to 28 at C's cost, and
+13 to 12 names not bound. The other headers bind, type and cost what the
+tables above say, for two reasons:
+
+- **No surveyed header marks who owns a result**, so none gets a handle
+  class. S12 is where a library's author, or the package that wraps it, says
+  it in a header of their own.
+- **A macro is bound only when an overrides file types it**, and the survey
+  passes none. With the signatures of `zlib.h`'s five `Init` macros
+  (`deflateInit`, `inflateInit`, `deflateInit2`, `inflateInit2` and
+  `inflateBackInit`), its 78 bound functions become 83 and one function-like
+  macro stays in the list: `gzgetc`, which is also a function and is bound as
+  one.
+
+`tests/link/c_import_zlib_wrappers` calls `deflateInit` through the companion
+and closes a `z_stream` in a handle class with `using`.
+
+What the sections before this one say of a macro, of a `static inline`
+function and of an owned result describes the compiler before S9: §1's bullets
+that `deflateInit` is lost and that a result can only be a bare `CPtr`, and
+the `Headers to Nish` row of §2, whose overrides file now also takes `macros`.
+The `owned` override still writes its comment when the header has no mark; S12
+removes it. The user guide has
+[handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
+and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
 
 ## 4. What "first-class" means here
 
@@ -408,7 +461,8 @@ S10 adds only the lifetime of the user-data entry: it is freed by a
   say it. That is shape, not a
   memory fact: clang compiles the companion with
   `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a
-  signature the macro does not fit is refused. The package links the
+  signature with the wrong kind of pointer, or an integer for a pointer, is
+  refused; an arithmetic conversion passes, as in C. The package links the
   companion through `nish.link.sources`, which is how bindgen's
   `--wrap-static-fns` works.
 ### 6.6a The build generates the bindings, and only it may
@@ -469,7 +523,7 @@ of the root package (S11):
 | `libraryDirs` | `-L` |
 | `staticLibraries`, `objects` | `.a` and `.o` paths inside the package |
 | `frameworks` | `-framework` on macOS, refused elsewhere |
-| `rpath` | `-Wl,-rpath`, limited to `$ORIGIN`-relative paths unless granted |
+| `rpath` | `-Xlinker -rpath`; `$ORIGIN`, a path under it or an absolute one, and a dependency's always granted |
 | `sources` with `.cpp`/`.cc` | compiled by `clang++`, linking the C++ standard library (S19) |
 
 ### 6.8 Nish as a library
@@ -481,6 +535,9 @@ of the root package (S11):
     version, and `nish_init` checks both. A host built otherwise fails at
     startup with a message, not with corrupt TLS.
   - A host can scope the arena per call (`nish_arena_mark`/`release`).
+  - Landed as `nish <file> --link <out> --lib static|shared`: the compiler has
+    no `build` subcommand, so `--lib` says what `--link` writes. It needs
+    `--emit-header`, whose checks decide what C can call.
 - **Panic policy at an export (D5, decided).** The host installs a hook
   (`nish_set_panic_hook`) that runs with the message before the process
   aborts. Recoverable errors are `Result`s. Nish does not unwind into the
@@ -820,3 +877,77 @@ code ships with its security record").
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
   `tests/link` negative that fails without the refusal.
+
+## 11. S8: where a C global enters the compiler
+
+Built. `declare const name: T` and `declare let name: T` parse to their own
+node, and the C variable has its own side table, `cGlobals` in
+`src/checker/program.ts`, so no reader of `nodeConstants` can take one for a
+folded value.
+
+| Step | Where | What it does |
+| --- | --- | --- |
+| Parse both forms, marked foreign | `src/syntax/parser.ts`, `DeclareVar` | `declare const enum` keeps its own path |
+| Collect and judge the declaration | `src/checker/declarations.ts`, `checkCGlobal` | the type, wasm32, `string`, `errno`, the initialiser, an `export` of a struct |
+| Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows; a write to a `declare const` or through an import is refused |
+| Refuse a write in a program with threads | `src/features/module-storage/c-global-rules.ts`, `refuseCGlobals`, called from `src/driver/compilation.ts` | over the recorded writes, once every body is checked |
+| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules, so a private function of a module that names no such variable is allowed, except under `--no-strict-exports`, which makes none private |
+| Declare `@x = external global T`, load and store it | `src/features/module-storage/c-globals.ts`, dispatched from `src/codegen/emit.ts` | never `constant`, and no attribute |
+| Charge `ffi`, and count each access as a memory effect | `src/analysis/attributes.ts` | a function that reads a C variable is not pure |
+| Bind an `extern` variable | `src/tools/c-import/c-import.ts` | and list, with the reason, one it does not bind |
+
+The threads refusal is in the driver rather than a checker flag, as this
+section first had it: a module checked later may be the one that imports
+`nish/threads`, so no single module's check knows the answer.
+
+`errno` stays refused. It is a macro over a thread-local accessor, so there is
+no symbol to link, and `cErrno()` is its spelling: `declare let errno` is
+NL2921 (`ffi_global_errno`, `reject_ffi_errno_let`), and `declare var errno` is still the parser's
+refusal (`reject_ffi_errno_global`).
+
+A `declare class` with fields names the struct itself, and `readStruct` copies
+it. `runtime/nish.d.ts` types that parameter `CPtr`, so the variable is written
+`Point & CPtr` and `tsc` accepts the call too. The parser takes an intersection
+in a C variable alone, and `checkCGlobal` takes only that pair.
+
+## 12. S22, as built
+
+The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
+`handleFindings` that returns at once for a program with no handle class.
+
+- **A call is read by what it is lent.** A handle a `new` or a factory gives is
+  tied to every handle argument it borrows, and to every handle whose pointer
+  is among the arguments. No callee's body is read, so the answer does not
+  depend on the order modules or functions are checked, and a recursive factory
+  needs no fixpoint. The cost is that a call whose child keeps nothing of a
+  lent handle is tied to it all the same.
+- **The new refusals are the return and the field** (NL2939). A collection, a
+  capture and a wider `using` were refused by the earlier handle rules, and
+  `reject_handle_tie_array`, `_capture` and `_wider` pin that.
+- **An owner tied to the lender may take the child.** A class whose constructor
+  is lent a parent and opens a child from it into its own field is itself tied
+  to that parent at its `new`, so nothing escapes.
+- **An object that may hold a pointer carries the tie.** Lending a handle beside
+  an object ties that object to the handle, and a handle opened from the object
+  inherits it. Objects a body names together (an alias, a field, an element)
+  are one group, and so are all parameters and `this`, since any of them may
+  be another: a `using` opened from one parameter after the block of a handle
+  that was lent beside a second is refused, though the two are unrelated at
+  every call. What a type can hold is read from its declaration; an
+  interface, a union or a function counts as able to hold a pointer, even an
+  interface of plain numbers. A handle that keeps an object in a field is in
+  that object's group, since the handle may outlive what fills the object in.
+- **A `using` is checked as well as a `return`.** One opened from an object a
+  closed handle filled in is refused: the lender's block has ended, or the
+  object was declared outside the loop that opens the lender. The loop case
+  also refuses a program that refills the object on every pass before it opens
+  from it; declaring the object inside the loop is the way out. A lender that
+  keeps such an object in a field is refused the same way: `gpu.submit(frame)`
+  in a loop that opens each `frame` from `gpu` may have left the last frame's
+  pointer in what `gpu` keeps. A lender that keeps only its native pointers,
+  numbers and strings is not.
+- **The object route stops at the function.** A helper that returns a struct
+  filled in from its own `using` is not refused, since no callee's body is read
+  and a struct's type says nothing of whose pointer it holds. A constructor that
+  leaves its own pointer in an object it is given is the same case: tying every
+  argument to the handle it opens would refuse one descriptor reused by a loop.

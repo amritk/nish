@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 910 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 931 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -479,7 +479,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
+…` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 [`nl2038_keyof_type.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2038_keyof_type.ts):
@@ -498,7 +498,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
+Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
 ## NL2039
@@ -506,7 +506,7 @@ Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32,
 The message of an error contains:
 
 ```log
-` (supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
+` (supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
 ```
 
 ## NL2040
@@ -725,7 +725,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got …
+` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got …
 ```
 
 ## NL2058
@@ -5666,13 +5666,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+…`: a `Map` or `Set` has no `entries`; …
 ```
 
 [`nl2356_map_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2356_map_entries.ts):
 
 ```ts
-// NL2356: `entries` on the global `Map`; a `[key, value]` pair is a two-type tuple.
+// NL2356: `entries` on the global `Map`, which `forEach` stands in for.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   m.entries();
@@ -5681,7 +5681,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`entries` is not available on `Map<string, i32>`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+`entries` is not available on `Map<string, i32>`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value
 ```
 
 ## NL2357
@@ -6093,13 +6093,13 @@ export const main = (): i32 => keysOf(new Set<i32>()).length;
 The message of an error contains:
 
 ```log
-…`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of …
+….keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 [`nl2375_map_iter_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2375_map_iter_entries.ts):
 
 ```ts
-// NL2375: `for...of` over the global `Map` itself, which would need `entries()`.
+// NL2375: `for...of` over the global `Map` itself.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   for (const e of m) {
@@ -6109,7 +6109,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`for...of` over `Map<string, i32>` needs `entries()`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of m.keys())`
+`for...of` over `Map<string, i32>` is refused: walk `keys()` or `values()`, as in `for (const k of m.keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 ## NL2376
@@ -7180,7 +7180,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got …
+…` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got …
 ```
 
 [`nl2455_unchecked_receiver.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2455_unchecked_receiver.ts):
@@ -7197,7 +7197,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[]
+`uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[]
 ```
 
 ## NL2456
@@ -14231,7 +14231,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, which has no C layout: a field of a `declare class` is i32, i64, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`
+…, which has no C layout: a field of a `declare class` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`
 ```
 
 ## NL2753
@@ -15397,7 +15397,7 @@ export const test = (): i32 => {
 The message of an error contains:
 
 ```log
-…: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value
+…: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value
 ```
 
 ## NL2792
@@ -15680,7 +15680,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64
+…, which has no C element layout: an element of a fixed-length array is i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64
 ```
 
 ## NL2815
@@ -16927,7 +16927,7 @@ export const run = (s: Shape): i32 => s.area();
 ```
 
 ```log
-`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time
+`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them
 ```
 
 ## NL2908
@@ -17056,4 +17056,498 @@ export const main = (): i32 => {
 
 ```log
 `jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+## NL2920
+
+The message of an error contains:
+
+```log
+…` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+[`nl2920_c_global_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2920_c_global_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2920_c_global_emit_dts.d.ts`):
+
+```ts
+declare const limit: i32;
+
+export const read = (): i32 => limit;
+```
+
+```log
+`declare const limit` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+## NL2921
+
+The message of an error contains:
+
+```log
+` is a macro over a thread-local, not a variable to link against, so read it with `cErrno()` from `nish:unsafe`
+```
+
+## NL2922
+
+The message of an error contains:
+
+```log
+` needs a type annotation: nothing here says what C declared it as
+```
+
+## NL2923
+
+The message of an error contains:
+
+```log
+` has an initialiser, and C defines the variable and its first value
+```
+
+## NL2924
+
+The message of an error contains:
+
+```log
+` itself, which is never null and is not written whole: declare it `declare const …
+```
+
+## NL2925
+
+The message of an error contains:
+
+```log
+…, and a `char *` variable is a `CPtr`: C may move or free the text between two reads
+```
+
+## NL2926
+
+The message of an error contains:
+
+```log
+` is a C variable imported from `
+```
+
+## NL2927
+
+The message of an error contains:
+
+```log
+…, and a C variable is a scalar, a `CPtr` or a `declare class`
+```
+
+## NL2928
+
+The message of an error contains:
+
+```log
+` because it is a `declare const`: a C variable this program writes is declared with `declare let`
+```
+
+## NL2929
+
+The message of an error contains:
+
+```log
+`: only the module that declares a C variable writes it, so export a function there that does
+```
+
+## NL2930
+
+The message of an error contains:
+
+```log
+` itself, whose layout is read only in the module that declares it, so export a function that copies it out with `readStruct(…
+```
+
+## NL2931
+
+The message of an error contains:
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+[`nl2931_dyn_arity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2931_dyn_arity.ts):
+
+```ts
+// NL2931: `Dyn` takes exactly one type argument.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const f = (s: Dyn<Shape, Shape>): i32 => 0
+export const test = (): number => 0
+```
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+## NL2932
+
+The message of an error contains:
+
+```log
+…needs an interface that declares a method: …
+```
+
+[`nl2932_dyn_needs_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2932_dyn_needs_method.ts):
+
+```ts
+// NL2932: `Dyn<X>` needs an interface that declares a method.
+import { Dyn } from "nish:dyn"
+
+interface Point {
+  x: i32
+  y: i32
+}
+
+const sum = (p: Dyn<Point>): i32 => 0
+
+export const test = (): number => 0
+```
+
+```log
+a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch
+```
+
+## NL2933
+
+The message of an error contains:
+
+```log
+…>`: it does not declare `implements …
+```
+
+[`nl2933_dyn_not_implemented.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2933_dyn_not_implemented.ts):
+
+```ts
+// NL2933: A class becomes a `Dyn<I>` only if it declares `implements I`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Circle {
+  r: i32
+  constructor(r: i32) {
+    this.r = r
+  }
+  area(): i32 {
+    return 3 * this.r * this.r
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Circle(2)
+  return s.area()
+}
+```
+
+```log
+a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`
+```
+
+## NL2934
+
+The message of an error contains:
+
+```log
+…, so there is no tag to give it; convert the class instance where it is made
+```
+
+[`nl2934_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2934_dyn_from_plain.ts):
+
+```ts
+// NL2934: A plain interface value names no class, so it has no tag to become a `Dyn<I>`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const wrap = <T extends Shape>(s: T): i32 => {
+  const plain: Shape = s
+  const d: Dyn<Shape> = plain
+  return d.area()
+}
+
+export const test = (): number => wrap(new Square(2))
+```
+
+```log
+a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+```
+
+## NL2935
+
+The message of an error contains:
+
+```log
+… is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+[`nl2935_dyn_stored.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2935_dyn_stored.ts):
+
+```ts
+// NL2935: A `Dyn<I>` lives in locals, parameters and returns, not in a stored place.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Holder {
+  shape: Dyn<Shape>
+  constructor(shape: Dyn<Shape>) {
+    this.shape = shape
+  }
+}
+
+export const test = (): number => {
+  const h = new Holder(new Square(3))
+  return h.shape.area()
+}
+```
+
+```log
+a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+## NL2936
+
+The message of an error contains:
+
+```log
+…`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+[`nl2936_dyn_across_abi.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2936_dyn_across_abi.ts):
+
+```ts
+// NL2936: A `Dyn<I>` cannot cross into a host: its tag means nothing there.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export const areaOf = (s: Dyn<Shape>): i32 => {
+  return s.area()
+}
+
+export const test = (): number => areaOf(new Square(2))
+```
+
+```log
+Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+## NL2937
+
+The message of an error contains:
+
+```log
+…` to read: call one of its interface's methods instead
+```
+
+[`nl2937_dyn_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2937_dyn_field.ts):
+
+```ts
+// NL2937: A `Dyn<I>` reaches only its interface's methods, not a class's fields.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Square(2)
+  return s.side
+}
+```
+
+```log
+a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead
+```
+
+## NL2938
+
+The message of an error contains:
+
+```log
+…`, which does not, so whichever class runs, the call would allocate `…
+```
+
+[`nl2938_dyn_escape_join.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2938_dyn_escape_join.ts):
+
+```ts
+// NL2938: a call through a `Dyn<I>` that can reach a class whose method keeps
+// its argument and one whose method does not. The dispatcher's facts are its
+// arms' join, so every call would lose the argument's stack place.
+import { Dyn } from "nish:dyn";
+
+class Point {
+  x: i32;
+  constructor(x: i32) {
+    this.x = x;
+  }
+}
+
+interface Reader {
+  read(p: Point): i32;
+}
+
+class Reads implements Reader {
+  read(p: Point): i32 {
+    return p.x;
+  }
+}
+
+class Keeps implements Reader {
+  last: Point | null;
+  constructor() {
+    this.last = null;
+  }
+  read(p: Point): i32 {
+    this.last = p;
+    return p.x;
+  }
+}
+
+export const main = (): i32 => {
+  let r: Dyn<Reader> = new Reads();
+  if (Date.now() > 0) {
+    r = new Keeps();
+  }
+  return r.read(new Point(1));
+};
+```
+
+```log
+this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (nl2938_dyn_escape_join.ts:37): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads
+```
+
+## NL2939
+
+The message of an error contains:
+
+```log
+…` cannot outlive it, and here it would: …
+```
+
+[`nl2939_handle_tie.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2939_handle_tie.ts):
+
+```ts
+// WP99 S22: a handle opened from a lent handle is tied to it. The `using` in
+// `leak` closes the `Gpu` as the function returns, so the `Buf` it would hand
+// back is closed after the `Gpu` it was opened from, and the return is refused.
+declare function gpu_open(): CPtr
+declare function gpu_close(p: CPtr): i32
+declare function buf_open(gpu: CPtr): CPtr
+declare function buf_close(p: CPtr): i32
+
+class Gpu {
+  readonly p: CPtr
+  constructor() {
+    this.p = gpu_open()
+  }
+  [Symbol.dispose](): void {
+    gpu_close(this.p)
+  }
+}
+
+class Buf {
+  readonly p: CPtr
+  constructor(gpu: Gpu) {
+    this.p = buf_open(gpu.p)
+  }
+  [Symbol.dispose](): void {
+    buf_close(this.p)
+  }
+}
+
+const leak = (): Buf => {
+  using g = new Gpu()
+  return new Buf(g)
+}
+
+export const main = (): i32 => {
+  using b = leak()
+  return 0
+}
+```
+
+```log
+A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+` takes a value of an enum, got …
 ```

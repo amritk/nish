@@ -184,6 +184,7 @@ import {
   K_NULLABLE,
   K_RESULT,
   K_STRUCT,
+  isNarrowSigned,
   T_BOOL,
   T_I32,
   T_STRING,
@@ -238,14 +239,33 @@ import { ContractBreak, contractViolation } from "../contracts/violation"
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 export const ARRAY_HEADER_BYTES: i32 = 24
 
+/** The pointer types a value of one type reaches (`FactCollector.reachedOf`). */
+class ReachedTypes {
+  /** The types met before the walk stopped: every one of them unless `anything`. */
+  types: i32[]
+  /** Whether the value may reach memory of any type. */
+  anything: boolean
+
+  constructor() {
+    this.types = []
+    this.anything = false
+  }
+}
+
 /** One module and the parent links its analyses walk. */
 export class AnalysisUnit {
   program: CheckedProgram
   parents: ParentTable
+  /**
+   * `FactCollector.reachedOf` by type id, `null` where it has not been asked.
+   * A checked module's structs keep their fields, so an answer stays right.
+   */
+  reached: (ReachedTypes | null)[]
 
   constructor(program: CheckedProgram, parents: ParentTable) {
     this.program = program
     this.parents = parents
+    this.reached = []
   }
 }
 
@@ -2537,13 +2557,29 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // construction; if it named exclusions instead, the next pointer-shaped type
   // would be admitted by a case nobody remembered to write, and a wrong
   // attribute is undefined behaviour rather than a missed optimisation.
-  const inner = table.stripNull(type)
+  const inner = pointerTarget(table, table.stripNull(type))
   if (table.isResult(inner)) {
     // An all-scalar `Result` travels by value everywhere but a host boundary,
     // so no pointer fact is claimed for it on either side.
     return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
-  return table.isStruct(inner) || table.isArray(inner)
+  // A `Dyn<I>` of several classes is `{ i32, I* }`: its facts are for the
+  // escape proof, which follows it into its dispatcher's arms (§2.5), and the
+  // emitter claims no pointer attribute for an aggregate.
+  return table.isStruct(inner) || table.isArray(inner) || table.isDyn(inner)
+}
+
+/**
+ * The type a param's pointer points at: itself, except a `Dyn<I>` whose set
+ * is one class, which lowers to that class's own pointer
+ * (docs/wp60-dyn-dispatch.md §2.3) and so has its facts.
+ */
+const pointerTarget = (table: TypeTable, type: i32): i32 => {
+  if (table.hasDyn && table.isDyn(type)) {
+    const sole = table.dynSole(table.dynInterface(type))
+    return sole >= 0 ? sole : type
+  }
+  return type
 }
 
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
@@ -4403,17 +4439,44 @@ class FactCollector {
     if (a === b && a >= 0) {
       return !this.isPlainValue(this.table.stripNull(a))
     }
-    const left: i32[] = []
-    const right: i32[] = []
-    if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
+    const left = this.reachedOf(a)
+    if (left.anything) {
       return true
     }
-    for (const t of left) {
-      if (right.indexOf(t) >= 0) {
+    const right = this.reachedOf(b)
+    if (right.anything) {
+      return true
+    }
+    for (const t of left.types) {
+      if (right.types.indexOf(t) >= 0) {
         return true
       }
     }
     return false
+  }
+
+  /**
+   * What a value of `type` reaches (`reachedTypes`), walked once per module:
+   * every pair of arguments of every call asks, and a syntax tree node reaches
+   * dozens of types.
+   */
+  reachedOf(type: i32): ReachedTypes {
+    const seen = this.unit.reached
+    const known: ReachedTypes | null = type >= 0 && type < seen.length ? seen[type] : null
+    if (known !== null) {
+      return known
+    }
+    const made = new ReachedTypes()
+    made.anything = !this.reachedTypes(type, made.types)
+    if (type >= 0) {
+      while (seen.length <= type) {
+        seen.push(null)
+      }
+      if (type < seen.length) {
+        seen[type] = made
+      }
+    }
+    return made
   }
 
   /** Adds to `out` the pointer types a value of `from` reaches (`typesMeet`); false when that may be any. */
@@ -4567,6 +4630,9 @@ class FactCollector {
     this.collectClassFacts(node)
     this.collectResultFacts(node)
     this.collectArrayFacts(node)
+    if (program.cGlobalList.length > 0) {
+      this.collectCGlobalFacts(node)
+    }
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -5125,6 +5191,29 @@ class FactCollector {
     }
   }
 
+  /**
+   * A C extern variable (WP99 S8). The variable is C's as a `declare function`'s
+   * body is, so naming it is `ffi`, whether the name is read, written, or only
+   * the address of a struct. Asked only of a module that declares or imports one.
+   */
+  collectCGlobalFacts(node: Node): void {
+    const program = this.unit.program
+    const info = program.cGlobalAt(node.id)
+    if (info !== null) {
+      this.facts.readsMemory = true
+      if (this.known !== null) {
+        this.facts.offerCapability(CAP_FFI, info.name, node, 0)
+      }
+      return
+    }
+    const writes =
+      (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+      (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+    if (writes && program.cGlobalAt(node.children[0].id) !== null) {
+      this.facts.effect = EFFECT_WRITE
+    }
+  }
+
   /** Array constructs, mirroring `src/codegen/arrays.ts`. */
   collectArrayFacts(node: Node): void {
     const program = this.unit.program
@@ -5620,8 +5709,8 @@ const collectStatedFacts = (
       facts.pointerParams.push(
         new PointerParamFacts(
           sig.paramNames[i],
-          structSize(program, table, opts, table.stripNull(type)),
-          pointerAlign(program, table, type)
+          structSize(program, table, opts, pointerTarget(table, table.stripNull(type))),
+          pointerAlign(program, table, pointerTarget(table, type))
         )
       )
     }
@@ -5775,12 +5864,12 @@ const collectStatedFacts = (
   // tail (`emitParamRangeChecks`). Its callers keep the tail they recorded for
   // the entry they no longer check, which is sound and costs nothing: they call
   // this function, and it calls the same two.
-  // WP51: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
+  // WP51, WP60: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
   // a debug build checks a dispatcher's tag on entry, which may panic
   // (`emitTagCheck`). Its body, a `switch` of direct calls, says neither.
-  if (sig.dispatcher && sig.refMembers.length === 0) {
+  if (sig.isDispatcher() && sig.refMembers.length === 0) {
     facts.hasTrap = true
-  } else if (sig.dispatcher && opts.profile === "debug") {
+  } else if (sig.isDispatcher() && opts.profile === "debug") {
     const tail: string[] = []
     panicTailCallees(tail)
     collector.addCallees(tail)
@@ -6667,10 +6756,11 @@ export const analyzeFunctions = (
  * free no block, so every call would leak one. An exported function a host is
  * described therefore frees them itself, where it is `contained`: nothing it
  * allocated is reachable once it returns except through its answer. A function
- * whose answer may keep a builder, a closure that captured one included, is
- * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
- * but `described` is set on a module's private functions too, and one of those
- * may give its caller the builder it made.
+ * whose answer may keep a builder, a closure that captured one or a `Dyn<I>`
+ * over a class that holds one included, is left out: `refuseBuilders` in
+ * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
+ * module's private functions too, and one of those may give its caller the
+ * builder it made.
  */
 const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
   let made = false
@@ -6691,6 +6781,7 @@ const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: Fac
         f.contained &&
         sig.described &&
         !sig.suspends() &&
+        !table.isDyn(sig.returnType) &&
         !mayKeepBuilder(programs, table, sig.returnType)
       ) {
         f.builderScope = true
@@ -9397,7 +9488,7 @@ export const paramAttributes = (
   // See the header comment: every pointer fact here is proved by `collectFacts`
   // plus the `pointerParams` fixpoint in `analyzeFunctions`.
   const pointer = f.pointerParam(name)
-  const kind = table.kindOf(type)
+  const kind = table.kindOf(pointerTarget(table, type))
   if (type === T_BOOL) {
     attrs.push("zeroext") // `boolean` is i1; the C ABI wants it zero-extended
     return attrs
@@ -9508,6 +9599,13 @@ export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i
   attrs.push("noundef")
   if (type === T_BOOL) {
     attrs.push("zeroext")
+    return attrs
+  }
+  // A C caller takes a `signed char` or `short` as already sign-extended. The
+  // parameters carry no `signext`: LLVM would trust it, and a call from Nish
+  // does not extend its operands.
+  if (isNarrowSigned(type)) {
+    attrs.push("signext")
     return attrs
   }
   if (type === T_STRING) {
