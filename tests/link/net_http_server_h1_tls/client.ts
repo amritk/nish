@@ -258,9 +258,12 @@ export class H1TlsClient {
     }
   }
 
-  /** Reads until the server closes, keeping what it sends; whether it closed within the turns. */
+  /**
+   * Reads until the server closes and every record it sent is taken; whether it closed within the turns.
+   * The socket can end while whole records are still in `got`, so `closed` alone is not the end.
+   */
   untilClosed(key: Secret<u8[]>): boolean {
-    for (let turn: i32 = 0; turn < 64 && this.take(key); turn++) {
+    while (this.take(key)) {
       // Each record taken goes to `plain` or `alerts`.
     }
     return this.closed

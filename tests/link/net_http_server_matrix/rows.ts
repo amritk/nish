@@ -210,7 +210,7 @@ export const settle = (q: QuicClient, key: Secret<u8[]>): void => {
 }
 
 /** The client's transport parameters with a receive window of one byte on each stream it opens. */
-const oneByteParams = (): u8[] => {
+export const oneByteParams = (): u8[] => {
   const p = new QuicTransportParameters()
   p.initialScid = fromHex(CLIENT_SCID)
   p.hasInitialScid = true
