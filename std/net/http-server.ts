@@ -179,6 +179,9 @@ const HTTP_SERVER_HEAD_REFUSED: string =
 /** `whyRefused` after refused trailers, whole for the same reason. */
 const HTTP_SERVER_TRAILERS_REFUSED: string =
   "HttpServer.trailers: the HTTP/2 carrier refuses the fields: a name that is not a lowercase token, a connection-specific field, a value that is not field text, or names and values of different lengths"
+/** `whyRefused` after trailers on a version that carries none, whole for the same reason. */
+const HTTP_SERVER_TRAILERS_UNSENT: string =
+  "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
 
 // A request's life: free, reading its body, whole but parked behind a full output, queued for `take`,
 // held by the program, streaming its response, and flushing the response's last bytes; or, once
@@ -1156,7 +1159,9 @@ class HttpServerH1Slot {
  * `start`, `write` and `end`. A call out of order or a window outside its
  * buffer is the program's mistake and panics; a field the carrier refuses
  * may be a client's doing, so it never does: the client is answered 500 and
- * the call answers `HANDLER_REFUSED`.
+ * the call answers `HANDLER_REFUSED`. The client also chooses the version, so
+ * `trailers` on HTTP/1.1 or HTTP/3 ends the response without them and
+ * answers `HANDLER_REFUSED` too.
  */
 export class HttpServer {
   private router: Router
@@ -3742,7 +3747,8 @@ export class HttpServer {
 
   /**
    * Why the last answer call answered `HANDLER_REFUSED`.
-   * @returns the reason, one of two fixed sentences, or "" before any refusal
+   * A later refusal replaces it, so read it before the next answer call.
+   * @returns the reason, one of three fixed sentences, or "" before any refusal
    */
   whyRefused(): string {
     return this.refusal
@@ -4058,8 +4064,8 @@ export class HttpServer {
   /**
    * Ends `r`'s response. `r` is the server's again: it goes back once the
    * carrier has taken every byte. Panics on another server's request, when the
-   * response is not started, or its body is short of the declared length.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * response is not started, and can panic when its body is short of the
+   * declared length. A small answer may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again after this call
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first
@@ -4089,43 +4095,56 @@ export class HttpServer {
   }
 
   /**
-   * Ends `r`'s HTTP/2 response with a trailer section, the fields
-   * `names[k]`: `values[k]`, in place of `end`: one HEADERS frame with
-   * END_STREAM after the body (RFC 9113 §8.1), sent once the body's last
-   * byte is with the carrier. `r` is the server's again once they are sent.
+   * Ends `r`'s response, in place of `end`, and on HTTP/2 sends the fields
+   * `names[k]`: `values[k]` after its body as a trailer section: one HEADERS
+   * frame with END_STREAM (RFC 9113 §8.1), sent once the body's last byte is
+   * with the carrier. On HTTP/1.1 and HTTP/3, where this server sends no
+   * trailers, it does what `end` does: the body the program wrote still goes
+   * out (a bare 500 if `start` was refused), the fields are neither checked
+   * nor sent, and the answer is `HANDLER_REFUSED`, on a HEAD request, a 204
+   * and a 304 as well. The client chooses the version, so read `r.version`
+   * before `start` when a response makes no sense without its trailers.
+   *
+   * On HTTP/2 `r` is the server's again once the trailers are sent.
    * The arrays are read until then, not copied: arrays that stay as they
    * are, or ones kept per request (by `r.index`), which `take` hands out
    * again only after the trailers went. An answer that ends with trailers
    * starts with a body length above 0 or `HTTP1_CHUNKED`, since a head
    * declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the
    * head ended it too, and the trailers are dropped as body bytes are.
-   * Panics on another server's request, when the response is not started,
-   * on HTTP/1.1 or HTTP/3 (neither carrier sends trailers through the
-   * façade), on a head that declared a body length of 0, on a body short of
-   * the declared length. Fields the carrier refuses (a name that is not a
-   * lowercase token, a value that is not field text, a connection-specific
-   * field, or names and values of different lengths) are not sent: the
-   * stream is reset, since its head is out, and `r` is the server's again.
+   * Panics on another server's request and when the response is not started.
+   * It can panic on a body short of the declared length, on any version, and
+   * on HTTP/2 on a head that declared a body length of 0. Fields HTTP/2
+   * refuses (a name that is not a lowercase token, a value that is not field
+   * text, a connection-specific field, or names and values of different
+   * lengths) are not sent: a stream whose body has not ended is reset, and
+   * `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
-   * @param r a request whose response `start` began on HTTP/2; the server's again once the trailers are sent
+   * @param r a request whose response `start` began; the server's again once the response is sent
    * @param names the trailer field names, lowercase, as bytes beside `values`; read until the trailers are sent
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or
-   *   stream closed first, or there are more fields than
-   *   `limits.maxResponseFields` and the stream was reset for it, or
-   *   `HANDLER_REFUSED` when the carrier refuses the fields
+   *   stream closed first, or on HTTP/2 there are more fields than
+   *   `limits.maxResponseFields`, which resets a stream whose body has not ended, or
+   *   `HANDLER_REFUSED` when the carrier refuses the fields, or when the
+   *   request came over HTTP/1.1 or HTTP/3 and the response ended without
+   *   them (`whyRefused` says which)
    */
   trailers(r: HttpServerRequest, names: u8[][], values: u8[][]): i32 {
     this.own(r, "trailers")
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.trailers: the response is not started (state ${r.state})`)
     }
-    if (r.kind === HTTP_SERVER_H1) {
-      panic("HttpServer.trailers: trailers are not sent on HTTP/1.1; end the response with end")
-    }
-    if (r.kind === HTTP_SERVER_H3) {
-      panic("HttpServer.trailers: trailers are not sent on HTTP/3; end the response with end")
+    if (r.kind !== HTTP_SERVER_H2) {
+      if (r.left > 0 && !r.quiet && this.live(r)) {
+        panic(`HttpServer.trailers: the body is ${r.left} byte(s) short of the length the response declared`)
+      }
+      if (this.end(r) === HANDLER_DROPPED) {
+        return HANDLER_DROPPED
+      }
+      this.refusal = HTTP_SERVER_TRAILERS_UNSENT
+      return HANDLER_REFUSED
     }
     if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
       this.refusal = HTTP_SERVER_TRAILERS_REFUSED
