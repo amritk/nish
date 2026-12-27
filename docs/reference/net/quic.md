@@ -852,13 +852,16 @@ go over the next few.
 
 </scalar-card>
 
-<scalar-card title="4" icon="phosphor/regular/hash">
+<scalar-card title="32" icon="phosphor/regular/hash">
 
 `QUIC_CONN_PACKET_STREAMS: i32`
 
 The most STREAM frames one packet carries, which is how many chunks a
 packet's record keeps for retransmission; the rest of the streams go in
-the next packet.
+the next packet. A server answering many small requests at once fills a
+packet with their responses, so this is well over what a packet of large
+ones needs. Every connection holds a record of this many chunks for each
+packet it may have in flight, 21 bytes a chunk.
 
 </scalar-card>
 

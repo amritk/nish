@@ -159,6 +159,14 @@ PASS  an ACK of the last three loses the first, three below the largest
 PASS  the next packet carries its bytes again, at their offset
 PASS  the stream keeps its sent bytes while a packet in flight carries them
 PASS  once every one is acknowledged it lets them go, and their room in the buffer
+PASS  forty small responses go in two packets
+PASS  the first carries thirty-two streams
+PASS  the second carries the other eight
+PASS  an ACK of the second alone waits out the loss delay
+PASS  after it the first is lost
+PASS  and each of its thirty-two streams goes again
+PASS  the streams of the second are done with
+PASS  and once the resend is acknowledged, so are those of the first
 PASS  an ACK of the later packet alone sets a loss timer 45 ms after the earlier was sent
 PASS  RTT: latest 40, smoothed 40, rttvar 20
 PASS  at it the earlier packet is lost
@@ -186,6 +194,8 @@ PASS  a 2400-byte window lets two datagrams go, and holds the rest
 PASS  which stays queued
 PASS  a PING from the client is still acknowledged: an ACK is not held back
 PASS  the client's ACK opens the window, and the next data goes
+PASS  a flight sent before the early probe is due walks the streams for none of its datagrams
+PASS  the walk is made once the time has come
 PASS  128 small packets fill the Application Data space's record
 PASS  the next waits, though the window has room
 PASS  a probe timeout gives up the oldest record for the probe, which goes out
@@ -359,4 +369,4 @@ PASS  and the next stage of congestion avoidance starts a new epoch
 PASS  congestion 0 is NewReno
 PASS  congestion QUIC_RECOVERY_CUBIC runs CUBIC, and fits
 PASS  an unknown controller, 2 or -1, does not fit: the connection closes with INTERNAL_ERROR
-quic recovery: 361 passed, 0 failed, 0 skipped
+quic recovery: 371 passed, 0 failed, 0 skipped

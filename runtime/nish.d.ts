@@ -36,8 +36,8 @@
  * `nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
  * over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
  * values — with `keys()` and `values()` admitted
- * only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
- * `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
+ * only as the iterable of a `for...of`, and the `T | undefined` of `get` and of
+ * an array's `find` only as a `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
  * none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
  *
  *  `nish/map`'s `reserve` and `getOrInsert` are not declared here: they are
@@ -1084,14 +1084,21 @@ declare function misuse(message: string): never;
 //
 // Declared as globals so `tsc` reads a program that imports them, as every
 // `nish:` export is, but `nish` refuses a call to any of the ten that is not
-// imported from `nish:unsafe`: the import is the module's visible opt-in. The
-// refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only
-// through an import of it `` (NL2456). An import may rename (`as`) and cannot be
+// imported from `nish:unsafe`: the import is the module's visible opt-in, and
+// one that names a function that can break memory warns, NL9032, in a module of
+// the root package. Those six open "Unsafe:" below, with what each does and what
+// the caller must hold true, as their copies in `declare module "nish:unsafe"`
+// do. The refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only through
+// an import of it `` (NL2456). An import may rename (`as`) and cannot be
 // shadowed; a user function of the same name, with no import, is the user's.
 // Every import and call is a recorded fact in `--emit-checked`. In
-// the no-panic scope, the default, the import is the opt-in the scope takes.
+// the no-panic scope, the default, the import is the opt-in the scope takes,
+// and it warns all the same.
 
 /**
+ * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+ * but not including `xs.length`.
+ *
  * `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
  * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
  * `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
@@ -1111,6 +1118,9 @@ declare function misuse(message: string): never;
  */
 declare function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
 /**
+ * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+ * to but not including `xs.length`.
+ *
  * `xs[i] = v` with no bounds check: undefined behaviour when `i` is out of
  * range. A statement. The array holds numbers, as for `uncheckedGet` (NL2455),
  * the index is an `i32`, and the value stored is the element type. A `readonly`
@@ -1172,6 +1182,8 @@ declare function wrappingSub<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
 /**
+ * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
+ *
  * The `NUL`-terminated bytes at `p`, copied into a new string of the program's
  * own: undefined behaviour unless `p` is a live C string, since nothing proves
  * the bytes end (a dangling or freed pointer, or a buffer with no `NUL`). It is
@@ -1201,6 +1213,9 @@ declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function readCString(p: CPtr): string;
 /**
+ * Unsafe: copies the C struct at `p`, which must be live and one the class
+ * describes.
+ *
  * A copy of the C struct at `p`, in a new instance of the `declare class` the
  * call's context names: `const lc: Lconv = readStruct(localeconv())`. A type
  * argument is not written at a call site (`readStruct<Lconv>(p)` is refused,
@@ -1245,6 +1260,8 @@ declare function readStruct<T>(p: CPtr): T;
  */
 declare function cErrno(): i32;
 /**
+ * Unsafe: copies the `n` bytes at `p`, which must all be live.
+ *
  * The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
  * undefined behaviour unless `n` readable bytes are there, since nothing
  * proves the pointer or the count. It is for the bytes C hands back as a
@@ -1273,6 +1290,9 @@ declare function cErrno(): i32;
  */
 declare function readCBytes(p: CPtr, n: i32): u8[];
 /**
+ * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+ * program may write.
+ *
  * Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
  * `src.length` writable bytes are there, since nothing proves the pointer or
  * its size. The array brings the count, so the call has no panic; an empty
@@ -4497,6 +4517,9 @@ declare module "nish:panic" {
  */
 declare module "nish:unsafe" {
   /**
+   * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+   * but not including `xs.length`.
+   *
    * `xs[i]` with no bounds check: the same GEP and load, with no `len` load,
    * no compare and no branch to the bounds panic. A call moves no length, so
    * an index proven before it stays proven after; it records no passed check
@@ -4511,6 +4534,9 @@ declare module "nish:unsafe" {
    */
   export function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
   /**
+   * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+   * to but not including `xs.length`.
+   *
    * `xs[i] = v` with no bounds check; a statement. It is a write of `xs` for
    * every rule that asks, the parallel-body rule included.
    *
@@ -4552,6 +4578,8 @@ declare module "nish:unsafe" {
    */
   export function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
   /**
+   * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
+   *
    * The `NUL`-terminated bytes at `p`, copied into a new string by
    * `@nish.ffi.str`, the scan-and-copy a `string` result of a
    * `declare function` uses, after a `NULL` test that panics with
@@ -4563,6 +4591,9 @@ declare module "nish:unsafe" {
    */
   export function readCString(p: CPtr): string;
   /**
+   * Unsafe: copies the C struct at `p`, which must be live and one the class
+   * describes.
+   *
    * A copy of the C struct at `p` in a new instance of the `declare class` the
    * call's context names (`const lc: Lconv = readStruct(localeconv())`), so C
    * may free or overwrite its struct straight after. It reads and allocates,
@@ -4584,6 +4615,8 @@ declare module "nish:unsafe" {
    */
   export function cErrno(): i32;
   /**
+   * Unsafe: copies the `n` bytes at `p`, which must all be live.
+   *
    * The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
    * its buffer straight after. It reads and allocates, and is native only.
    *
@@ -4595,6 +4628,9 @@ declare module "nish:unsafe" {
    */
   export function readCBytes(p: CPtr, n: i32): u8[];
   /**
+   * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+   * program may write.
+   *
    * Every byte of `src`, copied to `p`. It allocates nothing, never panics,
    * and is native only.
    *
@@ -6832,7 +6868,7 @@ interface Math {
  * there. A numeric literal argument to `push`, `indexOf` or `fill` takes the
  * element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
  * unknown method is refused with the supported list: "Unknown method `shift` on
- * i32[]"; there is no `shift`, `find` or `toString` on an array.
+ * i32[]"; there is no `shift`, `concat` or `toString` on an array.
  */
 interface Array<T> {
   /** The element count, read-only: assigning to it is refused. */
@@ -7030,14 +7066,27 @@ interface Array<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -7054,6 +7103,22 @@ interface Array<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=
@@ -7078,8 +7143,8 @@ interface Array<T> {
  * nish_array *`.
  *
  * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `join`,
- * `map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`, passing it on to
- * another `readonly T[]`); every write is refused under its own name, an
+ * `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
+ * passing it on to another `readonly T[]`); every write is refused under its own name, an
  * element store ("Cannot assign to an element of readonly i32[]
  * (declare it i32[] to write through it)"), `push`, `pop`, `set`, `fill` and
  * `sort` included. A `T[]` widens into a `readonly T[]`, and never back:
@@ -7156,14 +7221,27 @@ interface ReadonlyArray<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -7180,6 +7258,22 @@ interface ReadonlyArray<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=

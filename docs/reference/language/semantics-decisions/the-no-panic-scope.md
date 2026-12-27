@@ -139,9 +139,9 @@ one.
 
 ## Opting out at one place
 
-**A `nish:unsafe` import is the opt-in.** `uncheckedGet` and `uncheckedSet`
-are reached only through `import { … } from "nish:unsafe"` at the top of the
-module that calls them, which is the module's word, visible where a reader
+**A `nish:unsafe` import is the opt-in, and in the root package it warns**
+(NL9032). `uncheckedGet` and `uncheckedSet` are reached only through
+`import { … } from "nish:unsafe"` at the top of the module that calls them, which is the module's word, visible where a reader
 looks first, that its indexes are in range. So the scope allows them, as
 `unchecked` sites with `"allowed": true`, and a call into a function whose
 only unproven sites are `unchecked` is not a `call` site at all, from inside

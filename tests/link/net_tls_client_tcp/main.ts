@@ -9,7 +9,8 @@
 // a client to that port and uses the blocking calls alone, as `exchange`
 // below says. With `talk <port> <groups> <reply> <last>` it opens a client
 // offering those groups and carries data both ways to a close, as `talk`
-// below says.
+// below says. With `present <port> <cert> <key>` it opens a client that holds
+// that PEM certificate and key, as `present` below says.
 //
 // The loopback server sends `chain.ts`'s leaves, and the client trusts only
 // its root: a good chain opens and carries data both ways to close_notify;
@@ -18,6 +19,7 @@
 // `mldsa.ts` holds a chain signed with ML-DSA-65: its P-256 leaf opens, and a
 // leaf with an ML-DSA-65 key of its own is refused.
 import { Suite } from "nish/testing";
+import { readFileSync } from "nish:fs";
 import { netAddress, netClose, netLocalPort, tcpListen } from "nish:net";
 import { monotonicNanos } from "nish:process";
 import { Secret, secret, wipe } from "nish:secret";
@@ -35,7 +37,8 @@ import {
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
 } from "nish/net/tls/codec";
-import { TlsClientConfig } from "nish/net/tls/client";
+import { TlsClientCertificate, TlsClientConfig } from "nish/net/tls/client";
+import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth";
 import { TLS_RECORD_DONE } from "nish/net/tls/record-server";
 import {
   TLS_ALERT_CERTIFICATE_EXPIRED,
@@ -487,7 +490,61 @@ const talk = (port: i32, groups: string, reply: string, last: string): i32 => {
   return 0;
 };
 
+/**
+ * Present mode: a client for `localhost` that answers a request for a
+ * certificate with the one in `chainPath`, or with none for "-". Writes
+ * "ping", reads until "pong" comes or the stream ends, and prints one line:
+ * whether the handshake finished here, then the reply or why it never came. A
+ * TLS 1.3 server checks the client after the client's handshake is over, so a
+ * refusal shows there and not in the handshake.
+ * @param port The server's port on 127.0.0.1.
+ * @param chainPath The PEM file of the client's chain, or "-".
+ * @param keyPath The PEM file of its key; not read for "-".
+ * @returns 0, or 2 when the files give no usable certificate.
+ */
+const present = (port: i32, chainPath: string, keyPath: string): i32 => {
+  const config = new TlsClientConfig("localhost", []);
+  let own: TlsClientCertificate | null = null;
+  if (chainPath !== "-") {
+    const chain = readFileSync(chainPath);
+    const key = readFileSync(keyPath);
+    if (chain.isErr() || key.isErr()) {
+      return 2;
+    }
+    own = tlsClientCertificateFromPem(chain.value, key.value);
+    if (own === null) {
+      return 2;
+    }
+  }
+  config.clientCertificate = own;
+  const addr: u8[] = new Array<u8>(18);
+  netAddress(addr, "127.0.0.1", port);
+  const client: TlsTcpClient = tlsConnectWith(addr, config, tlsClientSystemTrust(), 10000);
+  const opened: boolean = client.open();
+  const buf: u8[] = new Array<u8>(64);
+  const ping: u8[] = ascii("ping\n");
+  client.writeAll(ping, 0, toI32(ping.length), 10000);
+  let got: string = "";
+  let n: i32 = 1;
+  while (n > 0 && got.indexOf("pong") < 0) {
+    n = client.readWait(buf, 0, 64, 10000);
+    for (let k: i32 = 0; k < n; k++) {
+      got = got + String.fromCharCode(buf[k]);
+    }
+  }
+  console.log(`opened ${opened} ${n > 0 ? "read pong" : `refused ${client.failure()}`}`);
+  client.close();
+  if (own !== null) {
+    own.wipe();
+  }
+  return 0;
+};
+
 export const main = (): i32 => {
+  if (process.argv.length === 5 && process.argv[1] === "present") {
+    const port: i32 = decimal(process.argv[2]);
+    return port > 0 ? present(port, process.argv[3], process.argv[4]) : 2;
+  }
   if (process.argv.length === 6 && process.argv[1] === "talk") {
     const port: i32 = decimal(process.argv[2]);
     return port > 0 ? talk(port, process.argv[3], process.argv[4], process.argv[5]) : 2;

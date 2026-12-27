@@ -38,7 +38,7 @@ import { getOf, postOf } from "../net_http2/peer"
 import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, h3Cat, h3ClientParams, h3ClientSettings, h3Frame, h3Section, h3Varint } from "../net_http3/peer"
 import { CLIENT_SCID } from "../net_quic_conn/client"
 import { fromHex, textOf } from "../crypto_x509/hex"
-import { ZERO } from "../net_tls_record_common/bytes"
+import { ascii, ZERO } from "../net_tls_record_common/bytes"
 import { H2cClient, H2TlsClient, QuicClient, TURNS, h3Answer } from "../net_http_server_carriers/client"
 import { RIG_ALT, Rig, rigLimits } from "../net_http_server_carriers/rig"
 
@@ -118,6 +118,55 @@ const h1Get = (rig: Rig, key: Secret<u8[]>, method: string, path: string): strin
     }
   }
   return textOf(got)
+}
+
+/** One HTTP/1.1 connection, kept open across requests. */
+export class H1Client {
+  fd: i32
+
+  constructor(port: i32) {
+    const addr: u8[] = new Array<u8>(18)
+    netAddress(addr, "127.0.0.1", port)
+    this.fd = tcpConnect(addr)
+  }
+
+  /** Writes what is left of `out` after `sent` bytes, as far as the socket takes it; how many are sent now. */
+  private push(out: u8[], sent: i32): i32 {
+    const size: i32 = toI32(out.length)
+    const w: i32 = sent < size ? netWrite(this.fd, out, sent, size - sent) : 0
+    return w > 0 ? sent + w : sent
+  }
+
+  /** Sends a GET of `/slow` and turns until the rig holds it. */
+  hold(rig: Rig, key: Secret<u8[]>): boolean {
+    const out: u8[] = ascii("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    let sent: i32 = 0
+    for (let turn: i32 = 0; turn < TURNS && toI32(rig.held.length) < 1; turn++) {
+      sent = this.push(out, sent)
+      rig.step(n32(1), key, null, null)
+    }
+    return toI32(rig.held.length) === 1
+  }
+
+  /** What one `method path` is answered: everything read until `needle` came, or the server closed. */
+  ask(rig: Rig, key: Secret<u8[]>, method: string, path: string, needle: string): string {
+    const out: u8[] = ascii(`${method} ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`)
+    const buf: u8[] = new Array<u8>(16384)
+    let sent: i32 = 0
+    let got: string = ""
+    for (let turn: i32 = 0; turn < TURNS && got.indexOf(needle) < 0; turn++) {
+      sent = this.push(out, sent)
+      rig.step(n32(1), key, null, null)
+      const n: i32 = netRead(this.fd, buf, ZERO, toI32(buf.length))
+      if (n === 0) {
+        return `${got}<closed>`
+      }
+      for (let k: i32 = 0; k < n && k < toI32(buf.length); k++) {
+        got = got + String.fromCharCode(toI32(buf[k]))
+      }
+    }
+    return got
+  }
 }
 
 // ---- h2c ------------------------------------------------------------------------
@@ -210,7 +259,7 @@ export const settle = (q: QuicClient, key: Secret<u8[]>): void => {
 }
 
 /** The client's transport parameters with a receive window of one byte on each stream it opens. */
-const oneByteParams = (): u8[] => {
+export const oneByteParams = (): u8[] => {
   const p = new QuicTransportParameters()
   p.initialScid = fromHex(CLIENT_SCID)
   p.hasInitialScid = true
