@@ -703,12 +703,7 @@ const leadsToInline = (ctx: CheckContext, type: i32, elem: string, seen: i32[]):
     return false
   }
   seen.push(type)
-  if (
-    type === T_STRING ||
-    table.scalarPayload(type) ||
-    table.isVector(type) ||
-    table.isMask(type)
-  ) {
+  if (type === T_STRING || table.scalarPayload(type) || table.isVector(type) || table.isMask(type)) {
     return false
   }
   if (table.isNullable(type)) {
