@@ -194,21 +194,21 @@ export const main = (): i32 => {
 };
 ```
 
-- **The first value is required** (NL2949). Without one, JavaScript throws on an
+- **The first value is required** (NL2950). Without one, JavaScript throws on an
   empty array. Here an empty array answers `init`.
-- **The accumulator is a number or a `boolean`** (NL2944). To build a string, an
+- **The accumulator is a number or a `boolean`** (NL2945). To build a string, an
   array or an object, write a `for...of` loop.
 - **The accumulator has the type of `init`.** A literal such as `0` takes the
   element type of an `f64[]`, an `i32[]` or an `i64[]`. Over any other array it
   is a plain `number`, so to sum an `f64` field of records, start from a typed
   constant: `const zero: f64 = 0`.
 - **The callback takes at most three parameters**: the accumulator, the element
-  and the index (NL2946).
+  and the index (NL2947).
 
 The sum above is `f64`, which does not overflow. An `i32` sum can, and that
 check is at the `+` in your callback, as it is in a loop.
 
-There is no `reduceRight`, `findLast` or `findLastIndex` (NL2945). Write the
+There is no `reduceRight`, `findLast` or `findLastIndex` (NL2946). Write the
 loop that counts down.
 
 ### `find`
@@ -249,7 +249,7 @@ array's record. Two rules follow.
   `pop` it can see while the answer is in use, as it does for
   `const p = items[0]`: through the array's own name, or through a second name
   this function gives it. [Bounds](#bounds) says which names it follows.
-- **Write the callback in the call, and keep it to reading** (NL2948). It must be
+- **Write the callback in the call, and keep it to reading** (NL2949). It must be
   an arrow function written there, so `items.find((item) => isFree(item))` and
   not `items.find(isFree)`. It may read arrays and write a record's fields. It
   may not write an array of that record type, call a function value or a closure,
@@ -261,7 +261,7 @@ One case gets past the second rule: a function the callback calls that changes
 the array through a module-level variable. The answer then reads the new record.
 Where a callback needs more than this, use `findIndex`, which has no such rule.
 
-An array whose elements may be `null` has no `find` (NL2947), since a `null` that
+An array whose elements may be `null` has no `find` (NL2948), since a `null` that
 was found would look like nothing found. Nor has an array of functions, of
 `Result`s or of vectors. Use `findIndex`, then index the array.
 

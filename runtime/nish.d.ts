@@ -7044,7 +7044,7 @@ interface Array<T> {
    * read once, before the predicate sees it. Over an array of `interface`
    * records the answer is a reference into the array, so it may not be held
    * across a `push` or `pop`, and the predicate is an arrow written in the
-   * call that may not reach a write of such an array (NL2948). Elements that may be `null` are refused (NL2947): use
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
    * `findIndex`. The callback rules are `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
@@ -7071,11 +7071,11 @@ interface Array<T> {
    * Fold the elements, in order, into one number or `boolean`, as
    * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
    * and each callback answer replaces it. The accumulator has the type of
-   * `initialValue`, which is required (NL2949); an array, object or string is
-   * refused (NL2944). A bare literal takes the element type of an `f64[]`, an
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
    * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
    * is `map`'s with the accumulator before the element; a fourth parameter,
-   * JavaScript's array, is refused (NL2946). Overflow is the callback's own
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
    * `+`. Capability: none.
    *
    * @param callbackfn called once per element, with the accumulator, the element and its index.
@@ -7199,7 +7199,7 @@ interface ReadonlyArray<T> {
    * read once, before the predicate sees it. Over an array of `interface`
    * records the answer is a reference into the array, so it may not be held
    * across a `push` or `pop`, and the predicate is an arrow written in the
-   * call that may not reach a write of such an array (NL2948). Elements that may be `null` are refused (NL2947): use
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
    * `findIndex`. The callback rules are `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
@@ -7226,11 +7226,11 @@ interface ReadonlyArray<T> {
    * Fold the elements, in order, into one number or `boolean`, as
    * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
    * and each callback answer replaces it. The accumulator has the type of
-   * `initialValue`, which is required (NL2949); an array, object or string is
-   * refused (NL2944). A bare literal takes the element type of an `f64[]`, an
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
    * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
    * is `map`'s with the accumulator before the element; a fourth parameter,
-   * JavaScript's array, is refused (NL2946). Overflow is the callback's own
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
    * `+`. Capability: none.
    *
    * @param callbackfn called once per element, with the accumulator, the element and its index.

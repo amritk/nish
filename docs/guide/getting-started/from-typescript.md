@@ -74,10 +74,11 @@ interfaces, classes with fields and methods, enums, object and array
 literals, `for...of`, `switch` and template literals. The `if` tests in `add`
 and `manhattan` are what let the compiler prove each sum fits an `i32`
 ([below](#number-is-an-integer)).
-Some come with limits: `for...of` walks an array (or a `Map` or `Set`), a
-`switch` is on an integer or an enum (a clause without `break` falls through
-into the next, as in TypeScript; see
-[`switch`](../language/control-flow.md#switch)), and an enum value can only be
+
+Some come with limits. `for...of` walks an array (or a `Map` or `Set`). A
+`switch` is on an integer or an enum, and a clause that would run into the next
+one is refused, so a forgotten `break` is a compile error (see
+[`switch`](../language/control-flow.md#switch)). An enum value can only be
 compared with `===` and `!==`. An enum may be numeric or string; a string
 enum's value is not a `string`, so `String(r)` gives its text
 ([Enums](../language/types.md#enums)). The [language
@@ -376,9 +377,9 @@ These come up often enough to know before you meet them:
 | `if (xs.length)` | `NL2188`: a condition must be a `boolean` | `if (xs.length !== 0)` |
 | `a == b` | `NL1047`: loose equality | `a === b` |
 | `xs.concat(ys)` | `NL2249`: unknown method | a `for...of` loop that pushes; the methods there are, are in [Arrays and strings](../language/arrays-and-strings.md) |
-| `xs.reduce(f)` | `NL2949`: no first value | `xs.reduce(f, 0)` |
-| `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2944`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |
-| `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2945`: it walks from the last element | a `for` loop that counts down |
+| `xs.reduce(f)` | `NL2950`: no first value | `xs.reduce(f, 0)` |
+| `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2945`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2946`: it walks from the last element | a `for` loop that counts down |
 | `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |
 | `String(n)`, `n.toString()` | `NL2247`: unknown function, `NL2249`: unknown method | `` `${n}` `` |
 | `promise.then(f)`, `Promise.all`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` ([Async functions](../language/async.md)) |

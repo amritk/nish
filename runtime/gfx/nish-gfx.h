@@ -125,8 +125,8 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
-/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height. */
-#define NISHGFX_EVENT_WORDS 10
+/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height, age. */
+#define NISHGFX_EVENT_WORDS 11
 /** The gamepads a window tracks at once; a pad past them is not opened. */
 #define NISHGFX_PADS 4
 
@@ -211,6 +211,7 @@ typedef struct NishGfxEvent {
   float x, y;         /* pointer position in window pixels */
   float dx, dy;       /* what a kind measures: see nishgfx_event_read() */
   uint32_t width, height; /* new size in pixels, for RESIZED */
+  uint64_t time;      /* when it happened, on SDL_GetTicksNS()'s clock */
 } NishGfxEvent;
 
 /** A buffer to create. `usage` is WGPUBufferUsage bits. */
@@ -293,7 +294,10 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
  * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
  * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
- * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * dx for a mouse button SDL made from a finger), width and height, and last
+ * how long ago the event happened, in 1/8 ms: from 0, which is also a time
+ * SDL gave ahead of its own clock, to INT32_MAX. It is
+ * nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written

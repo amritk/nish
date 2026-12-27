@@ -80,6 +80,7 @@ import {
   hostFunction,
 } from "../analysis/attributes"
 import { capabilityIndex } from "../capabilities/capabilities"
+import { CheckedString, closeCheckedStrings, openCheckedStrings } from "./checked-strings"
 import { DebugInfo } from "./debug"
 import { marksTailCall, reclaimsReturnedString } from "../analysis/escape"
 import {
@@ -455,6 +456,8 @@ export class Emitter {
   openScopeBuilders: string[]
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
+  /** The strings the enclosing loops test for a NUL once (`src/codegen/checked-strings.ts`), innermost last. */
+  checkedStrings: CheckedString[]
   /**
    * The source spans of the current function's loops, as start and end byte
    * pairs, condition and header included (`inLoopSource`).
@@ -599,6 +602,7 @@ export class Emitter {
     this.accumulator = null
     this.uncopied = -1
     this.loops = []
+    this.checkedStrings = []
     this.loopSpans = []
     this.addGuardNodes = []
     this.addGuardFlags = []
@@ -876,6 +880,7 @@ export class Emitter {
     this.chainTests = []
     this.fusedProbes = []
     this.loops = []
+    this.checkedStrings = []
     this.addGuardNodes = []
     this.addGuardFlags = []
     this.addGuardFns = []
@@ -1895,6 +1900,25 @@ export class Emitter {
     return null
   }
 
+  /** A loop, with the NUL test of each string it hands to C on every pass made once. */
+  emitLoop(stmt: Node): void {
+    const open = openCheckedStrings(this, stmt)
+    switch (stmt.kind) {
+      case NodeKind.While:
+        emitWhile(this, stmt)
+        break
+      case NodeKind.Do:
+        emitDo(this, stmt)
+        break
+      case NodeKind.For:
+        emitFor(this, stmt)
+        break
+      default:
+        emitForOf(this, stmt)
+    }
+    closeCheckedStrings(this, open)
+  }
+
   emitStatementKind(stmt: Node): void {
     switch (stmt.kind) {
       case NodeKind.Return:
@@ -1925,16 +1949,10 @@ export class Emitter {
         emitIf(this, stmt)
         return
       case NodeKind.While:
-        emitWhile(this, stmt)
-        return
       case NodeKind.Do:
-        emitDo(this, stmt)
-        return
       case NodeKind.For:
-        emitFor(this, stmt)
-        return
       case NodeKind.ForOf:
-        emitForOf(this, stmt)
+        this.emitLoop(stmt)
         return
       case NodeKind.Switch:
         emitSwitch(this, stmt)

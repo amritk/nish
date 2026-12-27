@@ -517,7 +517,7 @@ function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.fi
   local +2:11 x: P (const)
   callee +3:9 (p) => ... -> @nish_main$arrow2
 function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.find$$P$fn.16.nish_main$arrow3 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: xs
   calls: nish_main$arrow3
   pointer xs: size=0 writesThrough=true captured=true
@@ -546,23 +546,9 @@ function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.fi
   local +1:12 i: i32 (let)
   local +2:11 x: P (const)
   callee +3:9 (p) => ... -> @nish_main$arrow5
-function find<P, (p) => ...>(xs: readonly P[], pred: void): P | null -> @nish.find$$P$fn.16.nish_main$arrow6 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: xs
-  calls: nish_main$arrow6
-  pointer xs: size=0 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  local +2:11 x: P (const)
-  callee +3:9 (p) => ... -> @nish_main$arrow6
 import f32x4 from "nish:simd" -> builtin f32x4
-import mask32x4 from "nish:simd" -> builtin mask32x4
-import any from "nish:simd" -> builtin any
-import eq from "nish:simd" -> builtin eq
 import extract from "nish:simd" -> builtin extract
 import splatF32x4 from "nish:simd" -> builtin splatF32x4
-import splatI32x4 from "nish:simd" -> builtin splatI32x4
 import Map from "nish/collections" -> generic class Map
 import Set from "nish/collections" -> generic class Set
 import Array.prototype.find from "nish/array" -> generic function find
@@ -595,9 +581,6 @@ function idOf(tree: Tree): i32 -> @idOf
 function firstLane(v: f32x4): f32 -> @firstLane
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function anyLane(m: mask32x4): boolean -> @anyLane
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function sizes(steps: Map<i32, Counter>, ids: Set<i32>): i32 -> @sizes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
@@ -607,7 +590,7 @@ function sizes(steps: Map<i32, Counter>, ids: Set<i32>): i32 -> @sizes
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Counter.constructor nish.Map$i32$$Counter.constructor nish.Map$i32$$Counter.set nish.Set$i32.add nish.Set$i32.constructor nish.find$$P$fn.16.nish_main$arrow0 nish.find$$P$fn.16.nish_main$arrow1 nish.find$$P$fn.16.nish_main$arrow2 nish.find$$P$fn.16.nish_main$arrow3 nish.find$$P$fn.16.nish_main$arrow4 nish.find$$P$fn.16.nish_main$arrow5 nish.find$$P$fn.16.nish_main$arrow6 nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32
+  calls: Counter.constructor nish.Map$i32$$Counter.constructor nish.Map$i32$$Counter.set nish.Set$i32.add nish.Set$i32.constructor nish.find$$P$fn.16.nish_main$arrow0 nish.find$$P$fn.16.nish_main$arrow1 nish.find$$P$fn.16.nish_main$arrow2 nish.find$$P$fn.16.nish_main$arrow3 nish.find$$P$fn.16.nish_main$arrow4 nish.find$$P$fn.16.nish_main$arrow5 nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32
   stackSites=6 stackLocals=3
   local +0:9 ps: P[] (const)
   local +1:9 kids: Tree[] (const)
@@ -624,26 +607,22 @@ function main(): i32 -> @nish_main [exported entry]
   local +9:9 byLane: P | undefined (const)
   callee +9:18 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow2
   callee +9:48 firstLane -> @firstLane
-  local +11:9 wanted: i32x4 (const)
-  local +12:9 byMask: P | undefined (const)
-  callee +12:18 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow3
-  callee +12:33 anyLane -> @anyLane
-  local +14:9 seen: i32[] (const)
-  local +15:9 byStore: P | undefined (const)
-  callee +15:19 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow4
-  local +20:9 qs: Q[] (const)
-  local +21:9 byOther: P | undefined (const)
-  callee +21:19 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow5
-  local +26:9 steps: Map<i32, Counter> (const)
-  callee +26:17 new Map<i32, Counter> -> @nish.Map$i32$$Counter.constructor
-  callee +27:3 Map<i32, Counter>.set -> @nish.Map$i32$$Counter.set
-  local +28:9 wantedIds: Set<i32> (const)
-  callee +28:21 new Set<i32> -> @nish.Set$i32.constructor
-  callee +29:3 Set<i32>.add -> @nish.Set$i32.add
-  local +30:9 byLookup: P | undefined (const)
-  callee +30:20 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow6
-  callee +30:43 sizes -> @sizes
-  callee +30:70 Set<i32>.has -> @nish.Set$i32.has
+  local +11:9 seen: i32[] (const)
+  local +12:9 byStore: P | undefined (const)
+  callee +12:19 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow3
+  local +17:9 qs: Q[] (const)
+  local +18:9 byOther: P | undefined (const)
+  callee +18:19 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow4
+  local +23:9 steps: Map<i32, Counter> (const)
+  callee +23:17 new Map<i32, Counter> -> @nish.Map$i32$$Counter.constructor
+  callee +24:3 Map<i32, Counter>.set -> @nish.Map$i32$$Counter.set
+  local +25:9 wantedIds: Set<i32> (const)
+  callee +25:21 new Set<i32> -> @nish.Set$i32.constructor
+  callee +26:3 Set<i32>.add -> @nish.Set$i32.add
+  local +27:9 byLookup: P | undefined (const)
+  callee +27:20 find<P, (p) => ...> -> @nish.find$$P$fn.16.nish_main$arrow5
+  callee +27:43 sizes -> @sizes
+  callee +27:70 Set<i32>.has -> @nish.Set$i32.has
 function (p) => ...(p: P, tree: Tree): boolean -> @nish_main$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: idOf
@@ -666,27 +645,21 @@ function (p) => ...(p: P, lanes: f32x4): boolean -> @nish_main$arrow2
   pointer p: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:48 firstLane -> @firstLane
-function (p) => ...(p: P, wanted: i32x4): boolean -> @nish_main$arrow3
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: anyLane
-  pointer p: size=4 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:33 anyLane -> @anyLane
-function (p) => ...(p: P, seen: i32[]): boolean -> @nish_main$arrow4
+function (p) => ...(p: P, seen: i32[]): boolean -> @nish_main$arrow3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_panic_index
   pointer p: size=4 writesThrough=false captured=false
   pointer seen: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function (p) => ...(p: P, qs: Q[]): boolean -> @nish_main$arrow5
+function (p) => ...(p: P, qs: Q[]): boolean -> @nish_main$arrow4
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.smax.i32 nish_panic_index
   pointer p: size=4 writesThrough=false captured=false
   pointer qs: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=0
-function (p) => ...(p: P, steps: Map<i32, Counter>, wantedIds: Set<i32>): boolean -> @nish_main$arrow6
+function (p) => ...(p: P, steps: Map<i32, Counter>, wantedIds: Set<i32>): boolean -> @nish_main$arrow5
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Set$i32.has sizes
   pointer p: size=4 writesThrough=false captured=false

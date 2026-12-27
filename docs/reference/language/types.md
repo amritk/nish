@@ -896,8 +896,8 @@ leaves (`return`, `break`, `continue`, a `panic(...)`). `!==` narrows the other 
 round, and the operands may be either way round, `Kind.Square === s.kind`.
 
 Each `case Kind.X:` of a `switch (s.kind)` narrows `s` to its variant, and
-`default` to the variants no `case` named. A `case` that a previous one falls
-through into narrows nothing.
+`default` to the variants no `case` named. A body several labels share
+narrows it to the variants they name between them.
 
 A null test composes with it: on `s: Shape | null`,
 `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
@@ -1287,9 +1287,8 @@ assignment is NL2773, [Destructuring declarations](statements.md#destructuring-d
 and an arrow may read a local it captures but never
 assign it (NL2586, [Function parameters](declarations.md#function-parameters)), so no loop
 that compiles stores through any of them. A loop that holds a
-labelled statement or a labelled `break` or `continue` anywhere in its body,
-or whose `switch` has a clause that falls into the next, is one the pass
-gives up on: it keeps the checker's widened state.
+labelled statement or a labelled `break` or `continue` anywhere in its body
+is one the pass gives up on: it keeps the checker's widened state.
 
 **Across a sidecar.** A union has no C spelling yet, so a function exported
 through `--emit-header` or `--emit-napi` whose parameter or return holds a

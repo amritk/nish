@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 941 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 942 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2335,7 +2335,7 @@ The message of an error contains:
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
-**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause falls into the next as in TypeScript now (tests/cases/cf_switch_fallthrough)
+**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2944 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 
 ## NL2167
 
@@ -17583,7 +17583,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
+`: end it with `break` or `return`; if both labels should do the same work, write them together (`
 ```
 
 ## NL2945
@@ -17591,7 +17591,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
+…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
 ```
 
 ## NL2946
@@ -17599,7 +17599,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
+` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
 ```
 
 ## NL2947
@@ -17607,7 +17607,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`find` is not supported over an array of `
+… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
 ```
 
 ## NL2948
@@ -17615,7 +17615,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…and the array holds its records inline: `find` answers a reference to the element
+`find` is not supported over an array of `
 ```
 
 ## NL2949
@@ -17623,10 +17623,18 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`
+…and the array holds its records inline: `find` answers a reference to the element
 ```
 
 ## NL2950
+
+The message of an error contains:
+
+```log
+`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`
+```
+
+## NL2951
 
 The message of an error contains:
 

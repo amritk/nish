@@ -18,14 +18,14 @@ function churn(): i32 -> @churn
 function find(n: i32): string -> @find
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
   callee +2:14 strerror -> @strerror
 function last(n: i32): string -> @last
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
   local +1:12 i: i32 (let)
@@ -33,7 +33,7 @@ function last(n: i32): string -> @last
 function whiles(n: i32): string -> @whiles
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
   local +1:7 i: i32 (let)
@@ -41,7 +41,7 @@ function whiles(n: i32): string -> @whiles
 function does(n: i32): string -> @does
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_panic_overflow nish_str_new strerror
+  calls: nish_alloc_struct nish_panic nish_panic_overflow strerror
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
   local +1:7 i: i32 (let)
@@ -49,7 +49,7 @@ function does(n: i32): string -> @does
 function ofs(xs: i32[]): string -> @ofs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
@@ -58,7 +58,7 @@ function ofs(xs: i32[]): string -> @ofs
 function nested(n: i32): string -> @nested
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
   local +1:12 i: i32 (let)
@@ -67,7 +67,7 @@ function nested(n: i32): string -> @nested
 function nullable(n: i32): string | null -> @nullable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via getenv
-  calls: getenv nish_str_new
+  calls: getenv nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:7 s: string | null (let)
   local +1:12 i: i32 (let)
@@ -75,7 +75,7 @@ function nullable(n: i32): string | null -> @nullable
 function into(n: i32): string[] -> @into
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_array_grow nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_array_grow nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:12 i: i32 (let)
@@ -107,7 +107,7 @@ function main(): i32 -> @nish_main [exported entry]
 function err<strerror>(f: void, n: i32): string -> @err$fn.8.strerror [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strerror
-  calls: nish_panic nish_str_new strerror
+  calls: nish_alloc_struct nish_panic strerror
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
   local +1:12 i: i32 (let)
