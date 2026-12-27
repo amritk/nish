@@ -306,6 +306,7 @@ shown).
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
+| [`nish/host/device`](#nishhostdevice) | `deviceVibrate`, `deviceShare` and `deviceShareState`: a phone's vibration and share sheet, which a `wasm32` game's page reaches for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, in the macOS Keychain or in the Linux Secret Service |
@@ -3139,6 +3140,61 @@ export const main = (): i32 => {
   // Natively there is no page, and the module says so.
   console.log(fetchLastError() === FETCH_UNSUPPORTED);
   console.log(length);
+  return 0;
+};
+```
+
+## `nish/host/device`
+
+`nish/host/device` lets a game built with `--target wasm32` vibrate the phone
+and open its share sheet. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its request into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+it between steps.
+
+| Call | Does |
+| --- | --- |
+| `deviceVibrate(ms)` | asks for one vibration of 1 to 1,000 milliseconds; `false` for any other |
+| `deviceShare(title, text)` | asks for the share sheet; `false` when it was not asked for |
+| `deviceShareState()` | how the last share went, as one of the states below |
+
+| State | Means |
+| --- | --- |
+| `DEVICE_IDLE` | nothing has been shared yet |
+| `DEVICE_WAITING` | the page has the request: it waits for a tap, or the sheet is open |
+| `DEVICE_SHARED` | the player picked where to share to |
+| `DEVICE_CANCELLED` | nothing was shared: the player closed the sheet, no tap came in time, or the browser refused |
+| `DEVICE_UNSUPPORTED` | there is no share sheet here |
+
+**Vibration.** `startGame` acts before each step, and a `nish/gfx` page once a
+frame, before that frame's steps. Requests made before the page next acts are
+one, the last. A later request replaces a vibration still running. `true` is not
+a promise that the phone moved: an iPhone has no vibration for web pages, and the
+game is not told.
+
+**Sharing.** The page shares the title, the text and its own address, which the
+game cannot change. `title` and `text` are at most 1,024 bytes of UTF-8 each.
+`deviceShare` answers `false` when one is longer, while the last share waits and
+where there is no share sheet. A browser opens the sheet only close after a tap
+or a key. When it refuses for want of one, the page asks once more on the next,
+for up to 10 seconds. `DEVICE_SHARED` does not say where the player shared to.
+
+[Vibrating and sharing](browser-games.md#vibrating-and-sharing) shows a game
+that does both, and the security record is
+[docs/security/host-device.md](../../security/host-device.md).
+
+The module adds about 2 KB of storage to a program that imports it. On a native
+target it compiles, both calls answer `false` and the state is
+`DEVICE_UNSUPPORTED`:
+
+<!-- nish:ok -->
+```ts
+import { DEVICE_UNSUPPORTED, deviceShare, deviceShareState, deviceVibrate } from "nish/host/device";
+
+export const main = (): i32 => {
+  console.log(deviceVibrate(40));
+  console.log(deviceShare("Home run!", "I hit one 412 feet"));
+  console.log(deviceShareState() === DEVICE_UNSUPPORTED);
   return 0;
 };
 ```
