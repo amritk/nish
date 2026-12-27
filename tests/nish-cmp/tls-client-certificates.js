@@ -21,6 +21,7 @@ export const declared = [
         "net_fetch_async_deadline",
         "net_fetch_async_dns_slow",
         "net_fetch_async_flat",
+        "net_fetch_async_h2_pool_flat",
         "net_fetch_async_https",
         "net_fetch_async_https_flat",
         "net_fetch_async_overlap",
@@ -70,6 +71,11 @@ export const declared = [
     ]),
     "main.h",
     "the header lists the types and functions of the TLS client and codec the program links, which gain the client certificate's"
+  ),
+  ...rows(
+    link(["net_fetch_async_h2_pool_flat"]),
+    "tls.ll",
+    "the program's TLS server and the client share the generic `expose` instances of `tlsHeldClone` and `tlsHeldCopyIn`; the client certificate's key is cloned with the first, so the module writes the two in the other order"
   ),
   ...rows(
     link(["std_postgres_sslmode"]),
