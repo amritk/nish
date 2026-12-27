@@ -1,0 +1,1 @@
+Return type mismatch: function returns i32 but expression is f64; the accumulator of `reduce` has the type of its first value

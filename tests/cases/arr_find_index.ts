@@ -1,6 +1,6 @@
 // `xs.findIndex(pred)` compiles to `std/array`'s `findIndex`: the first index
-// whose element satisfies `pred`, or -1. Nish has no `find`, whose answer is
-// `T | undefined`; the index, tested and then used, is how a program finds one.
+// whose element satisfies `pred`, or -1. The index, tested and then used, also
+// reaches the element where it lies.
 
 interface User {
   name: string

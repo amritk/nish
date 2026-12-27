@@ -1,0 +1,1 @@
+The accumulator of `reduce` is a number or a boolean, not an array
