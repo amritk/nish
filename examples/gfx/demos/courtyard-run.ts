@@ -45,6 +45,7 @@ import {
   COURTYARD_FIRST,
   COURTYARD_REACH,
   COURTYARD_RECORDS,
+  COURTYARD_ROOM,
   COURTYARD_SHAFTS,
   COURTYARD_SPHERES,
   COURTYARD_STRIDE,
@@ -112,8 +113,10 @@ const BACK = new Float32Array(16)
 const RAY = new Float32Array(6)
 const TURNED = new Float32Array(6)
 
-/** --play's events, PLAY_SIZE numbers each: the frame, the kind, the finger, then x and y. */
+/** How many numbers an event of --play has, and the most events it takes. */
 const PLAY_SIZE: i32 = 5
+const PLAY_MOST: i32 = 80
+/** --play's events: the frame, the kind, the finger, then x and y. */
 const PLAY = new Float64Array(400)
 /** [0] how many of PLAY's numbers were given. */
 const PLAYED = new Int32Array(1)
@@ -183,15 +186,16 @@ export const courtyardRunPlay = (text: string): boolean => {
 
 /** Pushes --play's events for this frame. */
 const play = (): void => {
-  for (let i: i32 = 0; i < PLAYED[0]; i = i + PLAY_SIZE) {
-    if (i >= 0 && i + 4 < PLAY.length && PLAY[i] === STATE[STEPS]) {
+  for (let n: i32 = 0; n < PLAY_MOST; n = n + 1) {
+    const i: i32 = n * PLAY_SIZE
+    if (i < PLAYED[0] && i + 4 < PLAY.length && PLAY[i] === STATE[STEPS]) {
       const kind: i32 = toI32(PLAY[i + 1])
       const id: i32 = toI32(PLAY[i + 2])
       const x: i32 = toI32(PLAY[i + 3])
       const y: i32 = toI32(PLAY[i + 4])
       const step: i32 = kind % 4 === 0 ? ACTION_PRESS : kind % 4 === 1 ? ACTION_MOVE : ACTION_RELEASE
       if (kind === 3) {
-        gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, y * GFX_WHEEL_FIXED)
+        gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, toI32(PLAY[i + 4] * toF64(GFX_WHEEL_FIXED)))
       } else if (kind < 3) {
         gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, step, x, y)
       } else {
@@ -214,9 +218,10 @@ const side = (): f64 => Math.max(Math.min(demoWidth(), demoHeight()), 1.0)
 
 /** Whether a box stands on RAY nearer than `near`. */
 const hidden = (near: f64): boolean => {
-  for (let i: i32 = COURTYARD_FIRST[COURTYARD_BOXES]; i < COURTYARD_FIRST[COURTYARD_SHAFTS]; i = i + 1) {
+  for (let i: i32 = 0; i < COURTYARD_ROOM; i = i + 1) {
     const at: i32 = i * COURTYARD_STRIDE
-    if (at >= 0 && at + 6 < COURTYARD_RECORDS.length) {
+    const box: boolean = i >= COURTYARD_FIRST[COURTYARD_BOXES] && i < COURTYARD_FIRST[COURTYARD_SHAFTS]
+    if (box && at + 6 < COURTYARD_RECORDS.length) {
       // The box is turned by its yaw, so the ray is turned back by it.
       const c: f64 = Math.cos(toF64(COURTYARD_RECORDS[at + 3]))
       const s: f64 = Math.sin(toF64(COURTYARD_RECORDS[at + 3]))
@@ -240,6 +245,12 @@ const hidden = (near: f64): boolean => {
   return false
 }
 
+/** Which object polished sphere `i` is, or -1 when there is no such sphere. */
+const objectOf = (i: i32): i32 => {
+  const first: i32 = COURTYARD_FIRST[COURTYARD_BALLS]
+  return i >= 0 && i < COURTYARD_SPHERES && first >= 0 && first < COURTYARD_ROOM ? first + i : -1
+}
+
 /** The polished sphere the last frame showed at a pixel, or -1. */
 const sphereAt = (x: f64, y: f64): i32 => {
   if (!mat4Invert(BACK, COURTYARD_VIEW)) {
@@ -253,7 +264,7 @@ const sphereAt = (x: f64, y: f64): i32 => {
   let found: i32 = -1
   let near: f64 = 1000000.0
   for (let i: i32 = 0; i < COURTYARD_SPHERES; i = i + 1) {
-    const at: i32 = COURTYARD_FIRST[COURTYARD_BALLS] + i
+    const at: i32 = objectOf(i)
     if (at >= 0 && at < COURTYARD_X.length && at < COURTYARD_Y.length && at < COURTYARD_Z.length && at < COURTYARD_REACH.length) {
       const met: f64 = toF64(raySphere(RAY, COURTYARD_X[at], COURTYARD_Y[at], COURTYARD_Z[at], COURTYARD_REACH[at]))
       if (met >= 0.0 && met < near) {
@@ -289,10 +300,8 @@ const slotOf = (id: i32): i32 => {
 /** How many fingers are down. */
 const fingersDown = (): i32 => {
   let count: i32 = 0
-  for (const id of FINGER_ID) {
-    if (id >= 0) {
-      count = count + 1
-    }
+  for (let i: i32 = 0; i < FINGER_ID.length; i = i + 1) {
+    count = count + (FINGER_ID[i] >= 0 && count <= i ? 1 : 0)
   }
   return count
 }
@@ -474,7 +483,7 @@ export const courtyardRunFrame = (alpha: f64): void => {
 
 /** Where polished sphere `i` is in the picture, as `[x,y]` in pixels. */
 const shownAt = (i: i32): string => {
-  const at: i32 = COURTYARD_FIRST[COURTYARD_BALLS] + i
+  const at: i32 = objectOf(i)
   if (at < 0 || at >= COURTYARD_X.length || at >= COURTYARD_Y.length || at >= COURTYARD_Z.length) {
     return "[-1,-1]"
   }

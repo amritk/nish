@@ -60,8 +60,8 @@ const noise = (u: f64, v: f64, cells: i32, seed: i32): f64 => {
   const sy: f64 = fy * fy * (3.0 - 2.0 * fy)
   const left: i32 = toI32(x0) >= cells ? 0 : toI32(x0)
   const top: i32 = toI32(y0) >= cells ? 0 : toI32(y0)
-  const right: i32 = left + 1 >= cells ? 0 : left + 1
-  const below: i32 = top + 1 >= cells ? 0 : top + 1
+  const right: i32 = left < cells - 1 ? left + 1 : 0
+  const below: i32 = top < cells - 1 ? top + 1 : 0
   const a: f64 = hash(left, top, seed) * (1.0 - sx) + hash(right, top, seed) * sx
   const b: f64 = hash(left, below, seed) * (1.0 - sx) + hash(right, below, seed) * sx
   return a * (1.0 - sy) + b * sy
@@ -173,9 +173,6 @@ const reliefOf = (layer: i32): f64 => (layer === 0 ? 7.0 : layer === 1 ? 5.0 : l
  * @returns whether both were made and every layer of them written
  */
 export const courtyardImages = (ids: Int32Array): boolean => {
-  if (ids.length < 2) {
-    return false
-  }
   const colours = new GfxImageDesc(SIDE, SIDE)
   colours.layers = LAYERS
   colours.mips = true
@@ -184,10 +181,15 @@ export const courtyardImages = (ids: Int32Array): boolean => {
   bumps.mips = true
   // A direction is not a colour: it is read back as it was written.
   bumps.format = GFX_FORMAT_RGBA8
-  ids[0] = gfxImage(colours)
-  ids[1] = gfxImage(bumps)
-  const texels = new Array<u8>(TEXELS * 4)
-  let good: boolean = ids[0] >= 0 && ids[1] >= 0
+  const colour: i32 = gfxImage(colours)
+  const bump: i32 = gfxImage(bumps)
+  if (ids.length < 2) {
+    return false
+  }
+  ids[0] = colour
+  ids[1] = bump
+  const texels = new Array<u8>(1048576)
+  let good: boolean = colour >= 0 && bump >= 0
   for (let layer: i32 = 0; layer < LAYERS; layer = layer + 1) {
     for (let y: i32 = 0; y < SIDE; y = y + 1) {
       for (let x: i32 = 0; x < SIDE; x = x + 1) {
@@ -205,7 +207,7 @@ export const courtyardImages = (ids: Int32Array): boolean => {
         }
       }
     }
-    good = gfxImageWrite(ids[0], layer, texels) && good
+    good = gfxImageWrite(colour, layer, texels) && good
     const relief: f64 = reliefOf(layer)
     for (let y: i32 = 0; y < SIDE; y = y + 1) {
       for (let x: i32 = 0; x < SIDE; x = x + 1) {
@@ -226,7 +228,7 @@ export const courtyardImages = (ids: Int32Array): boolean => {
         }
       }
     }
-    good = gfxImageWrite(ids[1], layer, texels) && good
+    good = gfxImageWrite(bump, layer, texels) && good
   }
   return good
 }

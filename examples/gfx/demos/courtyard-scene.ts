@@ -71,7 +71,7 @@ import {
   COURTYARD_RINGS,
   COURTYARD_ROOM,
   COURTYARD_SHAFTS,
-  COURTYARD_SHAPES,
+  COURTYARD_SPHERES,
   COURTYARD_STRIDE,
   COURTYARD_X,
   COURTYARD_Y,
@@ -424,6 +424,9 @@ const shaders = (): boolean => {
   return good
 }
 
+/** The two images as they are made: the colours, then the directions. */
+const PICTURES = new Int32Array(2)
+
 /** Makes the mesh of shape `at`. */
 const mesh = (at: i32, shape: GfxShape): boolean => {
   const made: i32 = gfxMesh(shape.vertices, shape.indices)
@@ -485,10 +488,9 @@ export const courtyardSetup = (): boolean => {
       GFX_MESH_INSTANCES[at] = COURTYARD_RECORDS[i]
     }
   }
-  const pictures = new Int32Array(2)
-  const painted = courtyardImages(pictures)
-  const kept = keep(COLOURS, pictures[0])
-  return keep(BUMPS, pictures[1]) && kept && painted && made && glows && drawn && shaped
+  const painted = courtyardImages(PICTURES)
+  const kept = keep(COLOURS, PICTURES[0])
+  return keep(BUMPS, PICTURES[1]) && kept && painted && made && glows && drawn && shaped
 }
 
 /**
@@ -516,7 +518,7 @@ const gather = (): void => {
   let shape: i32 = 0
   let kept: i32 = 0
   let bits: i32 = 0
-  for (let i: i32 = 0; i < total; i = i + 1) {
+  for (let i: i32 = 0; i < COURTYARD_ROOM && i < total; i = i + 1) {
     while (shape < COURTYARD_FIRST.length && shape < RUNS.length && shape >= 0 && COURTYARD_FIRST[shape] <= i) {
       RUNS[shape] = kept
       shape = shape + 1
@@ -524,12 +526,12 @@ const gather = (): void => {
     if ((i & 3) === 0) {
       bits = all ? 15 : frustumSpheres4(PLANES, COURTYARD_X, COURTYARD_Y, COURTYARD_Z, COURTYARD_REACH, i)
     }
-    if (((bits >>> (i & 3)) & 1) !== 0) {
+    if (((bits >>> (i & 3)) & 1) !== 0 && kept < COURTYARD_ROOM) {
       const from_: i32 = i * COURTYARD_STRIDE
       const to: i32 = kept * COURTYARD_STRIDE
       if (
-        from_ >= 0 && from_ + COURTYARD_STRIDE <= COURTYARD_RECORDS.length &&
-        to >= 0 && to + COURTYARD_STRIDE <= toI32(GFX_MESH_INSTANCES.length)
+        from_ + COURTYARD_STRIDE <= COURTYARD_RECORDS.length &&
+        to + COURTYARD_STRIDE <= toI32(GFX_MESH_INSTANCES.length)
       ) {
         for (let j: i32 = 0; j < COURTYARD_STRIDE; j = j + 1) {
           GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[from_ + j]
@@ -575,9 +577,10 @@ const look = (eye: Float64Array, at: Float64Array, lens: f64, aspect: f64): void
 /** Draws this frame's run of each shape. */
 const shapes = (): void => {
   for (let i: i32 = 0; i < MESHES.length && i + 1 < RUNS.length; i = i + 1) {
-    const count: i32 = RUNS[i + 1] - RUNS[i]
-    if (count > 0) {
-      gfxDrawMesh(IDS[LIT], MESHES[i], RUNS[i], count)
+    const from_: i32 = RUNS[i]
+    const past: i32 = RUNS[i + 1]
+    if (from_ >= 0 && past > from_) {
+      gfxDrawMesh(IDS[LIT], MESHES[i], from_, past - from_)
     }
   }
 }
@@ -585,9 +588,10 @@ const shapes = (): void => {
 /** Draws everything but the paving, which is under all of it, as the sun sees it. */
 const casters = (): void => {
   for (let i: i32 = COURTYARD_BOXES; i < MESHES.length && i + 1 < COURTYARD_FIRST.length; i = i + 1) {
-    if (i >= 0) {
-      const count: i32 = COURTYARD_FIRST[i + 1] - COURTYARD_FIRST[i]
-      gfxDrawMesh(IDS[CAST], MESHES[i], COURTYARD_ROOM + COURTYARD_FIRST[i], count)
+    const from_: i32 = COURTYARD_FIRST[i]
+    const past: i32 = COURTYARD_FIRST[i + 1]
+    if (from_ >= 0 && from_ < COURTYARD_ROOM && past > from_) {
+      gfxDrawMesh(IDS[CAST], MESHES[i], COURTYARD_ROOM + from_, past - from_)
     }
   }
 }
@@ -631,9 +635,12 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
  * @param glow how bright, 0 for not at all
  */
 export const courtyardGlow = (i: i32, glow: f64): void => {
-  const at: i32 = (COURTYARD_FIRST[COURTYARD_BALLS] + i) * COURTYARD_STRIDE + COURTYARD_GLOW
-  if (i >= 0 && at >= 0 && at < COURTYARD_RECORDS.length) {
-    COURTYARD_RECORDS[at] = toF32(glow)
+  const first: i32 = COURTYARD_FIRST[COURTYARD_BALLS]
+  if (i >= 0 && i < COURTYARD_SPHERES && first >= 0 && first < COURTYARD_ROOM) {
+    const at: i32 = (first + i) * COURTYARD_STRIDE + COURTYARD_GLOW
+    if (at < COURTYARD_RECORDS.length) {
+      COURTYARD_RECORDS[at] = toF32(glow)
+    }
   }
 }
 

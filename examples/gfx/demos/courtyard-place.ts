@@ -96,11 +96,14 @@ const place = (
   across: f64, along: f64
 ): void => {
   const i: i32 = PLACED[0]
-  const at: i32 = i * COURTYARD_STRIDE
   if (
-    i < 0 || i >= COURTYARD_X.length || i >= COURTYARD_Y.length || i >= COURTYARD_Z.length ||
-    i >= COURTYARD_REACH.length || at < 0 || at + 15 >= COURTYARD_RECORDS.length
+    i < 0 || i >= COURTYARD_ROOM || i >= COURTYARD_X.length || i >= COURTYARD_Y.length || i >= COURTYARD_Z.length ||
+    i >= COURTYARD_REACH.length
   ) {
+    return
+  }
+  const at: i32 = i * COURTYARD_STRIDE
+  if (at + 15 >= COURTYARD_RECORDS.length) {
     return
   }
   COURTYARD_X[i] = toF32(x)
