@@ -1,0 +1,184 @@
+PASS  no arguments
+PASS  every type, and one past each end
+PASS  argText stops at a NUL
+PASS  argInto text
+PASS  argInto a NUL
+PASS  argInto a blob to the end
+PASS  argInto a number
+PASS  argInto NULL
+PASS  argInto an empty blob at the end
+PASS  argInto too long writes nothing
+PASS  argInto below the buffer
+PASS  argInto past the buffer
+PASS  nothing set is NULL
+PASS  an integer
+PASS  a float
+PASS  a whole float stays one
+PASS  an infinity
+PASS  text
+PASS  text is counted in characters
+PASS  text bytes with a NUL
+PASS  a blob
+PASS  NULL over a value
+PASS  empty text bytes
+PASS  an empty blob
+PASS  empty text
+PASS  the last value set
+PASS  through a subquery
+PASS  an error
+PASS  text with a NUL
+PASS  text with a NUL over a value
+PASS  a message with a NUL over a value
+PASS  a window past the buffer
+PASS  a window before the buffer
+PASS  a window of negative length
+PASS  a text window of negative length
+PASS  the first failure stands
+PASS  too few arguments
+PASS  too many arguments
+PASS  exec fails
+PASS  exec: its message
+PASS  step fails
+PASS  step: its message
+PASS  stepWith answers after it
+PASS  the first row
+PASS  a plain step of the second row fails
+PASS  its message too
+PASS  a first dispatcher
+PASS  its answer
+PASS  a second dispatcher
+PASS  its answer for the second row
+PASS  to the end
+PASS  finalize
+PASS  stepWith on a finalized statement
+PASS  stepWith with no function called
+PASS  its row
+PASS  its end
+PASS  a name of 255 bytes
+PASS  and its call
+PASS  a name of 256 bytes
+PASS  a name with a NUL
+PASS  registers nothing
+PASS  args -2
+PASS  args past the limit
+PASS  args past an i16
+PASS  not registered yet
+PASS  one argument
+PASS  two arguments
+PASS  the first
+PASS  the second
+PASS  neither
+PASS  before
+PASS  replacing while a statement runs
+PASS  a new name while a statement runs
+PASS  its message
+PASS  and it is not registered
+PASS  replacing after it
+PASS  after
+PASS  the new function
+PASS  a built-in
+PASS  replaced
+PASS  answers the new one
+PASS  another connection keeps it
+PASS  and has no f
+PASS  close
+PASS  a closed connection
+PASS  deterministic
+PASS  not deterministic
+PASS  close
+PASS  a view
+PASS  a trigger
+PASS  an index
+PASS  its message
+PASS  a column default
+PASS  a temp view
+PASS  WHERE
+PASS  ORDER BY
+PASS  UPDATE
+PASS  what it wrote
+PASS  an UPDATE a function fails
+PASS  wrote nothing
+PASS  a constraint is still its own code
+PASS  whose family is CONSTRAINT
+PASS  a CHECK: the schema is read
+PASS  a CHECK: refused
+PASS  a CHECK: its message
+PASS  a CHECK: close
+PASS  a stored column: the schema is read
+PASS  a stored column: refused
+PASS  a stored column: its message
+PASS  a stored column: close
+PASS  a virtual column: the schema is read
+PASS  a virtual column: refused
+PASS  a virtual column: its message
+PASS  a virtual column: close
+PASS  an indexed expression: the schema is read
+PASS  an indexed expression: refused
+PASS  an indexed expression: its message
+PASS  an indexed expression: close
+PASS  a partial index: the schema is read
+PASS  a partial index: refused
+PASS  a partial index: its message
+PASS  a partial index: close
+PASS  REINDEX: the schema is read
+PASS  REINDEX: refused
+PASS  REINDEX: its message
+PASS  REINDEX: close
+PASS  integrity_check: the schema is read
+PASS  integrity_check: refused
+PASS  integrity_check: its message
+PASS  integrity_check: close
+PASS  another table: the schema is read
+PASS  another table: refused
+PASS  another table: its message
+PASS  another table: close
+PASS  a replaced built-in
+PASS  close
+PASS  the cursor has a row
+PASS  inside a read
+PASS  the cursor keeps it
+PASS  and moves
+PASS  to the next
+PASS  which has a row
+PASS  the end of the read
+PASS  the statement steps
+PASS  with its binding
+PASS  finalize
+PASS  the temp table
+PASS  a new name beside it
+PASS  a prepared EXPLAIN names its table
+PASS  a temp CHECK calls it
+PASS  inside a transaction
+PASS  its table
+PASS  after the rollback
+PASS  the others are left
+PASS  close
+PASS  the handle is this connection's
+PASS  seen from it
+PASS  the other statement has a row
+PASS  the cursor has a row
+PASS  the cursor beside it has a row
+PASS  the cursor's handle answers outside the call
+PASS  a row
+PASS  every call in the dispatcher is refused
+PASS  the call after it reaches the same dispatcher
+PASS  a row
+PASS  every call in the dispatcher is refused
+PASS  the call after it reaches the same dispatcher
+PASS  the end
+PASS  the cursor still has its row
+PASS  the cursor beside it still has its row
+PASS  the cursor beside it closes
+PASS  and moves
+PASS  the other statement still has its row
+PASS  stepWith inside withRecord is refused
+PASS  cursor close
+PASS  finalize
+PASS  a call that has returned
+PASS  a call never made
+PASS  its id outside any call
+PASS  a call in its last step
+PASS  read after it
+PASS  finalize keep
+PASS  close
+std_sqlite_functions: 183 passed, 0 failed, 0 skipped

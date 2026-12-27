@@ -12,6 +12,7 @@ of it.
 | one statement run many times | [`prepare`, then bind, `step` and `reset`](#prepare-once-run-many-times) |
 | the rows a query returns | [`step` and the `column*` calls](#reading-rows) |
 | several changes that land together | [`begin`, `commit`, `rollback`](#transactions) |
+| a function of your own inside SQL | [`createFunction`, `stepWith`](#sql-functions) |
 | hot reads of a table or index without SQL | [`beginRead`, `openCursor`](#reading-through-a-cursor) |
 | what went wrong | [`SqliteError`](#errors) |
 
@@ -29,7 +30,8 @@ Every call that can fail answers a `Result`, and the examples handle each
 one: they test `r.isErr()` before reading `r.value`, and a function that
 returns a `Result` passes a failure up with
 [`orReturn()`](../language/errors.md#passing-a-failure-up). `nish/sqlite`
-has no panic site left to answer for, so they build as they are, without
+has no panic site left to answer for outside [`stepWith`](#sql-functions), so
+the rest build as they are, without
 [`--allow-panics`](cli.md#asking-what-a-program-can-do).
 
 <!-- nish:ok -->
@@ -181,7 +183,7 @@ call. `reset()` keeps the bindings; `clearBindings()` sets them all back to
 `NULL`. A parameter index the statement does not have (they count from 1) answers
 `SQLITE_RANGE`; an `off` and `len` that do not fit inside `buf` answer
 `SQLITE_MISUSE`. A `string` passed to `bindText`, `exec`, `prepare`,
-`openDatabase`, `openCursor` or `keyText` that holds a NUL byte answers
+`openDatabase`, `openCursor`, `keyText` or `createFunction` that holds a NUL byte answers
 `SQLITE_MISUSE` rather than cutting the SQL short; bind text with NUL bytes in
 it through `bindTextBytes`.
 
@@ -343,6 +345,173 @@ export const main = (): i32 => {
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
+
+## SQL functions
+
+A query can call a function of your program: a match, a slug, a value read out
+of stored JSON. Without one, a program reads every row and filters in Nish.
+
+`db.createFunction(id, name, args, deterministic)` registers the function, and
+`stepWith(statement, dispatch)` steps a statement that calls it. SQLite keeps
+no function of yours. `stepWith` lends it one, the dispatcher, for that step
+only, and the dispatcher looks at `id` to tell which function SQL called.
+
+<!-- allow-panics: `stepWith` in `std/sqlite.ts` hands C a callback, a panic site no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import {
+  Database,
+  FunctionCall,
+  OPEN_CREATE,
+  OPEN_READWRITE,
+  SqliteError,
+  Statement,
+  openDatabase,
+  stepWith,
+} from "nish/sqlite";
+
+const DOMAIN: i32 = 1;
+
+const dispatch = (call: i32): void => {
+  const f = new FunctionCall(call);
+  if (f.id() === DOMAIN) {
+    const email = f.argText(0) ?? "";
+    const at = email.indexOf("@");
+    if (at >= 0 && at < email.length) {
+      f.resultText(email.slice(at + 1));
+    }
+  }
+};
+
+const setUp = (db: Database): Result<void, i32> => {
+  db.createFunction(DOMAIN, "domain", 1, true).orReturn();
+  db.exec("CREATE TABLE users (email TEXT)").orReturn();
+  return db.exec("INSERT INTO users VALUES ('ada@example.com'), ('bob@example.org'), ('none')");
+};
+
+const printUsers = (q: Statement, domain: string): Result<void, i32> => {
+  q.bindText(1, domain).orReturn();
+  while (stepWith(q, dispatch).orReturn()) {
+    console.log(q.columnText(0) ?? "");
+  }
+  return q.finalize();
+};
+
+const run = (db: Database): Result<void, SqliteError> => {
+  const ready = setUp(db);
+  if (ready.isErr()) {
+    return Err(db.error(ready.error));
+  }
+  const q = db.prepare("SELECT email FROM users WHERE domain(email) = ?1").orReturn();
+  const printed = printUsers(q, "example.com");
+  if (printed.isErr()) {
+    return Err(db.error(printed.error));
+  }
+  return Ok();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = run(db);
+  if (done.isErr()) {
+    console.error(done.error.message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+It prints `ada@example.com`. `domain('none')` sets no result, so SQL reads
+`NULL`. The dispatcher is a top-level function: it sees the module's constants
+and the call, and no local variable of the code that steps.
+
+`stepWith` calls back from C, which is a
+[panic site](../language/errors.md), so a program that uses it is built with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do). A panic inside the
+dispatcher ends the program. A program that uses only `step` needs neither.
+
+### Registering a function
+
+- **`id`** is a number you choose, and what `f.id()` answers. Count from 1.
+- **`args`** is how many arguments the function takes, or `-1` for any number.
+  SQL that passes another number fails in `prepare` with `wrong number of
+  arguments to function domain()`.
+- **`deterministic`** says that the same arguments always give the same
+  result. SQLite may then make one call where the arguments do not change from
+  row to row. Pass `false` for a function that reads a clock or a counter.
+- **The same name again** replaces the function when `args` is the same too,
+  and is a second function when it is not. The name of a built-in replaces the
+  built-in, on this connection.
+- **While a statement of the connection is part way through its rows**,
+  `createFunction` answers `Err(SQLITE_BUSY)`. Register your functions right
+  after you open the connection.
+- **A name over 255 bytes or holding a NUL**, or an `args` SQLite does not
+  allow, answers `Err(SQLITE_MISUSE)`.
+
+Only SQL your program runs can call the function. The schema in a database file
+cannot, so opening a file someone else made does not let it call into your
+program:
+
+- **A view, a trigger or a column default** that names the function fails the
+  statement that uses it, with `unsafe use of domain()`.
+- **A `CHECK`, a generated column or an index** that names it fails every later
+  statement that names a table, with `malformed database schema (…) - unsafe use
+  of domain()`. The same happens when you replace a built-in, such as `abs`, that
+  the file's schema uses. Pick a name no schema of yours uses.
+
+A `TEMP` table, view or trigger is your program's own, not the file's, and can
+call the function.
+
+### Arguments and results
+
+Arguments count from 0, unlike the `?1` of a bind.
+
+| Call | Gives |
+| --- | --- |
+| `f.argCount()` | how many arguments the call has |
+| `f.argType(i)` | `SQLITE_INTEGER` to `SQLITE_NULL` |
+| `f.argI64(i)`, `f.argF64(i)` | the number, 0 for `NULL` |
+| `f.argText(i)` | the text as a new string, or `null` |
+| `f.argInto(i, buf, at)` | the text or blob copied into `buf`, answering its length, as `columnInto` does |
+| `f.resultI64(v)`, `f.resultF64(v)`, `f.resultNull()` | sets the result |
+| `f.resultText(text)` | sets the result to a string |
+| `f.resultTextBytes(buf, off, len)`, `f.resultBlob(buf, off, len)` | sets the result to bytes of `buf` |
+| `f.resultError(message)` | fails the statement |
+
+Everything is copied. An `argText` string may outlive the call, and `buf` may
+change as soon as a result call returns. The call itself does not last: once
+the dispatcher returns, a `FunctionCall` you kept reads as no arguments, and
+its result calls do nothing.
+
+The last result set is the one SQL reads.
+
+### When a function fails
+
+The result calls answer nothing. A failure fails the statement instead, and
+`stepWith` answers the code:
+
+| What happened | `stepWith` answers |
+| --- | --- |
+| `f.resultError(message)` | `Err(SQLITE_ERROR)`, and `q.error(code)` holds the message |
+| a string holding a NUL, or `off` and `len` outside `buf` | `Err(SQLITE_MISUSE)` |
+| a result over 1,000,000,000 bytes | `Err(SQLITE_TOOBIG)` |
+
+The first failure of a call stands: a result set after it does not hide it.
+
+- **A plain `step` that reaches the function fails** with `SQLITE_ERROR` and a
+  message naming `stepWith`. So does `exec`: prepare an `UPDATE` that calls a
+  function, and step it with `stepWith`.
+- **A dispatcher cannot use the database.** While it runs, every other call
+  into `nish/sqlite` on this thread, on any connection, is refused, most with
+  `SQLITE_MISUSE`. Read what it needs before the step.
+
+A plain `step` costs the same whether or not the program registers functions,
+and `stepWith` costs 13 instructions more a row. The figures are in
+[bench/sqlite-functions](https://github.com/amritk/nish/blob/main/bench/sqlite-functions/README.md).
 
 ## Reading through a cursor
 
@@ -804,7 +973,8 @@ up for as long as it runs. These calls leave something every time:
 - `error(code)` builds a `SqliteError` and its message. Keep the bare code
   in the loop, and ask for the error only on the path that reports it.
 - `columnText` makes a new string. `columnInto` copies the bytes into a
-  buffer you keep.
+  buffer you keep. In a [SQL function](#sql-functions), `argText` and `argInto`
+  do the same.
 - `withRecord` whose `fn` answers anything but a number or a `boolean`
   leaves that answer's `Ok`.
 
