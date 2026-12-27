@@ -150,6 +150,7 @@ import {
   parMapVectorSections,
   fsExistsSyncThreadsLlSections,
   builderRuntimeSections,
+  tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
@@ -340,6 +341,7 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+tiersSections()
 pageCSections()
 
 summarise()

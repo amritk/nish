@@ -251,16 +251,12 @@ compare_ir() {
 # Nothing in here exits.
 survey_ir() {
   local a="$1" b="$2" total=0 differing=0 name
-  if ! diff <(cd "$a" && ls ./*.ll) <(cd "$b" && ls ./*.ll) >/dev/null; then
-    say "  note: IR(seed) vs IR(stage1): the two emitted different module sets."
-    say "        Not a bootstrap failure: this comparison is not asserted"
-    say "        (see the header of this script)."
-    return 0
-  fi
-  for name in "$a"/*.ll; do
+  # A module only one side emitted counts as differing: the seed compiles
+  # src/ against the std/ it shipped with, so a std/ file added since is one.
+  while IFS= read -r name; do
     total=$((total + 1))
-    cmp -s "$name" "$b/$(basename "$name")" || differing=$((differing + 1))
-  done
+    cmp -s "$a/$name" "$b/$name" || differing=$((differing + 1))
+  done < <({ (cd "$a" && ls ./*.ll); (cd "$b" && ls ./*.ll); } | sort -u)
   if [ "$differing" -eq 0 ]; then
     say "  note: IR(seed) vs IR(stage1): all $total modules identical."
     say "        Not asserted: codegen simply has not moved for src/ since"
