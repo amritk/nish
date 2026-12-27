@@ -47,7 +47,7 @@
  * `HTTP_ENCODER_SMALL` picks a third, `GzipCompressor.compressSmall`, for a
  * server whose client pays for each byte: dynamic Huffman codes over a short
  * search, about 0.75 times the fixed encoder's output on 3.5 to 8 KB of JSON
- * for 2 to 2.8 times its time.
+ * for about twice its time.
  *
  * **Two codings.** `gzip` (RFC 1952) and `deflate`, which HTTP means as the
  * zlib format (RFC 1950, RFC 9110 §8.4.1.2), are the same DEFLATE stream in
