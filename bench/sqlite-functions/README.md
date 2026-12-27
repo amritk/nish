@@ -51,12 +51,12 @@ Instructions a row, from 100 to 1,100 rows, 5 interleaved rounds:
 | Row | Median | Spread | Less `step` |
 | --- | ---: | ---: | ---: |
 | `step` | 2,099.93 | 0.00 | 0.00 |
-| `step-with` | 2,112.90 | 0.00 | 12.97 |
+| `step-with` | 2,112.92 | 0.00 | 12.99 |
 | `builtin` | 2,158.93 | 0.00 | 59.00 |
 | `builtin-with` | 2,171.93 | 0.00 | 72.00 |
 | `nish` | 2,304.93 | 0.00 | 205.00 |
-| `nish-text` | 2,643.90 | 0.00 | 543.97 |
-| `none registered` | 2,098.93 | 0.00 | -1.00 |
+| `nish-text` | 2,637.91 | 0.00 | 537.98 |
+| `none registered` | 2,098.95 | 0.00 | -0.99 |
 | `before` | 2,098.92 | 0.00 | -1.01 |
 | `step again` | 2,099.93 | 0.00 | 0.00 |
 
@@ -65,7 +65,7 @@ exactly on this machine. The counts are not times: they say nothing of a cache
 miss or a mispredicted branch.
 
 `step` costs what it did before SQL functions: `none registered` and `before`
-differ by 0.01 of an instruction a row. `step` reads one more than both. That
+differ by 0.03 of an instruction a row. `step` reads one more than both. That
 one was not traced: `main.ts` and `step.ts` are different programs.
 
 `stepWith` costs 13 instructions a row over `step`, whether or not the
