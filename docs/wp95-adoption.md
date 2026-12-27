@@ -536,3 +536,77 @@ The branch changes no file the json-fields bench reaches
 (`bench/json-fields/`, `std/json.ts`, `std/bytes.ts`), and its −14 equals
 the base's own spread, so that row records the base measurement, not the
 change.
+
+## S4 — numeric enums for closed families of kind constants
+
+### Features released since S0
+
+S0's table stops at 0.74.0. These are the entries of `CHANGELOG.md` for
+0.75.0 and 0.76.0 that a program can spell. The seed is 0.75.0, so the
+0.76.0 rows cannot be used in `src/` until the next release ships them. Use
+counts are calls and imports in code, comments and strings left out, on
+2026-12-27.
+
+| Construct, builtin or module | Release | PR / plan | Use in `src/` / `std/` | Old spelling, and the stage or why it replaces nothing |
+| --- | --- | --- | --- | --- |
+| `withCapacity` and `grow` on arrays (`nish/array`), and no zero fill where every element is written first | 0.75.0 | #3640 | — / — | S7: `[]` before a loop whose final length is known. S7 adds the S1-style pair first |
+| `builder()` and `Builder` (`nish:string`) | 0.75.0 | #3707, WP56 | — / — | S7: `parts.push(…)` in a loop, then `parts.join("")`, and `s = s + piece` in a loop. S7 rewrites those loops already, and adds the pair first |
+| a class or interface may be private to its module and share its name with another module's | 0.75.0 | #3974, [WP57](../.claude/plans/wp57-module-scoped-names.plan.md) | — | none now: a stem-prefixed class name. S6 renames functions only, and most of these classes are exported, so their names are API |
+| a class or interface renamed on import | 0.76.0 | #3990 | — / — | none: it lifts a refusal. A name that would collide was made unique where it is exported, and those names stay |
+| a field initializer that is not a literal | 0.75.0 | #3626, WP65 | — | none: the assignment in the constructor is not deprecated. The constructor runs an initializer as the store it would have held (`docs/LANGUAGE.md` → "Classes"), so a sweep is cosmetic |
+| method signatures in an interface, and `T extends I` | 0.75.0 | #3597 | — | none: a new capability. Code that passes a function value beside the data is a design, not an old spelling |
+| `Dyn` of an interface as a local, parameter, result or call | 0.76.0 | #3924, WP60 | — | none: a new capability. No shipped code hand-writes a method table |
+| bitwise operators in an element index | 0.75.0 | #3837 | — | none: the prover now follows `xs[i & mask]`. The spelling is the one the code has |
+| `equalBytes`, `compareBytes` on `u8[]` | 0.75.0 | #3609 | — | none: `indexOfByte`'s row above holds here. A comparison of secrets keeps its constant-time loop on purpose |
+| `readCBytes`, `writeCBytes` (`nish:unsafe`) | 0.75.0 | #3646 | — | none: an interop capability for memory a C library owns |
+| `i8` and `i16` | 0.76.0 | #3822 | — / — | none: they name C's types. Narrowing a field changes its layout, which is not a respelling |
+| `declare const` and `declare let` for a C global | 0.76.0 | #3649 | — / — | none: an interop capability |
+| a module constant that reads one declared below it is refused | 0.76.0 | #4103 | — | none: a refusal, not a spelling |
+| constraints, coercion and `x-nish` in the classes `nish schema` writes | 0.75.0 | #3642, #3847, #3877 | — | none: options of the decoder's schema |
+| `--lib`, and packages that link archives, objects and frameworks | 0.76.0 | #3682, #4156 | — | none: build flags |
+| new `std/` modules: `net/multipart`, `net/url`, `net/sse`, `net/http2-client`, `collate`, `credential`, `signals`, `ui/*`, `gfx/mesh`, `host/*` (0.75.0); `crypto/mldsa`, `glob`, `font/*`, `compress/inflate-reader`, `sound/*` (0.76.0) | 0.75.0–0.76.0 | — | — | none: APIs, not spellings |
+
+### Sites kept from every rule
+
+`scripts/old-idioms.mjs` reads this table and takes each row's sites out of
+its count, so a rule whose rewrite is done has no line in
+`scripts/old-idioms.txt`. It names a function, not a line, so an edit above
+the site does not stale it. A row with no figure, a row naming no site and a
+function whose sites are not the number its row says each fail the lint. The
+S2 and S3 sections above say how each figure was measured.
+
+<!-- kept-sites:begin -->
+
+| Rule | File | Function | Sites | Figure that rose, or what refuses the rewrite |
+| --- | --- | --- | ---: | --- |
+| `nullish` | `src/analysis/attributes.ts` | `constructorOf` | 1 | +5 bytes of self-compile `.text` |
+| `nullish` | `src/checker/expressions.ts` | `callSiteTemplate` | 1 | +6 bytes of self-compile `.text` |
+| `nullish` | `src/checker/generics.ts` | `originOf` | 3 | +31 bytes of self-compile `.text` (+15 and +16) |
+| `nullish` | `src/checker/generics.ts` | `receiverOf` | 1 | +16 bytes of self-compile `.text`, with two of `originOf`'s |
+| `nullish` | `src/checker/program.ts` | `CheckedProgram.structArguments` | 1 | +5 bytes of self-compile `.text` |
+| `index-loop` | `bench/const-table.ts` | `chain` | 1 | kept as timed in #1628 |
+| `index-loop` | `bench/const-table.ts` | `tableA` | 1 | kept as timed in #1628 |
+| `index-loop` | `bench/const-table.ts` | `tableB` | 1 | kept as timed in #1628 |
+| `index-loop` | `bench/scan.ts` | `scanJson` | 1 | the scalar baseline WP38 measures against |
+| `index-loop` | `bench/simd-s3a/depth-checked.ts` | `scan` | 1 | the scalar baseline WP38 measures against |
+| `index-loop` | `examples/histogram-atomic.ts` | `round` | 1 | refused: NL2467 |
+| `index-loop` | `examples/histogram.ts` | `main` | 1 | refused: NL2467 |
+| `index-loop` | `examples/wasm-arena/sim.ts` | `foldAll` | 1 | +1 gzip byte of `client.bytes.mjs`, over its ceiling |
+| `index-loop` | `src/tools/schema/emit.ts` | `SchemaGen.checkDefaults` | 1 | +176 bytes of self-compile `.text` |
+| `index-loop` | `std/cli-args.ts` | `Cli.childNames` | 1 | builds an array: S7 rewrites it |
+| `index-loop` | `std/cli-args.ts` | `Cli.flagRows` | 1 | builds an array: S7 rewrites it |
+| `index-loop` | `std/cli-args.ts` | `Cli.longNames` | 1 | +240 bytes of std-cli-args `.text`, with `editDistance` |
+| `index-loop` | `std/cli-args.ts` | `ParseResult.readValues` | 1 | builds an array: S7 rewrites it |
+| `index-loop` | `std/cli-args.ts` | `editDistance` | 2 | +240 bytes of std-cli-args `.text`, with `Cli.longNames` |
+| `index-loop` | `std/crypto/base64url.ts` | `base64StdPadEncode` | 1 | +48 bytes of pg-codec `.text`, +16 of pg-carrier |
+| `index-loop` | `std/crypto/x509.ts` | `x509IsUtf8Name` | 1 | +16 bytes of crypto-x509-parse `.text` |
+| `index-loop` | `std/gfx/actions.ts` | `gfxBindingPressed` | 1 | one `if` that returns `true`: S7 rewrites it |
+| `index-loop` | `std/gfx/input.ts` | `GfxInput.touchCount` | 1 | +1 `overflow` panic site |
+| `index-loop` | `std/gfx/touch.ts` | `GfxDrag.update` | 1 | +1 `overflow` panic site |
+| `index-loop` | `std/net/hpack.ts` | `HpackHuffman.constructor` | 1 | +650,188 instructions and +240 bytes of std-net-qpack |
+| `index-loop` | `std/net/quic.ts` | `QuicConnection.acksSkipped` | 1 | +16 bytes of crypto-tls13 `.text` |
+| `index-loop` | `std/term.ts` | `KeyDecoder.merged` | 1 | moves the golden `tests/link/std_term/term.ll` (S3) |
+| `index-loop` | `std/term.ts` | `KeyState.apply` | 1 | +3 bytes of `docs/site/break/game.wasm` |
+| `index-loop` | `std/term.ts` | `termNamesKey` | 1 | moves the 5 lines `docs/security/term.md` cites (S3) |
+
+<!-- kept-sites:end -->

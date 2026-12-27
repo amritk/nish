@@ -8,7 +8,7 @@
 //   node scripts/old-idioms.mjs             check the tree against the baseline (npm run lint)
 //   node scripts/old-idioms.mjs --update    rewrite the baseline to the counts, refusing a rise
 //   node scripts/old-idioms.mjs --print     print the counts in the baseline's format
-//   --print --sites RULE                    print each of RULE's sites as file:line
+//   --print --sites RULE                    print each of RULE's sites as file:line, a kept one marked
 //   node scripts/old-idioms.mjs --self-test scan a planted site of each rule and its near misses
 //   --root D        check the copy at D, its files found by walking D rather than git
 //   --baseline F    read (and with --update write) F instead of scripts/old-idioms.txt
@@ -41,6 +41,13 @@
 //                      writes `% 10` digits in a loop (`putDecimalI32`, `putDecimalI64` in
 //                      std/bytes.ts); not in bench/, whose sides may be the hand copy on purpose
 //                      (S10: builtins replace hand-rolled helpers)
+//
+// A site whose rewrite raised a figure stays as it is, in a row of
+// docs/wp95-adoption.md between its kept-sites markers:
+// `rule | file | function | sites | figure that rose`. Those sites are not
+// counted. A row without a figure, a row naming no site, and a function that
+// holds more or fewer sites than its row says each fail, so a rewritten site
+// takes its row with it and a new site cannot shelter under an old row.
 //
 // A rule finds its shape only: a site split another way is not counted, so a
 // zero is not a proof that a file spells the idiom nowhere.
@@ -242,14 +249,19 @@ const OPERAND = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*`
 /** The nullish sites in a blanked source: each `{ line }`. */
 const nullishSites = (src) => {
   const found = []
-  // An operand after `&&` or `||` is one conjunct of the test, not the whole of it:
-  // `p && x !== null ? x : d` picks `x` on more than its null test.
-  const re = new RegExp(
-    String.raw`(?<![\w$.])(?<!(?:&&|\|\|)\s*)(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`,
-    "g"
-  )
+  const re = new RegExp(String.raw`(?<![\w$.])(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`, "g")
   for (const m of src.matchAll(re)) {
     const [whole, a, op, nil] = m
+    // An operand after `&&` or `||` is one conjunct of the test, not the whole of it:
+    // `p && x !== null ? x : d` picks `x` on more than its null test. A lookbehind in `re`
+    // would rescan each blanked comment once per character of it.
+    let before = m.index
+    while (before > 0 && /\s/.test(src[before - 1])) {
+      before -= 1
+    }
+    if (["&&", "||"].includes(src.slice(Math.max(0, before - 2), before))) {
+      continue
+    }
     const yes = branch(src, m.index + whole.length, true)
     if (src[yes.end] !== ":") {
       continue
@@ -483,6 +495,116 @@ const readFamilies = (text) => {
     .map((m) => ({ file: m[1], prefix: m[2] }))
 }
 
+/**
+ * The kept sites docs/wp95-adoption.md lists: a table between its kept-sites
+ * markers. `rows` maps `rule file function` to its count and line; a line that
+ * is not a row is a problem, never skipped, or a typo would drop its row.
+ */
+const readKept = (text) => {
+  const rows = new Map()
+  const problems = []
+  const begin = text.indexOf("<!-- kept-sites:begin -->")
+  const end = text.indexOf("<!-- kept-sites:end -->")
+  if (begin < 0 && end < 0) {
+    return { rows, problems }
+  }
+  if (begin < 0 || end < begin) {
+    return { rows, problems: ["the kept-sites markers are not a begin and then an end"] }
+  }
+  const first = lineOf(text, begin)
+  text
+    .slice(begin, end)
+    .split("\n")
+    .slice(1)
+    .forEach((line, k) => {
+      const at = first + 1 + k
+      if (line.trim() === "" || /^\| (?:Rule|---) \|/.test(line)) {
+        return
+      }
+      const cells = line
+        .split("|")
+        .slice(1, -1)
+        .map((c) => c.trim().replace(/^`([^`]*)`$/, "$1"))
+      const [rule, file, fn, sites, figure] = cells
+      if (cells.length !== 5 || !RULES.includes(rule) || !/^[1-9]\d*$/.test(sites)) {
+        problems.push(`:${at}: not \`rule | file | function | sites | figure\`: ${line}`)
+        return
+      }
+      const key = `${rule} ${file} ${fn}`
+      if (!/\d/.test(figure)) {
+        problems.push(`:${at}: ${key}: no figure: a kept site states what rose, or the rule that refuses it`)
+      }
+      if (rows.has(key)) {
+        problems.push(`:${at}: a second row for ${key}`)
+      }
+      rows.set(key, { sites: Number(sites), line: at })
+    })
+  return { rows, problems }
+}
+
+/**
+ * The name of the declaration `line` of a blanked source sits in: a top-level
+ * one's own name, or `Class.member`. It reads indentation, which biome fixes
+ * at two spaces, so a function nested in another answers with the outer one.
+ */
+const enclosing = (lines, line) => {
+  let member = ""
+  for (let k = line - 1; k >= 0; k--) {
+    if (member === "") {
+      const m = lines[k].match(
+        /^ {2}(?:(?:public|private|protected|static|readonly|override)\s+)*(#?[A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\(/
+      )
+      if (m !== null && !/^(?:if|for|while|switch|return)$/.test(m[1])) {
+        member = m[1]
+      }
+    }
+    const top = lines[k].match(
+      /^(?:export\s+)?(?:abstract\s+)?(const|let|class|function)\s+([A-Za-z_$][\w$]*)/
+    )
+    if (top !== null) {
+      return top[1] === "class" && member !== "" ? `${top[2]}.${member}` : top[2]
+    }
+  }
+  return ""
+}
+
+/**
+ * One file's sites of one rule less its kept rows: the lines still counted, the
+ * lines kept, and each row the source disagrees with. `used` collects the keys met.
+ */
+const withoutKept = (rule, file, src, sites, kept, used) => {
+  const lines = src.split("\n")
+  const byFn = new Map()
+  for (const { line } of sites) {
+    const fn = enclosing(lines, line)
+    byFn.set(fn, [...(byFn.get(fn) ?? []), line])
+  }
+  const out = { counted: [], kept: [], problems: [] }
+  for (const [fn, at] of byFn) {
+    const key = `${rule} ${file} ${fn}`
+    const row = kept.get(key)
+    if (row === undefined) {
+      out.counted.push(...at)
+      continue
+    }
+    used.add(key)
+    out.kept.push(...at)
+    if (at.length !== row.sites) {
+      out.problems.push(
+        `:${row.line}: ${key}: ${at.length} sites (lines ${at.join(", ")}), and its row keeps ${row.sites}`
+      )
+    }
+  }
+  out.counted.sort((a, b) => a - b)
+  return out
+}
+
+/** A problem for each kept row no site was found for. */
+const unusedKept = (kept, used) =>
+  [...kept.entries()]
+    .filter(([key]) => !used.has(key))
+    .map(([key, row]) => `:${row.line}: ${key} names no site: take the row out`)
+
 /** The kind-consts sites in a blanked source: each member of a family listed for `file`. */
 const kindConstSites = (src, file, families) => {
   const found = []
@@ -528,9 +650,8 @@ const handBuiltinSites = (src) => {
   return found
 }
 
-/** Each rule's sites in one file: `{ rule: [{ line }] }`. */
-const scan = (source, file, families) => {
-  const src = blank(source)
+/** Each rule's sites in one file, `src` its source blanked: `{ rule: [{ line }] }`. */
+const scan = (source, src, file, families) => {
   return {
     nullish: nullishSites(src),
     "index-loop": indexLoopSites(src, source),
@@ -597,12 +718,66 @@ const plantedWant = {
   "loop-push": [22, 23],
   "hand-builtin": [27, 29],
 }
-const plantedGot = scan(planted, plantedFile, [{ file: plantedFile, prefix: "KIND_" }])
+const plantedGot = scan(planted, blank(planted), plantedFile, [{ file: plantedFile, prefix: "KIND_" }])
 const selfTestProblems = RULES.flatMap((rule) => {
   const got = plantedGot[rule].map((s) => s.line).join(",")
   const want = plantedWant[rule].join(",")
   return got === want ? [] : [`${rule} found lines ${got || "none"}, not ${want}`]
 })
+// The kept-sites list, on every run: a good row takes its function's sites out
+// of the count, and each way a row can be wrong is reported.
+const plantedKept = [
+  "class Table {",
+  "  constructor(xs: i32[]) {",
+  "    for (let i = 0; i < xs.length; i++) { total += xs[i] }",
+  "  }",
+  "  size(xs: i32[]): i32 {",
+  "    for (let i = 0; i < xs.length; i++) { total += xs[i] }",
+  "  }",
+  "}",
+  "export const sum = (xs: i32[]): i32 => {",
+  "  for (let i = 0; i < xs.length; i++) { total += xs[i] }",
+  "  for (let i = 0; i < xs.length; i++) { total -= xs[i] }",
+  "}",
+].join("\n")
+const keptCase = (name, rows, counted, problem) => {
+  const { rows: kept, problems } = readKept(
+    ["<!-- kept-sites:begin -->", ...rows, "<!-- kept-sites:end -->"].join("\n")
+  )
+  const used = new Set()
+  const src = blank(plantedKept)
+  const got = withoutKept("index-loop", plantedFile, src, indexLoopSites(src, plantedKept), kept, used)
+  const all = [...problems, ...got.problems, ...unusedKept(kept, used)]
+  const right =
+    got.counted.join(",") === counted && (problem === "" ? all.length === 0 : all.join().includes(problem))
+  return right
+    ? []
+    : [
+        `kept-sites, ${name}: counted lines ${got.counted.join(",") || "none"}, problems ${all.join("; ") || "none"}`,
+      ]
+}
+const keptRow = (fn, sites, figure) =>
+  `| \`index-loop\` | \`${plantedFile}\` | \`${fn}\` | ${sites} | ${figure} |`
+selfTestProblems.push(
+  ...keptCase("no row", [], "3,6,10,11", ""),
+  ...keptCase(
+    "a member and a function",
+    [keptRow("Table.size", 1, "+16 bytes"), keptRow("sum", 2, "+8 bytes")],
+    "3",
+    ""
+  ),
+  ...keptCase("no figure", [keptRow("sum", 2, "")], "3,6", "no figure"),
+  ...keptCase("no such site", [keptRow("mean", 1, "+8 bytes")], "3,6,10,11", "names no site"),
+  ...keptCase("a site above its row", [keptRow("sum", 1, "+8 bytes")], "3,6", "its row keeps 1"),
+  ...keptCase("a site below its row", [keptRow("sum", 3, "+8 bytes")], "3,6", "its row keeps 3"),
+  ...keptCase(
+    "a repeated row",
+    [keptRow("sum", 2, "+8 bytes"), keptRow("sum", 2, "+8 bytes")],
+    "3,6",
+    "a second row"
+  ),
+  ...keptCase("a line that is no row", ["index-loop std/x.ts f 1"], "3,6,10,11", "not `rule")
+)
 if (selfTestProblems.length > 0) {
   console.error(`old-idioms: the scan's self-test failed:\n  ${selfTestProblems.join("\n  ")}`)
   process.exit(1)
@@ -643,23 +818,33 @@ const files = (
 )
   .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
   .sort()
-const listedFamilies = fs.existsSync(familiesFile) ? readFamilies(fs.readFileSync(familiesFile, "utf8")) : []
+const familiesText = fs.existsSync(familiesFile) ? fs.readFileSync(familiesFile, "utf8") : ""
+const listedFamilies = readFamilies(familiesText)
+const keptList = readKept(familiesText)
 
-/** `rule file` → count, for every rule and file with a site. */
+/** `rule file` → count, for every rule and file with a site that is not kept. */
 const counts = new Map()
 const sitesOf = new Map()
+const keptOf = new Map()
+const keptUsed = new Set()
+const keptProblems = [...keptList.problems]
 for (const f of files) {
-  const found = scan(fs.readFileSync(path.join(root, f), "utf8"), f, listedFamilies)
+  const source = fs.readFileSync(path.join(root, f), "utf8")
+  const src = blank(source)
+  const found = scan(source, src, f, listedFamilies)
   for (const rule of RULES) {
     if (found[rule].length > 0) {
-      counts.set(`${rule} ${f}`, found[rule].length)
-      sitesOf.set(
-        `${rule} ${f}`,
-        found[rule].map((s) => s.line)
-      )
+      const { counted, kept, problems } = withoutKept(rule, f, src, found[rule], keptList.rows, keptUsed)
+      keptProblems.push(...problems)
+      keptOf.set(`${rule} ${f}`, kept)
+      sitesOf.set(`${rule} ${f}`, counted)
+      if (counted.length > 0) {
+        counts.set(`${rule} ${f}`, counted.length)
+      }
     }
   }
 }
+keptProblems.push(...unusedKept(keptList.rows, keptUsed))
 const format = (m) =>
   [...m.entries()]
     .sort(([a], [b]) => Number(a > b) - Number(a < b))
@@ -671,14 +856,22 @@ if (opts.print) {
     for (const [key, lines] of [...sitesOf.entries()]
       .filter(([k]) => k.startsWith(`${opts.sites} `))
       .sort()) {
-      for (const line of lines) {
-        console.log(`${key.split(" ")[1]}:${line}`)
+      const at = [...lines.map((line) => [line, ""]), ...keptOf.get(key).map((line) => [line, " kept"])]
+      for (const [line, mark] of at.sort(([a], [b]) => a - b)) {
+        console.log(`${key.split(" ")[1]}:${line}${mark}`)
       }
     }
     process.exit(0)
   }
   process.stdout.write(format(counts))
   process.exit(0)
+}
+
+if (keptProblems.length > 0) {
+  console.error(
+    `old-idioms: the kept-sites list is wrong:\n${keptProblems.map((p) => `  ${path.relative(root, familiesFile)}${p}`).join("\n")}`
+  )
+  process.exit(1)
 }
 
 /** The baseline's `rule file` → count; a malformed or repeated line fails. */
@@ -742,5 +935,5 @@ if (below.length > 0) {
 const total = (rule) =>
   [...counts.entries()].filter(([k]) => k.startsWith(`${rule} `)).reduce((s, [, n]) => s + n, 0)
 console.log(
-  `old-idioms: ${files.length} files match the baseline: ${RULES.map((r) => `${r} ${total(r)}`).join(", ")}`
+  `old-idioms: ${files.length} files match the baseline: ${RULES.map((r) => `${r} ${total(r)}`).join(", ")}; ${[...keptOf.values()].flat().length} kept`
 )

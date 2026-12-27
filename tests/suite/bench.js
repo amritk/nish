@@ -1983,6 +1983,50 @@ export const benchSections = async () => {
         raised.stderr.includes(`  ${rule} ${file}: ${count} sites, baseline ${Number(count) + 1}`),
       [removed, raised].map(shown).join("\n")
     )
+    // The kept-sites list is the one way out of a count, so a row that no longer
+    // describes the tree has to fail: taken out, without its figure, naming no
+    // site, and with a second site in the function it keeps.
+    const kept = "docs/wp95-adoption.md"
+    const keptRow = "| `index-loop` | `std/net/quic.ts` | `QuicConnection.acksSkipped` | 1 |"
+    const editRow = (edit) =>
+      keep(kept, (at) => {
+        const text = fs.readFileSync(at, "utf8")
+        const line = text.split("\n").find((l) => l.startsWith(keptRow)) ?? keptRow
+        fs.writeFileSync(
+          at,
+          text.replace(line, () => edit(line))
+        )
+      })
+    const keptSource = "examples/histogram-atomic.ts"
+    const wrongKept = [
+      ["taken out", editRow(() => ""), "  index-loop std/net/quic.ts: 1 sites, baseline 0"],
+      [
+        "without a figure",
+        editRow(() => `${keptRow} |`),
+        "index-loop std/net/quic.ts QuicConnection.acksSkipped: no figure",
+      ],
+      [
+        "naming no site",
+        editRow((line) => line.replace("acksSkipped", "acksPlanted")),
+        "index-loop std/net/quic.ts QuicConnection.acksPlanted names no site",
+      ],
+      [
+        "below its function's sites",
+        keep(keptSource, (at) => {
+          const text = fs.readFileSync(at, "utf8")
+          fs.writeFileSync(
+            at,
+            text.replace(/^const round = .*\n/m, (line) => `${line}  ${sites["index-loop"]}\n`)
+          )
+        }),
+        `index-loop ${keptSource} round: 2 sites`,
+      ],
+    ]
+    check(
+      `wp95-gates: scripts/old-idioms.mjs --root fails on a kept-sites row of ${kept} taken out, without a figure, naming no site, and below its function's sites`,
+      wrongKept.every(([, run, said]) => run.status === 1 && run.stderr.includes(said)),
+      wrongKept.map(([how, run]) => `${how}: ${shown(run)}`).join("\n")
+    )
     fs.rmSync(dir, { recursive: true, force: true })
 
     const sameIr = path.join(root, "scripts", "same-ir.mjs")
