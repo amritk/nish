@@ -4172,7 +4172,11 @@ const storeText = (ctx: CheckContext, expr: Node): string =>
 const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   const parents = new ParentTable(ctx.program.file, ctx.program.nodeTypes.length)
   const target = ctx.textOf(expr.children[0])
-  const store = storeText(ctx, expr)
+  // `++` and `--` step only a name, so a field's statement is `x.n += 1`, and
+  // the message cannot call it "it".
+  const isRespelled = expr.kind === NodeKind.Unary && unwrapParens(expr.children[0]).kind !== NodeKind.Ident
+  const store = isRespelled ? `${target} ${expr.text === "++" ? "+=" : "-="} 1` : storeText(ctx, expr)
+  const it = isRespelled ? `\`${store}\`` : "it"
   let node = expr
   let parent = linkedParent(parents, node)
   while (parent !== null && parent.kind === NodeKind.Paren) {
@@ -4181,15 +4185,6 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   }
   if (parent !== null && isConciseBody(parent, node)) {
     return `give the arrow a block body, \`{ ${store}; }\`, and \`return\` from it what the arrow should answer`
-  }
-  if (
-    parent !== null &&
-    expr.kind === NodeKind.Binary &&
-    parent.kind === NodeKind.Binary &&
-    isStore(parent)
-  ) {
-    const first = ctx.textOf(parent.children[0])
-    return `write two statements, \`${store}\` and then \`${first} ${parent.text} ${target}\``
   }
   // Up to the statement the store is in, noting whether that statement always
   // runs it, and whether its value is the whole answer of a condition.
@@ -4202,21 +4197,31 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
     node = parent
     parent = linkedParent(parents, node)
   }
+  if (
+    expr.kind === NodeKind.Binary &&
+    direct !== null &&
+    direct.kind === NodeKind.Binary &&
+    isStore(direct)
+  ) {
+    const first = ctx.textOf(direct.children[0])
+    const both = `write two statements, \`${store}\` and then \`${first} ${direct.text} ${target}\``
+    return storePlace(parents, parent, node, false) + both
+  }
   if (parent === null || !isCondition(parent, node)) {
-    // A concise body has no line above it that is still inside the arrow.
-    const block = parent !== null && isConciseBody(parent, node) ? "give the arrow a block body; there, " : ""
-    return block + (skipped ? NEST_IF : readApart(expr, target, store))
+    return (
+      storePlace(parents, parent, node, skipped) + (skipped ? nestIf(it) : readApart(expr, target, store, it))
+    )
   }
   const compares = isTest && expr.text === "=" ? `to compare, write \`${target} === ...\`; to assign, ` : ""
   if (parent.kind === NodeKind.If) {
     if (skipped) {
-      return compares + NEST_IF
+      return compares + nestIf(it)
     }
     const above = linkedParent(parents, parent)
     if (above !== null && above.kind === NodeKind.If && above.children[2] === parent) {
-      return `${compares}write it in the \`else\`, \`else { ${store}; if (...) }\`, because above the first \`if\` it would always run`
+      return `${compares}write ${it} in the \`else\`, \`else { ${store}; if (...) }\`, because above the first \`if\` it would always run`
     }
-    return compares + readApart(expr, target, store)
+    return compares + storePlace(parents, parent, node, false) + readApart(expr, target, store, it)
   }
   if (parent.kind === NodeKind.While && !skipped) {
     if (expr.text === "=") {
@@ -4228,17 +4233,68 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
       return `write \`while (${target} > 0) { ${store}; ... }\`, which leaves \`${target}\` at 0 after the loop, not at -1`
     }
   }
-  return `${compares}move the test into the body: loop with \`while (true)\`, write \`${store}\` on a line of its own, and \`break\` where the test fails`
+  // A `for` keeps its header, so that a `continue` still runs the incrementor.
+  const loop =
+    parent.kind === NodeKind.For ? "leave the header's condition empty" : "loop with `while (true)`"
+  const where = skipped ? " where the test would have reached it" : ""
+  return `${compares}move the test into the body: ${loop}, write \`${store}\` on a line of its own${where}, and \`break\` where the test fails`
 }
 
-const NEST_IF: string =
-  "nest an `if` and write it on a line of its own in there, because on the line above it would always run"
+/**
+ * Where the lines the rewrite names go, when the lines round the statement are
+ * the wrong place: outside the concise arrow, after or around the loop whose
+ * header it is in, or outside the unbraced body it is the whole of. A store the
+ * statement may skip goes in an `if`, which can be such a body itself.
+ */
+const storePlace = (parents: ParentTable, parent: Node | null, node: Node, skipped: boolean): string => {
+  if (parent === null) {
+    return ""
+  }
+  if (isConciseBody(parent, node)) {
+    return "give the arrow a block body; there, "
+  }
+  let part = node
+  let statement = parent
+  while (statement.kind === NodeKind.VarDecl || statement.kind === NodeKind.List) {
+    const next = linkedParent(parents, statement)
+    if (next === null) {
+      return ""
+    }
+    part = statement
+    statement = next
+  }
+  let owner = linkedParent(parents, statement)
+  if (statement.kind === NodeKind.For) {
+    owner = statement
+  } else {
+    part = statement
+  }
+  if (owner !== null && owner.kind === NodeKind.For && owner.children[0] === part) {
+    return "move the initializer above the loop; there, "
+  }
+  if (owner !== null && owner.kind === NodeKind.For && owner.children[2] === part) {
+    return "move the incrementor to the end of the body, and before each `continue`; there, "
+  }
+  return !skipped && owner !== null && isUnbracedOwner(owner) ? "put this statement in braces; there, " : ""
+}
+
+/** Whether a statement right under `owner` is its whole body, with no braces round it. */
+const isUnbracedOwner = (owner: Node): boolean =>
+  owner.kind === NodeKind.If ||
+  owner.kind === NodeKind.While ||
+  owner.kind === NodeKind.Do ||
+  owner.kind === NodeKind.For ||
+  owner.kind === NodeKind.ForOf
+
+/** The rewrite of a store its statement may skip, called `it` in the message. */
+const nestIf = (it: string): string =>
+  `nest an \`if\` and write ${it} on a line of its own in there, because on the line above it would always run`
 
 /** The rewrite of a store its statement always runs: a line of its own, on the side its answer asks for. */
-const readApart = (expr: Node, target: string, store: string): string =>
+const readApart = (expr: Node, target: string, store: string, it: string): string =>
   expr.kind === NodeKind.Unary && (expr.flags & FLAG_POSTFIX) !== 0
     ? `read \`${target}\` first, and write \`${store}\` on the next line`
-    : `write it on the line above, then read \`${target}\``
+    : `write ${it} on the line above, then read \`${target}\``
 
 /** Whether `node` is the concise body of the arrow `parent`, a lifted one included. */
 const isConciseBody = (parent: Node, node: Node): boolean =>
