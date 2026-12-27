@@ -2228,14 +2228,21 @@ const emitPop = (emitter: Emitter, expr: Node, arr: string, elem: i32): string =
 }
 
 /**
- * `a.indexOf(v)`: the first index whose element is `=== v`, or -1. The scan is
+ * `a.indexOf(v)`: the first index whose element is `=== v`, or -1, and
+ * `a.includes(v)`: whether there is one, by SameValueZero, so that a `NaN` is
+ * found where `indexOf` never finds it (`fcmp ueq` would not do: it also holds
+ * where only one side is `NaN`). The probe's own test for `NaN` is made once,
+ * before the loop. The scan is
  * emitted here rather than in `runtime.c`, which has a budget and would need
  * one search per element type anyway. The loop counts up to `len` and
  * terminates on its own, which is what keeps `willreturn` sound.
  */
-const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
+const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn
+  const includes = expr.children[0].text === "includes"
   const value = emitter.emitExpression(expr.children[1].children[0])
+  const probeNaN =
+    includes && isFloat(elem) ? fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${value}, ${value}`) : ""
   const len = loadLength(emitter, arr)
   const slot = fn.emitAlloca("idx.at", "i64", 8)
   fn.emit(`store i64 0, i64* ${slot}, align 8`)
@@ -2256,7 +2263,12 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   // still asks what it always asked: is this the same object? Identity is now
   // "the same slot", which is the only identity a contiguous array has.
   const element = loadElement(emitter, new ArrayBase(arr, null), elem, at)
-  const hit = emitElementEquals(emitter, elem, element, value)
+  let hit = emitElementEquals(emitter, elem, element, value)
+  if (probeNaN !== "") {
+    const elementNaN = fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${element}, ${element}`)
+    const bothNaN = fn.emitValue(`and i1 ${elementNaN}, ${probeNaN}`)
+    hit = fn.emitValue(`or i1 ${hit}, ${bothNaN}`)
+  }
   fn.emit(`br i1 ${hit}, label %${endBlock.label}, label %${nextBlock.label}`)
 
   fn.placeBlock(nextBlock)
@@ -2268,6 +2280,9 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   fn.emit(`br label %${endBlock.label}`)
 
   fn.placeBlock(endBlock)
+  if (includes) {
+    return fn.emitValue(`phi i1 [ true, %${testBlock.label} ], [ false, %${missBlock.label} ]`)
+  }
   const found = fn.emitValue(`phi i64 [ ${at}, %${testBlock.label} ], [ -1, %${missBlock.label} ]`)
   return emitNumberFromI64(emitter, found, expr)
 }
@@ -3154,8 +3169,8 @@ export const emitArrayMethodCall = (emitter: Emitter, expr: Node, receiver: i32)
   if (name === "pop") {
     return emitPop(emitter, expr, arr, elem)
   }
-  if (name === "indexOf") {
-    return emitArrayIndexOf(emitter, expr, arr, elem)
+  if (name === "indexOf" || name === "includes") {
+    return emitArraySearch(emitter, expr, arr, elem)
   }
   if (name === "set") {
     return emitSet(emitter, expr, arr, elem)

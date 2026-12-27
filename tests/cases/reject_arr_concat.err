@@ -1,0 +1,1 @@
+`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`

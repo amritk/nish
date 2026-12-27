@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1150
+export const RULE_COUNT: i32 = 1154
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -399,6 +399,8 @@ const diagnosticRules = (): string[] => [
   "NL2844",
   "` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested",
   "NL2539",
+  "` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }`",
+  "NL2954",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
   "NL2431",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
@@ -493,6 +495,8 @@ const diagnosticRules = (): string[] => [
   "NL2435",
   "`, which is declared outside the block: the block releases what it allocated when it ends, and the local would outlive it pointing into freed memory",
   "NL2418",
+  "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`",
+  "NL2953",
   "`declare function syscall` is refused: `syscall` is variadic in C and bypasses libc, so declare the libc function that wraps the system call instead",
   "NL2553",
   " cannot be returned: an iterator is not a value in this version, so return the `Map` or `Set` itself and walk it with a `for...of` where it is used",
@@ -1359,6 +1363,8 @@ const diagnosticRules = (): string[] => [
   "NL2341",
   "` takes its signature from the arrow; drop the annotation on `",
   "NL2273",
+  "`includes` takes what to look for and no index to start from: ",
+  "NL2952",
   "A bound of `integer<Lo, Hi>` must be an integer literal, got `",
   "NL2379",
   "may answer only a number, a `boolean`, an `enum` or a `Region`",
@@ -2321,6 +2327,8 @@ const performanceRules = (): string[] => [
   "NL9025",
   "` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it",
   "NL9027",
+  "` from its first element on every pass of this loop: build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`",
+  "NL9033",
   "`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing",
   "NL9023",
   "` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? ",

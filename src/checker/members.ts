@@ -464,11 +464,11 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     return checkResultMethod(ctx, expr, access, args, receiver, scope) // WP16
   }
   if (ctx.table.isArray(receiver)) {
-    // `indexOf` compares each element with `===`, which a vector does not have.
-    if (access.text === "indexOf" && ctx.table.isVector(ctx.table.refOf(receiver))) {
+    // Both compare each element with `===`, which a vector does not have.
+    if ((access.text === "indexOf" || access.text === "includes") && ctx.table.isVector(ctx.table.refOf(receiver))) {
       ctx.errorAtProperty(
         access,
-        simdCompareMessage("indexOf", ctx.table.typeName(ctx.table.refOf(receiver)))
+        simdCompareMessage(access.text, ctx.table.typeName(ctx.table.refOf(receiver)))
       )
       return T_ERROR
     }
@@ -1708,7 +1708,7 @@ const assignableReadonly = (
 // index is a **byte** offset, matching `.length`: a lexer walks bytes, and a
 // code-point index would need a decode per access.
 
-const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, startsWith, endsWith"
+const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith"
 
 const checkStringProperty = (ctx: CheckContext, expr: Node, receiver: i32): i32 => {
   if (expr.text === "length") {
@@ -1790,6 +1790,14 @@ export const builtinAnswerTop = (program: CheckedProgram, table: TypeTable, call
   return isMath ? bitCountTop(callee.text) : -1
 }
 
+/**
+ * `includes(x, from)`, on an array or a string: refused at `from`, because
+ * `indexOf(sub, from) >= 0` already says it for a string and a loop from
+ * `from` says it for an array. `instead` is that spelling.
+ */
+export const refuseIncludesFrom = (ctx: CheckContext, from: Node, instead: string): i32 =>
+  ctx.errorType(from, `\`includes\` takes what to look for and no index to start from: ${instead}`)
+
 const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {
   const name = access.text
   const count = args.children.length
@@ -1829,7 +1837,10 @@ const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: No
     }
     return ctx.numberType()
   }
-  if (name === "startsWith" || name === "endsWith") {
+  if (name === "includes" && count === 2) {
+    return refuseIncludesFrom(ctx, args.children[1], "`indexOf(sub, from) >= 0` answers the same for a string")
+  }
+  if (name === "includes" || name === "startsWith" || name === "endsWith") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkStringArgument(ctx, args.children[0], scope, name)
     }

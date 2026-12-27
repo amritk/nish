@@ -32,7 +32,7 @@ import {
   REDUCE_ACCUMULATOR,
   reduceAccumulatorText,
 } from "./generics"
-import { checkIndexArgument, isGlobalMapType, mapReadSpelling } from "./members"
+import { checkIndexArgument, isGlobalMapType, mapReadSpelling, refuseIncludesFrom } from "./members"
 import {
   FLAG_GATHERED,
   FLAG_OPTIONAL,
@@ -76,11 +76,11 @@ import {
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
 import { Local, Scope, sourceLocal, STORAGE_PARAM } from "./symbols"
-import { isNumeric, T_ERROR, T_F64, T_I32, T_I64, T_STRING, T_VOID, TypeTable } from "./types"
+import { isNumeric, T_BOOL, T_ERROR, T_F64, T_I32, T_I64, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** The method set, in the order the "supported:" message lists them. */
 const ARRAY_METHODS: string =
-  "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice"
+  "push, pop, indexOf, includes, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice"
 
 /**
  * `[a, b]`. An empty literal takes its type from context, since there is
@@ -768,7 +768,7 @@ const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string =>
     if (callee === null && name.kind === NodeKind.Member && program.nodeTypes[name.children[0].id] >= 0) {
       const receiver = name.children[0]
       if (inlineArrayElement(program, ctx.table, receiver) === elem) {
-        return name.text === "indexOf" ? "" : `calls \`${spelled}\``
+        return name.text === "indexOf" || name.text === "includes" ? "" : `calls \`${spelled}\``
       }
     }
     if (name.kind === NodeKind.Member) {
@@ -1055,6 +1055,22 @@ export const checkArrayMethod = (
     )
     return T_ERROR
   }
+  // The array builders stay loops: each would hand back an array nobody sees
+  // allocated, and the `push` loop the message writes builds the same one.
+  if (name === "concat") {
+    ctx.errorAtProperty(
+      access,
+      "`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`"
+    )
+    return T_ERROR
+  }
+  if (name === "flat" || name === "flatMap") {
+    ctx.errorAtProperty(
+      access,
+      `\`${name}\` would build a new array out of nested ones, and no array method of Nish does: push each element, \`for (const row of rows) { for (const x of row) { out.push(x) } }\``
+    )
+    return T_ERROR
+  }
   if (name === "push" || name === "pop") {
     const alias = typedArraySpelling(ctx, access.children[0], scope)
     if (typedArrayElement(alias) >= 0) {
@@ -1093,11 +1109,19 @@ export const checkArrayMethod = (
     checkBuiltinArity(ctx, call, "pop", args, 0)
     return elem
   }
-  if (name === "indexOf") {
-    if (!checkBuiltinArity(ctx, call, "indexOf", args, 1)) {
-      return ctx.numberType()
+  if (name === "indexOf" || name === "includes") {
+    const answer = name === "includes" ? T_BOOL : ctx.numberType()
+    if (name === "includes" && args.children.length === 2) {
+      return refuseIncludesFrom(
+        ctx,
+        args.children[1],
+        "compare each element in a loop that starts there, `for (let i = from; i < xs.length; i++)`"
+      )
     }
-    // `indexOf` only compares, so a ranged element is looked for as its base:
+    if (!checkBuiltinArity(ctx, call, name, args, 1)) {
+      return answer
+    }
+    // Both only compare, so a ranged element is looked for as its base:
     // asking for a value outside the range finds nothing, and is not an entry.
     const probe = ctx.table.baseOf(elem)
     const got = checkExpression(
@@ -1110,10 +1134,10 @@ export const checkArrayMethod = (
       const want = ctx.table.typeName(elem)
       ctx.error(
         args.children[0],
-        `\`indexOf\` expects ${want} (the element type of ${spelled}), got ${ctx.table.typeName(got)}`
+        `\`${name}\` expects ${want} (the element type of ${spelled}), got ${ctx.table.typeName(got)}`
       )
     }
-    return ctx.numberType()
+    return answer
   }
   if (name === "join") {
     // `string[]` only: that is the shape that joins in one pass over the

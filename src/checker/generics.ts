@@ -215,7 +215,7 @@ const collectionArgumentRefusal = (ctx: CheckContext, template: StructTemplateIn
 }
 
 /** A key type of §5.1: a string, a scalar, an enum or its member type, or a class held by identity. */
-const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
+export const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
   const table = ctx.table
   if (
     type === T_STRING ||

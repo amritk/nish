@@ -60,6 +60,7 @@ import {
   collectTypeParamNames,
   declareMethodTypeParameters,
   instantiateStruct,
+  isCollectionKey,
   isCollectionStruct,
   isGenericStruct,
   isMapOwner,
@@ -3253,6 +3254,7 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
     checkNotInlinable(walk, node)
     checkArrayChain(walk, node)
     checkLoopSort(walk, node)
+    checkLoopIncludes(walk, node)
     checkBuiltKey(walk, node)
   } else if (node.kind === NodeKind.Member) {
     checkCountByFilter(walk, node)
@@ -3365,9 +3367,9 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
 // meaning as written: the array or table is a local the innermost loop did not
 // declare, so every pass sees the same one; a copy or a table the loop builds
 // never leaves the pass; nothing between a `has` and its `get` writes the
-// table or the key. Three patterns of the same family are not here, because
-// the language refuses them before this walk runs: an array's `includes`,
-// `shift`, `unshift` and `splice`, and a spread copy (`[...xs]`).
+// table or the key. Two patterns of the same family are not here, because
+// the language refuses them before this walk runs: an array's `shift`,
+// `unshift` and `splice`, and a spread copy (`[...xs]`).
 
 /**
  * The method `call` names, or `""` when it is not `x.name(...)` or sits in a
@@ -3467,6 +3469,72 @@ const checkLoopSort = (walk: PerfWalk, call: Node): void => {
     `\`${name}.sort\` sorts all of \`${name}\` again on every pass of this loop: sort it once after the loop, ` +
       "or keep it in order as it grows by inserting each element where a binary search puts it"
   )
+}
+
+/**
+ * `xs.includes(x)` in a loop: a search of the whole array every pass, where a
+ * `Set` built once answers each with one probe. It fires only where that `Set`
+ * would hold what the array holds: an element a `Set` takes as its key, and a
+ * loop that does no more to `xs` than read it and push to it.
+ */
+const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
+  const ctx = walk.ctx
+  const local = outerArrayLocal(walk, call, "includes")
+  if (local === null || !onlyReadOrPushed(ctx, walk.loops[walk.loops.length - 1], local)) {
+    return
+  }
+  if (!isCollectionKey(ctx, ctx.table.refOf(ctx.program.nodeTypes[perfReceiverOf(call).id]))) {
+    return
+  }
+  const name = ctx.program.localText(local)
+  ctx.performance(
+    call,
+    `\`${name}.includes\` searches \`${name}\` from its first element on every pass of this loop: ` +
+      "build a `Set` of its elements once before the loop and ask `has`, with an `add` beside each `push`"
+  )
+}
+
+/** Whether `expr` is a name for the array `local`. */
+const namesArray = (ctx: CheckContext, expr: Node, local: Local): boolean => {
+  const target = unwrapPerfParens(expr)
+  if (target.kind !== NodeKind.Ident) {
+    return false
+  }
+  const bound: Local | null = sourceLocal(ctx.program.nodeLocals[target.id])
+  return bound !== null && bound === local
+}
+
+/**
+ * Whether `root` only grows the array `local` or reads it: an element read, a
+ * `.length`, or a method that takes no element out and stores over none. A
+ * bare mention (an argument, an alias, an assignment) could do either
+ * somewhere else, so it answers no.
+ */
+const onlyReadOrPushed = (ctx: CheckContext, root: Node, local: Local): boolean => {
+  const assigns =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  if (assigns) {
+    const target = unwrapPerfParens(root.children[0])
+    if (target.kind === NodeKind.Index && namesArray(ctx, target.children[0], local)) {
+      return false
+    }
+  }
+  if (root.kind === NodeKind.Member && namesArray(ctx, root.children[0], local)) {
+    return root.text !== "pop" && root.text !== "fill" && root.text !== "set"
+  }
+  if (root.kind === NodeKind.Index && namesArray(ctx, root.children[0], local)) {
+    return onlyReadOrPushed(ctx, root.children[1], local)
+  }
+  if (root.kind === NodeKind.Ident && namesArray(ctx, root, local)) {
+    return false
+  }
+  for (const child of root.children) {
+    if (!onlyReadOrPushed(ctx, child, local)) {
+      return false
+    }
+  }
+  return true
 }
 
 /** `xs.map(f).filter(g)` and the other chains of the two: an array built only to be walked once. */

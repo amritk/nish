@@ -1,0 +1,1 @@
+`includes` takes what to look for and no index to start from: `indexOf(sub, from) >= 0` answers the same for a string
