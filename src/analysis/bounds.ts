@@ -1677,10 +1677,11 @@ const minusLiteral = (ctx: CheckContext, expr: Node): MinusLiteral | null => {
 /**
  * Whether `call` is the builtin `toI32` itself, resolved the way the checker
  * resolved it: a plain identifier with no user function behind it
- * (`nodeCallees` is `null` only for a builtin) and no `nish:` import
- * renaming another builtin to that spelling (`nodeBuiltins` is `""`). A user
- * function called `toI32` wins over the builtin, and it may answer anything,
- * so the spelling alone is never trusted.
+ * (`nodeCallees` is `null`), no local holding a function reference
+ * (`nodeLocals`: a call through one has no callee recorded either) and no
+ * `nish:` import renaming another builtin to that spelling (`nodeBuiltins` is
+ * `""`). A user function or a local called `toI32` wins over the builtin, and
+ * it may answer anything, so the spelling alone is never trusted.
  */
 const isBuiltinToI32 = (program: CheckedProgram, call: Node): boolean =>
   isBuiltinConversion(program, call, "toI32")
@@ -1692,6 +1693,7 @@ export const isBuiltinConversion = (program: CheckedProgram, call: Node, name: s
     callee.kind === NodeKind.Ident &&
     callee.text === name &&
     program.nodeCallees[call.id] === null &&
+    program.nodeLocals[callee.id] === null &&
     program.nodeBuiltins[call.id] === "" &&
     call.children[1].children.length === 1
   )
@@ -1936,6 +1938,7 @@ const isMinusOne = (expr: Node): boolean => {
  *   - a builtin integer conversion of one that fits its target type:
  *     `toU64(0)`, `toU8(255)`, but never `toU8(300)`, which keeps the low
  *     byte;
+ *   - `enumCount(k)`, whose count the checker recorded on the call;
  *   - a folded module constant of an integer type (`program.nodeConstants`);
  *   - the `.length` of a constant table or a module storage (`fixedLength`);
  *   - a function-level `const` of an integer type whose initialiser is one of
@@ -1951,7 +1954,8 @@ const constantValue = (walk: BoundsWalk, expr: Node): i32 => {
   }
   const program = walk.ctx.program
   if (e.kind === NodeKind.Call) {
-    return convertedConstant(program, e)
+    const count = enumCountOf(program, e, "enumCount")
+    return count >= 0 ? count : convertedConstant(program, e)
   }
   if (e.kind === NodeKind.Member && e.text === "length") {
     const length = fixedLength(program, e.children[0])
@@ -1975,6 +1979,14 @@ const constantValue = (walk: BoundsWalk, expr: Node): i32 => {
   }
   return -1
 }
+
+/**
+ * How many distinct values the enum of `e`'s argument has, when `e` calls the
+ * builtin `name`, `enumCount` or `enumOrdinal`, or -1. The checker records it
+ * on both calls (`checkEnumBuiltin`).
+ */
+const enumCountOf = (program: CheckedProgram, e: Node, name: string): i32 =>
+  e.kind === NodeKind.Call && isBuiltinConversion(program, e, name) ? toI32(program.nodeCaseValues[e.id]) : -1
 
 /** The literal a builtin integer conversion `call` converts, when it fits the target type, or -1. */
 const convertedConstant = (program: CheckedProgram, call: Node): i32 => {
@@ -2014,7 +2026,8 @@ const constantOrDeclaredRange = (walk: BoundsWalk, expr: Node): DeclaredRange | 
 /**
  * The values `expr` can have whatever the state says, or `null` when only a
  * fact could tell: one value for a literal, a negated literal or a folded
- * integer constant, and the declared range of a ranged or unsigned type.
+ * integer constant, `[0, N - 1]` for the ordinal of an enum of `N` values, and
+ * the declared range of a ranged or unsigned type.
  */
 const declaredValueRange = (ctx: CheckContext, expr: Node): DeclaredRange | null => {
   const e = unwrapBoundsParens(expr)
@@ -2033,6 +2046,10 @@ const declaredValueRange = (ctx: CheckContext, expr: Node): DeclaredRange | null
     if (constant !== null && constant.folded && isInteger(constant.type) && constant.intIsExact()) {
       return new DeclaredRange(constant.intValue, constant.intValue)
     }
+  }
+  const count = enumCountOf(ctx.program, e, "enumOrdinal")
+  if (count > 0) {
+    return new DeclaredRange(toI64(0), toI64(count) - toI64(1))
   }
   return ctx.table.declaredRange(ctx.program.nodeTypes[e.id])
 }
@@ -2881,10 +2898,16 @@ const rangeFacts = (walk: BoundsWalk, state: State, v: Local, e: Node, out: Fact
   }
 }
 
+/** The size `n` states on its own: a literal, or the count an `enumCount(k)` is. -1 for anything else. */
+const writtenSize = (program: CheckedProgram, n: Node): i32 => {
+  const literal = literalValue(n)
+  return literal >= 0 ? literal : enumCountOf(program, unwrapBoundsParens(n), "enumCount")
+}
+
 /**
  * An array of known size starts with that many elements: a literal, a
- * `new Array<T>(n)` with a literal `n`, or a helper's fresh array
- * (`returnedLength`).
+ * `new Array<T>(n)` with a literal or an `enumCount(k)` for `n`, or a helper's
+ * fresh array (`returnedLength`).
  */
 const initialiserArrayFacts = (ctx: CheckContext, v: Local, e: Node, out: Fact[]): Fact[] => {
   if (ctx.table.isArray(v.type) && e.kind === NodeKind.Array) {
@@ -2892,7 +2915,7 @@ const initialiserArrayFacts = (ctx: CheckContext, v: Local, e: Node, out: Fact[]
     return out
   }
   if (ctx.table.isArray(v.type) && e.kind === NodeKind.New && e.children[2].children.length === 1) {
-    const size = literalValue(e.children[2].children[0])
+    const size = writtenSize(ctx.program, e.children[2].children[0])
     if (size >= 0) {
       out.push(new Fact(FACT_MIN_LENGTH, v, null, size))
     }
@@ -4480,12 +4503,15 @@ const lazyResultMethod = (ctx: CheckContext, call: Node): string => {
  * `uncheckedGet` and `uncheckedSet` are the load and the store `xs[i]` and
  * `xs[i] = v` are, less the check (`isUncheckedElementCall`), and without them
  * the rewrite of one access in `a[at[0]] + b[at[1]]` would un-prove the other.
+ * `enumOrdinal` and `enumCount` are the value itself, a `switch` or a constant.
  * The walk and the loop-effect scan both ask this, so they cannot disagree.
  */
 export const callsNothing = (ctx: CheckContext, call: Node): boolean =>
   isCharCodeAt(ctx, call) ||
   isQuietConversion(ctx.program, call) ||
   isUncheckedElementCall(ctx.program, call) ||
+  isBuiltinConversion(ctx.program, call, "enumOrdinal") ||
+  isBuiltinConversion(ctx.program, call, "enumCount") ||
   isSimdCall(ctx.program, call)
 
 /**
@@ -5770,7 +5796,8 @@ const rebindsReceiver = (walk: BoundsWalk, effects: Effects, receiver: Node): bo
 /**
  * The length of the array `value` builds, when it is a fresh array whose
  * evaluation changes nothing the walk tracks: `new Array<T>(n)` with a literal
- * `n`, or an array literal whose elements write nothing and call nothing.
+ * `n` or an `enumCount(k)` whose `k` writes nothing and calls nothing, or an
+ * array literal whose elements do neither.
  * -1 for every other value.
  */
 const freshLength = (walk: BoundsWalk, value: Node): i32 => {
@@ -5780,7 +5807,13 @@ const freshLength = (walk: BoundsWalk, value: Node): i32 => {
     return -1
   }
   if (e.kind === NodeKind.New && e.children[2].children.length === 1) {
-    return literalValue(e.children[2].children[0])
+    const size = unwrapBoundsParens(e.children[2].children[0])
+    const written = writtenSize(ctx.program, size)
+    if (written < 0 || size.kind !== NodeKind.Call) {
+      return written
+    }
+    const k = size.children[1]
+    return writesSomething(k) || callsSomething(k) ? -1 : written
   }
   if (e.kind !== NodeKind.Array) {
     return -1
@@ -7070,8 +7103,9 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
       return returned
     }
   }
-  // A field or an element is its declared range, when its type has one.
-  const declared = ctx.table.declaredRange(ctx.program.nodeTypes[e.id])
+  // A field or an element is its declared range, when its type has one, and an
+  // enum's ordinal is below its count.
+  const declared = declaredValueRange(ctx, e)
   if (declared !== null && ctx.table.baseOf(ctx.program.nodeTypes[e.id]) === type) {
     return new Interval(declared.lo, declared.hi)
   }

@@ -2968,6 +2968,69 @@ and their `.ll` goldens are byte-identical files.
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
+#### Enum ordinals
+
+Two builtins read an enum as a table index. Both are global, like `toI32`, and
+both take a value of any enum, numeric or string.
+
+```ts
+enum Level { Low = 10, Mid = 20, High = 40 }
+
+export function weight(level: Level): i32 {
+  const table: i32[] = [1, 5, 25]
+  return table[enumOrdinal(level)] // no bounds check: the ordinal is integer<0, 2>
+}
+```
+
+- **`enumOrdinal(k)` is the 0-based index of `k` among its enum's distinct
+  values**, in declaration order. Its type is `integer<0, N-1>`, `N` being how
+  many distinct values the enum has, so it indexes an array known to hold `N`
+  elements with no check (`tests/cases/enum_ordinal_indexed`). Members that
+  share a value are one type ([Enums](#enums)) and so share one ordinal, and
+  the members after them count on from there
+  (`enum_ordinal_duplicate_value`). A string enum's ordinal is the one that
+  already represents it (`enum_ordinal_string`).
+- **`enumCount(k)` is `N`**, an `i32` constant. It takes a value because a call
+  has no explicit type arguments; only the type of `k` decides the answer. The
+  argument is still an ordinary expression and is evaluated, so a call in it
+  runs (`enum_count_effect`).
+- **Where the count is known as a length.** The prover reads `enumCount(k)`
+  written as an array's size, `new Array<T>(enumCount(k))`, at most as well as
+  it reads the literal `N` there. Where it does not learn the length, as for
+  `const n = enumCount(k)` and then `new Array<T>(n)`, the index needs a guard.
+  A module-level constant cannot be initialized from either builtin.
+- **What they cost.** An enum whose values are exactly `0` to `N-1` in
+  declaration order, which every string enum and every numeric enum without
+  initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
+  (`enum_ordinal_dense`). The exception is a wasm build, or one with
+  `--emit-dts`, where it is one compare and one `select`
+  (`enum_ordinal_wasm_host`). Any other enum is a `switch` from value to index,
+  and a member named in the call folds to its index (`enum_ordinal_sparse`).
+  `enumCount` emits nothing but its argument.
+- **In a generic both take a type parameter.** Each instantiation is checked
+  with `T` bound to its own type, so one body serves every enum
+  (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
+  refused there (`reject_enum_ordinal_generic_not_enum`). `--emit-ts` writes a
+  generic once, so it refuses one whose instances would be written as
+  different TypeScript, as the ordinals of a dense enum and a sparse one are
+  (NL4013).
+- **Anything but an enum is refused**:
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940,
+  `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
+- **A value that is no member.** The zero fill of `new Array<K>(n)` is the
+  number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
+  first member's (`enum_ordinal_zero_fill`), so the result is always in its
+  range.
+  A page can hand a wasm module any number as an enum, from a host function or
+  through its exported memory, and a number that is no member has ordinal 0 too
+  (`enum_ordinal_wasm_host`).
+- **In a native build an enum that holds its ordinal already is not checked**,
+  as a ranged field read from memory is not. An array, an object or a
+  `Result` that holds enums can cross to a C host, and a host that puts a
+  number that is no member in one breaks the range, so the unchecked index
+  reads outside its table. Take an `i32` from a host and `switch` it into the
+  enum.
+
 #### String enums
 
 An enum whose members are each given a string literal is a **string enum**.
@@ -10004,7 +10067,7 @@ switch (node.kind) {
 - **A clause does not run into the next one.** A clause that has a statement
   and another clause after it must terminate (see
   [Termination](#termination-definite-return-and-unreachable-code)), or it is
-  NL2940, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
+  NL2941, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
   or `return` `` (`tests/cases/reject_switch_fallthrough`, into and out of a
   `default` in `reject_switch_fallthrough_default` and
   `reject_switch_fallthrough_from_default`, a block body in
@@ -21269,7 +21332,7 @@ A `default` in any place, an empty case group, `return` from a case, `break`
 and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
 loop mean what they mean in Node, and the discriminant is run once, before the
 first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
-into the next one is NL2940, as in an integer switch
+into the next one is NL2941, as in an integer switch
 (`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict

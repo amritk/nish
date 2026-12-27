@@ -177,7 +177,7 @@ A clause that has statements must not run into the next one. JavaScript would
 run the next clause as well, which is nearly always a forgotten `break`, so the
 compiler refuses it:
 
-<!-- nish:err NL2940 -->
+<!-- nish:err NL2941 -->
 ```ts
 const medal = (place: i32): string => {
   let won = "none";

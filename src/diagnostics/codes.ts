@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1138
+export const RULE_COUNT: i32 = 1139
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -894,7 +894,7 @@ const diagnosticRules = (): string[] => [
   "` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is ",
   "NL2875",
   "`: end it with `break` or `return`; if both labels should do the same work, write them together (`",
-  "NL2940",
+  "NL2941",
   "; if (r.isErr()) { ... }`), propagate it with `.orReturn()`, or end on it with `.expect(message)`",
   "NL2025",
   ": each field is renamed and made optional at most once, and no two fields share a key on the wire",
@@ -1916,6 +1916,8 @@ const diagnosticRules = (): string[] => [
   "NL2818",
   "(...)` is a `Result<T, E>`, not ",
   "NL2034",
+  "` takes a value of an enum, got ",
+  "NL2940",
   "`, which does not extend a class",
   "NL2111",
   "`Function` type is forbidden in ",

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 931 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 932 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2335,7 +2335,7 @@ The message of an error contains:
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
-**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2940 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
+**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2941 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 
 ## NL2167
 
@@ -17545,6 +17545,14 @@ A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the 
 ```
 
 ## NL2940
+
+The message of an error contains:
+
+```log
+` takes a value of an enum, got …
+```
+
+## NL2941
 
 The message of an error contains:
 

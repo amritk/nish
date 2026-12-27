@@ -2279,7 +2279,7 @@ export const main = (): i32 => {
   `for (x of xs)` over an existing `x` are each refused by name.
 - `switch` takes an **integer or enum** discriminant; every `case` label is an
   integer constant expression of that type. A clause with statements **must not
-  run into the next one** (NL2940): end it with `break`, `return`, `continue`,
+  run into the next one** (NL2941): end it with `break`, `return`, `continue`,
   `process.exit` or `panic`. An *empty* clause is how `case 1: case 2:` shares
   a body, which narrows a union to all the variants its labels name. To do extra
   work first, put the shared part in a function both clauses call. A clause

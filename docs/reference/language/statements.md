@@ -231,7 +231,7 @@ which may appear anywhere among the clauses.
 **A clause does not run into the next one.** A clause that has a statement
 and another clause after it must terminate (see
 [Termination](#termination-definite-return-and-unreachable-code)), or it is
-NL2940, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
+NL2941, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
 or `return` `` (`tests/cases/reject_switch_fallthrough`, into and out of a
 `default` in `reject_switch_fallthrough_default` and
 `reject_switch_fallthrough_from_default`, a block body in

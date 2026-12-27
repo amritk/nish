@@ -52,7 +52,7 @@ NL2156  retired: `super(...)`, removed with inheritance
 NL2157  retired: `super`, removed with inheritance
 NL2158  retired: `super`, removed with inheritance
 NL2159  retired: `super`, removed with inheritance
-NL2166  retired: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2940 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
+NL2166  retired: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2941 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 NL2217  retired: the checker's refusal of a labelled `break`; one compiles now (tests/cases/cf_label_loops)
 NL2218  retired: the checker's refusal of a labelled `continue`; one compiles now (tests/cases/cf_label_loops)
 NL1045  retired: Phase 0's blanket `Generic type parameters are forbidden in ` before the refusal named the kind; the live ones are NL1054 and NL1055
