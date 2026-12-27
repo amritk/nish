@@ -12,6 +12,8 @@ const DECLARES =
 
 const FIELDS = "Deflater holds other scratch arrays, so the C header lists other fields for it"
 
+const READER = "bench/std-compress-inflate-reader.ts"
+
 export const declared = [
   ...entries("coded.ll", DECLARES, link(["net_fetch_async_coding", "net_http_fetch"])),
   ...entries(
@@ -23,6 +25,8 @@ export const declared = [
       "net_fetch_gzip_split_header",
       "net_grpc_memory",
       "net_grpc_window",
+      "net_handler_lifo",
+      "net_handler_shed",
       "net_http3_file_date",
       "net_http3_file_date_f64",
       "net_http_fetch",
@@ -35,6 +39,18 @@ export const declared = [
       "std_postgres_async_tls_panic",
     ])
   ),
-  ...entries("main.ll", DECLARES, link(["std_gzip_small"])),
-  ...entries("main.h", FIELDS, link(["std_gzip_small", "wp68_be_load"])),
+  ...entries("gzip.ll", DECLARES, [
+    READER,
+    ...link(["net_fetch_async_h2_pool_flat", "net_grpc_window", "net_handler_lifo", "net_handler_shed"]),
+  ]),
+  ...entries("zlib.ll", DECLARES, [
+    READER,
+    ...link(["net_fetch_async_h2_pool_flat", "net_grpc_window", "net_handler_lifo", "net_handler_shed"]),
+  ]),
+  ...entries("handler.ll", DECLARES, link(["net_grpc_window", "net_handler_lifo", "net_handler_shed"])),
+  ...entries("rig.ll", DECLARES, link(["net_handler_lifo", "net_handler_shed"])),
+  ...entries("main.ll", DECLARES, link(["net_handler_lifo", "std_gzip_small"])),
+  ...entries("main.h", FIELDS, link(["net_handler_lifo", "net_handler_shed", "std_gzip_small", "wp68_be_load"])),
+  ...entries("std-compress-inflate-reader.ll", DECLARES, [READER]),
+  ...entries("std-compress-inflate-reader.h", FIELDS, [READER]),
 ]
