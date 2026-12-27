@@ -60329,7 +60329,7 @@ function QuicConnection.ownsConnectionIdAt(this: QuicConnection, buf: u8[], at: 
   callee +0:9 QuicCidTable.ownsLocalAt -> @nish.QuicCidTable.ownsLocalAt
   callee +7:7 timingSafeEqualAt -> @nish.timingSafeEqualAt
 function QuicConnection.receive(this: QuicConnection, datagram: u8[], now: i64): i64 -> @nish.QuicConnection.receive [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicConnection.receiveWindow
   escaping: now
   calls: nish.QuicConnection.receiveWindow
@@ -60338,7 +60338,7 @@ function QuicConnection.receive(this: QuicConnection, datagram: u8[], now: i64):
   stackSites=0 stackLocals=0
   callee +0:12 QuicConnection.receiveWindow -> @nish.QuicConnection.receiveWindow
 function QuicConnection.receiveWindow(this: QuicConnection, buf: u8[], off: i32, len: i32, now: i64): i64 -> @nish.QuicConnection.receiveWindow [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicConnection.receiveWindowFrom
   escaping: len now off
   calls: nish.QuicConnection.receiveWindowFrom
@@ -60347,7 +60347,7 @@ function QuicConnection.receiveWindow(this: QuicConnection, buf: u8[], off: i32,
   stackSites=0 stackLocals=0
   callee +0:12 QuicConnection.receiveWindowFrom -> @nish.QuicConnection.receiveWindowFrom
 function QuicConnection.receiveWindowFrom(this: QuicConnection, buf: u8[], off: i32, len: i32, address: u8[], now: i64): i64 -> @nish.QuicConnection.receiveWindowFrom [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len now off
   calls: nish.QuicConnection.afterPath nish.QuicConnection.closed nish.QuicConnection.drop nish.QuicConnection.notePath nish.QuicConnection.receivePacket nish.QuicConnection.runClocks nish.QuicConnection.runEarlyProbe nish.QuicConnection.runRecoveryTimer nish.quicConnSum nish.quicParseHeaderInto
@@ -60419,7 +60419,7 @@ function QuicConnection.establish(this: QuicConnection): void -> @nish.QuicConne
   callee +60:7 exposeWith<u8[], Secret<u8[]>, i32, tlsHeldCopyTailOver> -> @nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.24.nish.tlsHeldCopyTailOver
   callee +64:5 exposeWith<u8[], i32, i32, quicConnZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.21.nish.quicConnZeroHeld
 function QuicConnection.receivePacket(this: QuicConnection, buf: u8[], header: QuicHeader): boolean -> @nish.QuicConnection.receivePacket [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicConnection.start
   calls: nish.QuicConnection.drop nish.QuicConnection.openPacket nish.QuicConnection.start nish.QuicConnection.unstart
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.start#0 nish.QuicConnection.drop#0 nish.QuicConnection.openPacket#0 nish.QuicConnection.unstart#0
@@ -60441,7 +60441,7 @@ function QuicConnection.unstart(this: QuicConnection): void -> @nish.QuicConnect
   stackSites=0 stackLocals=0
   callee +3:5 QuicConnSpace.reset -> @nish.QuicConnSpace.reset
 function QuicConnection.openPacket(this: QuicConnection, buf: u8[], header: QuicHeader, first: boolean): boolean -> @nish.QuicConnection.openPacket [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: first
   calls: nish.QuicConnection.addressedHere nish.QuicConnection.afterTls nish.QuicConnection.applyPhase nish.QuicConnection.closed nish.QuicConnection.discard nish.QuicConnection.drop nish.QuicConnection.establish nish.QuicConnection.feedTls nish.QuicConnection.openScoped nish.QuicConnection.resendEarly nish.QuicConnection.spaceOf nish.QuicConnection.topUpConnectionIds nish.QuicStreams.ownPools nish.QuicStreams.prime nish_arena_release
@@ -60472,7 +60472,7 @@ function QuicConnection.openPacket(this: QuicConnection, buf: u8[], header: Quic
   callee +46:35 QuicConnection.closed -> @nish.QuicConnection.closed
   callee +47:7 QuicConnection.resendEarly -> @nish.QuicConnection.resendEarly
 function QuicConnection.openScoped(this: QuicConnection, buf: u8[], header: QuicHeader, space: QuicConnSpace, keys: QuicKeys, first: boolean): boolean -> @nish.QuicConnection.openScoped [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: keys
   calls: nish.QuicAckRanges.contains nish.QuicAckRanges.countEcn nish.QuicAckRanges.record nish.QuicConnection.closed nish.QuicConnection.drop nish.QuicConnection.fail nish.QuicConnection.notePhase nish.QuicConnection.receiveFrames nish.quicConnSum nish.quicDecryptPayload nish.quicUnprotectHeader nish_arena_mark nish_arena_release
@@ -60604,7 +60604,7 @@ function QuicConnection.addressedHere(this: QuicConnection, buf: u8[], header: Q
   callee +10:7 timingSafeEqualAt -> @nish.timingSafeEqualAt
   callee +17:7 timingSafeEqualAt -> @nish.timingSafeEqualAt
 function QuicConnection.receiveFrames(this: QuicConnection, space: QuicConnSpace, packetType: i32, payload: u8[], buf: u8[], header: QuicHeader): boolean -> @nish.QuicConnection.receiveFrames [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: packetType
   calls: nish.QuicConnection.closed nish.QuicConnection.fail nish.QuicConnection.receiveFrame nish.quicConnProbing nish.quicFrameAckEliciting nish.quicFrameAllowed nish.quicParseFrame
@@ -60637,7 +60637,7 @@ function QuicConnection.failOn(this: QuicConnection, error: i64, type: i64): voi
   stackSites=0 stackLocals=0
   callee +0:7 QuicConnection.fail -> @nish.QuicConnection.fail
 function QuicConnection.receiveFrame(this: QuicConnection, space: QuicConnSpace, frame: QuicFrame, payload: u8[], frameStart: i32, buf: u8[], header: QuicHeader): void -> @nish.QuicConnection.receiveFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: frameStart
   calls: nish.QuicCidTable.addPeerAt nish.QuicCidTable.retireLocal nish.QuicConnection.drain nish.QuicConnection.fail nish.QuicConnection.failOn nish.QuicConnection.receiveAck nish.QuicConnection.receiveCrypto nish.QuicConnection.receiveDatagram nish.QuicConnection.receivePathChallenge nish.QuicConnection.receivePathResponse nish.QuicConnection.stageProbe nish.QuicStreams.onMaxData nish.QuicStreams.onMaxStreamData nish.QuicStreams.onMaxStreams nish.QuicStreams.onReset nish.QuicStreams.onStopSending nish.QuicStreams.onStream nish.QuicStreams.onStreamDataBlocked
@@ -60687,7 +60687,7 @@ function QuicConnection.drain(this: QuicConnection, code: i64, application: bool
   stackSites=0 stackLocals=0
   callee +4:5 QuicConnection.startClosingPeriod -> @nish.QuicConnection.startClosingPeriod
 function QuicConnection.receiveAck(this: QuicConnection, space: QuicConnSpace, frame: QuicFrame): void -> @nish.QuicConnection.receiveAck [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.QuicConnection.ackDelayOf nish.QuicConnection.acksSkipped nish.QuicConnection.fail nish.QuicConnection.packetsLost nish.QuicConnection.pmtuAcked nish.QuicConnection.untrack nish.QuicRecovery.onAckEcn nish.QuicRecovery.space nish.QuicSentPackets.ackedSlot
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.acksSkipped#0 nish.QuicConnection.fail#0 nish.QuicConnection.ackDelayOf#0 nish.QuicConnection.untrack#0 nish.QuicConnection.pmtuAcked#0 nish.QuicConnection.packetsLost#0
@@ -61846,7 +61846,7 @@ function QuicConnection.recordSent(this: QuicConnection, space: QuicConnSpace, p
   callee +9:7 QuicConnection.requeue -> @nish.QuicConnection.requeue
   callee +11:5 QuicConnSpace.clearStaged -> @nish.QuicConnSpace.clearStaged
 function QuicConnection.untrack(this: QuicConnection, space: QuicConnSpace, row: i32): void -> @nish.QuicConnection.untrack [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.chunkAcked
   escaping: row
   calls: nish.QuicConnSpace.controlCount nish.QuicConnSpace.streamCount nish.QuicStreams.chunkAcked nish.QuicStreams.controlAcked nish.quicConnCell
@@ -65792,10 +65792,10 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   local +30:13 next: i32 (const)
   callee +30:25 quicPutStreamError -> @nish.quicPutStreamError
 function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkAcked [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: id offset
-  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum nish_panic_overflow
+  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.release#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   local -33:11 k: i32 (const)
@@ -65813,13 +65813,13 @@ function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length:
   callee -12:36 quicStreamMin -> @nish.quicStreamMin
   callee -11:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
   callee -11:54 QuicStream.at -> @nish.QuicStream.at
-  local -8:15 end: i64 (let)
+  local -8:15 run: i32 (let)
   local -6:19 count: i32 (const)
   callee -6:38 quicStreamMin -> @nish.quicStreamMin
-  local -5:19 run: i32 (const)
-  callee -5:30 quicStreamRingRun -> @nish.quicStreamRingRun
-  callee -5:72 QuicStream.at -> @nish.QuicStream.at
-  callee -4:19 quicStreamSum -> @nish.quicStreamSum
+  callee -5:19 quicStreamRingRun -> @nish.quicStreamRingRun
+  callee -5:61 QuicStream.at -> @nish.QuicStream.at
+  local -3:17 span: i64 (const)
+  callee -3:29 quicStreamSum -> @nish.quicStreamSum
   local -2:17 done: i32 (const)
   callee -2:35 quicStreamMin -> @nish.quicStreamMin
   callee -1:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
@@ -66653,7 +66653,7 @@ function Http3Server.clock(this: Http3Server, micros: i64): void -> @nish.Http3S
   pointer this: size=352 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http3Server.serve(this: Http3Server, slot: i32, buf: u8[], at: i32, len: i32, address: u8[], now: i64, key: Secret<u8[]>): void -> @nish.Http3Server.serve [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len now slot
   calls: nish.Http3Server.refile nish.Http3Server.touch nish.QuicConnection.receiveWindowFrom nish.QuicConnection.sign nish.QuicConnection.signatureInput nish.TlsKeySigner.sign
@@ -67483,7 +67483,7 @@ function quicListenerTakeFlight(conn: QuicConnection, now: i64, buf: u8[], at: i
   callee +29:5 QuicRecovery.onPaced -> @nish.QuicRecovery.onPaced
   callee +37:35 QuicConnection.datagramSize -> @nish.QuicConnection.datagramSize
 function quicListenerReceiveSegments(conn: QuicConnection, buf: u8[], off: i32, len: i32, segment: i32, now: i64): i32 -> @nish.quicListenerReceiveSegments [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicConnection.receiveWindow
   escaping: len now off segment
   calls: nish.QuicConnection.receiveWindow

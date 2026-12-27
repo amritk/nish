@@ -1337,10 +1337,10 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   local +30:13 next: i32 (const)
   callee +30:25 quicPutStreamError -> @nish.quicPutStreamError
 function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkAcked [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: id offset
-  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum nish_panic_overflow
+  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.release#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   local -33:11 k: i32 (const)
@@ -1358,13 +1358,13 @@ function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length:
   callee -12:36 quicStreamMin -> @nish.quicStreamMin
   callee -11:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
   callee -11:54 QuicStream.at -> @nish.QuicStream.at
-  local -8:15 end: i64 (let)
+  local -8:15 run: i32 (let)
   local -6:19 count: i32 (const)
   callee -6:38 quicStreamMin -> @nish.quicStreamMin
-  local -5:19 run: i32 (const)
-  callee -5:30 quicStreamRingRun -> @nish.quicStreamRingRun
-  callee -5:72 QuicStream.at -> @nish.QuicStream.at
-  callee -4:19 quicStreamSum -> @nish.quicStreamSum
+  callee -5:19 quicStreamRingRun -> @nish.quicStreamRingRun
+  callee -5:61 QuicStream.at -> @nish.QuicStream.at
+  local -3:17 span: i64 (const)
+  callee -3:29 quicStreamSum -> @nish.quicStreamSum
   local -2:17 done: i32 (const)
   callee -2:35 quicStreamMin -> @nish.quicStreamMin
   callee -1:11 quicStreamMarkRing -> @nish.quicStreamMarkRing

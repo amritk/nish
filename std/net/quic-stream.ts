@@ -2896,13 +2896,13 @@ export class QuicStreams {
           quicStreamMarkRing(stream.sendAcked, size, stream.at(low), count, true)
         } else {
           // The base moves over the chunk, then over what was acknowledged past it.
-          let end: i64 = top
+          let run: i32 = 0
           if (top < next) {
             const count: i32 = toI32(quicStreamMin(next - top, toI64(size)))
-            const run: i32 = quicStreamRingRun(stream.sendAcked, size, stream.at(top), count, true)
-            end = quicStreamSum(top, toI64(run))
+            run = quicStreamRingRun(stream.sendAcked, size, stream.at(top), count, true)
           }
-          const done: i32 = toI32(quicStreamMin(end - base, toI64(size)))
+          const span: i64 = quicStreamSum(top - base, toI64(run))
+          const done: i32 = toI32(quicStreamMin(span, toI64(size)))
           quicStreamMarkRing(stream.sendAcked, size, stream.at(base), done, false)
           stream.sendBase = quicStreamSum(base, toI64(done))
         }
