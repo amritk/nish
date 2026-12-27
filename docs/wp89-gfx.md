@@ -2214,6 +2214,23 @@ the same pixels as the Linux checks, and the clear example in a window: the
 window opens, the surface is configured and the program exits 0. Whether a
 frame reached the screen is not checked.
 
+## 26. When an input event happened (WP115 S3)
+
+An input record is eight words: the seven it had, and the time its event
+happened, in eighths of a millisecond on the app's clock. That clock starts at
+0 when the app opens; a word of 0 means no time, and the reader uses the
+step's own moment, `input.at`. The largest `i32` is 74 hours in, where a time
+stays.
+
+The page has each event's time on its own clock (`event.timeStamp`) and writes
+the word itself. SDL's clock is its own, so the shim gives a window event's
+**age** instead, in word 10 of the eleven `nishgfx_event_read` fills, and the
+loop in `std/gfx.ts` takes it from its own now. An age is right whatever the
+two clocks count from.
+
+`nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 34,563 to 34,707
+bytes (+144) for the age.
+
 ## Stages
 
 | Stage | What |

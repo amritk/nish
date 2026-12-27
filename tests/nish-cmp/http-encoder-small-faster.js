@@ -41,6 +41,7 @@ export const declared = [
       "net_http3_file_date_f64",
       "net_http_fetch",
       "net_http_fetch_no_panic",
+      "net_http_server_block_edges_tls",
       "net_relay_no_poll",
       "net_serve_slow_handlers",
       "net_sse_fetch",

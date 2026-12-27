@@ -1251,6 +1251,7 @@ export const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
+  stdFsm: { name: "the std_fsm section", selected: selects("std_fsm") },
   recordJson: { name: "the record_json section", selected: selects("record_json") },
   sqliteObjects: { name: "the SQLite link section", selected: selects("sqlite-link") },
   crossLink: { name: "the cross_link section", selected: selects("cross_link") },

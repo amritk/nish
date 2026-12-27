@@ -61,6 +61,7 @@ const isTouch = (e) => e.pointerType === "touch";
  *   asks for the pointer, or null
  * @param options.orientation true when the page lets the program read the
  *   device's angles
+ * @param options.stamp gives the time word of the record an event brings
  * @param options.push writes one record after every kept one, false when the
  *   ring is full
  * @param options.keep writes one record, or keeps it under a name until it fits
@@ -68,7 +69,16 @@ const isTouch = (e) => e.pointerType === "touch";
  * @param options.onEvent called when `poll` has something to write, so a
  *   waiting loop draws
  */
-export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers, onEvent }) => {
+export const createGfxLook = ({
+  canvas,
+  lock,
+  orientation,
+  stamp = () => undefined,
+  push,
+  keep,
+  modifiers,
+  onEvent,
+}) => {
   /** The positions the program was told are down. */
   const down = new Set();
   /** Motion not yet written, in 1/256 pixel, with its fraction. */
@@ -103,14 +113,14 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     }
   };
 
-  const release = (key, mods) => {
+  const release = (key, mods, at) => {
     if (down.delete(key)) {
-      keep(`p:${key}`, [EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0]);
+      keep(`p:${key}`, [EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0, at]);
     }
   };
-  const releaseAll = () => {
+  const releaseAll = (e) => {
     for (const key of [...down]) {
-      release(key, 0);
+      release(key, 0, stamp(e));
     }
   };
   const keyDown = (e) => {
@@ -121,18 +131,18 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     if (key === undefined || down.has(key) || e.repeat === true || (e.metaKey === true && !isMeta(key))) {
       return;
     }
-    if (push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0)) {
+    if (push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0, stamp(e))) {
       down.add(key);
     }
   };
   const keyUp = (e) => {
     const key = KEY_POSITIONS.get(e.code);
-    release(key, modifiers(e));
+    release(key, modifiers(e), stamp(e));
     // macOS sends no keyup for a key let go while Command is down, so all of
     // them are released with it. Elsewhere, a key still held when the Windows
     // or Super key is let go then reads as up until its next press.
     if (isMeta(key)) {
-      releaseAll();
+      releaseAll(e);
     }
   };
 

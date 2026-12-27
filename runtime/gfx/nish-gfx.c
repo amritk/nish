@@ -343,6 +343,7 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
     first.kind = NISHGFX_EVENT_RESIZED;
     first.width = (uint32_t)pw;
     first.height = (uint32_t)ph;
+    first.time = SDL_GetTicksNS();
     event_push(w, &first);
   }
   return w;
@@ -517,6 +518,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
     default:
       return false;
     }
+    e.time = ev.common.timestamp;
     event_push(w, &e);
     return true;
   }
@@ -552,6 +554,14 @@ static int32_t round_i32(float v) {
   return (int32_t)(v < 0 ? v - 0.5f : v + 0.5f);
 }
 
+/* How long before now `time` was, in 1/8 ms, saturating; 0 for one ahead of now. */
+static int32_t event_age(uint64_t time) {
+  const uint64_t now = SDL_GetTicksNS();
+  if (time >= now) return 0;
+  const uint64_t age = (now - time) / 125000;
+  return age > INT32_MAX ? INT32_MAX : (int32_t)age;
+}
+
 int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
   if (out == NULL || n < NISHGFX_EVENT_WORDS) return -1;
   NishGfxEvent e;
@@ -567,6 +577,7 @@ int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
   out[7] = round_i32(e.dy);
   out[8] = (int32_t)(e.width & 0x7fffffff);
   out[9] = (int32_t)(e.height & 0x7fffffff);
+  out[10] = kind == NISHGFX_EVENT_NONE ? 0 : event_age(e.time);
   return (int32_t)kind;
 }
 
