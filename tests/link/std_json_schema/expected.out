@@ -169,6 +169,7 @@ PASS  reuse: some of those stop part way, every error
 PASS  across: "$ref":"#/definitions/a","type":"string","definitions":{"a":{}} on 1
 PASS  across: "items":[{"type":"null"}] on [1]
 PASS  across: "items":[true],"additionalItems":false on [1,2]
+PASS  across: "items":[],"additionalItems":false on [1]
 PASS  across: "items":true,"additionalItems":false on [1,2]
 PASS  across: "prefixItems":[true],"additionalItems":false on [1,2]
 PASS  across: "prefixItems":[{"type":"null"}] on [1]
@@ -179,6 +180,7 @@ PASS  across: "exclusiveMaximum":1 on 1
 PASS  across: "exclusiveMinimum":1 on 1
 PASS  across: "type":"integer" on 1.0
 PASS  across: "type":"integer" on 1e0
+PASS  across: "type":"integer" on 1E0
 PASS  across: "id":"http://a/b","definitions":{"x":{"id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}} on {"k":1}
 PASS  across: "$id":"http://a/b","definitions":{"x":{"$id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}} on {"k":1}
 PASS  across: "definitions":{"x":{"id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
@@ -189,6 +191,14 @@ PASS  across: "contains":true on []
 PASS  across: "propertyNames":false on {"a":1}
 PASS  across: "if":true,"then":false on 1
 PASS  across: "if":false,"else":false on 1
+PASS  across: "if":5 on 1
+PASS  across: "then":5 on 1
+PASS  across: "else":5 on 1
+PASS  across: "id":5 on 1
+PASS  across: "$id":5 on 1
+PASS  across: "additionalItems":5 on 1
+PASS  across: "$recursiveAnchor":5 on 1
+PASS  across: "$recursiveRef":5 on 1
 PASS  across: "dependencies":{"a":["b"]} on {"a":1}
 PASS  across: "dependencies":{"a":false} on {"a":1}
 PASS  across: "dependentRequired":{"a":["b"]} on {"a":1}
@@ -208,20 +218,26 @@ PASS  across: "allOf":[{"$dynamicRef":"#a"}],"not":{"$dynamicAnchor":"a","type":
 PASS  across: "type":"object","properties":{"a":{"$recursiveRef":"#"}} on {"a":1}
 PASS  across: "properties":{"a":{"$recursiveRef":"#/x"}} on 1
 PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,"type":["string","array"],"items":{"$recursiveRef":"#"}}} on {"k":["s"]}
+PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,"type":["string","array"],"items":{"$recursiveRef":"#"},"definitions":{"y":{"$recursiveAnchor":true}}}} on {"k":["s"]}
+PASS  across: "$recursiveRef":"#" on 1
 PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","type":["string","array"],"items":{"$recursiveRef":"#"}}} on {"k":["s"]}
 PASS  says: 4 {"maximum":1,"exclusiveMaximum":true} on 1
 PASS  says: 4 {"minimum":1,"exclusiveMinimum":true} on 1
 PASS  says: 7 {"items":[{"type":"null"}],"additionalItems":false} on [1,2,3]
 PASS  says: 7 {"items":[true],"additionalItems":{"type":"null"}} on [1,2]
+PASS  says: 7 {"items":[],"additionalItems":false} on [1]
 PASS  says: 7 {"dependencies":{"a":["b"],"c":{"maxProperties":1}}} on {"a":1,"c":2}
 PASS  says: 2019 {"type":"object","properties":{"a":{"$recursiveRef":"#"}}} on {"a":1}
+PASS  says: 2019 {"type":"object","properties":{"a":{"$recursiveRef":"#","unevaluatedProperties":false}}} on {"a":{"a":5}}
 PASS  says: 4 {"exclusiveMaximum":1} on 1
 PASS  says: 6 {"exclusiveMaximum":true} on 1
 PASS  says: 2019 {"$recursiveAnchor":1} on 1
+PASS  says: 2019 {"$recursiveRef":"#"} on 1
 PASS  says: 2019 {"$recursiveRef":"#/a"} on 1
 PASS  says: 2019 {"$id":"http://a/b#c"} on 1
 PASS  says: 7 {"$id":"#/c"} on 1
 PASS  says: 7 {"dependencies":{"a":1}} on 1
+PASS  says: 7 {"dependencies":5} on 1
 PASS  says: 4 {"$schema":"http://json-schema.org/draft-07/schema#","const":1} on 2
 PASS  says: 4 {"$schema":"http://example.com/mine","const":1} on 2
 PASS  says: 4 {"$schema":5,"const":1} on 2
@@ -237,6 +253,8 @@ PASS  says: 0 {"$schema":""} on 1
 PASS  says: 0 {"$schema":7} on 1
 PASS  says: 5 true on 1
 PASS  choice: a schema inside a document does not take the document's $schema
+PASS  pattern: a text in two places is one pattern
+PASS  pattern: each text is translated once
 PASS  pattern: refused as written
 PASS  pattern: a refused key
 PASS  pattern: lookahead is refused
@@ -249,6 +267,8 @@ PASS  pattern: a translated key counts for additionalProperties
 PASS  pattern: a refused translation is shown
 PASS  pattern: a refused translation of a key
 PASS  pattern: the limits measure the translation
+PASS  pattern: compiling is charged for the translation's property classes
+PASS  pattern: a match is charged for the size of the translation
 PASS  compile: 100000 subschemas
 PASS  compile: 100001 subschemas
 PASS  compile: 4096 resources
@@ -686,4 +706,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 688 passed, 0 failed, 0 skipped
+std/json-schema: 708 passed, 0 failed, 0 skipped

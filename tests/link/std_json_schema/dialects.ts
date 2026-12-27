@@ -1,6 +1,6 @@
 // What tells the drafts apart, how a dialect is chosen, and the caller's
 // translation of patterns.
-import { PatternSource, SCHEMA_DIALECT_AUTO, SCHEMA_DRAFT_04, SCHEMA_DRAFT_06, SCHEMA_DRAFT_07, SCHEMA_DRAFT_2019_09, SCHEMA_DRAFT_2020_12, SchemaCompiler } from "nish/json-schema";
+import { JSON_SCHEMA_MAX_WORK, PatternSource, SCHEMA_DIALECT_AUTO, SCHEMA_DRAFT_04, SCHEMA_DRAFT_06, SCHEMA_DRAFT_07, SCHEMA_DRAFT_2019_09, SCHEMA_DRAFT_2020_12, SchemaCompiler } from "nish/json-schema";
 import { Suite } from "nish/testing";
 import { jsuAsk, jsuCompile, JsuOptions, JsuText, jsuShow, jsuTimes } from "./ask";
 
@@ -43,6 +43,7 @@ const jsuDifferences = (t: Suite): void => {
   jsuAcross(t, '"$ref":"#/definitions/a","type":"string","definitions":{"a":{}}', "1", "vvvii");
   jsuAcross(t, '"items":[{"type":"null"}]', "[1]", "iiiir");
   jsuAcross(t, '"items":[true],"additionalItems":false', "[1,2]", "iiiir");
+  jsuAcross(t, '"items":[],"additionalItems":false', "[1]", "iiiir");
   jsuAcross(t, '"items":true,"additionalItems":false', "[1,2]", "vvvvv");
   jsuAcross(t, '"prefixItems":[true],"additionalItems":false', "[1,2]", "vvvvv");
   jsuAcross(t, '"prefixItems":[{"type":"null"}]', "[1]", "vvvvi");
@@ -53,6 +54,7 @@ const jsuDifferences = (t: Suite): void => {
   jsuAcross(t, '"exclusiveMinimum":1', "1", "riiii");
   jsuAcross(t, '"type":"integer"', "1.0", "ivvvv");
   jsuAcross(t, '"type":"integer"', "1e0", "ivvvv");
+  jsuAcross(t, '"type":"integer"', "1E0", "ivvvv");
   jsuAcross(t, '"id":"http://a/b","definitions":{"x":{"id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}}', '{"k":1}', "irrrr");
   jsuAcross(t, '"$id":"http://a/b","definitions":{"x":{"$id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}}', '{"k":1}', "riiii");
   jsuAcross(t, '"definitions":{"x":{"id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}}', '{"k":1}', "irrrr");
@@ -63,6 +65,15 @@ const jsuDifferences = (t: Suite): void => {
   jsuAcross(t, '"propertyNames":false', '{"a":1}', "viiii");
   jsuAcross(t, '"if":true,"then":false', "1", "vviii");
   jsuAcross(t, '"if":false,"else":false', "1", "vviii");
+  // A keyword the dialect lacks is not read, whatever it holds.
+  jsuAcross(t, '"if":5', "1", "vvrrr");
+  jsuAcross(t, '"then":5', "1", "vvrrr");
+  jsuAcross(t, '"else":5', "1", "vvrrr");
+  jsuAcross(t, '"id":5', "1", "rvvvv");
+  jsuAcross(t, '"$id":5', "1", "vrrrr");
+  jsuAcross(t, '"additionalItems":5', "1", "rrrrv");
+  jsuAcross(t, '"$recursiveAnchor":5', "1", "vvvrv");
+  jsuAcross(t, '"$recursiveRef":5', "1", "vvvrv");
   jsuAcross(t, '"dependencies":{"a":["b"]}', '{"a":1}', "iiiii");
   jsuAcross(t, '"dependencies":{"a":false}', '{"a":1}', "iiiii");
   jsuAcross(t, '"dependentRequired":{"a":["b"]}', '{"a":1}', "vvvii");
@@ -85,6 +96,10 @@ const jsuDifferences = (t: Suite): void => {
   const outer: string = '"$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}}';
   const inner: string = '"type":["string","array"],"items":{"$recursiveRef":"#"}';
   jsuAcross(t, `${outer},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,${inner}}}`, '{"k":["s"]}', "rvviv");
+  // Only a resource's root has one: the ones in "y" change nothing.
+  const nested: string = '"definitions":{"y":{"$recursiveAnchor":true}}';
+  jsuAcross(t, `${outer},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,${inner},${nested}}}`, '{"k":["s"]}', "rvviv");
+  jsuAcross(t, '"$recursiveRef":"#"', "1", "vvvrv");
   jsuAcross(t, `${outer},"definitions":{"x":{"$id":"x",${inner}}}`, '{"k":["s"]}', "rvvvv");
 };
 
@@ -101,6 +116,7 @@ const jsuOldErrors = (t: Suite): void => {
   jsuSays(t, SCHEMA_DRAFT_04, '{"minimum":1,"exclusiveMinimum":true}', "1", 'minimum "" #/minimum {"comparison":">","limit":1}');
   jsuSays(t, SCHEMA_DRAFT_07, '{"items":[{"type":"null"}],"additionalItems":false}', "[1,2,3]", 'additionalItems "" #/additionalItems {"limit":1}; type "/0" #/items/0/type {"type":"null"}');
   jsuSays(t, SCHEMA_DRAFT_07, '{"items":[true],"additionalItems":{"type":"null"}}', "[1,2]", 'type "/1" #/additionalItems/type {"type":"null"}');
+  jsuSays(t, SCHEMA_DRAFT_07, '{"items":[],"additionalItems":false}', "[1]", 'additionalItems "" #/additionalItems {"limit":0}');
   jsuSays(
     t,
     SCHEMA_DRAFT_07,
@@ -109,13 +125,17 @@ const jsuOldErrors = (t: Suite): void => {
     'dependencies "" #/dependencies {"property":"a","missingProperty":"b","depsCount":1,"deps":"b"}; maxProperties "" #/dependencies/c/maxProperties {"limit":1}',
   );
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"type":"object","properties":{"a":{"$recursiveRef":"#"}}}', '{"a":1}', 'type "/a" #/type {"type":"object"}');
+  // A `$recursiveRef` that fails keeps what it evaluated, as a `$ref` does.
+  jsuSays(t, SCHEMA_DRAFT_2019_09, '{"type":"object","properties":{"a":{"$recursiveRef":"#","unevaluatedProperties":false}}}', '{"a":{"a":5}}', 'type "/a/a" #/type {"type":"object"}');
   jsuSays(t, SCHEMA_DRAFT_04, '{"exclusiveMaximum":1}', "1", "refused: #/exclusiveMaximum: must be true or false");
   jsuSays(t, SCHEMA_DRAFT_06, '{"exclusiveMaximum":true}', "1", "refused: #/exclusiveMaximum: must be a number");
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$recursiveAnchor":1}', "1", "refused: #/$recursiveAnchor: must be true or false");
+  jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$recursiveRef":"#"}', "1", "refused: #: the schema refers back to itself without reaching a smaller value");
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$recursiveRef":"#/a"}', "1", 'refused: #/$recursiveRef: must be "#"');
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$id":"http://a/b#c"}', "1", "refused: #/$id: must not have a fragment");
   jsuSays(t, SCHEMA_DRAFT_07, '{"$id":"#/c"}', "1", "refused: #/$id: must be a letter or _, then letters, digits, -, _, : and .");
   jsuSays(t, SCHEMA_DRAFT_07, '{"dependencies":{"a":1}}', "1", "refused: #/dependencies/a: a schema must be an object, true or false");
+  jsuSays(t, SCHEMA_DRAFT_07, '{"dependencies":5}', "1", "refused: #/dependencies: must be an object");
 };
 
 /** Who names the dialect, and the names nobody knows. */
@@ -145,7 +165,7 @@ const jsuChoice = (t: Suite): void => {
 
 /**
  * A brace that `u` patterns have to escape, as a caller with Annex B patterns
- * would. Neither this nor the two below ever returns the string it is given:
+ * would. Neither this nor the four below ever returns the string it is given:
  * the functions one field holds have to agree on that, so this program compiles
  * only while the module puts none of its own there.
  */
@@ -159,6 +179,12 @@ const jsuBroken = (source: string): string => `(${source}`;
 
 /** A translation much larger than what it translates. */
 const jsuHuge = (source: string): string => `${source}${jsuTimes(1000, `[${jsuTimes(900, "\\S", "")}]`, "")}`;
+
+/** A translation with ten property classes. */
+const jsuClasses = (source: string): string => `${source}${jsuTimes(10, "\\p{L}", "")}`;
+
+/** A translation that is quick to compile and matches what `source` does, in 4,000 bytes more. */
+const jsuWide = (source: string): string => `${source}${jsuTimes(2000, "b?", "")}`;
 
 /** `schema` on `value` with `translate` for its patterns. */
 const jsuTranslated = (translate: PatternSource, schema: string, value: string): string => {
@@ -181,6 +207,13 @@ const jsuPlain = (schema: string): string => {
 
 /** Patterns as written, translated, and refused either way. */
 const jsuPatterns = (t: Suite): void => {
+  const seen: i32[] = [];
+  const noted = (source: string): string => {
+    seen.push(toI32(source.length));
+    return `(?:${source})`;
+  };
+  t.eqStr("pattern: a text in two places is one pattern", jsuTranslated(noted, '{"pattern":"a","patternProperties":{"a":true,"bc":true},"not":{"pattern":"a"}}', "1"), 'not "" #/not {}');
+  t.eqI32("pattern: each text is translated once", toI32(seen.length), 2);
   const one: string = '{"properties":{"a/b":{"pattern":"^/{}$"}}}';
   const keyed: string = '{"patternProperties":{"^/{}$":{"type":"null"}},"additionalProperties":false}';
   t.eqStr("pattern: refused as written", jsuPlain(one), '#/properties/a~1b/pattern: "^/{}$": regex: lone quantifier bracket at byte 2');
@@ -195,6 +228,12 @@ const jsuPatterns = (t: Suite): void => {
   t.eqStr("pattern: a refused translation is shown", jsuTranslated(jsuBroken, '{"pattern":"a"}', "1"), 'refused: #/pattern: "a", translated to "(a": regex: missing ) at byte 0');
   t.eqStr("pattern: a refused translation of a key", jsuTranslated(jsuBroken, '{"patternProperties":{"a":true}}', "1"), 'refused: #/patternProperties/a: "a", translated to "(a": regex: missing ) at byte 0');
   t.eqStr("pattern: the limits measure the translation", jsuTranslated(jsuHuge, '{"pattern":"a"}', "1"), "refused: #/pattern: the schema's patterns are too large together");
+  const classed: string[] = [];
+  for (let i: i32 = 0; i < 103; i++) {
+    classed.push(`{"pattern":"a${i}"}`);
+  }
+  t.eqStr("pattern: compiling is charged for the translation's property classes", jsuTranslated(jsuClasses, `{"allOf":[${classed.join(",")}]}`, "1"), "refused: #: the schema takes too much work to compile");
+  t.eqStr("pattern: a match is charged for the size of the translation", jsuTranslated(jsuWide, '{"pattern":"a"}', `"${jsuTimes(40000, "a", "")}"`), `unusable: the work passes the limit of ${JSON_SCHEMA_MAX_WORK} steps`);
 };
 
 export const jsuDialects = (t: Suite): void => {

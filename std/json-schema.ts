@@ -1114,7 +1114,7 @@ class JsonSchemaBuilder {
    */
   identify(n: i32): void {
     const t: JsonSchemaTables = this.t
-    const kind: i32 = t.dialect === SCHEMA_DRAFT_04 ? JSON_SCHEMA_OLD_ID : JSON_SCHEMA_ID
+    const kind: i32 = this.slot(JSON_SCHEMA_OLD_ID) >= 0 ? JSON_SCHEMA_OLD_ID : JSON_SCHEMA_ID
     if (this.slot(kind) >= 0) {
       const id: string = this.text(n, kind)
       const hash: i32 = toI32(id.indexOf("#"))
