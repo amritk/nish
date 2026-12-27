@@ -5,7 +5,7 @@ where a program's root certificates come from, what the loader does with a
 file it cannot use, and what it bounds (PKI-R1 to PKI-R12). `nish/crypto/pki`:
 whether the chain a TLS server sent leads to one of those roots and names the
 host dialled, and what one call may cost ([Path validation](#path-validation-nishcryptopki),
-PKI-1 to PKI-33), with `nish/crypto/public-suffix`, the suffix list its
+PKI-1 to PKI-34), with `nish/crypto/public-suffix`, the suffix list its
 hostname match asks (PKI-28). They are written with the code rather than after
 an audit, so that the audit starts from evidence; the path validator is then
 run against x509-limbo's server-authentication cases, which found PKI-18 and
@@ -18,8 +18,9 @@ and PKI-21 to PKI-32, on the head that merges the x509-limbo run, whose base
 is `50af350c`, PKI-27 as it stands since #1028's first change, on the head
 that merges it, whose base is `8dd49b6b`, PKI-33 on the change that fixes
 it, whose base is `187336a6`, and PKI-26 on the change that fixes it, whose
-base is `b4820e77`. PKI-28 is on the change that fixes it, whose base is the
-same.
+base is `b4820e77`. PKI-34 is on the change that fixes it, whose base is
+`e3e45814`. PKI-28 is on the change that fixes it, whose base is
+PKI-26's.
 
 **Result.** The loader reads the roots `SSL_CERT_FILE` and `SSL_CERT_DIR`
 name, or else the first system bundle and `/etc/ssl/certs`, and gives them
@@ -52,7 +53,7 @@ trust settings are not consulted (PKI-R11).
 
 | File | Functions |
 | --- | --- |
-| `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
+| `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `dnsBaseSound`, `dnsBasesSound`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
 | `std/crypto/public-suffix.ts` | `isPublicSuffix`, and the table `scripts/gen-public-suffix.mjs` writes |
 | `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `PKI_ROOTS_SYSTEM_STORE` |
 | `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but Windows |
@@ -492,7 +493,8 @@ raise has a named bound, and passing a bound is a refusal, never a slow
 answer (PKI-1). Run against x509-limbo, the module accepted chains that
 limbo refuses; PKI-18 (Medium) and PKI-21 to PKI-24 and PKI-26 to
 PKI-28 (Low) fix them, but for the one case PKI-28 keeps. PKI-33 (Low, fixed) closes an
-excluded IPv4 subtree to the IPv4-mapped IPv6 form of its addresses. Open,
+excluded IPv4 subtree to the IPv4-mapped IPv6 form of its addresses. PKI-34
+(Low, fixed) refuses a chain whose dNSName constraint is not a name. Open,
 and counted:
 
 - PKI-17 (Medium): no revocation. A caller can distrust a key by the
@@ -621,6 +623,8 @@ module's answer.
   accepted under the web PKI; the owner chose RFC 5280 (#1028).
 - **A dNSName subtree with a leading period** holds the names strictly below
   it, as OpenSSL and Go read it (PKI-31).
+- **A dNSName subtree that is not a DNS name** refuses the chain, permitted or
+  excluded (PKI-34).
 - **Every name compares without ASCII case.** That covers the SANs, the host
   and dNSName subtrees. A SAN that is not a valid DNS name, such as one with
   an empty label, a space, a partial wildcard or a label over 63 octets,
@@ -952,7 +956,8 @@ a form the module does not check, such as rfc822Name, URI or otherName, or
 one with a minimum or maximum other than the default, refuses the chain.
 
 A dNSName subtree holds its own name and every name below it, by whole
-labels. A subtree of `.` holds every name. A wildcard SAN holds every name
+labels. A subtree of `.` holds every name, and one that is not a name at all
+refuses the chain (PKI-34). A wildcard SAN holds every name
 one label below its base, so it is outside a permitted subtree that holds
 only some of them. It is inside an excluded subtree that holds its base,
 such as `org` for `*.example.org`, and inside one anywhere below its base:
@@ -1195,6 +1200,24 @@ Tests, in the `pki name constraints` suite under a P-256 root of their own,
 `an IPv4 address in a permitted IPv4 subtree`, which pin the permitted side;
 and `a mapped SAN does not name its IPv4 host` and
 `an IPv4 SAN does not name its mapped host`, which pin hostname matching.
+
+#### PKI-34 (Low, fixed): a dNSName subtree that is not a name refuses the chain
+
+RFC 5280 §4.2.1.10 makes a dNSName constraint a DNS name, and §4.2 has a
+validator refuse a critical extension it cannot process. `pkiConstraintsCode`
+now asks `dnsBasesSound` of an issuer's permitted and excluded subtrees
+before it reads a SAN against them. A subtree is sound when it is empty or `.`,
+which both hold every name, or a DNS name by `pkiValidDns` with at most one
+leading and one trailing dot. Any other is `PKI_ERR_NAME_CONSTRAINTS`,
+whatever names the chain holds.
+
+Tests, in `tests/link/crypto_pki_dns_constraint`, 12 chains. Six are refused:
+excluded `.example.com`, which is a name and holds the leaf's, excluded
+`*.example.com`, `..example.com` and `www..example.com`, and `*.example.com`
+or `*.example.org` beside a sound subtree, excluded and permitted. Six are
+accepted: excluded `example.org`, `.example.org` and `example.org.`, and
+permitted `example.com`, the empty name and `.`. The refusals of a subtree
+that is not a name failed before and pass after.
 
 ### Open
 

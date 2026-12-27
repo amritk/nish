@@ -1,0 +1,1 @@
+schema: refused/defs-only-defs-not-object.json: #/$defs: `$defs` is not an object of schemas

@@ -13,14 +13,21 @@
  * re-exports each export by name. The page fetches nothing and awaits nothing.
  * In `vite serve` the import is left to Vite, which serves the TypeScript.
  *
+ * An entry the `store` option names is a store as well (WP97 S6, the contract
+ * in docs/wp97-web-frameworks.md section 6): its generated module wraps the
+ * exports in `nishStoreOf`. It has a generated module under `vite serve` too,
+ * around the entry's TypeScript. The compiler's front end runs there for the
+ * export names, so both modes refuse the same entries, and nothing is linked.
+ *
  * An entry that imports host modules (WP50 stage 2) is instantiated with
  * them: the generated module imports each one the `.d.ts` names in `Imports`
  * and passes them as `host`, so the page passes nothing. One seam is left for
  * a later stage of docs/wp50-wasm-host.md: the `.nish` client specifier in
  * `resolveId`.
  *
- * The plugin drives only the hooks Vite and Rollup share (`configResolved`,
- * `resolveId`, `load`), so `tests/run.js` calls them directly, with no Vite.
+ * The plugin drives the hooks Vite and Rollup share (`configResolved`,
+ * `resolveId`, `load`) and Vite's `handleHotUpdate`, so `tests/run.js` calls
+ * them directly, with no Vite.
  */
 import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
@@ -31,6 +38,11 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PREFIX = "\0nish-entry:";
+/**
+ * Marks a store entry's own TypeScript under `vite serve`. Vite serves a
+ * module by its URL, and the plain URL is the generated module's.
+ */
+const SOURCE = "?nish-source";
 
 /**
  * The host modules an entry imports, as absolute paths: the
@@ -68,6 +80,98 @@ function exportNames(dts) {
   return names;
 }
 
+/**
+ * The names in `Exports` the entry itself exports, without the members the
+ * loader adds (`memory`, `views()`), which the TypeScript does not have. The
+ * `.d.ts` puts `/** <entry>: <signature>` over each one, the entry spelled as
+ * the compiler was given it.
+ */
+function ownNames(dts, entry) {
+  const lines = dts.split("\n");
+  const mark = `  /** ${entry}: `;
+  return exportNames(dts).filter((name) => lines.some((l, i) => l.startsWith(mark) && lines[i + 1].startsWith(`  ${name}(`)));
+}
+
+/**
+ * The store over an entry's exports: the exports, wrapped, with `subscribe`
+ * and `version`. An export not in `readOnly` may write, so after each call to
+ * one the version moves and every subscriber is told.
+ *
+ * Its source text is written into each store entry's generated module, so it
+ * uses nothing from this file.
+ */
+function nishStoreOf(raw, readOnly) {
+  const subscriptions = new Set();
+  let moves = 0;
+  let running = 0;
+  let telling = false;
+  const store = {};
+
+  // Every subscription is told even when one throws: the others still show
+  // the state from before the call.
+  const tell = (told, errors) => {
+    const outer = telling;
+    telling = true;
+    for (const subscription of told) {
+      if (subscription.stopped) continue;
+      try {
+        subscription.run(store);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    telling = outer;
+  };
+
+  const writing = (name, call) => {
+    return (...args) => {
+      if (telling) {
+        throw new Error(
+          `nish/vite: \`${name}\` was called while the store's subscribers were being told of a change. ` +
+            `If it only reads, name it in the entry's \`readOnly\`; if it writes, call it after they return.`,
+        );
+      }
+      const errors = [];
+      let result;
+      running += 1;
+      try {
+        result = call(...args);
+      } catch (error) {
+        errors.push(error);
+      }
+      running -= 1;
+      // An export that threw may have written first, so it is told of too.
+      moves += 1;
+      // A call made by a host function waits for the outer call: until that
+      // returns, the module refuses the reads a subscriber makes.
+      if (running === 0) tell([...subscriptions], errors);
+      if (errors.length > 0) {
+        // The caller gets one error, so the others are logged.
+        for (const error of errors.slice(1)) console.error(error);
+        throw errors[0];
+      }
+      return result;
+    };
+  };
+
+  for (const [name, value] of Object.entries(raw)) {
+    store[name] = typeof value !== "function" || readOnly.includes(name) ? value : writing(name, value);
+  }
+  store.subscribe = (run) => {
+    const subscription = { run, stopped: false };
+    const errors = [];
+    tell([subscription], errors);
+    if (errors.length > 0) throw errors[0];
+    subscriptions.add(subscription);
+    return () => {
+      subscription.stopped = true;
+      subscriptions.delete(subscription);
+    };
+  };
+  store.version = () => moves;
+  return store;
+}
+
 /** Vite's default `resolve.extensions`, in the order it tries them. */
 const VITE_EXTENSIONS = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".json"];
 
@@ -86,6 +190,7 @@ export default function nish(options = {}) {
   let building = false;
   let cacheDir = path.join(root, "node_modules", ".vite");
   let entries = new Set();
+  let stores = new Map();
   let extensions = VITE_EXTENSIONS;
 
   const configure = (config) => {
@@ -94,11 +199,27 @@ export default function nish(options = {}) {
     building = config.command === "build";
     cacheDir = config.cacheDir ?? path.join(root, "node_modules", ".vite");
     entries = new Set((options.entries ?? []).map((e) => path.resolve(root, e)));
+    stores = new Map(Object.entries(options.store ?? {}).map(([key, marks]) => [path.resolve(root, key), marks?.readOnly]));
   };
   configure({ root });
 
-  /** Compile and link one entry; resolves to the paths the generated module imports. */
-  const buildEntry = async (entry) => {
+  /** Refuses a wrong `store` option, once Vite's root says which files it names. */
+  const checkStores = () => {
+    for (const [key, marks] of Object.entries(options.store ?? {})) {
+      if (!entries.has(path.resolve(root, key))) {
+        throw new Error(`nish/vite: \`store\` names ${key}, which is not in \`entries\`.`);
+      }
+      if (!Array.isArray(marks?.readOnly)) {
+        throw new Error(
+          `nish/vite: the \`store\` entry ${key} needs \`readOnly\`, an array of the exports that only read. ` +
+            "It may be empty: every other export counts as a write.",
+        );
+      }
+    }
+  };
+
+  /** Compile one entry, with no link; resolves to its cache directory, its stem there and its `.d.ts`. */
+  const compileEntry = async (entry) => {
     const stem = path.basename(entry, path.extname(entry));
     const dir = path.join(cacheDir, "nish", path.relative(root, entry).replace(/[\\/]/g, "_"));
     mkdirSync(dir, { recursive: true });
@@ -106,6 +227,12 @@ export default function nish(options = {}) {
     const dts = path.join(dir, `${stem}.d.ts`);
     const host = (options.host ?? []).flatMap((h) => ["--host", path.resolve(root, h)]);
     await run(compiler, [entry, "--target", "wasm32", ...host, "--emit-dts", dts, "-o", ll], { cwd: root });
+    return { dir, stem, ll, types: readFileSync(dts, "utf8") };
+  };
+
+  /** Compile and link one entry; resolves to the paths the generated module imports. */
+  const buildEntry = async (entry) => {
+    const { dir, stem, ll, types } = await compileEntry(entry);
     const loader = path.join(dir, `${stem}.mjs`);
     const loaderText = readFileSync(loader, "utf8");
     // The generated module imports `loadSync`. A compiler older than it writes
@@ -132,16 +259,56 @@ export default function nish(options = {}) {
     await run("bash", [buildScript, ...inputs, "-o", path.join(dir, `${stem}.wasm`), "--profile", "wasm-host", "--inline", inline], {
       cwd: root,
     });
-    const types = readFileSync(dts, "utf8");
-    return { loader, inline, names: exportNames(types), hosts: hostModules(types, dir) };
+    return { loader, inline, types, hosts: hostModules(types, dir) };
+  };
+
+  /**
+   * The end of a generated module: the exports of `raw`, an expression, as the
+   * default export and by name. A store entry's are wrapped first, once its
+   * names and its marks are checked against what it exports. `names` is all of
+   * `Exports`, and `named` is those of them `raw` has.
+   */
+  const exportLines = (entry, raw, names, named) => {
+    const readOnly = stores.get(entry);
+    if (readOnly === undefined) {
+      const lines = [`const __nishExports = ${raw};`, "export default __nishExports;"];
+      if (names.length > 0) lines.push(`export const { ${names.join(", ")} } = __nishExports;`);
+      return lines;
+    }
+    const file = path.relative(root, entry);
+    const taken = names.find((n) => n === "subscribe" || n === "version");
+    if (taken !== undefined) {
+      throw new Error(`nish/vite: ${file} exports \`${taken}\`, which the store adds to its module: rename the export.`);
+    }
+    const unknown = readOnly.find((n) => !names.includes(n));
+    if (unknown !== undefined) {
+      throw new Error(
+        `nish/vite: \`readOnly\` names \`${unknown}\`, which ${file} does not export to JavaScript. It exports ${names.join(", ")}.`,
+      );
+    }
+    // The exports are bound under a prefix: one named `Set` or `Object` would
+    // shadow the global `nishStoreOf` uses.
+    const exported = [...named, "subscribe", "version"];
+    return [
+      `const __nishStoreOf = ${nishStoreOf};`,
+      `const __nishExports = __nishStoreOf(${raw}, ${JSON.stringify(readOnly)});`,
+      "export default __nishExports;",
+      `const { ${exported.map((n) => `${n}: __nish_${n}`).join(", ")} } = __nishExports;`,
+      `export { ${exported.map((n) => `__nish_${n} as ${n}`).join(", ")} };`,
+    ];
   };
 
   return {
     name: "nish",
     enforce: "pre",
-    configResolved: configure,
+    configResolved(config) {
+      configure(config);
+      checkStores();
+    },
     async resolveId(source, importer) {
-      if (!building || entries.size === 0) return null;
+      // `vite serve` answers only the store entries.
+      const answered = building ? entries : stores;
+      if (answered.size === 0) return null;
       // The seam for a `./client.nish` specifier (the page's client module of a
       // later stage) is here; stage 1 resolves only the entries.
       // A specifier may leave out the `.ts`, or name a directory for its
@@ -156,32 +323,54 @@ export default function nish(options = {}) {
           : path.isAbsolute(source)
             ? [source, path.join(root, source)]
             : []
-      ).filter((c) => [...entries].some((e) => e.startsWith(c)));
+      ).filter((c) => [...answered.keys()].some((e) => e.startsWith(c)));
       if (candidates.length === 0) return null;
       const withExtension = (stem) => extensions.map((e) => stem + e).find((f) => kind(f) === "file");
       const resolve = (c) => {
-        if (entries.has(c) || kind(c) === "file") return c;
+        if (answered.has(c) || kind(c) === "file") return c;
         return withExtension(c) ?? (kind(c) === "dir" ? withExtension(path.join(c, "index")) : undefined);
       };
-      const hit = candidates.map(resolve).find((c) => c !== undefined && entries.has(c));
-      return hit === undefined ? null : PREFIX + hit;
+      const hit = candidates.map(resolve).find((c) => c !== undefined && answered.has(c));
+      if (hit === undefined) return null;
+      // Another entry gets the TypeScript itself: in a build, what an entry
+      // imports is compiled into it.
+      if (!building && entries.has(importer?.replace(SOURCE, ""))) return hit + SOURCE;
+      return PREFIX + hit;
     },
     async load(id) {
       if (!id.startsWith(PREFIX)) return null;
       const entry = id.slice(PREFIX.length);
-      const { loader, inline, names, hosts } = await buildEntry(entry);
+      if (!building) {
+        const { types } = await compileEntry(entry);
+        const own = ownNames(types, entry);
+        const raw = `{ ${own.map((n) => `${n}: __nishEntry.${n}`).join(", ")} }`;
+        const lines = [
+          `import * as __nishEntry from ${JSON.stringify(entry + SOURCE)};`,
+          ...exportLines(entry, raw, exportNames(types), own),
+        ];
+        return `${lines.join("\n")}\n`;
+      }
+      const { loader, inline, types, hosts } = await buildEntry(entry);
       const imports = importsFor(hosts);
+      const names = exportNames(types);
       // The module's own bindings are prefixed, so an export named `bytes`,
       // `loadSync` or `exports` does not redeclare one of them.
       const lines = [
         `import { loadSync as __nishLoadSync } from ${JSON.stringify(loader)};`,
         `import { bytes as __nishBytes } from ${JSON.stringify(inline)};`,
         ...imports.lines,
-        `const __nishExports = __nishLoadSync(__nishBytes, ${imports.object});`,
-        "export default __nishExports;",
+        ...exportLines(entry, `__nishLoadSync(__nishBytes, ${imports.object})`, names, names),
       ];
-      if (names.length > 0) lines.push(`export const { ${names.join(", ")} } = __nishExports;`);
       return `${lines.join("\n")}\n`;
+    },
+    // Vite keeps the text of a module whose static import changed and only
+    // rewrites its URLs. A store's generated module lists the entry's exports,
+    // so an edit of the entry has to load it again.
+    handleHotUpdate({ file, modules, server }) {
+      const generated = server.moduleGraph.getModuleById(PREFIX + path.resolve(file));
+      if (!generated) return undefined;
+      server.moduleGraph.invalidateModule(generated);
+      return [...modules, generated];
     },
   };
 }

@@ -203,7 +203,7 @@ const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
     walk.instanceChoice = true
   }
   const target = walk.table.stripNull(type)
-  const info = walk.program.struct(walk.table.nameOf(target))
+  const info = walk.program.structByType(target)
   const tag = info === null ? "" : emittedTagText(info)
   if (tag === "") {
     walk.fail(

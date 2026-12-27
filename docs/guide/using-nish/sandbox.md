@@ -52,9 +52,19 @@ Each capability `main` does not reach is withheld:
 | Not reached | What the kernel refuses |
 | --- | --- |
 | `fs.read` | opening a file or a directory to read it |
-| `fs.write` | writing, creating, removing, renaming and truncating files, and changing their mode, owner, times or extended attributes |
+| `fs.write` | writing, creating, removing, renaming and truncating files, and changing their mode, owner, times or extended attributes (see also [io_uring in the programs you start](#io_uring-in-the-programs-you-start)) |
 | `process.spawn` | starting a program or forking a process (threads are fine), and executing a file |
 | `net` | creating, connecting, binding and accepting sockets, and every io_uring call (reaching it lets a ring listener use the rings made for it at start; see [Ring listeners](#ring-listeners)) |
+
+<a id="when-main-calls-c"></a>
+**When `main` calls C.** The compiler cannot see what C code does. So when
+`main` calls C (`ffi`), each of these four that the program's allow list names
+counts as reached, everywhere on this page. It is held to the directories the
+list gives it, unless the list also names it without one. The list is
+`--allow`, or `allow` under `nish.capabilities` in the root `package.json`;
+with both, a capability counts only when both name it, and one that is denied
+never counts. When `main` does not call C, naming a capability in the list
+does not make it reached.
 
 Reaching `process.spawn` grants back executing, reading and device `ioctl`s
 on every file beneath `/`, since a child has to load its program and
@@ -90,9 +100,12 @@ A few things are refused whatever `main` reaches: attaching to, reading or
 writing another process (`ptrace`, `process_vm_readv`, `process_vm_writev`)
 and taking its descriptors (`pidfd_getfd`), x32 system calls and system calls
 of another architecture (a 32-bit `int 0x80`), and io_uring unless the
-program reaches `net` (and then only `io_uring_enter`, and only on the rings
-made at start for ring listeners, matched by descriptor number, unless it
-reaches `process.spawn` too; see [Ring listeners](#ring-listeners)). On a kernel whose Landlock
+program reaches `net`. With `net`, only `io_uring_enter` is let through, and
+only on the rings made at start for ring listeners, matched by descriptor
+number. With `process.spawn` as well, `io_uring_enter` is not matched, and
+making a ring is refused unless the program also reaches `fs.write` for every
+directory
+([io_uring in the programs you start](#io_uring-in-the-programs-you-start)). On a kernel whose Landlock
 is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
 reaches `signal`; the program can still signal itself. The kernel keyring
@@ -231,7 +244,11 @@ grant is all of it: every dependency that reaches it names an argument,
 your own code does not reach it, `--allow` gives it no scope of its own and
 `main` does not call C. Otherwise the capability stays whole, as it was
 before. The scopes hold for the whole process, not one package: any
-dependency that reads files may read every granted directory.
+dependency that reads files may read every granted directory. A program
+whose `fs.write` is held to directories this way still cannot change a
+file's mode, owner, times or extended attributes, inside them or out, and
+nor can the programs it starts
+([io_uring in the programs you start](#io_uring-in-the-programs-you-start)).
 
 Starting a program that is not a static binary needs its loader, such as
 `/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2`, and a script needs the
@@ -318,10 +335,12 @@ scope or not, as above.
 ## Ring listeners
 
 A server that listens with `NET_LISTEN_RING` accepts into io_uring rings.
-Under `--sandbox`, when `main` reaches `net` but not `process.spawn`, those
-rings are made before anything is confined, and making more is refused
-afterwards. Say how many rings to make in the root `package.json` (an
-integer from 1 to 64; 1 when it is not written):
+Under `--sandbox`, those rings are made before the program's system calls are
+filtered, and making more is refused afterwards, unless `main` reaches
+`process.spawn` and `fs.write` for every directory as well as `net`: then
+the listener makes its rings as it does without `--sandbox`. Say how many
+rings to make in the root `package.json` (an integer from 1 to 64; 1 when it
+is not written):
 
 ```json
 { "nish": { "netRings": 2 } }
@@ -345,7 +364,8 @@ uses them or not
 ([NURING-32](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md)).
 
 Each premade ring takes only accepting, receiving, sending, closing and
-cancelling; anything else submitted to it fails with `-13`. The rings'
+cancelling; anything else submitted to it fails with `-13`. When `main` does
+not reach `process.spawn`, the rings'
 descriptors are held for the program: closing one, or putting another
 descriptor at its number with `dup2` or `dup3`, ends the process with
 `SIGSYS` (the one `dup3` allowed is from the keeper, a ring that takes only
@@ -359,6 +379,19 @@ answers why. A ring listener that falls back because the rings made are all
 taken does not change `netRingState()`: once a ring listener has opened, it
 stays `1`. Any other value of `netRings` is refused with NL3058. The rules are in
 [The sandbox](../../reference/language/builtins.md#the-sandbox).
+
+<a id="io_uring-in-the-programs-you-start"></a>
+## io_uring in the programs you start
+
+The programs yours starts are held to the same sandbox. When `main` reaches
+`net` and `process.spawn`, but not `fs.write`, or `fs.write` only for a
+directory, they cannot make an io_uring ring: `io_uring_setup` and
+`io_uring_register` fail with `EPERM`. A program that falls back to ordinary
+calls when io_uring is refused goes on without it; one that does not, fails.
+To run such a program, `main` must reach `fs.write` for every directory.
+When `main` does not reach `net`, a program that tries io_uring is ended with
+`SIGSYS`. What counts as reached, and when `--allow` adds to it, is under
+[When `main` calls C](#when-main-calls-c).
 
 ## When the sandbox cannot be applied
 

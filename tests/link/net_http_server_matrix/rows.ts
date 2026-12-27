@@ -255,7 +255,7 @@ export const h2cScreen = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("h2c: no screen answer carries alt-svc", frames.indexOf("alt-svc") < 0)
   t.ok("h2c: the program took none of them", rig.taken === taken)
   c.wire.headers(n32(11), getOf("/defer"), H2_FLAG_END_STREAM)
-  const later: string = h2cUntil(c, key, `DATA 11 0 "" end`)
+  const later: string = h2cUntil(c, key, `DATA 11 6 "hello\n" end`)
   t.ok("h2c: an answer given on a later turn is sent", later.indexOf("HEADERS 11 :status=200") >= 0 && later.indexOf(`DATA 11 6 "hello\n"`) >= 0)
   rig.manyResult = 1
   c.wire.headers(n32(13), getOf("/many"), H2_FLAG_END_STREAM)
@@ -360,7 +360,7 @@ export const caps8 = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("requests 8, h2c: two streams held on one connection, the third refused", toI32(rig.held.length) === 2 && first.indexOf(`RST_STREAM 5 ${H2_REFUSED_STREAM}`) >= 0)
   const b = h2cOpen(rig, none, noValues)
   b.wire.headers(n32(1), getOf("/hello"), H2_FLAG_END_STREAM)
-  t.ok("a second connection's stream is served", h2cUntil(b, key, `DATA 1 0 "" end`).indexOf("HEADERS 1 :status=200") >= 0)
+  t.ok("a second connection's stream is served", h2cUntil(b, key, `DATA 1 6 "hello\n" end`).indexOf("HEADERS 1 :status=200") >= 0)
   b.wire.headers(n32(3), getOf("/slow"), H2_FLAG_END_STREAM)
   b.wire.headers(n32(5), getOf("/slow"), H2_FLAG_END_STREAM)
   const c = h2cOpen(rig, none, noValues)
@@ -376,8 +376,8 @@ export const caps8 = (t: Suite, key: Secret<u8[]>): void => {
   e.wire.headers(n32(1), getOf("/slow"), H2_FLAG_END_STREAM)
   t.ok("a fifth connection's stream is refused", h2cUntil(e, key, "RST_STREAM 1 ").indexOf(`RST_STREAM 1 ${H2_REFUSED_STREAM}`) >= 0 && toI32(rig.held.length) === 8)
   t.ok("the eight held are answered", rig.answerHeld() === 8)
-  const done: string = h2cUntil(a, key, `DATA 3 0 "" end`)
-  t.ok("the first connection's two streams end", done.indexOf("HEADERS 1 :status=200") >= 0 && done.indexOf(`DATA 3 0 "" end`) >= 0)
+  const done: string = h2cUntil(a, key, `DATA 3 6 "hello\n" end`)
+  t.ok("the first connection's two streams end", done.indexOf("HEADERS 1 :status=200") >= 0 && done.indexOf(`DATA 3 6 "hello\n" end`) >= 0)
   // HTTP/3: the same pool, two streams per connection.
   const q = h3Open(rig, key, h3ClientParams(new H3Limits()))
   q.send(n64(0), h3Request("GET", "/slow", n32(0)), true)
@@ -426,7 +426,7 @@ export const capsSmall = (t: Suite, key: Secret<u8[]>, n: i32): void => {
   next.wire.headers(n32(1), getOf("/slow"), H2_FLAG_END_STREAM)
   t.ok(`requests ${n}, h2c: the next connection's stream is refused`, h2cUntil(next, key, "RST_STREAM 1 ").indexOf(`RST_STREAM 1 ${H2_REFUSED_STREAM}`) >= 0)
   rig.answerHeld()
-  h2cUntil(held[0], key, `DATA 1 0 "" end`)
+  h2cUntil(held[0], key, `DATA 1 6 "hello\n" end`)
   const quic: QuicClient[] = []
   for (let k: i32 = 0; k < n; k++) {
     const q = h3Open(rig, key, h3ClientParams(new H3Limits()))

@@ -58,16 +58,16 @@ const h2Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   h2.wire.data(n32(5), "hello", H2_FLAG_END_STREAM)
   h2.wire.headers(n32(7), getOf("/missing"), H2_FLAG_END_STREAM)
   h2.flush(key, null, null)
-  // SETTINGS, WINDOW_UPDATE and the ack, then HEADERS and two DATA frames
-  // (the body, and the empty one `end` sends) on each of the four streams.
-  const frames: string = h2.awaitFrames(n32(15), key, null, null)
+  // SETTINGS, WINDOW_UPDATE and the ack, then HEADERS and one DATA frame,
+  // the body with END_STREAM on it, on each of the four streams.
+  const frames: string = h2.awaitFrames(n32(11), key, null, null)
   const alt: string = `alt-svc=h3=":${rig.quicPort}"; ma=86400`
   t.ok("a GET of /hello: 200 and its body", frames.indexOf("HEADERS 1 :status=200 ") >= 0 && frames.indexOf(`DATA 1 6 "hello\n"`) >= 0)
   t.ok("with alt-svc naming the HTTP/3 port, and its content-length", frames.indexOf(`content-type=text/plain ${alt} content-length=6;`) >= 0)
   t.ok("a GET of /users/42: the parameter as JSON", frames.indexOf(`content-type=application/json ${alt} content-length=9;`) >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}"`) >= 0)
   t.ok("a POST of /echo: its body echoed", frames.indexOf("HEADERS 5 :status=200 ") >= 0 && frames.indexOf(`DATA 5 5 "hello"`) >= 0)
-  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf(`content-type=application/problem+json ${alt} content-length=55;`) >= 0 && frames.indexOf("DATA 7 55;") >= 0)
-  t.ok("every stream ended", frames.indexOf(`DATA 1 0 "" end`) >= 0 && frames.indexOf(`DATA 3 0 "" end`) >= 0 && frames.indexOf(`DATA 5 0 "" end`) >= 0 && frames.indexOf(`DATA 7 0 "" end`) >= 0)
+  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf(`content-type=application/problem+json ${alt} content-length=55;`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
+  t.ok("every stream ended", frames.indexOf(`DATA 1 6 "hello\n" end`) >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}" end`) >= 0 && frames.indexOf(`DATA 5 5 "hello" end`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
 }
 
 /** The four requests of `h2Checks`, on streams 1, 3, 5 and 7 of `wire`, after the preface and SETTINGS. */
@@ -90,12 +90,12 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("h2c: a connection to the cleartext listener", c.connect(rig.h2.h2cPort))
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
+  const frames: string = c.awaitFrames(n32(11), key)
   t.ok("a GET of /hello: 200, its body, its content-length and no alt-svc", frames.indexOf("HEADERS 1 :status=200 ") >= 0 && frames.indexOf("content-type=text/plain content-length=6;") >= 0 && frames.indexOf(`DATA 1 6 "hello\n"`) >= 0)
   t.ok("a GET of /users/42: the parameter as JSON", frames.indexOf("content-type=application/json content-length=9;") >= 0 && frames.indexOf(`DATA 3 9 "{"id":42}"`) >= 0)
   t.ok("a POST of /echo: its body echoed", frames.indexOf("HEADERS 5 :status=200 ") >= 0 && frames.indexOf(`DATA 5 5 "hello"`) >= 0)
-  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf("content-type=application/problem+json content-length=55;") >= 0 && frames.indexOf("DATA 7 55;") >= 0)
-  t.ok("every stream ended, and no alt-svc on any", frames.indexOf(`DATA 7 0 "" end`) >= 0 && frames.indexOf("alt-svc") < 0)
+  t.ok("a GET of a path no route has: 404 as problem+json", frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf("content-type=application/problem+json content-length=55;") >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
+  t.ok("every stream ended, and no alt-svc on any", frames.indexOf("DATA 7 55 end") >= 0 && frames.indexOf("alt-svc") < 0)
 }
 
 /** `altSvcMaxAge` 0, and the two timeouts of an h2c connection. */
@@ -107,12 +107,12 @@ const clearChecks = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("altSvcMaxAge 0: the TLS handshake", h2.handshake(rig.h2.port, key) && h2.verified)
   fourRequests(h2.wire)
   h2.flush(key, null, null)
-  t.ok("HTTP/2 over TLS says alt-svc: clear", h2.awaitFrames(n32(15), key, null, null).indexOf("content-type=text/plain alt-svc=clear content-length=6;") >= 0)
+  t.ok("HTTP/2 over TLS says alt-svc: clear", h2.awaitFrames(n32(11), key, null, null).indexOf("content-type=text/plain alt-svc=clear content-length=6;") >= 0)
   const c = new H2cClient(rig)
   c.connect(rig.h2.h2cPort)
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
+  const frames: string = c.awaitFrames(n32(11), key)
   t.ok("h2c says nothing of alt-svc", frames.indexOf("content-type=text/plain content-length=6;") >= 0 && frames.indexOf("alt-svc") < 0)
   // Each timer on its own server, the other one a minute: a close inside
   // `TURNS` is the short timer firing, not the other.
@@ -144,8 +144,8 @@ const waitChecks = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("no TLS listener: an h2c connection", c.connect(rig.h2.h2cPort))
   fourRequests(c.wire)
   c.flush(key)
-  const frames: string = c.awaitFrames(n32(15), key)
-  t.ok("wait serves it: /hello answered and every stream ended", frames.indexOf(`DATA 1 6 "hello\n"`) >= 0 && frames.indexOf(`DATA 7 0 "" end`) >= 0)
+  const frames: string = c.awaitFrames(n32(11), key)
+  t.ok("wait serves it: /hello answered and every stream ended", frames.indexOf(`DATA 1 6 "hello\n"`) >= 0 && frames.indexOf("DATA 7 55 end") >= 0)
 }
 
 /** A reset of a stream still flushing its response hands its request back. */
@@ -171,10 +171,10 @@ const h2ResetFlushing = (t: Suite, key: Secret<u8[]>): void => {
   h2.flush(key, null, null)
   // The rest of the window's DATA may still come first: read until stream 3 ends.
   let next: string = ""
-  for (let round: i32 = 0; round < 8 && next.indexOf(`DATA 3 0 "" end`) < 0 && !h2.closed; round++) {
+  for (let round: i32 = 0; round < 8 && next.indexOf(`DATA 3 6 "hello\n" end`) < 0 && !h2.closed; round++) {
     next = `${next}; ${h2.awaitFrames(n32(1), key, null, null)}`
   }
-  t.ok("the reset handed the request back: the next stream is answered, not refused", next.indexOf("HEADERS 3 :status=200 ") >= 0 && next.indexOf(`DATA 3 0 "" end`) >= 0 && next.indexOf("RST_STREAM 3") < 0)
+  t.ok("the reset handed the request back: the next stream is answered, not refused", next.indexOf("HEADERS 3 :status=200 ") >= 0 && next.indexOf(`DATA 3 6 "hello\n" end`) >= 0 && next.indexOf("RST_STREAM 3") < 0)
 }
 
 /** HTTP/3, one request per stream. */

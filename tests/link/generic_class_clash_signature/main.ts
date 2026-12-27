@@ -1,7 +1,6 @@
 // `generic_class_clash` with both instantiations made by a signature, so both
-// exist before bodies are checked. The two `Box$i32` share a constructor and a
-// method symbol, and those used to be reported, twice, as a clash of the class
-// `Box<i32>`; the mistake is the template's name, and it is refused once, there.
+// exist before bodies are checked: the templates are qualified before any
+// signature is collected (WP57 S3d), so the two never share a symbol.
 import { fa, ma } from "./a";
 
 class Box<T> {

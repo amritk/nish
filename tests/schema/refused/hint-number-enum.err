@@ -1,0 +1,1 @@
+schema: refused/hint-number-enum.json: #/properties/a/x-nish/type: `JsonNumber` takes no `enum` or `const`, so the values would go unchecked

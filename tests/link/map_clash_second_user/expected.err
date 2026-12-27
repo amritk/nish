@@ -1,1 +1,1 @@
-uses_map.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both (rename this one)
+uses_map.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name (rename this one)

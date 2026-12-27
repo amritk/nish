@@ -9,11 +9,10 @@
  * recipe, its own directory and the tests/link directories it imports, the
  * toolchain, and the harness that runs it. When none of those changed since a
  * run in which every one of its checks passed, the same checks pass again, so
- * a pull request's second push, or a first push that leaves a program's
- * inputs as `main` had them, replays that run's record instead of building
- * the program again. The `test` job keeps the file in the Actions cache, per
- * shard (`docs/wp10-ci.md`, "Link-program results across runs"); the push to
- * main and the release never read it.
+ * a pull request's second push replays the first one's record instead of
+ * building the program again. The `test` job keeps the file in the Actions cache, per
+ * shard (`docs/wp10-ci.md`, "Link-program results across runs"); the
+ * Release PR's run and the release never read it.
  *
  * **What the key covers** (`baseKey`, then each program's own):
  *
@@ -48,7 +47,7 @@
  * **Age.** A record replays for `MAX_AGE_MS` after the run that built it,
  * and a replay carries that time forward unchanged, so the clock (a
  * certificate's validity, a date in a golden) is checked at least that
- * often. The push to main, which never replays, builds every program in full.
+ * often. The Release PR's run, which never replays, builds every program in full.
  */
 import crypto from "node:crypto"
 import { spawnSync } from "node:child_process"

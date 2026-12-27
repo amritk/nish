@@ -1,10 +1,10 @@
 # WP59: The wasm arena in a second, unexported memory
 
 **Status: S1 and S2 landed behind `NISH_WASM_MEMORIES=2`** (#3526, #3542);
-S3, the default, and S4 remain. Without the flag a `--profile wasm-host`
-module still has one memory, exports it, and holds every pointer and length
-its kept graph traces to the arena
-([security record](security/wasm-host.md), WH-10). The stages are in §9 and
+S3 makes two memories the default for `--profile wasm-host` (#3544), and S4
+remains. A module linked with `--memories 1`, the Safari fallback, still has
+one memory, exports it, and holds every pointer and length its kept graph
+traces to the arena ([security record](security/wasm-host.md), WH-10). The stages are in §9 and
 on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
 answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
@@ -490,8 +490,111 @@ one literal, not a thousand (§5.6). The storage sync
 does not. An export over 64 KiB of storage pays about a thousand times a bare
 call, every call, whether or not anything changed. An import called in a loop
 multiplies that. So the storage sync is the one cost that can decide §8.1,
-and §10.3 is how it would be cut. S3 replaces every figure here with a
-measurement of real modules (§9).
+and §10.3 is how it would be cut. §5.8 has S3's measurement of real
+modules.
+
+### 5.8 What the copies cost, measured (S3)
+
+The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 15 --base
+build/seed/bin/nish`, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` under
+Node v22.24.0, pinned to CPU 2. 15 interleaved rounds, each running every
+side once, the order turned by one a round. Each figure is the median over
+the rounds with its min–max. The bench code is this stage's squash commit
+(#3544); `base` is the last release, nish 0.74.0. To rerun from `main`:
+`taskset -c 2 node bench/wasm-memories/run.mjs --base <compiler>`. Every
+side but `base` is built by this checkout's compiler from one source and
+links with an explicit `--memories`, so those sides compare links, not
+compilers; `base` compiles with the release and links over one memory with
+this checkout's runtime, so it times the release's codegen.
+
+The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
+(9,999 compactions), ms as `drive.mjs graph` prints it. `two'` is a
+byte-identical copy of `two`:
+
+| Side | Median | Spread | vs `one` |
+| --- | ---: | ---: | ---: |
+| `one` (`--memories 1`) | 1057.6 | 990.00–1121.20 | 1.000× |
+| `two` (the default) | 1085.3 | 977.40–1119.30 | 1.026× |
+| `two'` | 1094.4 | 955.30–1123.20 | 1.035× |
+| `base` (nish 0.74.0, one memory) | 1051.7 | 897.40–1101.90 | 0.994× |
+
+A-vs-A band (`two'` / `two`, per round): 0.880–1.128×. `two` is 1.026×,
+inside the band: the budget, 1.00× within the band, is met. The band is
+wide, though, and both two-memory sides ran slower than `one` by median (2.6%
+and 3.5%), so this run does not rule out a real cost of a few percent. Three
+earlier runs of 5 rounds each: the stage's first draft, in which graph.ts
+linked the whole crossing runtime, put `two` at 1.023× against a
+0.987–1.017× band; the stage before its last merge of `main`, 0.985× against
+0.947–1.152×; and this checkout, on a noisier machine just before the
+15-round run, 1.178× against 0.997–1.182×, with `one`'s own rounds spread
+over 1090.50–1545.90 ms.
+
+Module size, bytes of `.wasm`:
+
+| Module | One memory | Two memories | Difference |
+| --- | ---: | ---: | ---: |
+| graph.ts | 11704 | 12249 | +545 |
+| sweep, 4 KiB | 1076 | 2478 | +1402 |
+| sweep, 64 KiB | 1076 | 2479 | +1403 |
+| sweep, 1 MiB | 1077 | 2481 | +1404 |
+| sweep, 4 MiB | 1077 | 2481 | +1404 |
+
+A module that crosses no value (graph.ts exports no storage to the page
+and takes and returns numbers) links only the page helpers and memory 1's
+declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
+`tests/run.js` measure +309 for add and for results, and +462 for encoded,
+whose number export calls `nish/base64`. A standard module's own string and
+array functions link none of the crossing runtime: the compiler marks its
+helpers only for the exports the loader carries to the page (before that rule,
+encoded was +1,456 and the wasm-arena client +2,127). An export the loader
+skips, such as one with a class, a `T[] | null` result or a `string | null`
+parameter, marks nothing either, because the compiler asks the loader's own
+rule: `wasm-size` measures +300 to +462 for a module with only those (+1,450
+to +2,045 when the compiler kept a list of its own). A module that crosses
+values links the exchange area, the lend records, the mirror copies and the
+host-import wrappers: the sweep, which wraps one host import, is +1,402, and
+the `wasm-size` rows measure +1,145 (label), +1,492 (arrays) and +1,548 (the
+wasm-arena client, which crosses arrays and strings and wraps host imports).
+Those are over +1 KiB, and the owner accepted up to 2,200 bytes for them on
+#1953 (2026-12-22). Two constants in `tests/runtime-budgets.js` hold the line:
+`WASM_TWO_MEMORY_PAGE_OVERHEAD`, 1,024 bytes, for a module that crosses no
+value, and `WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The
+`wasm-size` section fails past either. For each row it also pads the one-memory
+module by exactly its ceiling, which must pass, and by one byte more, which
+must fail.
+
+The sweep, µs per export call. `touch` adds one to the storage's first word;
+`chatter` calls a host import 1,000 times and touches no storage itself.
+The last column is the sweep's own A-vs-A pair, a byte-identical copy of
+each two-memory module, per round:
+
+| Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.08 (0.07–0.08) | 8.39× | 0.82–1.13× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.03 (2.93–3.07) | 314.40× | 0.97–1.21× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 87.26 (73.62–97.76) | 9095.48× | 0.77–1.03× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 674.33 (610.94–725.04) | 70206.12× | 0.85–1.15× |
+| 4 KiB | `chatter` | 4.43 (3.98–4.78) | 71.73 (63.53–76.26) | 16.21× | 0.90–1.12× |
+| 64 KiB | `chatter` | 4.75 (3.58–4.80) | 2976.10 (2913.31–3537.01) | 626.11× | 0.86–1.20× |
+| 1 MiB | `chatter` | 4.75 (3.58–7.39) | 85133.46 (70783.42–95841.47) | 17905.12× | 0.89–1.24× |
+| 4 MiB | `chatter` | 4.77 (4.42–5.15) | 654049.51 (603688.35–724501.12) | 137197.59× | 0.95–1.16× |
+
+Every ratio lies far past its row's A-vs-A band, whose widest is
+0.89–1.24×. A crossing costs about the storage's size in copies: at 64 KiB,
+3.03 µs a plain call against §5.7's estimate of 2.3–2.4 µs, and 2.98 ms for
+an export that calls an import 1,000 times against the estimated
+2.3–2.4 ms, both inside §5.7's "good to within 2×". The one-memory `touch`
+column is rounded to two decimals; its ratios are taken from the unrounded
+medians.
+
+**What this says for §8.1.** S-copy's cost is the storage's size on every
+crossing, as §5.7 estimated. An export that calls no import costs 0.08 µs a
+call at 4 KiB of storage and 3.03 µs at 64 KiB. Each import it calls syncs
+the storage again, so `chatter`'s 1,000 imports cost 71.73 µs a call at
+4 KiB, and an export that calls an import in a loop over 1 MiB or more
+spends tens to hundreds of milliseconds a call in the sync. S-copy stays the
+default this stage ships; a program with large storage and a chatty import
+pays this, and §10.3 is how it would be cut.
 
 ## 6. Engines, and the fallback
 
@@ -551,25 +654,30 @@ the release after it ships.
 
 ## 8. Decisions for the owner
 
-1. **Storage: S-copy, S-tag or S-type** (§4.1). The proposal is S-copy,
-   confirmed or refused by S3's sweep.
-2. **The Safari fallback** (§6). The options:
-   - a `--memories 1` flag that builds today's module, with two memories the
-     default;
-   - both modules built and the loader choosing by `WebAssembly.validate` of
-     a 15-byte module that declares two memories. This doubles an embedded (W6) loader's
-     bytes;
-   - single memory the default until Safari ships, with two memories opt-in.
-3. **The exchange area under `--memory <MiB>`** (§4.2). It is fixed, so its
-   size is a promise about the largest value that can cross one call. The
-   options:
-   - a default (1 MiB, say), with a flag beside `--memory` to change it;
-   - a share of `<MiB>`, so `<MiB>` stays the module's whole footprint;
-   - memory 1 the same size as memory 0, so no crossing can outgrow it, at
-     double the memory.
+The owner answered the first three on #1953 (2026-11-22) and the fourth there
+on 2026-12-22, once S3 had measured the growth; S3 builds what they chose.
 
-S1 and S2 can land behind a build flag before either is decided. S3 makes it
-the default and waits on both.
+1. **Storage: S-copy** (§4.1). Exported storage lives in memory 0 with a
+   same-offset mirror in memory 1, copied at export entry and return and
+   around host-import calls, as S1 and S2 build it. S3's sweep (§5.8) was to
+   confirm it or bring it back; its figures are there.
+2. **The Safari fallback: a `--memories 1` flag** (§6). Two memories are the
+   default for `--profile wasm-host`; `--memories 1` builds the
+   single-memory module for a page that must run in Safari. The options it
+   was chosen over were both modules with the loader choosing by
+   `WebAssembly.validate` (which doubles an embedded (W6) loader's bytes),
+   and single memory the default until Safari ships.
+3. **The exchange area under `--memory <MiB>`: a fixed default and a flag**
+   (§4.2). The exchange area is 1 MiB by default, and `--exchange <MiB>`
+   beside `--memory` changes it; the footprint is `<MiB>` plus the exchange
+   area. The options it was chosen over were a share of `<MiB>` and memory 1
+   the same size as memory 0.
+4. **Module size: up to 2,200 bytes for a module that crosses values** (§5.8).
+   S3's budget was +1 KiB for every module, and one that crosses arrays,
+   strings or host imports grows by more than that. The owner accepted growth
+   up to 2.2 KiB, held by a test that fails above 2,200 bytes. A module that
+   crosses no value keeps the +1 KiB budget. Growth past either is shrunk, not
+   given a higher ceiling.
 
 ## 9. Stages
 
@@ -687,7 +795,9 @@ What S2 built differs from the plan above in these places:
 - **The mirror is named in the IR.** Each storage an export can reach is a
   `; nish.mirror <symbol> <bytes>` line in the `.ll`; the flagged link turns
   those lines into a table the runtime's `nish_mirror_in` and
-  `nish_mirror_out` walk. The lines are comments, so a link without the flag
+  `nish_mirror_out` walk (S3 folds the copy out into `nish_exchange_reset`
+  and drops the `nish_mirror_out` export: the loader makes one call where
+  it made two). The lines are comments, so a link without the flag
   makes the same module, but the `.ll` moves, and with it the order the gfx
   demos gallery links in (it sorts by the `.ll`'s hash): `demos/` is
   rebuilt with no code change in any demo.
@@ -718,8 +828,9 @@ What S2 built differs from the plan above in these places:
   size, at most 64 per call. `nish_export_out` copies out only the returned
   array or a recorded argument at the element size it was lent at, and
   `nish_string_out` only the returned string, each once; anything else, and
-  a second copy of the same value, panics "a value crossing to the page is
-  not the program's". `nish_exchange_reset` clears the record when the call
+  a second copy of the same value, panics (S3 shortens the text to "not
+  lent to the page", to save its bytes in every module that crosses values).
+  `nish_exchange_reset` clears the record when the call
   ends. `nish_alloc_array_from` refuses a block below the exchange area or
   past its mark, an element size of 0 or over 16, and a length whose bytes
   pass the mark (a division, so a length near 2^61 cannot wrap into a fit;
@@ -821,12 +932,29 @@ Tests:
     comes from two identical builds. Budget: 1.00× within the band.
   - Module size. #1571 recorded "+745 bytes of wasm for a module with root
     storage". Budget: at most +1 KiB for the runtime's copies and the region
-    table.
+    table. The owner has since accepted up to 2,200 bytes for a module that
+    crosses values (§8).
   - A sweep that answers §8.1. It measures µs per export call against 4 KiB,
     64 KiB, 1 MiB and 4 MiB of exported storage, and the same for an export
     that calls one host import 1,000 times.
 
   The commit records each with its `Measured:` trailer.
+
+What S3 measured (§5.8): the graph drive runs at 1.026×, inside its
+0.880–1.128× A-vs-A band, so that budget is met, though a band that wide does
+not rule out a few percent. A module that crosses no
+value grows by +545 bytes, inside the +1 KiB budget; one that crosses values
+grows by up to +1,548 (the wasm-arena client), inside the 2,200 bytes the
+owner accepted for those (#1953, 2026-12-22). With two memories the default, the
+`wasm-memories` and `wasm-arena` sections of `tests/run.js` run their drivers
+over two memories. The `wasm-host` section pins `--memories 1` for the checks
+of a one-memory module's bytes, exports and fixed memory.
+`NISH_WASM_MEMORIES=2` reaches only `wasm-host` links, never
+`--profile wasm`. The one difference those runs state against the
+single-memory build is a panic's text past 4 KiB, which two memories cut at a
+character boundary to memory 1's reserve. The
+fallback chosen is `--memories 1`, with `--exchange <MiB>` sizing the
+exchange area.
 
 ### S4. The security record
 
@@ -898,8 +1026,9 @@ Tests:
    floor.
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
-   cut S-copy's cost. Each is a construct (§7). Only worth it if S3's sweep
-   shows the cost.
+   cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the
+   cost: 3.03 µs a call over 64 KiB of storage, and 85 ms for an export
+   that calls an import 1,000 times over 1 MiB.
 4. **The plain `wasm` profile.** It exports everything and has no loader.
    Whether it should get two memories too is left out. Nothing traces its
    memory between calls.

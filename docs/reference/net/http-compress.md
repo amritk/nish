@@ -27,6 +27,7 @@ import {
   HTTP_ENCODER_AUTO,
   HTTP_ENCODER_FIXED,
   HTTP_ENCODER_LEVEL,
+  HTTP_ENCODER_SMALL,
   HTTP_OFFER_DEFLATE,
   HTTP_OFFER_GZIP,
   HttpBodyDecoder,
@@ -155,13 +156,17 @@ take fewer.
 
 </scalar-detail>
 
-<scalar-detail title="Two encoders">
+<scalar-detail title="Three encoders">
 
 Bodies up to `fixedLimit` (16 KB) go through
 `GzipFixedCompressor`: one fixed-Huffman block, a 32 KB window, output that
 depends on the body alone, 2.5 to 5.5 times faster than `DEFLATE_FAST` on 0.5 to
 16 KB of JSON for output about 1.35 times larger. Larger bodies go through
-the `GzipCompressor` at the level given; `encoder` forces either one.
+the `GzipCompressor` at the level given; `encoder` forces any one.
+`HTTP_ENCODER_SMALL` picks a third, `GzipCompressor.compressSmall`, for a
+server whose client pays for each byte: dynamic Huffman codes over a short
+search, about 0.75 times the fixed encoder's output on 3.5 to 8 KB of JSON
+for 2 to 2.8 times its time.
 
 </scalar-detail>
 
@@ -169,7 +174,7 @@ the `GzipCompressor` at the level given; `encoder` forces either one.
 
 `gzip` (RFC 1952) and `deflate`, which HTTP means as the
 zlib format (RFC 1950, RFC 9110 §8.4.1.2), are the same DEFLATE stream in
-different framing. A deflate body is written by the same two encoders as a
+different framing. A deflate body is written by the same encoders as a
 gzip member and reframed in place: the 10-byte gzip header becomes the
 2-byte zlib header, and the CRC-32 and length trailer an Adler-32, 12 bytes
 shorter in all. So the compressor holds one set of tables for both, at the
@@ -542,7 +547,7 @@ class HttpCompressor
 | --- | --- |
 | `new HttpCompressor(level: i32, minLength: i32, maxLength: i32)` | A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of `minLength` to `maxLength` bytes. A level outside 0 to 9 or a negative `minLength` is refused at build time where the caller cannot prove it; a `maxLength` below `minLength` leaves `compress` nothing to compress, and `compressAnyway` takes bodies up to `maxLength` (none, when negative). |
 | `decision: i32` | The last decision, an `HTTP_COMPRESS_*`; `HTTP_COMPRESS_NOT_ACCEPTED` before any. |
-| `encoder: i32` | `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED` or `HTTP_ENCODER_LEVEL`. |
+| `encoder: i32` | `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED`, `HTTP_ENCODER_LEVEL` or `HTTP_ENCODER_SMALL`. |
 | `encoderRuns: i32` | How many times `compress` and `compressAnyway` ran an encoder, from 0: a count for a test or a profile to read, never consulted by a decision. It wraps past 2^31 - 1 to -2^31 rather than panic, as a server can run that many; read it as a difference between two reads. |
 | `fixedLimit: i32` | The longest body `HTTP_ENCODER_AUTO` gives the fixed-Huffman encoder: 16384 by default. |
 | `minSaving: i32` | The least a compressed body must save to be sent: `minSaving` bytes and `minSavingPercent` percent of the body, whichever is more. 1 and 0 by default (any saving at all); a value below those counts as them. |
@@ -554,7 +559,7 @@ class HttpCompressor
 | `readonly values: u8[][]` | The value of each field in `names`, at the same index; pass both to `respond`. |
 | `vary: boolean` | Whether `addFields` adds `Vary: Accept-Encoding` (RFC 9110 §12.5.5), which a cache needs whenever the same resource may be sent either way. On by default; turn it off when the program sets its own `Vary`. |
 | `addFields(names: u8[][], values: u8[][]): void` | Sets `names` / `values` to the program's fields followed by `Content-Encoding` naming the coding of the last body `compress` or `compressAnyway` sent (`gzip` before any) and, when `vary`, `Vary: Accept-Encoding`. The arrays are reused, so after the first few calls this allocates nothing; they hold until the next call. |
-| `compress(coding: i32, body: u8[], off: i32, len: i32): i32` | Compresses `body[off .. off + len)` into `output` when the length is in `[minLength, maxLength]`, `coding` is `HTTP_CODING_GZIP` or `HTTP_CODING_DEFLATE` and compressing saves what `minSaving` and `minSavingPercent` ask; answers the compressed length, or -1 to send the body as it is, and sets `decision` either way. `encoder` picks the encoder; the fixed-Huffman one stops as soon as its output passes what would be kept. A window outside `body` panics. |
+| `compress(coding: i32, body: u8[], off: i32, len: i32): i32` | Compresses `body[off .. off + len)` into `output` when the length is in `[minLength, maxLength]`, `coding` is `HTTP_CODING_GZIP` or `HTTP_CODING_DEFLATE` and compressing saves what `minSaving` and `minSavingPercent` ask; answers the compressed length, or -1 to send the body as it is, and sets `decision` either way. `encoder` picks the encoder; all but the constructor's level stop at the first block that passes what would be kept. A window outside `body` panics. |
 | `compressAnyway(coding: i32, body: u8[], off: i32, len: i32): i32` | `compress` for a client that refuses identity (`httpIdentityRefused`): gzip or deflate whatever the body's length, the saving or the segments, so long as it is no longer than `maxLength`. Answers the compressed length, or -1 when `coding` is neither gzip nor deflate or the body is too long (sent as it is, which RFC 9110 §12.5.3 allows). |
 | `fewerSegments(identityBytes: i32, encodedBytes: i32, mss: i32): boolean` | `segmentMode`'s rule, for a response of `identityBytes` bytes sent as it is or `encodedBytes` compressed, heads included, at `mss` bytes a segment (`this.mss` when 0 or less, and `HTTP_DEFAULT_MSS` when both are, as `segmentSize` reads it): whether the compressed one takes fewer segments. When it does not, `decision` becomes `HTTP_COMPRESS_NO_FEWER_SEGMENTS`. `respondEncoded` calls it; a program driving HTTP/2 or HTTP/3 by hand may with its own head sizes. |
 | `http1IdentityHead(encodedHead: i32, encodedLength: i32, length: i32): i32` | The bytes of the HTTP/1.1 head a `length`-byte body sent as it is would get, from `encodedHead`, that of the same response sent compressed as `encodedLength` bytes with the fields `addFields` built: less `Content-Encoding` and its value, less `Vary` (a body the segment count kept as it is would go out so to any client), and the other `Content-Length`. |
@@ -734,8 +739,8 @@ window lies outside its buffer; nothing was decoded.
 `HTTP_ENCODER_AUTO: i32`
 
 `HttpCompressor.encoder`: by the body's length (the fixed-Huffman encoder up
-to `fixedLimit` bytes, the constructor's level above), the fixed-Huffman
-encoder always, or the constructor's level always.
+to `fixedLimit` bytes, the constructor's level above). The other three
+values use one encoder always.
 
 </scalar-card>
 
@@ -754,6 +759,16 @@ cost in size on large bodies. `compressAnyway` falls back to the
 `HTTP_ENCODER_LEVEL: i32`
 
 Always the `GzipCompressor` at the constructor's level, whatever the body's length.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`HTTP_ENCODER_SMALL: i32`
+
+Always `GzipCompressor.compressSmall`, whatever the body's length and the
+constructor's level: on a body of a few KB, output about the size level 1
+writes in less time, and slower than the fixed-Huffman encoder.
 
 </scalar-card>
 

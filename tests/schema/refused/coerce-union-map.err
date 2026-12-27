@@ -1,0 +1,1 @@
+schema: refused/coerce-union-map.json: #/properties/a: coerce class `CoerceUnionMap` cannot repair `Map<string, CoerceUnionMapAValue> | null`: only a `| null` field of its own holds a union there; leave the class strict

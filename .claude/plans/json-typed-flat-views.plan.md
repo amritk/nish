@@ -251,7 +251,7 @@ With the import in the IR, only a program that seeds a key has it, and the impor
 
 - [`examples/break-web/help.ts`](../../examples/break-web/help.ts) and `docs/site/break/`: regenerate with `node examples/break-web/build.mjs`.
 - [`demos/manifest.json`](../../demos/manifest.json): regenerate with `node examples/gfx/demos/build.mjs`, because `runtime/page-gfx.mjs` changes.
-- `DECLARED` entries in [`tests/nish-cmp.js`](../../tests/nish-cmp.js): one for each wasm32 corpus program whose IR moves, and a `file: "exit"` entry for each that flips from refused to compiling.
+- `DECLARED` entries in a file of its own under [`tests/nish-cmp/`](../../tests/nish-cmp/README.md): one for each wasm32 corpus program whose IR moves, and a `file: "exit"` entry for each that flips from refused to compiling.
 
 No runtime C file changes, so no `.text` budget moves.
 

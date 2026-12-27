@@ -138,7 +138,7 @@ stages:
   - id: s7-variadic
     title: WP99 S7 — variadic C calls, and the fixed-arity declaration of a variadic refused
     goal: printf-style functions are called correctly on every target, and the program that declares one with fixed arity and is undefined on Apple arm64 no longer compiles.
-    verification: node tests/run.js ffi && node tests/run.js abi-conformance && node tests/run.js c-import && node tests/run.js nish-cmp && npm run check && npm run lint
+    verification: node tests/run.js ffi && node tests/run.js abi-conformance && node tests/run.js c-import && node tests/nish-cmp.js && npm run check && npm run lint
     issue: 2798
     todos:
       - id: s7-rest
@@ -148,7 +148,7 @@ stages:
         content: Refuse a fixed-arity declaration of a name c-import or src/capabilities/c-symbols.ts knows is variadic with a new diagnostic and its tests/link negative — see WP99 S7
         status: pending
       - id: s7-nish-cmp
-        content: Add file exit DECLARED entries to tests/nish-cmp.js for each corpus program the refusal flips — see WP99 S7
+        content: Add file exit DECLARED entries in a file of its own under tests/nish-cmp/ for each corpus program the refusal flips — see WP99 S7
         status: pending
       - id: s7-c-import-docs
         content: Bind variadics in c-import, update LANGUAGE.md, the guide and docs/security/c-import.md — see WP99 S7
@@ -163,7 +163,7 @@ stages:
     issue: 2799
     todos:
       - id: s8-check-emit
-        content: Accept declare const and declare let of a foreign type and emit external globals charged to ffi, an array global as its address (CAddress, declared in runtime/nish.d.ts with its docs/reference page regenerated) — see WP99 S8
+        content: Accept declare const and declare let of a foreign type and emit external globals charged to ffi — see WP99 S8
         status: pending
       - id: s8-refusals
         content: Refuse a declare let write under --threads, any C global on wasm32 and a global typed string, each with a negative — see WP99 S8
@@ -173,18 +173,12 @@ stages:
         status: pending
   - id: s9-owned-wrappers
     title: WP99 S9 — c-import writes handle classes for owned results, callback parameters, and C wrappers for macros and static inline functions
-    goal: An owned C object is a handle class that closes with using, a callback parameter binds as the callback Nish already passes by hand, and zlib's deflateInit-style macros and inline functions are callable.
+    goal: An owned C object is a handle class that closes with using, and zlib's deflateInit-style macros and inline functions are callable.
     verification: node tests/run.js c-import && node tests/run.js link && node tests/run.js ffi && npm run check && npm run lint
     issue: 2800
     todos:
       - id: s9-owned
         content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/tools/c-import/c-import.ts:3163 — see WP99 S9
-        status: pending
-      - id: s9-callbacks
-        content: Bind a function-pointer parameter as the lent callback type docs/LANGUAGE.md already accepts, replacing the "is a function pointer" refusal for signatures of scalars and pointers, with tests/c-import and tests/link cases — see WP99 S9
-        status: pending
-      - id: s9-null-callback
-        content: Accept null for a callback parameter whose C type is _Nullable, lifting the never-null half of NL2882 for that form, with a round trip and a negative for null where the header does not allow it — see WP99 S9
         status: pending
       - id: s9-wrappers
         content: Write a companion C file with one function per macro the overrides type and per static inline function — see WP99 S9
@@ -192,10 +186,28 @@ stages:
       - id: s9-tests-docs
         content: Add a tests/link case building zlib through the wrappers, guide and security record updates — see WP99 S9
         status: pending
+  - id: s25-callbacks-arrays
+    title: WP99 S25 — c-import binds callback parameters and C array globals
+    goal: A program passes a callback, or null where the header allows it, to a C function and reads a C array global, both from generated declarations with nothing written by hand.
+    verification: node tests/run.js ffi && node tests/run.js c-import && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint
+    issue: 4012
+    todos:
+      - id: s25-callbacks
+        content: Bind a function-pointer parameter as the lent callback type docs/LANGUAGE.md already accepts, replacing the "is a function pointer" refusal for signatures of scalars and pointers, with tests/c-import and tests/link cases — see WP99 S25
+        status: pending
+      - id: s25-null-callback
+        content: Accept null for a callback parameter whose C type is _Nullable, lifting the never-null half of NL2882 for that form, with a round trip and a negative for null where the header does not allow it — see WP99 S25
+        status: pending
+      - id: s25-array-globals
+        content: Accept a declare const of the new builtin type CAddress as the address of a C array global, in place of S8's refusal, declared in runtime/nish.d.ts with its docs/reference page regenerated, and bind array globals to it in c-import — see WP99 S25
+        status: pending
+      - id: s25-tests-docs
+        content: Add a golden with no load of an array global, a round trip that prints sqlite3_version, a negative per refusal, the survey's counts before and after, and the LANGUAGE.md, guide and docs/security/c-import.md updates — see WP99 S25
+        status: pending
   - id: s11-link-plumbing
     title: WP99 S11 — nish.link gains pkgConfig, includeDirs, defines, libraryDirs, staticLibraries, objects, frameworks and rpath
     goal: A package links a library the way its own build does, each new key a grant that fails closed.
-    verification: node tests/run.js link && node tests/run.js manifest && node tests/run.js c-import && node scripts/security-scope.mjs && npm run check && npm run lint
+    verification: node tests/run.js link && node tests/run.js ffi && node tests/run.js manifest && node tests/run.js c-import && node scripts/security-scope.mjs && npm run check && npm run lint
     issue: 2802
     todos:
       - id: s11-manifest
@@ -213,7 +225,7 @@ stages:
   - id: s12-build-imports
     title: WP99 S12 — the build generates c modules from the headers named in nish.cImports
     goal: A program imports a C library as a c module that the build generates from the real header, per target, so its declarations always match what it links.
-    verification: node tests/run.js c-import && node tests/run.js link && node tests/run.js manifest && node scripts/security-scope.mjs && npm run check && npm run lint
+    verification: node tests/run.js c-import && node tests/run.js link && node tests/run.js ffi && node tests/run.js manifest && node scripts/security-scope.mjs && npm run check && npm run lint
     issue: 2803
     todos:
       - id: s12-manifest
@@ -370,7 +382,7 @@ stages:
   - id: s14-lib-output
     title: WP99 S14 — nish build --lib static or shared, a panic hook at exports, and a thread-mode check
     goal: A C host links a Nish .a, .so or .dylib, sees only its exports, is told when its NISH_THREADS setting differs, and gets a panic hook before abort.
-    verification: node tests/run.js interop && node tests/run.js c-symbols && node tests/run.js budget && npm run check && npm run lint
+    verification: node tests/run.js interop && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js guide && npm run check && npm run lint
     issue: 2805
     todos:
       - id: s14-profile
@@ -525,7 +537,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 - **Measure first.** S0 makes the coverage survey a command, and every stage states how far it moved the bound count.
 - **Each stage is one PR**, ordered by dependency and by how much of the corpus it unlocks (design note §8).
-- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S11, S12, S23, S24, then S13. S4 and S10 come after it and reach a program only through generated modules.
+- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S25, S11, S12, S23, S24, then S13. S4 and S10 come after it and reach a program only through generated modules.
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
@@ -538,40 +550,50 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 ## WP99 S1 — c-import takes -I, -D and --std, follows an umbrella header, and fits large ASTs
 
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`
+
+**Merges after:** none
+
 `dumpAst` (`src/tools/c-import/c-import.ts:1212`) and the `-E -dD` run (`:2307`) pass clang only the target and `-x c`. Add these:
 
 - `-I <dir>`, `-D <name[=value]>` and `--std <c11|c17|…>`, passed to every clang run and recorded in the module's header comment, so a regeneration is reproducible;
 - `--include <prefix>`, which binds declarations whose file lies under the prefix, not only the named file's (the `lzma.h` case);
 - filtering of the AST dump to the bound files, so `openssl/evp.h`, whose dump is over 16 MiB, imports; the cap becomes `--max-ast-bytes`.
 
-When the package's `nish.link` names `includeDirs` and `defines` (S11), c-import reads them. Before S11 lands, only the flags exist. Tests: a `tests/c-import` case per flag, including one where `pcre2.h` is absent and the same macro guard is reproduced by the fixture. Record: `docs/security/c-import.md`, because `-I` widens what clang may read.
+Only the flags exist after this stage. S12 makes c-import read the `includeDirs` and `defines` a package's `nish.link` names. Tests: a `tests/c-import` case per flag, including one where `pcre2.h` is absent and the same macro guard is reproduced by the fixture. Record: `docs/security/c-import.md`, because `-I` widens what clang may read.
 
 ## WP99 S2 — i8 and i16, and c-import maps signed char, short, _Bool and plain char
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/interop/abi.ts`, `src/interop/napi.ts`, `src/interop/wasm.ts`, `src/portability/**`, `runtime/nish.mjs`, `docs/guide/language/types.md`, `tests/link/struct_reach_fnref/**`, `tests/link/struct_reach_ranged/**`, `tests/cases/ui_bind_dirty/expected.ll`, `tests/cases/ui_bind_scopes/expected.ll`, `tests/cases/ui_bind_setters/expected.ll`, `tests/cases/ui_scenario_hud/expected.ll`, `tests/cases/ui_scenario_input/expected.ll`, `tests/cases/ui_scenario_list/expected.ll`, `tests/cases/ui_scenario_theme/expected.ll`, `tests/cases/ui_app_events/expected.ll`, `tests/cases/ui_app_frame/expected.ll`, `tests/cases/signals_depth/expected.ll`, `tests/cases/signals_effects/expected.ll`, `tests/cases/signals_graph/expected.ll`, `tests/cases/signals_upstream/expected.ll`, `tests/cases/reject_decl_sweep_together.err`, `tests/cases/reject_toi32_string.err`, `tests/cases/reject_type_keyof.err`, `tests/cases/reject_type_keyof_constraint.err`, `tests/cases/reject_type_keyof_negative.err`, `tests/cases/reject_type_keyof_template.err`, `tests/cases/reject_u_conversion_arg.err`, `tests/cases/reject_unsafe_type.err`, `tests/wordings/nl2038_keyof_type.err`, `tests/wordings/nl2455_unchecked_receiver.err`, `tests/self/goldens/types.txt`, `tests/fix/port-*small-signed*`, `tests/emit-ts/numbers/overflow-small-signed*`
+
+**Merges after:** S1, S3, S8
 
 WP66 D4 left `signed char` and `short` refused, because adding the types is a language change. This stage is that change: `i8` and `i16` in `src/checker/types.ts`, with these:
 
 - checked arithmetic, and `toI8` and `toI16`;
 - `signext` on a foreign parameter or result, as `zeroext` is for `u8` and `u16` (`foreignExtended`, `src/codegen/emit.ts:2854`).
 
-c-import maps `signed char` and `short` to them, `_Bool` and `bool` to `boolean`, and plain `char` by target: signed on x86-64 Linux and Apple arm64, unsigned on aarch64 Linux. A module records the signedness it assumed, and a build for a target with the other refuses it. It is a construct, so it ships the full checklist in `docs/ARCHITECTURE.md` → "How to add a construct". The nish-cmp corpus is checked for IR moves.
+c-import maps `signed char` and `short` to them, `_Bool` and `bool` to `boolean`, and plain `char` by target: signed on x86-64 Linux and Apple arm64, unsigned on aarch64 Linux. A module records the signedness it assumed, and a build for a target with the other refuses it. It is a construct, so it ships the full checklist in `docs/ARCHITECTURE.md` → "How to add a construct". The interop writers (`src/interop/abi.ts`, `napi.ts`, `wasm.ts`) have an arm per integer type, so each gains the two, with a test. The nish-cmp corpus is checked for IR moves.
 
 ## WP99 S3 — readCBytes and writeCBytes in nish:unsafe
+
+**Owns:** `src/checker/builtins.ts`, `src/codegen/builtins.ts`, `src/codegen/strings.ts`, `src/analysis/attributes.ts`, `src/analysis/bounds.ts`, `src/emit-ts/**`, `src/checker/nish-modules.ts`, `runtime/nish.d.ts`, `src/analysis/panics.ts`, `src/analysis/escape.ts`
+
+**Merges after:** none
 
 `readCBytes(p: CPtr, n: i32): u8[]` copies `n` bytes from `p` into a new array. `writeCBytes(p: CPtr, src: readonly u8[]): void` copies the array's bytes to `p`. Both charge `ffi` like `readCString` (`src/checker/builtins.ts:1101`, emitted at `src/codegen/builtins.ts:974`). Declare both in `runtime/nish.d.ts` with `@param` and `@returns`, and regenerate `docs/reference/`. Tests: round trips against a C helper, and a `--deny ffi` negative.
 
 The names take `readCString`'s `C`: `writeBytes` is already `nish:io`'s write of a byte range to stdout (`runtime/nish.d.ts:1214`), and one name with two meanings in two modules is a second spelling a reader has to disambiguate by import.
 
-### Decision needed — the count's type and what a bad one does
+### Decided — the count's type and what a bad one does
 
-Panics are refused by default: the seed refuses `new Array<u8>(n)` with an `array-length` error when `n` is a C count it cannot prove non-negative, and accepts it under `if (n >= 0)`. The design note had `n: u64` and "above the array length limit panics", a site most callers could not prove.
-
-1. **`n: i32`, through `new Array`'s existing `array-length` site, so a negative `n` is the only panic and `bounds.ts` already discharges it under a guard (#2303) (Recommended)** — one panic kind the language already has, no new site, no `Result` to unwrap on the common path; a caller holding a `u64` from C narrows it with `toI32`, whose own check it already proves or handles.
-2. `n: u64` returning `Result<u8[], i32>`, with `Err` above the array limit — no panic site, but every call unwraps, and the error carries nothing the caller can act on that a guard on `n` does not.
-3. `n: u64` with a new panic above the limit (the design note's wording) — a site no default build can keep without a guard the prover does not know.
-
-If this is skipped, the stage takes option 1.
+Decided on #2794: `n: i32`, through `new Array`'s existing `array-length` site. A negative `n` is the only panic, and `src/analysis/bounds.ts` discharges it under a guard (#2303). There is no new panic kind and no `Result`. A caller holding a `u64` from C narrows it with `toI32`.
 
 ## WP99 S4 — i8, i16, i64, u64 and f64 buffers, nullable buffers and string arrays at the C boundary
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`
+
+**Merges after:** S2, S9, S13, S22
 
 Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`isForeignBuffer`, `src/checker/types.ts:104`). This stage adds `i8[]` `i16[]` `i64[]` `u64[]` `f64[]`, each with its `CountedBy` pair. It also adds these:
 
@@ -581,6 +603,10 @@ Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`isForeignBuffer`, `
 A buffer result stays refused (design note §6.2). c-import binds the new element types where the header, or S23's annotations for it, pairs the pointer with its count (`nish:count(n)` or `nish:size(n)`, D11 in S12), and `readonly string[]` where it marks a `char *const *` parameter `nish:strings`, an array C reads up to its `NULL`; an override can do neither. Tests: a round trip per type, and negatives for a mutable `string[]` and a nullable `readonly` misuse.
 
 ## WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `tests/abi-conformance/**`
+
+**Merges after:** S2, S22, S25
 
 A `declare class` parameter is a pointer today. By value is spelled `ByValue<T>` (D2, decided): a global type in `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`, because a by-value crossing copies the fields and leaves no pointer, alias or lifetime to misuse. A `ByValue<T>` result is a Nish-owned copy, so NL2742 (`reject_ffi_struct_return`) stays only for the bare `T` return, and its message names `ByValue<T>`. NL2742 has no `tests/link` negative today (only the reference page's message), so this stage adds one with its `expected.err` for the bare `T` return. A new `src/codegen/c-abi.ts` classifies `T` for these ABIs:
 
@@ -599,6 +625,10 @@ c-import writes the by-value spelling where a C signature has a struct type (`ex
 
 ## WP99 S6 — unions, bitfields, packed and aligned structs, anonymous nested members
 
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `tests/abi-conformance/**`
+
+**Merges after:** S5; outside this plan: any open WP60 PR editing `src/checker/structs.ts`
+
 **Unions (D3, decided; its tag source fixed by D11).** A C union becomes a regular Nish [discriminated union](../../docs/LANGUAGE.md#discriminated-unions) when its header names the sibling tag field and the value that selects each member. Which member is live is a fact about memory, so it comes from the header, never from the overrides (D11, S12):
 
 ```c
@@ -616,7 +646,11 @@ A bitfield becomes an accessor property that masks and shifts on read and write.
 
 ## WP99 S7 — variadic C calls, and the fixed-arity declaration of a variadic refused
 
-The call is spelled as D4 decided: `declare function printf(fmt: string, ...args: CVarArg[]): i32`, written by c-import from the header's `...`. `CVarArg` is a global type in `runtime/nish.d.ts` standing for `i32 | i64 | u32 | u64 | f64 | string | CPtr`, which the checker accepts only as a variadic rest element; it is not a general scalar union, which Nish refuses (`reject_union_untagged_scalar`). Each argument's static type picks its promotion: `boolean`, `u8` and `u16` widen to `i32`, and `f32` is refused so the user writes the conversion. The call is emitted against a `(ptr, ...)` LLVM function type, so the backend places the variadic part correctly on Apple arm64.
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `tests/abi-conformance/**`, `src/syntax/**`
+
+**Merges after:** S5, S6
+
+The parser and checker first accept a rest parameter in a `declare function` that binds C. The call is spelled as D4 decided: `declare function printf(fmt: string, ...args: CVarArg[]): i32`, written by c-import from the header's `...`. `CVarArg` is a global type in `runtime/nish.d.ts` standing for `i32 | i64 | u32 | u64 | f64 | string | CPtr`, which the checker accepts only as a variadic rest element; it is not a general scalar union, which Nish refuses (`reject_union_untagged_scalar`). Each argument's static type picks its promotion: `boolean`, `u8` and `u16` widen to `i32`, and `f32` is refused so the user writes the conversion. The call is emitted against a `(ptr, ...)` LLVM function type, so the backend places the variadic part correctly on Apple arm64.
 
 A fixed-arity declaration of a name c-import saw as variadic, or that `src/capabilities/c-symbols.ts` lists as a variadic libc function, gets a new diagnostic code with a `tests/link` negative. It is a breaking change: per D4, the commit is `feat!`, and `tests/nish-cmp.js` gains `file: "exit"` entries for each flipped program. Grep `docs/wp*.md` and `tests/**` for the old rule's wording. `va_list` stays refused. Record the property in `docs/security/c-import.md`.
 
@@ -641,6 +675,10 @@ A C `char *` result is a `CPtr | null`, and `%s` refuses it with a message namin
 
 ## WP99 S8 — C global variables through declare const and declare let
 
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/declarations.ts`, `src/checker/symbols.ts`, `src/checker/program.ts`, `src/checker/assignment.ts`, `src/checker/checker.ts`, `src/checker/statements.ts`, `src/checker/expressions.ts`, `src/checker/context.ts`, `src/checker/constants.ts`, `src/driver/compilation.ts`, `src/contracts/**`, `src/portability/**`, `src/codegen/emit.ts`, `src/features/module-storage/**`, `src/capabilities/**`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/syntax/**`, `src/analysis/**`, `src/emit-ts/**`
+
+**Merges after:** S1, S3, S14 (both edit `src/driver/compilation.ts`); outside this plan: none (#3597 merged)
+
 `declare const name: T` lowers to a load of `@name`, and `declare let` to a load and a store. `T` is any foreign scalar, a `CPtr`, or a `declare class` read by `readStruct`. Both charge `ffi`. These are refused, each with a negative:
 
 - a `declare let` write in a `--threads` build;
@@ -649,11 +687,13 @@ A C `char *` result is a `CPtr | null`, and `%s` refuses it with a message namin
 
 **Decided by the owner on 2026-12-22: reads and writes both land.** Some C libraries are configured by a variable the program sets (`opterr`, `rl_catch_signals`), and a read-only binding would need a C setter for each. A `const` object in the header binds as `declare const` only, so a write to it does not compile.
 
-**An array global binds as its address.** `extern const char sqlite3_version[]` is not a pointer variable: a load of `@sqlite3_version` would read the first eight characters as a pointer. c-import writes it `declare const sqlite3_version: CAddress`. `CAddress` is a builtin type the checker accepts only there. A read of the name is a non-null `CPtr` holding the symbol's address, with no load, as C's array decay is, and the program reads the elements with `readCString` or `readCBytes`. It is never assigned to. A golden `.ll` pins that no load of the symbol is emitted, and a round trip prints `sqlite3_version`.
-
-c-import binds the variables it lists today as "a variable, which the generator does not bind" (`sqlite3.h` 3, `ncurses.h` 11). Three of the 14 are arrays: `sqlite3_version`, `acs_map` and `ttytype`.
+c-import binds the variables it lists today as "a variable, which the generator does not bind" (`sqlite3.h` 3, `ncurses.h` 11). Three of the 14 are arrays (`sqlite3_version`, `acs_map` and `ttytype`), and this stage leaves those out with a reason: a load of the symbol would read the array's first bytes as a pointer. S25 binds them.
 
 ## WP99 S9 — c-import writes handle classes for owned results, callback parameters, and C wrappers for macros and static inline functions
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/manifest.ts`
+
+**Merges after:** S1, S2
 
 A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/tools/c-import/c-import.ts:3163`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
 
@@ -663,15 +703,43 @@ A result the header marks `__attribute__((ownership_returns(T)))` generates a [h
 
 The handle holds the pointer directly, per CLAUDE.md's rule for a single-owner `std/` resource.
 
-**Callback parameters.** Nish passes a top-level function to C today ([a C callback](../../docs/LANGUAGE.md#a-c-callback-a-top-level-function-c-calls-back), #1997), but only through a hand-written declaration: c-import leaves the function out ("parameter `cb` is a function pointer"). S13 refuses that declaration, so c-import has to write it first. A parameter whose C type is a pointer to a function of scalars and pointers, returning a scalar or `void`, binds as the function type LANGUAGE.md gives, `(ctx: CPtr | null, n: i32) => i32`, a pointer parameter of the callback being `CPtr | null`. A parameter the header marks `_Nullable` binds as `((…) => …) | null` and takes a function's name or `null`. Today `| null` on a callback parameter is NL2882 and a program passes `NULL` by declaring the parameter `CPtr | null` by hand, which S13 refuses, so this stage lifts that half of NL2882 and updates LANGUAGE.md's "never `| null`" sentence. An unannotated one takes no `null`, as any unannotated pointer (S12), and `NULL` crosses through S12's annotated C function, or directly where S23 marks the parameter. The lending rule is unchanged: C may call it only while the call runs, and a later call ends the program with a message. A callback that takes or returns a struct by value, a variadic or another function pointer, or that returns a pointer, stays unbound with its reason. Tests: `sqlite3_exec`, `qsort` and `bench/c-callback`'s functions bound from their headers, one of them run in `tests/link`. A registration C keeps is S10's.
+Callback parameters, which this stage's title still names, are S25's (decided by the owner on 2026-12-24).
 
 A new `macros` override gives the C signature of a function-like macro, for example `"deflateInit": "int(z_streamp, int)"`. It is shape, not a memory fact: clang compiles the companion with `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a signature the macro does not fit is refused, and its pointer parameters bind as any unannotated pointer does. c-import then writes a companion `<module>.c` holding one real function per typed macro and per `static inline` function in the bound files, and binds those instead. The package lists the companion in `nish.link.sources`. Tests: a `tests/link` case that calls `deflateInit` through the wrapper and closes a `z_stream` handle with `using`.
 
+## WP99 S25 — c-import binds callback parameters and C array globals
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/portability/**`
+
+**Merges after:** S2, S8, S9, S22
+
+Numbered last because it was added last: the owner decided on 2026-12-24 to build these two parts, which this plan first gave to S8 and S9, as a stage of their own. S13 refuses a hand-written declaration, so both have to be bound from the header before it lands, and S23 (`null` to `sqlite3_exec`) and S24 (`sqlite3_exec` with a row callback) use the first.
+
+**Callback parameters.** Nish passes a top-level function to C today ([a C callback](../../docs/LANGUAGE.md#a-c-callback-a-top-level-function-c-calls-back), #1997), but only through a hand-written declaration: c-import leaves the function out ("parameter `cb` is a function pointer").
+
+- *What binds.* A parameter whose C type is a pointer to a function of scalars and pointers, returning a scalar or `void`, binds as the function type LANGUAGE.md gives, `(ctx: CPtr | null, n: i32) => i32`, a pointer parameter of the callback being `CPtr | null`.
+- *`null`.* A parameter the header marks `_Nullable` binds as `((…) => …) | null` and takes a function's name or `null`. Today `| null` on a callback parameter is NL2882, and a program passes `NULL` by declaring the parameter `CPtr | null` by hand, which S13 refuses. So this stage lifts that half of NL2882 and updates LANGUAGE.md's "never `| null`" sentence. An unannotated parameter takes no `null`, as any unannotated pointer (S12); `NULL` crosses through S12's annotated C function, or directly where S23 marks the parameter.
+- *Lending.* The rule is unchanged: C may call it only while the call runs, and a later call ends the program with a message. A registration C keeps is S10's.
+- *What stays unbound, with its reason.* A callback that takes or returns a struct by value, a variadic or another function pointer, or that returns a pointer.
+
+**An array global binds as its address.** `extern const char sqlite3_version[]` is not a pointer variable: a load of `@sqlite3_version` would read the first eight characters as a pointer, so S8 refuses it. c-import writes it `declare const sqlite3_version: CAddress`. `CAddress` is a builtin type the checker accepts only there. A read of the name is a non-null `CPtr` holding the symbol's address, with no load, as C's array decay is, and the program reads the elements with `readCString` or `readCBytes`. It is never assigned to, and S8's refusal of any C global on wasm32 covers it.
+
+**Tests.**
+
+- `sqlite3_exec`, `qsort` and `bench/c-callback`'s functions bound from their headers in `tests/c-import`, one of them run in `tests/link`, and one run that passes `null` to a `_Nullable` callback;
+- a golden `.ll` with no load of the array symbol, and a round trip that prints `sqlite3_version`;
+- negatives: `null` where the header does not allow it, each callback shape that stays unbound, `CAddress` anywhere but a `declare const`, and an assignment to one;
+- S0's survey of `sqlite3.h` and `ncurses.h`, before and after.
+
 ## WP99 S10 — stored callbacks with typed user data, function-pointer fields, and calling a C function pointer
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `tests/abi-conformance/**`, `runtime/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`
+
+**Merges after:** S4, S5, S7, S13, S14, S25
 
 This stage needs [#1997](https://github.com/amritk/nish/issues/1997)'s callbacks and its decided rules. It adds three things.
 
-- **Stored callbacks.** A registration that C keeps (`XML_SetElementHandler`, `sqlite3_busy_handler`) takes a top-level function and a typed context object. The context goes into a handle table, and its id crosses as the `void *` user data. The C-ABI entry looks the object up and calls the function with it typed. The registration returns a handle whose `[Symbol.dispose]` frees the entry, and a call after dispose is a defined panic. c-import binds this form where the header says C keeps the callback, `annotate("nish:keeps(ctx)")` on the callback's parameter, naming the user-data parameter (D11, S12). A registration with no annotation binds as a lent callback (S9), so a call after it returns ends the program with a message and never runs with a freed context; expat's own header carries none, so its registrations go through S12's annotated C function. sqlite's carries none either, so this stage adds `nish:keeps` to S23's sqlite annotations for `sqlite3_busy_handler` and the other registrations that take one callback and one user-data pointer. Where WP93's context argument ([#2409](https://github.com/amritk/nish/issues/2409)) has landed, use its form.
+- **Stored callbacks.** A registration that C keeps (`XML_SetElementHandler`, `sqlite3_busy_handler`) takes a top-level function and a typed context object. The context goes into a handle table, and its id crosses as the `void *` user data. The C-ABI entry looks the object up and calls the function with it typed. The registration returns a handle whose `[Symbol.dispose]` frees the entry, and a call after dispose is a defined panic. c-import binds this form where the header says C keeps the callback, `annotate("nish:keeps(ctx)")` on the callback's parameter, naming the user-data parameter (D11, S12). A registration with no annotation binds as a lent callback (S25), so a call after it returns ends the program with a message and never runs with a freed context; expat's own header carries none, so its registrations go through S12's annotated C function. sqlite's carries none either, so this stage adds `nish:keeps` to S23's sqlite annotations for `sqlite3_busy_handler` and the other registrations that take one callback and one user-data pointer. Where WP93's context argument ([#2409](https://github.com/amritk/nish/issues/2409)) has landed, use its form.
 - **Function-pointer fields** in a `declare class`, typed with the callback spelling, for vtables and handler structs.
 - **`CFn<F>`**, a C function pointer that Nish can call. It is checked non-null by narrowing, as `CPtr | null` is. c-import binds a function that returns a function pointer, as `signal` does, to it.
 
@@ -682,6 +750,10 @@ Tests:
 - negatives for a capturing arrow, a context of the wrong type, and a use after dispose.
 
 ## WP99 S11 — nish.link gains pkgConfig, includeDirs, defines, libraryDirs, staticLibraries, objects, frameworks and rpath
+
+**Owns:** `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `docs/security/package-link.md`, `docs/guide/using-nish/**`
+
+**Merges after:** S1, S9, S14; outside this plan: #3544 and any open #1865 PR editing `src/compile.ts` or `scripts/build.sh`
 
 `manifestLink` (`src/driver/manifest.ts:589`) learns these keys, and `src/compile.ts` passes them to `scripts/build.sh` as `--link-lib` is passed today (`src/compile.ts:3112`):
 
@@ -694,6 +766,10 @@ Tests:
 Under the fail-closed rule, these are grants: an unknown key, a path outside the package, and a `pkg-config` name that is not a plain package name. A dependency's keys need the root's grant, with diagnostics and a `tests/link` negative per key. Record: `docs/security/package-link.md` and its row in `docs/security/README.md`.
 
 ## WP99 S12 — the build generates c modules from the headers named in nish.cImports
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/compile.ts`, `src/checker/**`, `scripts/build.sh`, `runtime/gfx/**`, `tests/gfx.js`, `std/gpu/sys.ts`, `docs/guide/**`, `scalar.config.json`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`
+
+**Merges after:** S1, S7, S9, S11, S25
 
 Today a program reaches C through declarations someone wrote, by hand or by running `nish c-import` once and committing the result. Either can drift from the header the program links against, and a drifted signature is memory unsafety the checker cannot see. This stage makes generation part of the build.
 
@@ -741,6 +817,9 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
 
   An annotation counts in a header the library is built with: one on the system or `pkgConfig` include path, or a package header whose functions that package's own `nish.link.sources` define. A package header that declares a function defined elsewhere is an override by another name, so its memory annotations are refused. Without the fact the binding stays opaque: a pointer parameter is a non-null `CPtr`, so no Nish memory reaches it; a `char *` result is `CPtr | null`; and S0's survey lists the function as "bound opaque: needs annotation". Refusing today's four keys is breaking on 0.x and moves the minor; `runtime/gfx/nish-gfx.h` and the `tests/c-import/` headers gain the annotations in the same PR.
 - **tsc and editors.** `nish c-import --sync` writes the modules for the host target and a `paths` entry (`"c:*": [".nish/c/host/*"]`) to `tsconfig.json`, so `tsc --noEmit` and editors see the same types the build checks.
+- **`std/` has its own table.** The loader reads the C libraries `std/` binds from a file inside `std/`, in the same shape as `nish.cImports`, so `package.json` does not change. S13 fills it.
+- **wasm32 host imports.** c-import reads `__attribute__((import_module("m"), import_name("n")))` and writes the declaration that binds that host import.
+- **`nish.link` feeds clang.** c-import reads the `includeDirs` and `defines` the package's `nish.link` names (S11), so a header is parsed with the flags its sources are compiled with.
 - **A dependency's `cImports` is a grant**, asked of the root package as its `link` is (NL3059 to NL3061). clang preprocesses and parses; nothing in the header runs.
 
 - **An unannotated library is still fully reachable.** Most system headers carry none of these annotations. S23 supplies them for libc, zlib, sqlite and OpenSSL. For any other library a buffer parameter is a `CPtr`, and today's hand-written `u8[]` declaration has two replacements:
@@ -755,6 +834,10 @@ Tests: a `tests/link` case per key and per refusal (bad override, unknown key, a
 
 ## WP99 S23 — Nish ships reviewed annotations for libc, zlib, sqlite and OpenSSL
 
+**Owns:** `runtime/c-annotations/**`, `docs/security/c-annotations.md`, `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `scripts/security-scope.mjs`, `docs/wp10-ci.md`, `src/driver/**`, `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`
+
+**Merges after:** S12, S25
+
 These four libraries are the ones most programs call, and none of their headers says how long a buffer is, whether a pointer may be `NULL`, or who frees it. Under S12 alone, passing a `u8[]` to `read` or `compress` needs a copy or a small C file in every project. The owner decided on 2026-12-23 that Nish states those facts itself, reviewed once, so the call is direct:
 
 ```ts
@@ -764,7 +847,7 @@ import { read } from "c:unistd"
 const got = read(fd, buf, toU64(buf.length)) // buf is a u8[]: no copy, no C file
 ```
 
-It depends on S12 and lands before S13, so refusing hand-written declarations takes no direct call to these libraries away.
+It depends on S12 and on S25 (`null` for `sqlite3_exec`'s callback), and lands before S13, so refusing hand-written declarations takes no direct call to these libraries away.
 
 **The files.** `runtime/c-annotations/` holds one header per real header, at the same path: `unistd.h`, `sys/socket.h`, `sys/random.h`, `string.h`, `stdlib.h`, `time.h`, `zlib.h`, `sqlite3.h`, `openssl/rand.h` and `openssl/ssl.h`. A program names headers in `cImports` as for any library; there is no built-in `c:libc`. The file for a header applies when the module binds that header, as its entry `header` or through S1's `--include` rules, so an umbrella header of a project's own that includes `<unistd.h>` and `<sys/socket.h>` gets both. `runtime/` ships in the package whole. Each repeats only the prototypes it annotates, with S12's annotations added:
 
@@ -831,6 +914,10 @@ The guide page on C imports shows the direct call and links the list; `docs/LANG
 
 ## WP99 S24 — a handle C returns through a pointer argument becomes a handle class, for sqlite and any header that marks it
 
+**Owns:** `runtime/c-annotations/**`, `docs/security/c-annotations.md`, `docs/guide/language/**`, `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`
+
+**Merges after:** S9, S12, S22, S23, S25
+
 Many C functions return a status and hand the object back through a pointer argument: `int sqlite3_open_v2(const char *filename, sqlite3 **ppDb, int flags, const char *zVfs)`. S9 makes a handle class only from a function's result, because `ownership_returns` marks nothing else (clang 18.1 ignores it on a parameter, with a warning). So an sqlite connection is a raw `CPtr` read from an `OutPtr`, and nothing makes a program close it once. This stage gives those functions the same class:
 
 ```ts
@@ -848,7 +935,7 @@ const count = (path: string): i32 => {
 }
 ```
 
-It depends on S9 (the handle class and its companion C file), S12 (reading annotation text), S22 (a statement cannot outlive its connection) and S23 (the annotation files). It lands before S13, so refusing hand-written declarations takes no way to open sqlite away.
+It depends on S9 (the handle class and its companion C file), S25 (a callback parameter, for `sqlite3_exec`), S12 (reading annotation text), S22 (a statement cannot outlive its connection) and S23 (the annotation files). It lands before S13, so refusing hand-written declarations takes no way to open sqlite away.
 
 **The annotation.** `annotate("nish:owns(T)")` on a `T **` parameter: the C function writes there a handle the caller must release, or `NULL`. It pairs with `ownership_takes(T, n)` on the closer, under S9's rules: one function that makes the type, one that closes it, `allow` picks where a header has more.
 
@@ -932,9 +1019,13 @@ static inline int bind_text(sqlite3_stmt *s, int i, const char *t __attribute__(
 
 ## WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
 
+**Owns:** `std/**`, `examples/**`, `runtime/nish-shm.h`, `runtime/nish-pki.h`, `runtime/nish-dns.h`, `runtime/sqlite/nish-sqlite.h`, `runtime/gfx/**`, `runtime/nish.d.ts`, `src/checker/**`, `src/diagnostics/**`, `tests/cases/**`, `tests/link/**`, `tests/ffi-*.js`, `tests/abi-conformance/**`, `docs/guide/language/**`, `tests/c-import/**`, `tests/wordings/**`, `tests/gfx.js`, `bench/**`, `docs/cookbook/**`
+
+**Merges after:** S6, S7, S8, S9, S12, S23, S24, S25
+
 Decided (D9): C is reached only through declarations the build generated from a header, with no escape hatch. A `declare function`, `declare class` with fields, `declare const` or `declare let` that binds a C symbol is refused outside a generated `c:` module, with a new diagnostic code, its registry entry and a `tests/link` negative. Opaque `declare class` handles and `CPtr` stay legal as types, since they bind no symbol.
 
-It depends on S6, S7, S8, S9, S12, S23 and S24. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), a callback (S9), an sqlite connection opened through an `OutPtr` and closed (S24). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
+It depends on S6, S7, S8, S9, S12, S23, S24 and S25. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), an array global or a callback (S25), an sqlite connection opened through an `OutPtr` and closed (S24). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
 
 **What gets less direct.** A hand-written declaration can claim that any function takes a `u8[]`; a generated one claims it only when the header or S23's annotations do (D11). For libc, zlib, sqlite and OpenSSL, `read(fd, buf: u8[], n)` stays a single line with no copy. For another library, and for the functions S23 lists as left opaque, the caller uses S12's copy or its annotated C function; the same holds for `NULL` to a parameter nothing marks `_Nullable`. No function becomes unreachable. `s13-parity` accepts those two routes and lists each declaration that needed one.
 
@@ -944,25 +1035,35 @@ What has to move first, in this PR:
 | --- | --- |
 | `std/sqlite.ts`, the `nishsqlite_*` functions of `runtime/sqlite/nish-sqlite.c`, which has no header, and two `sqlite3_*` ones | a new `runtime/sqlite/nish-sqlite.h`, annotated, then `c:nish-sqlite`; the two others from `sqlite3.h` as `c:sqlite3` |
 | `std/gpu/sys.ts`, against `runtime/gfx/nish-gfx.h` | `c:nish-gfx` |
-| `std/sync/shm.ts`, `nishshm_*` with no header | a new `runtime/nish-shm.h`, then `c:nish-shm` |
 | `std/gfx.ts`, 8 `nishgfx_*` functions | `c:nish-gfx`, from the same header, which gains any it lacks |
-| `std/crypto/pki-roots-host.windows.ts` (`nishpki_store_read`) and `std/net/dns-host.windows.ts` (`nishdns_config_read`), with no header | a header each under `runtime/`, annotating the buffer's count |
+| `std/sync/shm.ts`, `nishshm_*` with no header | a new `runtime/nish-shm.h`, then `c:nish-shm` |
+| `nishpki_store_read` (`std/crypto/pki-roots-host.windows.ts:15`), with no header | a new `runtime/nish-pki.h`, annotating the buffer's count, generated for the Windows triple |
+| `nishdns_config_read` (`std/net/dns-host.windows.ts:18`), with no header | a new `runtime/nish-dns.h`, annotating the buffer's count, generated for the Windows triple |
 | `bench/` (`postgres/`, `chacha20/aead.ts`, `ffi-crossing`, `http1-conn`, `c-callback`, `unix-ipc.ts`) | a header beside each bench's own C, and `c:` modules for the libc calls, whose buffers S23 annotates; a bench that still moves to a copy or a shim records a new baseline |
-| wasm32 host imports | a header per host module, with `__attribute__((import_module, import_name))`, which c-import learns to read |
-| 225 `tests/cases` programs that declare C | a header fixture beside each, imported as `c:` |
+| wasm32 host imports | a header per host module, with `__attribute__((import_module, import_name))`, which c-import reads since S12 |
+| the `tests/cases` programs that declare C (228 on 2026-12-22), and those in `tests/wordings/` and `docs/cookbook/` | a header fixture beside each, imported as `c:` |
+| the committed c-import outputs in `tests/c-import/` | compiled as `c:` modules |
 | a `.c` file in `nish.link.sources` | must ship a header; c-import does not read `.c` files |
 
-`std/` is compiled by the built compiler, so it may use `c:` imports at once; `src/` declares no C functions and is unaffected by the rolling freeze. `std/` line moves follow CLAUDE.md's pin rules (`tests/link/*/expected.caps.json`, `expected.panics`, diagnostics docs).
+`std/` is compiled by the built compiler, so it may use `c:` imports at once. The `c:` names of `std/` go in the table S12 reads from inside `std/`. `std/crypto/` and `std/net/` are sensitive paths, so this PR ends reviewed and green, waiting for a person to merge it. `src/` declares no C functions and is unaffected by the rolling freeze. `std/` line moves follow CLAUDE.md's pin rules (`tests/link/*/expected.caps.json`, `expected.panics`, diagnostics docs).
 
-This flips compiling programs to refused, so it is `feat!` and moves the 0.x minor. It adds `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips, and greps `docs/LANGUAGE.md` ("Calling C"), `docs/guide/`, `docs/AI.md`, `docs/wp27-ffi.md`, `docs/wp53-ffi-buffers-handles.md`, `docs/wp66-c-headers.md`, `docs/MASTER_PLAN.md` and `tests/**` comments for the old wording. The S7 refusal of a fixed-arity declaration of a variadic becomes unreachable once every declaration is generated; its negative stays, rewritten as a header whose override tries to drop the `...`.
+This flips compiling programs to refused, so it is `feat!` and moves the 0.x minor. It adds `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/` for each corpus program it flips, and greps `docs/LANGUAGE.md` ("Calling C"), `docs/guide/`, `docs/AI.md`, `docs/wp27-ffi.md`, `docs/wp53-ffi-buffers-handles.md`, `docs/wp66-c-headers.md`, `docs/MASTER_PLAN.md` and `tests/**` comments for the old wording. The S7 refusal of a fixed-arity declaration of a variadic becomes unreachable once every declaration is generated; its negative stays, rewritten as a header whose override tries to drop the `...`.
 
 ## WP99 S14 — nish build --lib static or shared, a panic hook at exports, and a thread-mode check
 
+**Owns:** `src/driver/options.ts`, `src/driver/cli-style.ts`, `src/driver/compilation.ts`, `src/compile.ts`, `scripts/build.sh`, `src/interop/header.ts`, `runtime/runtime*.c`, `runtime/nish.h`, `tests/interop/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/guide/using-nish/building-a-library.md`, `docs/security/error-render.md`, `docs/security/runtime.md`, `knip.json`
+
+**Merges after:** none; outside this plan: #3544
+
 `--lib static` writes a `.a`, and `--lib shared` writes a `.so` or `.dylib`, with `-fvisibility=hidden` and an export list holding the program's exports and the `nish_*` entry points the header declares. The CLI flag and `scripts/build.sh` change together, so `examples/break-web/help.ts` and `docs/site/break/` are regenerated.
 
-The header defines `NISH_LIB_THREADS` and `NISH_LIB_ABI`, and `nish_init` takes both from the host and fails with a message on a mismatch. The panic policy is D5's, decided: `nish_set_panic_hook(void (*)(const char *msg, size_t len))`, which runs before `nish_panic_claim` (`runtime/runtime.c:141`) aborts. The runtime change runs `node tests/run.js c-symbols` and moves its budget in `tests/runtime-budgets.js` and `docs/wp7-runtime.md` with the measurement. Tests: a C host links each output, the hook sees the message, and a mismatched host fails at init.
+The header defines `NISH_LIB_THREADS` and `NISH_LIB_ABI`, and `nish_init` takes both from the host and fails with a message on a mismatch. The panic policy is D5's, decided: `nish_set_panic_hook(void (*)(const char *msg, size_t len))`, which runs before `nish_panic_claim` (`runtime/runtime.c:141`) aborts. The runtime change runs `node tests/run.js c-symbols` and moves its budget in `tests/runtime-budgets.js` and `docs/wp7-runtime.md` with the measurement. Docs: a new page, `docs/guide/using-nish/building-a-library.md`, with its route in `scalar.config.json`. Tests: a C host links each output, the hook sees the message, and a mismatched host fails at init.
 
 ## WP99 S15 — the C header writes enums, handle classes, declare class structs and callback parameters
+
+**Owns:** `src/interop/**`, `src/checker/visibility.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `tests/interop/**`, `tests/abi-conformance/**`, `tests/cases/*export*`, `src/codegen/**`, `src/features/**`
+
+**Merges after:** S10, S14
 
 Today the header skips enum types (`src/interop/abi.ts:782`), handle classes and declare classes (`src/interop/header.ts:119`). This stage writes:
 
@@ -977,6 +1078,10 @@ A [discriminated union](../../docs/LANGUAGE.md#discriminated-unions) at an expor
 
 ## WP99 S16 — emit-rust bindings and a cargo build fragment, and Rust static libraries in a Nish program
 
+**Owns:** `src/interop/**`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `scripts/ci-scope.mjs`, `.github/workflows/ci.yml`, `tests/rust/**`, `docs/guide/using-nish/**`, `scalar.config.json`, `docs/security/package-link.md`
+
+**Merges after:** S11, S14, S15, S19, S20, S21
+
 `--emit-rust <file.rs>` writes:
 
 - `extern "C"` declarations;
@@ -988,9 +1093,17 @@ A generated `build.rs` fragment runs `nish build --lib static` and prints `cargo
 
 ## WP99 S17 — cross-language LTO with Rust and C, measured
 
+**Owns:** `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `bench/**`, `docs/BENCHMARKS.md`, `tests/rust/**`
+
+**Merges after:** S16; outside this plan: WP94 (#2465), LLVM 21, which has no run yet: the stage is not spawned until that merges
+
 Cross-language inlining needs one LLVM major on both sides. Nish is on LLVM 18 and moves to 21 with WP94 ([#2465](https://github.com/amritk/nish/issues/2465)). Start this stage only once its LLVM and CI's rustc's agree. Emit bitcode that `ld.lld` takes with `-flto` beside `rustc -Clinker-plugin-lto` output and clang `-flto` C. Add a boundary bench, a small function called in a loop across the boundary, built with and without LTO. Record interleaved runs with a noise band in `docs/BENCHMARKS.md`, naming the commit. The gate is a recorded result, which may be no gain with the reason.
 
 ## WP99 S18 — emit-hpp, a C++ header with RAII handles and std::expected results
+
+**Owns:** `src/interop/**`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `tests/hpp/**`
+
+**Merges after:** S12, S15
 
 `--emit-hpp` includes the C header and wraps it in `namespace <module>`:
 
@@ -1002,6 +1115,10 @@ Tests (`tests/run.js` section `hpp`) compile hosts with `clang++ -std=c++17` and
 
 ## WP99 S19 — c-import reads a C++ header through a generated extern C shim
 
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `docs/security/package-link.md`
+
+**Merges after:** S9, S11, S12, S13, S18
+
 `nish c-import --lang c++` runs clang with `-x c++` and walks the C++ AST. Within the D8 subset (decided: free functions, non-template classes with their virtual and non-virtual methods, constructors and destructors) it writes:
 
 - a `.cpp` shim with one `extern "C"` `noexcept` wrapper per free function and per member function (`this` first), constructor (returning a new object) and destructor;
@@ -1012,11 +1129,19 @@ Every wrapper applies D8's exception rule: it catches everything and returns a `
 
 ## WP99 S20 — the ABI conformance harness on aarch64 Linux, Apple arm64 and wasm32
 
+**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/abi-conformance/**`, `docs/wp10-ci.md`
+
+**Merges after:** S5, S6, S7, S10, S13, S15
+
 The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/codegen/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/codegen/c-abi.ts`, not an expected difference.
 
 ## WP99 S22 — the checker refuses a handle that outlives the handle it was opened from
 
-Numbered after S21 because it was added later; S21 depends on it, and it depends on no other stage, so it is built first of the open stages (decided by the owner on 2026-12-22).
+**Owns:** `src/features/**`, `src/checker/**`, `src/analysis/**`, `src/diagnostics/**`, `std/**`, `examples/**`, `tests/ffi-handle.js`, `tests/link/ffi_handle*/**`, `docs/guide/language/**`
+
+**Merges after:** S3, S8, S2; outside this plan: any open WP60 PR editing `src/checker/structs.ts` (#3597 merged)
+
+Numbered after S21 because it was added later; S21 depends on it, and it uses no interface another stage adds, so it is built first of the open stages (decided by the owner on 2026-12-22).
 
 **The hole.** A [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) may be constructed from a handle lent to it, and nothing ties the two. Built from `tests/link/ffi_handle_lent`, with `Gpu` and `VertexBuffer` each owning a `CPtr`, this compiles under the 0.55.0 seed and closes the `Gpu` (401, 101, 201) before the buffer opened from it (408, 308):
 
@@ -1038,11 +1163,15 @@ A C library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`
 
 The rule errs toward refusing: a child that does not in fact need its lender (a file opened from a directory handle that the C library does not tie) is still refused while it escapes. There is no opt-out: a refused child is restructured so it closes inside its lender's scope.
 
-**Sweep.** The rule may refuse programs that compile today. Grep `std/`, `examples/` and `tests/` for handle constructors and factories with a lent handle parameter, fix each one that escapes, and add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips. A refusal of a compiling program is breaking, so it moves the 0.x minor.
+**Sweep.** The rule may refuse programs that compile today. Grep `std/`, `examples/` and `tests/` for handle constructors and factories with a lent handle parameter, fix each one that escapes, and add `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/` for each corpus program it flips. A refusal of a compiling program is breaking, so it moves the 0.x minor.
 
 Tests: a `tests/link` negative with an `expected.err` per refused route (the `leak` above, a field, an array, a capture, a wider `using`, a transitive tie), and positives for each legal shape with their close order in `expected.out`. Docs: the rule in `docs/LANGUAGE.md`'s handle-class section, a sentence on its guide page, and a `docs/security/c-import.md` row stating "a child handle is never closed after the handle it was opened from", citing the negatives.
 
 ## WP99 S21 — c-import generates a typed wrapper layer with Result errors, out-parameters as results, handle methods and factories
+
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/checker/**`, `docs/guide/using-nish/**`, `scalar.config.json`
+
+**Merges after:** S9, S10, S12, S19, S22
 
 S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null, flush: i32): i32`. That is checked and safe, but it is C's shape. Every caller re-checks a status code, passes a pointer for each result, and spells `ZSTREAM_` prefixes. This stage generates a second module on top of the mirror, so the idiomatic API is generated too and D9 still holds: nothing a person wrote declares C.
 
@@ -1114,9 +1243,40 @@ Its C library's `buffer_close` does not read the device, so nothing fails. A lib
 
 Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`, including a memory claim in `functions`; a `tests/link` negative where generated wrapper code would let a child outlive its parent, refused by S22's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
 
+## Running the stages
+
+One stage is one PR. Two stages that edit the same file are ordered by a **Merges after:** edge, which blocks the merge and not the work. A stage waits to start only when it uses an interface the earlier one introduces, or when most of its lane is the earlier stage's.
+
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `src/diagnostics/codes.ts`, `docs/LANGUAGE.md`, `docs/wp99-native-interop.md`, `docs/security/c-import.md`, `docs/security/README.md`, `docs/guide/using-nish/c-import.md`, `docs/guide/using-nish/cli.md`, `docs/guide/using-nish/interop.md`, `docs/guide/language/memory.md`, `docs/AI.md`, `scalar.config.json`, `bench/instructions.json`, `scripts/undocumented.txt`
+
+Any stage may append to these. In them, a stage also corrects a sentence, count or pin that its own change makes false, and nothing else. `src/diagnostics/codes.ts` is a numbered registry other plans add to at the same time: after a sync with `main`, renumber the stage's new codes to the next free ones (`scripts/gen-diagnostic-codes.mjs --check`).
+
+**New tests.** Any stage may add new files under `tests/cases/`, `tests/link/`, `tests/wordings/` and `docs/cookbook/`, named for its construct, and may update an existing `docs/cookbook/` snippet whose IR or spelling its change moves.
+
+`node tests/run.js <word>` selects by a substring of the name, so a new link case starts with a prefix its stage's `verification` selects: `ffi_`, `pkg_link_`, `c_import_` or `manifest_`.
+
+**Generated.** Any stage regenerates, and never edits by hand: `tests/self/goldens/checked/**`, `tests/differential/` goldens, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`.
+
+## Acceptance criteria
+
+1. `nish c-import` binds functions from `lzma.h`, `pcre2.h` and `openssl/evp.h`, and the survey (`node scripts/interop-survey.mjs`) reports a higher bound count for `zlib.h` and `expat.h` than S0's recorded baseline of 78 and 39.
+2. A Nish program passes and receives C's `signed char` and `short`, a struct by value, a variadic argument, and a pointer buffer of each element type S4 names, and reads and writes a C global, with results equal to the same calls made from C.
+3. `readCBytes` and `writeCBytes` round-trip bytes with a C helper. `--deny ffi` refuses both, and a negative count is the only panic of `readCBytes`.
+4. The `abi-conformance` section compares Nish with clang-compiled C for by-value structs, bit-fields and array fields, variadics and callbacks, and passes. CI runs it on every target S20 names.
+5. A C function pointer stored by C can call back into Nish after the call that registered it returns, and a released callback is refused or reported as S10 states, never undefined.
+6. A program can `import` from `c:<library>` with no checked-in C declarations; a hand-written C declaration outside generated code is refused with a diagnostic naming the replacement.
+7. Every `nish.link` key a dependency declares is refused until the root package grants it.
+8. `nish build --lib static` and `--lib shared` each produce a library that a C program links and calls, and a panic in it reaches the hook the host set with `nish_set_panic_hook`.
+9. A C++ program compiles against the generated `.hpp`, and a Rust program builds against the generated crate; both call Nish and get the expected results.
+10. `nish c-import` binds a C++ header's supported classes and functions through a generated shim, and names each construct it does not support.
+11. A handle opened from another handle cannot outlive it: the leak, field, array, capture, wider-`using` and transitive cases are each refused at compile time, with no runtime check added.
+12. For a real C library, the generated wrapper returns `Result` for status codes and out-parameters as results, with no memory claim accepted from the overrides file.
+13. The guide has pages for importing C, linking, building a library and Rust, and the examples on them compile as printed.
+14. Cross-language LTO and the boundary benchmark (S17) are recorded with their figures. This waits on WP94 (#2465).
+
 ## Out of scope
 
-- Windows, LLP64 and the MSVC ABI. The host triple refuses Windows (`src/codegen/target.ts:98`).
+- The MSVC ABI, a Windows host, and conformance runs of by-value and variadic calls on LLP64. Windows stays a cross target through mingw (`x86_64-w64-windows-gnu`, `src/codegen/target.ts:98`), and the Windows modules in `std/` still move to `c:` in S13.
 - `va_list`, and `setjmp`/`longjmp` across the boundary.
 - C++ templates, exceptions crossing into Nish frames, and RTTI.
 - Publishing a crate or a C++ package to a registry (D7).

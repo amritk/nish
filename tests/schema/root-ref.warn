@@ -1,1 +1,1 @@
-schema: root-ref.json: warning: #/title: beside the root's `$ref` it annotates no field, so class `Node` does not carry it
+schema: root-ref.json: warning: #/title: it annotates no class or field, so no comment carries it

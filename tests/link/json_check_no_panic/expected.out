@@ -1,0 +1,4 @@
+f64: ok, failed -27
+JsonNumber: ok, failed -27
+pattern: ok, failed -27
+quoted: 2.5, 7

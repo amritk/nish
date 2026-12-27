@@ -167,8 +167,10 @@ Each half exponent is applied in a fixed 4-bit window
 over every nibble of its limbs, leading zeros included: four Montgomery
 squarings, a read of the whole 16-entry table that keeps one entry under an
 `ctEq` mask, and one Montgomery multiplication, for every nibble. The
-Montgomery multiplication (CIOS, as in `nish/crypto/rsa`) ends in a
-subtraction whose result is kept or dropped by `ctSelect`, never a branch.
+Montgomery multiplication (CIOS, as in `nish/crypto/rsa`, or by columns of
+64-bit digits where `mulHighIsNative()`) carries by shifts, never a compare,
+and ends in a subtraction whose result is kept or dropped by `ctSelect`,
+never a branch.
 Recombining the halves (Garner's `h = (s1 - s2) qInv mod p`, then
 `s = s2 + q h`) is masked arithmetic of the same fixed shape. So the
 sequence of operations and the addresses read depend on the modulus's

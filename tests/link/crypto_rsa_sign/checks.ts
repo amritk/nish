@@ -2,10 +2,10 @@
 // Wycheproof's RSAES-PKCS1-v1_5 decryption keys and cases, whose ciphertexts
 // the private operation must open to the PKCS #1 v1.5 block of each case's
 // message, and PSS signatures that generate.mjs computed independently and
-// OpenSSL verified (vectors.ts says how). Every signature is also checked by
-// `nish/crypto/rsa`'s verifier, and the salted entry points by salt length.
-// `main.ts` here runs them in the default number mode, `crypto_rsa_sign_f64`
-// under `--number-mode f64`.
+// OpenSSL verified (vectors.ts and generate-digits.mjs say how). Every signature
+// is also checked by `nish/crypto/rsa`'s verifier, and the salted entry points
+// by salt length. `main.ts` here runs them in the default number mode,
+// `crypto_rsa_sign_f64` under `--number-mode f64`.
 import { Secret, wipe } from "nish:secret";
 import {
   RSA_PSS_SHA256_SALT_SIZE,
@@ -20,6 +20,7 @@ import {
 } from "nish/crypto/rsa-sign";
 import { RSA_HASH_SHA256, RsaPublicKey, rsaParsePublicKey, rsaVerifyPss } from "nish/crypto/rsa";
 import { fromHex, toHex } from "../crypto_wycheproof_rsa/hex";
+import { DigitKey, digitKeys } from "./digits";
 import { PssCase, RawCase, SignKey, pssCases, rawCases, signKeys } from "./vectors";
 
 /** What the checks have counted, over every key. */
@@ -328,6 +329,21 @@ const crtRefusals = (k: SignKey): i32 => {
   return count;
 };
 
+/** Whether `k` loads and signs `abc` to its known answer, which verifies under its public key. */
+const signsByDigits = (k: DigitKey): boolean => {
+  const der: u8[] = fromHex(k.pkcs1);
+  const priv: Secret<u8[]> | null = rsaParsePrivateKey(der, 0, toI32(der.length));
+  if (priv === null) {
+    return false;
+  }
+  const sized: boolean = rsaPrivateKeyBits(priv) === toI32(k.bits);
+  const msg: u8[] = fromHex("616263");
+  const sig: u8[] | null = rsaSignPssSha256(priv, msg);
+  wipe(priv);
+  const pub: RsaPublicKey | null = rsaParsePublicKey(fromHex(k.pub));
+  return sized && sig !== null && pub !== null && toHex(sig) === k.sig && rsaVerifyPss(pub, RSA_HASH_SHA256, RSA_PSS_SHA256_SALT_SIZE, msg, sig);
+};
+
 /** Runs every check and prints the summary; 0 when all pass. */
 export const rsaSignChecks = (): i32 => {
   const t = new Tally();
@@ -346,6 +362,16 @@ export const rsaSignChecks = (): i32 => {
   t.check("a signature under one 2048-bit key fails under the other", crossKey(keys));
   t.check("rsaParsePrivateKey refuses each of 9 changes to a key: empty, a byte short, a byte after, version 1, an even modulus, a negative modulus, an even public exponent, a private exponent one bit off, an outer length one long", refusals(keys[0]) === 9);
   t.check("rsaParsePrivateKey refuses each of 6 changes to a key's CRT values: p made even, q with bit 1 flipped, the last bit of dP, of dQ and of qInv flipped, and p and q swapped", crtRefusals(keys[0]) === 6);
+  let byDigits: i32 = 0;
+  const odd: DigitKey[] = digitKeys();
+  for (const k of odd) {
+    if (signsByDigits(k)) {
+      byDigits = byDigits + 1;
+    } else {
+      console.log(`  the ${toI32(k.bits)}-bit key does not load, or does not sign to its known answer`);
+    }
+  }
+  t.check("a 2112-bit key, 33 64-bit digits over primes of 33 32-bit limbs, and a 2176-bit key, over primes of 17 digits, each load and sign to a known answer", toI32(odd.length) === 2 && byDigits === 2);
   console.log(`rsa sign: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
   return t.failed === 0 ? 0 : 1;
 };

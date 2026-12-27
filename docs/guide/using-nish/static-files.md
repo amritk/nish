@@ -179,6 +179,7 @@ a running server.
 | --- | --- | --- |
 | `maxEntries` | 32 | 1 to 4096 |
 | `maxCachedBytes` | 262144 | 0 to 2^30 |
+| `maxWaitingBytes` | 268435456 | 0 and up |
 | `maxPath` | 1024 | 1 to 4096 |
 | `precompressed` | `true` | |
 | `index` | `true` | |
@@ -186,6 +187,42 @@ a running server.
 A limit out of its range, or a root that does not exist, leaves `root`
 empty, and every `GET` or `HEAD` is then a 404. The files keep a copy of
 their limits, so changing the `StaticLimits` afterwards changes nothing. A file of 2 GiB or more is a 404.
+
+## Files waiting for their clients
+
+A server holds each file it sends in memory until the client has taken all of
+it, so a few slow clients can hold many files at once. `maxWaitingBytes`, 256
+MiB by default, bounds the total. A request for a file or a range that would
+go past it is answered `503 Service Unavailable` with no body, and the file is
+not read. Once a response ends, sent in full or cut off, its bytes no longer
+count, and the next request is answered. A client that takes nothing of its
+file is cut off after the server's `idleTimeout` on HTTP/2, and after the
+`idleTimeout` of the listener's `Http1Config` on HTTP/1.1. Neither applies on
+HTTP/3, where the bytes count until the client's stream or connection ends.
+
+```ts
+const limits = new StaticLimits();
+limits.maxWaitingBytes = 1073741824; // 1 GiB of files on their way out
+const files = new StaticFiles("./public", limits);
+```
+
+- When no other file is waiting, a file of any size is sent. The most a
+  server holds is therefore the larger of the limit and one file, and at 0 it
+  sends one file at a time.
+- The count belongs to the server, so two `StaticFiles` on one `HttpServer` or
+  `HttpHandler` share it. Each compares it with its own limit.
+- `HEAD` and 304 answers have no body: they count nothing and are never
+  refused this way.
+- Clients that read slowly hold their share, and other clients get 503
+  meanwhile. Raise the limit if your server has the memory and sends many
+  large files at once.
+
+The limit is on what waits at one time, not on the process's memory. A server
+reuses its requests, and each keeps the largest buffer it has needed, so after
+sending large files through many of them a server can keep up to
+`HttpServerLimits.requests` (or the `slots` of an `HttpHandler`) times the
+largest file, and up to twice that where a buffer had to grow. Lower that
+number for a server of large files.
 
 ## Under the sandbox
 

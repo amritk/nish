@@ -146,14 +146,12 @@ jobs:
     # run did, on ci-gate's `statuses: write`). Without a block of its own
     # this job would inherit `contents: write` and nothing else.
     # `statuses: write` is ci-gate's, for the `ci-gate` commit status it
-    # reports on a dispatched run. `actions: read` is ci.yml's top block's,
-    # for ci-scope.mjs's lookup of the Release PR's run (which a tag's run
-    # never makes: its ref is not main). `node tests/run.js workflow-permissions`
-    # fails when a caller here grants less than its callee asks for.
+    # reports on a dispatched run. `node tests/run.js
+    # workflow-permissions` fails when a caller here grants less than its
+    # callee asks for.
     permissions:
       contents: read
       attestations: read
-      actions: read
       statuses: write
     uses: ./.github/workflows/ci.yml
 
@@ -824,6 +822,27 @@ jobs:
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Publishing moves the reference ci.yml's `nish-cmp` compares with, so `main`
+  # is compared with this release now rather than by the next pull request
+  # (nish-cmp-main.yml). Dispatched, not called: a called workflow would run
+  # this tag's copy of it and colour this run. Exit 0 says GitHub took the
+  # dispatch, not that a run appeared. Nothing needs this job, and a failure
+  # here publishes no less: dispatch the workflow by hand.
+  nish-cmp-main:
+    name: compare main with this release
+    needs: [release]
+    # A skipped `ci` upstream would skip this job too, without the status check.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # `gh workflow run`, and nothing else: no checkout, so no `contents`.
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run nish-cmp-main.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # The registry half of the release: the N+1 packages `release` just attached,
   # published by npm's trusted publishing. Each package trusts this workflow

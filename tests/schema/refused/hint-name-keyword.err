@@ -1,0 +1,1 @@
+schema: refused/hint-name-keyword.json: #/properties/a: class `default` is a name the language keeps for itself; --name #/properties/a=<Name> settles it

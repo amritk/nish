@@ -14,8 +14,13 @@ export const OPEN: i32 = 4
 /** Fragments a pass appends to each file. */
 const FRAGMENTS: i32 = 8
 
-/** Where the files of slot `slot` go: a batch overwrites the one before it. */
-const pathOf = (slot: i32): string => `build/test/link/region_file_io/out_${slot}.txt`
+/**
+ * Where the files of slot `slot` go: a batch overwrites the one before it.
+ * `build/test/` itself, because it is the one directory both tests/run.js and
+ * tests/nish/run.ts create. They build this program in different places, so
+ * the directory it is built in has no name they share.
+ */
+const pathOf = (slot: i32): string => `build/test/region_file_io_link_${slot}.txt`
 
 /** One output file: its number, and the parts gathered for it so far. */
 class Target {

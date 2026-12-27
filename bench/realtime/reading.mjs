@@ -13,6 +13,21 @@ export const percentile = (values, fraction) => {
   return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)]
 }
 
+/** How long one timing of a row may take, unless the row sets its own `deadline`. */
+const DEADLINE_MS = 120_000
+
+/**
+ * The most a row gets under `--quick`, whatever it sets. The test suite stops a
+ * whole quick run after 300 seconds, and a run stopped from outside names no row.
+ */
+const QUICK_DEADLINE_MS = 60_000
+
+/** How long one timing of `row` may take, in milliseconds. */
+export const deadlineOf = (row, quick) => {
+  const deadline = row.deadline ?? DEADLINE_MS
+  return quick ? Math.min(deadline, QUICK_DEADLINE_MS) : deadline
+}
+
 const text = (value) => typeof value === "string" && value !== ""
 
 /**

@@ -38,6 +38,14 @@
  * sent. A larger file is read from disk for each request, a chunk at a time.
  * Nothing is cached by URL, and no response is cached.
  *
+ * **Bodies waiting to be sent are bounded.** The server keeps what a client
+ * has not taken yet, so each file response counts its whole body until it
+ * ends, however it ends. A request whose body would take the count past
+ * `StaticLimits.maxWaitingBytes` is answered 503 with no body, and its file
+ * is not read. With nothing counted any file is sent, whatever its size, so
+ * the bound is the larger of the limit and one body. The count belongs to the
+ * `HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
+ *
  * **A precompressed sibling is sent when it is asked for.** With
  * `precompressed` on, a request whose `Accept-Encoding` offers `br` or `gzip`
  * is sent `name.br` or `name.gz` when that file exists beside `name`, with a
@@ -101,6 +109,12 @@ export class StaticLimits {
   precompressed: boolean = true
   /** Whether an empty path, or one that ends in `/`, serves `index.html` there. */
   index: boolean = true
+  /**
+   * The most body bytes of files, whole or ranges, that the server's
+   * responses may hold at once; a request past it is answered 503. A body
+   * larger than this is sent when no other is held, so 0 sends one at a time.
+   */
+  maxWaitingBytes: i64 = 268435456
 }
 
 /**
@@ -585,6 +599,8 @@ export class StaticFiles {
   from: i64 = 0
   /** @internal */
   to: i64 = 0
+  /** The body bytes the server's responses hold already. @internal Copied by each wrapper. */
+  waiting: i64 = 0
   /** The cache slot holding the bytes, or -1 to stream from `fd`. @internal */
   slot: i32 = -1
   /** The q-values `Accept-Encoding` gave `br`, `gzip` and the file as it is, in thousandths. @internal */
@@ -632,9 +648,9 @@ export class StaticFiles {
 
   /**
    * A server of the files under `root`, which is resolved once, now. Limits
-   * out of range (`maxEntries` or `maxPath` outside 1 to 4096, or a
-   * `maxCachedBytes` outside 0 to 2^30) leave the root empty, so every GET or
-   * HEAD is not found.
+   * out of range (`maxEntries` or `maxPath` outside 1 to 4096, a
+   * `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`)
+   * leave the root empty, so every GET or HEAD is not found.
    * @param root the directory to serve
    * @param limits the cache and path limits
    */
@@ -645,12 +661,14 @@ export class StaticFiles {
       limits.maxPath >= 1 &&
       limits.maxPath <= STATIC_MAX_PATH &&
       limits.maxCachedBytes >= 0 &&
-      limits.maxCachedBytes <= 1073741824
+      limits.maxCachedBytes <= 1073741824 &&
+      limits.maxWaitingBytes >= 0
     this.root = ok ? realpathSync(root).unwrapOr("") : ""
     this.under = this.root.endsWith("/") ? this.root : this.root + "/"
     // A copy, so a program that changes its limits later cannot outgrow the arrays sized here.
     const own = new StaticLimits()
     own.maxCachedBytes = ok ? limits.maxCachedBytes : 0
+    own.maxWaitingBytes = limits.maxWaitingBytes
     own.precompressed = limits.precompressed
     own.index = limits.index
     this.limits = own
@@ -713,6 +731,7 @@ export class StaticFiles {
     this.ifRangeStart = ir < 0 ? -1 : r.valueStart(ir)
     this.ifRangeEnd = ir < 0 ? -1 : r.valueEnd(ir)
     const head: boolean = r.methodIs("HEAD")
+    this.waiting = server.heldBytes()
     const status: i32 = this.staticPlan(r.head, pathStart, pathEnd, head || r.methodIs("GET"), head)
     if (status === STATIC_NOT_FOUND) {
       return STATIC_NOT_FOUND
@@ -722,6 +741,7 @@ export class StaticFiles {
     this.staticFields(status, names, values)
     let sent: i32 = server.start(r, status, names, values, toI32(this.staticBodyLength(status)))
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
+      server.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from
       while (sent === HANDLER_SENT && pos < this.to) {
         const n: i32 = this.staticFill(pos)
@@ -737,7 +757,8 @@ export class StaticFiles {
       }
     }
     this.staticClose()
-    return sent === HANDLER_SENT ? server.end(r) : sent
+    // Also after `HANDLER_DROPPED`: `end` is what hands a dropped `r` back.
+    return server.end(r)
   }
 
   /**
@@ -776,6 +797,7 @@ export class StaticFiles {
    */
   tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const head: boolean = r.methodIs("HEAD")
+    this.waiting = h.heldBytes()
     const status: i32 = this.staticRequest(r, pathStart, pathEnd).orReturn()
     if (status === STATIC_NOT_FOUND) {
       return Ok(STATIC_NOT_FOUND)
@@ -796,6 +818,7 @@ export class StaticFiles {
     }
     let sent: i32 = started.value
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
+      h.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from
       while (sent === HANDLER_SENT && pos < this.to) {
         const n: i32 = this.staticFill(pos)
@@ -853,8 +876,9 @@ export class StaticFiles {
 
   /**
    * Decides the answer to a request whose fields the wrapper copied: 405 for
-   * a method other than GET and HEAD, `STATIC_NOT_FOUND`, or 200, 206, 304 or
-   * 416 with the file open on `fd` and its bytes in a slot when they fit.
+   * a method other than GET and HEAD, `STATIC_NOT_FOUND`, 503 with the file
+   * closed unread when its body would pass `maxWaitingBytes`, or 200, 206, 304
+   * or 416 with the file open on `fd` and its bytes in a slot when they fit.
    * @internal Called by `serve` and `serveHandler`.
    */
   staticPlan(head: u8[], pathStart: i32, pathEnd: i32, allowed: boolean, quiet: boolean): i32 {
@@ -892,6 +916,17 @@ export class StaticFiles {
       status = this.staticRange(head)
     }
     if (status === 200 || status === 206) {
+      const waiting: i64 = this.waiting
+      // Both sides are at least 0, so the difference cannot wrap; HEAD holds no body.
+      if (
+        !quiet &&
+        waiting > 0 &&
+        this.staticBodyLength(status) > staticSub64(this.limits.maxWaitingBytes, waiting)
+      ) {
+        this.staticClose()
+        this.status = 503
+        return 503
+      }
       this.staticLoad()
     }
     this.status = status
@@ -1429,22 +1464,23 @@ export class StaticFiles {
    * @internal Called by `serve` and `serveHandler`.
    */
   staticFields(status: i32, names: u8[][], values: u8[][]): void {
-    if (status === 405) {
-      names.push(httpFieldBytes("allow"))
-      values.push(httpFieldBytes("GET, HEAD"))
-      return
-    }
-    const scratch: u8[] = new Array<u8>(64)
-    if (status === 416) {
-      // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
-      // `scratch` holds; -1 would send the 416 without the field, which
-      // RFC 9110 §15.5.17 only recommends.
-      const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
-        ? staticDigits(scratch, 8, this.size, 10)
-        : -1
-      if (at >= 0) {
-        names.push(httpFieldBytes("content-range"))
-        values.push(staticCut(scratch, at))
+    // The errors: a 503 has no field of its own.
+    if (status > 304) {
+      if (status === 405) {
+        names.push(httpFieldBytes("allow"))
+        values.push(httpFieldBytes("GET, HEAD"))
+      } else if (status === 416) {
+        // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
+        // `scratch` holds; -1 would send the 416 without the field, which
+        // RFC 9110 §15.5.17 only recommends.
+        const scratch: u8[] = new Array<u8>(64)
+        const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
+          ? staticDigits(scratch, 8, this.size, 10)
+          : -1
+        if (at >= 0) {
+          names.push(httpFieldBytes("content-range"))
+          values.push(staticCut(scratch, at))
+        }
       }
       return
     }
@@ -1482,6 +1518,7 @@ export class StaticFiles {
       values.push(httpFieldBytes(this.coding === STATIC_BR ? "br" : "gzip"))
     }
     if (status === 206) {
+      const scratch: u8[] = new Array<u8>(64)
       // Three numbers below 2^31 (`STATIC_MAX_FILE`) and the words around
       // them, 38 bytes at most, fit `scratch`'s 64, so the field is never
       // dropped: a 206 without it would break RFC 9110 §15.3.7.

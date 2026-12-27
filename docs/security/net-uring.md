@@ -55,12 +55,14 @@ found that a transient accept error such as `-ENOMEM` stopped a ring listener
 for good (NURING-28), fixed before landing: memory pressure now pauses
 accepting with a back-off, and recorded that a stale handle aliases once its
 slot's generation wraps (NURING-29, decided). S3 makes the layer
-reachable under `--sandbox`: with `net` granted and `process.spawn` withheld,
-the rings a ring listener takes are made before the seccomp filter loads,
-restricted to six operations and three submission flags, and the filter
-then kills `io_uring_setup` and `io_uring_register` and lets
-`io_uring_enter` take only those rings' descriptor numbers (`sandbox.md`
-holds that rule). Its review found that a restricted ring, which drops
+reachable under `--sandbox`: with `net` granted and `process.spawn` or the
+whole of `fs.write` withheld, the rings a ring listener takes are made before
+the seccomp filter loads, restricted to six operations and three submission
+flags. Without
+`process.spawn` the filter then kills `io_uring_setup` and
+`io_uring_register` and lets `io_uring_enter` take only those rings'
+descriptor numbers; with it, it answers the first two `EPERM` and leaves
+`io_uring_enter` as it is (`sandbox.md` holds both rules). Its review found that a restricted ring, which drops
 `SINGLE_ISSUER` and `DEFER_TASKRUN`, took a kernel below the probe's floor
 (NURING-33), and that the filter let `io_uring_enter` take any descriptor,
 so a ring made outside the sandbox and inherited across `exec` ran every
@@ -760,8 +762,9 @@ enabled; 7.0 affected, fixed in 7.2.11 and 7.3; the record says per-ring
 restrictions on a disabled ring work as before) and CVE-2026-80713 (`exec`
 freed a task's task-level restrictions; 7.0 affected, fixed in 7.1.8 and
 7.2). Neither is reached: the layer uses per-ring
-restrictions, never the task-level ones, the filter kills
-`io_uring_register`, and without `process.spawn` it kills `execve`.
+restrictions, never the task-level ones, and wherever the rings are premade
+the filter refuses `io_uring_register` to the process and to every program it
+starts; without `process.spawn` it kills `execve` as well.
 
 ## Notes
 

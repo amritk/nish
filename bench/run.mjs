@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 96 programs, and the
+//     --instructions    count the instructions each of the 104 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1009,6 +1009,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
   { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
+  { name: "crypto-mldsa65-verify", family: "mldsa", kernel: "mldsa65-verify" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 
@@ -1087,7 +1088,15 @@ const STD_COUNTED = [
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  {
+    name: "std-net-http2-client",
+    what: "HTTP/2 requests sent on a client connection and their responses read",
+  },
   { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
+  {
+    name: "std-net-quic-streams",
+    what: "QUIC packets filled from 100 open streams with one of them sending",
+  },
   {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
@@ -1144,6 +1153,7 @@ const STD_COUNTED = [
   },
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
+  { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1180,6 +1190,10 @@ const STD_COUNTED = [
   {
     name: "std-json-pointer",
     what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
+  },
+  {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
   },
   {
     name: "std-release",
@@ -1232,6 +1246,10 @@ const STD_COUNTED = [
   {
     name: "std-ui-node",
     what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
+  },
+  {
+    name: "std-ui-layout",
+    what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
   },
   {
     name: "std-ui-app",

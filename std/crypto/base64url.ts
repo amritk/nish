@@ -16,7 +16,9 @@
  * (`nish/crypto/x509`) and SCRAM (`nish/net/postgres`), and as
  * `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, which read and
  * write a caller's buffer and allocate nothing, for the WebSocket handshake
- * (`nish/net/websocket`). It is as strict and as
+ * (`nish/net/websocket`). `base64StdPadEncodeRange` and
+ * `base64StdPadDecodeRange` work in buffers too and answer -1 where those
+ * panic, for the credential store (`nish/credential`). It is as strict and as
  * constant-time as the URL alphabet, by the same masks, and it refuses a `=`
  * anywhere but the last one or two characters of a text whose length is a
  * multiple of four. They are not `nish/base64`'s `base64Encode`, which encodes
@@ -339,32 +341,7 @@ export const base64StdPadEncodeInto = (data: u8[], start: i32, length: i32, out:
   if (at < 0 || at > toI32(out.length) || textLength > toI32(out.length) - at) {
     panic("base64StdPadEncodeInto: text that does not fit its buffer")
   }
-  // `k` runs through `data[start .. start + length)` and `j` through the text;
-  // the bounds on them only let the prover see what the tests above checked.
-  let j: i32 = at
-  let k: i32 = start
-  let acc: i32 = 0
-  let bits: u32 = 0
-  for (let n: i32 = 0; n < length && k >= 0 && k < toI32(data.length); n++) {
-    acc = ((acc << 8) | toI32(data[k])) & 0xfff
-    k += 1
-    bits += 8
-    while (bits >= 6) {
-      bits -= 6
-      j = base64Put(out, j, toU8(base64StdPadCharOf((acc >> toI32(bits)) & 63)))
-    }
-  }
-  if (bits > 0) {
-    j = base64Put(out, j, toU8(base64StdPadCharOf((acc << toI32(6 - bits)) & 63)))
-  }
-  // The `=`s that bring the text to a multiple of four characters: two after
-  // one byte left over, one after two, none after none.
-  const padCount: i32 = ((length % 3) * 2) % 3
-  for (let q: i32 = 0; q < padCount && j >= 0 && j < toI32(out.length); q++) {
-    out[j] = 61
-    j += 1
-  }
-  return j
+  return base64StdPadEncodeRange(data, start, length, out, at)
 }
 
 /**
@@ -489,4 +466,125 @@ export const base64StdPadDecode = (text: string): u8[] | null => {
     return null
   }
   return out
+}
+
+/**
+ * `base64StdPadEncode` of `data[start .. start + length)`, written into `out`
+ * from `at` as the bytes of its characters, or -1. It never panics, so a
+ * caller that holds a secret in a buffer, and is itself held to no panics,
+ * can encode it there and wipe both ends.
+ *
+ * @param data The buffer holding the bytes to encode; it is read, not changed.
+ * @param start Where in `data` the bytes start.
+ * @param length How many bytes to encode.
+ * @param out The buffer the text is written into; not `data` itself.
+ * @param at Where in `out` the text starts.
+ * @returns The index in `out` just past the text, `at + 4 × ceil(length / 3)`;
+ *   or -1, with nothing written, when the bytes are not inside `data`, the text
+ *   does not fit in `out` from `at`, or either array is longer than 2^31 - 1
+ *   bytes.
+ */
+export const base64StdPadEncodeRange = (data: u8[], start: i32, length: i32, out: u8[], at: i32): i32 => {
+  if (data.length > 2147483647 || out.length > 2147483647) {
+    return -1
+  }
+  if (start < 0 || length < 0 || start > toI32(data.length) - length || length > 1610612733) {
+    return -1
+  }
+  // The text's length fits an `i32`, since `length` is at most 1610612733.
+  const textLength: i32 = ((length + 2) / 3) * 4
+  if (at < 0 || at > toI32(out.length) || textLength > toI32(out.length) - at) {
+    return -1
+  }
+  // `k` runs through `data[start .. start + length)` and `j` through the text;
+  // the bounds on them only let the prover see what the tests above checked.
+  let j: i32 = at
+  let k: i32 = start
+  let acc: i32 = 0
+  let bits: u32 = 0
+  for (let n: i32 = 0; n < length && k >= 0 && k < toI32(data.length); n++) {
+    acc = ((acc << 8) | toI32(data[k])) & 0xfff
+    k += 1
+    bits += 8
+    while (bits >= 6) {
+      bits -= 6
+      j = base64Put(out, j, toU8(base64StdPadCharOf((acc >> toI32(bits)) & 63)))
+    }
+  }
+  if (bits > 0) {
+    j = base64Put(out, j, toU8(base64StdPadCharOf((acc << toI32(6 - bits)) & 63)))
+  }
+  // The `=`s that bring the text to a multiple of four characters: two after
+  // one byte left over, one after two, none after none.
+  const padCount: i32 = ((length % 3) * 2) % 3
+  for (let q: i32 = 0; q < padCount && j >= 0 && j < toI32(out.length); q++) {
+    out[j] = 61
+    j += 1
+  }
+  return j
+}
+
+/**
+ * The bytes that the padded standard base64 in `text[start .. start + length)`
+ * spells, written into `out` from `at`, or -1 unless it is their one canonical
+ * spelling, by `base64StdPadDecode`'s rules and its masks. It never
+ * panics. The characters are judged once, after the last, so a
+ * refused text has already been written over `out` from `at`: a caller wipes
+ * `out` on -1 as it does on success.
+ *
+ * @param text The buffer holding the text, one character a byte.
+ * @param start Where in `text` the base64 starts.
+ * @param length How many characters it is.
+ * @param out The buffer the bytes are written into; not `text` itself.
+ * @param at Where in `out` the bytes start.
+ * @returns The index in `out` just past the bytes; or -1 when the text is not
+ *   canonical, it is not inside `text`, its bytes do not fit in `out` from
+ *   `at`, or either array is longer than 2^31 - 1 bytes.
+ */
+export const base64StdPadDecodeRange = (text: u8[], start: i32, length: i32, out: u8[], at: i32): i32 => {
+  if (text.length > 2147483647 || out.length > 2147483647) {
+    return -1
+  }
+  if (start < 0 || length < 0 || (length & 3) !== 0) {
+    return -1
+  }
+  const rest: i32 = toI32(text.length) - start
+  if (rest < 0 || length > rest) {
+    return -1
+  }
+  const after: i32 = rest - length
+  if (after < 0) {
+    return -1
+  }
+  // The text's last character, counted back from the buffer's end so that the
+  // prover sees no overflow.
+  const last: i32 = toI32(text.length) - after - 1
+  let pad: integer<0, 2> = 0
+  if (length > 0 && last >= 1 && last < toI32(text.length) && toI32(text[last]) === 61) {
+    pad = toI32(text[last - 1]) === 61 ? 2 : 1
+  }
+  const byteLength: i32 = (length >> 2) * 3 - pad
+  if (at < 0 || at > toI32(out.length) || byteLength > toI32(out.length) - at) {
+    return -1
+  }
+  const chars: i32 = length - pad
+  let bad: i32 = 0
+  let acc: i32 = 0
+  let bits: u32 = 0
+  let j: i32 = at
+  let p: i32 = start
+  // The bounds on `p` only let the prover see what the tests above checked.
+  for (let k: i32 = 0; k < chars && p >= 0 && p < toI32(text.length); k++) {
+    const v: i32 = base64StdPadSextetOf(toI32(text[p]))
+    p += 1
+    bad = bad | (v >> 31)
+    acc = ((acc << 6) | (v & 63)) & 0xfff
+    bits += 6
+    if (bits >= 8) {
+      bits -= 8
+      j = base64Put(out, j, toU8((acc >> toI32(bits)) & 255))
+    }
+  }
+  bad = bad | (acc & toI32((toU32(1) << bits) - 1))
+  return bad === 0 ? j : -1
 }

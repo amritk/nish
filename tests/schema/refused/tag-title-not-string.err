@@ -1,0 +1,1 @@
+schema: refused/tag-title-not-string.json: #/$defs/Cat/properties/k/title: `title` is not a string

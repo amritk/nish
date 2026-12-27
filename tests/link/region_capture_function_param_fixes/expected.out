@@ -1,0 +1,6 @@
+regionWith 42 true true
+regionWith 6 false false
+enterWith 42 true true
+enterWith 6 false false
+together 12
+shadowed 2 2

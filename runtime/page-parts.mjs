@@ -30,6 +30,23 @@ export const PARTS = [
     afterStep: (pump) => pump.afterStep(),
     close: (pump) => pump.close(),
   },
+  {
+    // nish/host/datagram: one WebTransport session's datagrams.
+    key: "DATAGRAM_CTRL",
+    option: "datagram",
+    load: () => import("./page-datagram.mjs").then((file) => file.attachDatagram),
+    beforeStep: (pump) => pump.beforeStep(),
+    afterStep: (pump) => pump.afterStep(),
+    close: (pump) => pump.close(),
+  },
+  {
+    // nish/host/fetch: one small HTTP request at a time.
+    key: "FETCH_CTRL",
+    option: "fetch",
+    load: () => import("./page-fetch.mjs").then((file) => file.attachFetch),
+    beforeStep: (pump) => pump.beforeStep(),
+    close: (pump) => pump.close(),
+  },
 ];
 
 /**

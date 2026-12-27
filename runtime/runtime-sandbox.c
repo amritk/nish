@@ -47,13 +47,16 @@
  *   4. Landlock: handle every filesystem right the running ABI knows, then
  *      grant back beneath `/` exactly what the mask grants whole, and beneath
  *      each scope directory what its capability grants;
- *   5. unless `net` and `process.spawn` are both granted, make the
- *      `net_rings` rings runtime-uring.c's set will take, each restricted to
- *      a listener's opcodes and flags before it is enabled, or tell the ring
- *      layer it may make none (docs/security/net-uring.md);
+ *   5. unless `net`, `process.spawn` and `fs.write` for every directory are
+ *      all granted, make the `net_rings` rings runtime-uring.c's set will
+ *      take, each restricted to a listener's opcodes and flags before it is
+ *      enabled, or tell the ring layer it may make none
+ *      (docs/security/net-uring.md);
  *   6. the seccomp filter of the note's section 4, a denylist, which then
- *      kills io_uring_setup and io_uring_register unless both are granted,
- *      and io_uring_enter on any descriptor but step 5's rings;
+ *      kills io_uring_setup and io_uring_register, and io_uring_enter on any
+ *      descriptor but step 5's rings, unless `net` and `process.spawn` are
+ *      both granted; with both and not the whole of `fs.write` it answers
+ *      EPERM to io_uring_setup and io_uring_register;
  *   7. set the flag `nish_sandbox_check` reads at the top of `main`, so a C
  *      library that never ran `.preinit_array` (musl) refuses to run rather
  *      than running unconfined.
@@ -213,9 +216,10 @@ static const uint16_t nish_sb_meta[] = {
 };
 #endif
 static const uint16_t nish_sb_uring[] = {425, 426, 427}; /* io_uring_setup, _enter, _register */
-/* With `net` and without `process.spawn` only the rings step 5 made before
- * the filter are left: no ring may be made or registered (WP63 S3), and
- * `io_uring_enter` is allowed on those rings' descriptors alone. */
+/* With `net`, only the rings step 5 made before the filter are left unless
+ * `process.spawn` and the whole of `fs.write` are granted too: no ring may be
+ * made or registered (WP63 S3). Without `process.spawn`, `io_uring_enter` is
+ * allowed on those rings' descriptors alone. */
 static const uint16_t nish_sb_uring_make[] = {425, 427}; /* io_uring_setup, _register */
 #define NISH_SB_ENTER 426
 #define NISH_SB_CLONE3 435
@@ -536,6 +540,10 @@ static void nish_sb_seccomp(int32_t caps, const int32_t *rings, int nrings) {
 #endif
     at = nish_sb_fd_row(prog, at, NISH_SB_DUP3, NISH_SB_ARG1_LOW, rings, nfds, KILL, SECCOMP_RET_ALLOW, rings[nrings]);
     at = NISH_SB_ROWS(prog, at, nish_sb_close_range, ENOSYS_RET);
+  } else if (!(caps & CAP_BIT_FS_WRITE)) {
+    /* The metadata rule below covers io_uring as well. EPERM, not a kill, so
+     * a child that would use io_uring falls back to ordinary calls. */
+    at = NISH_SB_ROWS(prog, at, nish_sb_uring_make, EPERM_RET);
   }
   if (!(caps & CAP_BIT_FS_WRITE)) at = NISH_SB_ROWS(prog, at, nish_sb_meta, EPERM_RET);
   if (!(caps & CAP_BIT_SPAWN)) {
@@ -928,16 +936,18 @@ void nish_sandbox(int32_t caps, int32_t mode, const char *read_dirs, const char 
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) nish_sb_fail("cannot set no_new_privs");
   nish_sb_drop_capabilities();
   nish_sb_landlock(caps, mode, read_dirs, write_dirs, exec_paths);
-  /* The filter kills io_uring_setup unless `net` and `process.spawn` are
-   * both granted, so the rings a ring listener takes are made now, or the
-   * ring layer is told it may make none (WP63 S3). */
+  /* Metadata writes stay EPERM inside a scoped write directory (open
+   * question 1): Landlock has no right for chmod, chown or xattrs. So from
+   * here `fs.write` means every directory. */
+  if (write_dirs) caps &= ~CAP_BIT_FS_WRITE;
+  /* The filter refuses io_uring_setup unless all three are granted, so the
+   * rings a ring listener takes are made now, or the ring layer is told it
+   * may make none (WP63 S3). */
+  const int32_t all = CAP_BIT_NET | CAP_BIT_SPAWN | CAP_BIT_FS_WRITE;
   int32_t rings[65];
   int32_t nrings = 0;
-  if ((caps & (CAP_BIT_NET | CAP_BIT_SPAWN)) != (CAP_BIT_NET | CAP_BIT_SPAWN))
-    nrings = nish_net_ring_premake(caps & CAP_BIT_NET ? net_rings : 0, rings);
-  /* Metadata writes stay EPERM inside a scoped write directory (open
-   * question 1): Landlock has no right for chmod, chown or xattrs. */
-  nish_sb_seccomp(write_dirs ? caps & ~CAP_BIT_FS_WRITE : caps, rings, nrings);
+  if ((caps & all) != all) nrings = nish_net_ring_premake(caps & CAP_BIT_NET ? net_rings : 0, rings);
+  nish_sb_seccomp(caps, rings, nrings);
   __atomic_store_n(&nish_sb_applied, 1, __ATOMIC_RELEASE);
 }
 

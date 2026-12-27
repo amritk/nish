@@ -20,6 +20,8 @@
 //      not acknowledged the server's SETTINGS, closes one stalled before its
 //      hello at the same deadline, and sends GOAWAY NO_ERROR to an idle one;
 //      nothing before then.
+//   7. The instant a loop shares: after `tick`, an accept and a connection's
+//      activity are stamped with it, and after `tick(0)` with the clock.
 //
 // A third-party client drives the same server in `serve` mode (`main.ts`).
 import { TLS_CHACHA20_POLY1305_SHA256 } from "nish/net/tls/schedule";
@@ -37,6 +39,7 @@ import { GROUP_SECP256R1, clientFinish, clientHello, clientShare, extAlpn, extKe
 import { Opened, ZERO, join, openOne, protectionFor, range, sealOne } from "../net_tls_record_common/bytes";
 import { clearRecord, clientKeysFor } from "../net_tls_record_common/client";
 import { FrameLog, Wire, getOf, postOf } from "../net_http2/peer";
+import { LISTENER } from "../net_tls_record_tcp/harness";
 import { H2Loop } from "./harness";
 
 /** The suite every client here offers. */
@@ -381,5 +384,41 @@ export const tlsChecks = (): i32 => {
   t.ok("and its socket ends", clock.awaitEnd(quiet.index) && clock.server.busy() === 0);
   t.eqStr("with nothing gone wrong in the loop", clock.failure, "");
   clock.shutdown();
+
+  // ---- 7. The instant a loop shares ----
+  const paced = new H2Loop(tcpConfig([H2_ALPN]), new Http2Config(), 1);
+  // An hour ahead, so a stamp the server read for itself is an hour out.
+  const given: i64 = monotonicNanos() + toI64(3600) * SECOND;
+  paced.server.tick(given);
+  // A client that connects and says nothing, so only its accept stamps it.
+  paced.connect();
+  while (paced.accepted < 1 && paced.failure === "") {
+    paced.step(LISTENER);
+  }
+  t.eqI32("ticked, a server accepts as before", paced.accepted, toI32(1));
+  t.eqI32("an accept is stamped with the instant given", paced.server.expire(given + toI64(9) * SECOND), ZERO);
+  t.eqI32("and its SETTINGS timeout runs from there", paced.server.expire(given + toI64(11) * SECOND), toI32(1));
+  const only = new H2Client(paced);
+  only.handshake([H2_ALPN]);
+  only.prefaces();
+  only.flush();
+  only.awaitFrames(toI32(3));
+  const slot: i32 = paced.acceptSlot;
+  const later: i64 = given + toI64(30) * SECOND;
+  paced.server.tick(later);
+  only.wire.headers(toI32(1), getOf("/hello"), H2_FLAG_END_STREAM);
+  only.flush();
+  only.awaitFrames(toI32(2));
+  t.ok("so is a request, and its response", paced.server.connection(slot).lastActive === later);
+  t.eqI32("the idle timeout runs from there, and not sooner", paced.server.expire(later + toI64(59) * SECOND), ZERO);
+  paced.server.tick(toI64(0));
+  const before: i64 = monotonicNanos();
+  only.wire.headers(toI32(3), getOf("/hello"), H2_FLAG_END_STREAM);
+  only.flush();
+  only.awaitFrames(toI32(2));
+  const stamped: i64 = paced.server.connection(slot).lastActive;
+  t.ok("ticked 0, the server reads the clock again", stamped >= before && stamped <= monotonicNanos());
+  t.eqStr("with nothing gone wrong in that loop", paced.failure, "");
+  paced.shutdown();
   return t.done();
 };

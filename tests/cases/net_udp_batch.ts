@@ -87,7 +87,7 @@ export const main = (): number => {
   const lens: i32[] = [3, 5, 1, 7, 2, 4];
   const to: i32[] = [0, RECORD, 0, RECORD, 0, RECORD];
   const segs: i32[] = [0, 0, 0, 0, 0, 0];
-  console.log(`send ${show(udpSendBatch(a, data, offs, lens, addrs, to, segs, 6))}`);
+  console.log(`send ${show(udpSendBatch(a, data, offs, lens, addrs, to, segs, segs, 6))}`);
   console.log(`b ${readBack(b, netLocalPort(a), data, offs, lens, 0)}`);
   console.log(`c ${readBack(c, netLocalPort(a), data, offs, lens, 1)}`);
 
@@ -143,18 +143,21 @@ export const main = (): number => {
   const twoTo: i32[] = [0, RECORD];
   const twoSegs: i32[] = [0, 0];
   const short: i32[] = [0];
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, twoSegs, -1)));
-  console.log(show(udpSendBatch(a, data, short, twoLens, addrs, twoTo, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, short, addrs, twoTo, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, short, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, short, 2)));
-  console.log(show(udpSendBatch(a, data, [0, -1], twoLens, addrs, twoTo, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, [3, -1], addrs, twoTo, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, [3, 20], addrs, twoTo, twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, [0, -1], twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, [0, RECORD + 1], twoSegs, 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, -1], 2)));
-  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, 65536], 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, twoSegs, twoSegs, -1)));
+  console.log(show(udpSendBatch(a, data, short, twoLens, addrs, twoTo, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, short, addrs, twoTo, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, short, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, short, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, [0, -1], twoLens, addrs, twoTo, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, [3, -1], addrs, twoTo, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, [3, 20], addrs, twoTo, twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, [0, -1], twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, [0, RECORD + 1], twoSegs, twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, -1], twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, 65536], twoSegs, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, twoSegs, short, 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, twoSegs, [0, -1], 2)));
+  console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, twoSegs, [0, 4], 2)));
   console.log(`nothing sent ${show(udpRecvBatch(b, many, stride, 2, got, from))} ${show(udpRecvBatch(c, many, stride, 2, got, from))}`);
 
   // Every refused receive with a five-byte datagram waiting, which a
@@ -172,7 +175,7 @@ export const main = (): number => {
   // n == 0 makes no call, and n past 1,024 is clamped, not refused.
   const empty: u8[] = [];
   const none: i32[] = [];
-  console.log(`zero ${show(udpSendBatch(a, empty, none, none, empty, none, none, 0))} ${show(udpRecvBatch(b, empty, 0, 0, none, empty))}`);
+  console.log(`zero ${show(udpSendBatch(a, empty, none, none, empty, none, none, none, 0))} ${show(udpRecvBatch(b, empty, 0, 0, none, empty))}`);
   const wide: u8[] = new Array<u8>(1024);
   const narrow: u8[] = new Array<u8>(1023);
   const wideLens: i32[] = new Array<i32>(1024);
@@ -191,7 +194,7 @@ export const main = (): number => {
   for (let i = 0; i < 1100; i++) {
     ones[i] = 1;
   }
-  console.log(`send clamped ${show(udpSendBatch(a, data, zeros, ones, toD, zeros, zeros, 1100))}`);
+  console.log(`send clamped ${show(udpSendBatch(a, data, zeros, ones, toD, zeros, zeros, zeros, 1100))}`);
 
   // An IPv6 address the IPv4 socket cannot send to, as the first message, as
   // the first of the second chunk, and in the middle of it: the errno, then
@@ -201,13 +204,13 @@ export const main = (): number => {
   mixed.set(v6, RECORD);
   const at: i32[] = new Array<i32>(70);
   at[0] = RECORD;
-  console.log(`fails first ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  console.log(`fails first ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, zeros, 70))}`);
   at[0] = 0;
   at[64] = RECORD;
-  console.log(`fails at 64 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  console.log(`fails at 64 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, zeros, 70))}`);
   at[64] = 0;
   at[66] = RECORD;
-  console.log(`fails at 66 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  console.log(`fails at 66 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, zeros, 70))}`);
   console.log(netClose(a) + netClose(b) + netClose(c) + netClose(d));
   return 0;
 };

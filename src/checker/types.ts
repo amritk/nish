@@ -386,6 +386,23 @@ export class TypeTable {
    * the user wrote once a struct's symbol differs from it.
    */
   displays: string[]
+  /** The source name of a struct (`sourceNameOf`), or empty when it is `names`. */
+  sources: string[]
+  /**
+   * The module that declares a struct whose name another module also declares
+   * (WP57 S3d), an instantiation's template included, or empty.
+   */
+  homes: string[]
+  /** An instantiated struct's type arguments, or `noArgs`. */
+  structArgs: i32[][]
+  /** The one empty list of every type that is no instantiated struct. */
+  noArgs: i32[]
+  /**
+   * The module being checked, or empty between modules. `typeName` adds a
+   * clashing struct's module to its name for every reader but that module:
+   * `expected Shape (b.ts), got Shape`.
+   */
+  viewer: string
   /**
    * WP66 S3: whether a struct id names an opaque `declare class`, one with no
    * members, which C hands out and takes back. It is a flag beside the kind,
@@ -444,6 +461,13 @@ export class TypeTable {
    */
   hostCallsAll: boolean
   hostCallsExports: boolean
+  /** Whether any struct has a home, so `structName` can answer without asking. */
+  hasHomes: boolean
+  /**
+   * Whether `mangle` spells a struct by its source name. Set only while
+   * `instanceStructType` writes one: such a name is no identity.
+   */
+  manglesSource: boolean
   /** The variant ids of each union, ascending; a union's `refs` entry indexes this. */
   unions: i32[][]
   /** Each union's tags, parallel to `unions`. */
@@ -479,6 +503,13 @@ export class TypeTable {
     this.states = []
     this.readonlys = []
     this.displays = []
+    this.sources = []
+    this.homes = []
+    this.hasHomes = false
+    this.structArgs = []
+    this.noArgs = []
+    this.viewer = ""
+    this.manglesSource = false
     this.opaques = []
     this.handles = []
     this.index = new StringMap()
@@ -499,6 +530,9 @@ export class TypeTable {
       this.states.push(R_UNKNOWN)
       this.readonlys.push(false)
       this.displays.push("")
+      this.sources.push("")
+      this.homes.push("")
+      this.structArgs.push(this.noArgs)
       this.opaques.push(false)
       this.handles.push(false)
       scalar = scalar + 1
@@ -526,7 +560,9 @@ export class TypeTable {
 
   /**
    * The symbol of a struct type (WP57 S3a): what the IR spells it and what
-   * interns it. Today it is the source name; `typeName` gives the display.
+   * interns it. It is the source name except for a private class or interface
+   * that would clash (S3d, `a$.Node`); `typeName` gives the display and
+   * `sourceNameOf` the source name.
    */
   symbolOf(type: i32): string {
     return this.names[type]
@@ -570,6 +606,9 @@ export class TypeTable {
     this.states.push(state)
     this.readonlys.push(ro)
     this.displays.push("")
+    this.sources.push("")
+    this.homes.push("")
+    this.structArgs.push(this.noArgs)
     this.opaques.push(false)
     this.handles.push(false)
     this.index.set(key, id)
@@ -602,12 +641,28 @@ export class TypeTable {
   declaredStructOf(symbol: string, display: string): i32 {
     const type = this.structOf(symbol)
     this.setDisplayName(type, display)
+    this.sources[type] = display
     return type
   }
 
-  /** Marks the struct id `type` as an opaque `declare class` (WP66 S3). */
-  markOpaque(type: i32): void {
-    this.opaques[type] = true
+  /**
+   * The name of a struct type as its module wrote it (WP57 S3d), with no
+   * module qualifier: `Node` for `a$.Node`, and `Box$$Node` for an
+   * instantiation. What a `.d.ts` prints, and never an identity: two structs
+   * may share it.
+   */
+  sourceNameOf(type: i32): string {
+    return this.sources[type].length > 0 ? this.sources[type] : this.names[type]
+  }
+
+  /** Records the source name of the struct id `type` (WP57 S3d). */
+  setSourceName(type: i32, name: string): void {
+    this.sources[type] = name
+  }
+
+  /** Records whether the struct id `type` is an opaque `declare class` (WP66 S3). */
+  setOpaque(type: i32, opaque: boolean): void {
+    this.opaques[type] = opaque
   }
 
   /** Whether `type` is an opaque `declare class` (WP66 S3); -1 is not. */
@@ -628,6 +683,43 @@ export class TypeTable {
   /** Record `display` as the spelling `typeName` gives the struct id `type`. */
   setDisplayName(type: i32, display: string): void {
     this.displays[type] = display
+  }
+
+  /** Records that `path` declares the clashing struct `type` (WP57 S3d). */
+  setHome(type: i32, path: string): void {
+    this.homes[type] = path
+    this.hasHomes = true
+  }
+
+  /** Records what the instantiated struct `type` was instantiated with. */
+  setStructArgs(type: i32, args: i32[]): void {
+    this.structArgs[type] = args
+  }
+
+  /** `typeName` for a spelling that outlives the module being checked: never a module's name. */
+  plainTypeName(type: i32): string {
+    const viewer = this.viewer
+    this.viewer = ""
+    const out = this.typeName(type)
+    this.viewer = viewer
+    return out
+  }
+
+  /** The struct `type` as a diagnostic in `viewer` spells it: `Node`, `Node (b.ts)`, `Box<Node (b.ts)>`. */
+  structName(type: i32): string {
+    const plain = this.displays[type].length > 0 ? this.displays[type] : this.names[type]
+    if (!this.hasHomes || this.viewer.length === 0) {
+      return plain
+    }
+    const args = this.structArgs[type]
+    let shown = plain
+    if (args.length > 0) {
+      const table = this
+      const parts = args.map((arg) => table.typeName(arg))
+      shown = `${plain.slice(0, plain.indexOf("<"))}<${parts.join(", ")}>`
+    }
+    const home = this.homes[type]
+    return home.length === 0 || home === this.viewer ? shown : `${shown} (${home})`
   }
 
   /** The enum type interned under the symbol `name` (WP23). A declaration asks `declaredEnumOf`. */
@@ -1239,7 +1331,7 @@ export class TypeTable {
       case K_NULLABLE:
         return `opt.${this.mangle(this.refs[type])}`
       case K_STRUCT:
-        return `$${this.names[type]}`
+        return this.manglesSource ? `$${this.sourceNameOf(type)}` : `$${this.names[type]}`
       // An enum is an `i32` in memory but not an `i32` in the type system, so
       // it mangles apart from one: `Result<Kind, string>` and
       // `Result<i32, string>` share a layout and must not share a layout name.
@@ -1688,7 +1780,7 @@ export class TypeTable {
           ? `readonly ${this.elementName(this.refs[type])}[]`
           : `${this.elementName(this.refs[type])}[]`
       case K_STRUCT:
-        return this.displays[type].length > 0 ? this.displays[type] : this.names[type]
+        return this.structName(type)
       case K_ENUM:
         return this.displays[type].length > 0 ? this.displays[type] : this.names[type]
       case K_ENUM_MEMBER:

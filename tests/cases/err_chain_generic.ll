@@ -187,7 +187,7 @@ entry:
   ret i32 %3
 }
 
-define internal noundef nonnull align 8 i8* @logged$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #0 {
+define internal noundef nonnull align 8 i8* @logged$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull align 8 dereferenceable(72) %f) #0 {
 entry:
   %0 = call i64 @nish_arena_mark()
   %1 = call i8* @nish.failureToPublicJson$en$AppCode(%struct.Failure$en$AppCode* %f)

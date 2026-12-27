@@ -1,0 +1,1 @@
+schema: refused/hint-coerce-false.json: #/properties/a/x-nish/coerce: --coerce marks every class, and this leaves class `HintCoerceFalseA` strict; drop one of them

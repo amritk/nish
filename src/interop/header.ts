@@ -98,6 +98,12 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
 }
 
+/** ` implements A, B` in a struct's comment, or nothing. */
+const implementsClause = (info: StructInfo): string => {
+  const names = info.implementsInfos.map((iface) => iface.name)
+  return names.length > 0 ? ` implements ${names.join(", ")}` : ""
+}
+
 /**
  * `struct <Name> { ... };` for every class and interface of every module but
  * a `declare class`:
@@ -139,11 +145,13 @@ const structDefinitions = (compilation: Compilation): string[] => {
   for (const info of structs) {
     lines.push(`struct ${cStructName(info.symbol)};`)
   }
+  // Three arrays of one length: the tests on the last two drop their bounds checks.
+  const clauses = structs.map(implementsClause)
   let i = 0
-  while (i < structs.length) {
+  while (i < structs.length && i < files.length && i < clauses.length) {
     const info = structs[i]
     const file = files[i]
-    const ifaces = info.implementsNames.length > 0 ? ` implements ${info.implementsNames.join(", ")}` : ""
+    const ifaces = clauses[i]
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     const cName = cStructName(info.symbol)
     lines.push("")

@@ -76,7 +76,7 @@ pool.dispose()
 
 <scalar-card title="open​Pg​Carrier" icon="phosphor/regular/function" href="#openpgcarrier">
 
-A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with each fault that constructor panics on answered as an `Err` instead: a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the system will not create.
+A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with each fault that constructor panics on answered as an `Err` instead: a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, a `PgConfig.tls` below the target's `tls`, `PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the system will not create.
 
 </scalar-card>
 
@@ -176,8 +176,9 @@ Written for this module; not ported from another implementation.
 A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with
 each fault that constructor panics on answered as an `Err` instead: a cap or
 watch id out of range, a target that failed or is not a numeric address,
-TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root
-certificate to read, and a poll set the system will not create.
+TLS asked for on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+`PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the
+system will not create.
 
 ```ts
 const openPgCarrier: (
@@ -248,7 +249,7 @@ class PgCarrier
 
 | Member | |
 | --- | --- |
-| `new PgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler, loop: i32 = -1, trust: TlsClientTrust \| null = null)` | A carrier for `pool`'s connections to `target`, its descriptor watched on `handler` as `limits.watch`. Panics on a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from `tlsRootsPath` (or the system's store), or a poll set the system will not create, a contract of this constructor: use `openPgCarrier` for a `Result`, which answers each as an `Err`. It allocates every table here and opens its poll set, but connects nothing until the first `next()`. |
+| `new PgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler, loop: i32 = -1, trust: TlsClientTrust \| null = null)` | A carrier for `pool`'s connections to `target`, its descriptor watched on `handler` as `limits.watch`. Panics on a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, a `PgConfig.tls` below the target's `tls` (what its URL's `sslmode` asks for), `PG_TLS_VERIFY_FULL` with no root certificate to read from `tlsRootsPath` (or the system's store), or a poll set the system will not create, a contract of this constructor: use `openPgCarrier` for a `Result`, which answers each as an `Err`. It allocates every table here and opens its poll set, but connects nothing until the first `next()`. |
 | `failure: i32` | Behind a `PG_CARRIER_FAILED`: the connection's `PG_ERR_*` failure when it was lost, else `PG_ERR_NONE` (the server's error, or a bind with no room). |
 | `query: i32` | The query the last event is about, as `run` answered it; -1 for none. |
 | `socketError: i32` | Behind a `PG_CARRIER_FAILED` for a lost connection: the socket error that ended it (`-110` for a connect timeout), or 0. |

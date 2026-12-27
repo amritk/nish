@@ -39,15 +39,19 @@
  *  `_NO_FEWER_SEGMENTS` without running an encoder at all, as no compression could
  *  take fewer.
  *
- * **Two encoders.** Bodies up to `fixedLimit` (16 KB) go through
+ * **Three encoders.** Bodies up to `fixedLimit` (16 KB) go through
  * `GzipFixedCompressor`: one fixed-Huffman block, a 32 KB window, output that
  * depends on the body alone, 2.5 to 5.5 times faster than `DEFLATE_FAST` on 0.5 to
  * 16 KB of JSON for output about 1.35 times larger. Larger bodies go through
- * the `GzipCompressor` at the level given; `encoder` forces either one.
+ * the `GzipCompressor` at the level given; `encoder` forces any one.
+ * `HTTP_ENCODER_SMALL` picks a third, `GzipCompressor.compressSmall`, for a
+ * server whose client pays for each byte: dynamic Huffman codes over a short
+ * search, about 0.75 times the fixed encoder's output on 3.5 to 8 KB of JSON
+ * for 2 to 2.8 times its time.
  *
  * **Two codings.** `gzip` (RFC 1952) and `deflate`, which HTTP means as the
  * zlib format (RFC 1950, RFC 9110 §8.4.1.2), are the same DEFLATE stream in
- * different framing. A deflate body is written by the same two encoders as a
+ * different framing. A deflate body is written by the same encoders as a
  * gzip member and reframed in place: the 10-byte gzip header becomes the
  * 2-byte zlib header, and the CRC-32 and length trailer an Adler-32, 12 bytes
  * shorter in all. So the compressor holds one set of tables for both, at the
@@ -146,8 +150,8 @@ export const HTTP_COMPRESS_BAD_WINDOW: i32 = 7
 
 /**
  * `HttpCompressor.encoder`: by the body's length (the fixed-Huffman encoder up
- * to `fixedLimit` bytes, the constructor's level above), the fixed-Huffman
- * encoder always, or the constructor's level always.
+ * to `fixedLimit` bytes, the constructor's level above). The other three
+ * values use one encoder always.
  */
 export const HTTP_ENCODER_AUTO: i32 = 0
 /**
@@ -158,6 +162,12 @@ export const HTTP_ENCODER_AUTO: i32 = 0
 export const HTTP_ENCODER_FIXED: i32 = 1
 /** Always the `GzipCompressor` at the constructor's level, whatever the body's length. */
 export const HTTP_ENCODER_LEVEL: i32 = 2
+/**
+ * Always `GzipCompressor.compressSmall`, whatever the body's length and the
+ * constructor's level: on a body of a few KB, output about the size level 1
+ * writes in less time, and slower than the fixed-Huffman encoder.
+ */
+export const HTTP_ENCODER_SMALL: i32 = 3
 
 /**
  * The maximum segment size `segmentMode` counts with unless told the
@@ -591,7 +601,7 @@ export class HttpCompressor {
    * over the socket's; a connection's own `mss` wins over it.
    */
   mss: i32
-  /** `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED` or `HTTP_ENCODER_LEVEL`. */
+  /** `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED`, `HTTP_ENCODER_LEVEL` or `HTTP_ENCODER_SMALL`. */
   encoder: i32
   /** The longest body `HTTP_ENCODER_AUTO` gives the fixed-Huffman encoder: 16384 by default. */
   fixedLimit: i32
@@ -658,8 +668,8 @@ export class HttpCompressor {
    * `HTTP_CODING_DEFLATE` and compressing saves what `minSaving` and
    * `minSavingPercent` ask; answers the compressed
    * length, or -1 to send the body as it is, and sets `decision` either way.
-   * `encoder` picks the encoder; the fixed-Huffman one stops as soon as its
-   * output passes what would be kept. A window outside `body` panics.
+   * `encoder` picks the encoder; all but the constructor's level stop at the
+   * first block that passes what would be kept. A window outside `body` panics.
    *
    * @param coding the coding negotiated for this request, from
    *   `httpAcceptEncoding`
@@ -718,8 +728,7 @@ export class HttpCompressor {
     }
     let n: i32 = -1
     if (keep > 0) {
-      const fixed: boolean =
-        this.encoder === HTTP_ENCODER_FIXED || (this.encoder !== HTTP_ENCODER_LEVEL && len <= this.fixedLimit)
+      const pick: i32 = this.pickEncoder(len)
       this.encoderRuns = wrappingAdd(this.encoderRuns, 1)
       // A gzip member `HTTP_ZLIB_SHORTER` bytes over `keep` still makes a deflate body that fits.
       let room: i32 = keep
@@ -730,11 +739,22 @@ export class HttpCompressor {
         const size: i32 = toI32(this.output.length)
         room = keep < size - 12 ? keep + 12 : size
       }
-      n = fixed
-        ? this.fixed.compress(body, off, len, this.output, toI32(0), room)
-        : this.gzip.compress(body, off, len, this.output, toI32(0))
+      if (pick === HTTP_ENCODER_FIXED) {
+        n = this.fixed.compress(body, off, len, this.output, toI32(0), room)
+      } else if (pick === HTTP_ENCODER_SMALL) {
+        n = this.gzip.compressSmall(body, off, len, this.output, toI32(0), room)
+      } else {
+        n = this.gzip.compress(body, off, len, this.output, toI32(0))
+      }
       if (deflate && n >= 0) {
-        n = httpGzipToZlib(this.output, n, fixed ? toI32(1) : this.level, body, off, len)
+        n = httpGzipToZlib(
+          this.output,
+          n,
+          pick === HTTP_ENCODER_LEVEL ? this.level : toI32(1),
+          body,
+          off,
+          len
+        )
         if (n === HTTP_ZLIB_FAILED) {
           this.decision = HTTP_COMPRESS_FAILED
           return -1
@@ -747,6 +767,15 @@ export class HttpCompressor {
     }
     this.sent(deflate)
     return n
+  }
+
+  /** The encoder a `len`-byte body takes, never `HTTP_ENCODER_AUTO`: what `encoder` forces, else by the length. */
+  private pickEncoder(len: i32): i32 {
+    const forced: i32 = this.encoder
+    if (forced === HTTP_ENCODER_FIXED || forced === HTTP_ENCODER_LEVEL || forced === HTTP_ENCODER_SMALL) {
+      return forced
+    }
+    return len <= this.fixedLimit ? HTTP_ENCODER_FIXED : HTTP_ENCODER_LEVEL
   }
 
   /** Records a body sent compressed, and the coding `addFields` names for it. */
@@ -807,13 +836,12 @@ export class HttpCompressor {
     }
     this.encoderRuns = wrappingAdd(this.encoderRuns, 1)
     let n: i32 = -1
-    let level: i32 = this.level
-    if (
-      this.encoder === HTTP_ENCODER_FIXED ||
-      (this.encoder !== HTTP_ENCODER_LEVEL && len <= this.fixedLimit)
-    ) {
+    let level: i32 = 1
+    const pick: i32 = this.pickEncoder(len)
+    if (pick === HTTP_ENCODER_FIXED) {
       n = this.fixed.compress(body, off, len, this.output, toI32(0), toI32(this.output.length))
-      level = 1
+    } else if (pick === HTTP_ENCODER_SMALL) {
+      n = this.gzip.compressSmall(body, off, len, this.output, toI32(0), toI32(this.output.length))
     }
     if (n < 0) {
       n = this.gzip.compress(body, off, len, this.output, toI32(0))

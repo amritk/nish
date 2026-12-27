@@ -5,8 +5,13 @@ import {
   JSON_NUMBER_ERR_EXPONENT,
   JSON_NUMBER_ERR_GAP,
   JSON_NUMBER_ERR_SYNTAX,
+  JsonNumberBytes,
+  JsonNumberParts,
+  JsonNumberString,
   jsonNumberCanonical,
   jsonNumberCompare,
+  jsonNumberDivide,
+  jsonNumberDivideSteps,
   jsonNumberMultipleOf,
 } from "nish/json-number";
 import { Suite } from "nish/testing";
@@ -18,6 +23,14 @@ const jnOnes = (n: i32): string => {
     parts.push("1");
   }
   return parts.join("");
+};
+
+const jnBytes = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i++) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
 };
 
 const jnCompare = (t: Suite): void => {
@@ -123,10 +136,52 @@ const jnMultipleOfRefusals = (t: Suite): void => {
   t.eqI32("gap: one step fewer is answered", jsonNumberMultipleOf("1e55187", "1234567890123456789"), 0);
 };
 
+const jnSteps = (value: string, divisor: string): i32 => {
+  const src = jnBytes(value);
+  const text = new JsonNumberBytes(src, 0, toI32(src.length));
+  const by = new JsonNumberString(divisor);
+  return jsonNumberDivideSteps(new JsonNumberParts<JsonNumberBytes>(text), new JsonNumberParts<JsonNumberString>(by));
+};
+
+const jnMultipleInside = (src: u8[], from: i32, to: i32, divisor: string): i32 => {
+  const text = new JsonNumberBytes(src, from, to);
+  const by = new JsonNumberString(divisor);
+  return jsonNumberDivide(text, new JsonNumberParts<JsonNumberBytes>(text), by, new JsonNumberParts<JsonNumberString>(by));
+};
+
+const jnByteRange = (t: Suite): void => {
+  t.eqI32("steps: 1e6 over 7 is seven digits", jnSteps("1e6", "7"), 7);
+  t.eqI32("steps: the digits are the value's, not its bytes", jnSteps("-12.50", "0.01"), 4);
+  t.eqI32("steps: zero takes none", jnSteps("0e9", "7"), 0);
+  t.eqI32("steps: a last digit finer than the divisor's takes none", jnSteps("0.5", "1"), 0);
+  t.eqI32("steps: 1e1000000 over 1", jnSteps("1e1000000", "1"), 1000001);
+  t.eqI32("steps: a long divisor multiplies them by its digits", jnSteps("1e10", "1234567890123456789"), 209);
+  t.eqI32("steps: the most a value may take", jnSteps("1e1048575", "1"), 1048576);
+  t.eqI32("steps: one more is the gap refusal", jnSteps("1e1048576", "1"), JSON_NUMBER_ERR_GAP);
+  t.eqI32("steps: a zero divisor", jnSteps("1", "0"), JSON_NUMBER_ERR_DIVISOR);
+  t.eqI32("steps: the value's syntax", jnSteps("1.", "1"), JSON_NUMBER_ERR_SYNTAX);
+  const src = jnBytes("[90.75,8]");
+  t.eqI32("bytes: 90.75 in an array is one of 0.25", jnMultipleInside(src, 1, 6, "0.25"), 1);
+  t.eqI32("bytes: and not one of 0.5", jnMultipleInside(src, 1, 6, "0.5"), 0);
+  t.eqI32("bytes: 90 alone is one of 45", jnMultipleInside(src, 1, 3, "45"), 1);
+  t.eqI32("bytes: a range that takes in the comma", jnMultipleInside(src, 1, 7, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: an empty range", jnMultipleInside(src, 1, 1, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range before the array", jnMultipleInside(src, -1, 3, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range past its end", jnMultipleInside(src, 7, 10, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: the size is the range's", new JsonNumberBytes(src, 1, 6).size(), 5);
+  t.eqI32("bytes: a range before the array is empty", new JsonNumberBytes(src, -1, 3).size(), 0);
+  t.eqI32("bytes: a range past its end is empty", new JsonNumberBytes(src, 7, 10).size(), 0);
+  t.eqI32("bytes: a range that ends before it starts is empty", new JsonNumberBytes(src, 6, 1).size(), 0);
+  const long = jnBytes("[1234567890123456789,1234567890123456788]");
+  t.eqI32("bytes: a long divisor divides itself", jnMultipleInside(long, 1, 20, "1234567890123456789"), 1);
+  t.eqI32("bytes: and not one less", jnMultipleInside(long, 21, 40, "1234567890123456789"), 0);
+};
+
 export const jnUnits = (t: Suite): void => {
   jnCompare(t);
   jnRefusals(t);
   jnCanonical(t);
   jnMultipleOf(t);
   jnMultipleOfRefusals(t);
+  jnByteRange(t);
 };

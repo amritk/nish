@@ -1,4 +1,4 @@
-// The program's second `Base`: refused against `a.ts`'s.
+// The program's second `Base`: `%struct.b$.Base`.
 class Base {
   x: i32 = 0;
 

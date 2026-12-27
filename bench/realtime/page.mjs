@@ -325,13 +325,62 @@ const gatherGpu = (channelName) => {
   }
 }
 
+/** The channel each submit's time is reported on, from whichever thread submits. */
+const SUBMIT_CHANNEL = "nish-realtime-submit"
+
+/**
+ * Reports when each frame was submitted, and what the program's export `name`
+ * answered then. It runs in the page and in its workers, as text, so it may use
+ * nothing from this file. The thread that submits a frame is the one that holds
+ * the program, so neither row that reads this has to know which thread it is.
+ */
+const submitTimer = (channelName, name) => {
+  // A module worker's imports are asked for as worker scripts too, so each of
+  // them brings a copy of this. Only the first may wrap anything.
+  if (globalThis.nishRealtimeSubmitTimer || globalThis.GPUQueue === undefined) {
+    return
+  }
+  globalThis.nishRealtimeSubmitTimer = true
+  const channel = new BroadcastChannel(channelName)
+  let read
+  for (const method of ["instantiate", "instantiateStreaming"]) {
+    const original = WebAssembly[method]
+    WebAssembly[method] = async (...given) => {
+      const made = await original.apply(WebAssembly, given)
+      read = (made.instance ?? made).exports[name] ?? read
+      return made
+    }
+  }
+  const { submit } = GPUQueue.prototype
+  Object.assign(GPUQueue.prototype, {
+    submit(commands) {
+      // The two threads count from origins of their own, so the time sent is absolute.
+      const at = performance.timeOrigin + performance.now()
+      submit.call(this, commands)
+      channel.postMessage({ at, value: read?.() })
+    },
+  })
+}
+
+/** Gathers in the page, as `nishRealtimeSubmits`, what each submit reported. */
+const gatherSubmits = (channelName) => {
+  const gathered = []
+  globalThis.nishRealtimeSubmits = gathered
+  new BroadcastChannel(channelName).onmessage = ({ data }) => gathered.push(data)
+}
+
 const asScript = (fn, ...given) => `;(${fn})(${given.map((each) => JSON.stringify(each)).join()});\n`
 
 /** What runs ahead of the code of a page, and of each worker that the server answers. */
-const preludes = (gpu) => {
+const preludes = (gpu, submits) => {
   const watch = asScript(watchSilent)
-  const timer = gpu ? asScript(gpuTimer, GPU_CHANNEL) : ""
-  return { worker: watch + timer, page: watch + (gpu ? asScript(gatherGpu, GPU_CHANNEL) : "") + timer }
+  const timer =
+    (gpu ? asScript(gpuTimer, GPU_CHANNEL) : "") +
+    (submits === undefined ? "" : asScript(submitTimer, SUBMIT_CHANNEL, submits))
+  const gather =
+    (gpu ? asScript(gatherGpu, GPU_CHANNEL) : "") +
+    (submits === undefined ? "" : asScript(gatherSubmits, SUBMIT_CHANNEL))
+  return { worker: watch + timer, page: watch + gather + timer }
 }
 
 /** Playwright, from the machine or from the playground's pinned copy, which is the one CI installs. */
@@ -369,6 +418,12 @@ const launch = (gpu) => {
     // One software adapter everywhere, so that a GPU in the machine does not
     // move the CPU rows of one run against another's.
     args.push("--use-webgpu-adapter=swiftshader")
+    // And one that can show a canvas. The compositor has to be on the same
+    // software Vulkan, or the first frame drawn to a canvas loses the device.
+    // Each of the three is needed: `--use-angle=vulkan` asks for a window
+    // system's Vulkan, which headless Chromium 153 does not have, and its GPU
+    // process then falls back to one that cannot share the canvas.
+    args.push("--use-angle=swiftshader", "--use-vulkan=swiftshader", "--enable-features=Vulkan")
   }
   return within("Chromium starts", 60_000, () => playwright.chromium.launch({ args }))
 }
@@ -418,7 +473,6 @@ const isRefusedFile = (entry, origin) =>
  */
 export const createPages = ({ gpu }) => {
   let browser
-  const prelude = preludes(gpu)
   const session = () => {
     let closed = false
     const closers = []
@@ -435,7 +489,14 @@ export const createPages = ({ gpu }) => {
       }
       closers.push(closer)
     }
-    const open = async ({ path: url, root = repository, viewport = { width: 1920, height: 1080 } }) => {
+    /** `submits` names an export of the program to read at each submit, and turns the submit timer on. */
+    const open = async ({
+      path: url,
+      root = repository,
+      viewport = { width: 1920, height: 1080 },
+      submits,
+    }) => {
+      const prelude = preludes(gpu, submits)
       browser ??= launch(gpu)
       const running = await browser
       const server = await serve(path.resolve(root), prelude.worker, (problem) => errors.add(problem))

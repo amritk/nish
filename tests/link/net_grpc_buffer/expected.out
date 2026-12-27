@@ -1,10 +1,19 @@
 PASS  an h2c connection to a server holding one request
-PASS  a 600-byte message split on a fresh buffer: a buffer of 600, not 1024 (got 600)
+PASS  a 600-byte message split on a fresh buffer: a buffer of 1024 (got 1024)
 PASS  50000 bytes declared, 3000 sent: the program told to wait for more
 PASS  RST_STREAM CANCEL: the call ended by next, not finished
 PASS  the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared (got 4096)
-PASS  a 65536-byte message split: a buffer of its declared length (got 65536)
-PASS  a buffer of GRPC_KEEP bytes is kept: the next 600-byte message reads it (got 65536)
-PASS  a 65537-byte message split: a buffer of its declared length (got 65537)
-PASS  a buffer past GRPC_KEEP is let go: the next 600-byte message starts over at 600 (got 600)
-grpc buffer: 9 passed, 0 failed, 0 skipped
+PASS  a 65536-byte message split: a buffer of 65536 (got 65536)
+PASS  a 65537-byte message split: the buffer doubled, not one byte longer (got 131072)
+PASS  the next 600-byte message reads the 131072-byte buffer the call before it left (got 131072)
+PASS  a 131073-byte message split: a buffer of maxMessage, 200000, not double (got 200000)
+PASS  the next 600-byte message reads the 200000-byte buffer (got 200000)
+PASS  calls of 102400 bytes: connected
+PASS  calls of 102400 bytes: a small call first (got 1024)
+PASS  calls of 102400 bytes: 300 calls read from a buffer of 131072 (got 300)
+PASS  calls of 102400 bytes: the resident set rose by at most 16384 KiB
+PASS  calls from 70000 bytes, each a byte longer: connected
+PASS  calls from 70000 bytes, each a byte longer: a small call first (got 1024)
+PASS  calls from 70000 bytes, each a byte longer: 300 calls read from a buffer of 131072 (got 300)
+PASS  calls from 70000 bytes, each a byte longer: the resident set rose by at most 16384 KiB
+grpc buffer: 18 passed, 0 failed, 0 skipped

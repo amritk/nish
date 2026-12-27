@@ -240,6 +240,10 @@ export const checkNewError = (ctx: CheckContext, expr: Node, scope: Scope): i32 
 
 /** Check the rewritten `call` as a call of the function or template imported under `local`. */
 const callTemplate = (ctx: CheckContext, call: Node, local: string, scope: Scope): i32 => {
+  // The rewrite gave the receiver and the arguments a new parent, so the links
+  // are taken again after checking: escape analysis reads from them where each
+  // goes, and the answer can hold the receiver (as its `cause`) or be it (#2702).
+  ctx.program.gathered = true
   const template = ctx.template(local)
   // `newError` is the one target that is not generic: an imported function,
   // which the call's ordinary path binds by its local.
@@ -319,7 +323,7 @@ export const isWrapCall = (ctx: CheckContext, expr: Node, receiver: i32): boolea
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(access.text) !== null || info.methodTemplate(access.text) !== null)) {
       return false
     }
@@ -475,10 +479,6 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
-  // `context` can hand its receiver back as its answer (#2702), so the
-  // receiver's new place in the arguments is linked again after checking:
-  // escape analysis reads its use from the parents.
-  ctx.program.gathered = true
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }
 
@@ -624,7 +624,7 @@ const failureInstanceOf = (ctx: CheckContext, type: i32): StructInfo | null => {
   if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
     return null
   }
-  const info = ctx.program.struct(ctx.table.nameOf(type))
+  const info = ctx.program.structByType(type)
   return info !== null && isFailureInstance(info) ? info : null
 }
 
@@ -642,7 +642,7 @@ export const isFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32): bo
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(name) !== null || info.methodTemplate(name) !== null)) {
       return false
     }
@@ -761,7 +761,7 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
     return ctx.errorType(expr, FIND_CAUSE_RULE)
   }
   const cls = ctx.table.stripNull(want)
-  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.struct(ctx.table.nameOf(cls)) : null
+  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.structByType(cls) : null
   if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ERROR_OBJECT) {
     return ctx.errorType(
       expr,
@@ -781,6 +781,9 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
   if (!rewritten) {
     args.children = [head, madeNode(ctx.program, expr, NodeKind.Null, "")]
     ctx.program.grewNodes()
+    // The answer is a link of `e`, and the arguments changed under it, so the
+    // parent links are taken again, as `callTemplate` has them.
+    ctx.program.gathered = true
   }
   callee.text = local
   const template = ctx.template(local)

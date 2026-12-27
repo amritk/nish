@@ -118,8 +118,11 @@ no_application_protocol (0x0178; RFC 9114 §3.1).
 <scalar-detail title="Sending">
 
 `flush` writes each touched slot's datagrams with
-`quicListenerTakeFlight`, a paced flight at a time in one `udpSendTo` with
-GSO where the platform has it and one datagram at a time where it does not.
+`quicListenerTakeFlight`, a paced flight at a time, and hands the flights of
+all the slots to the kernel together: one `udpSendBatch`, each flight a
+message with GSO, where the platform has it, and one datagram at a time where
+it does not. What the kernel refuses of a batch, and all that follows it, is
+sent flight by flight, so one slot's refused send never drops another's.
 Each flight goes with the ECN codepoint its connection marked it with
 (`QuicFlight.ecn`, RFC 9000 §13.4), so the peer's ACK_ECN counts are
 validated and a CE mark shrinks the window. Where the platform sends no ECN

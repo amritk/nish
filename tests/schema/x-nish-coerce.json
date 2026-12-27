@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shop",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "main": {
+      "$ref": "#/$defs/Item"
+    }
+  },
+  "required": [
+    "name",
+    "main"
+  ],
+  "x-nish": {
+    "coerce": true
+  },
+  "$defs": {
+    "Item": {
+      "x-nish": {
+        "coerce": true
+      },
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "tags"
+      ]
+    }
+  }
+}

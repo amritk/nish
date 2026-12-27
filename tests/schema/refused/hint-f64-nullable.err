@@ -1,0 +1,1 @@
+schema: refused/hint-f64-nullable.json: #/properties/a/x-nish/type: `f64` has no nullable form: typed JSON holds a nullable number only as a `JsonNumber`

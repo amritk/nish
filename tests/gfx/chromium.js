@@ -80,13 +80,14 @@ const TYPES = {
 const standInSource = `const standIn = (side) => {
   const frame = { texture: null, format: null };
   const context = {
-    configure({ device, format }) {
+    configure({ device, format, viewFormats = [] }) {
       if (frame.texture !== null) frame.texture.destroy();
       frame.format = format;
       frame.texture = device.createTexture({
         size: [canvas.width, canvas.height],
         format,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        viewFormats,
       });
       frame.device = device;
     },

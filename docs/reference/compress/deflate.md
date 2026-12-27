@@ -155,6 +155,15 @@ allows. A block ends after 16,383 symbols.
 
 </scalar-detail>
 
+<scalar-detail title="Small bodies">
+
+`compressSmall` is one more way to find the matches, for a
+message of a few kilobytes that is compressed whole: two candidates a hash
+and a one-position look-ahead for short matches only, whatever the level of
+the `Deflater`. The blocks are written as every level writes them.
+
+</scalar-detail>
+
 <scalar-detail title="Decompression is bounded and total">
 
 `Inflater.decompress` writes at most
@@ -521,6 +530,7 @@ class Deflater
 | --- | --- |
 | `new Deflater(level: i32)` | A compressor at `level`, 0 to 9; another level panics. |
 | `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Compresses `src[off .. off + len)` into `out` from `at` as one raw DEFLATE stream, and answers where it ends, or `DEFLATE_NO_ROOM` when `out` cannot hold it: `deflateBound(len)` bytes always can, or `DEFLATE_ERR_WINDOW`, writing nothing, when a window lies outside its array. Allocates nothing. |
+| `compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one raw DEFLATE stream, tuned for short inputs such as an HTTP response body, and answers where it ends. It writes whichever is smallest of a dynamic, a fixed and a stored block, so on a body of a few kilobytes it is about the size level 1 writes, and between `FixedDeflater` and level 1 in time. Calls may be mixed with `compress`. An input of any length is accepted; the compressor's `level` matters only past index 2^30 - 1. Allocates nothing. |
 
 ### FixedDeflater
 

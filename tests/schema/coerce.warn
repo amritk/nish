@@ -1,0 +1,1 @@
+schema: coerce.json: warning: #/properties/tags/default: a `string[]` field cannot hold ["new"]; it starts at []

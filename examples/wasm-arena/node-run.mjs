@@ -6,8 +6,10 @@
 //   node examples/wasm-arena/node-run.mjs <out>/web <frames> [seed]
 //
 // Prints one JSON line: frames, ticks, hash, the input as replay's run-length
-// arguments, and whether memory's byteLength and the arena's mark held still
-// across every frame.
+// arguments, the size of the program's memory (memory 0, which `--memory`
+// fixes: `nish_memory_bytes()` on a two-memory link, `memory.buffer` on one),
+// and whether it, the exported memory's byteLength and the arena's mark held
+// still across every frame.
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -37,6 +39,9 @@ const renderer = {
 }
 const arena = page.startArena(fs.readFileSync(path.join(dir, "client.wasm")), renderer, seed, frames * 8 + 8)
 const byteLength = arena.module.memory.buffer.byteLength
+const programBytes = () =>
+  raw.nish_memory_bytes === undefined ? byteLength : Number(raw.nish_memory_bytes())
+const arenaBytes = programBytes()
 const mark = raw.nish_arena_mark()
 // Mostly 60 Hz, with a dropped frame (two ticks) and a short one (none) in each cycle.
 const dtOf = (f) => {
@@ -55,7 +60,11 @@ for (let f = 0; f < frames; f++) {
     arena.release(word >> 8)
   }
   arena.frame(dtOf(f))
-  if (arena.module.memory.buffer.byteLength !== byteLength || raw.nish_arena_mark() !== mark) {
+  if (
+    arena.module.memory.buffer.byteLength !== byteLength ||
+    programBytes() !== arenaBytes ||
+    raw.nish_arena_mark() !== mark
+  ) {
     steady = false
   }
 }
@@ -68,6 +77,7 @@ console.log(
     hash: arena.hash(),
     runs: page.runs(arena.log, arena.logged()),
     byteLength,
+    arenaBytes,
     steady,
     webgpu: arena.webgpu,
     drawn,

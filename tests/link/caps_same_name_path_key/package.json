@@ -1,0 +1,16 @@
+{
+  "name": "caps-same-name-path-key",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_app": [
+          "net"
+        ],
+        "pkg_app/node_modules/pkg_http": [
+          "net"
+        ]
+      }
+    }
+  }
+}

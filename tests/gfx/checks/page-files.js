@@ -13,6 +13,7 @@ const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
 const SPRITE = "page-gfx-sprite.mjs"
 const AUDIO = "page-gfx-audio.mjs"
 const ADVICE = "page-gfx-advice.mjs"
+const MESH = "page-gfx-mesh.mjs"
 const SOCKET = "page-socket.mjs"
 const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
 const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
@@ -85,6 +86,33 @@ const CHECKS = [
     },
   },
   {
+    what: "a game that draws its own passes and no mesh asks for none of the optional files",
+    scenario: "passes",
+    want: { started: [], files: [], errors: [], destroyed: false },
+  },
+  {
+    what: "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other",
+    scenario: "mesh",
+    want: { started: [MESH], files: [MESH], errors: [] },
+  },
+  {
+    what: "a mesh file that did not load is named, and the device goes",
+    scenario: "mesh",
+    missing: true,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${MESH} did not load, which a game that draws meshes needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
+    what: "a device that refuses a game's pass resources is named to the page, and the device goes",
+    scenario: "broken",
+    want: { threw: { message: "no pipeline layout", advice: null }, destroyed: true },
+  },
+  {
     what: "a browser with no adapter has the advice file alone",
     scenario: "refused",
     want: { files: [ADVICE], advised: true, logged: [] },
@@ -101,6 +129,20 @@ const CHECKS = [
 ]
 
 const MUTANTS = [
+  {
+    guard: "drops the scene only inside the `try` that made it",
+    was: "  } catch (e) {\n    for (const t of made) {",
+    to: "  } catch (e) {\n    let dropSized;\n    for (const t of made) {",
+    scenario: "broken",
+    moves: "threw",
+  },
+  {
+    guard: "fetches the mesh file for every game that draws its own passes",
+    was: "if (game.layout?.GFX_MESH_INSTANCES !== undefined) {",
+    to: "if (true) {",
+    scenario: "passes",
+    moves: "files",
+  },
   {
     guard: "asks for the sprite file at the first frame",
     was: "  renderer.ready(game.views().storage);\n",
@@ -206,7 +248,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing`. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, MESH, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(

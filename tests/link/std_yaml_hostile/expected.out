@@ -1,0 +1,62 @@
+alias 1: one
+alias 3: two
+alias in its own anchor's repeat: two
+unknown and recursive aliases: 2
+  UNRESOLVED_ALIAS@40
+  RECURSIVE_ALIAS@49
+anchors end with their document: 1
+  UNRESOLVED_ALIAS@9
+tag: tag:two,t
+a repeated handle, and one past its document: 2
+  DUPLICATE_DIRECTIVE@18
+  UNKNOWN_TAG_HANDLE@55
+equal keys, each spelled another way: 2
+  DUPLICATE_KEY@28
+  DUPLICATE_KEY@37
+a scalar key equal to an alias: 2
+  DUPLICATE_KEY@27
+  DUPLICATE_KEY@54
+a hundred aliases in keys: 0
+as much as the limit: 0
+one byte more than the limit: 1
+  EXPANSION_LIMIT@66957
+a limit in each of two documents: 2
+keys known to be unique past the limit: false
+limited with uniqueKeys off: true
+a few single pairs: 0
+limited in single pairs: true
+a repeat after the limit: 2
+  EXPANSION_LIMIT@49252
+  DUPLICATE_KEY@152026
+colliding keys: linear
+  diagnostics: 0 and 0
+an alias in collection keys: linear
+  diagnostics: 1 and 1
+an alias as the key: linear
+  diagnostics: 500 and 137
+scalar keys after an alias: linear
+  diagnostics: 0 and 1
+alias keys past the limit: linear
+  diagnostics: 473 and 90
+blank lines after a literal block: linear
+  diagnostics: 0 and 1
+blank lines after a folded block: linear
+  diagnostics: 0 and 1
+blank lines after a stripped block: linear
+  diagnostics: 0 and 1
+blank lines after a kept block: linear
+  diagnostics: 0 and 1
+blank lines after an empty block: linear
+  diagnostics: 0 and 1
+blank lines after a literal block in collection keys: linear
+  diagnostics: 0 and 1
+many anchors: linear
+  diagnostics: 0 and 0
+many tag handles: linear
+  diagnostics: 0 and 0
+a long tag prefix: linear
+  diagnostics: 1 and 1
+small documents after a large one: linear
+  diagnostics: 0 and 0
+small maps after a large one: linear
+  diagnostics: 0 and 0

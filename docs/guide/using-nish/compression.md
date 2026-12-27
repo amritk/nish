@@ -313,25 +313,27 @@ Compressing costs CPU on every response, and a body that already fits in one
 TCP segment arrives no sooner gzipped. An `HttpCompressor` sends the
 compressed form only when it is worth it:
 
-- `minLength`: shorter bodies are sent as they are, uncompressed.
-- `minSaving` and `minSavingPercent`: the compressed body must be at least
-  that many bytes, and that percentage, smaller. By default any saving counts.
-- `segmentMode`: `respondEncoded` sends the compressed response only when,
-  head included, it takes fewer TCP segments than the plain one. Segments
-  are this many bytes, the first of these that is set: the connection's own
-  `mss`, if you set it after accepting it; the compressor's `mss`, if you
-  set it (it starts at 0, unset; a value you set, even 1448, wins over the
-  socket's); the MSS
-  `Http1Server` read from the connection's socket when it accepted it,
-  where the platform reports one (`TCP_INFO` on Linux, `TCP_MAXSEG` on
-  macOS; `Http1TlsServer` reads none); otherwise `HTTP_DEFAULT_MSS` (1448,
-  an Ethernet path's). `segmentMss(enc)` on the connection answers which.
+`minLength`: shorter bodies are sent as they are, uncompressed.
 
-  Each accept starts a connection with neither its own `mss` nor its socket's
-  MSS set, so one peer's MSS never reaches the next. A response that already
-  fits in one segment as it is, head and body, is sent as it is without running
-  the encoder at all, and carries no `Vary`: gzip could not make it arrive any
-  sooner. Larger responses are compressed first and then compared.
+`minSaving` and `minSavingPercent`: the compressed body must be at least
+that many bytes, and that percentage, smaller. By default any saving counts.
+
+`segmentMode`: `respondEncoded` sends the compressed response only when,
+head included, it takes fewer TCP segments than the plain one. Segments
+are this many bytes, the first of these that is set: the connection's own
+`mss`, if you set it after accepting it; the compressor's `mss`, if you
+set it (it starts at 0, unset; a value you set, even 1448, wins over the
+socket's); the MSS
+`Http1Server` read from the connection's socket when it accepted it,
+where the platform reports one (`TCP_INFO` on Linux, `TCP_MAXSEG` on
+macOS; `Http1TlsServer` reads none); otherwise `HTTP_DEFAULT_MSS` (1448,
+an Ethernet path's). `segmentMss(enc)` on the connection answers which.
+
+Each accept starts a connection with neither its own `mss` nor its socket's
+MSS set, so one peer's MSS never reaches the next. A response that already
+fits in one segment as it is, head and body, is sent as it is without running
+the encoder at all, and carries no `Vary`: gzip could not make it arrive any
+sooner. Larger responses are compressed first and then compared.
 
 When a body does not pay, it goes out as it is and the compressed bytes are
 dropped. After each call, `decision` says what happened and why:
@@ -343,9 +345,16 @@ does for your traffic.
 Bodies up to `fixedLimit` (16 KB) go through a small-body encoder: one
 fixed-Huffman block with a 32 KB window, whose output depends on the body
 alone. On 0.5 to 16 KB of JSON it runs 2.5 to 5.5 times faster than
-`DEFLATE_FAST`, and its output is about a third larger. Larger bodies use the level you gave. To force one
-encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
-`HTTP_ENCODER_LEVEL`.
+`DEFLATE_FAST`, and its output is about a third larger. Larger bodies use the
+level you gave. To force one encoder for every size, set `encoder`:
+
+- `HTTP_ENCODER_FIXED`: the small-body encoder above, for the least CPU time.
+- `HTTP_ENCODER_SMALL`: `compressSmall`, which gives each body its own Huffman
+  codes. On a few kilobytes of JSON its output is about the size of
+  `DEFLATE_FAST`'s in less time, but it is slower than the fixed codes.
+  Choose it when bytes on the wire cost you more than CPU time. The level
+  makes no difference to it, except for bytes past the first GiB of an array.
+- `HTTP_ENCODER_LEVEL`: the level you gave.
 
 <!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -410,6 +419,13 @@ number when `dst` runs out of room before the member ends (or a window is
 outside its array); send the body as it is then. `gzipFixedBound(n)` bytes
 always hold the member. Module storage is one copy per process, so a
 `parallelMap` body or a spawned task that calls it is refused.
+
+For a smaller member, keep a `GzipCompressor` and call
+`compressSmall(src, off, len, out, at, room)`. It writes the member into at most
+`room` bytes of `out` from `at` and returns where the member ends, or
+`DEFLATE_NO_ROOM` when it does not fit. Per block it picks whichever of its
+own codes, the fixed ones or no compression is smallest. `compressBound(n)`
+bytes always hold the member.
 
 <!-- nish:ok -->
 ```ts

@@ -1,0 +1,100 @@
+{
+  "title": "HintNameClass",
+  "type": "object",
+  "required": [
+    "listed",
+    "flagged",
+    "merged",
+    "map",
+    "maybe"
+  ],
+  "properties": {
+    "listed": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "x-nish": {
+        "name": "Listed"
+      }
+    },
+    "flagged": {
+      "nullable": true,
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "x-nish": {
+        "name": "Flagged"
+      }
+    },
+    "merged": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        },
+        {
+          "type": "object",
+          "required": [
+            "m"
+          ],
+          "properties": {
+            "m": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "x-nish": {
+        "name": "Merged"
+      }
+    },
+    "map": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "x-nish": {
+        "name": "labels"
+      }
+    },
+    "maybe": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "x-nish": {
+        "name": "counts"
+      }
+    }
+  },
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+schema: refused/coerce-union-items.json: #/properties/a: coerce class `CoerceUnionItems` cannot repair `CoerceUnionItemsA[]`: only a `| null` field of its own holds a union there; leave the class strict

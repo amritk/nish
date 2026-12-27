@@ -4,7 +4,7 @@
 // process; it prints one JSON line. argv[2] is the page module, a copy whose
 // optional files each push their name onto `pageFiles` when they run, and
 // argv[3] the scenario.
-import { fakePage, gfxModule } from "./fake-page.mjs"
+import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
 const [, , pageUrl, scenario] = process.argv
 /** What each scenario's game keeps and draws; `gpu: false` is a browser with no adapter. */
@@ -17,6 +17,9 @@ const SCENARIOS = {
   late: { made: true },
   later: { makesLater: true },
   sound: { sound: true },
+  passes: { passes: true },
+  mesh: { passes: true, mesh: true },
+  broken: { passes: true, broken: true },
   refused: { gpu: false },
 }
 const wanted = SCENARIOS[scenario]
@@ -54,6 +57,33 @@ module.storage.GFX_SPRITES_USED = new Int32Array([wanted.made ? 1 : 0])
 if (wanted.sound) {
   module.layout.GFX_AUDIO = { at: 2048, length: 8 }
 }
+if (wanted.passes) {
+  const names = ["GFX_PASS_STATE", "GFX_PASS_TARGETS", "GFX_PASS_SHADERS", "GFX_PASS_SHADER_BYTES"]
+  names.push("GFX_PASS_SHADER_ERRORS", "GFX_PASS_COMPUTES", "GFX_PASS_STORAGES", "GFX_PASS_COMPUTE_ERRORS")
+  names.push("GFX_PASS_COMMANDS", "GFX_PASS_UNIFORMS", "GFX_PASS_PENDING", "GFX_PASS_BINDS", "GFX_PASS_WRITES")
+  names.forEach((name, i) => {
+    module.layout[name] = { at: 4096 + i * 512, length: 64 }
+    module.storage[name] = new Float64Array(64)
+  })
+  device.pushErrorScope = () => undefined
+  device.popErrorScope = async () => null
+  device.createBindGroupLayout = () => ({})
+  device.limits = { maxStorageBuffersPerShaderStage: 8 }
+  device.createPipelineLayout = () => {
+    if (wanted.broken) {
+      throw new Error("no pipeline layout")
+    }
+    return {}
+  }
+}
+if (wanted.mesh) {
+  const names = ["GFX_MESH_INSTANCES", "GFX_MESH_FRAME", "GFX_MESH_POOL", "GFX_MESH_INDICES", "GFX_MESH_TABLE"]
+  names.push("GFX_MESH_ATTRIBUTES")
+  names.forEach((name, i) => {
+    module.layout[name] = { at: 16384 + i * 512, length: 64 }
+    module.storage[name] = new Float32Array(64)
+  })
+}
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
 const game = {
   start: () => {},
@@ -66,15 +96,11 @@ const game = {
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
     }
   },
+  // A hook that records nothing: with the pass storage, a game's own passes.
+  ...(wanted.passes ? { scene: () => undefined } : {}),
   ...module,
 }
 const errors = []
-/** Every settled promise's turn, a file's import included. */
-const settle = async () => {
-  for (let i = 0; i < 20; i++) {
-    await new Promise(setImmediate)
-  }
-}
 const answer = {}
 let running = null
 try {

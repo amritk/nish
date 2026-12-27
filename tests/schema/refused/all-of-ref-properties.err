@@ -1,0 +1,1 @@
+schema: refused/all-of-ref-properties.json: #/properties/pet/allOf/0/properties: `properties` beside `$ref` would change the schema it names; only annotations are read there

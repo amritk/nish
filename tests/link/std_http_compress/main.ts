@@ -34,6 +34,7 @@ import {
   HTTP_COMPRESS_TOO_SMALL,
   HTTP_ENCODER_FIXED,
   HTTP_ENCODER_LEVEL,
+  HTTP_ENCODER_SMALL,
   HTTP_OFFER_DEFLATE,
   HTTP_OFFER_GZIP,
   HttpCompressor,
@@ -610,6 +611,43 @@ export const main = (): number => {
     t.eqI32("runs: wraps to -2^31", p.encoderRuns, -2147483648)
     p.encoderRuns = 2147483647
     t.ok("runs: so does compressAnyway", p.compressAnyway(HTTP_CODING_GZIP, body, 0, 40) > 0 && p.encoderRuns === -2147483648)
+  }
+
+  // --- The small encoder ---------------------------------------------------------
+  {
+    const inflate = new ZlibDecompressor()
+    const want: u8[] = new Array<u8>(70000)
+    const direct = new GzipCompressor(DEFLATE_FAST)
+    const n: i32 = direct.compressSmall(body, 0, 5221, want, 0, 70000)
+    // Level 9, so an answer from the constructor's level would differ.
+    const p = new HttpCompressor(9, 256, 65536)
+    const fixedLen: i32 = p.compress(HTTP_CODING_GZIP, body, 0, 5221)
+    p.encoder = HTTP_ENCODER_SMALL
+    const g: i32 = p.compress(HTTP_CODING_GZIP, body, 0, 5221)
+    t.ok(`small: compressSmall's member (${g} bytes), under the fixed encoder's (${fixedLen})`, g > 0 && g === n && g < fixedLen && same(want, p.output, 0, g))
+    t.ok("small: gunzips back", gunzip.decompress(p.output, 0, g, back, 0, 70000) === 5221 && same(body, back, 0, 5221))
+    const z: i32 = p.compress(HTTP_CODING_DEFLATE, body, 0, 5221)
+    t.eqI32("small: deflate is 12 bytes under gzip", z, g - 12)
+    t.ok("small: a zlib header, FLEVEL 0", p.output[0] === 0x78 && p.output[1] === 0x01)
+    t.ok("small: and inflates back", inflate.decompress(p.output, 0, z, back, 0, 70000) === 5221 && same(body, back, 0, 5221))
+    // Past fixedLimit it is still the small encoder's.
+    const large: u8[] = json(40000)
+    const l: i32 = direct.compressSmall(large, 0, 40000, want, 0, 70000)
+    t.ok("small: whatever fixedLimit says", p.compress(HTTP_CODING_GZIP, large, 0, 40000) === l && same(want, p.output, 0, l))
+    // The threshold is the room the encoder gets: exactly enough, then one byte short.
+    p.minSaving = 5221 - g
+    t.eqI32("small: exactly the saving asked", p.compress(HTTP_CODING_GZIP, body, 0, 5221), g)
+    p.minSaving = 5221 - g + 1
+    t.eqI32("small: one byte more is too little", p.compress(HTTP_CODING_GZIP, body, 0, 5221), -1)
+    t.eqI32("small: TOO_LITTLE_SAVED", p.decision, HTTP_COMPRESS_TOO_LITTLE_SAVED)
+    t.eqI32("small: deflate has the 12 bytes gzip lacks", p.compress(HTTP_CODING_DEFLATE, body, 0, 5221), g - 12)
+    // compressAnyway, under every threshold.
+    const a: i32 = p.compressAnyway(HTTP_CODING_GZIP, body, 0, 5221)
+    t.ok("small anyway: compressSmall's member", a === n && direct.compressSmall(body, 0, 5221, want, 0, 70000) === n && same(want, p.output, 0, n))
+    const az: i32 = p.compressAnyway(HTTP_CODING_DEFLATE, body, 0, 5221)
+    t.ok("small anyway: deflate, FLEVEL 0", az === n - 12 && p.output[0] === 0x78 && p.output[1] === 0x01)
+    const e: i32 = p.compressAnyway(HTTP_CODING_GZIP, body, 0, 0)
+    t.ok("small anyway: an empty body", e > 0 && gunzip.decompress(p.output, 0, e, back, 0, 70000) === 0)
   }
 
   // --- deflate -------------------------------------------------------------------

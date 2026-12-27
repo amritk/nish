@@ -53,6 +53,20 @@ const VARIANT = "a variant `jsonDecodeUnion` reads, which does not coerce in thi
 const HOLDS_UNION =
   "holds a union that is not `| null` (or one in an array or map), which a coerce class refuses"
 const CASES = new Map([
+  ["json_check_no_panic", {}],
+  [
+    "json_check_state",
+    {
+      // The header the marker reads is one line; this class spreads its own.
+      edits: [["shapes.ts", "json = {\n    coerce: true,", "json = { coerce: true,"]],
+    },
+  ],
+  [
+    "json_check_threads",
+    {
+      skip: "it decodes on threads a C source starts, where the capture's lines would interleave; `json_check_state` decodes the same kinds of rows on one",
+    },
+  ],
   ["json_coerce", {}],
   [
     "json_coerce_differential",
@@ -60,6 +74,7 @@ const CASES = new Map([
       skip: "its own S/C twins already decode every body it writes under both, the generated corpus this differential keeps",
     },
   ],
+  ["json_constraint_number_no_panic", {}],
   ["json_constraints", {}],
   [
     "json_enum_string",
@@ -337,7 +352,9 @@ const runCopy = (nish, name, dir) => {
         .readFileSync(argsFile, "utf8")
         .trim()
         .split(/\s+/)
-        .filter((a) => a && a !== "--allow-panics")
+        // The capture shim has panic sites, so a case that denies them is
+        // compared without its flag; the link suite compiles it with it.
+        .filter((a) => a && a !== "--allow-panics" && a !== "--deny-panics")
     : []
   const r = spawnSync(nish, ["run", "--allow-panics", ...args, path.join(dir, "main.ts")], {
     cwd: dir,

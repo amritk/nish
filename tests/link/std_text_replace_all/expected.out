@@ -1,0 +1,18 @@
+PASS  hits inside the text
+PASS  adjacent hits
+PASS  nothing but hits
+PASS  a hit at each end
+PASS  the whole text is one hit
+PASS  no hit
+PASS  a needle longer than the text
+PASS  an empty text
+PASS  an empty needle
+PASS  a needle that overlaps itself
+PASS  a needle that overlaps itself inside
+PASS  an empty replacement
+PASS  an empty replacement of the whole text
+PASS  a replacement that holds the needle
+PASS  needles longer than a byte
+PASS  a text with many hits and texts with few are both answered
+PASS  many hits in one text cost under eight times the same hits in short ones
+replaceAll: 17 passed, 0 failed, 0 skipped

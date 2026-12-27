@@ -135,6 +135,7 @@ import {
   HPACK_LIST_TOO_LARGE,
   HpackDecoder,
   HpackEncoder,
+  HpackRepeat,
   hpackHuffmanLength,
 } from "nish/net/hpack"
 import {
@@ -577,8 +578,18 @@ export class Http2Connection {
   output: u8[]
   /** The header block being gathered across CONTINUATION frames. */
   private block: u8[]
-  /** Where a response's header block is encoded, emptied and reused. */
-  private encoded: u8[]
+  /**
+   * Where a response's header block is encoded, and the last one, which a response that repeats it sends again.
+   * @internal Read by `tests/link/net_hpack_repeat`; not for callers.
+   */
+  headBlock: HpackRepeat
+  /**
+   * The same for trailers, apart because a response with them sends both blocks in turn.
+   * @internal Read by `tests/link/net_hpack_repeat`; not for callers.
+   */
+  trailerBlock: HpackRepeat
+  /** No fields, for a block that is only `:status` and `date`. */
+  private noFields: u8[][]
   /** The HPACK decoder for the peer's header blocks; `restart` empties its table. */
   decoder: HpackDecoder
   /** The HPACK encoder for responses; every field is a literal without indexing, so its table stays empty. */
@@ -645,6 +656,10 @@ export class Http2Connection {
   outputStart: i32 = 0
   /** Where the bytes to send end in `output`. */
   outputEnd: i32 = 0
+  /** The stream whose DATA frame ends the output, none of it sent yet, or 0: `endData` may still mark it. */
+  private lastDataOn: i32 = 0
+  /** Where that frame starts in `output`. */
+  private lastDataAt: i32 = 0
   private blockLength: i32 = 0
   /** The stream the open header block is on, or 0 when none is open. */
   private blockStream: i32 = 0
@@ -728,7 +743,9 @@ export class Http2Connection {
     this.input = this.empty
     this.output = this.empty
     this.block = this.empty
-    this.encoded = []
+    this.headBlock = new HpackRepeat()
+    this.trailerBlock = new HpackRepeat()
+    this.noFields = []
     this.decoder = new HpackDecoder(HPACK_DEFAULT_TABLE_SIZE, config.maxHeaderListSize)
     this.encoder = new HpackEncoder(HPACK_DEFAULT_TABLE_SIZE)
     this.fields = new HttpFields()
@@ -962,6 +979,7 @@ export class Http2Connection {
     this.outputStart = 0
     this.outputEnd = 0
     this.outputUsed = 0
+    this.lastDataOn = 0
   }
 
   /** Gives `block` back, zeroing what was gathered into it. */
@@ -995,14 +1013,16 @@ export class Http2Connection {
 
   /**
    * Ends the connection where it stands, for a carrier that closes it: every
-   * buffer is given back, zeroed, with what was unread or unsent, and the
-   * connection answers H2_ERROR until `restart`. `errorCode` is left as it was.
+   * buffer is given back, zeroed, with what was unread or unsent, the header
+   * blocks kept to repeat are emptied, and the connection answers H2_ERROR until `restart`. `errorCode` is left as it was.
    */
   drop(): void {
     this.giveInput()
     this.giveOutput()
     this.blockStream = 0
     this.giveBlock()
+    this.headBlock.cut(toU32(0))
+    this.trailerBlock.cut(toU32(0))
     this.prefaceOwed = false
     this.state = H2_STATE_FAILED
   }
@@ -1143,7 +1163,14 @@ export class Http2Connection {
   /** The room left at the end of the output, once what was sent is moved out of the way. */
   private room(): i32 {
     this.holdOutput()
-    const end: i32 = http2Compact(this.output, this.outputStart, this.outputEnd)
+    const { outputStart: start, lastDataAt: at } = this
+    const end: i32 = http2Compact(this.output, start, this.outputEnd)
+    // The last DATA frame moves with the rest, unless some of it has been sent.
+    if (start >= 0 && at >= start) {
+      this.lastDataAt = at - start
+    } else {
+      this.lastDataOn = 0
+    }
     this.outputEnd = end
     this.outputStart = 0
     const size: i32 = toI32(this.output.length)
@@ -1159,6 +1186,7 @@ export class Http2Connection {
   /** Appends a frame a writer put at the end of the output, when it fit (`end >= 0`), and answers whether it did. */
   private wrote(end: i32): boolean {
     if (end >= 0) {
+      this.lastDataOn = 0
       this.outputEnd = end
       this.outputUsed = end > this.outputUsed ? end : this.outputUsed
     }
@@ -1719,14 +1747,17 @@ export class Http2Connection {
    */
   private tooLarge(id: i32): void {
     // The control reserve holds this with its date: under fifty bytes.
-    this.encodeStatus(H2_STATUS_TOO_LARGE, true)
-    const n: i32 = toI32(this.encoded.length)
+    const head: HpackRepeat = this.headBlock
+    const withDate: boolean = toI32(this.date.length) > 0
+    const same: u32 = this.repeated(head, H2_STATUS_TOO_LARGE, withDate, this.noFields, this.noFields)
+    this.encodeBlock(head, same, H2_STATUS_TOO_LARGE, withDate, this.noFields, this.noFields)
+    const n: i32 = toI32(head.block.length)
     this.wrote(
       http2WriteHeaders(
         this.output,
         this.outputEnd,
         id,
-        this.encoded,
+        head.block,
         H2_ZERO,
         n,
         H2_FLAG_END_STREAM | H2_FLAG_END_HEADERS,
@@ -1739,29 +1770,111 @@ export class Http2Connection {
   }
 
   /**
-   * Empties `encoded` and starts a block with `:status`, or with nothing for
-   * 0 (trailers), then with `date` when `withDate` and the status is final.
-   * Both are literals without indexing, so the dynamic table never moves:
-   * `date` is the static table's name 33 and a value of 29 bytes, in Huffman
-   * when that is shorter.
+   * How many leading fields of the block `encodeBlock` would make from the
+   * same arguments are the ones `kept` holds. It changes nothing the block
+   * depends on, so a caller may still decide not to send. A block that owes a
+   * table size update repeats nothing: the update goes before its first field.
+   * `statusValue` spells `status` afterwards, for `encodeBlock` to encode.
    */
-  private encodeStatus(status: i32, withDate: boolean): void {
-    while (toI32(this.encoded.length) > 0) {
-      this.encoded.pop()
+  private repeated(kept: HpackRepeat, status: i32, withDate: boolean, names: u8[][], values: u8[][]): u32 {
+    let same: u32 = 0
+    if (status > 0) {
+      this.spellStatus(status)
     }
+    if (this.encoder.owedMinimum >= 0) {
+      return same
+    }
+    if (status > 0) {
+      if (!kept.holds(same, this.statusName, this.statusValue)) {
+        return same
+      }
+      same += 1
+    }
+    if (withDate) {
+      if (!kept.holds(same, this.dateName, this.date)) {
+        return same
+      }
+      same += 1
+    }
+    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
+      if (!kept.holds(same, names[k], values[k])) {
+        return same
+      }
+      same += 1
+    }
+    return same
+  }
+
+  /**
+   * Makes `kept.block` the block of `:status`, or nothing for 0 (trailers),
+   * then `date` when `withDate`, then `names`/`values`, encoding only what
+   * follows the first `same` fields, which `repeated` found there already, just
+   * before, from the same arguments.
+   * Every field is a literal without indexing or one the static table holds,
+   * so the dynamic table never moves and a field's bytes are the same in any
+   * block. A sensitive field (`httpFieldSensitive`) ends what is kept.
+   */
+  private encodeBlock(
+    kept: HpackRepeat,
+    same: u32,
+    status: i32,
+    withDate: boolean,
+    names: u8[][],
+    values: u8[][]
+  ): void {
+    const owed: boolean = this.encoder.owedMinimum >= 0
+    kept.cut(same)
+    let at: u32 = 0
+    if (status > 0) {
+      if (at >= same) {
+        this.encoder.encodeField(kept.block, this.statusName, this.statusValue, HPACK_INDEX_WITHOUT, false)
+        kept.keep(this.statusName, this.statusValue)
+      }
+      at += 1
+    }
+    if (withDate) {
+      if (at >= same) {
+        this.encodeOne(kept, this.dateName, this.date)
+      }
+      at += 1
+    }
+    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
+      if (at >= same) {
+        this.encodeOne(kept, names[k], values[k])
+      }
+      at += 1
+    }
+    if (owed) {
+      // The first field's bytes hold the size update, which only this block sends.
+      kept.forget()
+    }
+  }
+
+  /** Encodes one field onto `kept.block`, and keeps it unless it is sensitive. */
+  private encodeOne(kept: HpackRepeat, name: u8[], value: u8[]): void {
+    // One choice covers the name and the value, so Huffman is taken only
+    // when it shortens the value and does not lengthen the name: neither
+    // string is then longer than `sendHead`'s bound counted it.
+    const huffman: boolean =
+      hpackHuffmanLength(this.encoder.huffman, value, H2_ZERO, toI32(value.length)) < toI32(value.length) &&
+      hpackHuffmanLength(this.encoder.huffman, name, H2_ZERO, toI32(name.length)) <= toI32(name.length)
+    if (httpFieldSensitive(name)) {
+      kept.stop()
+      this.encoder.encodeField(kept.block, name, value, HPACK_INDEX_NEVER, huffman)
+    } else {
+      this.encoder.encodeField(kept.block, name, value, HPACK_INDEX_WITHOUT, huffman)
+      kept.keep(name, value)
+    }
+  }
+
+  /** Writes `status`, 100 to 999, into `statusValue`. */
+  private spellStatus(status: i32): void {
     // `statusValue` is made with three digits and never resized.
     const digits: u8[] = this.statusValue
     if (status > 0 && toI32(digits.length) >= 3) {
       digits[0] = toU8(status / 100 + H2_DIGIT_ZERO)
       digits[1] = toU8(((status / 10) % 10) + H2_DIGIT_ZERO)
       digits[2] = toU8((status % 10) + H2_DIGIT_ZERO)
-      this.encoder.encodeField(this.encoded, this.statusName, digits, HPACK_INDEX_WITHOUT, false)
-    }
-    if (withDate && status >= 200 && toI32(this.date.length) > 0) {
-      const huffman: boolean =
-        hpackHuffmanLength(this.encoder.huffman, this.date, H2_ZERO, toI32(this.date.length)) <
-        toI32(this.date.length)
-      this.encoder.encodeField(this.encoded, this.dateName, this.date, HPACK_INDEX_WITHOUT, huffman)
     }
   }
 
@@ -1950,7 +2063,16 @@ export class Http2Connection {
    * moves for a block that was not.
    */
   private sendHead(s: Http2Stream, status: i32, names: u8[][], values: u8[][], endStream: boolean): i32 {
-    if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
+    // The server's `date` goes on a final response unless the program sent
+    // its own, so a response never carries two.
+    const withDate: boolean = status >= 200 && toI32(this.date.length) > 0 && !http2NamesHoldDate(names)
+    const kept: HpackRepeat = status > 0 ? this.headBlock : this.trailerBlock
+    const same: u32 = this.repeated(kept, status, withDate, names, values)
+    // The check reads nothing but the fields, so ones that all match a block already sent pass it again.
+    const lead: u64 = toU64(status > 0 ? 1 : 0) + toU64(withDate ? 1 : 0)
+    const checked: boolean =
+      toI32(names.length) === toI32(values.length) && toU64(same) === lead + toU64(toI64(names.length))
+    if (!checked && httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
       return H2_INVALID
     }
     // A literal costs its strings and at most eleven bytes of prefixes; two
@@ -1960,9 +2082,6 @@ export class Http2Connection {
     for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
       bound = bound + toU64(toI64(names[k].length)) + toU64(toI64(values[k].length)) + toU64(11)
     }
-    // The server's `date` goes on a final response unless the program sent
-    // its own, so a response never carries two.
-    const withDate: boolean = status >= 200 && toI32(this.date.length) > 0 && !http2NamesHoldDate(names)
     if (withDate) {
       bound = bound + toU64(toI64(this.dateName.length)) + toU64(toI64(this.date.length)) + toU64(11)
     }
@@ -1977,20 +2096,9 @@ export class Http2Connection {
     if (need > toU64(toI64(this.bodyRoom()))) {
       return toU64(toI64(this.output.length)) < need + toU64(H2_CONTROL_RESERVE) ? H2_INVALID : H2_AGAIN
     }
-    this.encodeStatus(status, withDate)
-    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
-      const value: u8[] = values[k]
-      // One choice covers the name and the value, so Huffman is taken only
-      // when it shortens the value and does not lengthen the name: neither
-      // string is then longer than the bound above counted it.
-      const name: u8[] = names[k]
-      const huffman: boolean =
-        hpackHuffmanLength(this.encoder.huffman, value, H2_ZERO, toI32(value.length)) < toI32(value.length) &&
-        hpackHuffmanLength(this.encoder.huffman, name, H2_ZERO, toI32(name.length)) <= toI32(name.length)
-      const indexing: i32 = httpFieldSensitive(name) ? HPACK_INDEX_NEVER : HPACK_INDEX_WITHOUT
-      this.encoder.encodeField(this.encoded, name, value, indexing, huffman)
-    }
-    const total: i32 = toI32(this.encoded.length)
+    this.encodeBlock(kept, same, status, withDate, names, values)
+    const block: u8[] = kept.block
+    const total: i32 = toI32(block.length)
     let at: i32 = 0
     let first: boolean = true
     while (first || at < total) {
@@ -2003,8 +2111,8 @@ export class Http2Connection {
         (last ? H2_FLAG_END_HEADERS : H2_ZERO) | (first && endStream ? H2_FLAG_END_STREAM : H2_ZERO)
       this.wrote(
         first
-          ? http2WriteHeaders(this.output, this.outputEnd, s.id, this.encoded, at, chunk, flags, H2_NO_PAD)
-          : http2WriteContinuation(this.output, this.outputEnd, s.id, this.encoded, at, chunk, flags)
+          ? http2WriteHeaders(this.output, this.outputEnd, s.id, block, at, chunk, flags, H2_NO_PAD)
+          : http2WriteContinuation(this.output, this.outputEnd, s.id, block, at, chunk, flags)
       )
       at = end
       first = false
@@ -2079,7 +2187,9 @@ export class Http2Connection {
    * window, the connection's window, and the output allow, in frames no
    * larger than the peer's SETTINGS_MAX_FRAME_SIZE, and answers how much.
    * END_STREAM goes on the last frame when `endStream` and every byte was
-   * taken; `len` 0 with `endStream` sends an empty DATA that ends the stream.
+   * taken. `len` 0 with `endStream` ends the stream: on its last DATA frame
+   * while that is the newest frame in the output and unsent, and otherwise
+   * with an empty DATA frame.
    * Answers `H2_AGAIN` when nothing could be taken — after H2_WINDOW for the
    * stream or the connection, or once the output has drained, it may be
    * tried again — and `H2_CLOSED` for a stream with no final response head
@@ -2121,7 +2231,8 @@ export class Http2Connection {
       // `chunk` is at most `len - sent`, so each i64 sum below is inside `buf`'s window and fits an i32.
       const after: i32 = toI32(toI64(sent) + toI64(n))
       const last: boolean = endStream && after === len
-      this.wrote(
+      const start: i32 = this.outputEnd
+      const wrote: boolean = this.wrote(
         http2WriteData(
           this.output,
           this.outputEnd,
@@ -2133,6 +2244,10 @@ export class Http2Connection {
           H2_NO_PAD
         )
       )
+      if (wrote) {
+        this.lastDataOn = id
+        this.lastDataAt = start
+      }
       s.sendWindow = http2Minus(s.sendWindow, chunk)
       this.sendWindow = http2Minus(this.sendWindow, chunk)
       sent = after
@@ -2141,14 +2256,36 @@ export class Http2Connection {
       if (this.bodyRoom() < H2_FRAME_HEADER_SIZE) {
         return H2_AGAIN
       }
-      this.wrote(
-        http2WriteData(this.output, this.outputEnd, id, buf, off, H2_ZERO, H2_FLAG_END_STREAM, H2_NO_PAD)
-      )
+      if (!this.endData(id)) {
+        this.wrote(
+          http2WriteData(this.output, this.outputEnd, id, buf, off, H2_ZERO, H2_FLAG_END_STREAM, H2_NO_PAD)
+        )
+      }
     }
     if (endStream && sent === len) {
       this.localEnd(s)
     }
     return sent === 0 && len > 0 ? H2_AGAIN : sent
+  }
+
+  /**
+   * Sets END_STREAM on stream `id`'s last DATA frame when that frame still
+   * ends the output and none of it has been sent: whether it did. `room`,
+   * called just before, has already let go of a frame partly sent.
+   */
+  private endData(id: i32): boolean {
+    const { output, lastDataAt: at } = this
+    if (
+      this.lastDataOn !== id ||
+      at < 0 ||
+      toI32(output.length) < H2_FRAME_HEADER_SIZE ||
+      at > toI32(output.length) - 9
+    ) {
+      return false
+    }
+    // The flags follow the 24-bit length and the type (RFC 9113 §4.1).
+    output[at + 4] = toU8(H2_FLAG_END_STREAM)
+    return true
   }
 
   /**

@@ -1809,7 +1809,7 @@ What it costs, one pull request:
   read.
 - No rolling-freeze cost. `src/` gains a flag and uses no new construct, and
   the prebuilt compiler stays baseline (§5). The change still runs `node
-  tests/run.js wasi` and `node tests/run.js performance` and regenerates the
+  tests/run.js wasi` and `node tests/run.js selfhost` and regenerates the
   checked goldens, as every `src/` change does.
 
 S7, which was to come first, is already built (#561).

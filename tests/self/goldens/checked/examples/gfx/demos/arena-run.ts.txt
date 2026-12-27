@@ -264,7 +264,7 @@ function rumble(input: GfxInput, low: f64, high: f64, ms: i32): void -> @rumble
   sharedWrite: +0:7
   escaping: high low ms
   calls: nish.gfxPadRumble
-  pointer input: size=64 writesThrough=false captured=false
+  pointer input: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:12 p: i32 (let)
   callee -1:36 gfxPadRumble -> @nish.gfxPadRumble
@@ -272,7 +272,7 @@ function answer(input: GfxInput): void -> @answer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: llvm.fptosi.sat.i32.f64 play rumble
-  pointer input: size=64 writesThrough=false captured=false passedTo=rumble#0 rumble#0 rumble#0 rumble#0
+  pointer input: size=104 writesThrough=false captured=false passedTo=rumble#0 rumble#0 rumble#0 rumble#0
   stackSites=0 stackLocals=0
   local -16:9 n: i32 (const)
   local -15:12 i: i32 (let)
@@ -395,7 +395,7 @@ function control(input: GfxInput): void -> @control
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: arenaBot arenaReset arenaWorldX arenaWorldY demoHeight demoWidth hudStick inMute keep keepStick llvm.fptosi.sat.i32.f64 mapOf nish.GfxActionMap.down nish.GfxActionMap.pressed nish.GfxActionMap.update nish.GfxActionMap.x nish.GfxActionMap.y nish.GfxStick.update nish.gfxMute nish.gfxMuted nish_floor restore stickHomeX stickOf
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxStick.update#1 nish.GfxStick.update#1 nish.GfxActionMap.update#1
+  pointer input: size=104 writesThrough=false captured=false passedTo=nish.GfxStick.update#1 nish.GfxStick.update#1 nish.GfxActionMap.update#1
   stackSites=0 stackLocals=0
   local -25:9 w: f64 (const)
   callee -25:18 demoWidth -> @demoWidth

@@ -28,6 +28,8 @@
  * member does not fit or a window is outside its array; a caller sends the
  * body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
  * `GzipFixedCompressor` writes the same bytes from tables it owns.
+ * `GzipCompressor.compressSmall` spends 2 to 2.8 times as long on dynamic
+ * codes, for a member about the size level 1 writes.
  *
  * **Reading is strict.** A header with a method other than 8 or a reserved
  * flag bit is `GZIP_ERR_HEADER`; `FEXTRA`, `FNAME`, `FCOMMENT` and `FHCRC` are
@@ -89,7 +91,8 @@ export const GZIP_ERR_FINISHED: i32 = -20
 
 /**
  * A window outside its array, answered with nothing read or written by
- * `GzipCompressor.compress`, `GzipFixedCompressor.compress`, `gzipInto`,
+ * `GzipCompressor.compress` and `compressSmall`,
+ * `GzipFixedCompressor.compress`, `gzipInto`,
  * `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
  * and `GzipReader.feed` and `read`. It changes no state: the call may be
  * made again with a window that fits.
@@ -193,11 +196,34 @@ const gzipWriteHeader = (out: u8[], at: i32, level: i32): i32 => {
 }
 
 /**
+ * How far `gzipReadHeader` got through the name and comment of a header whose
+ * input ended inside them, so that reading it again with more input goes on
+ * from there and looks at each of their bytes once.
+ */
+class GzipHeaderScan {
+  /** The flag of the last of the two fields to have ended: 0, 8 (FNAME) or 16 (FCOMMENT). */
+  field: i32 = 0
+  /**
+   * The first byte not yet looked at, counted from the member's first byte so
+   * that it holds when the input is moved in its buffer; 0 before the fields.
+   */
+  at: i32 = 0
+
+  /** Forgets the header read, for the next member's. */
+  reset(): void {
+    this.field = 0
+    this.at = 0
+  }
+}
+
+/**
  * Reads a member header at `src[p .. end)`: answers the index of the DEFLATE
  * stream after it, `DEFLATE_ERR_TRUNCATED` when the input ends inside it,
- * or `GZIP_ERR_HEADER`.
+ * or `GZIP_ERR_HEADER`. After `DEFLATE_ERR_TRUNCATED` the same header may be
+ * read again with more input and the same `scan`; `scan` is `reset` before
+ * each member.
  */
-const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
+const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 => {
   // Positions are added in i64 and every byte is read through `gzipByte`:
   // the callers' windows lie inside `src`, but the prover does not carry
   // that into this function. Each step is checked against `end` before it
@@ -233,8 +259,11 @@ const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
     }
     q = toI32(toI64(q) + toI64(xlen) + 2)
   }
+  if (scan.at > 0) {
+    q = toI32(toI64(p) + toI64(scan.at))
+  }
   for (let field: i32 = 8; field <= 16; field += 8) {
-    if ((flags & field) !== 0) {
+    if ((flags & field) !== 0 && field > scan.field) {
       // FNAME, then FCOMMENT: zero-terminated.
       let c: i32 = gzipByte(src, q)
       while (q < end && c > 0) {
@@ -242,9 +271,12 @@ const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
         c = gzipByte(src, q)
       }
       if (q >= end || c < 0) {
+        scan.at = toI32(toI64(q) - toI64(p))
         return DEFLATE_ERR_TRUNCATED
       }
       q = toI32(toI64(q) + 1)
+      scan.field = field
+      scan.at = toI32(toI64(q) - toI64(p))
     }
   }
   if ((flags & 2) !== 0) {
@@ -328,6 +360,50 @@ export class GzipCompressor {
       return DEFLATE_NO_ROOM
     }
     const end: i32 = this.deflater.compress(src, off, len, out, body)
+    return end < 0
+      ? DEFLATE_NO_ROOM
+      : gzipTrailer(out, end, this.crc.update(toU32(0), src, off, len), toU32(len))
+  }
+
+  /**
+   * Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip
+   * member with `Deflater.compressSmall`, the encoder for short inputs such
+   * as an HTTP response body, and answers where it ends. The level
+   * matters only past index 2^30 - 1. `compressBound(len)` always fits, and a
+   * caller passing the most it will take learns that the input does not shrink.
+   * A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing.
+   *
+   * @param src The array that holds the data to compress.
+   * @param off Where in `src` the data starts.
+   * @param len How many bytes of data to compress.
+   * @param out The caller's array the member is written into.
+   * @param at Where in `out` the member starts.
+   * @param room How many bytes of `out` from `at` the member may use; the
+   *   window `out[at .. at + room)` must lie inside `out`.
+   * @returns The index in `out` one past the member's last byte, so the
+   *   member is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
+   *   bytes of `out[at .. at + room)` may have been overwritten and mean
+   *   nothing; or `GZIP_ERR_WINDOW`, with nothing written.
+   */
+  compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 {
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, room)) {
+      return GZIP_ERR_WINDOW
+    }
+    if (room < GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE) {
+      return DEFLATE_NO_ROOM
+    }
+    const body: i32 = gzipWriteHeader(out, at, 1)
+    if (body < 0) {
+      return DEFLATE_NO_ROOM
+    }
+    const end: i32 = this.deflater.compressSmall(
+      src,
+      off,
+      len,
+      out,
+      body,
+      toI32(toI64(room) - toI64(GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE))
+    )
     return end < 0
       ? DEFLATE_NO_ROOM
       : gzipTrailer(out, end, this.crc.update(toU32(0), src, off, len), toU32(len))
@@ -555,11 +631,13 @@ export const gzipInto = (src: u8[], srcOff: i32, srcLen: i32, dst: u8[], dstOff:
 export class GzipDecompressor {
   private readonly inflater: Inflater
   private readonly crc: Crc32
+  private readonly scan: GzipHeaderScan
 
   /** Builds the tables. */
   constructor() {
     this.inflater = new Inflater()
     this.crc = new Crc32()
+    this.scan = new GzipHeaderScan()
   }
 
   /**
@@ -633,7 +711,8 @@ export class GzipDecompressor {
     let first: boolean = true
     while (first || p < end) {
       first = false
-      const body: i32 = gzipReadHeader(this.crc, src, p, end)
+      this.scan.reset()
+      const body: i32 = gzipReadHeader(this.crc, src, p, end, this.scan)
       if (body < 0) {
         return body
       }
@@ -1008,6 +1087,8 @@ export class GzipWriter {
 export class GzipReader {
   private readonly inflater: Inflater
   private readonly crc: Crc32
+  /** How far the member header being read has been looked at. */
+  private readonly scan: GzipHeaderScan
   /** Input not yet decoded. */
   private readonly input: u8[]
   /** The decoded window: history from `windowStart`, unread output from `readPos` to `writePos`. */
@@ -1049,6 +1130,7 @@ export class GzipReader {
     this.inflater = new Inflater()
     this.crc = new Crc32()
     this.input = new Array<u8>(GZIP_READER_INPUT)
+    this.scan = new GzipHeaderScan()
     // The window and 64 KB of output to hand out after it, as a literal the
     // prover reads.
     this.output = new Array<u8>(98304)
@@ -1069,6 +1151,7 @@ export class GzipReader {
 
   /** Begins a new body, dropping any input and output left over. */
   start(): void {
+    this.scan.reset()
     this.inStart = 0
     this.inEnd = 0
     this.readPos = 0
@@ -1210,7 +1293,7 @@ export class GzipReader {
           this.phase = 3
           return 0
         }
-        const body: i32 = gzipReadHeader(this.crc, this.input, this.inStart, this.inEnd)
+        const body: i32 = gzipReadHeader(this.crc, this.input, this.inStart, this.inEnd, this.scan)
         if (body === DEFLATE_ERR_TRUNCATED) {
           if (this.more) {
             if (this.inputRoomRaw() === 0 && this.inStart === 0) {
@@ -1224,6 +1307,7 @@ export class GzipReader {
           return body
         }
         this.inStart = body
+        this.scan.reset()
         this.inflater.reset()
         this.histStart = this.writePos
         this.checksum = 0

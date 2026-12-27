@@ -452,45 +452,53 @@ options are checked where the class is declared, whether or not any call
 decodes the class. There are nine, each a literal and none a default
 other than being absent:
 
-- `rename`, an object mapping a field to its key on the wire, a string
-  literal of any bytes. `{"user_id":7}` is decoded into `userId` and
-  `userId` is encoded as `"user_id"`; the field's own name is then a key
-  no field has. The key is dispatched like any other, escapes and
-  non-ASCII included. Without it a field's key is its name.
-- `optional`, an array of field names whose key may be missing. A missing
-  one sets the field to its default, on a fresh object and on one
-  decoded into again, so a reused object keeps nothing an earlier input
-  gave it, and allocates nothing to do it. An optional field's default is
-  its initializer, or, with none, what its constructor assigns it once and
-  unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
-  class (`JsonNumber` included) whose constructor only assigns defaults.
-  Such a default is reset in place: the array or map is emptied and the
-  object's fields reset, so a reference kept to it from an earlier
-  decoding sees the reset. A key that is given is read like any other: once, and of
-  its field's type. Without it every field is required and a missing key is
-  `JSON_DECODE_MISSING`.
-- `presence`, described below. Without it nothing is recorded.
-- `tag`, a string literal: what a variant of a tagged union writes as its
-  tag, described below. Without it, or with `tag: ""`, the tag is the enum
-  member's name, or for a string enum the member's string.
-- `unwrap`, a string literal: the one field besides its tag that a variant
-  of a union is read and written as, alone, so that the union's decoder
-  picks the variant by the JSON kind of the value's first token. Every
-  variant of such a union is unwrapped, each a different kind.
-- `ref`, `true` or `false`: whether the class's `string | null` field
-  `ref` reads the object's `$ref` key, described below. Without it, or
-  with `ref: false`, `$ref` is a key like any other.
-- `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
-  keeps every key the class does not declare, described below. Without it
-  such a key is `JSON_DECODE_UNKNOWN`, or skipped under
-  `ignoreUnknown`.
-- `unknown`, `"ignore"` or `"error"`: what a key the class does not
-  declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
-  decoder's `ignoreUnknown` says. It is the class's alone: a nested class
-  follows its own. Without it the decoder decides.
-- `constraints`, an object mapping a field to an object of JSON Schema
-  validation keywords, described below. Without it a field is checked
-  for its type alone, by exactly the code a class without it has.
+`rename`, an object mapping a field to its key on the wire, a string
+literal of any bytes. `{"user_id":7}` is decoded into `userId` and
+`userId` is encoded as `"user_id"`; the field's own name is then a key
+no field has. The key is dispatched like any other, escapes and
+non-ASCII included. Without it a field's key is its name.
+
+`optional`, an array of field names whose key may be missing. A missing
+one sets the field to its default, on a fresh object and on one
+decoded into again, so a reused object keeps nothing an earlier input
+gave it, and allocates nothing to do it. An optional field's default is
+its initializer, or, with none, what its constructor assigns it once and
+unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
+class (`JsonNumber` included) whose constructor only assigns defaults.
+Such a default is reset in place: the array or map is emptied and the
+object's fields reset, so a reference kept to it from an earlier
+decoding sees the reset. A key that is given is read like any other: once, and of
+its field's type. Without it every field is required and a missing key is
+`JSON_DECODE_MISSING`.
+
+`presence`, described below. Without it nothing is recorded.
+
+`tag`, a string literal: what a variant of a tagged union writes as its
+tag, described below. Without it, or with `tag: ""`, the tag is the enum
+member's name, or for a string enum the member's string.
+
+`unwrap`, a string literal: the one field besides its tag that a variant
+of a union is read and written as, alone, so that the union's decoder
+picks the variant by the JSON kind of the value's first token. Every
+variant of such a union is unwrapped, each a different kind.
+
+`ref`, `true` or `false`: whether the class's `string | null` field
+`ref` reads the object's `$ref` key, described below. Without it, or
+with `ref: false`, `$ref` is a key like any other.
+
+`rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+keeps every key the class does not declare, described below. Without it
+such a key is `JSON_DECODE_UNKNOWN`, or skipped under
+`ignoreUnknown`.
+
+`unknown`, `"ignore"` or `"error"`: what a key the class does not
+declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
+decoder's `ignoreUnknown` says. It is the class's alone: a nested class
+follows its own. Without it the decoder decides.
+
+`constraints`, an object mapping a field to an object of JSON Schema
+validation keywords, described below. Without it a field is checked
+for its type alone, by exactly the code a class without it has.
 
 </scalar-detail>
 
@@ -708,8 +716,10 @@ is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
 its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
 bound fails unless the ordered test passes, so `NaN` fails every one; a
 `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
-number's text. A length counts code points. A pattern is compiled on
-each check and tested in time linear in the string. The checks are
+number's text. A length counts code points. A pattern is compiled
+once per decoder and tested in time linear in the string, and what the
+`multipleOf`s of one input divide in decimal is bounded by
+`JsonLimits.maxMultipleOfSteps`. The checks are
 `nish/json-constraints`'s, linked only into a program with a class that
 declares `constraints`.
 A `null` in a `| null` field is not checked. Encoding checks nothing.
@@ -1531,10 +1541,10 @@ class JsonCoerceDecoder
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request. Besides what it decodes, a
-`pattern`, `uniqueItems` or `multipleOf` constraint allocates in
-`nish/json-constraints`: the regex and its match, the sorted copy, the
-number's text.
+connection and `reset` it per request. Besides what it decodes, two
+constraints allocate in `nish/json-constraints`: a `pattern` the first time
+this decoder checks it, which `reset` keeps, and `uniqueItems` its sorted
+copy on each check.
 
 ```ts
 class JsonDecoder
@@ -1573,7 +1583,7 @@ class JsonDecoder
 | `nextElement(): boolean` | Whether the open array has another element, whose first token is then held for the read that follows. |
 | `nextField(): boolean` | Reads the next key of the open object, or its end. |
 | `number(n: JsonNumber): void` | The next value as a `JsonNumber`: its text, copied into `n`'s bytes exactly as the input writes it. Anything but a number is `JSON_DECODE_TYPE`, and `n` keeps the number it held. Its bytes are reused, and grown only for a longer number. |
-| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown` and `maxMapKeys`, and clearing any error and the count of map keys taken. |
+| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown`, `maxMapKeys` and the patterns compiled so far, and clearing any error, the count of map keys taken and the `multipleOf` steps spent. |
 | `string(cur: string): string` | The next value as a string: `cur` itself when the input's string is equal to it, which allocates nothing, and a new string otherwise. |
 | `stringArray(xs: string[]): string[]` | The next value as an array whose every element is a string, read as `string(cur)` reads one, each against the string its slot holds, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` grows nothing. Only the container is reused: an element whose text changed is a new string. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
 | `stringArrayOrNull(xs: string[] \| null): string[] \| null` | The next value as `null`, or as an array `stringArray` reads, into `xs` when it is an array and into a new one when it is `null`. |
@@ -1620,7 +1630,7 @@ class JsonNumber
 | `isI64(): boolean` | Whether the number is an `i64`. |
 | `isU64(): boolean` | Whether the number is a `u64`. |
 | `setText(text: string): boolean` | Sets the text to `text` when it is one JSON number and nothing else; any other text leaves the number as it was. |
-| `text(): string` | The number's text. |
+| `text(): string` | The number's text, exactly as it was decoded or set. |
 | `u64(): u64` | The number as a `u64`. |
 
 ### JsonRaw

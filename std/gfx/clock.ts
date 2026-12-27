@@ -223,13 +223,31 @@ export const GFX_APP_WIDTH: i32 = 7
 export const GFX_APP_HEIGHT: i32 = 8
 /** `GFX_APP`'s slot for the highest device pixel ratio the canvas is backed at, 0 for no cap. */
 export const GFX_APP_MAX_PIXEL_RATIO: i32 = 15
+/** `GFX_APP`'s slot for the window's samples a pixel, 1 or 4. */
+export const GFX_APP_WINDOW_SAMPLES: i32 = 16
+/** `GFX_APP`'s slot for the depth format a pass into the window tests against, 0 for none. */
+export const GFX_APP_WINDOW_DEPTH: i32 = 17
+/** `GFX_APP`'s slot that is 1 for a window drawn through its sRGB view. */
+export const GFX_APP_WINDOW_SRGB: i32 = 18
+
+/**
+ * Whether `samples` and `depth` are ones a pass into the window can take: 1
+ * or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`,
+ * by number, since a game with no pass of its own keeps none of that module.
+ *
+ * @param samples an `App`'s `windowSamples`
+ * @param depth its `windowDepth`
+ * @returns whether both are
+ */
+export const gfxWindowKnown = (samples: i32, depth: i32): boolean =>
+  (samples === 1 || samples === 4) && (depth === 0 || depth === 0x2e || depth === 0x30)
 
 /**
  * An app's settings, where both runners read them: `runApp` writes them, and
  * natively reads them back itself, while in the browser `nish/page/gfx` reads
  * them once `start` returns. The slots are the `GFX_APP_` constants.
  */
-export const GFX_APP = new Float64Array(16)
+export const GFX_APP = new Float64Array(19)
 
 /**
  * Asks for one more frame under `GFX_RUN_WAIT_EVENTS`: the runner draws it

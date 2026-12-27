@@ -18,10 +18,15 @@
 // capability whole -- is growth like a new capability. A bare name records
 // the capability whole, so every row written before arguments stays valid.
 //
-// The writer is byte-stable -- packages sorted, each row in the fixed
-// capability order, two-space indentation and a trailing newline -- so the
-// file diffs as cleanly as the change that moved it. The reader is as strict
-// as the manifest's `"nish"` field is read (`src/driver/manifest.ts`): one object
+// A row is keyed by the package's name. When the program loads a second
+// package of that name, from a directory the root package does not resolve
+// the name to, its key is `name@./path`, that directory from the root
+// package's (`Compilation.lockRows`), so neither is held to the other's row.
+//
+// The writer is byte-stable -- packages sorted by name and then directory,
+// each row in the fixed capability order, two-space indentation and a
+// trailing newline -- so the file diffs as cleanly as the change that moved
+// it. The reader is as strict as the manifest's `"nish"` field is read (`src/driver/manifest.ts`): one object
 // whose only keys are `version`, which is 1, and `packages`, each written
 // once; each package named once, its row an array of capability names, each
 // written once. Anything else is refused where it is written, since a

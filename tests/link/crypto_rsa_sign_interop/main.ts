@@ -5,6 +5,8 @@
 // from the PKCS #1 DER its library wrote by `rsaParsePrivateKey` and from its
 // PKCS #8 PEM by `x509ParseRsaPrivateKey`, and both loads must sign every case
 // to the same bytes; keys outside what nish signs with must be refused by both.
+// A target with a wide multiply takes 64-bit digits at NIST's three sizes, so
+// Go's keys of odd limb counts (odd.ts) are there for its 32-bit loop.
 import { Secret, wipe } from "nish:secret";
 import {
   rsaParsePrivateKey,
@@ -18,6 +20,7 @@ import { RSA_HASH_SHA256, RsaPublicKey, rsaParsePublicKey, rsaVerifyPss } from "
 import { x509ParseRsaPrivateKey } from "nish/crypto/x509";
 import { fromHex, toHex } from "../crypto_wycheproof_rsa/hex";
 import { InteropCase, InteropKey, libraryCases, libraryKeys, nistCases, nistKeys, refusedKeys } from "./vectors";
+import { oddCases, oddKeys } from "./odd";
 
 /** What one set of keys and its cases came to. */
 class Counts {
@@ -186,6 +189,12 @@ export const main = (): i32 => {
 
   const rk: InteropKey[] = refusedKeys();
   t.check(`rsaParsePrivateKey and x509ParseRsaPrivateKey each refuse every one of the ${toI32(rk.length)} keys outside 2048 to 4096 bits or with e of 2^32 or more (${names(rk)})`, refusals(rk) === toI32(rk.length));
+
+  const ok: InteropKey[] = oddKeys();
+  const oc: InteropCase[] = oddCases();
+  const odd: Counts = underKeys(ok, oc);
+  t.check(`each of the ${toI32(ok.length)} keys whose modulus and halves have an odd number of 32-bit limbs (${names(ok)}) loads from PKCS #1 DER and from PKCS #8 PEM`, odd.loaded === toI32(ok.length));
+  t.check(`rsaSignPssSha256Salted gives each of the ${toI32(oc.length)} signatures Go made under a fixed salt, or OpenSSL and pyca under an empty one, byte for byte from either load, and each verifies under rsaVerifyPss`, odd.salted === toI32(oc.length) && odd.saltedOk === odd.salted && odd.pemOk === odd.salted && odd.verified === odd.salted);
   console.log(`rsa sign interop: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
   return t.failed === 0 ? 0 : 1;
 };

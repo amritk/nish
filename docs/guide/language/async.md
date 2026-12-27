@@ -179,7 +179,7 @@ up after `ms` milliseconds and answer `false`.
 `false` when the system cannot make the poller they wait on, or when the
 poller's wait fails: every task waiting on a socket wakes with `false`, and
 the timers keep running. Treat that `false` as you would a closed socket. None
-of them is a [panic site](../../reference/language/semantics-decisions.md#panic-sites),
+of them is a [panic site](../../reference/language/semantics-decisions/panic-sites.md),
 so a program that awaits one builds without `--allow-panics`.
 
 A task can also be cancelled. `taskId()` answers the running task's handle;

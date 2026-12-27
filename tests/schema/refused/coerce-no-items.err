@@ -1,0 +1,1 @@
+schema: refused/coerce-no-items.json: #/properties/a: no initial value is valid (minItems 1), and coerce class `CoerceNoItems` repairs a bad value to it; allow `null`, or leave the class strict

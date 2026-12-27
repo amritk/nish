@@ -1,0 +1,1 @@
+Class `Shared` is declared in package the program itself and again in package `clash_class`; an exported class or interface name is still program-wide, so two packages cannot both declare it

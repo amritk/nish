@@ -26,7 +26,7 @@ stages:
   - id: s2-read
     title: WP106 S2 — reading a let
     goal: A call-mode arrow reads a let that no arrow of the call assigns as the value it has at the call, which is Node's value; starts only once the S1 note is merged
-    verification: fnarg_capture_let (golden .ll, llvm-as, native round trip, differential against Node) passes, the reject cases for the kept modes pass, reject_fnarg_capture_write and reject_foreach_capture_sum still pass, the tests/fix fnarg-capture-let and fnarg-nofix-capture-assigned cases are narrowed to the kept modes, every command under Verification passes, and each corpus program that now compiles has a file exit DECLARED entry in tests/nish-cmp.js
+    verification: fnarg_capture_let (golden .ll, llvm-as, native round trip, differential against Node) passes, the reject cases for the kept modes pass, reject_fnarg_capture_write and reject_foreach_capture_sum still pass, the tests/fix fnarg-capture-let and fnarg-nofix-capture-assigned cases are narrowed to the kept modes, every command under Verification passes, and each corpus program that now compiles has a file exit DECLARED entry in a file of its own under tests/nish-cmp/
     issue: 3158
     todos:
       - id: s2-lift
@@ -211,4 +211,4 @@ node tests/nish-cmp.js
 node tests/nish-cmp.js --no-sidecars
 ```
 
-`tests/run.js` takes a substring of a case or check name. A corpus program that was refused for NL2585 or NL2586 and now compiles gets a `file: "exit"` `DECLARED` entry in `tests/nish-cmp.js`.
+`tests/run.js` takes a substring of a case or check name. A corpus program that was refused for NL2585 or NL2586 and now compiles gets a `file: "exit"` `DECLARED` entry in a file of its own under `tests/nish-cmp/`.

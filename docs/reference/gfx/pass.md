@@ -10,16 +10,28 @@ import {
   GFX_BLEND_ALPHA,
   GFX_BLEND_NONE,
   GFX_COMMAND_FLOATS,
+  GFX_COMPARE_ALWAYS,
+  GFX_COMPARE_EQUAL,
+  GFX_COMPARE_GREATER,
+  GFX_COMPARE_GREATER_EQUAL,
+  GFX_COMPARE_LESS,
+  GFX_COMPARE_LESS_EQUAL,
   GFX_COMPUTE_INTS,
   GFX_COMPUTE_UNDECLARED,
   GFX_COMPUTE_UNIFORM_BINDING,
+  GFX_DEPTH_BINDING,
   GFX_DEPTH_OFF,
+  GFX_DEPTH_SAMPLER_BINDING,
   GFX_DEPTH_TEST,
   GFX_DEPTH_TEST_WRITE,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_DEPTH32F,
+  GFX_FORMAT_NONE,
   GFX_FORMAT_RGBA16F,
   GFX_FORMAT_RGBA8,
   GFX_FORMAT_RGBA8_SRGB,
   GFX_FORMAT_SCENE,
+  GFX_FORMAT_WINDOW,
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
   GFX_MAX_COMMANDS,
@@ -37,8 +49,10 @@ import {
   GFX_MAX_WRITE_FLOATS,
   GFX_OP_DISPATCH,
   GFX_OP_DRAW,
+  GFX_OP_MESH,
   GFX_OP_PASS,
   GFX_OP_WRITE,
+  GFX_PASS_BYTES_AT,
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES,
@@ -46,6 +60,10 @@ import {
   GFX_PASS_COMPUTE_ERRORS,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_GROUPS_BUILT_AT,
+  GFX_PASS_MESHES_AT,
+  GFX_PASS_MESH_INDEX_WORDS_AT,
+  GFX_PASS_MESH_INSTANCE_FLOATS_AT,
+  GFX_PASS_MESH_VERTEX_WORDS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
   GFX_PASS_SCENE_DRAWN_AT,
@@ -62,17 +80,30 @@ import {
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
   GFX_PASS_UNIFORM_FLOATS,
+  GFX_PASS_WINDOW_DEPTH_AT,
+  GFX_PASS_WINDOW_DRAWN_AT,
+  GFX_PASS_WINDOW_HEIGHT_AT,
+  GFX_PASS_WINDOW_WIDTH_AT,
   GFX_PASS_WRITES,
   GFX_SHADER_BUILT,
+  GFX_SHADER_COMPARE_AT,
+  GFX_SHADER_CULL_AT,
   GFX_SHADER_DEAD,
+  GFX_SHADER_DEPTH_AT,
+  GFX_SHADER_ENTRIES_AT,
   GFX_SHADER_ERROR_BYTES,
   GFX_SHADER_INTS,
+  GFX_SHADER_LAYOUT_AT,
   GFX_SHADER_PENDING,
+  GFX_SHADER_SAMPLES_AT,
   GFX_SHADER_UNDECLARED,
   GFX_STORAGE_BINDING,
   GFX_TARGET_FLOATS,
   GFX_TARGET_SCENE,
+  GFX_TARGET_WINDOW,
+  GfxTargetDesc,
   gfxBind,
+  gfxBindDepth,
   gfxCompute,
   gfxComputeError,
   gfxDispatch,
@@ -80,20 +111,32 @@ import {
   gfxDrawInstanced,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassCompareKnown,
   gfxPassComputeBuilt,
   gfxPassComputeEntry,
   gfxPassComputeSource,
+  gfxPassCopyBytes,
+  gfxPassDeclareShader,
+  gfxPassDepth,
+  gfxPassDraw,
   gfxPassGroupsRebuilt,
   gfxPassHeight,
   gfxPassMarkPost,
   gfxPassPresent,
+  gfxPassRefuse,
   gfxPassReset,
+  gfxPassSamplesKnown,
   gfxPassScale,
   gfxPassSceneFormat,
   gfxPassSceneSize,
   gfxPassShaderBuilt,
+  gfxPassShaderDepthState,
+  gfxPassShaderEntry,
+  gfxPassShaderSamples,
   gfxPassShaderSource,
   gfxPassWidth,
+  gfxPassWindow,
+  gfxPassWindowFrame,
   gfxPassesReady,
   gfxShader,
   gfxShaderBlend,
@@ -106,6 +149,7 @@ import {
   gfxTargetDepth,
   gfxTargetScaled,
   gfxTargetScaledDepth,
+  gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass";
 ```
@@ -141,6 +185,12 @@ app.post = (t: f64): void => {
 <scalar-card title="gfx​Bind" icon="phosphor/regular/function" href="#gfxbind">
 
 Names the target the next draws sample at `binding`, until the next `gfxBind` of it or `gfxPass`.
+
+</scalar-card>
+
+<scalar-card title="gfx​Bind​Depth" icon="phosphor/regular/function" href="#gfxbinddepth">
+
+Names the target whose depth the next draws sample at binding 8 (`GFX_DEPTH_BINDING`, `texture_depth_2d`), until the next bind or `gfxPass`.
 
 </scalar-card>
 
@@ -186,6 +236,12 @@ For a runner: begins a frame's recording, with nothing recorded, the scene prese
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Compare​Known" icon="phosphor/regular/function" href="#gfxpasscompareknown">
+
+For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*` value.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Compute​Built" icon="phosphor/regular/function" href="#gfxpasscomputebuilt">
 
 For a runner: records whether `compute` built, and for one that did not, the first bytes of why.
@@ -201,6 +257,30 @@ For a runner: the entry point's name of `compute`, as `gfxCompute` took it.
 <scalar-card title="gfx​Pass​Compute​Source" icon="phosphor/regular/function" href="#gfxpasscomputesource">
 
 For a runner: the WGSL of `compute`, as `gfxCompute` took it.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Copy​Bytes" icon="phosphor/regular/function" href="#gfxpasscopybytes">
+
+For nish/gfx/mesh: copies `text`'s bytes into `GFX_PASS_SHADER_BYTES` after those already declared, without claiming them.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Declare​Shader" icon="phosphor/regular/function" href="#gfxpassdeclareshader">
+
+For `nish/gfx/mesh` and this module: declares a shader of depth format `depth`, 0 for none, that neither tests nor writes it until `gfxPassShaderDepthState` says how.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Depth" icon="phosphor/regular/function" href="#gfxpassdepth">
+
+Sets the depth the pass just opened clears its target to, in place of 1.0.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Draw" icon="phosphor/regular/function" href="#gfxpassdraw">
+
+For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a draw into the open pass, with every check that is the same for both ops.
 
 </scalar-card>
 
@@ -228,9 +308,21 @@ Names the target the window shows this frame, stretched over it: the scene unles
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Refuse" icon="phosphor/regular/function" href="#gfxpassrefuse">
+
+For nish/gfx/mesh: marks the frame not ready, for a refused record.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Reset" icon="phosphor/regular/function" href="#gfxpassreset">
 
-For a runner: forgets every target, shader, compute shader and storage, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage and mesh, before a game's `setup`.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Samples​Known" icon="phosphor/regular/function" href="#gfxpasssamplesknown">
+
+For `nish/gfx/mesh` and this module: whether a target or a shader may have `samples` samples: 1 or 4, the two counts every WebGPU device takes.
 
 </scalar-card>
 
@@ -258,6 +350,24 @@ For a runner: records whether `shader` built, and for one that did not, the firs
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Shader​Depth​State" icon="phosphor/regular/function" href="#gfxpassshaderdepthstate">
+
+For `nish/gfx/mesh` and this module: sets what declared shader `id` does with the depth of its target.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Shader​Entry" icon="phosphor/regular/function" href="#gfxpassshaderentry">
+
+For a runner: the name of `shader`'s vertex or fragment entry point.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Shader​Samples" icon="phosphor/regular/function" href="#gfxpassshadersamples">
+
+For `nish/gfx/mesh`: sets the samples of the targets declared shader `id` draws into, 1 until then.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Shader​Source" icon="phosphor/regular/function" href="#gfxpassshadersource">
 
 For a runner: the WGSL of `shader`, as `gfxShader` took it.
@@ -267,6 +377,18 @@ For a runner: the WGSL of `shader`, as `gfxShader` took it.
 <scalar-card title="gfx​Pass​Width" icon="phosphor/regular/function" href="#gfxpasswidth">
 
 The open pass's target's width, in pixels.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Window" icon="phosphor/regular/function" href="#gfxpasswindow">
+
+For a runner: says what a pass into `GFX_TARGET_WINDOW` draws into, before `App.setup` and at every window size.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Window​Frame" icon="phosphor/regular/function" href="#gfxpasswindowframe">
+
+For a runner: whether the frame just recorded draws into the window's own texture and is ready to be, so it has no scene and no upscale.
 
 </scalar-card>
 
@@ -338,13 +460,25 @@ Declares a target that follows the scene's size: each side the scene's divided b
 
 <scalar-card title="gfx​Target​Scaled​Depth" icon="phosphor/regular/function" href="#gfxtargetscaleddepth">
 
-Declares a target as `gfxTargetScaled` does, with a depth attachment as `gfxTargetDepth`'s, made again with its colour when the window is resized.
+Declares a target as `gfxTargetScaled` does, with a depth attachment as `gfxTargetDepth`'s, made again with its colour when a resize changes the size.
+
+</scalar-card>
+
+<scalar-card title="gfx​Target​With" icon="phosphor/regular/function" href="#gfxtargetwith">
+
+Declares the target `desc` describes: of a fixed size when it has a width and a height, which `divisor` is then not read for, else following the scene's size as `gfxTargetScaled` does.
 
 </scalar-card>
 
 <scalar-card title="gfx​Uniform" icon="phosphor/regular/function" href="#gfxuniform">
 
 Sets float `index` of the uniform block the next draw or dispatch takes, binding 4: `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector `i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`.
+
+</scalar-card>
+
+<scalar-card title="Gfx​Target​Desc" icon="phosphor/regular/cube" href="#gfxtargetdesc">
+
+What `gfxTargetWith` declares a target from.
 
 </scalar-card>
 
@@ -366,11 +500,14 @@ makes no GPU call.
 Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
 textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
 shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
-nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
-both stages read, all in group 0. A draw has no vertex buffer; its
-shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
-draws one triangle that covers the target, and `gfxDrawInstanced` draws
-its vertices once per `@builtin(instance_index)`. A texture binding
+nearest sampler, 6 a read-only storage buffer (`var<storage, read>`)
+both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, and 8
+and 9 a target's depth and its comparison sampler, all in group 0. A draw
+here has no vertex buffer (`gfxDrawMesh` of `nish/gfx/mesh` draws one that
+has); its shader makes positions from `@builtin(vertex_index)`, so
+`gfxDraw(s, 3)` draws one triangle that covers the target, and
+`gfxDrawInstanced` draws its vertices once per
+`@builtin(instance_index)`. A texture binding
 nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
 `gfxStorageBind` reads a 256-byte one.
 
@@ -400,14 +537,39 @@ that tests against it (`GFX_DEPTH_TEST`) or tests and writes
 `GFX_LOAD_CLEAR` clears depth to 1.0. Every other shader is
 `GFX_DEPTH_OFF`, and in a target with depth neither tests nor writes.
 
+`gfxTargetWith` declares a target that names its depth format, and may
+have no colour (`GFX_FORMAT_NONE`); `nish/gfx/mesh`'s `GfxShaderDesc`
+names a shader's depth format, compare, write and bias, and with no
+fragment entry a shader that draws depth only. `gfxPassDepth` changes the
+depth a pass clears to: 0.0 for reversed depth, where nearer is greater.
+
+A target `gfxTargetWith` declares with `sampled` is one whose depth a draw
+reads: `gfxBindDepth` binds it at `GFX_DEPTH_BINDING` as a
+`texture_depth_2d`, beside a linear `sampler_comparison` at
+`GFX_DEPTH_SAMPLER_BINDING` that passes where the reference is no farther
+than the depth there. A shadow map is one with no colour, and one nothing
+moves in is drawn once and kept: a target of a size of its own holds its
+texels when the window is resized.
+
+`GFX_TARGET_WINDOW` is the window's own texture. A frame that draws into it
+makes no scene pass and no upscale: its passes are the frame, and the
+sprites, when there are any, draw on top. Its samples, depth and sRGB view
+are `App.windowSamples`, `App.windowDepth` and `App.windowSrgb`, and a
+shader that draws into it names `GFX_FORMAT_WINDOW`. The frame's first pass
+into it clears it, for the window keeps nothing from one frame to the next.
+
 A frame that records something wrong (a bad id, a draw whose shader
 writes another format than its pass's target, a draw of a depth-testing
-shader into a target with no depth, a draw that samples the
-target it draws into, a shader whose WGSL did not compile, a dispatch
-after a `gfxPass`, a storage write that is misaligned, out of the
+shader into a target with no depth or another depth format, a draw that
+samples the target it draws into or one with no colour, a draw whose
+shader has another sample count than its target, a shader whose WGSL did
+not compile, a dispatch after a `gfxPass`, a storage write that is misaligned, out of the
 storage's range, past `GFX_MAX_WRITE_FLOATS` for the frame or recorded
-after a dispatch or a pass, or more than `GFX_MAX_COMMANDS` commands or
-`GFX_MAX_DRAWS` draws and dispatches) is not ready: the
+after a dispatch or a pass, a pass into the window that keeps it before
+one has cleared it, a frame that draws into the window and also draws
+into the scene, samples it or presents a target, or more than
+`GFX_MAX_COMMANDS` commands or `GFX_MAX_DRAWS` draws and dispatches) is
+not ready: the
 runner draws none of its passes and shows the scene as the sprites drew
 it. `gfxPassesReady` tells the game. The module is pure: no capability,
 no I/O.
@@ -438,7 +600,35 @@ a declared target, `GFX_TARGET_SCENE`, or -1 for the placeholder
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for a binding past 1 to 3 or
-an unknown target
+a target that is unknown or has no colour, or the scene in a frame that
+has drawn into the window
+
+</scalar-field>
+
+### gfxBindDepth
+
+Names the target whose depth the next draws sample at binding 8
+(`GFX_DEPTH_BINDING`, `texture_depth_2d`), until the next bind or
+`gfxPass`. The sampler at binding 9 (`GFX_DEPTH_SAMPLER_BINDING`,
+`sampler_comparison`) answers how much of the depth around a point the
+reference is no farther than, so `textureSampleCompareLevel` of a map drawn
+from a light is 1 in its light, 0 in shadow and between them at an edge. A
+map of a size of its own that does not change is drawn in one frame and
+bound in every later one.
+
+```ts
+const gfxBindDepth: (target: i32) => boolean
+```
+
+<scalar-field name="target" type="i32" required>
+
+a target declared with `GfxTargetDesc.sampled`, or -1 for the placeholder, a depth of 1 everywhere
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for a target that is unknown or not `sampled`
 
 </scalar-field>
 
@@ -576,8 +766,9 @@ the vertices, 1 to `GFX_MAX_PASS_VERTICES`
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for no open pass, an
-unknown or dead shader, a format other than the target's, a bound target
-that is the pass's own, a count out of range, or a frame with
+unknown or dead shader, a shader with a vertex stride, which only
+`gfxDrawMesh` draws, a format or a sample count other than the target's,
+a bound target or bound depth that is the pass's own, a count out of range, or a frame with
 `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
 
 </scalar-field>
@@ -627,7 +818,11 @@ and for each refusal of `gfxDraw`
 
 Opens a pass into `target`: the draws that follow, until the next
 `gfxPass`, draw into it. Clears the bindings the next draw samples and
-the storage it reads. After it, the frame takes no `gfxDispatch`.
+the storage it reads. After it, the frame takes no `gfxDispatch`. A
+target with no colour ignores the clear colour.
+
+A frame's first pass into `GFX_TARGET_WINDOW` clears it, and a frame with
+one shows neither the scene nor a target `gfxPassPresent` names.
 
 ```ts
 const gfxPass: (
@@ -642,7 +837,7 @@ const gfxPass: (
 
 <scalar-field name="target" type="i32" required>
 
-a declared target, or `GFX_TARGET_SCENE`
+a declared target, `GFX_TARGET_SCENE` or `GFX_TARGET_WINDOW`
 
 </scalar-field>
 
@@ -679,7 +874,10 @@ the clear colour's alpha, 0 to 1
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for an unknown target or
-load, or a frame with `GFX_MAX_COMMANDS` already
+load, a first pass into the window that keeps it, the window in a frame
+that has drawn into or sampled the scene or presented a target, the scene
+in one that has drawn into the window, or a frame with `GFX_MAX_COMMANDS`
+already
 
 </scalar-field>
 
@@ -696,6 +894,27 @@ const gfxPassBeginFrame: (scale: f64) => void
 <scalar-field name="scale" type="f64" required>
 
 the fraction of each side of the scene the frame draws
+
+</scalar-field>
+
+### gfxPassCompareKnown
+
+For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*`
+value.
+
+```ts
+const gfxPassCompareKnown: (compare: i32) => boolean
+```
+
+<scalar-field name="compare" type="i32" required>
+
+the number asked about
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+whether one of the six has it
 
 </scalar-field>
 
@@ -770,6 +989,150 @@ its source, or "" for no compute shader
 
 </scalar-field>
 
+### gfxPassCopyBytes
+
+For nish/gfx/mesh: copies `text`'s bytes into `GFX_PASS_SHADER_BYTES`
+after those already declared, without claiming them.
+
+```ts
+const gfxPassCopyBytes: (text: string) => i32
+```
+
+<scalar-field name="text" type="string" required>
+
+the bytes to store
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the past-last byte, or -1 for empty text or text past `GFX_MAX_SHADER_BYTES` in all
+
+</scalar-field>
+
+### gfxPassDeclareShader
+
+For `nish/gfx/mesh` and this module: declares a shader of depth format
+`depth`, 0 for none, that neither tests nor writes it until
+`gfxPassShaderDepthState` says how.
+
+```ts
+const gfxPassDeclareShader: (
+  wgsl: string,
+  colorFormat: i32,
+  blend: i32,
+  depth: i32,
+) => i32
+```
+
+<scalar-field name="wgsl" type="string" required>
+
+the source
+
+</scalar-field>
+
+<scalar-field name="colorFormat" type="i32" required>
+
+the format of the targets it draws into, `GFX_FORMAT_NONE` and `GFX_FORMAT_WINDOW` included
+
+</scalar-field>
+
+<scalar-field name="blend" type="i32" required>
+
+a `GFX_BLEND_*` value
+
+</scalar-field>
+
+<scalar-field name="depth" type="i32" required>
+
+`GFX_FORMAT_DEPTH24`, `GFX_FORMAT_DEPTH32F` or 0
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the shader's id, or -1 for what `gfxShaderDepth` refuses or an unknown depth format
+
+</scalar-field>
+
+### gfxPassDepth
+
+Sets the depth the pass just opened clears its target to, in place of 1.0.
+Reversed depth clears to 0.0, its farthest. Call it after `gfxPass` and
+before the pass's first draw.
+
+```ts
+const gfxPassDepth: (depth: f64) => boolean
+```
+
+<scalar-field name="depth" type="f64" required>
+
+the depth, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for a depth out of range, no
+pass open, a pass that has drawn, one that keeps its target
+(`GFX_LOAD_KEEP`), or a target with no depth
+
+</scalar-field>
+
+### gfxPassDraw
+
+For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a
+draw into the open pass, with every check that is the same for both ops.
+A shader that reads a vertex buffer is drawn only as a mesh and one that
+reads none only without one, since a device refuses the whole frame's
+commands for a draw whose vertex buffer is not set.
+
+```ts
+const gfxPassDraw: (
+  op: i32,
+  shader: i32,
+  vertices: i32,
+  instances: i32,
+  first: i32,
+) => boolean
+```
+
+<scalar-field name="op" type="i32" required>
+
+`GFX_OP_DRAW` or `GFX_OP_MESH`
+
+</scalar-field>
+
+<scalar-field name="shader" type="i32" required>
+
+a declared shader
+
+</scalar-field>
+
+<scalar-field name="vertices" type="i32" required>
+
+the vertex count, or for `GFX_OP_MESH` the mesh, which the caller checked
+
+</scalar-field>
+
+<scalar-field name="instances" type="i32" required>
+
+the instances, already in range
+
+</scalar-field>
+
+<scalar-field name="first" type="i32" required>
+
+the first instance, already in range
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for each refusal of `gfxDraw`
+
+</scalar-field>
+
 ### gfxPassGroupsRebuilt
 
 The bind groups the runner made for the last frame's draws: one each
@@ -830,18 +1193,54 @@ a declared target, or `GFX_TARGET_SCENE`
 
 <scalar-field name="returns" type="boolean">
 
-false, and the frame is not ready, for an unknown target
+false, and the frame is not ready, for a target that is unknown
+or has no colour, or a frame that has drawn into the window
+
+</scalar-field>
+
+### gfxPassRefuse
+
+For nish/gfx/mesh: marks the frame not ready, for a refused record.
+
+```ts
+const gfxPassRefuse: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+false, for the refusing function to answer
 
 </scalar-field>
 
 ### gfxPassReset
 
-For a runner: forgets every target, shader, compute shader and storage,
-before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage and
+mesh, before a game's `setup`.
 
 ```ts
 const gfxPassReset: () => void
 ```
+
+### gfxPassSamplesKnown
+
+For `nish/gfx/mesh` and this module: whether a target or a shader may have
+`samples` samples: 1 or 4, the two counts every WebGPU device takes.
+
+```ts
+const gfxPassSamplesKnown: (samples: i32) => boolean
+```
+
+<scalar-field name="samples" type="i32" required>
+
+the count asked about
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+whether it is one of the two
+
+</scalar-field>
 
 ### gfxPassScale
 
@@ -928,6 +1327,104 @@ the device's message, ended by a 0 or by its length
 
 </scalar-field>
 
+### gfxPassShaderDepthState
+
+For `nish/gfx/mesh` and this module: sets what declared shader `id` does
+with the depth of its target. A shader with no depth format keeps the
+values that neither test nor write, and so does one given a compare or a
+slope that the native backend and a page both refuse to build.
+
+```ts
+const gfxPassShaderDepthState: (
+  id: i32,
+  compare: i32,
+  write: boolean,
+  bias: i32,
+  slope: i32,
+) => void
+```
+
+<scalar-field name="id" type="i32" required>
+
+the shader's id; a bad one does nothing
+
+</scalar-field>
+
+<scalar-field name="compare" type="i32" required>
+
+a `GFX_COMPARE_*` value; another does nothing
+
+</scalar-field>
+
+<scalar-field name="write" type="boolean" required>
+
+whether a kept fragment's depth becomes the target's
+
+</scalar-field>
+
+<scalar-field name="bias" type="i32" required>
+
+the constant depth bias
+
+</scalar-field>
+
+<scalar-field name="slope" type="i32" required>
+
+the `f32` bits of the slope-scaled one; an infinity or a NaN does nothing
+
+</scalar-field>
+
+### gfxPassShaderEntry
+
+For a runner: the name of `shader`'s vertex or fragment entry point.
+
+```ts
+const gfxPassShaderEntry: (
+  shader: i32,
+  fragment: boolean,
+) => string
+```
+
+<scalar-field name="shader" type="i32" required>
+
+the shader's id
+
+</scalar-field>
+
+<scalar-field name="fragment" type="boolean" required>
+
+whether to read the fragment entry's
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the name, `vs` or `fs` for a shader that names none, or "" for no
+shader or the fragment entry of one that draws depth only
+
+</scalar-field>
+
+### gfxPassShaderSamples
+
+For `nish/gfx/mesh`: sets the samples of the targets declared shader `id`
+draws into, 1 until then.
+
+```ts
+const gfxPassShaderSamples: (id: i32, samples: i32) => void
+```
+
+<scalar-field name="id" type="i32" required>
+
+the shader's id; a bad one does nothing
+
+</scalar-field>
+
+<scalar-field name="samples" type="i32" required>
+
+1 or 4; another does nothing
+
+</scalar-field>
+
 ### gfxPassShaderSource
 
 For a runner: the WGSL of `shader`, as `gfxShader` took it.
@@ -959,6 +1456,52 @@ const gfxPassWidth: () => i32
 <scalar-field name="returns" type="i32">
 
 the width, or 0 with no pass open
+
+</scalar-field>
+
+### gfxPassWindow
+
+For a runner: says what a pass into `GFX_TARGET_WINDOW` draws into, before
+`App.setup` and at every window size.
+
+```ts
+const gfxPassWindow: (
+  width: i32,
+  height: i32,
+  depth: i32,
+) => void
+```
+
+<scalar-field name="width" type="i32" required>
+
+the window's width in pixels
+
+</scalar-field>
+
+<scalar-field name="height" type="i32" required>
+
+the window's height in pixels
+
+</scalar-field>
+
+<scalar-field name="depth" type="i32" required>
+
+`App.windowDepth`; a value that is no depth format is none
+
+</scalar-field>
+
+### gfxPassWindowFrame
+
+For a runner: whether the frame just recorded draws into the window's own
+texture and is ready to be, so it has no scene and no upscale.
+
+```ts
+const gfxPassWindowFrame: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+true for a window frame
 
 </scalar-field>
 
@@ -998,7 +1541,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB`, `GFX_FORMAT_RGBA16F` or `GFX_FORMAT_WINDOW`
 
 </scalar-field>
 
@@ -1033,7 +1576,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB`, `GFX_FORMAT_RGBA16F` or `GFX_FORMAT_WINDOW`
 
 </scalar-field>
 
@@ -1078,7 +1621,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB`, `GFX_FORMAT_RGBA16F` or `GFX_FORMAT_WINDOW`
 
 </scalar-field>
 
@@ -1307,7 +1850,8 @@ format, or a game that already has `GFX_MAX_TARGETS`
 
 Declares a target that follows the scene's size: each side the scene's
 divided by `divisor`, rounded up and at least 1. The runner makes it
-again when the window is resized. Call it from `App.setup`.
+again, empty, when a resize of the window changes that size. Call it from
+`App.setup`.
 
 ```ts
 const gfxTargetScaled: (divisor: i32, format: i32) => i32
@@ -1335,7 +1879,8 @@ format, or a game that already has `GFX_MAX_TARGETS`
 ### gfxTargetScaledDepth
 
 Declares a target as `gfxTargetScaled` does, with a depth attachment as
-`gfxTargetDepth`'s, made again with its colour when the window is resized.
+`gfxTargetDepth`'s, made again with its colour when a resize changes the
+size.
 
 ```ts
 const gfxTargetScaledDepth: (
@@ -1360,6 +1905,35 @@ what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
 
 the target's id, or -1 for a divisor out of range, an unknown
 format, or a game that already has `GFX_MAX_TARGETS`
+
+</scalar-field>
+
+### gfxTargetWith
+
+Declares the target `desc` describes: of a fixed size when it has a width
+and a height, which `divisor` is then not read for, else following the
+scene's size as `gfxTargetScaled` does. A target with no colour takes only
+draws of shaders with no fragment entry, and neither `gfxBind` nor
+`gfxPassPresent` takes it; `gfxBindDepth` takes one that is `sampled`. Call
+it from `App.setup`.
+
+```ts
+const gfxTargetWith: (desc: GfxTargetDesc) => i32
+```
+
+<scalar-field name="desc" type="GfxTargetDesc" required>
+
+the description
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the target's id, or -1 for a size or divisor out of range, a
+width with no height or a height with no width, an unknown format or depth
+format, neither colour nor depth, samples that are not 1 or 4, a `sampled`
+one with no depth or with 4 samples, or a game that already has
+`GFX_MAX_TARGETS`
 
 </scalar-field>
 
@@ -1394,6 +1968,30 @@ false for an index past 0 to 31, which sets nothing
 
 </scalar-field>
 
+## Classes
+
+### GfxTargetDesc
+
+What `gfxTargetWith` declares a target from. It starts as a target of the
+scene's size and format with no depth, so a game sets only what it changes.
+Make it in `App.setup`: it is an ordinary object, which is read and not
+kept.
+
+```ts
+class GfxTargetDesc
+```
+
+| Member | |
+| --- | --- |
+| `new GfxTargetDesc()` | Describes a target of the scene's size and format, with no depth and one sample. |
+| `depthFormat: i32` | The depth's format, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, or 0 for a target with no depth. |
+| `divisor: i32` | What each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`, for a target with no width and no height. |
+| `format: i32` | The colour's format, as `gfxTarget` takes it, or `GFX_FORMAT_NONE` for a target with depth alone. |
+| `height: i32` | The height in pixels of a target of a fixed size, 1 to `GFX_MAX_TARGET_SIDE`; 0 for one that follows the scene's. |
+| `sampled: boolean` | Whether a draw may read the depth with `gfxBindDepth`, which a target of one sample alone allows. |
+| `samples: i32` | The samples of a pixel, 1 or 4. With 4 each pass resolves them into the colour a draw samples, and only a shader whose `GfxShaderDesc.samples` is 4 draws into the target. |
+| `width: i32` | The width in pixels of a target of a fixed size, 1 to `GFX_MAX_TARGET_SIDE`; 0 for one that follows the scene's. |
+
 ## Constants
 
 <scalar-grid cols="2">
@@ -1422,11 +2020,59 @@ A shader's colour replaces the target's.
 
 </scalar-card>
 
-<scalar-card title="9" icon="phosphor/regular/hash">
+<scalar-card title="11" icon="phosphor/regular/hash">
 
 `GFX_COMMAND_FLOATS: i32`
 
 The floats of one recorded command.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_ALWAYS: i32`
+
+Keeps every fragment: `WGPUCompareFunction_Always`.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_EQUAL: i32`
+
+Keeps a fragment at exactly the target's depth, as after a depth pre-pass: `WGPUCompareFunction_Equal`.
+
+</scalar-card>
+
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_GREATER: i32`
+
+Keeps a fragment whose depth is greater than the target's, the nearer one in reversed depth: `WGPUCompareFunction_Greater`.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_GREATER_EQUAL: i32`
+
+Keeps a fragment whose depth is no less than the target's: `WGPUCompareFunction_GreaterEqual`.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_LESS: i32`
+
+Keeps a fragment nearer than the target's depth, where 1 is far: `WGPUCompareFunction_Less`.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_COMPARE_LESS_EQUAL: i32`
+
+Keeps a fragment whose depth is no greater than the target's: `WGPUCompareFunction_LessEqual`.
 
 </scalar-card>
 
@@ -1454,11 +2100,27 @@ The binding a compute shader reads its dispatch's uniform block at, past the `GF
 
 </scalar-card>
 
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_DEPTH_BINDING: i32`
+
+The binding a pass shader reads the depth `gfxBindDepth` names at, as `texture_depth_2d`.
+
+</scalar-card>
+
 <scalar-card title="0" icon="phosphor/regular/hash">
 
 `GFX_DEPTH_OFF: i32`
 
 A shader that neither tests nor writes depth: what `gfxShader` and `gfxShaderBlend` declare.
+
+</scalar-card>
+
+<scalar-card title="9" icon="phosphor/regular/hash">
+
+`GFX_DEPTH_SAMPLER_BINDING: i32`
+
+The binding of the linear `sampler_comparison` a pass shader reads that depth with.
 
 </scalar-card>
 
@@ -1475,6 +2137,35 @@ A shader whose fragment is kept only where it is nearer than the target's depth,
 `GFX_DEPTH_TEST_WRITE: i32`
 
 A shader whose fragment is kept only where it is nearer than the target's depth, and then becomes it.
+
+</scalar-card>
+
+<scalar-card title="0x2e" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_DEPTH24: i32`
+
+The depth of `gfxTargetDepth`, at least 24 bits, in fixed point where the device has it: `WGPUTextureFormat_Depth24Plus`.
+
+</scalar-card>
+
+<scalar-card title="0x30" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_DEPTH32F: i32`
+
+32-bit float depth: `WGPUTextureFormat_Depth32Float`. With reversed depth
+(1 near, 0 far, `GFX_COMPARE_GREATER`, `gfxPassDepth(0.0)`) its precision
+is close to even over the whole range; fixed-point depth gains nothing
+from the reversal.
+
+</scalar-card>
+
+<scalar-card title="0x100" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_NONE: i32`
+
+No colour: a target `gfxTargetWith` declares with depth alone, and the
+shaders with no fragment entry that draw into it. No `WGPUTextureFormat`
+has this value.
 
 </scalar-card>
 
@@ -1514,6 +2205,16 @@ tests/gfx/passes-caps.ts pins the two equal natively.
 `GFX_FORMAT_SCENE: i32`
 
 The format the scene has: sRGB where the window is, else plain 8-bit RGBA.
+
+</scalar-card>
+
+<scalar-card title="0x101" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_WINDOW: i32`
+
+The window's format, for a shader that draws into `GFX_TARGET_WINDOW` and
+nothing else. The runner knows the real one, its sample count and its sRGB
+view when it builds the pipeline. No `WGPUTextureFormat` has this value.
 
 </scalar-card>
 
@@ -1573,7 +2274,7 @@ The vertices one draw makes at most.
 
 </scalar-card>
 
-<scalar-card title="16" icon="phosphor/regular/hash">
+<scalar-card title="32" icon="phosphor/regular/hash">
 
 `GFX_MAX_SHADERS: i32`
 
@@ -1654,6 +2355,16 @@ A command that draws: its shader, vertex count, uniform slot, three textures, in
 
 </scalar-card>
 
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`GFX_OP_MESH: i32`
+
+A command that draws instances of a mesh: a draw's operands, with the
+mesh where the vertex count is, then its first instance. `nish/gfx/mesh`
+records it.
+
+</scalar-card>
+
 <scalar-card title="1" icon="phosphor/regular/hash">
 
 `GFX_OP_PASS: i32`
@@ -1670,15 +2381,25 @@ A command that writes floats into a storage: the storage, the byte offset, the f
 
 </scalar-card>
 
+<scalar-card title="15" icon="phosphor/regular/hash">
+
+`GFX_PASS_BYTES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the bytes of `GFX_PASS_SHADER_BYTES` claimed.
+
+</scalar-card>
+
 <scalar-card title="GFX_​PASS_​COMMANDS" icon="phosphor/regular/hash">
 
 `GFX_PASS_COMMANDS: Float64Array<ArrayBuffer>`
 
 The frame's commands, `GFX_COMMAND_FLOATS` floats each: a pass is
-`GFX_OP_PASS`, its target, its load, then its colour's red, green, blue
-and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
+`GFX_OP_PASS`, its target, its load, its colour's red, green, blue and
+alpha, then the depth it clears to; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
 uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
-instances, and the storage bound at 6 (-1 for none); a dispatch is
+instances, the storage bound at 6 (-1 for none), its first instance, and
+the target whose depth is bound at 8 (-1 for none); a mesh draw is
+`GFX_OP_MESH` and the same, with its mesh for the vertex count; a dispatch is
 `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
 and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
 its byte offset, its first float in `GFX_PASS_WRITES` and its count.
@@ -1737,6 +2458,42 @@ Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one by
 
 </scalar-card>
 
+<scalar-card title="22" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESHES_AT: i32`
+
+`GFX_PASS_STATE`'s slots for `nish/gfx/mesh`: the meshes declared, the
+words of the pool their vertices and their indices take, and the floats
+of the instance buffer the frame's draws read. They are here rather than
+beside the mesh tables so that the reset before a game's `setup` and the
+start of a frame clear them, whether or not the game links that module.
+
+</scalar-card>
+
+<scalar-card title="24" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_INDEX_WORDS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that counts the index words the meshes hold, two indices a word.
+
+</scalar-card>
+
+<scalar-card title="25" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_INSTANCE_FLOATS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that holds how many instance floats the frame's draws read.
+
+</scalar-card>
+
+<scalar-card title="23" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_VERTEX_WORDS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that counts the floats the meshes hold.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_PASS_PRESENT_AT: i32`
@@ -1769,8 +2526,10 @@ The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
 past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
 writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
 `GFX_SHADER_DEAD`, its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
-`GFX_BLEND_ADD`, and its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
-`GFX_DEPTH_TEST_WRITE`.
+`GFX_BLEND_ADD`, its depth format (`GFX_SHADER_DEPTH_AT`), then what
+`nish/gfx/mesh` declares: `GFX_SHADER_CULL_AT`, `GFX_SHADER_ENTRIES_AT`,
+`GFX_SHADER_LAYOUT_AT`, `GFX_SHADER_COMPARE_AT` and `GFX_SHADER_SAMPLES_AT`.
+Shaders of one source name the same bytes.
 
 </scalar-card>
 
@@ -1824,9 +2583,10 @@ scale and format, the open pass's target, where the post hook's commands
 begin, whether the scene hook drew into the scene, how many targets,
 shaders and WGSL bytes were declared, the bind groups the runner
 rebuilt this frame, how many compute shaders and storages were declared,
-whether the frame has recorded a `gfxPass`, and the floats and the
-commands of the frame's storage writes. The `GFX_PASS_*_AT` constants
-name the slots a runner reads.
+whether the frame has recorded a `gfxPass`, the floats and the commands
+of the frame's storage writes, what `nish/gfx/mesh` counts, and the
+window's depth format, whether the frame drew into it, its size, and
+whether the frame used the scene. The `GFX_PASS_*_AT` constants name the slots a runner reads.
 
 </scalar-card>
 
@@ -1852,7 +2612,9 @@ The declared storage buffers' sizes in bytes, each a multiple of 4.
 
 The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
 height the runner makes it at, the divisor of the scene's size (0 for a
-fixed size), its format, and 1 for one with a depth attachment, else 0.
+fixed size), its format, `GFX_FORMAT_NONE` for no colour, its depth
+attachment's format, 0 for none, 1 when a draw may sample that depth, and
+its samples, 1 or 4.
 
 </scalar-card>
 
@@ -1884,6 +2646,38 @@ first 16 (`array<vec4<f32>, 4>`), and one may declare up to all of them
 
 </scalar-card>
 
+<scalar-card title="26" icon="phosphor/regular/hash">
+
+`GFX_PASS_WINDOW_DEPTH_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the format of the window's depth, 0 for none.
+
+</scalar-card>
+
+<scalar-card title="27" icon="phosphor/regular/hash">
+
+`GFX_PASS_WINDOW_DRAWN_AT: i32`
+
+`GFX_PASS_STATE`'s slot of 1 once the frame has recorded a pass into the window.
+
+</scalar-card>
+
+<scalar-card title="29" icon="phosphor/regular/hash">
+
+`GFX_PASS_WINDOW_HEIGHT_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the window's height in pixels, 0 before the runner told it.
+
+</scalar-card>
+
+<scalar-card title="28" icon="phosphor/regular/hash">
+
+`GFX_PASS_WINDOW_WIDTH_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the window's width in pixels, 0 before the runner told it.
+
+</scalar-card>
+
 <scalar-card title="GFX_​PASS_​WRITES" icon="phosphor/regular/hash">
 
 `GFX_PASS_WRITES: Float32Array<ArrayBuffer>`
@@ -1903,11 +2697,51 @@ A shader whose pipeline the runner built.
 
 </scalar-card>
 
+<scalar-card title="14" icon="phosphor/regular/hash">
+
+`GFX_SHADER_COMPARE_AT: i32`
+
+The int of a shader's entry that holds its depth compare, a
+`GFX_COMPARE_*` value; then come whether it writes depth, 1 or 0, its
+constant depth bias, and the `f32` bits of its slope-scaled one. A shader
+with no depth format has the values that neither test nor write.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GFX_SHADER_CULL_AT: i32`
+
+The int of a shader's entry that holds its cull mode, 0 for none.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_SHADER_DEAD: i32`
 
 A shader whose WGSL did not compile: a frame that draws it is not ready.
+
+</scalar-card>
+
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`GFX_SHADER_DEPTH_AT: i32`
+
+The int of a shader's entry that holds the format of the depth it reads, 0 for none.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`GFX_SHADER_ENTRIES_AT: i32`
+
+The int of a shader's entry that holds the first byte of its vertex
+entry's name in `GFX_PASS_SHADER_BYTES`; the past-last byte follows it,
+then the same two for the fragment entry. A pair of zeros is the name
+`vs` or `fs`, which a shader that names neither has without storing it. A
+past-last byte of -1 is a shader with no fragment entry, which draws depth
+only.
 
 </scalar-card>
 
@@ -1919,11 +2753,22 @@ The bytes of a shader's compile error `gfxShaderError` keeps, at most.
 
 </scalar-card>
 
-<scalar-card title="6" icon="phosphor/regular/hash">
+<scalar-card title="19" icon="phosphor/regular/hash">
 
 `GFX_SHADER_INTS: i32`
 
 The ints of one shader's entry in `GFX_PASS_SHADERS`.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`GFX_SHADER_LAYOUT_AT: i32`
+
+The int of a shader's entry that holds the bytes from one vertex to the
+next, 0 for a shader that reads no vertex buffer; the bytes from one
+instance to the next follow it, then the number of its attributes, whose
+rows `nish/gfx/mesh` keeps.
 
 </scalar-card>
 
@@ -1932,6 +2777,15 @@ The ints of one shader's entry in `GFX_PASS_SHADERS`.
 `GFX_SHADER_PENDING: i32`
 
 A shader declared, its pipeline not built yet.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_SHADER_SAMPLES_AT: i32`
+
+The int of a shader's entry that holds the samples of the targets it draws
+into, 1 or 4. A shader of `GFX_FORMAT_WINDOW` has the window's instead.
 
 </scalar-card>
 
@@ -1951,7 +2805,7 @@ The binding a pass shader reads the storage `gfxStorageBind` names at, as `var<s
 
 </scalar-card>
 
-<scalar-card title="5" icon="phosphor/regular/hash">
+<scalar-card title="7" icon="phosphor/regular/hash">
 
 `GFX_TARGET_FLOATS: i32`
 
@@ -1964,6 +2818,16 @@ The floats of one target's entry in `GFX_PASS_TARGETS`.
 `GFX_TARGET_SCENE: i32`
 
 The target id of the scene: the sprites' target, which every frame has.
+
+</scalar-card>
+
+<scalar-card title="9" icon="phosphor/regular/hash">
+
+`GFX_TARGET_WINDOW: i32`
+
+The target id of the window's own texture, for `gfxPass` alone: a frame
+that draws into it is shown as its passes left it, with no scene pass and
+no upscale.
 
 </scalar-card>
 

@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 17 modules.
+Strings, regular expressions, JSON and YAML: 19 modules.
 
 </scalar-card>
 
@@ -44,13 +44,13 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 30 modules.
+Drawing into a frame of pixels and making short sounds: 32 modules.
 
 </scalar-card>
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 8 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 12 modules.
 
 </scalar-card>
 
@@ -62,13 +62,13 @@ SQLite, compression and stored credentials: 6 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
 
 </scalar-card>
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 28 modules.
+Hashes, ciphers, signatures, certificates and passwords: 29 modules.
 
 </scalar-card>
 
@@ -145,12 +145,14 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
+| [`nish/glob`](glob.md) | Glob patterns, compiled once and matched in time linear in the path, in the dialect of fast-glob 3.2 (`globCompile`) or of minimatch 3 (`minimatchCompile`), and the expansion of a list of patterns over a directory tree (`globExpand`). |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
 | [`nish/json-lines`](json-lines.md) | NDJSON (JSON Lines): one JSON value per line of a buffer, the records found serially and checked in parallel. |
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
+| [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
 | [`nish/json-value`](json-value.md) | Any JSON document as a tree a program can read, build and write back, with every number kept as the text it was written in. |
@@ -188,6 +190,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
+| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
@@ -209,12 +212,17 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 
 ### Concurrency
 
 | Module | |
 | --- | --- |
+| [`nish/host/datagram`](host/datagram.md) | `nish/host/datagram` on a native target, where no page runs the game and so nothing pumps a session: the same exports as the `wasm32` module, which is the one the reference describes, and a `datagramConnect` that answers `false` with `DATAGRAM_UNSUPPORTED`. |
+| [`nish/host/datagram.wasm32`](host/datagram.wasm32.md) | Unreliable datagrams for a game built for `wasm32`, over one WebTransport session pumped by the page that runs it. |
+| [`nish/host/fetch`](host/fetch.md) | `nish/host/fetch` on a native target, where no page runs the program and so nothing makes its request: the same exports as the `wasm32` module, which is the one the reference describes, and a `fetchGet` that answers `false` with `FETCH_UNSUPPORTED`. |
+| [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
@@ -257,12 +265,13 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/http1-codec`](net/http1-codec.md) | An incremental HTTP/1.1 request parser and a response writer, sans-IO: bytes in, events and bytes out, and no socket anywhere. |
 | [`nish/net/http1-server`](net/http1-server.md) | The server side of HTTP/1.1 (RFC 9112): a sans-IO connection that drives `nish/net/http1-codec`'s parser, and two pools of them for a program that owns its readiness loop, one on `nish:net`'s plain TCP and one on `nish/net/tls-tcp` with ALPN `http/1.1`. |
 | [`nish/net/http2-cleartext`](net/http2-cleartext.md) | HTTP/2 over plain TCP with prior knowledge (h2c, RFC 9113 §3.3): a pool of `Http2Connection`s, one per accepted socket, for a program that owns its readiness loop. |
+| [`nish/net/http2-client`](net/http2-client.md) | The client side of an HTTP/2 connection (RFC 9113): the preface and SETTINGS, streams with odd identifiers, requests encoded and responses decoded by `nish/net/hpack`, flow control in both directions on the connection and on every stream, PING, RST_STREAM and GOAWAY. |
 | [`nish/net/http2-frame`](net/http2-frame.md) | The frames of HTTP/2 (RFC 9113 §4 and §6): the nine-byte header, every one of the ten frame types read and written, and the size, flag, padding and stream-identifier rules each one carries. |
 | [`nish/net/http2-tls`](net/http2-tls.md) | HTTP/2 over TLS 1.3 on TCP: a pool of `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a program that owns its readiness loop. |
 | [`nish/net/http2`](net/http2.md) | The server side of an HTTP/2 connection (RFC 9113): the connection preface, SETTINGS and their acknowledgement, the stream state machine of §5.1, flow control on the connection and on every stream with WINDOW_UPDATE, PING, RST_STREAM, GOAWAY with the last stream identifier, header blocks across CONTINUATION frames decoded by `nish/net/hpack`, and extended CONNECT (RFC 8441). |
 | [`nish/net/http3-frame`](net/http3-frame.md) | The frames and stream types of HTTP/3 (RFC 9114 §6.2, §7): frame headers, SETTINGS, the one-identifier frames (GOAWAY, MAX_PUSH_ID, CANCEL_PUSH), and which types are HTTP/2's reserved ones or unknown. |
 | [`nish/net/http3-server`](net/http3-server.md) | HTTP/3 over QUIC on one UDP socket: a pool of slots, each a reusable `QuicConnection` with an `Http3Connection` beside it, a `QuicListener` in front for the datagrams no slot owns, for a program that owns its readiness loop. |
-| [`nish/net/http3`](net/http3.md) | The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams (opened, at dynamic table capacity 0), requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. |
+| [`nish/net/http3`](net/http3.md) | The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams, requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. |
 | [`nish/net/multipart-random`](net/multipart-random.md) | The boundary `nish/net/multipart`'s `MultipartWriter` frames a body with, drawn from the operating system's CSPRNG, and a `finish` that draws another when a part holds it. |
 | [`nish/net/multipart`](net/multipart.md) | A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1), and one written for `fetch` to send (`MultipartWriter`, below). |
 | [`nish/net/oidc`](net/oidc.md) | Verify a JWT from an OpenID Connect issuer: find the issuer's keys through discovery (OpenID Connect Discovery 1.0), read its JWK Set (RFC 7517, RFC 7518 §6, RFC 8037), follow its key rotation, and check a token's signature and claims with `nish/crypto/jwt`. |
@@ -272,7 +281,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/postgres`](net/postgres.md) | The client side of PostgreSQL's frontend/backend protocol, version 3.0: a sans-IO connection that writes the frontend's messages into an output buffer and reads the backend's from an input buffer, for a program that owns its socket (`nish:net`) and its loop. |
 | [`nish/net/prefork`](net/prefork.md) | Run a server on every core: a supervisor process that starts one worker process per core, restarts one that dies, and stops them all on SIGTERM or SIGINT (`docs/wp42-multicore-server.md` §2.3). |
 | [`nish/net/protobuf`](net/protobuf.md) | Protobuf's wire format, without a schema: a reader that walks the fields of a message held in a `u8[]` span, and a writer that appends fields to a caller's buffer. |
-| [`nish/net/qpack`](net/qpack.md) | QPACK, the field compression of HTTP/3, as RFC 9204 defines it with a dynamic table of capacity 0: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations under a Required Insert Count of 0, and what the encoder and decoder streams of §4.2 may carry when neither side ever inserts. |
+| [`nish/net/qpack`](net/qpack.md) | QPACK, the field compression of HTTP/3, as RFC 9204 defines it for an endpoint whose decoder has a dynamic table of capacity 0 and whose encoder keeps one field in the peer's: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations, and what the encoder and decoder streams of §4.2 carry. |
 | [`nish/net/quic-conn-ack`](net/quic-conn-ack.md) | The packet numbers one QUIC packet number space has received, kept as ranges, which is what duplicate detection reads (RFC 9000 §12.3) and what an ACK frame is written from (§13.2, §19.3). |
 | [`nish/net/quic-conn-cid`](net/quic-conn-cid.md) | A QUIC connection's connection-ID table (RFC 9000 §5.1): the IDs this endpoint issued, which a datagram is routed by, and the ones the peer issued, which this endpoint sends to. |
 | [`nish/net/quic-conn-params`](net/quic-conn-params.md) | QUIC's transport parameters (RFC 9000 §18), the bytes each endpoint carries in TLS's `quic_transport_parameters` extension (RFC 9001 §8.2), encoded and parsed. |
@@ -317,6 +326,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/hkdf`](crypto/hkdf.md) | HKDF as RFC 5869 defines it, over HMAC-SHA-256 and HMAC-SHA-384. |
 | [`nish/crypto/hmac`](crypto/hmac.md) | HMAC as RFC 2104 defines it, over SHA-256, SHA-384 and SHA-512. |
 | [`nish/crypto/jwt`](crypto/jwt.md) | JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. |
+| [`nish/crypto/mldsa`](crypto/mldsa.md) | ML-DSA-65 signature verification, the module-lattice signature of FIPS 204, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |

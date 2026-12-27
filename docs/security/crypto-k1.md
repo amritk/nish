@@ -13,7 +13,7 @@ is `main` at `882857d`.
 | `std/crypto/hmac.ts` | `HmacSha256` (`digest`, `digestInto`), `HmacSha384`, `hmacSha256`, `hmacSha384`, `hmacSha256Verify`, `hmacSha384Verify`, `hmacPadBlock`; added since (#868): `pbkdf2HmacSha256` and the private `pbkdf2HmacSha256Exposed` and `pbkdf2Finish`, see "Addendum: PBKDF2-HMAC-SHA256 (#868)" |
 | `std/crypto/hkdf.ts` | `hkdfExtractSha256/384`, `hkdfExpandSha256/384`, `hkdfSalt`, `hkdfAppend`; added since (#668): `hkdfExpandLabelSha256Held/384Held` and `hkdfExpandLabelHeldInto`, which read a held PRK only inside `exposeWith`, derive into a fresh plain buffer, copy it into the held `dst` (or the caller's plain window) and `wipe` it, counted after `opt -O2` by `tests/wipes/crypto.js` ("crypto: the wipes survive opt -O2 (the plain output of each derivation into a held Secret in HKDF, the TLS schedule and record layer, and QUIC)"); test `crypto_held_derive`; changed since (KDF S2, #2517): the windowed forms take the `HkdfHash` enum where they took an `i32` hash length, and every form answers `null` (the one-shot and `Secret` Expand-Label forms) or `false` (the `*Into` and `*Held` forms) where it panicked, with the `try` names kept as aliases, see "Addendum: HKDF takes an enum hash and answers its refusals (KDF S2, #2517)" |
 | `std/crypto/ct.ts` | `timingSafeEqual`, `timingSafeEqualAt` |
-| `std/crypto/base64url.ts` | `base64urlEncode`, `base64urlDecode`, and the maps `base64urlRangeMask`, `base64urlCharOf`, `base64urlSextetOf`; the padded standard alphabet that PEM and SCRAM use, `base64StdPadEncode` and `base64StdPadDecode`, the buffer forms `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, and its maps `base64StdPadCharOf`, `base64StdPadSextetOf` (moved here from `std/crypto/x509.ts`) |
+| `std/crypto/base64url.ts` | `base64urlEncode`, `base64urlDecode`, and the maps `base64urlRangeMask`, `base64urlCharOf`, `base64urlSextetOf`; the padded standard alphabet that PEM and SCRAM use, `base64StdPadEncode` and `base64StdPadDecode`, the buffer forms `base64StdPadEncodeInto`, `base64StdPadDecodedLength`, `base64StdPadEncodeRange` and `base64StdPadDecodeRange`, and its maps `base64StdPadCharOf`, `base64StdPadSextetOf` (moved here from `std/crypto/x509.ts`) |
 
 Callers outside this stage (`std/crypto/p256.ts`, `std/crypto/x509.ts`) were
 read only to see which entry points they reach. They use `sha256()`,
@@ -619,3 +619,24 @@ caller, is gone from `std/crypto/sha256.ts`. `Sha512.absorbWindow`
 | HMAC-SHA-256's tag | RFC 4231's vectors | the same bytes | `test/spec/rfc4231-hmac-sha2.ts` (vector `check` on `contracts/rfc4231-hmac-sha2.json`, exit 0), `tests/link/crypto_hkdf_sha256_default` |
 | Instructions | crypto-sha256 124,050,829, crypto-hmac-sha256 278,352,227, crypto-hkdf-sha256 273,949,794, crypto-tls13 75,645,015 | the same counts | `node tests/run.js instructions` against `bench/instructions.json` |
 | Panic sites | none counted in `sha256.ts` or `hmac.ts` | none counted | `tests/link/crypto_sha256_update_proven/expected.panics`, `tests/link/crypto_hkdf_sha256_default/expected.panics` |
+
+## Addendum: base64 over ranges of byte arrays (WP77 S2, #2083)
+
+`base64StdPadEncodeRange` and `base64StdPadDecodeRange` (`std/crypto/base64url.ts`)
+encode and decode a range of one byte array into another, for a caller that
+keeps a secret out of every string. They answer -1 for a range outside its
+array, for output that does not fit and, from the decoder, for text that is not
+canonical. They reach no panic site.
+`base64StdPadEncodeInto` now encodes through the first, and panics as before.
+
+They map characters through `base64StdPadCharOf` and `base64StdPadSextetOf`,
+judge the text once after its last character, and branch on lengths, offsets
+and the `=`s at the end of the text, which the length of the bytes gives away. No
+machine-code fixture reads their loops, as none reads `base64StdPadEncode`'s:
+`tests/cases/ct_asm_k1_base64url` reads the unpadded alphabet's maps and groups.
+
+| What | Pinned by |
+| --- | --- |
+| Round trips, canonical text only, and -1 for every bad range | `test/spec/rfc4648-base64.ts` (the properties `P-STD-ENCODE-RANGE`, `P-STD-DECODE-RANGE`, `P-STD-RANGE-FIT`, `P-STD-RANGE-NEGATIVE`, `P-STD-RANGE-NEAR` and `P-STD-RANGE-EMPTY`), `tests/link/crypto_base64url_range` |
+| An array longer than 2^31 - 1 bytes is refused | `tests/link/crypto_base64url_range_long_f64` |
+| No panic site | `tests/link/crypto_base64url_range` compiles without `--allow-panics` (its `strict` marker) |

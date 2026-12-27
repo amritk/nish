@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "packages": {
+    "pkg_app": [
+      "net"
+    ],
+    "pkg_http": [
+      "net=127.0.0.1"
+    ]
+  }
+}

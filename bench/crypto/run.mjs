@@ -16,7 +16,7 @@
 //                       proof (a portable column's own binary is other bytes)
 //                       and leave out the timed part, printing `not timed` for
 //                       each column. tests/run.js passes it on a pull request
-//                       (`--delegate-bench-timing`); a push to main times them
+//                       (`--delegate-bench-timing`); the Release PR's run times them
 //     --write-expected  with --validate: rewrite each family's expected.txt from
 //                       the checksums, once every variant agrees
 //     --only a,b        family names (hash) or kernel names (sha256) to run

@@ -175,7 +175,7 @@ std/fsm needs one thing the language refuses today: turning an enum value into a
 - the `runtime/nish.mjs` side;
 - an `--emit-ts` lowering, which must cover sparse and string enums, and the `tests/differential/emit-ts-known.txt` lines, regenerated only under the Node that `.github/workflows/ci.yml` pins;
 - a `tests/differential/goldens/unfrozen.txt` line per new case;
-- a `tests/nish-cmp.js` `DECLARED` entry per new case and cookbook entry, since the seed answers "Unknown function".
+- a `tests/nish-cmp/` `DECLARED` entry per new case and cookbook entry, since the seed answers "Unknown function".
 
 **Lowering.** For an enum whose values are exactly `0..N-1` in order, the ordinal is the value itself: no instructions. Otherwise it is a `switch` from value to index, and a member constant folds to its index. `enumCount` is always a constant.
 

@@ -31,8 +31,8 @@
  * screen in the frame the event caused. A change `painter` makes is not: it asks
  * for the next frame.
  *
- * Layout is a stub and there is no painter yet. A program sets `painter` to
- * draw the nodes itself.
+ * `nish/ui/layout` gives each node its box. There is no painter yet, so a program
+ * sets `painter` to draw the nodes itself.
  */
 
 import { requestRedraw } from "../gfx/clock"
@@ -133,6 +133,10 @@ export class UiApp {
     }
     dirty.frame()
     dirty.requestRedraw = ask
+    // What a measure function marked waits for the next frame, and asked `already` for it.
+    if (dirty.waiting) {
+      ask(dirty)
+    }
     this.painter(this.ui)
     this.drawing = false
     return true

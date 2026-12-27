@@ -147,7 +147,7 @@ stages:
         content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
         status: completed
       - id: expect-goldens
-        content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
+        content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in a file of its own under tests/nish-cmp/ — see WP67 S4 — expect prints the error and every cause
         status: completed
   - id: s5-std
     title: WP67 S5 — std keeps every cause
@@ -564,7 +564,7 @@ A joined string would need a heap allocation, and `panics_oom` must still be abl
 
 It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `src/capabilities/c-symbols.ts` (`node tests/run.js c-symbols`). If `.text` grows, the budget in `tests/runtime-budgets.js` and its `docs/wp7-runtime.md` row move too. [`runtime/runtime-wasm.c`](../../runtime/runtime-wasm.c) gets the same entry: under wasm-host it emits each piece through `NISH_PANIC_MESSAGE` (runtime-wasm.c:590), and without wasm-host it stays a trap.
 
-`panic(message)` does not change. `tests/cases/res_expect_chain` asserts the stderr text and exit status, and `panics_expect` and `panics_oom` keep passing. Every `expect` site's IR moves, so the goldens, the `--emit-panics` goldens and the `DECLARED` entries in `tests/nish-cmp.js` move with it.
+`panic(message)` does not change. `tests/cases/res_expect_chain` asserts the stderr text and exit status, and `panics_expect` and `panics_oom` keep passing. Every `expect` site's IR moves, so the goldens, the `--emit-panics` goldens and the `DECLARED` entries in a file of its own under `tests/nish-cmp/` move with it.
 
 ## WP67 S5 — std keeps every cause
 

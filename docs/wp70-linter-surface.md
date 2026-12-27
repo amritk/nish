@@ -37,10 +37,10 @@ for every value and every key, where it was written.
 `JsonDocument` keeps them already. `parseRanged` and `parseTextRanged` parse
 as `parse` does and record, in the same pass, each value's byte range (`start`,
 `end`) and each member key's, its quotes included (`keyStart`, `keyEnd`)
-(`std/json-value.ts:66` to `:93`, `:546`, `:669`). Their cost against a plain
+(`std/json-value.ts:71` to `:98`, `:552`, `:675`). Their cost against a plain
 `parse` is recorded: 4.1% to 10.4% more retired instructions on four documents
 (`docs/BENCHMARKS.md:632` to `:652`). Offsets are UTF-8 bytes natively and
-UTF-16 code units under Node (`std/json-value.ts:74` to `:76`); §4's index
+UTF-16 code units under Node (`std/json-value.ts:79` to `:81`); §4's index
 turns them into lines and columns.
 
 They are held against the ranges Spectral reports. `@stoplight/json` builds
@@ -59,7 +59,7 @@ natively and under Node. It fails on one that differs and is not listed in
 `tests/json-ranges/compare.mjs` with the answer Nish gives, and on one listed
 that no longer differs. `parseTextRanged` is given a string of one unit per
 byte under Node, as `String.fromBytes` makes there: any other string beyond
-ASCII is outside what it reads under Node (`std/json-value.ts:133` to `:139`).
+ASCII is outside what it reads under Node (`std/json-value.ts:138` to `:144`).
 CI compares with the recorded ranges and does not run jsonc-parser:
 `node scripts/gen-json-ranges.mjs --check` does that, by hand.
 
@@ -105,21 +105,48 @@ the end of the object's key order (`swapKey`, `:138` to `:141`, `:282` to
 `:291`), where `JSON.parse`, and `JsonDocument` under
 `JSON_VALUE_DUPLICATE_LAST`, keep it where it was first written.
 
-**Build**, on top of `parseRanged`'s ranges:
+**Built** as `nish/json-recover` (`std/json-recover.ts`), a module beside the
+strict parsers and not a mode of them: `JsonTokenizer` and `JsonDocument.parse`
+are as they were. The linter calls `parseRanged` first and gives
+`JsonRecoverReader.read` only the document it refuses, so a valid document pays
+nothing. The reader fills a `JsonDocument` with ranges, as `parseRanged` does,
+and:
 
-- a recovering mode that answers the list of errors jsonc-parser 2.2 reports
-  for the same text, at the same offsets and lengths, and the same partial
-  tree, with codes of this module's own, one per jsonc `ParseErrorCode`, so
-  the linter maps each to jsonc's name;
-- comments accepted, each skipped, as an option the linter turns on;
-- duplicate keys reported with the repeated key's range, the last value
-  kept, as `JsonDocument` already keeps it under `JSON_VALUE_DUPLICATE_LAST`;
-- a nesting-depth limit the caller sets, reported as an error, never a stack
-  overflow.
+- answers the errors jsonc-parser 2.2 reports for the same text, at the same
+  offsets and lengths, with one code of its own per `ParseErrorCode` and
+  jsonc's name for each from `jsonRecoverErrorName`;
+- leaves out of the tree a member whose value could not be read, and gives the
+  member its key's place and the last value when the key is repeated;
+- reports each repeated key at the repeated key's range;
+- skips comments, which are errors unless `comments` is `true`.
 
-**Done:** a differential against jsonc-parser 2.2, driven as `@stoplight/json`
-drives it, over valid and broken documents (truncations, stray and trailing
-commas, comments, bad escapes, lone surrogates, deep nesting, duplicate keys).
+It is a pushdown machine written for this module: jsonc-parser recurses, and a
+text's nesting may use no stack here.
+
+**Where it differs from Spectral**, each held by a line of
+`tests/link/std_json_recover`:
+
+- **Depth.** `maxDepth` is at most 64, `JsonDocument`'s own limit, and one more
+  container is an error that ends the read. Spectral has no limit.
+- **A repeated key's place.** It stays where it was first written, where
+  `swapKey` moves it to the end. A rule that walks an object's keys in order
+  can report in another order.
+- **An unclosed comment's end.** It is the end of the text; jsonc-parser's is
+  one past it.
+- **The member after an object that ends without a value.**
+  `@stoplight/json` never closes an object whose last member has no value, so
+  what follows is stored in the wrong object. Here it goes where the text puts
+  it.
+
+**The differential** is over the documents of `tests/json-recover`: valid ones,
+truncations, stray and trailing commas, comments, bad escapes, lone
+surrogates, deep nesting and repeated keys. `recovered.json` holds what
+jsonc-parser 2.2.1, driven as `@stoplight/json` 3.21.7 drives it, answers for
+each, and `node tests/run.js std_json_recover` compares errors and tree with
+it, natively, under Node and in the `--emit-ts` output, where each byte of a
+lone surrogate is U+FFFD. CI does not run jsonc-parser: `node
+scripts/gen-json-recover.mjs --check` does, by hand, and says when the fixture
+is not what the package answers.
 
 ## 3. YAML as Spectral loads it (S3)
 
@@ -131,18 +158,18 @@ from it in two ways that change the output:
 
 - **Non-finite numbers.** `.inf`, `-.inf` and `.nan` become the numbers
   `Infinity`, `-Infinity` and `NaN` (`@stoplight/yaml-ast-parser`,
-  `src/scalarInference.ts:32` to `:42`), and rules see numbers. The loader
-  fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
-  (`std/yaml-json.ts:28`, `:630`).
+  `src/scalarInference.ts:32` to `:42`), and rules see numbers. By default the
+  loader fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
+  (`std/yaml-json.ts:28`, `:724`).
 - **Keys.** Spectral spells a key as the string of its resolved value,
   `String(getScalarValue(key))` (`parseWithPointers.ts:114`), so `0x10:` is
   the key `"16"`, `1.0:` is `"1"`, `.inf:` is `"Infinity"` and `~:` is
-  `"null"`. The loader keeps a number's or a boolean's source text
-  (`std/yaml-json.ts:30` to `:31`). vacuum keeps the source text too (go-yaml's
+  `"null"`. By default the loader keeps a number's or a boolean's source text
+  (`std/yaml-json.ts:32` to `:33`). vacuum keeps the source text too (go-yaml's
   `node.Value`), so both spellings have a user.
 
-**Build** two loader options, each off by default so every existing caller is
-unchanged:
+**Built** as two `YamlJsonLoader` options, `nonFinite` and `resolvedKeys`,
+each off by default so every existing caller is unchanged:
 
 - **Non-finite numbers load.** A non-finite scalar becomes a number value
   whose `f64` read is ±Infinity or NaN, with an `isFinite` query on the
@@ -153,10 +180,14 @@ unchanged:
   nor `maximum` passes for it; NaN equals nothing, itself included, for
   `const`, `enum` and `uniqueItems`, and `Infinity` equals `Infinity`.
   `JsonWriter` and `stringify` write `null`, as `JSON.stringify` does. A
-  value copied through an alias or a `<<` merge keeps its anchor's range.
+  value a `<<` merge brings in keeps its anchor's range; an alias's copy takes
+  the alias's range at its root, and the values inside it keep theirs.
 - **Keys spelled as resolved.** A non-string scalar key is spelled as
   JavaScript's `String()` of the value the core schema resolves it to; a big
   integer exactly, as `@stoplight/yaml` keeps it as a `bigint`.
+
+`YamlWriter` writes a non-finite number as `.inf`, `-.inf` or `.nan`, which
+`nonFinite` loads back. `tests/link/std_yaml_json_options` pins every answer.
 
 What stays in the linter: Spectral's parse diagnostics. In `json` mode a key
 that is not a string scalar is reported as `mapping key must be a string
@@ -272,7 +303,8 @@ Spectral reads two glob dialects:
   matches a file's base name in any directory. A `files` entry may end in
   `#` and a JSON Pointer, which the linter splits off before matching.
 
-Nish has `readdirSync` (`docs/LANGUAGE.md:11049`) and no glob.
+Nish had `readdirSync` (`docs/LANGUAGE.md:13041`) and no glob; `std/glob.ts`
+is this stage.
 
 **Build** `std/glob.ts`: a pattern compiled once and matched against paths,
 in either dialect — `*`, `**`, `?`, `[...]` and `[!...]`, nested `{a,b}`,

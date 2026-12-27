@@ -237,7 +237,7 @@ Every site that lists the array kinds learns the new kind and the recursion. Sit
 Tests:
 
 - [`tests/cases/json_reject_map_array.ts`](../../tests/cases/json_reject_map_array.ts), [`json_reject_nested_array.ts`](../../tests/cases/json_reject_nested_array.ts) and [`json_reject_enum_nested_array.ts`](../../tests/cases/json_reject_enum_nested_array.ts) flip to compiling. So:
-  - each gets a `file: "exit"` `DECLARED` entry in `tests/nish-cmp.js`;
+  - each gets a `file: "exit"` `DECLARED` entry in a file of its own under `tests/nish-cmp/`;
   - the positives are registered with `node tests/differential/goldens.js --update`;
   - `docs/wp*.md`, `docs/MASTER_PLAN.md` and `tests/**` comments are grepped for the old wording.
 - `(string | null)[]` stays refused and keeps its negative, [`json_reject_nullable_elements.ts`](../../tests/cases/json_reject_nullable_elements.ts).

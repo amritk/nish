@@ -1,0 +1,1 @@
+schema: refused/hint-number-items.json: #/properties/a/items/type: a `JsonNumber` hint cannot check that an array's element is an integer: use `"type": "number"` or drop the hint

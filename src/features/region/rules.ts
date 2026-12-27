@@ -1,8 +1,8 @@
 // `nish:region`'s rules (docs/LANGUAGE.md, "Regions"): what the function a
-// `region`, `regionWith`, `enter` or `enterWith` runs may do while the region
-// is the thread's arena, and where a `Region` handle may travel. They ask the
-// whole-program facts, so `Compilation.checkRegions` runs them once those
-// exist, as it does `nish:secret`'s.
+// `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` runs may
+// do while the region is the thread's arena, and where a `Region` handle may
+// travel. They ask the whole-program facts, so `Compilation.checkRegions` runs
+// them once those exist, as it does `nish:secret`'s.
 //
 // Inside `f` there are two kinds of memory. Region memory is the root `enter`
 // hands `f` and whatever `f` allocates; outer memory is what `arg` reaches.
@@ -344,9 +344,8 @@ const holdsRegionIn = (programs: CheckedProgram[], table: TypeTable, type: i32, 
   if (!table.isStruct(type)) {
     return false
   }
-  const name = table.nameOf(type)
   for (const program of programs) {
-    const info = program.struct(name)
+    const info = program.structByType(type)
     if (info !== null) {
       for (const field of info.fields) {
         if (holdsRegionIn(programs, table, field.type, seen)) {
@@ -398,9 +397,8 @@ const taskShareObstacle = (programs: CheckedProgram[], table: TypeTable, type: i
   if (!table.isStruct(type)) {
     return ""
   }
-  const name = table.nameOf(type)
   for (const program of programs) {
-    const info = program.struct(name)
+    const info = program.structByType(type)
     if (info === null) {
       continue
     }
@@ -487,11 +485,10 @@ const heapTypesIn = (programs: CheckedProgram[], table: TypeTable, type: i32, ou
     return isScalarArgument(table, type)
   }
   out.push(type)
-  const name = table.nameOf(type)
   for (const program of programs) {
-    const info = program.struct(name)
+    const info = program.structByType(type)
     if (info !== null) {
-      if (info.implemented || info.implementsNames.length > 0) {
+      if (info.implemented || info.implementsInfos.length > 0) {
         return false
       }
       for (const field of info.fields) {

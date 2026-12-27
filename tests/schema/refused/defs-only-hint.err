@@ -1,0 +1,1 @@
+schema: refused/defs-only-hint.json: #/x-nish: --defs-only writes no class for the root; `x-nish` goes on an entry of `$defs`

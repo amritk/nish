@@ -15,7 +15,7 @@ function quicKeysOf(aead: i32, traffic: u8[]): QuicKeys | null -> @quicKeysOf [e
   sharedWrite: via nish.quicKeys
   escaping: aead
   calls: copyOf nish.QuicKeysSlot.constructor nish.quicKeys nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
-  pointer traffic: size=0 writesThrough=false captured=false passedTo=copyOf#0
+  pointer traffic: size=0 writesThrough=false captured=false passedTo=copyOf#0 nish.secret$arr.u8#0
   stackSites=1 stackLocals=0
   local +0:9 held: Secret<u8[]> (const)
   callee +0:30 secret<u8[]> -> @nish.secret$arr.u8
@@ -29,7 +29,7 @@ function quicKeyUpdateCopy(aead: i32, traffic: u8[]): u8[] | null -> @quicKeyUpd
   sharedWrite: via nish.quicKeyUpdateSecret
   escaping: aead
   calls: copyOf nish.expose$arr.u8$arr.u8$fn.6.copyOf nish.quicKeyUpdateSecret nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
-  pointer traffic: size=0 writesThrough=false captured=false passedTo=copyOf#0
+  pointer traffic: size=0 writesThrough=false captured=false passedTo=copyOf#0 nish.secret$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:9 held: Secret<u8[]> (const)
   callee +0:30 secret<u8[]> -> @nish.secret$arr.u8
@@ -45,7 +45,7 @@ function quicKeysUpdateOf(keys: QuicKeys, nextTraffic: u8[]): QuicKeys | null ->
   sharedWrite: via nish.quicKeysUpdate
   calls: copyOf nish.QuicKeysSlot.constructor nish.quicKeysUpdate nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
   pointer keys: size=48 writesThrough=false captured=false passedTo=nish.quicKeysUpdate#1
-  pointer nextTraffic: size=0 writesThrough=false captured=false passedTo=copyOf#0
+  pointer nextTraffic: size=0 writesThrough=false captured=false passedTo=copyOf#0 nish.secret$arr.u8#0
   stackSites=1 stackLocals=0
   local +0:9 held: Secret<u8[]> (const)
   callee +0:30 secret<u8[]> -> @nish.secret$arr.u8

@@ -1,0 +1,1 @@
+schema: refused/hint-coerce-bad.json: #/properties/a/x-nish/coerce: `coerce` is not a boolean

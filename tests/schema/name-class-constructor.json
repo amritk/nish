@@ -1,0 +1,35 @@
+{
+  "title": "NameClassConstructor",
+  "type": "object",
+  "required": [
+    "a",
+    "b"
+  ],
+  "properties": {
+    "a": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    },
+    "b": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

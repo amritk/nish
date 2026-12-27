@@ -1,0 +1,13 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "type": "string",
+      "xml": 5
+    }
+  }
+}

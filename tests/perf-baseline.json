@@ -26,8 +26,7 @@
       "NL9011": 1
     },
     "src/driver/compilation.ts": {
-      "NL9007": 5,
-      "NL9011": 7
+      "NL9007": 5
     },
     "src/compile.ts": {
       "NL9007": 1
@@ -79,7 +78,6 @@
       "NL9011": 2
     },
     "src/interop/header.ts": {
-      "NL9007": 1,
       "NL9011": 4
     },
     "src/interop/napi.ts": {

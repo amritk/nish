@@ -64,6 +64,7 @@ const CHAR_DOT: i32 = 46
 const CHAR_DOLLAR: i32 = 36
 const CHAR_UNDERSCORE: i32 = 95
 const CHAR_ZERO: i32 = 48
+const CHAR_ONE: i32 = 49
 const CHAR_NINE: i32 = 57
 const CHAR_UPPER_A: i32 = 65
 const CHAR_UPPER_Z: i32 = 90
@@ -572,7 +573,12 @@ export const cType = (table: TypeTable, t: i32, position: i32, written: boolean)
  * separator: `Result<i32, string>` is `..._i32_str` and a `Result` over a
  * class called `str` is `..._i32__str`, since its `.$` collapses to two.
  */
-const cResultName = (table: TypeTable, t: i32): string => collapseSeparators(table.resultStructName(t), false)
+const cResultName = (table: TypeTable, t: i32): string => {
+  const name = table.resultStructName(t)
+  // A payload with a module-qualified symbol needs the escapes `cStructName`
+  // writes: `Result` of `a$.Node` and of a class `a__Node` are two structs.
+  return name.indexOf("$.") >= 0 ? cStructName(name) : collapseSeparators(name, false)
+}
 
 /**
  * `.` and `$` to `_`, and optionally the `_` the user wrote to `_0`. Shared by
@@ -586,6 +592,15 @@ const collapseSeparators = (name: string, escapeUnderscore: boolean): string => 
     const c = name.charCodeAt(i)
     if (c === CHAR_DOT || c === CHAR_DOLLAR) {
       out.addChar(CHAR_UNDERSCORE)
+      if (
+        escapeUnderscore &&
+        c === CHAR_DOLLAR &&
+        i + 1 < name.length &&
+        name.charCodeAt(i + 1) === CHAR_DOT
+      ) {
+        out.addChar(CHAR_ONE)
+        i = i + 1
+      }
     } else if (escapeUnderscore && c === CHAR_UNDERSCORE) {
       out.addChar(CHAR_UNDERSCORE)
       out.addChar(CHAR_ZERO)
@@ -625,6 +640,10 @@ const collapseSeparators = (name: string, escapeUnderscore: boolean): string => 
  *     `_0`, and a digit can never follow one of the mangling's separators --
  *     no type tag and no identifier begins with one -- so a `_0` in the output
  *     is always the one the user wrote.
+ *
+ * A private class whose name another module also declares has a symbol with its
+ * module's path in it, `a$.Node` (WP57 S3d). Its `$.` becomes `_1`, which is as
+ * free as `_0`, so it is never the spelling of an instantiation `a<Node>`.
  */
 export const cStructName = (name: string): string => {
   if (name.indexOf("$") < 0) {
@@ -816,12 +835,12 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
     case T_BOOL:
       return "boolean"
     case K_STRUCT:
-      return table.nameOf(t)
+      return table.sourceNameOf(t)
     // WP23: an enum does not cross to C or JS — `cType` and `wasmType` have no
     // entry for it — but it can still appear in the comment above a
     // declaration that was skipped, and there it reads as its own name.
     case K_ENUM:
-      return table.nameOf(t)
+      return table.sourceNameOf(t)
     case K_ARRAY:
       // The comment above the prototype is the signature as it was written, so
       // a `readonly T[]` says so: it is what makes the `const` on the C
@@ -1435,15 +1454,15 @@ export const refuseCompactSidecars = (
         at.end,
         `\`${sig.sourceName}\` is exported to Node and its signature holds \`${held.name}\`, which implements \`Compact\`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object`
       )
-      reported.add(held.name)
+      reported.add(held.symbol)
     }
   }
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
-      if (!info.compact || reported.has(info.name) || info.decl.kind !== NodeKind.Class) {
+      if (!info.compact || reported.has(info.symbol) || info.decl.kind !== NodeKind.Class) {
         continue
       }
-      reported.add(info.name)
+      reported.add(info.symbol)
       const at = info.decl.children[0]
       compilation.sink.report(
         unit.source,
@@ -1466,7 +1485,7 @@ const compactHeld = (unit: ModuleUnit, type: i32): StructInfo | null => {
   if (inner < 0 || !table.isStruct(inner)) {
     return null
   }
-  const info = unit.checker.program.struct(table.nameOf(inner))
+  const info = unit.checker.program.structByType(inner)
   return info !== null && info.compact ? info : null
 }
 

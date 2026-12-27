@@ -44,6 +44,11 @@ export const main = (): number => {
     integral = `${integral} ${doc.isIntegral(doc.at(whole, k)) ? 1 : 0}`;
   }
   console.log(`${integral} isI64 ${doc.isI64(doc.at(whole, 0))}`);
+  let finite = "isFinite";
+  for (let k: i32 = 0; k < doc.length(whole); k += 1) {
+    finite = `${finite} ${doc.isFinite(doc.at(whole, k)) ? 1 : 0}`;
+  }
+  console.log(finite);
 
   doc.duplicates = 0;
   const kept = doc.parseText('{"a":"one"}');

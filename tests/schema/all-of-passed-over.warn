@@ -1,0 +1,3 @@
+schema: all-of-passed-over.json: warning: #/properties/discriminatorBeside/discriminator: `allOf` merges one class, which has no variants to tell apart, so it was not used
+schema: all-of-passed-over.json: warning: #/properties/discriminatorInline/allOf/1/discriminator: `allOf` merges one class, which has no variants to tell apart, so it was not used
+schema: all-of-passed-over.json: warning: #/properties/discriminatorBesideRef/allOf/0/discriminator: `allOf` merges one class, which has no variants to tell apart, so it was not used

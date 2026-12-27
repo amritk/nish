@@ -79,8 +79,8 @@ function logRefusal(h: HttpHandler, req: HttpRequest, sent: Result<i32, string>)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_write
   calls: nish.HttpHandler.tryEmpty nish_str_concat nish_write
-  pointer h: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.tryEmpty#0
-  pointer req: size=160 writesThrough=true captured=false passedTo=nish.HttpHandler.tryEmpty#1
+  pointer h: size=312 writesThrough=true captured=false passedTo=nish.HttpHandler.tryEmpty#0
+  pointer req: size=168 writesThrough=true captured=false passedTo=nish.HttpHandler.tryEmpty#1
   pointer sent: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 fallback: Result<i32, string> (const)
@@ -90,8 +90,8 @@ function routeFault(h: HttpHandler, req: HttpRequest, error: string): i32 -> @ro
   sharedWrite: via logRefusal
   escaping: error
   calls: logRefusal
-  pointer h: size=304 writesThrough=true captured=false passedTo=logRefusal#0
-  pointer req: size=160 writesThrough=true captured=false passedTo=logRefusal#1
+  pointer h: size=312 writesThrough=true captured=false passedTo=logRefusal#0
+  pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1
   stackSites=1 stackLocals=0
   callee +0:3 logRefusal -> @logRefusal
 function App.constructor(this: App, h: HttpHandler, config: Config): void -> @App.constructor [exported constructor]
@@ -100,7 +100,7 @@ function App.constructor(this: App, h: HttpHandler, config: Config): void -> @Ap
   escaping: h
   calls: Notes.constructor nish.StaticFiles.constructor nish_alloc_struct nish_str_eq
   pointer this: size=32 writesThrough=true captured=false
-  pointer h: size=304 writesThrough=true captured=true
+  pointer h: size=312 writesThrough=true captured=true
   pointer config: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:18 new Notes -> @Notes.constructor
@@ -110,7 +110,7 @@ function App.answer(this: App, req: HttpRequest): void -> @App.answer [exported 
   sharedWrite: via App.dispatch
   calls: App.dispatch nish.http1Text nish_print nish_str_concat nish_str_from_i32
   pointer this: size=32 writesThrough=false captured=false passedTo=App.dispatch#0
-  pointer req: size=160 writesThrough=true captured=false passedTo=App.dispatch#1
+  pointer req: size=168 writesThrough=true captured=false passedTo=App.dispatch#1
   stackSites=0 stackLocals=0
   local +0:9 line: string (let)
   callee +3:17 http1Text -> @nish.http1Text
@@ -122,7 +122,7 @@ function App.dispatch(this: App, req: HttpRequest): i32 -> @App.dispatch [export
   sharedWrite: via nish.HttpHandler.json
   calls: Notes.add Notes.count Notes.find Notes.remove logRefusal nish.HttpHandler.json nish.HttpHandler.tryEmpty nish.HttpHandler.tryProblem nish.HttpHandler.tryRefuse nish.HttpHandler.trySendJson nish.HttpRequest.tryParamDecimal nish.HttpRequest.tryParamEnd nish.HttpRequest.tryParamStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.StaticFiles.tryServeHandler nish.jsonField nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_new routeFault writeNote
   pointer this: size=32 writesThrough=false captured=false
-  pointer req: size=160 writesThrough=true captured=false passedTo=logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryEmpty#1 nish.HttpRequest.tryParamStart#0 routeFault#1 nish.HttpRequest.tryParamEnd#0 routeFault#1 nish.StaticFiles.tryServeHandler#2 logRefusal#1 logRefusal#1 nish.HttpHandler.tryRefuse#1 logRefusal#1 nish.HttpHandler.tryRefuse#1
+  pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryEmpty#1 nish.HttpRequest.tryParamStart#0 routeFault#1 nish.HttpRequest.tryParamEnd#0 routeFault#1 nish.StaticFiles.tryServeHandler#2 logRefusal#1 logRefusal#1 nish.HttpHandler.tryRefuse#1 logRefusal#1 nish.HttpHandler.tryRefuse#1
   stackSites=0 stackLocals=0
   local +0:11 h: HttpHandler (const)
   local +3:15 w: JsonWriter (const)

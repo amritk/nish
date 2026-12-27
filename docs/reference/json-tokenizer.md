@@ -7,6 +7,7 @@ A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`
 ```ts
 import {
   JSON_DEFAULT_MAX_DEPTH,
+  JSON_DEFAULT_MAX_MULTIPLE_OF_STEPS,
   JSON_DEFAULT_MAX_NUMBER_BYTES,
   JSON_DEFAULT_MAX_STRING_BYTES,
   JSON_DEFAULT_MAX_TOTAL_BYTES,
@@ -179,7 +180,9 @@ tokens (`docs/security/json.md`, JSON-3).
 in one number and bytes in the whole window. Each has its own error code and
 a default sized for a request body, and each is checked before the work it
 bounds, so a depth bomb costs one byte of stack per level allowed and an
-over-long string is refused at the first byte past the limit.
+over-long string is refused at the first byte past the limit. A fifth,
+`maxMultipleOfSteps`, is not the tokenizer's to check: `nish/json-constraints`
+spends it, and a value past it fails with `JSON_DECODE_CONSTRAINT`.
 
 </scalar-callout>
 
@@ -197,10 +200,13 @@ eight-digit reads, which are adapted from fast_float under the notice above
 ### JsonLimits
 
 What a `JsonTokenizer` refuses to read, each with its own error code. The
-tokenizer copies the four numbers when it is made, so changing an object
+tokenizer copies the numbers when it is made, so changing an object
 afterwards changes nothing for a tokenizer already made from it. A negative
 limit is read as zero: with a depth of zero only a scalar top-level value
 is accepted, with a string limit of zero only `""`.
+
+The tokenizer holds `maxMultipleOfSteps` without testing it: a class's
+typed JSON `constraints` spend it (`nish/json-constraints`).
 
 ```ts
 class JsonLimits
@@ -210,6 +216,7 @@ class JsonLimits
 | --- | --- |
 | `new JsonLimits()` | The defaults, `JSON_DEFAULT_*`. |
 | `maxDepth: i32` | Containers open at once; the tokenizer allocates one byte of stack per level, once. |
+| `maxMultipleOfSteps: i32` | Steps of division that `multipleOf` constraints may take over one input, on `f64` and `JsonNumber` fields together, counted as `jsonNumberDivideSteps` counts them. A value whose division would pass it fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`). A value costs about its digits plus the places between its last digit and the divisor's, times the divisor's digits when it has more than 18, so a program that raises `maxTotalBytes` for a body full of them raises this. |
 | `maxNumberBytes: i32` | Bytes in one number, sign and exponent included. |
 | `maxStringBytes: i32` | Raw bytes between a string's quotes, escapes counted as written. |
 | `maxTotalBytes: i32` | Bytes in the window handed to the constructor or to `reset`. |
@@ -248,7 +255,7 @@ class JsonTokenizer
 | `numberF64(): f64` | The current number as the nearest `f64`, ties to even, as `JSON.parse` reads it: `-0` is negative zero, a magnitude past the largest double is an infinity and one below the smallest is zero. `0` when the current token is not a number. |
 | `numberI64(): i64` | The current number as an `i64` when `isInteger()` holds, and `0` otherwise. Read it after checking `isInteger()`: a `0` alone does not say which. |
 | `numberU64(): u64` | The current number as a `u64` when `isU64()` holds, and `0` otherwise. Read it after checking `isU64()`: a `0` alone does not say which. |
-| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits and the depth stack, and clearing any error. A window outside `src` or longer than the total limit is refused here, and the first `next()` answers it. |
+| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits and the depth stack, and clearing any error. A window outside `src` or longer than the total limit is refused here, and the first `next()` answers it. The `multipleOf` steps the typed layer spent are given back. |
 | `skipValue(): i32` | Steps over the value the current token starts, so that the next `next()` answers what follows it. After a key, that is the key's value; after an opener, everything up to and including its closer; after a scalar or a closer, nothing. Answers the kind of the last token it read (the closer, or the scalar), or a negative error. |
 | `stringInto(out: u8[], at: i32): i32` | Writes the current key's or string's decoded bytes to `out` from `at`, and answers how many; `-1`, writing nothing, when the current token is neither or `out` has fewer than `stringLength()` bytes from `at`. |
 | `stringLength(): i32` | The current key's or string's length once decoded, or `-1` when the token is neither. |
@@ -265,6 +272,16 @@ The default limits, sized for a request body. A depth of 128 is serde_json's
 recursion limit and deeper than any document a person writes; a string may
 be a mebibyte; 256 bytes hold every double in its shortest form many times
 over; and a body of 16 MiB is past what an HTTP server should buffer anyway.
+
+</scalar-card>
+
+<scalar-card title="16,777,216" icon="phosphor/regular/hash">
+
+`JSON_DEFAULT_MAX_MULTIPLE_OF_STEPS: i32`
+
+The default steps of division one decode may spend on `multipleOf`: as many
+as the largest default body has bytes, or 16 values that each take
+`nish/json-number`'s `JSON_NUMBER_MAX_STEPS`.
 
 </scalar-card>
 

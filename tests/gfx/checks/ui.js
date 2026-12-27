@@ -144,10 +144,8 @@ const MUTANTS = [
     what: "the runner puts the hook back only after the painter",
     program: "todos",
     edits: [
-      [
-        "    dirty.requestRedraw = ask\n    this.painter(this.ui)\n",
-        "    this.painter(this.ui)\n    dirty.requestRedraw = ask\n",
-      ],
+      ["    dirty.requestRedraw = ask\n", ""],
+      ["    this.painter(this.ui)\n", "    this.painter(this.ui)\n    dirty.requestRedraw = ask\n"],
     ],
     turns: 5,
     fails: "marked",

@@ -1,17 +1,11 @@
-// WP18 G5 + WP21 §9c: an instantiated generic's *name* is program-wide exactly
-// as a declared class's is (`tests/link/two_packages_struct`), and generics make
-// it far easier to hit — two packages that each keep a private `Holder<T>` and
-// each instantiate it at `i32` both produce `%struct.Holder$i32`.
+// WP57 S3d across two packages: this module and `pkg_a` each keep a private
+// `Holder<T>` and each instantiate it at `i32`. A struct type is one name
+// across the program, so every package counts and both are qualified.
 //
-// Left alone this is a miscompile rather than a link error, and one a reader
-// would never suspect: `make()` hands this module a pkg_a `Holder<i32>` whose
-// first field is `lead`, this module's own instantiation replaces the layout it
-// was registered under, and `.value` then reads `lead`. Nothing about the two
-// declarations is visible at the call.
-//
-// The declared half of the rule is caught before bodies are checked; this
-// instantiation is asked for by a *body*, so it does not exist then. It is
-// caught after `drainInstantiations`, where the set is final.
+// Under one name it was a miscompile rather than a link error: `make()` hands
+// this module a pkg_a `Holder<i32>` whose first field is `lead`, this module's
+// own instantiation replaced the layout it was registered under, and `.value`
+// then read `lead`. So the exit code is the test.
 import { make } from "./node_modules/pkg_a/index";
 
 class Holder<T> {

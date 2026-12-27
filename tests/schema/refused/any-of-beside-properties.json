@@ -1,0 +1,48 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/A"
+        },
+        {
+          "$ref": "#/$defs/B"
+        }
+      ],
+      "properties": {
+        "extra": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "a"
+        }
+      }
+    },
+    "B": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "b"
+        }
+      }
+    }
+  }
+}

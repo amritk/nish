@@ -1,0 +1,1 @@
+schema: refused/all-of-beside-additional-properties.json: #/properties/p/additionalProperties: `additionalProperties` beside `allOf` has no typed-JSON form; delete it, or write the branches as one schema

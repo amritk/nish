@@ -116,7 +116,7 @@ const CONVENTIONAL_TYPES = TYPES.filter(([k]) => k !== "other").map(([k]) => k)
  * every body: a release note is for the reader, and who co-authored a commit
  * or which session produced it is not part of what changed.
  */
-const DROPPED_TRAILERS = /^(Co-Authored-By|Claude-Session|Signed-off-by|Reviewed-by):/i
+const DROPPED_TRAILERS = /^(Co-Authored-By|Claude-Session|Signed-off-by|Reviewed-by|Checked-Locally):/i
 
 /** Trailers this tool reads. Everything else is left in the body. */
 const KNOWN_TRAILERS =

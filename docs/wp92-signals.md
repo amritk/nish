@@ -536,11 +536,14 @@ is queued once.
 
 | property | kind | marks |
 | --- | --- | --- |
-| gap, padding, text, font size, child list | layout, inside | the node, then its ancestors up to the nearest fixed box |
-| width, height, flex | layout, its own size | the node **and its parent**, then on up to the nearest fixed box |
+| gap, text, font size, child list, how the children are placed | layout, inside | the node, then its ancestors up to the nearest fixed box |
+| width, height, their limits, padding, border, grow, shrink, basis, margin, position | layout, its own size | the node **and its parent**, then on up to the nearest fixed box |
 | colour, background, opacity, checked and pressed looks | paint | the node's rectangle, and nothing else |
 
-- A **fixed box** has both a width and a height set, and no flex. It is marked
+- A **fixed box** has both a width and a height in pixels, each at least its
+  padding and border, no grow and no basis. Its parent did not look inside it for
+  the least it can shrink to, and no row above it that lines up by baseline, the
+  parent or one further up, takes its baseline through it. It is marked
   itself and the walk stops there: what is inside it moved, but its own size did
   not (`bindings.ts`: "the mark stops at the fixed box").
 - A property of its own size also marks the parent even on a fixed box, because

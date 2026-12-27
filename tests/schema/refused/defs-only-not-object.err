@@ -1,0 +1,1 @@
+schema: refused/defs-only-not-object.json: #: the root is not an object, so it has no `$defs` for --defs-only to read

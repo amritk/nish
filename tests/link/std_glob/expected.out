@@ -1,0 +1,49 @@
+PASS  fast *.ts
+PASS  fast **/*.ts
+PASS  fast src/**
+PASS  fast ?.ts
+PASS  fast [a-b].[jt]s
+PASS  fast [!a].ts
+PASS  fast {a,src/{a,lib/b}}.ts
+PASS  fast v{1..9}
+PASS  fast !(a).ts
+PASS  fast @(a|b).ts
+PASS  fast a\*b
+PASS  fast 
+PASS  minimatch *.ts
+PASS  minimatch matchBase *.ts
+PASS  minimatch **/*.ts
+PASS  minimatch !*.ts
+PASS  minimatch v{1..10}
+PASS  minimatch [{1..3}]
+PASS  minimatch #a.ts
+PASS  fast š over its own paths
+PASS  minimatch [à-š] over its own paths
+PASS  fast Ã© over its own paths
+PASS  fast ? over its own paths
+PASS  fast ?? over its own paths
+PASS  minimatch ? over its own paths
+PASS  minimatch [Ã]© over its own paths
+PASS  fast \s over its own paths
+PASS  fast \x41 over its own paths
+PASS  minimatch ?) over its own paths
+PASS  minimatch ?] over its own paths
+PASS  minimatch *[ over its own paths
+PASS  minimatch [ab][ over its own paths
+PASS  minimatch [* over its own paths
+PASS  minimatch 	a  over its own paths
+PASS  minimatch  a over its own paths
+PASS  viable src/*/b.ts under src/
+PASS  viable src/*/b.ts under src/lib/
+PASS  viable src/*/b.ts under docs/
+PASS  viable src/*/b.ts under src/lib/deep/
+PASS  viable matchBase *.ts under src/
+PASS  minimatch viable a/{1..3}/b under a/
+PASS  minimatch viable a/{1..3}/b under a/2/
+PASS  minimatch viable a/{1..3}/b under a/4/
+PASS  minimatch viable a/{1..3}/b under b/
+PASS  minimatch viable a/{1..3} under a/
+PASS  minimatch viable **/{1..3}/b under x/y/
+PASS  no pattern reaches no file
+PASS  an empty pattern is refused by a walk
+std_glob: 48 passed, 0 failed, 0 skipped

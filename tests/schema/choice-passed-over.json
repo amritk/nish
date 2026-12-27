@@ -1,0 +1,142 @@
+{
+  "title": "Owner",
+  "type": "object",
+  "required": [
+    "tagNamed",
+    "itemsBeside"
+  ],
+  "properties": {
+    "tagNamed": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ],
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "type": "string"
+        }
+      },
+      "discriminator": {
+        "propertyName": "petType"
+      }
+    },
+    "itemsBeside": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Car"
+        },
+        {
+          "$ref": "#/$defs/Van"
+        }
+      ],
+      "items": {
+        "type": "string"
+      },
+      "properties": {},
+      "additionalProperties": true
+    },
+    "nullableObject": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "required": [
+        "petType"
+      ],
+      "nullable": false
+    },
+    "nullableText": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "required": [
+        "x"
+      ],
+      "properties": {
+        "x": {
+          "type": "string"
+        }
+      },
+      "items": {
+        "type": "string"
+      }
+    },
+    "nullableList": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "items": {},
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "const": "cat"
+        }
+      }
+    },
+    "Dog": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "const": "dog"
+        }
+      }
+    },
+    "Car": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "car"
+        }
+      }
+    },
+    "Van": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "van"
+        }
+      }
+    }
+  }
+}

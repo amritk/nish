@@ -298,7 +298,7 @@ const rootClass = (program: CheckedProgram | null, table: TypeTable, elem: i32):
   if (!table.isStruct(inner)) {
     return null
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   return info !== null && info.kind === STRUCT_CLASS ? info : null
 }
 
@@ -316,7 +316,7 @@ const checkRootClosure = (ctx: CheckContext, info: ConstInfo): void => {
   }
   const seen: boolean[] = []
   const elem = ctx.table.stripNull(info.storageElem)
-  const fault = rootFault(ctx, scope, seen, elem, ctx.table.nameOf(elem))
+  const fault = rootFault(ctx, scope, seen, elem, ctx.table.sourceNameOf(elem))
   if (fault === "" || fault === "!") {
     return
   }
@@ -383,7 +383,7 @@ const rootFault = (
   if (!table.isStruct(type) || table.isSecret(type)) {
     return spelled
   }
-  const struct = scope.struct(table.nameOf(type))
+  const struct = scope.structByType(type)
   if (struct === null) {
     return spelled
   }

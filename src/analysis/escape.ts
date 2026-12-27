@@ -25,17 +25,20 @@
 // `NodeKind.List` that holds it, which `attributes.ts` handles for both of us.
 
 import {
+  callHolding,
   classifyUse,
   constructorOf,
   AnalysisUnit,
   CallSite,
   FactsTable,
   FunctionFacts,
+  handsOnValue,
   isFreshArrayLocal,
   isJoinedParts,
   LoopScope,
   ParamUse,
   pushedOnto,
+  takesArray,
   USE_ARGUMENT,
   USE_NONE,
   USE_READ,
@@ -54,6 +57,7 @@ import {
   isPushCall,
   isStringAllocCall,
   isTemplateExpression,
+  methodReceiver,
   storesInlineElements,
   unwrapParens,
   unwrapStringPassthrough,
@@ -389,6 +393,16 @@ class FlowTarget {
   }
 }
 
+/** Whether `g`'s parameter `index` is reachable once a call has returned; true for one it does not have. */
+const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
+  if (g === null || index < 0 || index >= g.paramNames.length) {
+    return true
+  }
+  const name = g.paramNames[index]
+  const pointer = g.pointerParam(name)
+  return pointer !== null ? pointer.outlives : g.escaping.has(name)
+}
+
 class EscapeAnalysis {
   unit: AnalysisUnit
   table: TypeTable
@@ -410,6 +424,28 @@ class EscapeAnalysis {
   pushReceivers: Node[]
   /** Calls of a function that fills one of its parameters (`fillsParam`), decided last. */
   fills: Node[]
+  /** Memoised outcomes, keyed by local identity. */
+  outcomeLocals: Local[]
+  outcomeValues: Outcome[]
+  /**
+   * The locals being decided that plain assignments alone lead through, since
+   * the last call whose result was followed (`answeredOutcome`).
+   */
+  assignedPath: Local[]
+  /** The signature being analysed; WP17 reads its parameter list. */
+  sig: FunctionSig
+  /**
+   * The locals an arrow argument captures (WP29), once per capture, and
+   * beside each the arrow parameter it reaches (`captureTarget`), or null
+   * when it is an escape.
+   */
+  captured: Local[]
+  captureTargets: (CaptureTarget | null)[]
+  /**
+   * The lowest place in the walk's `visiting` that came back as a placeholder
+   * since the local being decided was entered (`localOutcome`).
+   */
+  reliedOn: i32
   logsNumbers: boolean
   /** WP17: this function hands its `Result` back in a register, not as a pointer. */
   returnsByValueResult: boolean
@@ -429,18 +465,6 @@ class EscapeAnalysis {
    * listing is.
    */
   carriesPayload: boolean
-  /** Memoised outcomes, keyed by local identity. */
-  outcomeLocals: Local[]
-  outcomeValues: Outcome[]
-  /** The signature being analysed; WP17 reads its parameter list. */
-  sig: FunctionSig
-  /**
-   * The locals an arrow argument captures (WP29), once per capture, and
-   * beside each the arrow parameter it reaches (`captureTarget`), or null
-   * when it is an escape.
-   */
-  captured: Local[]
-  captureTargets: (CaptureTarget | null)[]
 
   constructor(
     unit: AnalysisUnit,
@@ -468,6 +492,8 @@ class EscapeAnalysis {
     this.logsNumbers = false
     this.outcomeLocals = []
     this.outcomeValues = []
+    this.reliedOn = 0
+    this.assignedPath = []
     this.listing = false
     this.carriesPayload = false
     this.captured = []
@@ -629,7 +655,7 @@ class EscapeAnalysis {
     if (type < 0 || !this.table.isStruct(type)) {
       return false
     }
-    const info = this.unit.program.struct(this.table.nameOf(type))
+    const info = this.unit.program.structByType(type)
     return info !== null && info.compact
   }
 
@@ -844,11 +870,7 @@ class EscapeAnalysis {
         return new FlowTarget(null, false)
       }
       // WP32: `a ?? d` is one of its operands, as a ternary is one of its arms.
-      if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??")
-      ) {
+      if (handsOnValue(parent, node)) {
         node = parent
         continue
       }
@@ -906,13 +928,7 @@ class EscapeAnalysis {
    * to a parallel region is not kept by it (`markParallelEntry`).
    */
   calleeCaptures(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name)
-    if (g === null || index < 0 || index >= g.paramNames.length) {
-      return true
-    }
-    const name = g.paramNames[index]
-    const pointer = g.pointerParam(name)
-    return pointer !== null ? pointer.outlives : g.escaping.has(name)
+    return outlivesCall(this.facts.get(callee.name), index)
   }
 
   /**
@@ -938,19 +954,14 @@ class EscapeAnalysis {
     if (pointer === null) {
       return true
     }
+    const handed = pointer.handedOn()
     let i = 0
     while (i < pointer.passedToCallees.length && i < pointer.passedToIndices.length) {
-      const target = this.facts.get(pointer.passedToCallees[i])
-      if (target === null) {
-        return true
+      if (i < handed.length && !handed[i]) {
+        i = i + 1
+        continue
       }
-      const at = pointer.passedToIndices[i]
-      if (at < 0 || at >= target.paramNames.length) {
-        return true
-      }
-      const name = target.paramNames[at]
-      const kept = target.pointerParam(name)
-      if (kept !== null ? kept.outlives : target.escaping.has(name)) {
+      if (outlivesCall(this.facts.get(pointer.passedToCallees[i]), pointer.passedToIndices[i])) {
         return true
       }
       i = i + 1
@@ -975,9 +986,7 @@ class EscapeAnalysis {
         return null
       }
       if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??") ||
+        handsOnValue(parent, node) ||
         (parent.kind === NodeKind.Index &&
           parent.children[0] === node &&
           (this.listing || yieldsInteriorPointer(this.unit, this.table, parent)))
@@ -1016,7 +1025,8 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LOCAL, true, false)
     }
     if (found.kind === USE_ARGUMENT) {
-      return this.argumentOutcome(found.callee, found.index)
+      const kept = this.argumentOutcome(found.callee, found.index)
+      return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
@@ -1033,8 +1043,9 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LEAKS, true, true)
     }
     // `visiting` keeps every local entered for this site, not just the path,
-    // so one in it without a memo is still being decided: a cycle back into
-    // it (`r = c ? r : Ok(0)`) gets a placeholder, not the local's outcome.
+    // so one in it without a memo is still being decided, or rests on one
+    // that is (`localOutcome`): a cycle back into it (`r = c ? r : Ok(0)`)
+    // gets a placeholder, not the local's outcome.
     const pending = this.memoised(target) === null && holdsLocal(visiting, target)
     const held = this.localOutcome(target, visiting)
     // A `Result` assigned to a `let` of this frame goes where the `let` goes:
@@ -1046,7 +1057,58 @@ class EscapeAnalysis {
       followed.settled = held.settled
       return followed
     }
-    return new Outcome(FLOW_LEAKS, true, held.escapes)
+    // Locals assigned round to each other with no call between
+    // (`t = a; a = b; b = t`) are not followed: only a cycle through a call's
+    // result is (`answeredOutcome`).
+    return new Outcome(FLOW_LEAKS, true, held.escapes || holdsLocal(this.assignedPath, target))
+  }
+
+  /**
+   * `f(<expr>)` where `f` keeps the parameter only by returning it
+   * (`PointerParamFacts.keptPast`): once the call is over the value is
+   * reachable only through the call's result, so it is as local as that
+   * result is: returned when the result is, and kept by a `let` it is assigned
+   * to only as that `let` is. Null, which leaves `argumentOutcome`'s answer,
+   * when the result is reachable past the frame some other way. What outlives
+   * a pass inside the frame is `isOld`'s to refuse. A listing's elements and a
+   * `Result`'s payload are not followed through a call here.
+   *
+   * An array whose result stays in the frame under fixed bindings may still be
+   * a stack slot, as one sorted in place is: the result
+   * is a second name for it, held no longer than the first, and a call handed
+   * any pointer is never a tail call (`marksTailCall`), so no callee outlives
+   * the slot it names. An object, such as the `Map` that `set` answers, is
+   * reclaimed with the frame's arena instead.
+   */
+  answeredOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
+    const callee = found.callee
+    if (callee === null || this.listing || this.carriesPayload || isSpawnEntry(callee)) {
+      return null
+    }
+    const g = this.facts.get(callee.name)
+    if (g === null) {
+      return null
+    }
+    const pointer = g.pointerParamAt(found.index)
+    if (pointer === null || !pointer.outlives || pointer.keptPast) {
+      return null
+    }
+    const call = callHolding(this.unit, expr, callee)
+    if (call === null) {
+      return null
+    }
+    const target = this.assignedLocal(call)
+    const path = this.assignedPath
+    this.assignedPath = []
+    const result = target === null ? this.valueOutcome(call, visiting) : this.localOutcome(target, visiting)
+    this.assignedPath = path
+    if (result.escapes) {
+      return null
+    }
+    const fixed = target === null && result.flow === FLOW_LOCAL && result.stable
+    return fixed && takesArray(this.table, callee, found.index)
+      ? result
+      : new Outcome(result.flow, false, false)
   }
 
   /**
@@ -1241,8 +1303,10 @@ class EscapeAnalysis {
         return null
       }
     }
+    // What is recorded below cannot be taken back, so an outcome that rests on
+    // a local still being decided, which is not memoised, is not one to record.
     const outcome = this.localOutcome(v, visiting)
-    if (outcome.escapes || outcome.flow === FLOW_LEAKS) {
+    if (this.memoised(v) === null || outcome.escapes || outcome.flow === FLOW_LEAKS) {
       return null
     }
     if (outcome.flow === FLOW_RETURNED) {
@@ -1539,16 +1603,20 @@ class EscapeAnalysis {
     if (captures === null) {
       return new Outcome(FLOW_LEAKS, false, true)
     }
-    for (const seen of visiting) {
-      if (seen === v) {
-        // `const y = x; const x2 = y` chains are acyclic, but `escapes` also
-        // follows `y = x`, and two locals assigned to each other do cycle. The
-        // re-entry is therefore pessimistic about escaping and optimistic about
-        // the flow, which is what the existing decisions were computed with.
-        return new Outcome(FLOW_LOCAL, true, true)
+    const depth = toI32(visiting.length)
+    for (let i = 0; i < visiting.length; i++) {
+      if (visiting[i] === v) {
+        // `x = f(x)` comes back here. The re-entry adds nothing: the walk that
+        // entered `v` joins every use of it, so the local the walk began with
+        // has them all. A cycle of plain assignments is `useOutcome`'s to refuse.
+        this.reliedOn = Math.min(this.reliedOn, i)
+        return new Outcome(FLOW_LOCAL, true, false)
       }
     }
     visiting.push(v)
+    this.assignedPath.push(v)
+    const outer = this.reliedOn
+    this.reliedOn = depth
     let flow = captures.flow
     let stable = captures.stable
     let settled = captures.settled
@@ -1574,8 +1642,14 @@ class EscapeAnalysis {
     }
     const outcome = new Outcome(flow, stable, escapes)
     outcome.settled = settled
-    this.outcomeLocals.push(v)
-    this.outcomeValues.push(outcome)
+    // One that came back to a local entered before `v` lacks that local's uses,
+    // so it holds inside this walk and is not remembered.
+    if (this.reliedOn >= depth) {
+      this.outcomeLocals.push(v)
+      this.outcomeValues.push(outcome)
+    }
+    this.reliedOn = Math.min(outer, this.reliedOn)
+    this.assignedPath.pop()
     return outcome
   }
 
@@ -2126,7 +2200,7 @@ const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32
   if (!table.isStruct(inner)) {
     return false
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   if (info === null) {
     return false
   }
@@ -2244,11 +2318,11 @@ export const analyzeEscapes = (
 //    being scoped) of a type that can hold a pointer stores a value `isOld`
 //    proves predates the pass: a literal, `this`, an outer local, a field or
 //    element read, the `const` variable of a nested `for...of` over an old
-//    array, a call to a function that allocates nothing, or a choice between
-//    two of those. `s = s + x` is refused, and so is every `+=` on a
-//    pointer type. A `push` grows an array's data block in the arena, so it is
-//    allowed only onto a `const` the pass itself initialised with a fresh
-//    array.
+//    array, a call to a function that allocates nothing and is handed nothing
+//    new that it may answer, or a choice between two of those. `s = s + x` is
+//    refused, and so is every `+=` on a pointer type. A `push` grows an
+//    array's data block in the arena, so it is allowed only onto a `const` the
+//    pass itself initialised with a fresh array.
 //  - **Return.** A `return` in the body that answers a pointer answers one
 //    `isOld` proves, because the release runs before the `ret`. A scalar is
 //    computed first and returned after the release; `orReturn` builds a
@@ -2465,7 +2539,29 @@ class PassWalk {
     if (e.kind === NodeKind.Call && !this.answersInRegister(e)) {
       const callee = program.nodeCallees[e.id]
       const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
-      return g !== null && !g.allocates
+      return callee !== null && g !== null && !g.allocates && !this.answersNewArgument(e, callee, g)
+    }
+    return false
+  }
+
+  /**
+   * `call` may answer an argument or a receiver the pass allocated: `callee`
+   * lets that parameter outlive the call, which one it returns does.
+   */
+  answersNewArgument(call: Node, callee: FunctionSig, g: FunctionFacts): boolean {
+    const method = callee.owner !== null
+    if (method) {
+      const receiver = methodReceiver(call)
+      if (receiver === null || (outlivesCall(g, 0) && !this.isOld(receiver))) {
+        return true
+      }
+    }
+    let at = method ? 1 : 0
+    for (const arg of call.children[1].children) {
+      if (outlivesCall(g, at) && !this.isOld(arg)) {
+        return true
+      }
+      at = at + 1
     }
     return false
   }
@@ -2805,7 +2901,7 @@ const noCtorInitializerAllocates = (program: CheckedProgram, table: TypeTable, n
   if (node.kind !== NodeKind.New || type < 0 || !table.isStruct(type)) {
     return false
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.ctor === null && info.allocatingInitializer() !== null
 }
 
@@ -2974,7 +3070,38 @@ const decideArenaBlock = (
     }
   }
   walk.refuseCarriedStores(f, start, block.end)
+  const stored = storedArgument(walk, f, scope)
+  if (stored !== null) {
+    scope.why = LOOP_STORED
+    scope.at = stored
+    scope.name = ""
+  }
   return scope
+}
+
+/**
+ * The argument to name in place of the call that `scope`'s refusal is about,
+ * when that call allocates nothing itself and only answers what it was handed:
+ * `last = keep(\`item ${i}\`)` is refused for the string, not for `keep`.
+ */
+const storedArgument = (walk: PassWalk, f: FunctionFacts, scope: LoopScope): Node | null => {
+  const at = scope.at
+  if (at === null || (at.kind !== NodeKind.Binary && at.kind !== NodeKind.Return)) {
+    return null
+  }
+  const value = unwrapParens(at.kind === NodeKind.Return ? at.children[0] : at.children[1])
+  const callee: FunctionSig | null =
+    value.kind === NodeKind.Call ? walk.unit.program.nodeCallees[value.id] : null
+  const g: FunctionFacts | null = callee === null ? null : walk.facts.get(callee.name)
+  if (g === null || g.allocates || walk.answersInRegister(value)) {
+    return null
+  }
+  for (const node of f.escapingNodes) {
+    if (node !== value && within(value, node)) {
+      return node
+    }
+  }
+  return null
 }
 
 /**

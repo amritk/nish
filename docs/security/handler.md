@@ -7,8 +7,9 @@ happens to an answer that outlives its connection, and the test that pins
 each property. It is written with the code rather than after an audit, so
 that the audit of the HTTP application layer starts from evidence.
 
-Anchors are function names in `std/net/handler.ts` at `d212c29e`, the last
-commit to change it on the head that merges this record.
+Anchors are function names in `std/net/handler.ts` at the commit that bounds
+the static file bytes waiting to be sent, the last to change it on the head
+that merges this record.
 
 **Result.** The handler adds no parser of its own: the request line, the
 fields, the body framing, the caps and the timeouts are the carrier's
@@ -52,7 +53,7 @@ is no bomb risk but leaves the decoding to the program.
 
 | File | Functions |
 | --- | --- |
-| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
+| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`, `heldBytes`, `holdBody`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
 
 Out of scope: the carrier (`std/net/http1-server.ts`, `std/net/http1-codec.ts`;
 `docs/security/http1-codec.md`), which has refused a malformed or oversized head,
@@ -85,7 +86,7 @@ Rows HANDLER-1 to HANDLER-6 are the shapes an attacker's traffic can take,
 each checked and found to hold; they are recorded so that the audit can see
 what was tried. HANDLER-7 and HANDLER-8 are accepted. HANDLER-9 to
 HANDLER-12 were fixed before merge and are counted as fixed in the index;
-none is open. HANDLER-16 holds; HANDLER-17 is accepted.
+none is open. HANDLER-16 and HANDLER-19 hold; HANDLER-17 is accepted.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -107,15 +108,16 @@ none is open. HANDLER-16 holds; HANDLER-17 is accepted.
 | HANDLER-16 | High if it failed | `whole`, `decode`, `ready`, `HandlerLimits` | A body the carrier took under `http.maxBody` may be gzip or deflate that inflates to gigabytes. Decoding it must not grow memory past a cap the program set, must not hand the program a partial body, and must not cost the connection or the requests behind it. | **Holds.** `decode` runs only for one `Content-Encoding` field naming exactly one of gzip, x-gzip or deflate (`httpContentEncoding`, COMP-18 in `compress.md`), through one `HttpBodyDecoder` per handler whose limit is `maxDecoded`; past it the request is marked 413, and a stream that is not the coding it names, 400. `ready` answers a marked request with a problem and hands it back to the pool before `take` can return it, so the program never sees it, and the connection stays open for the next request. The decoded body takes the decoder's output array and the decoder takes the request's old buffer, so a handler holds at most `slots` times `max(http.maxBody, maxDecoded)` in bodies plus one decoder's output, and while a decode grows that output, the smaller array it replaces (under `maxDecoded`; COMP-18). `maxDecoded` 0 turns decoding off. The decode runs in `whole`, as the body ends and before `take` hands the request over, so it runs on a request the router refused as well: a gzip body on a path no route takes reaches the program's `refuse` decoded ("after its decode"), and a bomb there is answered 413 and never reaches `refuse` ("and a bomb on that path is answered 413, its decode ahead of the 404", "which the program never takes to refuse"); forty such bombs beside forty routed ones on a warm connection leave the arena flat ("a warm connection answers forty bodies and eighty bombs, half on a path no route takes", "and the arena stays flat"). Several gzip members decode in order ("decoded to both, in order") and the cap counts them together ("two members each under the cap but past it together are answered 413"), and an empty body named gzip is taken empty with `decodedFrom` identity ("an empty body named gzip is taken", "empty, with decodedFrom identity"): `decode` skips a body of length 0, and an empty stream is not gzip, so without the skip it would be answered 400. A body that whole parks for output room (HANDLER-13) is taken decoded once the peer reads the answer ahead of it ("then the parked body is answered", "decoded, as gzip"); whether the decode runs before the park or at the take is not observed, and no property here depends on which. Neither the instructions a refused bomb costs nor its peak memory is measured beside a routed bomb's: the cap they share is read from the code (one `HttpBodyDecoder`, limit `maxDecoded`), untested beyond the arena check. |
 | HANDLER-17 | Low | `decode` | A body with a coding the handler does not decode (`br`, `zstd`, `compress`, two codings, or two `Content-Encoding` fields) reaches the program as sent, with `decodedFrom` `HTTP_CODING_IDENTITY`, though its bytes are not identity. | **Accepted.** Refusing every such body with 415 would take a choice from the program that RFC 9110 §15.5.16 leaves to it, and passing it through decodes nothing, so it costs no more than any other body. The `Content-Encoding` field is still set after the handler decodes a body, so it alone does not tell the two apart: a program that reads a body should answer 415 itself when `decodedFrom` is `HTTP_CODING_IDENTITY` and `httpContentEncoding` on a `Content-Encoding` field gives anything but `HTTP_CODING_IDENTITY` (a field of only `identity` names no coding, so its body is plain); `docs/guide/using-nish/compression.md` says so. |
 | HANDLER-18 | Low if it failed | `wait`, `handlerLimitsFault`, `HandlerLimits` | A batched wait (`minEvents` above 1 with `maxWaitMs` above 0, WP63's ring batch) holds a turn open after its first event, so every deadline `wait` enforces, the body deadline (HANDLER-5) and the accept rest (HANDLER-10) among them, is heard that much later, and a turn that must not block must not wait at all. A `maxWaitMs` without a bound would delay them without limit. | **Holds.** `handlerLimitsFault` refuses a `minEvents` under 1 and a `maxWaitMs` over `HANDLER_MAX_WAIT_MS` (1000, the interval `expireBodies` already checks at), and a `maxWaitMs` under 0, which batches nothing and can only be a mistake: `new HttpHandler` panics with the message and `openHttpHandler` answers it as an `Err`. `tests/link/net_handler_batch_limits` opens a handler at each of `minEvents` 0 and -5 and `maxWaitMs` -1 and 1001, and prints the refusal for each; a line of its `expected.out` turns to `opened` and fails without the matching test. `wait` calls `pollWaitBatch` only with both limits set and a `timeout` other than 0, and makes the timeout 0 while a deferred handler holds a queued request; the runtime batches only on a loop a ring source joined, while one ring set is live (`nr_batch` in `runtime/runtime-net.c`). `tests/run.js`'s `net_handler_batch` check ("net_handler: minEvents and maxWaitMs batch a ring wait, and minEvents 1, wait(0), a deferred queue, epoll and two live ring sets do not wait") answers 40 requests at `minEvents` 64, sees a lone pending request held 300 ms or more at `maxWaitMs` 400, and fails if `minEvents` 1 holds it too. At `minEvents` 64 and `maxWaitMs` 400 it then needs every turn under 200 ms while a request arrives, for `wait(0)`, for `wait(3000)` after `deferSends` with a request queued, for a descriptor listener beside a live ring set, and for a ring listener beside a second live set. Each fails without its guard, in runs recorded on 2026-12-07: with `wait`'s `timeout !== 0` dropped, `zero` printed "a turn took 400 ms, not under 200" and exited 1, and so did `defer` run alone (the program stops at the first failure, and the deferred queue reaches the batch through the same guard, since `wait` makes its timeout 0); with `nr_batch`'s `held` check dropped, `epoll` printed the same; and with its one-set rule dropped, `twoSets` did. Unmutated, the summary line printed a longest guarded turn of 0 ms in each of three runs. The 200 ms ceiling is half the 400 ms window, so a guarded turn would have to slow by 200 ms to fail and an unguarded one finish 200 ms early to pass. |
+| HANDLER-19 | Medium if it failed | `holdBody`, `heldBytes`, `release` | The count of body bytes held for clients must come off on every way a response ends, or the bound that reads it (STATIC-16 in [static.md](static.md)) would refuse for good. | **Holds.** `holdBody` adds to the request and to the total, and `release`, the one way a request returns to the pool, takes the request's share off: a response sent whole, a closed connection, `idleTimeout` and a drain all reach it. A count of 0 or below, or for a request already back in the pool, adds nothing. `link/net_static_slow_reader` pins each ending. |
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:904:5`), a fault guard over
-`handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions.md#panic-sites)),
-so the guard's `panic` (`std/net/handler.ts:2748:5`) is proven and each
+`handlerCheckLimits` (`std/net/handler.ts:911:5`), a fault guard over
+`handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions/panic-sites.md)),
+so the guard's `panic` (`std/net/handler.ts:2780:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:2746:25`) and returns its
-`Err` before `new HttpHandler` (`2729:13`); the failed-`pollCreate` return
+`handlerLimitsFault(limits)` (`std/net/handler.ts:2753:25`) and returns its
+`Err` before `new HttpHandler` (`2761:13`); the failed-`pollCreate` return
 between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,
@@ -188,6 +190,13 @@ connection's answer says it closes", "and the pipelined request is not read:
 the connection closes".
 `link/net_http_app: exits with 0 and stdout matches expected.out` drives the
 same drain through `examples/http-app`.
+
+**Held body bytes** (HANDLER-19): the `handler:` lines of
+`tests/link/net_static_slow_reader/expected.out`: "and counted whole", "and
+gives its bytes back", "when its client goes away, its bytes are given back",
+"after idleTimeout, its bytes are given back", each followed by a request that
+is answered, and for a drain "one is given back with its client" and "and is
+given back, its connection closed".
 
 **Steps** (HANDLER-14): lines of `tests/link/net_handler_steps/expected.out`,
 which `link/net_handler_steps: exits with 0 and stdout matches expected.out`

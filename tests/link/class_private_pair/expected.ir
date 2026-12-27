@@ -1,0 +1,6 @@
+%struct.a$.Node = type {
+%struct.b$.Node = type {
+%struct.a$.Box$i32 = type { i32 }
+%struct.b$.Box$i32 = type {
+@a$.Node.sum(
+@b$.Node.text(

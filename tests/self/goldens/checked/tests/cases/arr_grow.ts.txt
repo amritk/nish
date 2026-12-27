@@ -45,18 +45,18 @@ function sum(xs: readonly i32[]): i32 -> @sum
   local +1:12 i: i32 (let)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: via nish_print
   calls: nish.grow$f64 nish.grow$i32 nish.grow$u8 nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_u64 sum
-  stackSites=0 stackLocals=0
-  local -5:9 xs: i32[] (const)
-  callee -4:3 grow<i32> -> @nish.grow$i32
-  callee -3:31 sum -> @sum
-  callee -2:3 grow<i32> -> @nish.grow$i32
-  callee +4:3 grow<i32> -> @nish.grow$i32
-  local +6:9 e: i32[] (const)
-  callee +7:3 grow<i32> -> @nish.grow$i32
-  callee +8:30 sum -> @sum
-  local +9:9 fs: f64[] (const)
-  callee +10:3 grow<f64> -> @nish.grow$f64
-  local +12:9 us: u8[] (const)
-  callee +13:3 grow<u8> -> @nish.grow$u8
+  stackSites=4 stackLocals=4
+  local +0:9 xs: i32[] (const)
+  callee +1:3 grow<i32> -> @nish.grow$i32
+  callee +2:31 sum -> @sum
+  callee +3:3 grow<i32> -> @nish.grow$i32
+  callee +9:3 grow<i32> -> @nish.grow$i32
+  local +11:9 e: i32[] (const)
+  callee +12:3 grow<i32> -> @nish.grow$i32
+  callee +13:30 sum -> @sum
+  local +14:9 fs: f64[] (const)
+  callee +15:3 grow<f64> -> @nish.grow$f64
+  local +17:9 us: u8[] (const)
+  callee +18:3 grow<u8> -> @nish.grow$u8

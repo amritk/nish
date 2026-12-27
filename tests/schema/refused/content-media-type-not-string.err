@@ -1,0 +1,1 @@
+schema: refused/content-media-type-not-string.json: #/properties/p/contentMediaType: `contentMediaType` is not a string
