@@ -5124,7 +5124,7 @@ export const selfHostingSections = async () => {
 
     {
       const { suite, lanes } = ciScope.decide({ event: "push" })
-      const { shards, plan } = ciScope.planTests(suite, lanes, null)
+      const { shards, plan } = ciScope.planTests(suite, lanes)
       const flags = shards.map((n) => plan[`s${n}`].args)
       check(
         "ci.yml: the `test` job's shard list is 1..n for the n its --shard names",

@@ -83,8 +83,10 @@ export const TLS_HANDSHAKE_SERVER_HELLO: i32 = 2
 export const TLS_HANDSHAKE_NEW_SESSION_TICKET: i32 = 4
 /** `encrypted_extensions` (§4.3.1): the server's extensions that do not belong in its ServerHello. */
 export const TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS: i32 = 8
-/** `certificate` (§4.4.2): the server's chain, leaf first. */
+/** `certificate` (§4.4.2): a side's chain, leaf first; a client's may be empty. */
 export const TLS_HANDSHAKE_CERTIFICATE: i32 = 11
+/** `certificate_request` (§4.3.2): the server asks the client for a certificate, between EncryptedExtensions and its own. */
+export const TLS_HANDSHAKE_CERTIFICATE_REQUEST: i32 = 13
 /** `certificate_verify` (§4.4.3): a signature over the transcript under the leaf's key. */
 export const TLS_HANDSHAKE_CERTIFICATE_VERIFY: i32 = 15
 /** `finished` (§4.4.4): the MAC over the transcript that closes a side's flight. */
@@ -1731,9 +1733,10 @@ export const tlsWriteEncryptedExtensions = (
 }
 
 /**
- * Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it
+ * Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it
  * ends: an empty request context, then each DER certificate of `chain`, leaf
- * first, with no extensions of its own.
+ * first, with no extensions of its own. An empty `chain` is how a client says
+ * it has none to send (§4.4.2.3).
  *
  * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
  * @param at Where the message, handshake header first, starts in `out`.
@@ -1843,6 +1846,27 @@ export const tlsWriteNewSessionTicket = (
 }
 
 /**
+ * What either side's CertificateVerify signs (§4.4.3): 64 spaces, the side's `context` string, a zero
+ * byte and the transcript hash. The string is what keeps one side's signature from passing for the other's.
+ */
+const writeVerifyContent = (
+  out: u8[],
+  at: i32,
+  context: string,
+  transcriptHash: u8[],
+  off: i32,
+  len: i32
+): i32 => {
+  let p: i32 = at
+  for (let k: i32 = 0; k < 64; k++) {
+    p = tlsPutU8(out, p, 0x20)
+  }
+  p = tlsPutAscii(out, p, context)
+  p = tlsPutU8(out, p, 0)
+  return tlsPutWindow(out, p, transcriptHash, off, len)
+}
+
+/**
  * Writes what a server's CertificateVerify signs (§4.4.3) at `out[at]`: 64
  * spaces, the context string "TLS 1.3, server CertificateVerify", a zero byte,
  * and the transcript hash `transcriptHash[off .. off + len)` through
@@ -1862,15 +1886,7 @@ export const tlsWriteCertificateVerifyContent = (
   transcriptHash: u8[],
   off: i32,
   len: i32
-): i32 => {
-  let p: i32 = at
-  for (let k: i32 = 0; k < 64; k++) {
-    p = tlsPutU8(out, p, 0x20)
-  }
-  p = tlsPutAscii(out, p, "TLS 1.3, server CertificateVerify")
-  p = tlsPutU8(out, p, 0)
-  return tlsPutWindow(out, p, transcriptHash, off, len)
-}
+): i32 => writeVerifyContent(out, at, "TLS 1.3, server CertificateVerify", transcriptHash, off, len)
 
 /**
  * `n` zero bytes in a fresh array, the buffer a `tlsEncode*` fills after its
@@ -2145,6 +2161,17 @@ export const tlsEncodeNewSessionTicket = (
   return out
 }
 
+/** `writeVerifyContent` for the side `context` names, over the whole of `transcriptHash`, into a fresh array. */
+const freshVerifyContent = (context: string, transcriptHash: u8[]): u8[] => {
+  const none: u8[] = []
+  const length: i32 = toI32(transcriptHash.length)
+  const out: u8[] = tlsZeros(
+    writeVerifyContent(none, TLS_CODEC_FROM, context, transcriptHash, TLS_CODEC_FROM, length)
+  )
+  writeVerifyContent(out, TLS_CODEC_FROM, context, transcriptHash, TLS_CODEC_FROM, length)
+  return out
+}
+
 /**
  * What a server's CertificateVerify signs (§4.4.3), in a fresh array
  * (`tlsWriteCertificateVerifyContent`).
@@ -2152,15 +2179,18 @@ export const tlsEncodeNewSessionTicket = (
  * @param transcriptHash The whole transcript hash through the server's Certificate.
  * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
  */
-export const tlsCertificateVerifyContent = (transcriptHash: u8[]): u8[] => {
-  const none: u8[] = []
-  const length: i32 = toI32(transcriptHash.length)
-  const out: u8[] = tlsZeros(
-    tlsWriteCertificateVerifyContent(none, TLS_CODEC_FROM, transcriptHash, TLS_CODEC_FROM, length)
-  )
-  tlsWriteCertificateVerifyContent(out, TLS_CODEC_FROM, transcriptHash, TLS_CODEC_FROM, length)
-  return out
-}
+export const tlsCertificateVerifyContent = (transcriptHash: u8[]): u8[] =>
+  freshVerifyContent("TLS 1.3, server CertificateVerify", transcriptHash)
+
+/**
+ * What a client's CertificateVerify signs (§4.4.3), in a fresh array: `tlsCertificateVerifyContent`
+ * with the context string "TLS 1.3, client CertificateVerify".
+ *
+ * @param transcriptHash The whole transcript hash through the client's own Certificate.
+ * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
+ */
+export const tlsClientCertificateVerifyContent = (transcriptHash: u8[]): u8[] =>
+  freshVerifyContent("TLS 1.3, client CertificateVerify", transcriptHash)
 
 // ---------------------------------------------------------------------------
 // The client's half: the ClientHello it writes and the server flight it reads.
@@ -2431,7 +2461,7 @@ export class TlsServerFlightView {
   alpnAt: i32 = 0
   /** The chosen protocol name's length in bytes, 0 when ALPN was absent. */
   alpnLength: i32 = 0
-  /** Certificate's `certificate_request_context`, which must be empty for a server's (§4.4.2). */
+  /** The length of a CertificateRequest's or Certificate's `certificate_request_context`, which must be empty in a handshake (§4.3.2, §4.4.2). */
   contextLength: i32 = 0
   /** Certificate's `certificate_list`, every entry in it, and how many there are. */
   certificatesAt: i32 = 0
@@ -2447,6 +2477,8 @@ export class TlsServerFlightView {
   signatureLength: i32 = 0
   /** A ServerHello whose `random` is the HelloRetryRequest value (§4.1.3). */
   isRetry: boolean = false
+  /** Whether a CertificateRequest's `signature_algorithms` lists `ecdsa_secp256r1_sha256`, the one scheme the client signs with. */
+  acceptsP256: boolean = false
   /** Whether the message carried `supported_versions`: a TLS 1.3 ServerHello must (§4.2.1). */
   hasSupportedVersions: boolean = false
   /** Whether the message carried `key_share`. */
@@ -2497,6 +2529,7 @@ export class TlsServerFlightView {
     this.alpnLength = 0
     this.serverNameAcknowledged = false
     this.contextLength = 0
+    this.acceptsP256 = false
     this.certificatesAt = 0
     this.certificatesLength = 0
     this.certificateCount = 0
@@ -2628,8 +2661,43 @@ const tlsReadEncryptedExtension = (r: TlsReader, type: i32, end: i32, view: TlsS
   }
 }
 
-/** Reads an extensions block, each body by `hello`'s reader: true for a ServerHello or HelloRetryRequest, false for EncryptedExtensions. */
-const tlsReadServerExtensions = (r: TlsReader, view: TlsServerFlightView, hello: boolean): void => {
+/** Whether this module reads extension `type`, never offers it, and §4.2 gives it no place in a CertificateRequest. */
+const barredFromCertificateRequest = (type: i32): boolean =>
+  type === TLS_EXT_PRE_SHARED_KEY ||
+  type === TLS_EXT_EARLY_DATA ||
+  type === TLS_EXT_PSK_KEY_EXCHANGE_MODES ||
+  type === TLS_EXT_RECORD_SIZE_LIMIT ||
+  type === TLS_EXT_QUIC_TRANSPORT_PARAMETERS
+
+/** Reads one CertificateRequest extension body (§4.3.2): `signature_algorithms`, or one this client does not know. */
+const readCertificateRequestExtension = (
+  r: TlsReader,
+  type: i32,
+  end: i32,
+  view: TlsServerFlightView
+): void => {
+  if (type === TLS_EXT_SIGNATURE_ALGORITHMS) {
+    const schemesAt: i32 = tlsAdvance(r.at, 2)
+    const schemesLength: i32 = tlsWindowLength(schemesAt, tlsReadU16Vector(r, 2, 2, 65534))
+    view.acceptsP256 = tlsWindowHasU16(
+      view.data,
+      schemesAt,
+      schemesLength,
+      TLS_SIGNATURE_ECDSA_SECP256R1_SHA256
+    )
+  } else {
+    if (tlsClientOffersExtension(type) || barredFromCertificateRequest(type)) {
+      tlsFlightRefuseExtension(view, TLS_ALERT_ILLEGAL_PARAMETER)
+    }
+    tlsReadSkipTo(r, end)
+  }
+  if (r.at !== end) {
+    r.failed = true
+  }
+}
+
+/** Reads an extensions block, each body by the reader of the handshake message `message` (a `TLS_HANDSHAKE_*`). */
+const tlsReadServerExtensions = (r: TlsReader, view: TlsServerFlightView, message: i32): void => {
   const extensionsEnd: i32 = tlsReadVector(r, 2, 0, 65535)
   const messageEnd: i32 = tlsReadList(r, extensionsEnd)
   while (!r.failed && r.at < extensionsEnd) {
@@ -2642,8 +2710,10 @@ const tlsReadServerExtensions = (r: TlsReader, view: TlsServerFlightView, hello:
       tlsFlightRefuseExtension(view, TLS_ALERT_ILLEGAL_PARAMETER)
     }
     const outerEnd: i32 = tlsReadList(r, bodyEnd)
-    if (hello) {
+    if (message === TLS_HANDSHAKE_SERVER_HELLO) {
       tlsReadServerHelloExtension(r, type, bodyEnd, view)
+    } else if (message === TLS_HANDSHAKE_CERTIFICATE_REQUEST) {
+      readCertificateRequestExtension(r, type, bodyEnd, view)
     } else {
       tlsReadEncryptedExtension(r, type, bodyEnd, view)
     }
@@ -2700,7 +2770,7 @@ export const tlsReadServerHello = (view: TlsServerFlightView, data: u8[], off: i
   view.suite = tlsReadU16(r)
   view.compression = tlsReadU8(r)
   if (!r.failed && r.at < tlsWindowEnd(off, len)) {
-    tlsReadServerExtensions(r, view, true)
+    tlsReadServerExtensions(r, view, TLS_HANDSHAKE_SERVER_HELLO)
   }
   tlsFlightClose(view, r, tlsWindowEnd(off, len))
 }
@@ -2743,8 +2813,42 @@ export const tlsReadEncryptedExtensions = (
   if (r === null) {
     return
   }
-  tlsReadServerExtensions(r, view, false)
+  tlsReadServerExtensions(r, view, TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS)
   tlsFlightClose(view, r, tlsWindowEnd(off, len))
+}
+
+/**
+ * Reads a CertificateRequest body (§4.3.2) into `view`: its context's length,
+ * which the client requires to be 0, and whether its `signature_algorithms`
+ * lists the scheme the client signs with. A request without
+ * `signature_algorithms` sets `extensionAlert` to `missing_extension`, and one
+ * with an extension this module knows from other messages, or the same one
+ * twice, to `illegal_parameter`. Any other extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
+ * client ignore what it does not recognise.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the CertificateRequest body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tlsReadCertificateRequest = (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32
+): void => {
+  const r: TlsReader | null = tlsFlightOpen(view, data, off, len)
+  if (r === null) {
+    return
+  }
+  const contextEnd: i32 = tlsReadVector(r, 1, 0, 255)
+  view.contextLength = tlsReadSpan(r, contextEnd)
+  tlsReadSkipTo(r, contextEnd)
+  tlsReadServerExtensions(r, view, TLS_HANDSHAKE_CERTIFICATE_REQUEST)
+  tlsFlightClose(view, r, tlsWindowEnd(off, len))
+  if (!tlsMarkSeen(view.extensionSeen, TLS_EXT_SIGNATURE_ALGORITHMS)) {
+    tlsFlightRefuseExtension(view, TLS_ALERT_MISSING_EXTENSION)
+  }
 }
 
 /**

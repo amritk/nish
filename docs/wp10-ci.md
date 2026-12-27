@@ -17,7 +17,7 @@ workflow's comments point at.
 
 | Run | What it runs |
 | --- | --- |
-| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code. When the author ran the suite's part with [`npm run ci:local`](#a-receipt-for-checks-already-run), the `test` shards run nothing |
+| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code. |
 | A pull request with the `ci:full` label | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
 | `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
 | The Release PR (`release/next`), once approved | everything: every lane, every platform row, the `runner` job and Interop, with no link result replayed and the crypto benchmarks timed |
@@ -72,7 +72,7 @@ rule.
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only when a run asks for everything**: on a pull request with the `ci:full` label, on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on a `ci:full` run, on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3` ([shards](#shards-and-time-limits)), which links and runs each program. While `test` runs the whole suite, `scope` adds `--delegate-ir-checks` (`delegate_ir`), which delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
-| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `shards` list, the `plan` of what each shard runs, a receipt's `rest`, and the flags `delegate` and `delegate_ir` pass on |
+| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `shards` list, the `plan` of what each shard runs, and the flags `delegate` and `delegate_ir` pass on |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless `scope` succeeded, each job it selected succeeded and every other one was skipped ([below](#scoped-lanes)) |
 | `lint` | Ubuntu | `npm ls --package-lock-only`, `npm run check` (`tsc`, once a push: it ran in all eight `test` shards before), `npm run lint` (filenames and Biome), `npm run lint:dead` (knip), `shellcheck -S warning` over the repository's shell scripts, and `node docs/check-links.mjs` |
 
@@ -621,116 +621,6 @@ git fetch origin main
 git show 5b82cc4d8a42cdef7f66a76032c1b0e5732bfa00:scripts/split-suite.mjs > /tmp/split-suite.mjs
 node /tmp/split-suite.mjs --adopt 5b82cc4d8a42cdef7f66a76032c1b0e5732bfa00   # from the branch's clean checkout
 ```
-
-### A receipt for checks already run
-
-This is the normal way to push, from a cloud session too: the author's machine
-runs the tests and CI records that it did. A session that ran the suite before
-it pushed used to wait for CI to run the same suite on the same tree. `npm run ci:local` runs it once and records that
-it did, and the pull request's `test` shards then do not run it again.
-
-```bash
-git commit                # everything committed, nothing pushed yet
-npm run ci:local          # runs the `test` job's work, amends the commit
-git push
-```
-
-`scripts/ci-local.mjs` needs a clean tree and a last commit that is on no
-branch of `origin`: it never rewrites a pushed commit and never makes an empty
-one. It asks `scripts/ci-scope.mjs` what the branch selects against its merge
-base with `main`, and runs the [selected lists](#the-related-checks), or the
-whole suite, with the arguments `ci.yml`'s
-`Test` step passes, `WASI_SYSROOT=/usr` unless one is set, and `NISH_BOOTSTRAP`
-unset. That last is as the `test` job has it: a cloud session's start-up hook
-sets the variable, and with it the suite makes the comparison with the last
-release that the pull request's `nish-cmp` job makes anyway. It then runs the
-steps those sections need, from their scripts in `ci.yml`. On success it
-adds one trailer to the commit:
-
-```
-Checked-Locally: v1 tree=<git tree of the commit> node=<major> tests=all rest=<name,name|none>
-```
-
-`rest` names every section that skipped something, for a tool the machine lacks
-or another Node version. The command prints each one with its reason, so the
-missing tool can be installed and the run repeated. A skip the `test` job makes
-too (`CI_SKIPS` in the script) names nothing, since running its section there
-would skip the same. A step that looks for one
-section's lines and does not find them here, as `The AVX2 path ran` does, puts
-that section in `rest` too. A failed check, any other failed step, or a skip no
-section answers for writes no receipt. Exit 0 is a receipt written or none
-needed, 1 a failed check, 2 a branch or a machine in no state to be checked.
-
-**The tree and the machine.** The suite passes over some checks without a skip
-where the platform, a tool or the account cannot do them, so `rest` would not
-name them. The command therefore refuses to start unless it is on linux-x64 with
-every tool of `NEEDED_TOOLS` in `scripts/ci-local.mjs` on the `PATH`, a CPU with
-AVX2 and BMI2, and root or passwordless `sudo`. It fetches the latest seed
-whatever `build/seed` holds. It also refuses a working tree with anything the
-last commit lacks, files that this clone's own git settings hide from
-`git status` included; what the repository's `.gitignore` files name is not
-looked at.
-
-An instruction count depends on the host's glibc and valgrind
-([`bench/README.md`](../bench/README.md#instruction-counts)). When either is not
-the version in `CI_HOST`, the command does not take the counts: it names
-`instructions` in `rest`, and CI compares them. The section fails in CI when the
-runner is no longer `CI_HOST`, so an image that moves cannot leave the constant
-behind.
-
-**What a receipt covers.** Only the `test` shards, for a change to any file the
-refusals below do not name, `src/` and `runtime/` included. Every other job
-runs as `scope` selects it. With `rest=none` no `test` job is created, unless
-`windows-native` runs, which leaves one to link its programs. Otherwise CI
-runs only the sections in `rest`, ten to a machine, each beside the steps that
-read it. A section that skips in CI too is no failure there. The `windows`
-section also runs whenever `windows-native` does, which needs the programs it
-links. The first shard that runs saves the compiler other jobs restore; with
-none, those jobs build it. `ci-gate` expects `test` to be skipped only when
-`scope` accepted a receipt that leaves nothing, and still fails on any other
-missing job. A receipt speaks for the branch, not for its merge with `main`, and
-any commit after it voids it.
-
-**Who.** The repository variable `NISH_RECEIPT_LOGINS` (Settings → Secrets and
-variables → Actions → Variables) is a comma-separated list of GitHub logins,
-compared whole and without case. The pull request's author and the login that
-triggered the run (`github.triggering_actor`, so a re-run counts whoever re-ran
-it) must both be on it. Both come from the event, never from the commit. While
-the variable is missing, empty or has an entry that is no login, no receipt is
-accepted.
-
-**When it is ignored.** The full selection runs, and the `scope` job's summary
-says why, when:
-
-- the run is not a pull request's, or the pull request is the Release PR, comes
-  from a fork, or has `ci:full` (or `NISH_CI_SCOPE` is `full`);
-- either login is not on the list, or the list accepts nobody;
-- the tree is not the head commit's;
-- the line does not parse, appears twice, has a version other than `v1`, or
-  names a section the suite does not have, or more than 70 of them;
-- `node=` is older than `engines` in `package.json` allows;
-- the change touches a file the suite's own running depends on
-  (`RECEIPT_VOIDS` in `scripts/ci-scope.mjs`: this command, `ci-scope.mjs`,
-  `ci.yml`, the harness files, the recorded reads and the lockfile among them);
-- the change touches `tests/run.js`, which starts the suite, with no file of
-  sections beside it;
-- the change touches a file of a job on another platform (the
-  `pullRequestPaths` of `PLATFORM_LANES` there);
-- the head commit or the changed files could not be read.
-
-**Spot check.** When the tree's hash is divisible by ten, CI runs the whole
-selection although the receipt is valid.
-
-**What this cannot stop.** A receipt is a record, not a proof. Someone on the
-list can write one for checks that did not run, and the spot check finds that
-only one time in ten. Anyone who can push a branch here can also change the
-workflow their own pull request runs, receipt or not.
-
-`scripts/changelog-gen.mjs` drops the trailer, so a squash merge does not carry
-it into the release notes. `node tests/run.js ci-receipt` has a case for every
-refusal above, runs the command in a repository of its own, and fails on a step
-of the `test` job that `SHARD_STEPS` in `scripts/ci-local.mjs` does not answer
-for.
 
 ### Link-program results across runs
 
@@ -1582,9 +1472,6 @@ npm run size-report
 sudo apt-get install -y wasi-libc libclang-rt-18-dev-wasm32
 WASI_SYSROOT=/usr node tests/run.js wasi
 ```
-
-`npm run ci:local` runs the `test` job's part for a branch and records it, so CI
-does not repeat it ([above](#a-receipt-for-checks-already-run)).
 
 `npm run test:update` writes a missing case golden but not the per-module
 goldens of `tests/link/` programs; `node tests/run.js <name>
