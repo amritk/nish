@@ -184,6 +184,11 @@ export const isAssignmentOperator = (op: string): boolean => {
   return op !== "===" && op !== "!==" && op !== "==" && op !== "!=" && op !== "<=" && op !== ">="
 }
 
+/** Whether `node` stores: an assignment, a compound assignment, `++` or `--`. */
+export const isStore = (node: Node): boolean =>
+  (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+  (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+
 /** `expr` is the left operand of an assignment, so the value it names is written. */
 export const isAssignmentTarget = (parent: Node | null, node: Node): boolean => {
   if (parent === null) {

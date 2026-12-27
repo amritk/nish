@@ -1,5 +1,5 @@
-// The right side of a `||` that assigns `t` and tests it joins the variant it tested with the left
-// side's: `t` is a Circle or a Square, never a Tri, as tsc's TS2367 says.
+// A branch that assigns `t` and tests it joins the variant it tested with the one the outer test
+// left: `t` is a Circle or a Square, never a Tri, as tsc's TS2367 says.
 enum Kind {
   Circle,
   Square,
@@ -42,10 +42,13 @@ const pick = (n: i32): Shape => {
 
 const f = (s: Shape, n: i32): i32 => {
   let t: Shape = s;
-  if (t.kind === Kind.Circle || (t = pick(n)).kind === Kind.Square) {
-    return t.kind === Kind.Tri ? 1 : 0;
+  if (t.kind !== Kind.Circle) {
+    t = pick(n);
+    if (t.kind !== Kind.Square) {
+      return 2;
+    }
   }
-  return 2;
+  return t.kind === Kind.Tri ? 1 : 0;
 };
 
 export const main = (): void => {

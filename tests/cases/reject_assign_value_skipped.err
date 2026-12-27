@@ -1,0 +1,9 @@
+reject_assign_value_skipped.ts:16:17: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:17:17: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:19:13: error: `a = ...` is a statement, not a value: write it in the `else`, `else { a = ...; if (...) }`, because above the first `if` it would always run
+reject_assign_value_skipped.ts:21:21: error: `a++` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:22:21: error: `a++` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:23:26: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:24:19: error: `t = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:25:24: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_skipped.ts:26:19: error: `a++` is a statement, not a value: move the test into the body: loop with `while (true)`, write `a++` on a line of its own, and `break` where the test fails

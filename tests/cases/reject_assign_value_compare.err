@@ -1,0 +1,6 @@
+reject_assign_value_compare.ts:6:7: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, write it on the line above, then read `p`
+reject_assign_value_compare.ts:7:9: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, write it on the line above, then read `p`
+reject_assign_value_compare.ts:8:17: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_compare.ts:10:12: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, write it in the `else`, `else { p = ...; if (...) }`, because above the first `if` it would always run
+reject_assign_value_compare.ts:11:10: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, write `for (let p = ...; ...; p = ...)`, without the `let` if `p` is read after the loop
+reject_assign_value_compare.ts:13:10: error: `p = ...` is a statement, not a value: to compare, write `p === ...`; to assign, move the test into the body: loop with `while (true)`, write `p = ...` on a line of its own, and `break` where the test fails

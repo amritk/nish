@@ -56,7 +56,7 @@ import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "../features/collections/fusion"
-import { isOptionalChain, unwrapParens } from "../codegen/util"
+import { isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { terminatesControlFlow } from "./builtins"
 import { checkKeptCause, rejectDiscardedResult } from "./result"
 import { handsOkThrough } from "../features/failure/failure"
@@ -375,7 +375,9 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
  * its body may answer nothing else.
  */
 export const checkVoidConciseBody = (ctx: CheckContext, body: Node, scope: Scope, written: boolean): void => {
-  ctx.statementExpression = body
+  // A store is refused even here, where its value is dropped: the rule reads
+  // the arrow as written, not the type its context gives it.
+  ctx.statementExpression = isStore(unwrapParens(body)) ? null : body
   const got = checkExpression(ctx, body, scope, -1)
   ctx.statementExpression = null
   rejectDiscardedResult(ctx, body, got, scope)
@@ -851,6 +853,17 @@ const checkDo = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): bo
   return stmt.children[1].kind === NodeKind.True && !broke
 }
 
+/**
+ * A `for` header's initializer or incrementor, whose value nothing reads. Only
+ * a store is marked as the statement it is: a call there keeps the answer it
+ * has as an expression.
+ */
+const checkHeaderExpression = (ctx: CheckContext, expr: Node, scope: Scope): void => {
+  ctx.statementExpression = isStore(unwrapParens(expr)) ? expr : null
+  checkExpression(ctx, expr, scope, -1)
+  ctx.statementExpression = null
+}
+
 const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean => {
   const flow = flowBegin(ctx, stmt, scope, "for")
   const held = heldAcross(ctx, stmt, scope)
@@ -864,8 +877,9 @@ const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
     checkVariableList(ctx, initializer, outer)
     keySteadyVariables(ctx, initializer.children[0], [stmt.children[1], stmt.children[2], stmt.children[3]])
   } else if (initializer.kind !== NodeKind.Empty) {
-    checkExpression(ctx, initializer, outer, -1)
+    checkHeaderExpression(ctx, initializer, outer)
   }
+  const initializerErrored = ctx.errored
   flowHead(ctx, flow, scope, outer)
   const condition = stmt.children[1]
   if (condition.kind !== NodeKind.Empty) {
@@ -883,16 +897,19 @@ const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
     flowNoteBack(ctx, body)
   }
   const broke = ctx.popLoop()
-  ctx.errored = headErrored
+  // A refused initializer declared nothing the update could miss, so the
+  // update is still judged; `let i = <refused>` did, and silences it.
+  ctx.errored = headErrored && (!initializerErrored || initializer.kind === NodeKind.Var)
   // The update runs after the body, on what its end and its continues leave,
   // so a store there reaches the next iteration's head, not this body.
   const update = stmt.children[2]
   if (update.kind !== NodeKind.Empty) {
     const tail = outer.child()
     flowForUpdate(ctx, flow, tail)
-    checkExpression(ctx, update, tail, -1)
+    checkHeaderExpression(ctx, update, tail)
     flowUpdated(ctx, flow, tail)
   }
+  ctx.errored = ctx.errored || headErrored
   scope.adopt(held)
   flowEnd(ctx, flow, scope)
   return condition.kind === NodeKind.Empty && !broke

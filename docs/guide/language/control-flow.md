@@ -34,6 +34,45 @@ booleans compare by value, strings by content, and arrays and objects by
 identity. `<`, `<=`, `>` and `>=` take two numbers of the same type and
 nothing else.
 
+### A store is not a condition
+
+An assignment, a compound assignment, `++` and `--` are statements, never
+values, so `=` typed for `===` does not compile, and neither does a store
+tucked into a test:
+
+<!-- nish:err NL2945 -->
+```ts
+export const main = (): i32 => {
+  let left = 3;
+  while (left-- > 0) {
+    console.log("tick");
+  }
+  return 0;
+};
+```
+
+Write the store on a line of its own. The message names the rewrite for the
+place it found one:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  let left = 3;
+  while (left > 0) {
+    left--;
+    console.log("tick");
+  }
+  return 0;
+};
+```
+
+`left` ends at 0 here, where the refused loop would have left it at -1. A loop
+that reads until there is nothing left puts the read in a `for` header, which
+is the one other place a store may stand:
+`for (let line = read(); line !== null; line = read())`. A chained `a = b = 1`
+becomes two statements, and an arrow whose body only stores takes a block,
+`(x) => { x.done = true }`.
+
 ## `if` and the conditional operator
 
 <!-- nish:ok -->

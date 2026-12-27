@@ -2761,7 +2761,8 @@ a variable, not a field or an element, so a nullable one is read into a
 `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
 (NL2760, `reject_fnref_arg_element_nullable`,
 `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
-later argument of the same call assigns is refused, since the call reads it
+statement inside an arrow in a later argument of the same call assigns is
+refused, since the call reads it
 after its arguments where JavaScript reads it before them:
 `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
 (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
@@ -3047,9 +3048,8 @@ so a reference directly in one — `Result<F, E>`, `Result<F | null, E>`,
 `Result<T, F>`, including through a generic's type parameter — is refused,
 `` `Result<(i32) => i32, string>` cannot hold a function reference in an arm: ... ``
 (NL2762, `reject_fnref_result`, `reject_fnref_result_generic`); an array of references in an arm holds the
-element place and compiles (`fnref_result_array`). An assignment used as a value,
-`k((r = inc))`, stores into its target and hands the same function on
-(`fnref_assign_value`). A set past
+element place and compiles (`fnref_result_array`). A local assigned a function
+hands the same one on wherever it is read next (`fnref_assign_value`). A set past
 eight members is warning NL9017, a choice at run time where a direct call
 makes none (`tests/wordings/nl9017_fnref_wide_set`): when each member is
 called with the reference's own arguments, the dispatcher loads it from a
@@ -5194,13 +5194,13 @@ the lower bound, only the upper bound, or the upper bound against another
 array's `length` stays unproven and is refused (`atomic_index_no_lower`,
 `atomic_index_no_upper`, `atomic_index_other_length`, and
 `atomic_index_unproven` with no guard at all). The index is judged as it
-stands once it is evaluated, before the later arguments run, so a later
-argument that rebinds it proves nothing (`atomic_index_later_arg`). The
+stands once it is evaluated, before the later arguments run. No later argument
+can rebind it, because an assignment is not a value (`atomic_index_later_arg`,
+`atomic_index_later_write`). The
 method checks it in its body, after every argument has run, so what that
 check passes on is known only past the call: a later argument's `x[i]`
 learns nothing from it (`atomic_index_later_read`), and the call leaves
-`0 <= i < a.length` behind only when no later argument assigns or calls
-anything. Rebinding `a` after the guard drops its facts, as for an array
+`0 <= i < a.length` behind only when no later argument calls anything. Rebinding `a` after the guard drops its facts, as for an array
 (`atomic_index_rebound`). The
 method itself still lists its own `index` site, at its declaration, since
 its body is the check; a caller does not inherit it (`callerProven`), so

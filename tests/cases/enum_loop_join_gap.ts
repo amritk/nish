@@ -73,45 +73,6 @@ const pathLoop = (h: H, n: i32): boolean => {
   return h.k === Kind.B;
 };
 
-const argumentStore = (n: i32): boolean => {
-  let j: Kind = Kind.A;
-  let i = 0;
-  while (i < n) {
-    j = Kind.B;
-    keep((j = Kind.C));
-    i++;
-  }
-  // @ts-expect-error TS2367: `j` is `Kind.A | Kind.C`, a store inside an expression is not followed
-  return j === Kind.B;
-};
-
-const initializerStore = (n: i32): boolean => {
-  let j: Kind = Kind.A;
-  let i = 0;
-  while (i < n) {
-    j = Kind.B;
-    const t = (j = Kind.C);
-    keep(t);
-    i++;
-  }
-  // @ts-expect-error TS2367: `j` is `Kind.A | Kind.C`, a store inside an expression is not followed
-  return j === Kind.B;
-};
-
-const chainStore = (n: i32): boolean => {
-  let j: Kind = Kind.A;
-  let k: Kind = Kind.A;
-  let i = 0;
-  while (i < n) {
-    j = Kind.B;
-    k = j = Kind.C;
-    i++;
-  }
-  keep(k);
-  // @ts-expect-error TS2367: `j` is `Kind.A | Kind.C`, the inner store of a chain is not followed
-  return j === Kind.B;
-};
-
 const elementFieldStore = (gs: G[], n: i32): boolean => {
   let j: Kind = Kind.A;
   let i = 0;
@@ -209,9 +170,6 @@ const wideLoop = (n: i32): boolean => {
 export const main = (): void => {
   const h = new H();
   console.log(pathLoop(h, 2));
-  console.log(argumentStore(2));
-  console.log(initializerStore(2));
-  console.log(chainStore(2));
   console.log(elementFieldStore([new G()], 2));
   console.log(elementMethodStore([new G()], 2));
   console.log(callResultStore(2));

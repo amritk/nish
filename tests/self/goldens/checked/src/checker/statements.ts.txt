@@ -155,14 +155,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4020,6 +4012,7 @@ import SWITCH_OPEN from "./program" -> const SWITCH_OPEN
 import StructInfo from "./program" -> struct StructInfo
 import recordGuardFusion from "../features/collections/fusion" -> function @recordGuardFusion
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
+import isStore from "../codegen/util" -> function @isStore
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import terminatesControlFlow from "./builtins" -> function @terminatesControlFlow
 import checkKeptCause from "./result" -> function @checkKeptCause
@@ -4229,11 +4222,13 @@ function checkVoidConciseBody(ctx: CheckContext, body: Node, scope: Scope, writt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: body
-  calls: CheckContext.error TypeTable.typeName checkExpression nish_str_concat rejectDiscardedResult
+  calls: CheckContext.error TypeTable.typeName checkExpression isStore nish_str_concat rejectDiscardedResult unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 rejectDiscardedResult#0 CheckContext.error#0
-  pointer body: size=40 writesThrough=true captured=true passedTo=checkExpression#1 rejectDiscardedResult#1 CheckContext.error#1
+  pointer body: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isStore#0 checkExpression#1 rejectDiscardedResult#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 rejectDiscardedResult#3
   stackSites=0 stackLocals=0
+  callee +0:29 isStore -> @isStore
+  callee +0:37 unwrapParens -> @unwrapParens
   local +1:9 got: i32 (const)
   callee +1:15 checkExpression -> @checkExpression
   callee +3:3 rejectDiscardedResult -> @rejectDiscardedResult
@@ -4594,47 +4589,60 @@ function checkDo(ctx: CheckContext, stmt: Node, scope: Scope, label: string): bo
   callee +12:3 flowDoCondition -> @flowDoCondition
   callee +13:3 checkCondition -> @checkCondition
   callee +14:3 flowEnd -> @flowEnd
+function checkHeaderExpression(ctx: CheckContext, expr: Node, scope: Scope): void -> @checkHeaderExpression
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: expr
+  calls: checkExpression isStore unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isStore#0 checkExpression#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
+  stackSites=0 stackLocals=0
+  callee +0:29 isStore -> @isStore
+  callee +0:37 unwrapParens -> @unwrapParens
+  callee +1:3 checkExpression -> @checkExpression
 function checkFor(ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean -> @checkFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: label
-  calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child checkCondition checkExpression checkStatement checkVariableList clearNarrowingsAssignedIn flowBegin flowEnd flowForUpdate flowHead flowNoteBack flowUpdated heldAcross keySteadyVariables narrow nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 checkVariableList#0 keySteadyVariables#0 checkExpression#0 flowHead#0 checkCondition#0 narrow#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowForUpdate#0 checkExpression#0 flowUpdated#0 flowEnd#0
+  calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child checkCondition checkHeaderExpression checkStatement checkVariableList clearNarrowingsAssignedIn flowBegin flowEnd flowForUpdate flowHead flowNoteBack flowUpdated heldAcross keySteadyVariables narrow nish_panic_index
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 checkVariableList#0 keySteadyVariables#0 checkHeaderExpression#0 flowHead#0 checkCondition#0 narrow#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowForUpdate#0 checkHeaderExpression#0 flowUpdated#0 flowEnd#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=flowBegin#1 heldAcross#1 clearNarrowingsAssignedIn#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 Scope.child#0 checkVariableList#2 checkExpression#2 flowHead#3 checkCondition#2 Scope.child#0 narrow#2 checkStatement#2 flowNoteBack#1 Scope.child#0 flowForUpdate#2 checkExpression#2 flowUpdated#2 flowHead#2 Scope.adopt#0 flowEnd#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 Scope.child#0 checkVariableList#2 checkHeaderExpression#2 flowHead#3 checkCondition#2 Scope.child#0 narrow#2 checkStatement#2 flowNoteBack#1 Scope.child#0 flowForUpdate#2 checkHeaderExpression#2 flowUpdated#2 flowHead#2 Scope.adopt#0 flowEnd#2
   stackSites=1 stackLocals=0
-  local -31:9 flow: LoopFlow (const)
-  callee -31:16 flowBegin -> @flowBegin
-  local -30:9 held: Scope (const)
-  callee -30:16 heldAcross -> @heldAcross
-  callee -29:3 clearNarrowingsAssignedIn -> @clearNarrowingsAssignedIn
-  callee -28:3 Scope.adopt -> @Scope.adopt
-  local -25:9 outer: Scope (const)
-  callee -25:17 Scope.child -> @Scope.child
-  local -24:9 initializer: Node (const)
-  callee -22:5 checkVariableList -> @checkVariableList
-  callee -21:5 keySteadyVariables -> @keySteadyVariables
-  callee -19:5 checkExpression -> @checkExpression
-  callee -17:3 flowHead -> @flowHead
-  local -16:9 condition: Node (const)
-  callee -14:5 checkCondition -> @checkCondition
-  local -12:9 body: Scope (const)
-  callee -12:16 Scope.child -> @Scope.child
-  callee -10:5 narrow -> @narrow
-  local -6:9 headErrored: boolean (const)
-  callee -5:3 CheckContext.pushLoop -> @CheckContext.pushLoop
-  callee -4:8 checkStatement -> @checkStatement
-  callee -3:5 flowNoteBack -> @flowNoteBack
-  local -1:9 broke: boolean (const)
-  callee -1:17 CheckContext.popLoop -> @CheckContext.popLoop
+  local -34:9 flow: LoopFlow (const)
+  callee -34:16 flowBegin -> @flowBegin
+  local -33:9 held: Scope (const)
+  callee -33:16 heldAcross -> @heldAcross
+  callee -32:3 clearNarrowingsAssignedIn -> @clearNarrowingsAssignedIn
+  callee -31:3 Scope.adopt -> @Scope.adopt
+  local -28:9 outer: Scope (const)
+  callee -28:17 Scope.child -> @Scope.child
+  local -27:9 initializer: Node (const)
+  callee -25:5 checkVariableList -> @checkVariableList
+  callee -24:5 keySteadyVariables -> @keySteadyVariables
+  callee -22:5 checkHeaderExpression -> @checkHeaderExpression
+  local -20:9 initializerErrored: boolean (const)
+  callee -19:3 flowHead -> @flowHead
+  local -18:9 condition: Node (const)
+  callee -16:5 checkCondition -> @checkCondition
+  local -14:9 body: Scope (const)
+  callee -14:16 Scope.child -> @Scope.child
+  callee -12:5 narrow -> @narrow
+  local -8:9 headErrored: boolean (const)
+  callee -7:3 CheckContext.pushLoop -> @CheckContext.pushLoop
+  callee -6:8 checkStatement -> @checkStatement
+  callee -5:5 flowNoteBack -> @flowNoteBack
+  local -3:9 broke: boolean (const)
+  callee -3:17 CheckContext.popLoop -> @CheckContext.popLoop
   local +3:9 update: Node (const)
   local +5:11 tail: Scope (const)
   callee +5:18 Scope.child -> @Scope.child
   callee +6:5 flowForUpdate -> @flowForUpdate
-  callee +7:5 checkExpression -> @checkExpression
+  callee +7:5 checkHeaderExpression -> @checkHeaderExpression
   callee +8:5 flowUpdated -> @flowUpdated
-  callee +10:3 Scope.adopt -> @Scope.adopt
-  callee +11:3 flowEnd -> @flowEnd
+  callee +11:3 Scope.adopt -> @Scope.adopt
+  callee +12:3 flowEnd -> @flowEnd
 function checkForOf(ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean -> @checkForOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

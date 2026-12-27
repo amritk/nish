@@ -908,7 +908,6 @@ export const arrayChecksSections = async () => {
         ["arr_range_call_rebind_callee", "Box.take", 1],
         ["arr_range_call_two_sites", "at", 1],
         ["arr_range_call_exported", "pick", 1],
-        ["arr_range_call_arg_rebind", "pick", 1],
         ["arr_range_call_arrow", "at9", 1],
         ["arr_range_call_generic", "at9", 1],
         // #209's dominance rules, which `arr_repeat_check_flow` no longer reaches.
@@ -943,7 +942,6 @@ export const arrayChecksSections = async () => {
           ],
           ["arr_range_call_rebind_callee", "a store to the field inside the callee", "", "2 >= 0"],
           ["arr_range_call_exported", "a host calling an exported function", "20", "7 >= 3"],
-          ["arr_range_call_arg_rebind", "a later argument rebinding the index's local", "1", "50 >= 3"],
           ["arr_range_call_arrow", "a call from a lifted arrow", "2", "9 >= 3"],
           ["arr_range_call_generic", "a call from a generic instantiation", "2", "9 >= 3"],
         ]) {
@@ -2117,16 +2115,15 @@ export const arrayChecksSections = async () => {
           run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
         )
       }
-      // Two orderings the walk got wrong for locals before paths existed, and paths
+      // An ordering the walk got wrong for locals before paths existed, and paths
       // then inherited (#179's review). A later `&&` / `||` operand's effects have
-      // to kill an earlier operand's facts, and `a[i] = v` reads `i` before `v` and
-      // checks after it. Each program proves an index, breaks the proof inside the
-      // condition or the stored value, and reads or writes anyway; each read past
-      // the array, or wrote a million slots past it, before the fix.
+      // to kill an earlier operand's facts. Each program proves an index, breaks the
+      // proof inside the condition, or in an `if` nested between the proof and the
+      // read, and reads anyway; each read past the array before the fix.
       for (const [name, rule, stdout, message] of [
         ["arr_path_cond_call", "a call in a later `&&` operand", "", "5 >= 1"],
-        ["arr_path_cond_store", "a field store in a later `&&` operand", "", "5 >= 1"],
-        ["arr_path_cond_root", "a root reassignment in a later `&&` operand", "", "5 >= 1"],
+        ["arr_path_cond_store", "a field store in a nested `if`", "", "5 >= 1"],
+        ["arr_path_cond_root", "a root reassignment in a nested `if`", "", "5 >= 1"],
         ["arr_path_cond_or", "a call in a later `||` operand", "", "5 >= 1"],
         ["arr_path_cond_ternary", "a call in a later operand of a ternary's test", "", "5 >= 1"],
         ["arr_path_cond_while", "a call in a later operand of a `while` test", "1", "1 >= 1"],
@@ -2134,11 +2131,7 @@ export const arrayChecksSections = async () => {
         ["arr_path_cond_generic", "a call in a later operand, in a generic class", "", "5 >= 1"],
         ["arr_path_cond_f64", "a call in a later operand, under --number-mode f64", "", "5 >= 1"],
         ["arr_bounds_cond_effect", "a `pop` in a later operand, on a local", "", "2 >= 2"],
-        ["arr_bounds_cond_assign", "a rebind in a later operand, on a local", "", "2 >= 1"],
-        ["arr_path_store_rhs", "`h.xs[i] = (i = 0)`", "", "1000000 >= 3"],
-        ["arr_path_store_rhs_field", "`g.hs[i].n = (i = 0)`", "", "1000000 >= 2"],
-        ["arr_path_store_rhs_compound", "`h.xs[i] += (i = 2)`", "", "1000000 >= 3"],
-        ["arr_bounds_store_rhs", "`xs[i] = (i = 0)` on a local", "", "1000000 >= 3"],
+        ["arr_bounds_cond_assign", "a rebind in a nested `if`, on a local", "", "2 >= 1"],
         // #181: a `continue` reaches the `for` update or the `do/while` condition
         // with its branch's effects applied, so those are judged from the join of
         // every `continue` and the end of the body.

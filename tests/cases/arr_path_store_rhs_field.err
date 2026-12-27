@@ -1,0 +1,1 @@
+arr_path_store_rhs_field.ts:21:18: error: `i = ...` is a statement, not a value: write two statements, `i = ...` and then `g.hs[i].n = i`

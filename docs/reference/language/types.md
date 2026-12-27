@@ -915,9 +915,8 @@ declared (`tests/cases/union_narrowing_join`; `reject_union_narrow_or_if`,
 `reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
 `reject_enum_narrow_and_false`).
 
-The test may read the variable through an assignment, which answers the
-value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
-`(k = next()) === Kind.A` narrows an enum `k`
+A variable stored on the line before the test narrows as any other does:
+`t = next()`, then `t.kind === Kind.Square`
 (`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
 `reject_enum_narrow_assign`).
 
@@ -1255,11 +1254,6 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
 **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
 loop, not followed through it.
-
-**A store inside an expression.** An assignment that is an argument,
-`keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
-inner store of a chain, `k = j = Kind.C`, rather than a statement of its
-own.
 
 **A value the pass cannot read.** A store of a field or a method call
 read through anything but `this`, a local or parameter the loop does not

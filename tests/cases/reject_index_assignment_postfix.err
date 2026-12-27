@@ -1,1 +1,1 @@
-reject_index_assignment_postfix.ts:5:13: error: Element access requires a numeric index
+reject_index_assignment_postfix.ts:5:13: error: `k++` is a statement, not a value: read `k` first, and write `k++` on the next line

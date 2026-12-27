@@ -21,14 +21,6 @@ function map<Node, string, (spec) => ...>(xs: readonly Node[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (spec) => ... -> @dynAliases$arrow1
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.21.declaresMethod$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaresMethod$arrow0
@@ -4095,7 +4087,6 @@ struct Walk (class) size=288 align=8 exported
   field hoistHere: boolean index=46 offset=283
   field hoistable: boolean index=47 offset=284
   field effects: boolean index=48 offset=285
-  field localsRead: boolean index=49 offset=286
   constructor -> @Walk.constructor
   method stub -> @Walk.stub
   method missType -> @Walk.missType
@@ -4166,23 +4157,23 @@ function Walk.constructor(this: Walk, program: CheckedProgram, table: TypeTable,
   local +48:16 imp: ImportBinding (const)
   callee +49:11 StringMap.get -> @StringMap.get
   callee +50:9 StringSet.add -> @StringSet.add
-  local +75:16 sig: FunctionSig (const)
-  local +76:13 instance: Instantiation | null (const)
-  callee +77:32 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +83:16 template: TemplateInfo (const)
-  callee +85:9 Walk.stub -> @Walk.stub
-  local +90:11 called: StringSet (const)
-  callee +90:20 new StringSet -> @StringSet.constructor
-  local +91:16 template: TemplateInfo (const)
-  callee +93:9 StringSet.add -> @StringSet.add
-  local +96:16 template: TemplateInfo (const)
-  callee +97:42 StringSet.has -> @StringSet.has
-  callee +98:9 Walk.stub -> @Walk.stub
-  local +107:16 template: StructTemplateInfo (const)
-  local +109:20 member: Node (const)
-  callee +111:13 Walk.stub -> @Walk.stub
-  callee +113:13 Walk.stub -> @Walk.stub
-  callee +115:13 Walk.stub -> @Walk.stub
+  local +74:16 sig: FunctionSig (const)
+  local +75:13 instance: Instantiation | null (const)
+  callee +76:32 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +82:16 template: TemplateInfo (const)
+  callee +84:9 Walk.stub -> @Walk.stub
+  local +89:11 called: StringSet (const)
+  callee +89:20 new StringSet -> @StringSet.constructor
+  local +90:16 template: TemplateInfo (const)
+  callee +92:9 StringSet.add -> @StringSet.add
+  local +95:16 template: TemplateInfo (const)
+  callee +96:42 StringSet.has -> @StringSet.has
+  callee +97:9 Walk.stub -> @Walk.stub
+  local +106:16 template: StructTemplateInfo (const)
+  local +108:20 member: Node (const)
+  callee +110:13 Walk.stub -> @Walk.stub
+  callee +112:13 Walk.stub -> @Walk.stub
+  callee +114:13 Walk.stub -> @Walk.stub
 function Walk.stub(this: Walk, decl: Node, nodeCount: i32, name: string): void -> @Walk.stub [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4461,22 +4452,6 @@ function mayPanic(walk: Walk, node: Node): boolean -> @mayPanic
   callee +5:27 isInteger -> @isInteger
   callee +5:37 TypeTable.baseOf -> @TypeTable.baseOf
   callee +8:10 checksOverflow -> @checksOverflow
-function readsLocal(walk: Walk, node: Node, i: i32): boolean -> @readsLocal
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: i
-  calls: nish_panic_index nish_str_eq
-  pointer walk: size=288 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 child: Node (const)
-function writes(node: Node): boolean -> @writes
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: hasEffect writes
-  pointer node: size=40 writesThrough=false captured=false passedTo=hasEffect#0
-  stackSites=0 stackLocals=0
-  callee +0:5 hasEffect -> @hasEffect
-  local +7:14 child: Node (const)
-  callee +8:9 writes -> @writes
 function readsState(walk: Walk, node: Node, i: i32): boolean -> @readsState
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
@@ -4496,23 +4471,22 @@ function statementText(walk: Walk, stmt: Node, out: Operands, slot: i32): void -
   pointer stmt: size=40 writesThrough=true captured=true passedTo=changedText#1 Walk.spanOf#1
   pointer out: size=40 writesThrough=false captured=false passedTo=changedText#2
   stackSites=1 stackLocals=1
-  local -4:9 here: boolean (const)
-  local -3:9 effects: boolean (const)
-  local -2:9 localsRead: boolean (const)
+  local -3:9 here: boolean (const)
+  local -2:9 effects: boolean (const)
   local -1:9 mark: i32 (const)
-  callee +3:3 changedText -> @changedText
-  local +10:9 text: string (const)
-  local +11:7 lineStart: i32 (let)
-  local +15:9 ownLine: boolean (const)
-  local +16:9 sep: string (const)
-  local +17:9 sb: StringBuilder (const)
-  callee +17:14 new StringBuilder -> @StringBuilder.constructor
-  local +18:7 k: i32 (let)
-  callee +20:5 StringBuilder.add -> @StringBuilder.add
-  callee +21:5 StringBuilder.add -> @StringBuilder.add
-  callee +24:3 StringBuilder.add -> @StringBuilder.add
-  callee +24:48 Walk.spanOf -> @Walk.spanOf
-  callee +25:21 StringBuilder.toText -> @StringBuilder.toText
+  callee +2:3 changedText -> @changedText
+  local +8:9 text: string (const)
+  local +9:7 lineStart: i32 (let)
+  local +13:9 ownLine: boolean (const)
+  local +14:9 sep: string (const)
+  local +15:9 sb: StringBuilder (const)
+  callee +15:14 new StringBuilder -> @StringBuilder.constructor
+  local +16:7 k: i32 (let)
+  callee +18:5 StringBuilder.add -> @StringBuilder.add
+  callee +19:5 StringBuilder.add -> @StringBuilder.add
+  callee +22:3 StringBuilder.add -> @StringBuilder.add
+  callee +22:48 Walk.spanOf -> @Walk.spanOf
+  callee +23:21 StringBuilder.toText -> @StringBuilder.toText
 function joinsLine(text: string, at: i32): boolean -> @joinsLine
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -4582,9 +4556,9 @@ function changedText(walk: Walk, node: Node, out: Operands, slot: i32): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node slot
-  calls: Operands.constructor Walk.refuse Walk.spanOf Walk.stubName bodyIndex changedAcrossInstances changedText controlRow hasEffect hoistChild inOptionalChain isMovedInitializer loweredInitializer mathCallee mayPanic needsTypes nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq numbersRow observe observeWidths readsLocal readsState recordsRow separate splice statementText stringsRow stubText temporalCallee writes writtenChildren
-  pointer walk: size=288 writesThrough=true captured=false passedTo=stubText#0 changedText#0 Walk.refuse#0 stubText#0 Walk.stubName#0 observeWidths#0 changedAcrossInstances#0 observe#0 mathCallee#0 temporalCallee#0 loweredInitializer#0 changedText#0 statementText#0 changedText#0 readsState#0 readsLocal#0 separate#0 numbersRow#0 stringsRow#0 recordsRow#0 controlRow#0 Walk.spanOf#0 mayPanic#0 Walk.spanOf#0 splice#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=needsTypes#0 stubText#1 changedText#1 stubText#1 bodyIndex#0 changedAcrossInstances#1 observe#1 mathCallee#1 temporalCallee#1 Operands.constructor#1 writtenChildren#0 loweredInitializer#1 changedText#1 isMovedInitializer#0 hoistChild#0 readsState#1 readsLocal#1 inOptionalChain#0 writes#0 numbersRow#1 stringsRow#1 recordsRow#1 controlRow#1 Walk.spanOf#1 hasEffect#0 mayPanic#1 Walk.spanOf#1 splice#1
+  calls: Operands.constructor Walk.refuse Walk.spanOf Walk.stubName bodyIndex changedAcrossInstances changedText controlRow hasEffect hoistChild inOptionalChain isMovedInitializer loweredInitializer mathCallee mayPanic needsTypes nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq numbersRow observe observeWidths readsState recordsRow separate splice statementText stringsRow stubText temporalCallee writtenChildren
+  pointer walk: size=288 writesThrough=true captured=false passedTo=stubText#0 changedText#0 Walk.refuse#0 stubText#0 Walk.stubName#0 observeWidths#0 changedAcrossInstances#0 observe#0 mathCallee#0 temporalCallee#0 loweredInitializer#0 changedText#0 statementText#0 changedText#0 readsState#0 separate#0 numbersRow#0 stringsRow#0 recordsRow#0 controlRow#0 Walk.spanOf#0 mayPanic#0 Walk.spanOf#0 splice#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=needsTypes#0 stubText#1 changedText#1 stubText#1 bodyIndex#0 changedAcrossInstances#1 observe#1 mathCallee#1 temporalCallee#1 Operands.constructor#1 writtenChildren#0 loweredInitializer#1 changedText#1 isMovedInitializer#0 hoistChild#0 readsState#1 inOptionalChain#0 numbersRow#1 stringsRow#1 recordsRow#1 controlRow#1 Walk.spanOf#1 hasEffect#0 mayPanic#1 Walk.spanOf#1 splice#1
   pointer out: size=40 writesThrough=false captured=false passedTo=changedText#2 changedAcrossInstances#2
   stackSites=0 stackLocals=0
   local -6:11 choices: i32 (const)
@@ -4610,40 +4584,37 @@ function changedText(walk: Walk, node: Node, out: Operands, slot: i32): void -> 
   callee +50:43 temporalCallee -> @temporalCallee
   local +51:9 here: boolean (const)
   local +52:9 effectsBefore: boolean (const)
-  local +53:9 localsBefore: boolean (const)
-  local +54:9 operands: Operands (const)
-  callee +54:20 new Operands -> @Operands.constructor
-  local +55:9 walked: i32 (const)
-  callee +55:18 writtenChildren -> @writtenChildren
-  local +56:9 outerList: Node | null (const)
-  local +57:9 outerAt: i32 (const)
-  local +59:7 previous: i32 (let)
-  local +60:7 i: i32 (let)
-  local +66:11 moved: Node | null (const)
-  callee +68:11 loweredInitializer -> @loweredInitializer
-  callee +72:7 changedText -> @changedText
-  callee +73:48 isMovedInitializer -> @isMovedInitializer
-  callee +78:7 statementText -> @statementText
-  callee +80:32 hoistChild -> @hoistChild
-  callee +81:7 changedText -> @changedText
-  callee +82:11 readsState -> @readsState
-  callee +85:11 readsLocal -> @readsLocal
-  local +92:11 child: Node (const)
-  callee +100:9 separate -> @separate
-  callee +117:47 inOptionalChain -> @inOptionalChain
-  callee +117:90 writes -> @writes
-  local +118:9 hoisted: i32 (const)
-  local +119:9 choiceBefore: boolean (const)
-  local +123:7 rewritten: string | null (let)
-  callee +123:19 numbersRow -> @numbersRow
-  callee +125:17 stringsRow -> @stringsRow
-  callee +128:17 recordsRow -> @recordsRow
-  callee +131:17 controlRow -> @controlRow
-  callee +135:40 Walk.spanOf -> @Walk.spanOf
-  callee +145:14 hasEffect -> @hasEffect
-  callee +145:33 mayPanic -> @mayPanic
-  callee +149:23 Walk.spanOf -> @Walk.spanOf
-  callee +156:23 splice -> @splice
+  local +53:9 operands: Operands (const)
+  callee +53:20 new Operands -> @Operands.constructor
+  local +54:9 walked: i32 (const)
+  callee +54:18 writtenChildren -> @writtenChildren
+  local +55:9 outerList: Node | null (const)
+  local +56:9 outerAt: i32 (const)
+  local +58:7 previous: i32 (let)
+  local +59:7 i: i32 (let)
+  local +65:11 moved: Node | null (const)
+  callee +67:11 loweredInitializer -> @loweredInitializer
+  callee +71:7 changedText -> @changedText
+  callee +72:48 isMovedInitializer -> @isMovedInitializer
+  callee +77:7 statementText -> @statementText
+  callee +79:32 hoistChild -> @hoistChild
+  callee +80:7 changedText -> @changedText
+  callee +81:11 readsState -> @readsState
+  local +88:11 child: Node (const)
+  callee +96:9 separate -> @separate
+  callee +113:47 inOptionalChain -> @inOptionalChain
+  local +114:9 hoisted: i32 (const)
+  local +115:9 choiceBefore: boolean (const)
+  local +119:7 rewritten: string | null (let)
+  callee +119:19 numbersRow -> @numbersRow
+  callee +121:17 stringsRow -> @stringsRow
+  callee +124:17 recordsRow -> @recordsRow
+  callee +127:17 controlRow -> @controlRow
+  callee +131:40 Walk.spanOf -> @Walk.spanOf
+  callee +140:14 hasEffect -> @hasEffect
+  callee +140:33 mayPanic -> @mayPanic
+  callee +144:23 Walk.spanOf -> @Walk.spanOf
+  callee +151:23 splice -> @splice
 function changedAcrossInstances(walk: Walk, node: Node, out: Operands, slot: i32): void -> @changedAcrossInstances
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4653,30 +4624,29 @@ function changedAcrossInstances(walk: Walk, node: Node, out: Operands, slot: i32
   pointer node: size=40 writesThrough=true captured=true passedTo=changedText#1
   pointer out: size=40 writesThrough=false captured=false passedTo=changedText#2
   stackSites=0 stackLocals=0
-  local -17:9 program: CheckedProgram (const)
-  local -16:7 k: i32 (let)
-  local -15:7 first: boolean (let)
-  local -14:7 firstChanged: boolean (let)
-  local -13:7 firstText: string (let)
-  local -10:9 temps: i32 (const)
-  local -9:7 tempsAfter: i32 (let)
-  local -8:9 effects: boolean (const)
-  local -7:9 localsRead: boolean (const)
+  local -16:9 program: CheckedProgram (const)
+  local -15:7 k: i32 (let)
+  local -14:7 first: boolean (let)
+  local -13:7 firstChanged: boolean (let)
+  local -12:7 firstText: string (let)
+  local -9:9 temps: i32 (const)
+  local -8:7 tempsAfter: i32 (let)
+  local -7:9 effects: boolean (const)
   local -6:9 choiceBefore: boolean (const)
   local -5:7 choice: boolean (let)
   local -3:9 choicesFrom: i32 (const)
   local -2:7 firstChoices: i32 (let)
-  callee +3:5 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
-  callee +9:5 changedText -> @changedText
-  callee +13:5 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
-  callee +22:17 sameAnswer -> @sameAnswer
-  local +23:13 differs: Node | null (const)
-  callee +23:23 differingChoice -> @differingChoice
-  callee +27:9 Walk.refuse -> @Walk.refuse
-  local +29:15 at: i32 (const)
-  callee +30:9 Walk.fail -> @Walk.fail
-  callee +31:77 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +31:103 SourceFile.columnOf -> @SourceFile.columnOf
+  callee +2:5 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
+  callee +8:5 changedText -> @changedText
+  callee +12:5 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  callee +21:17 sameAnswer -> @sameAnswer
+  local +22:13 differs: Node | null (const)
+  callee +22:23 differingChoice -> @differingChoice
+  callee +26:9 Walk.refuse -> @Walk.refuse
+  local +28:15 at: i32 (const)
+  callee +29:9 Walk.fail -> @Walk.fail
+  callee +30:77 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +30:103 SourceFile.columnOf -> @SourceFile.columnOf
 function differingChoice(walk: Walk, from: i32, firstEnd: i32): Node | null -> @differingChoice
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_panic_overflow nish_str_eq

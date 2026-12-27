@@ -59,7 +59,7 @@ class HygieneScope {
 export const checkHygiene = (ctx: CheckContext, body: Node): void => {
   const declared: Declared[] = []
   collectDeclared(ctx.program, body, false, declared)
-  markUse(ctx.program, body, declared, true, [])
+  markUse(ctx.program, body, declared, [])
   for (const d of declared) {
     reportUnread(ctx, body, d)
   }
@@ -71,7 +71,7 @@ export const checkHygiene = (ctx: CheckContext, body: Node): void => {
   for (const d of declared) {
     outside.push(new Declared(d.node, d.local))
   }
-  markUse(ctx.program, body, outside, true, candidates)
+  markUse(ctx.program, body, outside, candidates)
   walkHygiene(ctx, new HygieneScope(body, outside), body, null, false)
 }
 
@@ -165,19 +165,12 @@ const isStepOperator = (node: Node): boolean =>
 
 /**
  * Mark what the body does with each declared local. A bare name stored into —
- * `x = v`, `x += v`, `x++` — is a write, and a read as well only where the
- * expression's own value is used: `n++` on its own line, or as a `for`'s step,
- * does not read `n`, and `const m = n++` does. Every other mention is a read,
- * an arrow's capture included. `skip` holds the statements left out of the
- * walk, as though they were deleted.
+ * `x = v`, `x += v`, `x++` — is a write and never a read, because the checker
+ * refuses a store whose own value is used (NL2945). Every other mention is a
+ * read, an arrow's capture included. `skip` holds the statements left out of
+ * the walk, as though they were deleted.
  */
-const markUse = (
-  program: CheckedProgram,
-  node: Node,
-  declared: Declared[],
-  valueUsed: boolean,
-  skip: Node[]
-): void => {
+const markUse = (program: CheckedProgram, node: Node, declared: Declared[], skip: Node[]): void => {
   for (const s of skip) {
     if (node.id === s.id) {
       return
@@ -194,20 +187,8 @@ const markUse = (
     // A lone name on its own line is not a use of it, so `x;` cannot quiet
     // the rule about `x`.
     if (node.children[0].kind !== NodeKind.Ident) {
-      markUse(program, node.children[0], declared, false, skip)
+      markUse(program, node.children[0], declared, skip)
     }
-    return
-  }
-  if (node.kind === NodeKind.For) {
-    let index = 0
-    for (const child of node.children) {
-      markUse(program, child, declared, index !== 2, skip)
-      index = index + 1
-    }
-    return
-  }
-  if (node.kind === NodeKind.Paren) {
-    markUse(program, node.children[0], declared, valueUsed, skip)
     return
   }
   const stores = (node.kind === NodeKind.Binary && isStoreOperator(node.text)) || isStepOperator(node)
@@ -215,18 +196,14 @@ const markUse = (
     const at = declaredIndex(declared, program.nodeLocals[node.children[0].id])
     if (at >= 0) {
       declared[at].written = true
-      // `x = v` never reads `x`; `x += v` and `x++` read it for their value.
-      if (valueUsed && node.text !== "=") {
-        declared[at].read = true
-      }
     }
     if (node.kind === NodeKind.Binary) {
-      markUse(program, node.children[1], declared, true, skip)
+      markUse(program, node.children[1], declared, skip)
     }
     return
   }
   for (const child of node.children) {
-    markUse(program, child, declared, true, skip)
+    markUse(program, child, declared, skip)
   }
 }
 
@@ -355,7 +332,7 @@ const deletionApplies = (ctx: CheckContext, scope: HygieneScope, statement: Node
   for (const d of scope.outside) {
     if (!d.read) {
       const probe = new Declared(d.node, d.local)
-      markUse(ctx.program, statement, [probe], true, [])
+      markUse(ctx.program, statement, [probe], [])
       if (probe.read) {
         return false
       }
@@ -569,18 +546,14 @@ const checkSameOperands = (
   const right = node.children[1]
   if (op === "=") {
     if (sameValue(ctx.program, left, right)) {
-      // The fix deletes a statement that is only the assignment, and turns
-      // one inside a larger expression into the value it gives. A statement
-      // that cannot be deleted (`if (c) x = x`) gets no fix: its value alone
-      // would be a statement with no effect. One whose deletion would lose a
-      // read or a panic site is offered for review (`deletionApplies`).
+      // The fix deletes a statement that is only the assignment. One that
+      // cannot be deleted (`if (c) x = x`, `(x = x)`, a `for` header's) gets
+      // no fix: its value alone would be a statement with no effect. One whose
+      // deletion would lose a read or a panic site is offered for review
+      // (`deletionApplies`).
       const message = `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`
-      if (statement === null) {
-        holdFinding(ctx, node, message, [ctx.edit(node.start, node.end, ctx.textOf(right))], [])
-        return
-      }
-      const deletion: Edit[] = deletable ? [ctx.deleteStatement(statement)] : []
-      const applies = deletable && deletionApplies(ctx, scope, statement)
+      const deletion: Edit[] = statement !== null && deletable ? [ctx.deleteStatement(statement)] : []
+      const applies = statement !== null && deletable && deletionApplies(ctx, scope, statement)
       holdFinding(ctx, node, message, applies ? deletion : [], applies ? [] : deletion)
     }
     return

@@ -1,0 +1,1 @@
+arr_path_store_rhs.ts:14:16: error: `i = ...` is a statement, not a value: write two statements, `i = ...` and then `h.xs[i] = i`

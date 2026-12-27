@@ -14,17 +14,17 @@ entry:
   %i.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*), i8** %s.addr, align 8
-  store i32 0, i32* %k.addr, align 4
-  br label %while.cond
-
-while.cond:
   %0 = load i8*, i8** %s.addr, align 8
   %1 = bitcast i8* %0 to i64*
   %2 = load i64, i64* %1, align 8
   %3 = trunc i64 %2 to i32
   store i32 %3, i32* %k.addr, align 4
-  %4 = icmp sgt i32 %3, 0
-  br i1 %4, label %while.body, label %while.end
+  br label %while.cond
+
+while.cond:
+  %4 = load i32, i32* %k.addr, align 4
+  %5 = icmp sgt i32 %4, 0
+  br i1 %5, label %while.body, label %while.end
 
 while.body:
   store i32 100, i32* %k.addr, align 4
@@ -32,40 +32,40 @@ while.body:
 
 while.end:
   store i32 50, i32* %i.addr, align 4
-  %5 = load i32, i32* %i.addr, align 4
-  %6 = icmp sge i32 %5, 0
-  br i1 %6, label %land.rhs, label %land.end
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = icmp sge i32 %6, 0
+  br i1 %7, label %land.rhs, label %land.end
 
 land.rhs:
-  %7 = load i32, i32* %i.addr, align 4
-  %8 = load i32, i32* %k.addr, align 4
-  %9 = icmp slt i32 %7, %8
+  %8 = load i32, i32* %i.addr, align 4
+  %9 = load i32, i32* %k.addr, align 4
+  %10 = icmp slt i32 %8, %9
   br label %land.end
 
 land.end:
-  %10 = phi i1 [ false, %while.end ], [ %9, %land.rhs ]
-  br i1 %10, label %if.then, label %if.end
+  %11 = phi i1 [ false, %while.end ], [ %10, %land.rhs ]
+  br i1 %11, label %if.then, label %if.end
 
 if.then:
-  %11 = load i8*, i8** %s.addr, align 8
-  %12 = load i32, i32* %i.addr, align 4
-  %13 = sext i32 %12 to i64
-  %14 = bitcast i8* %11 to i64*
-  %15 = load i64, i64* %14, align 8
-  %16 = icmp ult i64 %13, %15
-  br i1 %16, label %bounds.ok, label %bounds.fail
+  %12 = load i8*, i8** %s.addr, align 8
+  %13 = load i32, i32* %i.addr, align 4
+  %14 = sext i32 %13 to i64
+  %15 = bitcast i8* %12 to i64*
+  %16 = load i64, i64* %15, align 8
+  %17 = icmp ult i64 %14, %16
+  br i1 %17, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %13, i64 %15)
+  call void @nish_panic_index(i64 %14, i64 %16)
   unreachable
 
 bounds.ok:
-  %17 = getelementptr inbounds i8, i8* %11, i64 8
-  %18 = getelementptr inbounds i8, i8* %17, i64 %13
-  %19 = load i8, i8* %18, align 1
-  %20 = zext i8 %19 to i32
-  %21 = call i8* @nish_str_from_i32(i32 %20)
-  call void @nish_print(i8* %21)
+  %18 = getelementptr inbounds i8, i8* %12, i64 8
+  %19 = getelementptr inbounds i8, i8* %18, i64 %14
+  %20 = load i8, i8* %19, align 1
+  %21 = zext i8 %20 to i32
+  %22 = call i8* @nish_str_from_i32(i32 %21)
+  call void @nish_print(i8* %22)
   br label %if.end
 
 if.end:

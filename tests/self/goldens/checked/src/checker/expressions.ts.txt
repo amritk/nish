@@ -145,14 +145,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4034,6 +4026,7 @@ import FLAG_CONST from "../syntax/nodes" -> const FLAG_CONST
 import FLAG_DEFINITE from "../syntax/nodes" -> const FLAG_DEFINITE
 import FLAG_OBJECT_SPREAD from "../syntax/nodes" -> const FLAG_OBJECT_SPREAD
 import FLAG_OPTIONAL from "../syntax/nodes" -> const FLAG_OPTIONAL
+import FLAG_POSTFIX from "../syntax/nodes" -> const FLAG_POSTFIX
 import FLAG_SATISFIES from "../syntax/nodes" -> const FLAG_SATISFIES
 import FLAG_SCRIPT from "../syntax/nodes" -> const FLAG_SCRIPT
 import FLAG_SPREAD_ARGUMENT from "../syntax/nodes" -> const FLAG_SPREAD_ARGUMENT
@@ -4050,6 +4043,7 @@ import checkCallbackArgument from "../features/fnrefs/fnrefs" -> function @check
 import ParentTable from "../syntax/parents" -> struct ParentTable
 import cArrayField from "../codegen/util" -> function @cArrayField
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
+import isStore from "../codegen/util" -> function @isStore
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import TEMPORAL_GLOBAL from "../features/temporal/global" -> const TEMPORAL_GLOBAL
 import temporalDotted from "../features/temporal/global" -> function @temporalDotted
@@ -4116,6 +4110,7 @@ const AS_OPERAND: string = " and cannot be the operand of an operator other than
 const AS_DEFAULT: string = " and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`"
 const ANNOTATED: string = " and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`"
 const ELSEWHERE: string = ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`"
+const NEST_IF: string = "nest an `if` and write it on a line of its own in there, because on the line above it would always run"
 function unknownIdentifier(ctx: CheckContext, name: string): string -> @unknownIdentifier
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -4920,14 +4915,16 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: want
-  calls: CheckContext.errorFix CheckContext.errorType TypeTable.typeName checkAwait checkExpression checkIncrement checkNumericLiteral f64Hint isInteger isNumeric negationFix nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkIncrement#0 checkAwait#0 checkNumericLiteral#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorFix#0 negationFix#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=checkIncrement#1 checkAwait#1 checkNumericLiteral#4 CheckContext.errorType#1 CheckContext.errorFix#1 negationFix#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
+  calls: CheckContext.errorFix CheckContext.errorType TypeTable.typeName checkAwait checkExpression checkIncrement checkNumericLiteral f64Hint isDropped isInteger isNumeric negationFix nish_panic_index nish_str_concat nish_str_eq refuseStoredValue
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=isDropped#0 checkIncrement#0 refuseStoredValue#0 checkAwait#0 checkNumericLiteral#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorFix#0 negationFix#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=isDropped#1 checkIncrement#1 refuseStoredValue#1 checkAwait#1 checkNumericLiteral#4 CheckContext.errorType#1 CheckContext.errorFix#1 negationFix#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkIncrement#2 checkAwait#2 checkExpression#2
   stackSites=0 stackLocals=0
   local -15:9 op: string (const)
   local -14:9 operand: Node (const)
-  callee -12:12 checkIncrement -> @checkIncrement
+  callee -12:12 isDropped -> @isDropped
+  callee -12:35 checkIncrement -> @checkIncrement
+  callee -12:70 refuseStoredValue -> @refuseStoredValue
   callee -9:12 checkAwait -> @checkAwait
   local -1:11 type: i32 (const)
   callee -1:18 checkNumericLiteral -> @checkNumericLiteral
@@ -5027,31 +5024,34 @@ function checkBinary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: want
-  calls: CheckContext.error CheckContext.errorFix CheckContext.errorType CheckContext.textOf CheckedProgram.builtinImport Scope.lookup callSiteTemplate checkAssignment checkCoalesce checkLogical checkOperator checkUndefinedTest isUndefinedValue nish_panic_index nish_str_concat nish_str_eq typeArgumentFix writesLeft
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkAssignment#0 checkLogical#0 checkCoalesce#0 checkUndefinedTest#0 callSiteTemplate#0 CheckContext.errorFix#0 CheckContext.textOf#0 typeArgumentFix#0 CheckContext.error#0 checkOperator#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkAssignment#1 checkLogical#1 checkCoalesce#1 checkUndefinedTest#1 typeArgumentFix#1 checkOperator#1
+  calls: CheckContext.error CheckContext.errorFix CheckContext.errorType CheckContext.textOf CheckedProgram.builtinImport Scope.lookup callSiteTemplate checkAssignment checkCoalesce checkLogical checkOperator checkUndefinedTest isDropped isPattern isUndefinedValue nish_panic_index nish_str_concat nish_str_eq refuseStoredValue typeArgumentFix writesLeft
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 isDropped#0 checkAssignment#0 refuseStoredValue#0 checkLogical#0 checkCoalesce#0 checkUndefinedTest#0 callSiteTemplate#0 CheckContext.errorFix#0 CheckContext.textOf#0 typeArgumentFix#0 CheckContext.error#0 checkOperator#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 isDropped#1 isPattern#0 checkAssignment#1 refuseStoredValue#1 checkLogical#1 checkCoalesce#1 checkUndefinedTest#1 typeArgumentFix#1 checkOperator#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkAssignment#2 checkLogical#2 checkCoalesce#2 isUndefinedValue#1 isUndefinedValue#1 checkUndefinedTest#2 callSiteTemplate#2 typeArgumentFix#3 Scope.lookup#0 checkOperator#5
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
   callee +2:12 CheckContext.errorType -> @CheckContext.errorType
   callee +4:7 writesLeft -> @writesLeft
-  callee +5:12 checkAssignment -> @checkAssignment
-  callee +8:12 checkLogical -> @checkLogical
-  callee +11:12 checkCoalesce -> @checkCoalesce
-  callee +15:6 isUndefinedValue -> @isUndefinedValue
-  callee +15:51 isUndefinedValue -> @isUndefinedValue
-  callee +17:12 checkUndefinedTest -> @checkUndefinedTest
-  local +25:11 template: TemplateInfo | null (const)
-  callee +25:22 callSiteTemplate -> @callSiteTemplate
-  callee +27:7 CheckContext.errorFix -> @CheckContext.errorFix
-  callee +30:45 CheckContext.textOf -> @CheckContext.textOf
-  callee +31:9 typeArgumentFix -> @typeArgumentFix
-  local +37:11 left: Node (const)
-  callee +38:41 Scope.lookup -> @Scope.lookup
-  local +39:13 imported: BuiltinExport | null (const)
-  callee +39:24 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +41:9 CheckContext.error -> @CheckContext.error
-  callee +50:10 checkOperator -> @checkOperator
+  callee +5:12 isDropped -> @isDropped
+  callee +5:36 isPattern -> @isPattern
+  callee +6:9 checkAssignment -> @checkAssignment
+  callee +7:9 refuseStoredValue -> @refuseStoredValue
+  callee +10:12 checkLogical -> @checkLogical
+  callee +13:12 checkCoalesce -> @checkCoalesce
+  callee +17:6 isUndefinedValue -> @isUndefinedValue
+  callee +17:51 isUndefinedValue -> @isUndefinedValue
+  callee +19:12 checkUndefinedTest -> @checkUndefinedTest
+  local +27:11 template: TemplateInfo | null (const)
+  callee +27:22 callSiteTemplate -> @callSiteTemplate
+  callee +29:7 CheckContext.errorFix -> @CheckContext.errorFix
+  callee +32:45 CheckContext.textOf -> @CheckContext.textOf
+  callee +33:9 typeArgumentFix -> @typeArgumentFix
+  local +39:11 left: Node (const)
+  callee +40:41 Scope.lookup -> @Scope.lookup
+  local +41:13 imported: BuiltinExport | null (const)
+  callee +41:24 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +43:9 CheckContext.error -> @CheckContext.error
+  callee +52:10 checkOperator -> @checkOperator
 function typeArgumentFix(ctx: CheckContext, less: Node, template: TemplateInfo, scope: Scope): Edit[] -> @typeArgumentFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ParentTable.constructor
@@ -5629,24 +5629,16 @@ function narrowEnumTest(ctx: CheckContext, cond: Node, scope: Scope, whenTrue: b
   callee +5:19 memberSetOf -> @memberSetOf
   local +6:9 keep: boolean (const)
   callee +8:5 narrowHeld -> @narrowHeld
-function testedRead(node: Node): Node -> @testedRead
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
-  calls: nish_panic_index nish_str_eq unwrapParens
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  stackSites=0 stackLocals=0
-  local +0:7 read: Node (let)
-  callee +0:14 unwrapParens -> @unwrapParens
-  callee +2:12 unwrapParens -> @unwrapParens
 function enumVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null -> @enumVariable [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pathVariable
-  calls: Scope.heldBy Scope.hold Scope.lookup TypeTable.isEnum namesMembers nish_panic_index pathVariable testedRead
+  calls: Scope.heldBy Scope.hold Scope.lookup TypeTable.isEnum namesMembers nish_panic_index pathVariable unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=pathVariable#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=testedRead#0 pathVariable#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 pathVariable#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=pathVariable#2 Scope.heldBy#0 Scope.hold#0 Scope.lookup#0
   stackSites=0 stackLocals=0
   local +0:9 read: Node (const)
-  callee +0:16 testedRead -> @testedRead
+  callee +0:16 unwrapParens -> @unwrapParens
   local +4:11 path: Local | null (const)
   callee +4:18 pathVariable -> @pathVariable
   local +5:11 set: i32 (const)
@@ -6197,7 +6189,7 @@ function exhaustedMessage(name: string): string -> @exhaustedMessage
   stackSites=0 stackLocals=0
 function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null -> @tagVariable [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq testedRead unwrapParens
+  calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0 CheckedProgram.isEnumMember#2
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 Scope.exhausted#0 Scope.typeOf#0
@@ -6206,7 +6198,7 @@ function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null 
   callee +0:16 unwrapParens -> @unwrapParens
   callee +1:40 isOptionalChain -> @isOptionalChain
   local +4:9 receiver: Node (const)
-  callee +4:20 testedRead -> @testedRead
+  callee +4:20 unwrapParens -> @unwrapParens
   callee +9:49 CheckedProgram.isEnumMember -> @CheckedProgram.isEnumMember
   local +12:9 local: Local | null (const)
   callee +12:17 Scope.lookup -> @Scope.lookup
@@ -6669,12 +6661,122 @@ function refuseCArrayConstant(ctx: CheckContext, index: Node): boolean -> @refus
   callee +8:3 CheckContext.error -> @CheckContext.error
   callee +10:14 CaseValue.text -> @CaseValue.text
   callee +10:40 CheckContext.textOf -> @CheckContext.textOf
+function isDropped(ctx: CheckContext, expr: Node): boolean -> @isDropped
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: unwrapParens
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 statement: Node | null (const)
+  callee +1:32 unwrapParens -> @unwrapParens
+function isPattern(expr: Node): boolean -> @isPattern
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 target: Node (const)
+function refuseStoredValue(ctx: CheckContext, expr: Node): i32 -> @refuseStoredValue
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.errorType
+  calls: CheckContext.errorType nish_str_concat src_checker_expressions$.storeText storeRewrite
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 src_checker_expressions$.storeText#0 storeRewrite#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 src_checker_expressions$.storeText#1 storeRewrite#1
+  stackSites=0 stackLocals=0
+  callee +0:3 CheckContext.errorType -> @CheckContext.errorType
+  callee +0:28 storeText -> @src_checker_expressions$.storeText
+  callee +0:83 storeRewrite -> @storeRewrite
+function storeText(ctx: CheckContext, expr: Node): string -> @src_checker_expressions$.storeText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckContext.textOf nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1
+  stackSites=0 stackLocals=0
+  callee +0:34 CheckContext.textOf -> @CheckContext.textOf
+  callee +0:56 CheckContext.textOf -> @CheckContext.textOf
+function storeRewrite(ctx: CheckContext, expr: Node): string -> @storeRewrite
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ParentTable.constructor
+  escaping: expr
+  calls: CheckContext.textOf ParentTable.constructor isConciseBody isCondition isCountdown isExpressionPart isStore isTruthPart linkedParent maySkip nish_panic_index nish_str_concat nish_str_eq readApart src_checker_expressions$.storeText unwrapParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 src_checker_expressions$.storeText#0 CheckContext.textOf#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=src_checker_expressions$.storeText#1 readApart#0 readApart#0 isCountdown#0
+  stackSites=1 stackLocals=1
+  local +0:9 parents: ParentTable (const)
+  callee +0:19 new ParentTable -> @ParentTable.constructor
+  local +1:9 target: string (const)
+  callee +1:18 CheckContext.textOf -> @CheckContext.textOf
+  local +2:9 store: string (const)
+  callee +2:17 storeText -> @src_checker_expressions$.storeText
+  local +3:7 node: Node (let)
+  local +4:7 parent: Node | null (let)
+  callee +4:16 linkedParent -> @linkedParent
+  callee +7:14 linkedParent -> @linkedParent
+  callee +9:26 isConciseBody -> @isConciseBody
+  callee +16:5 isStore -> @isStore
+  local +18:11 first: string (const)
+  callee +18:19 CheckContext.textOf -> @CheckContext.textOf
+  local +23:7 skipped: boolean (let)
+  local +24:7 isTest: boolean (let)
+  local +25:9 direct: Node | null (const)
+  callee +26:29 isExpressionPart -> @isExpressionPart
+  callee +27:26 maySkip -> @maySkip
+  callee +28:24 isTruthPart -> @isTruthPart
+  callee +30:14 linkedParent -> @linkedParent
+  callee +32:27 isCondition -> @isCondition
+  callee +33:32 readApart -> @readApart
+  local +35:9 compares: string (const)
+  local +40:11 above: Node | null (const)
+  callee +40:19 linkedParent -> @linkedParent
+  callee +44:23 readApart -> @readApart
+  callee +52:28 isCountdown -> @isCountdown
+  callee +52:57 unwrapParens -> @unwrapParens
+function readApart(expr: Node, target: string, store: string): string -> @readApart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function isConciseBody(parent: Node, node: Node): boolean -> @isConciseBody
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer parent: size=40 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function isCondition(parent: Node, node: Node): boolean -> @isCondition
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer parent: size=40 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function isCountdown(expr: Node, parent: Node): boolean -> @isCountdown
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq unwrapParens
+  pointer expr: size=40 writesThrough=false captured=false
+  pointer parent: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 unwrapParens -> @unwrapParens
+function isExpressionPart(node: Node): boolean -> @isExpressionPart
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function maySkip(parent: Node, node: Node): boolean -> @maySkip
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isOptionalChain nish_panic_index nish_str_eq
+  pointer parent: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:13 op: string (const)
+  callee +7:45 isOptionalChain -> @isOptionalChain
+function isTruthPart(node: Node): boolean -> @isTruthPart
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function checkAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkAssignment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.cGlobal CheckedProgram.constant Scope.lookup assignInto carryMembers checkElementAssignment checkMemberAssignment clearPaths holdMembers isCapture nish_panic_index nish_str_concat nish_str_eq pathVariable refuseOuterWrite unknownIdentifier writeCGlobal
+  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.cGlobal CheckedProgram.constant Scope.lookup assignInto carryMembers checkElementAssignment checkMemberAssignment clearPaths holdMembers isCapture isPattern nish_panic_index nish_str_concat nish_str_eq pathVariable refuseOuterWrite unknownIdentifier writeCGlobal
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkMemberAssignment#0 checkElementAssignment#0 clearPaths#0 pathVariable#0 holdMembers#0 carryMembers#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 writeCGlobal#0 assignInto#0 CheckContext.errorType#0 unknownIdentifier#0 CheckContext.errorType#0 assignInto#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=checkMemberAssignment#1 checkElementAssignment#1 carryMembers#1 assignInto#1 assignInto#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=checkMemberAssignment#1 checkElementAssignment#1 carryMembers#1 isPattern#0 assignInto#1 assignInto#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkMemberAssignment#2 checkElementAssignment#2 clearPaths#2 pathVariable#2 holdMembers#1 Scope.lookup#0 assignInto#2 assignInto#2
   stackSites=0 stackLocals=0
   local -47:9 target: Node (const)
@@ -6686,6 +6788,7 @@ function checkAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @c
   callee -40:18 pathVariable -> @pathVariable
   callee -38:7 holdMembers -> @holdMembers
   callee -35:7 carryMembers -> @carryMembers
+  callee -29:7 isPattern -> @isPattern
   callee -28:12 CheckContext.errorType -> @CheckContext.errorType
   callee -22:12 CheckContext.errorType -> @CheckContext.errorType
   local -20:9 local: Local | null (const)
@@ -7126,10 +7229,10 @@ function joinArms(ctx: CheckContext, locals: Local[], scope: Scope, first: Scope
 function writtenMembers(ctx: CheckContext, value: Node, scope: Scope): i32[] -> @writtenMembers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.enumMemberOf
-  calls: CheckedProgram.enumNamed EnumInfo.hasMember EnumInfo.memberNameOf EnumInfo.memberValue Scope.lookup TypeTable.enumMemberOf isOptionalChain nish_array_grow nish_panic_index nish_str_eq unwrapParens writtenMembers
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=writtenMembers#0 writtenMembers#0 writtenMembers#0
+  calls: CheckedProgram.enumNamed EnumInfo.hasMember EnumInfo.memberNameOf EnumInfo.memberValue Scope.lookup TypeTable.enumMemberOf isOptionalChain nish_array_grow nish_panic_index unwrapParens writtenMembers
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=writtenMembers#0 writtenMembers#0
   pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
-  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 writtenMembers#2 writtenMembers#2 writtenMembers#2
+  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 writtenMembers#2 writtenMembers#2
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -7150,7 +7253,6 @@ function writtenMembers(ctx: CheckContext, value: Node, scope: Scope): i32[] -> 
   callee +16:23 writtenMembers -> @writtenMembers
   local +18:18 member: i32 (const)
   local +21:18 member: i32 (const)
-  callee +28:12 writtenMembers -> @writtenMembers
 function collectWritten(ctx: CheckContext, node: Node, local: Local, scope: Scope, into: i32[]): boolean -> @collectWritten
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

@@ -164,14 +164,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4128,17 +4120,14 @@ function RefPass.constructor(this: RefPass, table: TypeTable, first: CheckedProg
   callee +0:17 new StringMap -> @StringMap.constructor
 function RefPass.refType(this: RefPass, node: Node): i32 -> @RefPass.refType [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: node
-  calls: RefPass.stripType RefPass.typeOf TypeTable.isFnRef isRefAssignment nish_panic_index
+  calls: RefPass.stripType RefPass.typeOf TypeTable.isFnRef
   pointer this: size=240 writesThrough=false captured=false passedTo=RefPass.stripType#0 RefPass.typeOf#0
-  pointer node: size=40 writesThrough=true captured=true
+  pointer node: size=40 writesThrough=false captured=false passedTo=RefPass.typeOf#1
   stackSites=0 stackLocals=0
-  local +0:11 typed: Node (const)
-  callee +0:52 isRefAssignment -> @isRefAssignment
-  local +1:11 type: i32 (const)
-  callee +1:18 RefPass.stripType -> @RefPass.stripType
-  callee +1:33 RefPass.typeOf -> @RefPass.typeOf
-  callee +2:12 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local +0:11 type: i32 (const)
+  callee +0:18 RefPass.stripType -> @RefPass.stripType
+  callee +0:33 RefPass.typeOf -> @RefPass.typeOf
+  callee +1:12 TypeTable.isFnRef -> @TypeTable.isFnRef
 function RefPass.stripType(this: RefPass, type: i32): i32 -> @RefPass.stripType [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -4153,7 +4142,7 @@ function RefPass.isRef(this: RefPass, node: Node): boolean -> @RefPass.isRef [me
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: RefPass.refType
   pointer this: size=240 writesThrough=false captured=false passedTo=RefPass.refType#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=RefPass.refType#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=RefPass.refType#1
   stackSites=0 stackLocals=0
   callee +0:12 RefPass.refType -> @RefPass.refType
 function RefPass.typeOf(this: RefPass, node: Node): i32 -> @RefPass.typeOf [method]
@@ -4274,29 +4263,20 @@ function RefPass.flow(this: RefPass, node: Node, target: i32): void -> @RefPass.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: target
-  calls: RefPass.arrayMethod RefPass.elementPlace RefPass.fieldPlace RefPass.flow RefPass.isRef RefPass.localPlace RefPass.mapGet RefPass.newPlace RefPass.refType RefPass.returnPlace RefPass.scan RefPass.scanCall RefPass.storeFrom RefPass.storeOne RefPass.stripType RefPass.target isRefAssignment nish_panic_index nish_str_eq
-  pointer this: size=240 writesThrough=true captured=false passedTo=RefPass.isRef#0 RefPass.scan#0 RefPass.refType#0 RefPass.flow#0 RefPass.scan#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.newPlace#0 RefPass.flow#0 RefPass.target#0 RefPass.storeFrom#0 RefPass.storeFrom#0 RefPass.storeFrom#0 RefPass.storeOne#0 RefPass.storeOne#0 RefPass.storeFrom#0 RefPass.localPlace#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.fieldPlace#0 RefPass.scan#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scanCall#0 RefPass.stripType#0 RefPass.storeFrom#0 RefPass.returnPlace#0 RefPass.arrayMethod#0 RefPass.mapGet#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scan#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=RefPass.isRef#1 RefPass.scan#1 RefPass.refType#1 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeOne#3 RefPass.storeOne#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.scanCall#1 RefPass.storeFrom#3 RefPass.arrayMethod#1 RefPass.mapGet#1 RefPass.storeFrom#3 RefPass.scan#1
+  calls: RefPass.arrayMethod RefPass.elementPlace RefPass.fieldPlace RefPass.flow RefPass.isRef RefPass.localPlace RefPass.mapGet RefPass.refType RefPass.returnPlace RefPass.scan RefPass.scanCall RefPass.storeFrom RefPass.storeOne RefPass.stripType nish_panic_index nish_str_eq
+  pointer this: size=240 writesThrough=true captured=false passedTo=RefPass.isRef#0 RefPass.scan#0 RefPass.refType#0 RefPass.flow#0 RefPass.scan#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.storeOne#0 RefPass.storeOne#0 RefPass.storeFrom#0 RefPass.localPlace#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.fieldPlace#0 RefPass.scan#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scanCall#0 RefPass.stripType#0 RefPass.storeFrom#0 RefPass.returnPlace#0 RefPass.arrayMethod#0 RefPass.mapGet#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scan#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=RefPass.isRef#1 RefPass.scan#1 RefPass.refType#1 RefPass.storeOne#3 RefPass.storeOne#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.scanCall#1 RefPass.storeFrom#3 RefPass.arrayMethod#1 RefPass.mapGet#1 RefPass.storeFrom#3 RefPass.scan#1
   stackSites=0 stackLocals=0
-  callee -93:24 RefPass.isRef -> @RefPass.isRef
-  callee -92:7 RefPass.scan -> @RefPass.scan
-  local -89:11 type: i32 (const)
-  callee -89:18 RefPass.refType -> @RefPass.refType
-  callee -85:9 RefPass.flow -> @RefPass.flow
-  callee -82:9 RefPass.scan -> @RefPass.scan
-  callee -81:9 RefPass.flow -> @RefPass.flow
-  callee -80:9 RefPass.flow -> @RefPass.flow
-  callee -76:11 RefPass.flow -> @RefPass.flow
-  callee -75:11 RefPass.flow -> @RefPass.flow
-  callee -72:13 isRefAssignment -> @isRefAssignment
-  local -67:17 value: i32 (const)
-  callee -67:25 RefPass.newPlace -> @RefPass.newPlace
-  callee -66:11 RefPass.flow -> @RefPass.flow
-  local -65:17 stored: i32 (const)
-  callee -65:26 RefPass.target -> @RefPass.target
-  callee -63:13 RefPass.storeFrom -> @RefPass.storeFrom
-  callee -61:15 RefPass.storeFrom -> @RefPass.storeFrom
-  callee -58:11 RefPass.storeFrom -> @RefPass.storeFrom
+  callee -76:24 RefPass.isRef -> @RefPass.isRef
+  callee -75:7 RefPass.scan -> @RefPass.scan
+  local -72:11 type: i32 (const)
+  callee -72:18 RefPass.refType -> @RefPass.refType
+  callee -68:9 RefPass.flow -> @RefPass.flow
+  callee -65:9 RefPass.scan -> @RefPass.scan
+  callee -64:9 RefPass.flow -> @RefPass.flow
+  callee -63:9 RefPass.flow -> @RefPass.flow
+  callee -59:11 RefPass.flow -> @RefPass.flow
+  callee -58:11 RefPass.flow -> @RefPass.flow
   local -49:15 lifted: FunctionSig | null (const)
   callee -47:11 RefPass.storeOne -> @RefPass.storeOne
   local -42:15 named: FunctionSig | null (const)
@@ -4601,7 +4581,7 @@ function RefPass.addMember(this: RefPass, place: i32, member: i32): boolean -> @
   local -8:11 list: i32[] (const)
   local -7:16 held: i32 (const)
   local -1:9 at: i32 (let)
-function storeText(pass: RefPass, modules: RefModule[], s: i32): string -> @storeText
+function storeText(pass: RefPass, modules: RefModule[], s: i32): string -> @src_features_fnrefs_places$.storeText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: s
   calls: ParentTable.parentOf SourceFile.lineOf basename nish_panic_index nish_str_at nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new
@@ -4940,9 +4920,9 @@ function shapeReferenceCalls(program: CheckedProgram, written: boolean): void ->
 function resolveReferences(table: TypeTable, modules: RefModule[]): boolean -> @resolveReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Builder.constructor Builder.ident DiagnosticSink.report FunctionSig.definedIn ParentTable.link RefModule.growTables RefPass.constructor RefPass.enter RefPass.sharedArrow RefPass.solve RefPass.storeOf RefPass.walkFunction RefPass.walkModule RefSets.constructor RefSets.dispatcher copiedBody identityArrowMessage nish_alloc_struct nish_array_grow nish_panic_index nish_str_new numberMembers resolveDynCalls shareSetInstances slotStandIn storeText
+  calls: Builder.constructor Builder.ident DiagnosticSink.report FunctionSig.definedIn ParentTable.link RefModule.growTables RefPass.constructor RefPass.enter RefPass.sharedArrow RefPass.solve RefPass.storeOf RefPass.walkFunction RefPass.walkModule RefSets.constructor RefSets.dispatcher copiedBody identityArrowMessage nish_alloc_struct nish_array_grow nish_panic_index nish_str_new numberMembers resolveDynCalls shareSetInstances slotStandIn src_features_fnrefs_places$.storeText
   pointer table: size=248 writesThrough=true captured=true passedTo=resolveDynCalls#0 RefPass.constructor#1 RefSets.constructor#1
-  pointer modules: size=0 writesThrough=true captured=true passedTo=resolveDynCalls#1 numberMembers#1 RefSets.constructor#3 storeText#1
+  pointer modules: size=0 writesThrough=true captured=true passedTo=resolveDynCalls#1 numberMembers#1 RefSets.constructor#3 src_features_fnrefs_places$.storeText#1
   stackSites=3 stackLocals=3
   local -82:9 dyn: boolean (const)
   callee -82:15 resolveDynCalls -> @resolveDynCalls
@@ -4991,7 +4971,7 @@ function resolveReferences(table: TypeTable, modules: RefModule[]): boolean -> @
   local -5:16 k: i32 (const)
   local -4:13 store: i32 (const)
   callee -4:21 RefPass.storeOf -> @RefPass.storeOf
-  callee -3:29 storeText -> @storeText
+  callee -3:29 storeText -> @src_features_fnrefs_places$.storeText
   local -1:11 shown: Node (const)
   local +6:9 standIn: FunctionSig | null (let)
   local +8:11 local: i32 (let)

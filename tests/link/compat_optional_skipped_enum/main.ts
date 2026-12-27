@@ -1,8 +1,7 @@
 // WP28 C1, `optional-chaining`: an enum assignment among a skipped call's
-// arguments may not have run, so after the call `k` is `Kind.A | Kind.B`, as
-// tsc has it, and comparing it with `Kind.A` is no disjoint comparison. It is
-// a link program, not a case, because Node's type stripping cannot run an
-// `enum`, so `tests/compat-erasure.js` could not compare it with Node.
+// arguments may not have run, so `k` after the call would be `Kind.A | Kind.B`.
+// The compatibility dialect refuses the assignment as the strict one does
+// (NL2945), so a skipped call leaves every local as it was.
 
 import { Cell, Kind } from "./cell";
 

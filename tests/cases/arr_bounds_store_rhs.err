@@ -1,0 +1,1 @@
+arr_bounds_store_rhs.ts:8:14: error: `i = ...` is a statement, not a value: write two statements, `i = ...` and then `xs[i] = i`

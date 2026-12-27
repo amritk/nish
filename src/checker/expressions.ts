@@ -96,6 +96,7 @@ import {
   FLAG_DEFINITE,
   FLAG_OBJECT_SPREAD,
   FLAG_OPTIONAL,
+  FLAG_POSTFIX,
   FLAG_SATISFIES,
   FLAG_SCRIPT,
   FLAG_SPREAD_ARGUMENT,
@@ -114,7 +115,7 @@ import {
   checkCallbackArgument,
 } from "../features/fnrefs/fnrefs"
 import { ParentTable } from "../syntax/parents"
-import { cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
+import { cArrayField, isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import {
   TEMPORAL_GLOBAL,
   temporalDotted,
@@ -1431,7 +1432,7 @@ const checkUnary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   const op = expr.text
   const operand = expr.children[0]
   if (op === "++" || op === "--") {
-    return checkIncrement(ctx, expr, scope)
+    return isDropped(ctx, expr) ? checkIncrement(ctx, expr, scope) : refuseStoredValue(ctx, expr)
   }
   if (op === "await") {
     return checkAwait(ctx, expr, scope) // WP49
@@ -1627,7 +1628,9 @@ const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
     return ctx.errorType(expr, "Loose equality is forbidden; use === / !==")
   }
   if (writesLeft(op)) {
-    return checkAssignment(ctx, expr, scope)
+    return isDropped(ctx, expr) || isPattern(expr)
+      ? checkAssignment(ctx, expr, scope)
+      : refuseStoredValue(ctx, expr)
   }
   if (op === "&&" || op === "||") {
     return checkLogical(ctx, expr, scope)
@@ -2567,22 +2570,9 @@ const narrowEnumTest = (ctx: CheckContext, cond: Node, scope: Scope, whenTrue: b
   }
 }
 
-/**
- * What a test reads through `(e)` and an assignment: `(t = next()).kind`
- * tests `t`, whose new value the assignment answers, as TypeScript narrows it.
- * A compound assignment does not count.
- */
-const testedRead = (node: Node): Node => {
-  let read = unwrapParens(node)
-  while (read.kind === NodeKind.Binary && read.text === "=") {
-    read = unwrapParens(read.children[0])
-  }
-  return read
-}
-
 /** The local or parameter `node` names when it is declared as an enum, or `null`. */
 export const enumVariable = (ctx: CheckContext, node: Node, scope: Scope): Local | null => {
-  const read = testedRead(node)
+  const read = unwrapParens(node)
   if (read.kind !== NodeKind.Ident) {
     // A path stands for a variable of its own, which starts out holding what
     // the read does: a union's tag, the tags of the union's variants.
@@ -3441,7 +3431,7 @@ export const tagVariable = (ctx: CheckContext, node: Node, scope: Scope): Local 
   if (read.kind !== NodeKind.Member || isOptionalChain(read)) {
     return null
   }
-  const receiver = testedRead(read.children[0])
+  const receiver = unwrapParens(read.children[0])
   if (receiver.kind !== NodeKind.Ident) {
     return null
   }
@@ -4145,6 +4135,179 @@ const refuseCArrayConstant = (ctx: CheckContext, index: Node): boolean => {
 
 // ---- Assignment ---------------------------------------------------------------------
 
+/**
+ * Whether nothing reads what the store `expr` answers: it is a whole
+ * expression statement, or a `for` header's initializer or incrementor
+ * (`checkFor`), with or without parentheses.
+ */
+const isDropped = (ctx: CheckContext, expr: Node): boolean => {
+  const statement = ctx.statementExpression
+  return statement !== null && unwrapParens(statement) === expr
+}
+
+/** `[a, b] = v` and `({ x } = v)`, which `checkAssignment` refuses wherever they stand. */
+const isPattern = (expr: Node): boolean => {
+  const target = expr.children[0]
+  return expr.text === "=" && (target.kind === NodeKind.Array || target.kind === NodeKind.Object)
+}
+
+/**
+ * Refuse the store `expr` where its value is read. The rewrite differs by
+ * place, so the message names the one for this place, found through parent
+ * links as `refuseMaybe` finds it.
+ */
+const refuseStoredValue = (ctx: CheckContext, expr: Node): i32 =>
+  ctx.errorType(expr, `\`${storeText(ctx, expr)}\` is a statement, not a value: ${storeRewrite(ctx, expr)}`)
+
+/** `i++` as written, and an assignment as its target and operator, since its value may span lines. */
+const storeText = (ctx: CheckContext, expr: Node): string =>
+  expr.kind === NodeKind.Unary ? ctx.textOf(expr) : `${ctx.textOf(expr.children[0])} ${expr.text} ...`
+
+/** How to write the program without reading the value of the store `expr`. */
+const storeRewrite = (ctx: CheckContext, expr: Node): string => {
+  const parents = new ParentTable(ctx.program.file, ctx.program.nodeTypes.length)
+  const target = ctx.textOf(expr.children[0])
+  const store = storeText(ctx, expr)
+  let node = expr
+  let parent = linkedParent(parents, node)
+  while (parent !== null && parent.kind === NodeKind.Paren) {
+    node = parent
+    parent = linkedParent(parents, node)
+  }
+  if (parent !== null && isConciseBody(parent, node)) {
+    return `give the arrow a block body, \`{ ${store}; }\`, and \`return\` from it what the arrow should answer`
+  }
+  if (
+    parent !== null &&
+    expr.kind === NodeKind.Binary &&
+    parent.kind === NodeKind.Binary &&
+    isStore(parent)
+  ) {
+    const first = ctx.textOf(parent.children[0])
+    return `write two statements, \`${store}\` and then \`${first} ${parent.text} ${target}\``
+  }
+  // Up to the statement the store is in, noting whether that statement always
+  // runs it, and whether its value is the whole answer of a condition.
+  let skipped = false
+  let isTest = true
+  const direct = parent
+  while (parent !== null && isExpressionPart(parent)) {
+    skipped = skipped || maySkip(parent, node)
+    isTest = isTest && isTruthPart(parent)
+    node = parent
+    parent = linkedParent(parents, node)
+  }
+  if (parent === null || !isCondition(parent, node)) {
+    return skipped ? NEST_IF : readApart(expr, target, store)
+  }
+  const compares = isTest && expr.text === "=" ? `to compare, write \`${target} === ...\`; to assign, ` : ""
+  if (parent.kind === NodeKind.If) {
+    if (skipped) {
+      return compares + NEST_IF
+    }
+    const above = linkedParent(parents, parent)
+    if (above !== null && above.kind === NodeKind.If && above.children[2] === parent) {
+      return `${compares}write it in the \`else\`, \`else { ${store}; if (...) }\`, because above the first \`if\` it would always run`
+    }
+    return compares + readApart(expr, target, store)
+  }
+  if (parent.kind === NodeKind.While && !skipped) {
+    if (expr.text === "=") {
+      return expr.children[0].kind === NodeKind.Ident
+        ? `${compares}write \`for (let ${store}; ...; ${store})\`, without the \`let\` if \`${target}\` is read after the loop`
+        : `${compares}write \`for (${store}; ...; ${store})\``
+    }
+    if (direct !== null && isCountdown(expr, direct) && unwrapParens(node) === direct) {
+      return `write \`while (${target} > 0) { ${store}; ... }\`, which leaves \`${target}\` at 0 after the loop, not at -1`
+    }
+  }
+  return `${compares}move the test into the body: loop with \`while (true)\`, write \`${store}\` on a line of its own, and \`break\` where the test fails`
+}
+
+const NEST_IF: string =
+  "nest an `if` and write it on a line of its own in there, because on the line above it would always run"
+
+/** The rewrite of a store its statement always runs: a line of its own, on the side its answer asks for. */
+const readApart = (expr: Node, target: string, store: string): string =>
+  expr.kind === NodeKind.Unary && (expr.flags & FLAG_POSTFIX) !== 0
+    ? `read \`${target}\` first, and write \`${store}\` on the next line`
+    : `write it on the line above, then read \`${target}\``
+
+/** Whether `node` is the concise body of the arrow `parent`, a lifted one included. */
+const isConciseBody = (parent: Node, node: Node): boolean =>
+  (parent.kind === NodeKind.Arrow || parent.kind === NodeKind.FunctionDecl) && parent.children[3] === node
+
+/** Whether `node` is the condition of the `if` or loop `parent`. */
+const isCondition = (parent: Node, node: Node): boolean => {
+  switch (parent.kind) {
+    case NodeKind.If:
+    case NodeKind.While:
+      return parent.children[0] === node
+    case NodeKind.Do:
+    case NodeKind.For:
+      return parent.children[1] === node
+    default:
+      return false
+  }
+}
+
+/** `n-- > 0`, where `expr` is the `n--`. */
+const isCountdown = (expr: Node, parent: Node): boolean =>
+  expr.text === "--" &&
+  (expr.flags & FLAG_POSTFIX) !== 0 &&
+  parent.kind === NodeKind.Binary &&
+  parent.text === ">" &&
+  unwrapParens(parent.children[0]) === expr &&
+  parent.children[1].kind === NodeKind.Number &&
+  parent.children[1].text === "0"
+
+/** Whether `node` is part of an expression, so that the statement it is in is further up. */
+const isExpressionPart = (node: Node): boolean => {
+  switch (node.kind) {
+    case NodeKind.List:
+    case NodeKind.Template:
+    case NodeKind.Array:
+    case NodeKind.Object:
+    case NodeKind.Property:
+    case NodeKind.Binary:
+    case NodeKind.Unary:
+    case NodeKind.Conditional:
+    case NodeKind.Call:
+    case NodeKind.New:
+    case NodeKind.Member:
+    case NodeKind.Index:
+    case NodeKind.Paren:
+    case NodeKind.As:
+    case NodeKind.Spread:
+      return true
+    default:
+      return false
+  }
+}
+
+/** Whether `parent` can run without running its part `node`. */
+const maySkip = (parent: Node, node: Node): boolean => {
+  switch (parent.kind) {
+    case NodeKind.Binary: {
+      const op = parent.text
+      return (op === "&&" || op === "||" || op === "??") && parent.children[1] === node
+    }
+    case NodeKind.Conditional:
+      return parent.children[0] !== node
+    case NodeKind.Call:
+    case NodeKind.Index:
+      return parent.children[0] !== node && isOptionalChain(parent)
+    default:
+      return false
+  }
+}
+
+/** Whether the truth of `node` is only the truth of its parts: `!a`, `a && b`, `(a)`. */
+const isTruthPart = (node: Node): boolean =>
+  node.kind === NodeKind.Paren ||
+  (node.kind === NodeKind.Unary && node.text === "!") ||
+  (node.kind === NodeKind.Binary && (node.text === "&&" || node.text === "||"))
+
 const checkAssignment = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const target = expr.children[0]
   if (target.kind === NodeKind.Member || target.kind === NodeKind.Index) {
@@ -4164,7 +4327,7 @@ const checkAssignment = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   // `[a, b] = [b, a]` and `({ x } = p)`: a declaration may destructure, an
   // assignment may not.
-  if ((target.kind === NodeKind.Array || target.kind === NodeKind.Object) && expr.text === "=") {
+  if (isPattern(expr)) {
     return ctx.errorType(
       target,
       "Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name"
@@ -4869,9 +5032,6 @@ const writtenMembers = (ctx: CheckContext, value: Node, scope: Scope): i32[] => 
       }
     }
     return members
-  }
-  if (bare.kind === NodeKind.Binary && bare.text === "=") {
-    return writtenMembers(ctx, bare.children[1], scope)
   }
   return members
 }

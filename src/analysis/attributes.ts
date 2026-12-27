@@ -2997,18 +2997,12 @@ class FactCollector {
     answer.into.push(holder)
     answer.pointer.answerUses.push(holder.at)
     answer.pointer.answerSources.push(answer.at)
-    // An assignment gives its value on as well: `ys = zs = xs.sort(f)`.
-    const taken = this.unit.parents.parentOf(widestAnswer(this.unit, node))
-    if (taken !== null && taken.kind === NodeKind.Binary) {
-      this.flowAnswer(taken, answer)
-    }
   }
 
   /**
    * The local that takes `node` as it is, by its initialiser or by an
-   * assignment, with every use of it walked. What an assignment's own value is
-   * used for is the caller's to follow (`flowAnswer`). Each local is walked
-   * once, whatever number of answers it takes. Null for a value stored
+   * assignment, with every use of it walked. Each local is walked once,
+   * whatever number of answers it takes. Null for a value stored
    * anywhere else and for a local an arrow names.
    */
   answerHolder(node: Node, pointer: PointerParamFacts): AnswerNode | null {

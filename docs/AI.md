@@ -205,6 +205,7 @@ rejects. This table is the highest-value part of the page.
 | --- | --- | --- |
 | `if (xs.length)`, `!xs.length`, `if (s.length && ok)` | `Condition must be boolean … (Nish has no truthiness)` / `` Unsupported unary operator `!` on i32 `` / `` Operator `&&` requires boolean operands, got i32 and boolean `` | `if (xs.length !== 0)`, `xs.length === 0`, `if (s.length !== 0 && ok)`; `nish --fix` writes each where it is the test `tsc` reads (an operand of `&&` or `\|\|` only where the whole is a condition or under `!`) |
 | `x == y` | `Loose equality is forbidden` | `x === y` |
+| `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2945) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.reduce(f)`, `.shift` | `` Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work, with a one- or two-parameter callback |
@@ -2116,8 +2117,7 @@ export const main = (): i32 => {
   `case` of a `switch (s.kind)`, and composed with `s !== null &&`. Two or
   more variants left still give only the tag; an assignment drops the
   narrowing. Where `a || b` held (or `a && b` failed), the variable is what
-  either side proved, `Circle | Square` after two tag tests. A test reads
-  through an assignment: `(t = next()).kind === Kind.Square` narrows `t`. Past an `if`, the
+  either side proved, `Circle | Square` after two tag tests. Past an `if`, the
   variable is what the arms that fall through left it (an `else if` chain
   that returns leaves the variant no test named), including what a test nested
   in each arm proved: two arms that each return when `s.kind === Kind.A` leave
@@ -2352,6 +2352,11 @@ export const main = (): i32 => {
   arrays and objects by **identity**.
 - `< <= > >=` on two numbers of one type and nothing else — not booleans, not
   strings, not structs.
+- **An assignment, `op=`, `++` or `--` is a statement, never a value**
+  (NL2945, in both dialects): an expression statement, or the whole initializer
+  or incrementor of a `for` header. To the right of `&&`, `||`, `??` or `?`, or
+  in an `else if`, nest an `if` rather than storing on the line above, which
+  would always run.
 - `++` / `--` work on **numeric mutable locals only**, not fields or elements.
 - Compound assignment `+= -= *= /= %=` requires a numeric target (so `+=` never
   concatenates strings); the bitwise forms need an integer target.
@@ -2362,13 +2367,9 @@ export const main = (): i32 => {
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
   The index is a name, a literal, a call, a member or element access, or
-  arithmetic or bitwise operators over those (`a[i & 3]`). A write (`a[k++]`,
-  `a[k = 1]`) or a conditional is refused as the whole index or as an operand of
-  a binary operator or `~` (`a[(k = 1) & 3]`): compute it into a `const` first.
-  The operand of a unary `-` and a call's arguments are not looked into, so
-  `a[-(k = 1)]` and `a[f(k = 1) & 3]` are not refused as non-numeric. Both are
-  still unproven indices, so they need `--allow-panics`; write those with a
-  `const` too.
+  arithmetic or bitwise operators over those (`a[i & 3]`). A
+  conditional is refused as the whole index or as an operand of a binary
+  operator or `~`: compute it into a `const` first.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field
