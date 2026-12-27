@@ -33,7 +33,7 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | Kind | What it means |
 | --- | --- |
 | `error` | the code is not valid Nish |
-| `performance` | there is a faster way, or the arithmetic is not what you meant |
+| `performance` | there is a faster way, the arithmetic is not what you meant, or the code can break memory |
 | `portability` | Node would give a different answer |
 | `deprecation` | it works today and will be removed later |
 
@@ -78,9 +78,9 @@ later uses do not cascade.
 
 ## Performance warnings
 
-A performance warning says one of two things: there is a faster way to write this, or
-this arithmetic does not compute what it was written to compute. The program still
-compiles.
+A performance warning says one of three things: there is a faster way to write this,
+this arithmetic does not compute what it was written to compute, or this code can
+break memory. The program still compiles.
 
 | You wrote | Why it is slow | Write instead |
 | --- | --- | --- |
@@ -91,12 +91,18 @@ compiles.
 | `toI64(a * b)` | the product may not fit before it is widened | `toI64(a) * toI64(b)` |
 | a `boolean` field before an `f64` | seven unused bytes in every object | put the widest fields first |
 
-Each kind has a heading of its own below. First, the rules they share.
+The one about memory is NL9032, at an import of `uncheckedGet` or another
+function of [`nish:unsafe`](../builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
+that can break it. It has no faster form to name: it says what the import takes on,
+and its rule is in that section.
+
+Each kind in the table has a heading of its own below. First, the rules they share.
 
 **Performance warnings are the one diagnostic that is not an error** (WP15 §8).
 The compiler reports one whenever it had to take a slow path and a faster one
-was available, or whenever it can prove that a piece of arithmetic does not
-compute what it was written to compute, in the same anchored, excerpted shape an
+was available, whenever it can prove that a piece of arithmetic does not
+compute what it was written to compute, or whenever a module of the root package
+imports a function that can break memory, in the same anchored, excerpted shape an
 error has but with `performance` where `error` would be:
 `file:line:col: performance: <text>`.
 

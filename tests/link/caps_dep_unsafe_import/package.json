@@ -1,0 +1,9 @@
+{
+  "name": "caps-dep-unsafe-import",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": { "pkg_raw": ["unsafe"] }
+    }
+  }
+}

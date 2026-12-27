@@ -2144,6 +2144,19 @@ export const cryptoChecksSections = () => {
           `differs from the module: ${mlkemDrifted.join(", ")}`
         )
 
+        // ct_asm_tls_record's scan is std/net/tls/record.ts's, `export` aside.
+        const tlsScanOf = (file) =>
+          x25519Body(
+            fs.readFileSync(path.join(root, file), "utf8").replace(/\nexport const /g, "\nconst "),
+            "innerEnd"
+          )
+        const tlsScan = tlsScanOf("tests/cases/ct_asm_tls_record.ts")
+        check(
+          "ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts",
+          tlsScan !== undefined && tlsScan === tlsScanOf("std/net/tls/record.ts"),
+          "differs from the module"
+        )
+
         // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
         // `sha3XorBlockBranching` is its seeded branching absorb.
         const sha3Source = fs.readFileSync(path.join(root, "std", "crypto", "sha3.ts"), "utf8")
@@ -2196,10 +2209,20 @@ export const cryptoChecksSections = () => {
             }))
           return { problem: "", functions }
         }
-        const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
-        const halfRuns = ["ct_asm_aes", "ct_asm_chacha20poly1305", "ct_asm_x25519", "ct_asm_mlkem_sha3"].map(
-          (fixture) => preparesOf(fixture)
-        )
+        const zeroStops = [
+          "aesPackToZeroByte",
+          "ctChacha20XorIntoToZero",
+          "innerEndBranching",
+          "ct_first_nonzero",
+          "ct_work_if",
+        ]
+        const halfRuns = [
+          "ct_asm_aes",
+          "ct_asm_chacha20poly1305",
+          "ct_asm_x25519",
+          "ct_asm_mlkem_sha3",
+          "ct_asm_tls_record",
+        ].map((fixture) => preparesOf(fixture))
         const zeroRun = preparesOf("ct_asm_aes", "--fixed-class", "zero")
         const timedFunctions = halfRuns.flatMap((run) => run.functions)
         const wordsOf = (functions) => functions.flatMap((f) => f.words)
@@ -2223,9 +2246,14 @@ export const cryptoChecksSections = () => {
           drivers
         )
         check(
-          "ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls",
+          "ct_asm: tests/ct-timing.js keeps class 0 zero for the three controls that stop at a zero and for a domain's own controls",
           zeroStops.every((name) => timedFunctions.some((f) => f.called === name && f.words.length > 0)) &&
             wordsOf(timedFunctions.filter(isZeroStop)).every((word) => word === "0"),
+          drivers
+        )
+        check(
+          "ct_asm: tests/ct-timing.js times innerEnd over the whole of its array",
+          timedFunctions.some((f) => f.called === "innerEnd" && f.publics.includes(f.length)),
           drivers
         )
         check(
