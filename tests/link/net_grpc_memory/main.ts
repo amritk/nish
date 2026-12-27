@@ -454,9 +454,11 @@ const measure = (t: Suite, shape: Shape): void => {
   const before: i64 = rssKib()
   const many: boolean = few && c.run(shape, MANY - FEW)
   const after: i64 = rssKib()
-  // Every answer brings as many message bytes as the checked one; a cancelled call may be cut off before its own.
-  t.ok(`${shape.name}: ${MANY} calls answered`, many && (shape.cancels || c.data === each * (MANY + 1)))
-  if (shape.waits || shape.cancels) {
+  // A held call may be cancelled, or found past its deadline, before its message goes out.
+  const held: boolean = shape.waits || shape.cancels
+  // Every other answer brings as many message bytes as the checked one.
+  t.ok(`${shape.name}: ${MANY} calls answered`, many && (held || c.data === each * (MANY + 1)))
+  if (held) {
     // A call that arrives past its deadline is never held. Half of them held is still growth the ceiling catches.
     t.ok(`${shape.name}: the program held them`, c.rig.waited >= MANY / 2)
   }

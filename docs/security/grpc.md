@@ -280,9 +280,9 @@ at a time and compares every byte:
   messages");
 - four calls queued at once, each with its own status message ("four calls at
   once, call 0: its message");
-- four calls one after another at one index, each status message a different
-  length from the one before it ("one after another, call 3: its message",
-  "one after another, call 3: its status");
+- four calls one after another at one index, one of them with no status
+  message and each of the others with one of another length ("one after
+  another, call 3: its message", "one after another, call 3: its status");
 - a call on the index of one that was reset with its answer queued ("after a
   reset: the second call has the first one's index", "after a reset: every
   byte of its messages", "after a reset: nothing more of the first");

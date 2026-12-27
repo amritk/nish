@@ -31,7 +31,7 @@ const lengths = (call: i32): i32[] => [1 + call, 260 + 7 * call, 0, 90 + 11 * ca
 /** The status that ends call `call`: 13, 12, 11, 10. */
 const statusOf = (call: i32): i32 => GRPC_INTERNAL - call
 
-/** The letters that end call `call`'s status message: call 1's is shorter than call 0's, call 2's the longest, and call 3's shorter again. */
+/** The letters that end call `call`'s status message: each another length than the call before it. */
 const tail = (call: i32): string => {
   const more: i32[] = [3, 0, 5, 1]
   let out: string = "abcdefgh"
