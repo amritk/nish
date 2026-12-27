@@ -818,7 +818,7 @@ export const linkKeys = (): string[] => [
   "defines",
   // Names `pkg-config --cflags --libs` is asked for at build time.
   "pkgConfig",
-  // The package's `.c` files, compiled into the link.
+  // The package's C and C++ files (`.c`, `.cpp` and `.cc`), compiled into the link.
   "sources",
   // The package's `.a` files.
   "staticLibraries",
@@ -967,8 +967,12 @@ const manifestLinkPathProblem = (path: string): string => {
   return ""
 }
 
-/** Why `path` is no file of the package whose name ends in `suffix`, or `""` when it is one. */
-const manifestLinkFileProblem = (path: string, suffix: string): string => {
+/** Whether `path` ends in one of `suffixes`, in the case they are written in. */
+export const manifestLinkEndsIn = (path: string, suffixes: string[]): boolean =>
+  suffixes.some((suffix) => path.endsWith(suffix))
+
+/** Why `path` is no file of the package whose name ends in one of `suffixes`, or `""` when it is one. */
+const manifestLinkFileProblem = (path: string, suffixes: string[]): string => {
   const problem = manifestLinkPathProblem(path)
   if (problem.length > 0) {
     return problem
@@ -982,7 +986,11 @@ const manifestLinkFileProblem = (path: string, suffix: string): string => {
   if (path.indexOf("\\") >= 0 || path.charCodeAt(0) === MINUS) {
     return `\`${path}\` is not a plain relative path`
   }
-  return path.endsWith(suffix) ? "" : `\`${path}\` is not a \`${suffix}\` file`
+  if (manifestLinkEndsIn(path, suffixes)) {
+    return ""
+  }
+  const names = suffixes.map((suffix) => `\`${suffix}\``)
+  return `\`${path}\` is not a ${names.join(" or ")} file`
 }
 
 /**
@@ -1045,15 +1053,19 @@ const manifestLinkRpath = (path: string): boolean => {
   )
 }
 
-/** What the name of each file in `nish.link`'s list `kind` ends in, or `""` for a list that names no files. */
-export const manifestLinkSuffix = (kind: string): string => {
+/**
+ * What the name of each file in `nish.link`'s list `kind` ends in, one of
+ * these, or none for a list that names no files. A source's says what
+ * `scripts/build.sh` compiles it as, and that script refuses any other.
+ */
+export const manifestLinkSuffixes = (kind: string): string[] => {
   if (kind === "sources") {
-    return ".c"
+    return [".c", ".cpp", ".cc"]
   }
   if (kind === "staticLibraries") {
-    return ".a"
+    return [".a"]
   }
-  return kind === "objects" ? ".o" : ""
+  return kind === "objects" ? [".o"] : []
 }
 
 /**
@@ -1068,9 +1080,9 @@ const manifestLinkPcFile = (name: string): boolean =>
  * one. A kind no rule here is for has every entry refused.
  */
 const manifestLinkProblem = (kind: string, entry: string): string => {
-  const suffix = manifestLinkSuffix(kind)
-  if (suffix.length > 0) {
-    return manifestLinkFileProblem(entry, suffix)
+  const suffixes = manifestLinkSuffixes(kind)
+  if (suffixes.length > 0) {
+    return manifestLinkFileProblem(entry, suffixes)
   }
   if (kind === "includeDirs" || kind === "libraryDirs") {
     return manifestLinkDirProblem(entry)

@@ -96,7 +96,8 @@ import {
   linkKeys,
   manifestLink,
   manifestLinkOutside,
-  manifestLinkSuffix,
+  manifestLinkEndsIn,
+  manifestLinkSuffixes,
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
@@ -2837,14 +2838,12 @@ const addLinkFile = (
   links: LinkSet
 ): string => {
   const real = realPath(joinPath([site.dir, entry]))
-  const suffix = manifestLinkSuffix(kind)
   const base = site.realDir
   if (
-    suffix.length === 0 ||
     base === null ||
     real === null ||
     !real.startsWith(`${base}/`) ||
-    !real.endsWith(suffix)
+    !manifestLinkEndsIn(real, manifestLinkSuffixes(kind))
   ) {
     return `\`${entry}\` is no file inside the package`
   }

@@ -4021,6 +4021,23 @@ function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @n
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
+function some<string, (suffix) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.manifestLinkEndsIn$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkEndsIn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (suffix) => ... -> @manifestLinkEndsIn$arrow0
+function map<string, string, (suffix) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.30.manifestLinkFileProblem$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: manifestLinkFileProblem$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (suffix) => ... -> @manifestLinkFileProblem$arrow0
 function map<StructInfo, string, (iface) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.23.implementsClause$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: implementsClause$arrow0 nish_array_grow
@@ -13739,7 +13756,8 @@ import LinkRequest from "./driver/manifest" -> struct LinkRequest
 import linkKeys from "./driver/manifest" -> function @linkKeys
 import manifestLink from "./driver/manifest" -> function @manifestLink
 import manifestLinkOutside from "./driver/manifest" -> function @manifestLinkOutside
-import manifestLinkSuffix from "./driver/manifest" -> function @manifestLinkSuffix
+import manifestLinkEndsIn from "./driver/manifest" -> function @manifestLinkEndsIn
+import manifestLinkSuffixes from "./driver/manifest" -> function @manifestLinkSuffixes
 import manifestNish from "./driver/manifest" -> function @manifestNish
 import ALLOW_PANICS_FLAG from "./driver/options" -> const ALLOW_PANICS_FLAG
 import DENY_MISUSE_FLAG from "./driver/options" -> const DENY_MISUSE_FLAG
@@ -14732,7 +14750,7 @@ function addLinkFile(site: LinkSite, kind: string, entry: string, flags: string[
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
   escaping: entry kind
-  calls: LinkSet.addSource addOnce isObjectFile isStaticLibrary joinPath manifestLinkSuffix nish_read_file nish_str_at nish_str_concat nish_str_eq realPath
+  calls: LinkSet.addSource addOnce isObjectFile isStaticLibrary joinPath manifestLinkEndsIn manifestLinkSuffixes nish_read_file nish_str_at nish_str_concat nish_str_eq realPath
   pointer site: size=40 writesThrough=false captured=false
   pointer flags: size=0 writesThrough=true captured=true passedTo=LinkSet.addSource#2
   pointer links: size=64 writesThrough=false captured=false passedTo=LinkSet.addSource#0
@@ -14740,14 +14758,14 @@ function addLinkFile(site: LinkSite, kind: string, entry: string, flags: string[
   local +0:9 real: string | null (const)
   callee +0:16 realPath -> @realPath
   callee +0:25 joinPath -> @joinPath
-  local +1:9 suffix: string (const)
-  callee +1:18 manifestLinkSuffix -> @manifestLinkSuffix
-  local +2:9 base: string | null (const)
-  callee +13:12 LinkSet.addSource -> @LinkSet.addSource
-  local +17:9 read: Result<string, i32> (const)
-  callee +21:38 isStaticLibrary -> @isStaticLibrary
-  callee +24:30 isObjectFile -> @isObjectFile
-  callee +27:3 addOnce -> @addOnce
+  local +1:9 base: string | null (const)
+  callee +6:6 manifestLinkEndsIn -> @manifestLinkEndsIn
+  callee +6:31 manifestLinkSuffixes -> @manifestLinkSuffixes
+  callee +11:12 LinkSet.addSource -> @LinkSet.addSource
+  local +15:9 read: Result<string, i32> (const)
+  callee +19:38 isStaticLibrary -> @isStaticLibrary
+  callee +22:30 isObjectFile -> @isObjectFile
+  callee +25:3 addOnce -> @addOnce
 function addPkgConfig(place: LinkPlace, name: string, flags: string[], links: LinkSet): string -> @addPkgConfig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pkgConfigRoot
