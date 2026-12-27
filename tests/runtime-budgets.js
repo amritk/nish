@@ -1724,8 +1724,13 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  * (WP109 S6): the encoder keeps, for 128 sections the client has yet to
  * acknowledge, the stream each is on (`i64`) and the row it names (`u8`), a copy
  * of the last date, a use count for each of the three rows, and its counters.
+ *
+ * Moved to **189,080 bytes** (+75,848) by 32 STREAM frames a packet where there
+ * were 4 (#4095, `QUIC_CONN_PACKET_STREAMS`): the application space keeps 21
+ * bytes a frame for each of its 129 rows, so that a lost packet's streams go
+ * again.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 113232
+export const HTTP3_SERVER_SLOT_BYTES = 189080
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
