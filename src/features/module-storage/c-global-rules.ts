@@ -7,7 +7,7 @@
 
 import { isCLibrarySymbol, isCLibraryVariable } from "../../capabilities/c-symbols"
 import { CGlobalInfo, CheckedProgram, FunctionSig } from "../../checker/program"
-import { TypeTable } from "../../checker/types"
+import { CADDRESS_NAME, TypeTable } from "../../checker/types"
 import { DiagnosticSink } from "../../diagnostics/diagnostics"
 import { StringMap, StringSet } from "../../support/map"
 
@@ -24,6 +24,10 @@ const storageType = (info: CGlobalInfo): i32 => {
   const layout = info.layout
   return layout === null ? info.type : layout.type
 }
+
+/** The type as the declaration spells it. */
+const typeSpelling = (table: TypeTable, info: CGlobalInfo): string =>
+  info.address ? CADDRESS_NAME : table.typeName(storageType(info))
 
 /**
  * A write from a program with threads. C declares nothing that says which
@@ -60,13 +64,13 @@ const refuseSecondType = (
   first: CGlobalInfo,
   sink: DiagnosticSink
 ): void => {
-  if (storageType(info) === storageType(first)) {
+  if (storageType(info) === storageType(first) && info.address === first.address) {
     return
   }
   const viewer = table.viewer
   table.viewer = info.origin.path
-  const here = table.typeName(storageType(info))
-  const there = table.typeName(storageType(first))
+  const here = typeSpelling(table, info)
+  const there = typeSpelling(table, first)
   table.viewer = viewer
   const name = info.decl.children[0]
   sink.report(

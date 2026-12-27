@@ -28,6 +28,9 @@ const char * label_inline(void) {
 _Bool both_inline(_Bool nish_arg0, _Bool nish_arg1) {
   return (both)(nish_arg0, nish_arg1);
 }
+int call_inline(__typeof__(int (*)(int)) nish_arg0, int nish_arg1) {
+  return (call)(nish_arg0, nish_arg1);
+}
 int POOL_TAKE_macro(struct pool * nish_arg0, int nish_arg1) {
   return POOL_TAKE(nish_arg0, nish_arg1);
 }

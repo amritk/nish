@@ -1514,10 +1514,10 @@ const checkCollectionWalk = (ctx: CheckContext, stmt: Node, iterable: i32): bool
  * `nish_str_eq` calls wearing a switch's clothes, and `if`/`else` says that
  * honestly (docs/wp14-selfhost.md §5).
  *
- * A clause that does not end in `break`, `return`, `continue` or
- * `process.exit` falls through into the next clause's body, as in
- * TypeScript; an empty one is how `case 1: case 2:` gives a group of labels
- * one body.
+ * A clause with statements that can reach its own end, with another clause
+ * after it, is refused: what it would run into is nearly always a forgotten
+ * `break`. An empty one is how `case 1: case 2:` gives a group of labels one
+ * body.
  */
 const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean => {
   const discriminant = checkExpression(ctx, stmt.children[0], scope, -1)
@@ -1568,20 +1568,14 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
     }
   }
   let hasDefault = false
-  let lastTerminates = false
   let broke = false
-  // The labels of the run of empty clauses that falls into the next body.
+  // The labels of the run of empty clauses that share the next body.
   let group: i32[] = []
   let groupDefault = false
   // What reaches the statement after the `switch`: the labels of each body
   // that breaks or falls out of the bottom, and whether a `default` does.
   const reaching: i32[] = []
   let defaultReaches = false
-  // A body that falls out of its bottom runs on into the next one, so that
-  // one is entered by the labels of both groups, and with what the bodies
-  // before it assigned dropped to its declared type.
-  let fell = false
-  let fallen: Local[] = []
   let i = 0
   while (i < clauses.length) {
     const clause = clauses[i]
@@ -1610,43 +1604,46 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
         )
       }
     }
-    let terminates = false
     if (body.children.length > 0 || i === clauses.length - 1) {
       captureNarrowings(kept, before, scope)
-      if (fell) {
-        for (const local of fallen) {
-          scope.clearNarrowing(local)
-        }
-      }
       const clauseScope = scope.child()
-      const steers =
-        (tagged !== null && fallen.indexOf(tagged) < 0) || (held !== null && fallen.indexOf(held) < 0)
-      if (steers) {
+      if (tagged !== null || held !== null) {
         narrowClause(ctx, clauseScope, tagged, held, clauses, group, groupDefault)
       }
       ctx.pushLoop(LOOP_SWITCH, label)
-      terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
+      const errors = ctx.sink.count()
+      const terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
-      broke = broke || clauseBroke
-      if (i === clauses.length - 1 && !terminates) {
+      // The last body falls out of the bottom. Any other that runs on is
+      // refused below, and counts as the `break` it lacks, so that what is
+      // read after the `switch` is judged as it will be once that is written.
+      if (!terminates) {
         snapshotExit(ctx, switchFrame, clauseScope)
       }
-      if (clauseBroke || (i === clauses.length - 1 && !terminates)) {
+      if (clauseBroke || (!terminates && i === clauses.length - 1)) {
+        broke = true
+      }
+      if (clauseBroke || !terminates) {
         for (const member of group) {
           reaching.push(member)
         }
         defaultReaches = defaultReaches || groupDefault
       }
-      fell = !terminates
-      if (fell) {
-        localsAssignedIn(ctx, body, scope, fallen)
-      } else {
-        group = []
-        groupDefault = false
-        fallen = []
+      // A statement already refused ends no path, so a body that reported
+      // something may leave by it and is not said to run on as well. The
+      // refusal costs this clause alone: the flag is cleared so that the
+      // clauses after it are still checked, as `checkStatements` clears it
+      // between statements. A `switch` whose head was refused keeps it.
+      // Only a clause refused here is known to lack a `break`: one that
+      // reported something else may end in a `return` all the same.
+      if (!terminates && i < clauses.length - 1 && !ctx.errored && ctx.sink.count() === errors) {
+        refuseFallthrough(ctx, clause, clauses[i + 1])
+        ctx.errored = false
+        broke = true
       }
+      group = []
+      groupDefault = false
     }
-    lastTerminates = terminates
     i = i + 1
   }
   // A value no label names falls past every clause, as it was before the
@@ -1689,8 +1686,22 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   // a `default` catches it, or the discriminant is a union's tag and the
   // labels name every tag it can hold; a `break` or a last clause that falls
   // out of the bottom reaches it too.
-  return (hasDefault || covered) && !broke && lastTerminates
+  return (hasDefault || covered) && !broke && clauses.length > 0
 }
+
+/** `clause` has statements, can reach its own end, and `next` is the clause it would run into. */
+const refuseFallthrough = (ctx: CheckContext, clause: Node, next: Node): void => {
+  const from = clauseLabel(ctx, clause)
+  const into = clauseLabel(ctx, next)
+  ctx.error(
+    clause,
+    `\`${from}\` runs into \`${into}\`: end it with \`break\` or \`return\`; if both labels should do the same work, write them together (\`${from}: ${into}:\`); if one does extra work first, put the shared part in a function both call`
+  )
+}
+
+/** A clause's label as the program spells it: `case 1`, or `default`. */
+const clauseLabel = (ctx: CheckContext, clause: Node): string =>
+  clause.kind === NodeKind.Default ? "default" : `case ${ctx.textOf(clause.children[0])}`
 
 /**
  * A `switch` over a union's tag or an enum, with no `default`, whose labels

@@ -17653,6 +17653,55 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end decl-ffi-global -->
 
+### `declare const x: CAddress`: a C array
+
+A C array has no value to load: its name is its address (WP99 S25). The module
+declares the symbol `external global [0 x i8]`, because the header may give no
+length and the declaration carries no element type, and a use of the name is a
+`bitcast` of the symbol. There is no `load`, which is what a `CPtr` would do:
+it would read the array's first eight bytes as if they were an address.
+
+<!-- cookbook:begin decl-ffi-address -->
+```ts
+declare const table: CAddress
+declare function sum(values: CPtr, count: u64): i32
+
+export const main = (): i32 => sum(table, toU64(3))
+```
+
+```llvm
+@table = external global [0 x i8]
+
+declare i32 @sum(i8*, i64)
+declare void @nish_free_arena() #1
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %0 = bitcast [0 x i8]* @table to i8*
+  %1 = sext i32 3 to i64
+  %2 = call i32 @sum(i8* %0, i64 %1)
+  ret i32 %2
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-address -->
+
 ### A `string` parameter, borrowed as `const char *`
 
 A `string` in a `declare function` parameter is C's NUL-terminated
@@ -17669,8 +17718,9 @@ so the escape analysis treats the argument as a read. That is visible in
 call would release the scope first.
 
 A Nish string may hold a NUL, and C would stop reading at it, so a string that
-is not a literal is checked before the call: one `nish_str_index_of` for the
-one-byte NUL string, and a cold `ffi.nul` block that panics with the callee,
+is not a literal is checked before the call: one call of the module's private
+`@nish.ffi.nul` (a `nish_str_index_of` for the one-byte NUL string on wasm32),
+and a cold `ffi.nul` block that panics with the callee,
 the argument and the parameter named. A literal with no NUL in it is proved at
 compile time, so `puts("hello")` has no check and is no
 [panic site](LANGUAGE.md#panic-sites). A `string | null` parameter passes
@@ -17707,8 +17757,27 @@ declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
-  %short = icmp ult i64 %n, 32
-  br i1 %short, label %small, label %libc
+  %k = sub i64 %n, 16
+  %mid = icmp ult i64 %k, 17
+  br i1 %mid, label %vec, label %rest
+
+vec:
+  %ap = bitcast i8* %p to <16 x i8>*
+  %a = load <16 x i8>, <16 x i8>* %ap, align 1
+  %zp = getelementptr inbounds i8, i8* %p, i64 %k
+  %zq = bitcast i8* %zp to <16 x i8>*
+  %z = load <16 x i8>, <16 x i8>* %zq, align 1
+  %am = icmp eq <16 x i8> %a, zeroinitializer
+  %zm = icmp eq <16 x i8> %z, zeroinitializer
+  %m = or <16 x i1> %am, %zm
+  %x = sext <16 x i1> %m to <16 x i8>
+  %q = bitcast <16 x i8> %x to i128
+  %hit = icmp ne i128 %q, 0
+  ret i1 %hit
+
+rest:
+  %tiny = icmp ult i64 %n, 16
+  br i1 %tiny, label %small, label %libc
 
 libc:
   %nul = call i8* @strchr(i8* %p, i32 0)
@@ -17717,53 +17786,26 @@ libc:
   ret i1 %early
 
 small:
-  %tiny = icmp ult i64 %n, 8
-  br i1 %tiny, label %byte, label %two
+  %e = icmp ult i64 %n, 8
+  br i1 %e, label %byte, label %two
 
 two:
   %last = sub i64 %n, 8
-  %ap = getelementptr inbounds i8, i8* %p, i64 0
-  %aq = bitcast i8* %ap to i64*
-  %a = load i64, i64* %aq, align 1
-  %aless = sub i64 %a, 72340172838076673
-  %aflip = xor i64 %a, -1
+  %aq = bitcast i8* %p to i64*
+  %wa = load i64, i64* %aq, align 1
+  %aless = sub i64 %wa, 72340172838076673
+  %aflip = xor i64 %wa, -1
   %aboth = and i64 %aless, %aflip
-  %am = and i64 %aboth, -9187201950435737472
-  %zp = getelementptr inbounds i8, i8* %p, i64 %last
-  %zq = bitcast i8* %zp to i64*
-  %z = load i64, i64* %zq, align 1
-  %zless = sub i64 %z, 72340172838076673
-  %zflip = xor i64 %z, -1
+  %wzp = getelementptr inbounds i8, i8* %p, i64 %last
+  %wzq = bitcast i8* %wzp to i64*
+  %wz = load i64, i64* %wzq, align 1
+  %zless = sub i64 %wz, 72340172838076673
+  %zflip = xor i64 %wz, -1
   %zboth = and i64 %zless, %zflip
-  %zm = and i64 %zboth, -9187201950435737472
-  %az = or i64 %am, %zm
-  %wide = icmp ugt i64 %n, 16
-  br i1 %wide, label %four, label %two.done
-
-two.done:
+  %o = or i64 %aboth, %zboth
+  %az = and i64 %o, -9187201950435737472
   %twohit = icmp ne i64 %az, 0
   ret i1 %twohit
-
-four:
-  %mid = sub i64 %n, 16
-  %w8p = getelementptr inbounds i8, i8* %p, i64 8
-  %bq = bitcast i8* %w8p to i64*
-  %b = load i64, i64* %bq, align 1
-  %bless = sub i64 %b, 72340172838076673
-  %bflip = xor i64 %b, -1
-  %bboth = and i64 %bless, %bflip
-  %bm = and i64 %bboth, -9187201950435737472
-  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
-  %yq = bitcast i8* %yp to i64*
-  %y = load i64, i64* %yq, align 1
-  %yless = sub i64 %y, 72340172838076673
-  %yflip = xor i64 %y, -1
-  %yboth = and i64 %yless, %yflip
-  %ym = and i64 %yboth, -9187201950435737472
-  %by = or i64 %bm, %ym
-  %all = or i64 %az, %by
-  %fourhit = icmp ne i64 %all, 0
-  ret i1 %fourhit
 
 byte:
   %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
@@ -17854,11 +17896,12 @@ A `declare function` that returns `string` answers C's NUL-terminated
 the bytes into the arena at the call. C owns its buffer — `strerror`'s table,
 `getenv`'s environment — and may overwrite or free it on a later call, so the
 copy is the only string the program ever holds. The copy is a private helper the
-module defines once, `@nish.ffi.str`: a byte loop to the NUL, then
-`nish_str_new`. It is lowered in the IR rather than as a runtime function
-because `runtime.c` has no room under its ceiling, and it does not call
-`strlen` because a program may declare `strlen` itself with a signature of its
-own.
+module defines once, `@nish.ffi.str`: a `strchr` for the NUL, memory from
+`nish_alloc_struct`, the length stored, and the bytes copied with two
+overlapping loads and stores when there are 8 to 32 of them, or a `memcpy`. On
+wasm32, which links no libc, it is a byte loop and `nish_str_new`. It is
+lowered in the IR rather than as a runtime function because `runtime.c` has no
+room under its ceiling.
 
 The copy is an allocation of the calling function, like `s.substring(...)`,
 so the escape analysis places it in that function's arena scope and keeps it
@@ -17887,17 +17930,21 @@ export const main = (): i32 => {
 ```
 
 ```llvm
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
 @.str.0 = private unnamed_addr constant { i64, [75 x i8] } { i64 74, [75 x i8] c"`strerror` returned NULL for a `string` result; declare it `string | null`\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"HOME\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
 
 declare i8* @strerror(i32)
 declare i8* @getenv(i8*)
 declare i8* @strchr(i8*, i32)
-declare void @nish_free_arena() #1
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
-declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
 
 define private i8* @nish.ffi.str(i8* %p) {
 entry:
@@ -17905,8 +17952,74 @@ entry:
   %to = ptrtoint i8* %nul to i64
   %from = ptrtoint i8* %p to i64
   %n = sub i64 %to, %from
-  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  %room = add i64 %n, 9
+  %s = call i8* @nish_alloc_struct(i64 %room)
+  %len = bitcast i8* %s to i64*
+  store i64 %n, i64* %len, align 8
+  %d = getelementptr inbounds i8, i8* %s, i64 8
+  %all = add i64 %n, 1
+  %k = sub i64 %all, 8
+  %mid = icmp ult i64 %k, 25
+  br i1 %mid, label %inline, label %call
+
+call:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %d, i8* %p, i64 %all, i1 false)
   ret i8* %s
+
+inline:
+  %two = icmp ult i64 %all, 17
+  br i1 %two, label %words, label %vectors
+
+words:
+  %wp = bitcast i8* %p to i64*
+  %w = load i64, i64* %wp, align 1
+  %xp = getelementptr inbounds i8, i8* %p, i64 %k
+  %xq = bitcast i8* %xp to i64*
+  %x = load i64, i64* %xq, align 1
+  %wd = bitcast i8* %d to i64*
+  store i64 %w, i64* %wd, align 1
+  %xd = getelementptr inbounds i8, i8* %d, i64 %k
+  %xe = bitcast i8* %xd to i64*
+  store i64 %x, i64* %xe, align 1
+  ret i8* %s
+
+vectors:
+  %j = sub i64 %all, 16
+  %vp = bitcast i8* %p to <2 x i64>*
+  %v = load <2 x i64>, <2 x i64>* %vp, align 1
+  %yp = getelementptr inbounds i8, i8* %p, i64 %j
+  %yq = bitcast i8* %yp to <2 x i64>*
+  %y = load <2 x i64>, <2 x i64>* %yq, align 1
+  %vd = bitcast i8* %d to <2 x i64>*
+  store <2 x i64> %v, <2 x i64>* %vd, align 1
+  %yd = getelementptr inbounds i8, i8* %d, i64 %j
+  %ye = bitcast i8* %yd to <2 x i64>*
+  store <2 x i64> %y, <2 x i64>* %ye, align 1
+  ret i8* %s
+}
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
 }
 
 define internal noundef i64 @message(i32 noundef %e) #0 {
@@ -17982,8 +18095,10 @@ entry:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -18039,25 +18154,48 @@ export const main = (): i32 => (resolve("/").length === 1 ? 0 : 1)
 ```
 
 ```llvm
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
 @.str.0 = private unnamed_addr constant { i64, [92 x i8] } { i64 91, [92 x i8] c"`realpath`: argument 1 (path) holds a NUL byte, which C would read as the end of the string\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"`readCString` read a NULL pointer\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"/\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
 
 declare i8* @realpath(i8*, i8*)
 declare void @free(i8*)
 declare i8* @strchr(i8*, i32)
-declare void @nish_free_arena() #1
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
-declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1
-declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
-  %short = icmp ult i64 %n, 32
-  br i1 %short, label %small, label %libc
+  %k = sub i64 %n, 16
+  %mid = icmp ult i64 %k, 17
+  br i1 %mid, label %vec, label %rest
+
+vec:
+  %ap = bitcast i8* %p to <16 x i8>*
+  %a = load <16 x i8>, <16 x i8>* %ap, align 1
+  %zp = getelementptr inbounds i8, i8* %p, i64 %k
+  %zq = bitcast i8* %zp to <16 x i8>*
+  %z = load <16 x i8>, <16 x i8>* %zq, align 1
+  %am = icmp eq <16 x i8> %a, zeroinitializer
+  %zm = icmp eq <16 x i8> %z, zeroinitializer
+  %m = or <16 x i1> %am, %zm
+  %x = sext <16 x i1> %m to <16 x i8>
+  %q = bitcast <16 x i8> %x to i128
+  %hit = icmp ne i128 %q, 0
+  ret i1 %hit
+
+rest:
+  %tiny = icmp ult i64 %n, 16
+  br i1 %tiny, label %small, label %libc
 
 libc:
   %nul = call i8* @strchr(i8* %p, i32 0)
@@ -18066,53 +18204,26 @@ libc:
   ret i1 %early
 
 small:
-  %tiny = icmp ult i64 %n, 8
-  br i1 %tiny, label %byte, label %two
+  %e = icmp ult i64 %n, 8
+  br i1 %e, label %byte, label %two
 
 two:
   %last = sub i64 %n, 8
-  %ap = getelementptr inbounds i8, i8* %p, i64 0
-  %aq = bitcast i8* %ap to i64*
-  %a = load i64, i64* %aq, align 1
-  %aless = sub i64 %a, 72340172838076673
-  %aflip = xor i64 %a, -1
+  %aq = bitcast i8* %p to i64*
+  %wa = load i64, i64* %aq, align 1
+  %aless = sub i64 %wa, 72340172838076673
+  %aflip = xor i64 %wa, -1
   %aboth = and i64 %aless, %aflip
-  %am = and i64 %aboth, -9187201950435737472
-  %zp = getelementptr inbounds i8, i8* %p, i64 %last
-  %zq = bitcast i8* %zp to i64*
-  %z = load i64, i64* %zq, align 1
-  %zless = sub i64 %z, 72340172838076673
-  %zflip = xor i64 %z, -1
+  %wzp = getelementptr inbounds i8, i8* %p, i64 %last
+  %wzq = bitcast i8* %wzp to i64*
+  %wz = load i64, i64* %wzq, align 1
+  %zless = sub i64 %wz, 72340172838076673
+  %zflip = xor i64 %wz, -1
   %zboth = and i64 %zless, %zflip
-  %zm = and i64 %zboth, -9187201950435737472
-  %az = or i64 %am, %zm
-  %wide = icmp ugt i64 %n, 16
-  br i1 %wide, label %four, label %two.done
-
-two.done:
+  %o = or i64 %aboth, %zboth
+  %az = and i64 %o, -9187201950435737472
   %twohit = icmp ne i64 %az, 0
   ret i1 %twohit
-
-four:
-  %mid = sub i64 %n, 16
-  %w8p = getelementptr inbounds i8, i8* %p, i64 8
-  %bq = bitcast i8* %w8p to i64*
-  %b = load i64, i64* %bq, align 1
-  %bless = sub i64 %b, 72340172838076673
-  %bflip = xor i64 %b, -1
-  %bboth = and i64 %bless, %bflip
-  %bm = and i64 %bboth, -9187201950435737472
-  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
-  %yq = bitcast i8* %yp to i64*
-  %y = load i64, i64* %yq, align 1
-  %yless = sub i64 %y, 72340172838076673
-  %yflip = xor i64 %y, -1
-  %yboth = and i64 %yless, %yflip
-  %ym = and i64 %yboth, -9187201950435737472
-  %by = or i64 %bm, %ym
-  %all = or i64 %az, %by
-  %fourhit = icmp ne i64 %all, 0
-  ret i1 %fourhit
 
 byte:
   %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
@@ -18142,8 +18253,74 @@ entry:
   %to = ptrtoint i8* %nul to i64
   %from = ptrtoint i8* %p to i64
   %n = sub i64 %to, %from
-  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  %room = add i64 %n, 9
+  %s = call i8* @nish_alloc_struct(i64 %room)
+  %len = bitcast i8* %s to i64*
+  store i64 %n, i64* %len, align 8
+  %d = getelementptr inbounds i8, i8* %s, i64 8
+  %all = add i64 %n, 1
+  %k = sub i64 %all, 8
+  %mid = icmp ult i64 %k, 25
+  br i1 %mid, label %inline, label %call
+
+call:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %d, i8* %p, i64 %all, i1 false)
   ret i8* %s
+
+inline:
+  %two = icmp ult i64 %all, 17
+  br i1 %two, label %words, label %vectors
+
+words:
+  %wp = bitcast i8* %p to i64*
+  %w = load i64, i64* %wp, align 1
+  %xp = getelementptr inbounds i8, i8* %p, i64 %k
+  %xq = bitcast i8* %xp to i64*
+  %x = load i64, i64* %xq, align 1
+  %wd = bitcast i8* %d to i64*
+  store i64 %w, i64* %wd, align 1
+  %xd = getelementptr inbounds i8, i8* %d, i64 %k
+  %xe = bitcast i8* %xd to i64*
+  store i64 %x, i64* %xe, align 1
+  ret i8* %s
+
+vectors:
+  %j = sub i64 %all, 16
+  %vp = bitcast i8* %p to <2 x i64>*
+  %v = load <2 x i64>, <2 x i64>* %vp, align 1
+  %yp = getelementptr inbounds i8, i8* %p, i64 %j
+  %yq = bitcast i8* %yp to <2 x i64>*
+  %y = load <2 x i64>, <2 x i64>* %yq, align 1
+  %vd = bitcast i8* %d to <2 x i64>*
+  store <2 x i64> %v, <2 x i64>* %vd, align 1
+  %yd = getelementptr inbounds i8, i8* %d, i64 %j
+  %ye = bitcast i8* %yd to <2 x i64>*
+  store <2 x i64> %y, <2 x i64>* %ye, align 1
+  ret i8* %s
+}
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
 }
 
 define internal noundef nonnull align 8 i8* @resolve(i8* noundef nonnull noalias readonly align 8 %path) #0 {
@@ -18221,8 +18398,10 @@ entry:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -18512,8 +18691,27 @@ declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
-  %short = icmp ult i64 %n, 32
-  br i1 %short, label %small, label %libc
+  %k = sub i64 %n, 16
+  %mid = icmp ult i64 %k, 17
+  br i1 %mid, label %vec, label %rest
+
+vec:
+  %ap = bitcast i8* %p to <16 x i8>*
+  %a = load <16 x i8>, <16 x i8>* %ap, align 1
+  %zp = getelementptr inbounds i8, i8* %p, i64 %k
+  %zq = bitcast i8* %zp to <16 x i8>*
+  %z = load <16 x i8>, <16 x i8>* %zq, align 1
+  %am = icmp eq <16 x i8> %a, zeroinitializer
+  %zm = icmp eq <16 x i8> %z, zeroinitializer
+  %m = or <16 x i1> %am, %zm
+  %x = sext <16 x i1> %m to <16 x i8>
+  %q = bitcast <16 x i8> %x to i128
+  %hit = icmp ne i128 %q, 0
+  ret i1 %hit
+
+rest:
+  %tiny = icmp ult i64 %n, 16
+  br i1 %tiny, label %small, label %libc
 
 libc:
   %nul = call i8* @strchr(i8* %p, i32 0)
@@ -18522,53 +18720,26 @@ libc:
   ret i1 %early
 
 small:
-  %tiny = icmp ult i64 %n, 8
-  br i1 %tiny, label %byte, label %two
+  %e = icmp ult i64 %n, 8
+  br i1 %e, label %byte, label %two
 
 two:
   %last = sub i64 %n, 8
-  %ap = getelementptr inbounds i8, i8* %p, i64 0
-  %aq = bitcast i8* %ap to i64*
-  %a = load i64, i64* %aq, align 1
-  %aless = sub i64 %a, 72340172838076673
-  %aflip = xor i64 %a, -1
+  %aq = bitcast i8* %p to i64*
+  %wa = load i64, i64* %aq, align 1
+  %aless = sub i64 %wa, 72340172838076673
+  %aflip = xor i64 %wa, -1
   %aboth = and i64 %aless, %aflip
-  %am = and i64 %aboth, -9187201950435737472
-  %zp = getelementptr inbounds i8, i8* %p, i64 %last
-  %zq = bitcast i8* %zp to i64*
-  %z = load i64, i64* %zq, align 1
-  %zless = sub i64 %z, 72340172838076673
-  %zflip = xor i64 %z, -1
+  %wzp = getelementptr inbounds i8, i8* %p, i64 %last
+  %wzq = bitcast i8* %wzp to i64*
+  %wz = load i64, i64* %wzq, align 1
+  %zless = sub i64 %wz, 72340172838076673
+  %zflip = xor i64 %wz, -1
   %zboth = and i64 %zless, %zflip
-  %zm = and i64 %zboth, -9187201950435737472
-  %az = or i64 %am, %zm
-  %wide = icmp ugt i64 %n, 16
-  br i1 %wide, label %four, label %two.done
-
-two.done:
+  %o = or i64 %aboth, %zboth
+  %az = and i64 %o, -9187201950435737472
   %twohit = icmp ne i64 %az, 0
   ret i1 %twohit
-
-four:
-  %mid = sub i64 %n, 16
-  %w8p = getelementptr inbounds i8, i8* %p, i64 8
-  %bq = bitcast i8* %w8p to i64*
-  %b = load i64, i64* %bq, align 1
-  %bless = sub i64 %b, 72340172838076673
-  %bflip = xor i64 %b, -1
-  %bboth = and i64 %bless, %bflip
-  %bm = and i64 %bboth, -9187201950435737472
-  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
-  %yq = bitcast i8* %yp to i64*
-  %y = load i64, i64* %yq, align 1
-  %yless = sub i64 %y, 72340172838076673
-  %yflip = xor i64 %y, -1
-  %yboth = and i64 %yless, %yflip
-  %ym = and i64 %yboth, -9187201950435737472
-  %by = or i64 %bm, %ym
-  %all = or i64 %az, %by
-  %fourhit = icmp ne i64 %all, 0
-  ret i1 %fourhit
 
 byte:
   %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
@@ -19095,8 +19266,27 @@ declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
-  %short = icmp ult i64 %n, 32
-  br i1 %short, label %small, label %libc
+  %k = sub i64 %n, 16
+  %mid = icmp ult i64 %k, 17
+  br i1 %mid, label %vec, label %rest
+
+vec:
+  %ap = bitcast i8* %p to <16 x i8>*
+  %a = load <16 x i8>, <16 x i8>* %ap, align 1
+  %zp = getelementptr inbounds i8, i8* %p, i64 %k
+  %zq = bitcast i8* %zp to <16 x i8>*
+  %z = load <16 x i8>, <16 x i8>* %zq, align 1
+  %am = icmp eq <16 x i8> %a, zeroinitializer
+  %zm = icmp eq <16 x i8> %z, zeroinitializer
+  %m = or <16 x i1> %am, %zm
+  %x = sext <16 x i1> %m to <16 x i8>
+  %q = bitcast <16 x i8> %x to i128
+  %hit = icmp ne i128 %q, 0
+  ret i1 %hit
+
+rest:
+  %tiny = icmp ult i64 %n, 16
+  br i1 %tiny, label %small, label %libc
 
 libc:
   %nul = call i8* @strchr(i8* %p, i32 0)
@@ -19105,53 +19295,26 @@ libc:
   ret i1 %early
 
 small:
-  %tiny = icmp ult i64 %n, 8
-  br i1 %tiny, label %byte, label %two
+  %e = icmp ult i64 %n, 8
+  br i1 %e, label %byte, label %two
 
 two:
   %last = sub i64 %n, 8
-  %ap = getelementptr inbounds i8, i8* %p, i64 0
-  %aq = bitcast i8* %ap to i64*
-  %a = load i64, i64* %aq, align 1
-  %aless = sub i64 %a, 72340172838076673
-  %aflip = xor i64 %a, -1
+  %aq = bitcast i8* %p to i64*
+  %wa = load i64, i64* %aq, align 1
+  %aless = sub i64 %wa, 72340172838076673
+  %aflip = xor i64 %wa, -1
   %aboth = and i64 %aless, %aflip
-  %am = and i64 %aboth, -9187201950435737472
-  %zp = getelementptr inbounds i8, i8* %p, i64 %last
-  %zq = bitcast i8* %zp to i64*
-  %z = load i64, i64* %zq, align 1
-  %zless = sub i64 %z, 72340172838076673
-  %zflip = xor i64 %z, -1
+  %wzp = getelementptr inbounds i8, i8* %p, i64 %last
+  %wzq = bitcast i8* %wzp to i64*
+  %wz = load i64, i64* %wzq, align 1
+  %zless = sub i64 %wz, 72340172838076673
+  %zflip = xor i64 %wz, -1
   %zboth = and i64 %zless, %zflip
-  %zm = and i64 %zboth, -9187201950435737472
-  %az = or i64 %am, %zm
-  %wide = icmp ugt i64 %n, 16
-  br i1 %wide, label %four, label %two.done
-
-two.done:
+  %o = or i64 %aboth, %zboth
+  %az = and i64 %o, -9187201950435737472
   %twohit = icmp ne i64 %az, 0
   ret i1 %twohit
-
-four:
-  %mid = sub i64 %n, 16
-  %w8p = getelementptr inbounds i8, i8* %p, i64 8
-  %bq = bitcast i8* %w8p to i64*
-  %b = load i64, i64* %bq, align 1
-  %bless = sub i64 %b, 72340172838076673
-  %bflip = xor i64 %b, -1
-  %bboth = and i64 %bless, %bflip
-  %bm = and i64 %bboth, -9187201950435737472
-  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
-  %yq = bitcast i8* %yp to i64*
-  %y = load i64, i64* %yq, align 1
-  %yless = sub i64 %y, 72340172838076673
-  %yflip = xor i64 %y, -1
-  %yboth = and i64 %yless, %yflip
-  %ym = and i64 %yboth, -9187201950435737472
-  %by = or i64 %bm, %ym
-  %all = or i64 %az, %by
-  %fourhit = icmp ne i64 %all, 0
-  ret i1 %fourhit
 
 byte:
   %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
@@ -19915,6 +20078,49 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end decl-ffi-callback -->
+
+### `null` for a callback C lets be `NULL`
+
+A callback parameter declared `((i: i32) => i32) | null` takes `null` as well
+(WP99 S25). C receives a null pointer, and as nothing is lent the call has no
+counters around it: it is the plain `call` C itself would make. A function
+passed there is lent exactly as in the entry above.
+
+<!-- cookbook:begin decl-ffi-callback-null -->
+```ts
+declare function visitEach(n: i32, visit: ((i: i32) => i32) | null): i32
+
+export const main = (): i32 => visitEach(3, null)
+```
+
+```llvm
+declare i32 @visitEach(i32, i8*)
+declare void @nish_free_arena() #1
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %0 = call i32 @visitEach(i32 3, i8* null)
+  ret i32 %0
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-callback-null -->
 
 ### Numeric `enum`
 
@@ -21697,8 +21903,8 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 One `switch` instruction: a constant-to-label table and a default edge, which
 the backend turns into a jump table once the labels are dense enough. Empty
 clauses have no block of their own — `case 1:` points at the body of `case 2:`.
-A clause with statements that falls through is in the next section. A label that names a module
-constant is folded before the table is written, so `KIND_CALL` is a `4` here.
+A label that names a module constant is folded before the table is written, so
+`KIND_CALL` is a `4` here.
 
 <!-- cookbook:begin stmt-switch -->
 ```ts
@@ -21752,81 +21958,6 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end stmt-switch -->
-
-### `switch` fallthrough
-
-A clause that does not end in `break`, `return` or `continue` ends in a `br`
-to the next clause's block, the edge a hand-written `goto` would be: no flag,
-no copy of the body. `sw.case` runs on into `sw.case.1` and that into
-`sw.case.2`, whose `break` is the only edge to `sw.end`.
-
-<!-- cookbook:begin stmt-switch-fallthrough -->
-```ts
-const points = (stars: number): number => {
-  let total = 0
-  switch (stars) {
-    // biome-ignore lint/suspicious/noFallthroughSwitchClause: the fallthrough is the point
-    case 3:
-      total = 100
-    // biome-ignore lint/suspicious/noFallthroughSwitchClause: the fallthrough is the point
-    case 2:
-      total |= 10
-    case 1:
-      total |= 1
-      break
-    default:
-      total = -1
-  }
-  return total
-}
-```
-
-```llvm
-define internal noundef i32 @points(i32 noundef %stars) #0 {
-entry:
-  %total.addr = alloca i32, align 4
-  store i32 0, i32* %total.addr, align 4
-  switch i32 %stars, label %sw.default [
-    i32 3, label %sw.case
-    i32 2, label %sw.case.1
-    i32 1, label %sw.case.2
-  ]
-
-sw.case:
-  store i32 100, i32* %total.addr, align 4
-  br label %sw.case.1
-
-sw.case.1:
-  %0 = load i32, i32* %total.addr, align 4
-  %1 = or i32 %0, 10
-  store i32 %1, i32* %total.addr, align 4
-  br label %sw.case.2
-
-sw.case.2:
-  %2 = load i32, i32* %total.addr, align 4
-  %3 = or i32 %2, 1
-  store i32 %3, i32* %total.addr, align 4
-  br label %sw.end
-
-sw.default:
-  store i32 -1, i32* %total.addr, align 4
-  br label %sw.end
-
-sw.end:
-  %4 = load i32, i32* %total.addr, align 4
-  ret i32 %4
-}
-
-attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-
-!llvm.module.flags = !{!0, !1, !2, !3, !4}
-!0 = !{i32 8, !"cf-protection-branch", i32 1}
-!1 = !{i32 8, !"cf-protection-return", i32 1}
-!2 = !{i32 8, !"branch-target-enforcement", i32 1}
-!3 = !{i32 8, !"sign-return-address", i32 1}
-!4 = !{i32 4, !"probe-stack", !"inline-asm"}
-```
-<!-- cookbook:end stmt-switch-fallthrough -->
 
 ### `break` / `continue`
 

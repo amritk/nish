@@ -267,6 +267,44 @@ removes it. The user guide has
 [handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
 and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
 
+#### After S25
+
+The survey with S9's compiler and with S25's, on the same machine type and
+clang 18.1.3. A parameter that is a pointer to a function of scalars and
+pointers binds, and so does a variable that is an array:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 78 → 79 | 57 | 26 → 30 | 75 | 12 → 11 |
+| `png.h` | 228 → 240 | 5 | 398 → 436 | 223 | 69 → 57 |
+| `sqlite3.h` | 236 → 280 | 64 → 66 | 239 → 383 | 215 | 75 → 30 |
+| `expat.h` | 40 → 67 | 32 | 9 → 41 | 36 | 35 → 8 |
+| `pcre2.h` | 198 → 210 | 104 | 150 → 177 | 198 | 146 → 134 |
+| `yaml.h` | 46 → 48 | 2 | 67 → 73 | 45 | 13 → 11 |
+| `ncurses.h` | 434 → 440 | 371 → 372 | 65 → 72 | 431 | 231 → 223 |
+| `openssl/evp.h` | 658 → 733 | 9 | 1068 → 1262 | 637 | 214 → 139 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 → 289 | 67 → 69 | 243 → 394 | 222 | 77 → 30 |
+| `tests/c-import/survey.h` (fixture) | 29 → 30 | 22 | 7 → 10 | 28 | 12 → 11 |
+
+The rows of `lzma.h` and `openssl/sha.h` do not move.
+
+- **The three arrays are bound**: `sqlite3_version`, `acs_map` and `ttytype`
+  are each a `declare const` of type `CAddress`, the address with no load.
+- **The untyped positions grow with the functions.** A callback one of whose
+  parameters is a `CPtr` counts as one position, and the `void *` a header
+  pairs with it is another. S10 types the user data.
+- **A call that lends a function is not at C's cost.** It raises and lowers
+  the two counters that stop C calling the function later or on another
+  thread, and that check is a panic site, so the survey compiles these calls
+  outside the no-panic scope and names the counters as what they cost.
+- **A callback is still in the lists** when it takes or returns a struct by
+  value, is variadic, takes a function pointer of its own or returns a
+  pointer.
+
+What the sections before this one count under callbacks and arrays describes
+the compiler before S25, §3's 95 callback entries among them. A callback C
+keeps and a function-pointer field are still S10's.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
