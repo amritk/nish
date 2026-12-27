@@ -14263,7 +14263,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C struct layout stays in the module that declares it, …
+…: only the module that declares a C struct can name it, …
 ```
 
 ## NL2757
@@ -15918,11 +15918,11 @@ The message of an error contains:
 …` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
-[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts) (compiled with `--target wasm32`):
+[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts) (compiled with `--profile wasi`):
 
 ```ts
 // WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports in a wasm module: its host would take a `File`
+// the entry module's exports in a WASI module: its host would take a `File`
 // and never close it.
 declare function file_open(): CPtr
 declare function file_close(p: CPtr): i32

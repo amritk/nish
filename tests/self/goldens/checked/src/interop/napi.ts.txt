@@ -278,6 +278,15 @@ function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): bool
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (f) => ... -> @holdsLink$arrow0
+function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.19.cNamesBeside$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cNamesBeside$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @cNamesBeside$arrow0
 function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.30.refuseHeaderNameClashes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseHeaderNameClashes$arrow0
@@ -297,16 +306,17 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
-function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+function filter<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void): StructInfo[] -> @nish.filter$$StructInfo$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseHeaderNameClashes$arrow2
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
+  local +0:9 out: StructInfo[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
-function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  local +3:11 x: StructInfo (const)
+  callee +4:9 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseHeaderNameClashes$arrow3
   pointer xs: size=0 writesThrough=true captured=false
@@ -314,8 +324,8 @@ function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: v
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
-function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow3
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseHeaderNameClashes$arrow4
   pointer xs: size=0 writesThrough=true captured=false
@@ -323,7 +333,16 @@ function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: v
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow4
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow5 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow5
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow5
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4207,7 +4226,7 @@ import RUNTIME_HEADER from "../driver/branding" -> const RUNTIME_HEADER
 import Compilation from "../driver/compilation" -> struct Compilation
 import banner from "./abi" -> function @banner
 import cFunctionName from "./abi" -> function @cFunctionName
-import cParamName from "./abi" -> function @cParamName
+import cNamesBeside from "./abi" -> function @cNamesBeside
 import cPrototype from "./abi" -> function @cPrototype
 import cResultWord from "./abi" -> function @cResultWord
 import cType from "./abi" -> function @cType
@@ -4607,86 +4626,85 @@ function napiAsyncSkipReason(table: TypeTable, p: Plan): string | null -> @napiA
 function napiAsyncWrapper(table: TypeTable, p: Plan): string[] -> @napiAsyncWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiBoxerCall
-  calls: TypeTable.kindOf cFunctionName cParamName cType jsExportName napiBoxerCall napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
+  calls: TypeTable.kindOf cFunctionName cNamesBeside cType jsExportName napiBoxerCall napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 cType#0 cType#0 napiScalarReader#0
   pointer p: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local +0:9 sig: FunctionSig (const)
   local +1:9 name: string (const)
   callee +1:16 jsExportName -> @jsExportName
   local +2:9 jsName: string (const)
   local +3:9 n: i32 (const)
-  local +4:9 work: string (const)
-  local +5:9 isVoid: boolean (const)
-  callee +5:18 TypeTable.kindOf -> @TypeTable.kindOf
-  local +6:9 lines: string[] (const)
-  local +11:7 i: i32 (let)
-  local +13:11 t: string (const)
-  callee +13:15 cType -> @cType
-  callee +14:25 spaceAfter -> @spaceAfter
-  callee +14:41 cParamName -> @cParamName
-  local +18:11 ret: string (const)
-  callee +18:17 cType -> @cType
-  callee +19:27 spaceAfter -> @spaceAfter
-  local +24:9 args: string[] (const)
-  callee +27:26 cParamName -> @cParamName
-  local +38:9 assign: string (const)
-  callee +39:28 cFunctionName -> @cFunctionName
-  callee +49:28 napiBoxerCall -> @napiBoxerCall
-  callee +69:30 napiFailCall -> @napiFailCall
-  local +71:11 plural: string (const)
-  callee +72:30 napiFailCall -> @napiFailCall
-  local +73:9 usesTypeof: boolean (let)
-  local +74:16 r: Reader (const)
-  local +82:9 usesLossless: boolean (let)
-  local +85:13 sc: ScalarReader | null (const)
-  callee +85:18 napiScalarReader -> @napiScalarReader
-  local +97:11 what: string (const)
-  callee +98:5 pushReaderLines -> @pushReaderLines
-  callee +98:42 cParamName -> @cParamName
-  callee +103:28 napiFailCall -> @napiFailCall
-  local +107:11 v: string (const)
-  callee +107:15 cParamName -> @cParamName
-  callee +117:28 napiFailCall -> @napiFailCall
-  callee +122:28 napiFailCall -> @napiFailCall
+  local +4:9 params: string[] (const)
+  callee +4:18 cNamesBeside -> @cNamesBeside
+  local +5:9 work: string (const)
+  local +6:9 isVoid: boolean (const)
+  callee +6:18 TypeTable.kindOf -> @TypeTable.kindOf
+  local +7:9 lines: string[] (const)
+  local +12:7 i: i32 (let)
+  local +14:11 param: string (const)
+  local +15:11 t: string (const)
+  callee +15:15 cType -> @cType
+  callee +16:25 spaceAfter -> @spaceAfter
+  local +20:11 ret: string (const)
+  callee +20:17 cType -> @cType
+  callee +21:27 spaceAfter -> @spaceAfter
+  local +26:9 args: string[] (const)
+  local +40:9 assign: string (const)
+  callee +41:28 cFunctionName -> @cFunctionName
+  callee +51:28 napiBoxerCall -> @napiBoxerCall
+  callee +71:30 napiFailCall -> @napiFailCall
+  local +73:11 plural: string (const)
+  callee +74:30 napiFailCall -> @napiFailCall
+  local +75:9 usesTypeof: boolean (let)
+  local +76:16 r: Reader (const)
+  local +84:9 usesLossless: boolean (let)
+  local +87:13 sc: ScalarReader | null (const)
+  callee +87:18 napiScalarReader -> @napiScalarReader
+  local +99:11 what: string (const)
+  callee +100:5 pushReaderLines -> @pushReaderLines
+  callee +105:28 napiFailCall -> @napiFailCall
+  local +109:11 v: string (const)
+  callee +119:28 napiFailCall -> @napiFailCall
+  callee +124:28 napiFailCall -> @napiFailCall
 function napiWrapper(table: TypeTable, p: Plan): string[] -> @napiWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pushReaderLines
-  calls: TypeTable.kindOf cFunctionName cParamName cType jsExportName napiBoxerCall napiBoxerPre napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
+  calls: TypeTable.kindOf cFunctionName cNamesBeside cType jsExportName napiBoxerCall napiBoxerPre napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
   pointer table: size=248 writesThrough=false captured=false passedTo=napiScalarReader#0 TypeTable.kindOf#0 cType#0
   pointer p: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local +0:9 sig: FunctionSig (const)
   local +1:9 name: string (const)
   callee +1:16 jsExportName -> @jsExportName
   local +2:9 n: i32 (const)
-  local +3:9 scoped: boolean (const)
-  local +4:9 mode: i32 (const)
-  local +5:9 lines: string[] (const)
-  local +16:9 usesTypeof: boolean (let)
-  local +17:16 r: Reader (const)
-  local +25:9 usesLossless: boolean (let)
-  local +26:9 i: i32 (let)
-  local +28:13 s: ScalarReader | null (const)
-  callee +28:17 napiScalarReader -> @napiScalarReader
-  local +43:7 i: i32 (let)
-  local +45:11 what: string (const)
-  callee +46:5 pushReaderLines -> @pushReaderLines
-  callee +46:42 cParamName -> @cParamName
-  local +50:9 args: string[] (const)
-  callee +53:15 cParamName -> @cParamName
-  local +56:9 call: string (const)
-  callee +56:19 cFunctionName -> @cFunctionName
-  callee +58:7 TypeTable.kindOf -> @TypeTable.kindOf
-  local +61:11 ret: string (const)
-  callee +61:17 cType -> @cType
-  callee +62:27 spaceAfter -> @spaceAfter
-  local +64:9 pre: string[] (const)
-  callee +64:15 napiBoxerPre -> @napiBoxerPre
-  local +66:16 line: string (const)
-  callee +69:30 napiFailCall -> @napiFailCall
-  callee +71:23 napiBoxerCall -> @napiBoxerCall
-  callee +72:28 napiFailCall -> @napiFailCall
+  local +3:9 params: string[] (const)
+  callee +3:18 cNamesBeside -> @cNamesBeside
+  local +4:9 scoped: boolean (const)
+  local +5:9 mode: i32 (const)
+  local +6:9 lines: string[] (const)
+  local +17:9 usesTypeof: boolean (let)
+  local +18:16 r: Reader (const)
+  local +26:9 usesLossless: boolean (let)
+  local +27:9 i: i32 (let)
+  local +29:13 s: ScalarReader | null (const)
+  callee +29:17 napiScalarReader -> @napiScalarReader
+  local +44:7 i: i32 (let)
+  local +46:11 what: string (const)
+  callee +47:5 pushReaderLines -> @pushReaderLines
+  local +51:9 args: string[] (const)
+  local +57:9 call: string (const)
+  callee +57:19 cFunctionName -> @cFunctionName
+  callee +59:7 TypeTable.kindOf -> @TypeTable.kindOf
+  local +62:11 ret: string (const)
+  callee +62:17 cType -> @cType
+  callee +63:27 spaceAfter -> @spaceAfter
+  local +65:9 pre: string[] (const)
+  callee +65:15 napiBoxerPre -> @napiBoxerPre
+  local +67:16 line: string (const)
+  callee +70:30 napiFailCall -> @napiFailCall
+  callee +72:23 napiBoxerCall -> @napiBoxerCall
+  callee +73:28 napiFailCall -> @napiFailCall
 function generateNapiShim(compilation: Compilation, external: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan

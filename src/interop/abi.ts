@@ -1706,9 +1706,7 @@ const refuseHeaderNameClashes = (
     layouts.add(layout.info.symbol)
   }
   for (const unit of compilation.modules) {
-    const structs = unit.checker.program.structList.filter(
-      (info) => !info.layout || layouts.has(info.symbol)
-    )
+    const structs = unit.checker.program.structList.filter((info) => !info.layout || layouts.has(info.symbol))
     const tags = structs.map((info) => cStructName(info.symbol))
     let s = 0
     while (s < structs.length && s < tags.length) {

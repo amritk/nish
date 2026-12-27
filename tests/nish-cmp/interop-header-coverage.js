@@ -48,6 +48,7 @@ const enumPrograms = [
   "tests/cases/wp95_enum_new.ts",
   "src/checker/script.ts",
   "src/checker/symbols.ts",
+  "src/codegen/checked-strings.ts",
   "src/dump/ast.ts",
   "src/features/module-storage/host.ts",
   "src/features/module-storage/twins.ts",
@@ -88,6 +89,12 @@ export const declared = [
     changelog,
     why: enumWhy,
   })),
+  {
+    program: "tests/parser/names-operators.ts",
+    file: "names-operators.h",
+    changelog,
+    why: "a field named `typeof`, a C23 keyword, is written `typeof_` with a comment that names the field",
+  },
   {
     // Compared only under --no-sidecars: a default run refuses this program.
     program: "tests/link/ffi_handle_sidecar/main.ts",

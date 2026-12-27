@@ -1124,8 +1124,9 @@ type itself. C checks nothing it passes, so a host must pass a member's
 value. An enum whose C names another declaration of the header takes is
 refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
 shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
-which every header includes, is written with `nish_enum_` before it:
-`SIZE.MAX` is `nish_enum_SIZE_MAX`. `--emit-dts` and
+which every header includes, is written with `nish_enum_` before it, and so
+is a constant that joins into a C or C++ keyword: `SIZE.MAX` is
+`nish_enum_SIZE_MAX`, and `thread.local` is `nish_enum_thread_local`. `--emit-dts` and
 `--emit-napi` have no spelling for a numeric enum, so they skip a function
 whose signature mentions one, with the note they write for every type they
 cannot carry. A function whose signature holds a string enum is refused under
@@ -7141,7 +7142,8 @@ handle class an export names as an opaque `typedef struct File File;` beside
 `void File_free(struct File *handle);`, which runs what leaving a `using`
 block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
 (`tests/interop/header-handles`). A handle a function returns is the host's
-to free once; one the host passes is only borrowed. Only a class an export
+to free once; one the host passes stays the host's, unless the function keeps
+it in a handle it makes or fills, whose free then closes both. Only a class an export
 names has a `File_free`. One whose `File_free` is already another function
 is refused (`tests/link/reject_header_handle_free_name`), and so is one
 that shares its C name with a function the header declares
@@ -7468,7 +7470,7 @@ and no `export` (NL2746; an opaque one may be exported, see
 [A binding exported from one module](#a-binding-exported-from-one-module)) —
 each pinned by a `reject_ffi_struct_*` case.
 
-**It crosses an export to C, and to nothing else.** An exported function, a
+**It crosses an export of a native build.** An exported function, a
 method of an exported class or a field of one may name it, or a type that
 holds it, and `--emit-header` writes the struct's definition with a static
 assertion on its size and on the offset of every field, so a host compiled
@@ -7477,10 +7479,17 @@ header writes only the structs an export reaches: a class no export reaches
 that holds one is the opaque `typedef struct Holder Holder;`
 (`tests/ffi-struct.js`).
 
+**An importing module may use one, and cannot name it.** A Nish module that
+imports such a function holds the struct it returns, passes it on, and reads
+and writes its fields (`tests/link/export_layout_importer`). It cannot write
+the class's name, so it declares no parameter of it and builds none with
+`new`.
+
 **A class whose name C cannot take is moved.** A keyword, or a name of a
 header every generated one includes, is written with `nish_struct_` before
 it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
-those headers has a `_` after it, `NULL_`. A handle class moves the same
+those headers, or a keyword, has a `_` after it, `NULL_`, and another while
+a field beside it has that name. A parameter moves the same way. A handle class moves the same
 way, and its free keeps its own name, `size_t_free`.
 
 **The header's definition is the host's to read.** The definition has the
@@ -7808,35 +7817,39 @@ declare void @counter_free(i8*)
   %4 = call i32 @counter_bump(i8* %3, i32 1)
 ```
 
-- **The importer reaches `ffi`, not the binding's module.** The call is where
-  C runs, so the capability report and `expected.caps.json` charge `ffi` to the
-  function that makes it, through every function that calls that one, and
-  `--deny ffi` refuses the program with the chain from `main` to the call
-  (`tests/link/export_declare_deny_ffi`). The module that only declares the
-  binding reaches nothing.
-- **A `declare class` with fields stays in its module**:
-  `` `declare class Point` cannot be exported: it has fields, and a C struct
-  layout is built and read only in the module that declares it `` (NL2746,
-  `tests/link/export_declare_layout`), and an exported `declare function` that
-  takes one, `| null` or not, is refused as an exported function of this
-  program is (NL2756, `tests/link/export_declare_layout_param`,
-  `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
-  is refused before that, because no `declare function` takes either
-  (`export_declare_layout_array`, `export_declare_layout_result`). Only an
-  opaque class, which every module holds as the same C pointer, crosses.
-- **A binding is not re-exported.** `export { counter_new } from "./sys"` is
-  refused as every re-export is (`tests/link/export_declare_reexport`), and
-  so is `import * as sys from "./sys"` (`tests/link/export_declare_namespace`):
-  a module that wants the binding imports it by name from the module that
-  declares it.
-- **It is a binding between modules of one program, and the program links the
-  C library** as it would for a declaration of its own. The symbol stays C's:
-  no module defines it, so `--emit-header`, `--emit-dts` and `--emit-napi`,
-  which describe the functions the program defines for a host, leave it out
-  however it is exported (`tests/link/export_declare_header`). The
-  `--emit-capabilities` report lists it under no module's functions either:
-  the `ffi` a call of it reaches is the caller's, witnessed at the call
-  (`tests/link/export_declare_handle`).
+**The importer reaches `ffi`, not the binding's module.** The call is where
+C runs, so the capability report and `expected.caps.json` charge `ffi` to the
+function that makes it, through every function that calls that one, and
+`--deny ffi` refuses the program with the chain from `main` to the call
+(`tests/link/export_declare_deny_ffi`). The module that only declares the
+binding reaches nothing.
+
+**A `declare class` with fields stays in its module**:
+`` `declare class Point` cannot be exported: it has fields, and a C struct
+layout is built and read only in the module that declares it `` (NL2746,
+`tests/link/export_declare_layout`). An exported `declare function` that
+takes one, `| null` or not, is refused in every build, where an exported
+function of this program is refused only for a JavaScript or WebAssembly
+host (NL2756, `tests/link/export_declare_layout_param`,
+`export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+is refused before that, because no `declare function` takes either
+(`export_declare_layout_array`, `export_declare_layout_result`). Only an
+opaque class, which every module holds as the same C pointer, crosses.
+
+**A binding is not re-exported.** `export { counter_new } from "./sys"` is
+refused as every re-export is (`tests/link/export_declare_reexport`), and
+so is `import * as sys from "./sys"` (`tests/link/export_declare_namespace`):
+a module that wants the binding imports it by name from the module that
+declares it.
+
+**It is a binding between modules of one program, and the program links the
+C library** as it would for a declaration of its own. The symbol stays C's:
+no module defines it, so `--emit-header`, `--emit-dts` and `--emit-napi`,
+which describe the functions the program defines for a host, leave it out
+however it is exported (`tests/link/export_declare_header`). The
+`--emit-capabilities` report lists it under no module's functions either:
+the `ffi` a call of it reaches is the caller's, witnessed at the call
+(`tests/link/export_declare_handle`).
 
 ### `readStruct`: a struct out of memory C owns
 
