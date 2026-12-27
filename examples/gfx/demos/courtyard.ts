@@ -14,6 +14,8 @@
 //   --play LIST    push input as the frames go by, for tests: events of five
 //                  numbers, frame,kind,finger,x,y (courtyard-run.ts)
 //   --frame-ms MS  step every frame by MS milliseconds, more than 0 up to 1000
+//   --scale S      draw at S of the picture's width and height, 0.5 to 1, and
+//                  spread that over the whole of it; 1 without the flag
 //   --held         after the --bench line, print a JSON line of the objects
 //                  drawn, the camera's pose and the spheres
 //   --held-each    print that line after every frame too, `each ` first
@@ -121,6 +123,7 @@ export const main = (): i32 => {
   let rgba: boolean = false
   let held: boolean = false
   let each: boolean = false
+  let scale: f64 = 1.0
   let value: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
     const flag = args[i]
@@ -148,6 +151,13 @@ export const main = (): i32 => {
         return 2
       }
       value = true
+    } else if (flag === "--scale") {
+      scale = i + 1 < args.length ? Number(args[i + 1]) : 0.0
+      if (!(scale >= 0.5 && scale <= 1.0)) {
+        console.error("--scale takes a number from 0.5 to 1")
+        return 2
+      }
+      value = true
     }
   }
   hudSetup(demoHud())
@@ -156,10 +166,10 @@ export const main = (): i32 => {
   app.setup = courtyardRunSetup
   app.scene = courtyardRunScene
   app.title = "courtyard"
-  // The scale stays 1: the last pass smooths the scene's edges and its HUD is read at full size.
+  // The scale stays where --scale put it, so a frame draws the same at every speed.
   app.dynamicResolution = true
-  app.minScale = 1.0
-  app.maxScale = 1.0
+  app.minScale = scale
+  app.maxScale = scale
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())

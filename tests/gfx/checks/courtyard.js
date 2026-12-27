@@ -36,6 +36,10 @@ const BAD_FLAGS = [
   ["--frame-ms", "1001"],
   ["--frame-ms", "x"],
   ["--frame-ms"],
+  ["--scale", "0.4"],
+  ["--scale", "1.1"],
+  ["--scale", "x"],
+  ["--scale"],
   ["--play", "1,2"],
   ["--play", "1,0,0,,5"],
   ["--play", "1,0,0,x,5"],
@@ -230,7 +234,21 @@ const COPIES = [
     what: "one object in four never drawn",
     target: SCENE,
     edits: [["COURTYARD_REACH, i)", "COURTYARD_REACH, i) & 7"]],
-    also: ({ h, far }) => ["draws another picture", far > FAR_SHARE, `${h.drawn} drawn`],
+    also: ({ h, mean, far }) => [
+      "draws another picture",
+      mean > CULLED_APART * 100 && far > FAR_SHARE,
+      `${h.drawn} drawn, mean ${mean}, share ${far}`,
+    ],
+  },
+  {
+    name: "whole-target",
+    what: "a last pass that reads past the part a smaller scale draws",
+    target: SCENE,
+    edits: [["return floor(u[1].xy + 0.001);", "return u[0].xy;"]],
+    also: ({ exe, kit }) => {
+      const { edge } = halfApart(exe, kit)
+      return ["has another right and bottom edge at half the scale", edge > HALF_EDGE, `edge ${edge}`]
+    },
   },
   {
     name: "easing",
@@ -665,6 +683,57 @@ const furthest = (a, b) => {
   return { pixels, most, x: at % 320, y: Math.floor(at / 320) }
 }
 
+/**
+ * The mean distance allowed between the picture of the objects in view and the
+ * one of all of them. Lavapipe and WARP draw the two alike, byte for byte.
+ * Metal moves 54 pixels of 57600 by 5 at most, a mean of 0.0005, and no pixel
+ * by more than NEAR. One object in four left out gives a mean over 100 times
+ * this bound.
+ */
+const CULLED_APART = process.platform === "darwin" ? 0.002 : 0
+
+/**
+ * How far the frame drawn at half the scale may be from a frame of half the
+ * size: over the whole of it, and over its last column and row. Lavapipe
+ * measured 0.27 and 0.22. A last pass that reads past the drawn part has 3.6
+ * at the edge, and one that darkens the corners by the whole size 3.3 overall.
+ */
+const HALF_MEAN = 1
+const HALF_EDGE = 1
+
+/**
+ * The frame at half the scale against one of half the size, which draws the
+ * same pixels. Each drawn pixel is spread over about two by two with its
+ * neighbors mixed in, so the small frame is mixed alike, 1 to 6 to 1 each way.
+ */
+const halfApart = (exe, kit) => {
+  const [wide, high] = [160, 90]
+  const flags = ["--time", "0", "--frames", "1", "--rgba"]
+  const spread = rgbaOf(kit.run(exe, ["--offscreen", "--size", "320x180", "--scale", "0.5", ...flags]))
+  const small = rgbaOf(kit.run(exe, ["--offscreen", "--size", "160x90", ...flags]))
+  if (spread.length !== wide * high * 16 || small.length !== wide * high * 4) {
+    return { mean: Number.NaN, edge: Number.NaN }
+  }
+  const smallAt = (x, y, c) =>
+    small[(Math.min(high - 1, Math.max(0, y)) * wide + Math.min(wide - 1, Math.max(0, x))) * 4 + c]
+  const across = (x, y, c) => (smallAt(x - 1, y, c) + 6 * smallAt(x, y, c) + smallAt(x + 1, y, c)) / 8
+  const all = []
+  const last = []
+  for (let i = 0; i < wide * high * 3; i++) {
+    const c = i % 3
+    const x = Math.floor(i / 3) % wide
+    const y = Math.floor(i / 3 / wide)
+    const at = (y * 2 * 320 + x * 2) * 4 + c
+    const mixed = (spread[at] + spread[at + 4] + spread[at + 1280] + spread[at + 1284]) / 4
+    const d = Math.abs(mixed - (across(x, y - 1, c) + 6 * across(x, y, c) + across(x, y + 1, c)) / 8)
+    all.push(d)
+    if (x === wide - 1 || y === high - 1) {
+      last.push(d)
+    }
+  }
+  return { mean: meanOf(all), edge: meanOf(last) }
+}
+
 /** The grid lines a run printed: every line of `r,g,b` cells. */
 const gridOf = (ran) =>
   (ran?.stdout ?? "")
@@ -1009,6 +1078,15 @@ const inputChecks = ({ check }, kit, exe) => {
     behind !== null && before.chosen === 0 && seen.chosen === 1 && seen.glows[2] > 0.1 && behind.chosen === 1,
     JSON.stringify({ before, seen, behind })
   )
+  // At half the scale the pointer is still in pixels of the whole window.
+  const click = [1, 2].map((frame) => [frame, frame === 1 ? 0 : 2, 0, ...BALL])
+  const small = playedEach(exe, kit, 4, 16, click, [...SIZE, "--scale", "0.5"]).at(-1) ?? null
+  const large = playedEach(exe, kit, 4, 16, click).at(-1) ?? null
+  check(
+    "gfx: a click chooses the same courtyard sphere at half the scale as at the whole",
+    small !== null && small.chosen === 1 && JSON.stringify(small) === JSON.stringify(large),
+    JSON.stringify({ small, large })
+  )
   const nearer = playedInTurn(exe, kit, [
     [
       "pinch",
@@ -1137,7 +1215,8 @@ const demoChecks = (helpers, kit, env) => {
         a.drawn < a.total / 2 &&
         b.drawn === b.total &&
         pixels.length > 0 &&
-        between.mean === 0,
+        between.mean <= CULLED_APART &&
+        between.far === 0,
       JSON.stringify({ apart: between, where: furthest(rgbaOf(some), pixels), some: a, every: b })
     )
   }
@@ -1145,6 +1224,13 @@ const demoChecks = (helpers, kit, env) => {
     "gfx: the courtyard's two poses are of different pictures, with different counts",
     whole[0].drawn !== whole[1].drawn && distance(whole[0].pixels, whole[1].pixels).far > 0.1,
     `${whole[0].drawn} and ${whole[1].drawn} drawn`
+  )
+
+  const half = halfApart(exe, kit)
+  check(
+    "gfx: the courtyard at half the scale is the picture of half the size, to its last column and row",
+    half.mean < HALF_MEAN && half.edge < HALF_EDGE,
+    JSON.stringify(half)
   )
 
   const quick = kit.mutant("quick", QUICK, env)

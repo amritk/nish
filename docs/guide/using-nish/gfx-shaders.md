@@ -447,10 +447,9 @@ the bumps on them, are made from noise at start.
    camera may see, and one draw a shape draws those of its kind into an
    `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
    the sun and the lamps within ten metres, and `gfxShadowSoft` for the sun's
-   shadow. It reads each picture of stone or metal one to four times, more the
-   steeper the slant, at a level it works out itself, because devices filter a
-   slanted picture differently. A slow change of tone hides the repeats. The
-   sky is one triangle behind it all, with clouds from `gfxFbm2`.
+   shadow. A surface reads its own pictures one to four times, more the steeper
+   the slant, at a level the shader works out. The sky is one triangle behind
+   it all, with clouds from `gfxFbm2`.
 3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
 4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,
    where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`
@@ -462,6 +461,11 @@ the bumps on them, are made from noise at start.
 `gfxBloom` answers -1 when it cannot draw, and -1 names no target to read. The
 last pass then binds the scene in the place of the glow and adds none of it.
 
+The page sets `app.dynamicResolution`, so on a slow device a frame draws only
+the top left of the scene's target. The last pass reads no further than that
+part: it takes the share drawn from `gfxPassScale()`, and keeps each read half a
+pixel inside.
+
 Drag with the mouse or one finger to go round, and use the wheel or two fingers
 to come closer. Click or tap a metal sphere to light it, and again to put it
 out. The camera goes round by itself from the start, and again once the
@@ -472,10 +476,12 @@ Besides the harness's flags, the demo takes these:
 
 | Flag | What |
 | --- | --- |
-| `--cull-off` | Draws every object, seen or not. The picture is the same. |
+| `--cull-off` | Draws every object, seen or not. The picture is the same but for a device's rounding. |
 | `--play LIST` | Pushes input as the frames go by: up to 80 events of five numbers, `frame,kind,finger,x,y`. Kinds 0 to 2 press, move and release the mouse, 3 turns the wheel, 4 to 6 put down, move and lift a finger, and 7 gains or loses the focus. A list it cannot read exits 2. |
 | `--frame-ms MS` | Steps each frame by MS milliseconds, more than 0 and up to 1000. Any other value exits 2. |
+| `--scale S` | Draws at S of the picture's width and height, from 0.5 to 1, and spreads that over all of it. Any other value exits 2. It is 1 without the flag, however slow the frames. |
 | `--held` | Prints the objects drawn, the camera's pose, and the spheres' glow and places on the screen. |
+| `--held-each` | Prints that line after every frame too, with `each ` before it. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 | `--rgba` | Prints the last offscreen frame's RGBA bytes as hex. |
 

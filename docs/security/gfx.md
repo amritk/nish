@@ -1630,13 +1630,15 @@ metal from noise at the start, so it decodes no picture.
 
 The input it
 reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
-`--held`, `--grid` and `--rgba`, and the window's size, pointer, wheel,
-touches, focus, close request and two keys (F1 and Escape). Its own bounds are
+`--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the window's
+size, pointer, wheel, touches, focus, close request and two keys (F1 and
+Escape). Its own bounds are
 below. Each row's check failed against the mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | `--frame-ms` takes milliseconds, more than 0 up to 1000; a value out of that range, not a number, or missing exits 2 before the GPU opens | `courtyardRunFrameMs` (`examples/gfx/demos/courtyard-run.ts`) and the flag loop (`examples/gfx/demos/courtyard.ts`) | "gfx: courtyard --frame-ms X is refused with its reason", once each for `0`, `-5`, `1001`, `x` and with no value. With the range test removed, a copy opens the GPU for the first four |
+| `--scale` takes a number from 0.5 to 1; a value out of that range, not a number, or missing exits 2 before the GPU opens | the flag loop (`examples/gfx/demos/courtyard.ts`) | "gfx: courtyard --scale X is refused with its reason", once each for `0.4`, `1.1`, `x` and with no value. With the range test removed, a copy opens the GPU for all four |
 | `--play` takes at most 80 events of five numbers, each within 100000 of 0 and each kind a whole number from 0 to 7; anything else exits 2 before the GPU opens | `courtyardRunPlay` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: courtyard --play X is refused with its reason", once each for a part of an event, an empty number, a blank one, `x`, 100001, -100001, kinds `-1`, `8` and `0.5`, 81 events and no value. A copy without the range, kind, first-character, whole-event or count test takes the lists that test refuses |
 | A frame moves the camera no further than one of 1/20 of a second does, so a hitch is one short step | `courtyardStepOf` (`examples/gfx/demos/courtyard-camera.ts`) | "gfx: a frame of a second moves the courtyard's camera as one of 50 ms does", which fails with the clamp removed |
 | The camera's goal stays from 0.1 to 0.95 of a radian up and from 6 to 12 units out, whatever a drag, a pinch or the wheel asks | the two clamps in `courtyardCameraStep` (`examples/gfx/demos/courtyard-camera.ts`) | "gfx: in the courtyard a long drag down and the wheel up stop at the highest, nearest view" and its twin for the lowest and farthest; both fail with either clamp removed |

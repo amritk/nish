@@ -73,9 +73,10 @@ export const start = (): i32 => {
   app.setup = setup
   app.scene = scene
   app.title = "courtyard"
-  // The scale stays 1: the last pass smooths the scene's edges and its HUD is read at full size.
+  // A device too slow for the whole picture draws up to half as many pixels
+  // each way, and the page spreads them over the canvas.
   app.dynamicResolution = true
-  app.minScale = 1.0
+  app.minScale = 0.5
   app.maxScale = 1.0
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())

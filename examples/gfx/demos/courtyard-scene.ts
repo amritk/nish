@@ -41,6 +41,7 @@ import {
   gfxDraw,
   gfxPass,
   gfxPassHeight,
+  gfxPassScale,
   gfxPassWidth,
   gfxSceneEncodes,
   gfxShader,
@@ -391,20 +392,27 @@ const FINAL_WGSL: string = `
   let y = f32(i & 2u);
   return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
 }
+// On a slow device a frame draws only the top left of the scene and of its
+// bloom: u[0].xy is the whole scene's size and u[1].xy the drawn part's. No
+// read goes past the last pixel drawn.
+fn drawn() -> vec2<f32> {
+  return floor(u[1].xy + 0.001);
+}
 fn seen(uv: vec2<f32>) -> vec3<f32> {
-  return textureSampleLevel(scene, linear, uv, 0.0).rgb;
+  return textureSampleLevel(scene, linear, min(uv, (drawn() - 0.5) / u[0].xy), 0.0).rgb;
 }
 // How bright a pixel of the scene looks, 0 to 1.
 fn bright(at: vec2<i32>) -> f32 {
-  let c = textureLoad(scene, clamp(at, vec2<i32>(0), vec2<i32>(u[0].xy) - 1), 0).rgb;
+  let c = textureLoad(scene, clamp(at, vec2<i32>(0), vec2<i32>(drawn()) - 1), 0).rgb;
   let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
   return sqrt(luma / (1.0 + luma));
 }
 @fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let uv = p.xy / u[0].xy;
-  let off = uv - 0.5;
+  let off = p.xy / u[1].xy - 0.5;
   let dim = 1.0 - 0.45 * dot(off, off);
-  let more = textureSampleLevel(glow, linear, uv, 0.0).rgb * u[0].z;
+  let edge = (ceil(drawn() * 0.5) - 0.5) / vec2<f32>(textureDimensions(glow));
+  let more = textureSampleLevel(glow, linear, min(uv, edge), 0.0).rgb * u[0].z;
   var shown = gfxToneAces((seen(uv) + more) * dim);
   let at = vec2<i32>(p.xy);
   let a = bright(at + vec2<i32>(-1, -1));
@@ -699,6 +707,8 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
   gfxUniform(0, toF64(gfxPassWidth()))
   gfxUniform(1, toF64(gfxPassHeight()))
   gfxUniform(2, glow >= 0 ? BLOOM_SHARE : 0.0)
+  gfxUniform(4, toF64(gfxPassWidth()) * gfxPassScale())
+  gfxUniform(5, toF64(gfxPassHeight()) * gfxPassScale())
   gfxDraw(IDS[FINAL], 3)
   STATE[FRAMES] = STATE[FRAMES] + 1.0
 }
