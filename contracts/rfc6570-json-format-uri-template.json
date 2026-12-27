@@ -6722,6 +6722,11 @@
     },
     {
       "file": "std/json-format.ts",
+      "line": 1130,
+      "reason": "Equivalent: the unit let in is `%`, which the caller has handled as the start of an encoding."
+    },
+    {
+      "file": "std/json-format.ts",
       "line": 1135,
       "reason": "Equivalent: the unit let in is `{`, which the caller has handled as the start of an expression."
     },
