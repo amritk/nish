@@ -44,7 +44,6 @@ import {
   gfxPassWidth,
   gfxSceneEncodes,
   gfxShader,
-  gfxShaderError,
   gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
@@ -287,7 +286,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
       light += gfxLight(normal, toEye, way, colour, rough, metal) * vec3<f32>(1.0, 0.6, 0.28) * strong;
     }
   }
-  let nv = max(dot(normal, toEye), 0.0);
+  let nv = clamp(dot(normal, toEye), 0.0, 1.0);
   let mirror = reflect(-toEye, normal);
   let gloss = (1.0 - rough) * (1.0 - rough);
   let head = mix(vec3<f32>(0.04), colour, metal);
@@ -422,15 +421,6 @@ const shaders = (): boolean => {
   good = keep(SKY, gfxShaderFrom(sky)) && good
   const encode: string = gfxSceneEncodes() ? ENCODE_BY_TARGET : WGSL_SRGB + ENCODE_HERE
   good = keep(FINAL, gfxShader(WGSL_TONE + WGSL_NOISE + encode + FINAL_WGSL, GFX_FORMAT_SCENE)) && good
-  for (let at: i32 = CAST; at <= FINAL && at < IDS.length; at = at + 1) {
-    if (at >= 0 && IDS[at] >= 0) {
-      const wrong: string = gfxShaderError(IDS[at])
-      if (wrong.length > 0) {
-        console.log(`courtyard shader ${at}: ${wrong}`)
-        good = false
-      }
-    }
-  }
   return good
 }
 

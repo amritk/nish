@@ -39,6 +39,7 @@ const BAD_FLAGS = [
   ["--play", "1,2"],
   ["--play", "1,0,0,,5"],
   ["--play", "1,0,0,x,5"],
+  ["--play", "1,0,0, ,5"],
   ["--play", "1,0,0,100001,5"],
   ["--play", "1,0,0,-100001,5"],
   ["--play", "1,-1,0,1,1"],
@@ -456,20 +457,54 @@ const INPUTS = [
     0,
   ],
   [
-    "a button held while the window loses focus is let go: it turns nothing after, and chooses none",
+    // A window losing focus lets the button and the fingers go where they
+    // are, and only then says so: the release comes first, in the same frame.
+    "a button held on a sphere while the window loses focus turns nothing after, and chooses none",
     [
       [1, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
       [2, 7, 0, 0, 0],
       [3, 7, 1, 0, 0],
       [4, 1, 0, 60, 91],
-      [5, 1, 0, ...BALL],
-      [6, 2, 0, ...BALL],
     ],
     STILL,
     0,
   ],
   [
-    "a finger held while the window loses focus is let go: it turns nothing after, and chooses none",
+    "a button held on a sphere while the window loses focus and has it back in one frame chooses none",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
+      [2, 7, 0, 0, 0],
+      [2, 7, 1, 0, 0],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger held on a sphere while the window loses focus chooses none",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 6, 7, ...BALL],
+      [2, 7, 0, 0, 0],
+      [3, 7, 1, 0, 0],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger held on a sphere while the window loses focus and has it back in one frame chooses none",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 6, 7, ...BALL],
+      [2, 7, 0, 0, 0],
+      [2, 7, 1, 0, 0],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger still down after the window loses focus, its release never read, turns nothing after, and chooses none",
     [
       [1, 4, 7, ...BALL],
       [2, 7, 0, 0, 0],
@@ -789,9 +824,9 @@ const inputChecks = ({ check }, kit, exe) => {
       JSON.stringify(h)
     )
   }
-  // Turned, lowered to the ground and drawn back, the camera sees sphere 3 over
-  // the edge of a stone block: the first pixel is on the sphere's middle, the
-  // second on the block, with the sphere's foot behind it.
+  // Turned, lowered to the ground and drawn back, the camera sees spheres 2
+  // and 3 over the edge of a stone block: the first pixel is on sphere 2, the
+  // second on the block, with the foot of sphere 3 behind it.
   const over = (x, y) =>
     play(
       [
@@ -804,11 +839,11 @@ const inputChecks = ({ check }, kit, exe) => {
       ],
       64
     )
-  const seen = over(219, 101)
+  const seen = over(221, 95)
   const behind = over(219, 109)
   check(
     "gfx: a click on a courtyard sphere past a block chooses it, and one on the block before it does not",
-    seen !== null && behind !== null && seen.chosen === 1 && behind.chosen === 0,
+    seen !== null && behind !== null && seen.chosen === 1 && seen.glows[2] > 0.1 && behind.chosen === 0,
     `${JSON.stringify(seen)} ${JSON.stringify(behind)}`
   )
   const wheel = play([[1, 3, 0, 0, -120]])

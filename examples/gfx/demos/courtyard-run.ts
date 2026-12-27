@@ -82,7 +82,7 @@ const TAP_ROOM: f64 = 0.03
 const BRIGHT: f64 = 2.0
 const GLOW_RATE: f64 = 6.0
 
-const STATE = new Float64Array(18)
+const STATE = new Float64Array(20)
 const READY: i32 = 0
 /** The mouse's press: whether it is down, where it is, and where it began. */
 const MOUSE_DOWN: i32 = 1
@@ -92,7 +92,7 @@ const MOUSE_FROM_X: i32 = 4
 const MOUSE_FROM_Y: i32 = 5
 /** Whether the mouse's press may still be a click. */
 const MOUSE_CLICK: i32 = 6
-/** Whether the fingers down may still be a tap, and where the first began. */
+/** Whether the fingers down may still be a tap, and where the first began, or was lifted once TAPPED. */
 const TAPPING: i32 = 7
 const TAP_X: i32 = 8
 const TAP_Y: i32 = 9
@@ -110,6 +110,10 @@ const STEPS: i32 = 15
 const AWAY: i32 = 16
 /** Whether the mouse was pressed this frame, let go again or not. */
 const MOUSE_PRESSED: i32 = 17
+/** Whether a tap has ended at TAP_X, TAP_Y and has not chosen yet. */
+const TAPPED: i32 = 18
+/** Whether the window lost focus this frame, back in front again or not. */
+const LOST: i32 = 19
 
 /** Each finger followed: UP, DOWN or IDLE, its touch id, and where it was last. */
 const FINGER = new Int32Array(GFX_TOUCHES)
@@ -150,6 +154,7 @@ const letGo = (): void => {
   STATE[MOUSE_DOWN] = 0.0
   STATE[MOUSE_CLICK] = 0.0
   STATE[TAPPING] = 0.0
+  STATE[TAPPED] = 0.0
   for (let i: i32 = 0; i < FINGER.length; i = i + 1) {
     FINGER[i] = FINGER[i] === UP ? UP : IDLE
   }
@@ -202,8 +207,12 @@ export const courtyardRunPlay = (text: string): boolean => {
     return false
   }
   for (let i: i32 = 0; i < parts.length && i < PLAY.length; i = i + 1) {
-    const value: f64 = Number(parts[i])
-    if (parts[i] === "" || !(value >= -100000.0 && value <= 100000.0)) {
+    const part: string = parts[i]
+    // `Number` reads nothing and blanks as 0, so a number begins with a
+    // digit, "-" or ".".
+    const first: i32 = part.length > 0 ? part.charCodeAt(0) : 0
+    const value: f64 = Number(part)
+    if (first < 45 || first > 57 || !(value >= -100000.0 && value <= 100000.0)) {
       return false
     }
     if (i % PLAY_SIZE === 1 && !(value >= 0.0 && value <= 7.0 && value === Math.floor(value))) {
@@ -330,6 +339,18 @@ const choose = (x: f64, y: f64): void => {
   }
 }
 
+/**
+ * The tap that ended, if one did, chooses. A window losing focus lets every
+ * finger go just before it says so, and that is no tap: only the next press,
+ * or the end of the frame's records, shows that a tap was one.
+ */
+const tapEnded = (): void => {
+  if (STATE[TAPPED] !== 0.0) {
+    STATE[TAPPED] = 0.0
+    choose(STATE[TAP_X], STATE[TAP_Y])
+  }
+}
+
 /** How many fingers are down. */
 const fingersDown = (): i32 => {
   let count: i32 = 0
@@ -361,6 +382,7 @@ const finger = (at: i32, action: i32, x: f64, y: f64): void => {
   }
   const count: i32 = fingersDown()
   if (action === ACTION_PRESS) {
+    tapEnded()
     STATE[TAPPING] = count === 0 ? 1.0 : 0.0
     STATE[TAP_X] = x
     STATE[TAP_Y] = y
@@ -387,7 +409,9 @@ const finger = (at: i32, action: i32, x: f64, y: f64): void => {
     FINGER[at] = UP
     if (STATE[TAPPING] !== 0.0) {
       STATE[TAPPING] = 0.0
-      choose(x, y)
+      STATE[TAPPED] = 1.0
+      STATE[TAP_X] = x
+      STATE[TAP_Y] = y
     }
   }
 }
@@ -453,6 +477,7 @@ const fingers = (): boolean => {
       if (type === EVENT_FOCUS) {
         STATE[AWAY] = what === 0 ? 1.0 : 0.0
         if (what === 0) {
+          STATE[LOST] = 1.0
           letGo()
         }
       } else if (type === GFX_EVENT_TOUCH) {
@@ -462,6 +487,7 @@ const fingers = (): boolean => {
     }
     slot = slot + GFX_EVENT_WORDS
   }
+  tapEnded()
   return any
 }
 
@@ -500,8 +526,8 @@ const mouse = (action: i32, x: f64, y: f64): void => {
 /** Adds the wheel and the mouse to STATE's drag and zoom, choosing the sphere clicked. */
 const follow = (input: GfxInput, touched: boolean): void => {
   STATE[ZOOM] = STATE[ZOOM] * Math.exp(input.wheelY * WHEEL)
-  if (!input.focused || STATE[STEPS] === 1.0) {
-    letGo()
+  // The button's release in a frame that lost focus may be the window's own.
+  if (!input.focused || STATE[LOST] !== 0.0 || STATE[STEPS] === 1.0) {
     return
   }
   if (touched) {
@@ -534,6 +560,7 @@ export const courtyardRunUpdate = (seconds: f64): void => {
   STATE[DRAG_Y] = 0.0
   STATE[ZOOM] = 1.0
   STATE[MOUSE_PRESSED] = 0.0
+  STATE[LOST] = 0.0
   const touched: boolean = fingers()
   const input = gfxReadInput()
   demoInput(input)
