@@ -7,6 +7,7 @@ const changelog = "hex decoder from std/atoms/hex.ts"
 const RENUMBERED = {
   "bench/std-json-coerce.ts": ["bytes.ll"],
   "bench/std-json-recover.ts": ["bytes.ll"],
+  "src/codegen/checked-strings.ts": ["checked-strings.mjs", "fault-eval.ll"],
   "src/features/dyn/dispatch.ts": ["dispatch.mjs", "fault-eval.ll"],
   "src/features/dyn/emit.ts": ["emit.mjs", "fault-eval.ll"],
   "src/features/dyn/places.ts": ["fault-eval.ll", "places.mjs"],
@@ -69,6 +70,7 @@ const CALLS_THE_ATOM = {
   "json-typed.ll": ["tests/link/class_import_rename_uses/main.ts"],
   "regex.ll": [
     "bench/json-compare/main.ts",
+    "src/codegen/checked-strings.ts",
     "src/features/dyn/dispatch.ts",
     "src/features/dyn/emit.ts",
     "src/features/dyn/places.ts",
