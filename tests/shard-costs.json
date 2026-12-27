@@ -30,6 +30,7 @@
   "nishRunner": 32,
   "bench": 257,
   "runtimeCache": 50,
+  "stdFsm": 1,
   "sqliteObjects": 372,
   "crossLink": 40,
   "sqliteLink": 299,
