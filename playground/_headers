@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers for playground.nishlang.com
+# Cloudflare response headers for playground.nishlang.com
 # (docs/wp98-playground.md, S4). playground/build.mjs copies this file into
 # dist/ beside the page, and its --serve answers with the same headers.
 #

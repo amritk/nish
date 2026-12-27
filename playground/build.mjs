@@ -13,8 +13,8 @@
 //   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run;
 //                      one over FILE_LIMIT is <name>.gz, which that worker inflates
 //   licenses/**        the licence text of everything above, and index.html, which lists them
-//   _headers           the response headers Cloudflare Pages sends, and --serve too
-//   404.html           what Pages answers a missing path with
+//   _headers           the response headers Cloudflare sends, and --serve too
+//   404.html           what Cloudflare answers a missing path with (wrangler.jsonc)
 //
 //   node playground/build.mjs            build dist/
 //   node playground/build.mjs --check    rebuild into a temporary directory and
@@ -265,7 +265,7 @@ const examples = () =>
     .sort((a, b) => (b === "hello.ts") - (a === "hello.ts"))
     .map((name) => ({ name, source: readFileSync(join(here, "examples", name), "utf8") }))
 
-/** The largest file Cloudflare Pages takes, in bytes. */
+/** The largest file a Cloudflare Worker serves as an asset, in bytes. */
 const FILE_LIMIT = 25 * 1024 * 1024
 
 /** The packages `paths` lead into, by the last `node_modules/` in each, sorted. */
@@ -400,7 +400,7 @@ const page = (out) => {
   copyFileSync(join(here, "node_modules", "@xterm", "xterm", "css", "xterm.css"), join(out, "xterm.css"))
   licenses(out, packagesIn([...inputs, "node_modules/@xterm/xterm/css/xterm.css"]))
   copyFileSync(join(here, "_headers"), join(out, "_headers"))
-  copyFileSync(join(here, "deploy", "404.html"), join(out, "404.html"))
+  copyFileSync(join(here, "404.html"), join(out, "404.html"))
 }
 
 /** What each extension the page loads is served as; a module needs its type, and wasm streaming needs application/wasm. */
