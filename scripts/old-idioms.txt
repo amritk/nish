@@ -179,7 +179,6 @@ index-loop std/crypto/base64url.ts 1
 index-loop std/crypto/x509.ts 1
 index-loop std/gfx/actions.ts 1
 index-loop std/gfx/input.ts 1
-index-loop std/gfx/touch.ts 1
 index-loop std/net/hpack.ts 1
 index-loop std/net/quic.ts 1
 index-loop std/term.ts 3
