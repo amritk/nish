@@ -132,6 +132,35 @@ const growHanded = (word: string): i32 => {
   return words.items.length;
 };
 
+const sameWords = (words: string[]): string[] => words;
+
+const pushAnswered = (words: string[], word: string): void => pushOnto(sameWords(words), word);
+
+const pushRenamed = (words: string[], word: string): void => {
+  let other = words;
+  if (word.length > 9) {
+    other = [];
+  }
+  for (let k = 0; k < 900; k++) {
+    other.push(word);
+  }
+};
+
+// The helper grows it through a second name of its own, so it is kept too.
+const growAnswered = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  for (let k = 0; k < 4; k++) {
+    pushAnswered(process.argv, word);
+  }
+  return words.items.length;
+};
+
+const growRenamed = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  pushRenamed(process.argv, word);
+  return words.items.length;
+};
+
 // Stores into it through the local, so what it stores is kept.
 const storeLast = (word: string): i32 => {
   const all = process.argv;
@@ -156,6 +185,10 @@ export const main = (): i32 => {
   console.log(`element ${lastElement("d")}`);
   growHanded("f");
   show("handed", n);
+  growAnswered("g");
+  show("answered", n);
+  growRenamed("h");
+  show("renamed", n);
   storeLast("e");
   show("store", n);
   return 0;

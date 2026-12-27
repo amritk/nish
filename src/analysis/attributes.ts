@@ -8086,9 +8086,10 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
 }
 
 /**
- * Whether a callee `f` hands `process.argv` to may write it, or keep or answer
- * it. `writesReach` and not `writesShared`, which also counts a method called
- * on an element: an element here is a string, which has no slot to write.
+ * Whether a callee `f` hands `process.argv` to may grow it or store into it, or
+ * keep or answer it. `storesReach` covers both writes, because an element is a
+ * string, and leaves out a number stored in some other object the callee was
+ * not handed, which `writesReach` counts against every parameter.
  */
 const handsArgvOn = (f: FunctionFacts): boolean => {
   let i = 0
@@ -8096,7 +8097,7 @@ const handsArgvOn = (f: FunctionFacts): boolean => {
     const g = f.argvFacts[i]
     const index = f.argvIndices[i]
     const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
-    if (target === null || target.writesReach || target.captured) {
+    if (target === null || target.storesReach || target.captured) {
       return true
     }
     i = i + 1
