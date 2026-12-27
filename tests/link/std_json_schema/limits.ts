@@ -2,7 +2,9 @@
 // each check that is charged by its own size. The charge cases ask one schema
 // about a small value and a large one under one budget, so a charge that went
 // missing would answer the large one too.
-import { JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { JSON_SCHEMA_MAX_NAME_BYTES, JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
@@ -241,6 +243,28 @@ const jsuRunCaps = (t: Suite): void => {
   t.ok("work: the default budget", JSON_SCHEMA_MAX_WORK === 16777216);
 };
 
+/** What `schema` answers for an object whose one member has a name of `n` bytes, parsed under limits that let it in. */
+const jsuNamed = (schema: string, n: i32): string => {
+  const compiled = jsuCompile(new SchemaCompiler(), schema);
+  if (compiled.isErr()) {
+    return `refused: ${compiled.error}`;
+  }
+  const limits = new JsonLimits();
+  limits.maxStringBytes = 2000000;
+  const doc = new JsonDocument(limits);
+  const root: i32 = doc.parseText(`{"${jsuTimes(n, "a", "")}":1}`);
+  return jsuShow(compiled.value.validate(doc, root));
+};
+
+/** The longest name `propertyNames` checks, and one byte more. */
+const jsuNames = (t: Suite): void => {
+  const most: i32 = JSON_SCHEMA_MAX_NAME_BYTES;
+  t.ok("name: the longest", most === 1048576 && most === new JsonLimits().maxStringBytes);
+  jsuSame(t, "name: at the cap", jsuNamed('{"propertyNames":true}', most), "valid");
+  jsuSame(t, "name: past the cap", jsuNamed('{"propertyNames":true}', most + 1), "unusable: a member's name is too long to check");
+  jsuSame(t, "name: past the cap, with no propertyNames", jsuNamed('{"additionalProperties":true}', most + 1), "valid");
+};
+
 /** Under one budget `schema` answers `small` and gives up on `large`, a check of one value. */
 const jsuCharged = (t: Suite, name: string, budget: i64, schema: string, small: string, large: string): void => {
   const compiler = new SchemaCompiler();
@@ -442,6 +466,7 @@ export const jsuLimits = (t: Suite): void => {
   jsuCompileWork(t);
   jsuCycles(t);
   jsuRunCaps(t);
+  jsuNames(t);
   jsuCharges(t);
   jsuUnseen(t);
   jsuStopped(t);

@@ -2669,10 +2669,10 @@ function client(region: SharedRegion, me: i32): i32 -> @client
   local +63:7 failures: i32 (let)
   callee +67:3 SharedRegion.addI32 -> @nish.SharedRegion.addI32
 function supervise(name: string): i32 -> @supervise
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.unlinkRegion
   escaping: name
-  calls: answersAt nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.createRegion nish.tryInitMpscRing nish.tryPreforkWith nish.unlinkRegion nish_alloc_struct nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_write regionBytes
+  calls: answersAt nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.createRegion nish.tryInitMpscRing nish.tryPreforkWith nish.unlinkRegion nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_write regionBytes
   stackSites=0 stackLocals=0
   local +0:9 stale: Result<void, ShmError> (const)
   callee +0:17 unlinkRegion -> @nish.unlinkRegion
@@ -2702,9 +2702,9 @@ function supervise(name: string): i32 -> @supervise
   callee +48:22 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
   local +51:9 want: i64 (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via supervise
-  calls: client nish.openRegion nish.preforkArgs nish.tryPreforkWith nish_alloc_struct nish_str_at nish_str_concat nish_write owner supervise
+  calls: client nish.openRegion nish.preforkArgs nish.tryPreforkWith nish_alloc_struct nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_write owner supervise
   stackSites=0 stackLocals=0
   local +0:9 args: string[] (const)
   callee +0:16 preforkArgs -> @nish.preforkArgs

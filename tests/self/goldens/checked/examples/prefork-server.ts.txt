@@ -41925,9 +41925,9 @@ function serve(index: i32, port: i32): i32 -> @serve
   callee +48:20 Http1Server.rearm -> @nish.Http1Server.rearm
   callee +49:28 Http1Server.fd -> @nish.Http1Server.fd
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: llvm.fptosi.sat.i32.f64 nish.preforkArgs nish.tryPreforkWorkers nish_parse_number nish_print nish_str_concat nish_write serve
+  calls: llvm.fptosi.sat.i32.f64 nish.preforkArgs nish.tryPreforkWorkers nish_arena_mark nish_arena_release nish_parse_number nish_print nish_str_concat nish_write serve
   stackSites=0 stackLocals=0
   local +0:9 args: string[] (const)
   callee +0:26 preforkArgs -> @nish.preforkArgs

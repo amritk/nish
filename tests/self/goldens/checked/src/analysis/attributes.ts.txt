@@ -19,6 +19,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -4534,6 +4543,7 @@ struct FactCollector (class) size=96 align=8
   method noteLeak -> @FactCollector.noteLeak
   method keepsNamed -> @FactCollector.keepsNamed
   method callKeeps -> @FactCollector.callKeeps
+  method newKeeps -> @FactCollector.newKeeps
   method meetsArgument -> @FactCollector.meetsArgument
   method typesMeet -> @FactCollector.typesMeet
   method reachedOf -> @FactCollector.reachedOf
@@ -5450,13 +5460,18 @@ function pointerTarget(table: TypeTable, type: i32): i32 -> @pointerTarget
   callee +1:18 TypeTable.dynSole -> @TypeTable.dynSole
   callee +1:32 TypeTable.dynInterface -> @TypeTable.dynInterface
 function readsArrayOnly(parents: ParentTable, node: Node): boolean -> @readsArrayOnly
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: ParentTable.parentOf nish_panic_index nish_str_eq
-  pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ParentTable.parentOf isAssignmentTarget nish_panic_index nish_str_eq
+  pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0 ParentTable.parentOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isAssignmentTarget#0 ParentTable.parentOf#1 isAssignmentTarget#1
   stackSites=0 stackLocals=0
   local +0:9 parent: Node | null (const)
   callee +0:18 ParentTable.parentOf -> @ParentTable.parentOf
+  local +14:7 slot: Node (let)
+  local +15:7 above: Node | null (let)
+  callee +15:15 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +18:13 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +20:11 isAssignmentTarget -> @isAssignmentTarget
 function takesArray(table: TypeTable, callee: FunctionSig, index: i32): boolean -> @takesArray [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -6548,12 +6563,12 @@ function FactCollector.noteLeak(this: FactCollector, node: Node): void -> @FactC
 function FactCollector.keepsNamed(this: FactCollector, node: Node, at: Node, parent: Node, pointer: PointerParamFacts): boolean -> @FactCollector.keepsNamed [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.callKeeps
-  calls: FactCollector.callKeeps ParentTable.parentOf nish_panic_index nish_str_eq
-  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.callKeeps#0 FactCollector.callKeeps#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.callKeeps#2 FactCollector.callKeeps#2
+  calls: FactCollector.callKeeps FactCollector.newKeeps ParentTable.parentOf nish_panic_index nish_str_eq
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.callKeeps#0 FactCollector.callKeeps#0 FactCollector.newKeeps#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.callKeeps#2 FactCollector.callKeeps#2 FactCollector.newKeeps#2
   pointer at: size=40 writesThrough=false captured=false
-  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 FactCollector.callKeeps#1 ParentTable.parentOf#1 FactCollector.callKeeps#1
-  pointer pointer: size=104 writesThrough=false captured=false passedTo=FactCollector.callKeeps#3 FactCollector.callKeeps#3
+  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 FactCollector.callKeeps#1 ParentTable.parentOf#1 FactCollector.callKeeps#1 FactCollector.newKeeps#1
+  pointer pointer: size=104 writesThrough=false captured=false passedTo=FactCollector.callKeeps#3 FactCollector.callKeeps#3 FactCollector.newKeeps#3
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
   local +1:11 pk: NodeKind (const)
@@ -6564,13 +6579,14 @@ function FactCollector.keepsNamed(this: FactCollector, node: Node, at: Node, par
   local +26:13 local: Local | null (const)
   local +30:13 above: Node | null (const)
   callee +30:21 ParentTable.parentOf -> @ParentTable.parentOf
-  callee +35:9 FactCollector.callKeeps -> @FactCollector.callKeeps
+  callee +35:11 FactCollector.callKeeps -> @FactCollector.callKeeps
+  callee +36:43 FactCollector.newKeeps -> @FactCollector.newKeeps
 function FactCollector.callKeeps(this: FactCollector, call: Node, arg: Node, pointer: PointerParamFacts): boolean -> @FactCollector.callKeeps [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: FactCollector.isPlainValue FactCollector.meetsArgument FactCollector.pathOf FactCollector.typesMeet FunctionSig.body boundParamIndex methodReceiver nish_array_grow nish_panic_index unwrapParens
+  calls: FactCollector.isPlainValue FactCollector.meetsArgument FactCollector.pathOf FactCollector.typesMeet FunctionSig.body FunctionSig.isCompileTime boundParamIndex capturesOf methodReceiver nish_array_grow nish_panic_index unwrapParens
   pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0 FactCollector.typesMeet#0 FactCollector.meetsArgument#0 FactCollector.meetsArgument#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1 boundParamIndex#0 methodReceiver#0 unwrapParens#0 FactCollector.meetsArgument#1
+  pointer call: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1 boundParamIndex#0 methodReceiver#0 unwrapParens#0 FactCollector.meetsArgument#1 boundParamIndex#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 boundParamIndex#2 FactCollector.meetsArgument#2 FactCollector.meetsArgument#2
   pointer pointer: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -6590,7 +6606,31 @@ function FactCollector.callKeeps(this: FactCollector, call: Node, arg: Node, poi
   callee +4:64 FactCollector.meetsArgument -> @FactCollector.meetsArgument
   local +7:16 other: Node (const)
   callee +8:11 unwrapParens -> @unwrapParens
-  callee +8:42 FactCollector.meetsArgument -> @FactCollector.meetsArgument
+  callee +8:43 FactCollector.meetsArgument -> @FactCollector.meetsArgument
+  local +12:13 at: i32 (const)
+  callee +12:18 boundParamIndex -> @boundParamIndex
+  callee +12:48 unwrapParens -> @unwrapParens
+  callee +13:22 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +13:50 capturesOf -> @capturesOf
+function FactCollector.newKeeps(this: FactCollector, node: Node, arg: Node, pointer: PointerParamFacts): boolean -> @FactCollector.newKeeps [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: FactCollector.meetsArgument FunctionSig.body constructorOf intrinsicType nish_array_grow nish_panic_index nish_panic_overflow unwrapParens
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.meetsArgument#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=intrinsicType#1
+  pointer arg: size=40 writesThrough=true captured=true passedTo=FactCollector.meetsArgument#2
+  pointer pointer: size=104 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -18:11 program: CheckedProgram (const)
+  local -17:11 ctor: FunctionSig | null (const)
+  callee -17:18 constructorOf -> @constructorOf
+  callee -17:53 intrinsicType -> @intrinsicType
+  callee -16:26 FunctionSig.body -> @FunctionSig.body
+  local -13:9 at: i32 (let)
+  local -12:9 i: i32 (let)
+  local -11:16 other: Node (const)
+  callee -10:11 unwrapParens -> @unwrapParens
+  callee -8:18 FactCollector.meetsArgument -> @FactCollector.meetsArgument
 function FactCollector.meetsArgument(this: FactCollector, other: Node, arg: Node): boolean -> @FactCollector.meetsArgument [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.pointerArgument
@@ -7215,7 +7255,7 @@ function FactCollector.noteArgvUse(this: FactCollector, ref: Node): void -> @Fac
   local -3:11 found: ParamUse (const)
   callee -3:19 classifyUse -> @classifyUse
   local -2:11 callee: FunctionSig | null (const)
-  callee +2:45 readsArrayOnly -> @readsArrayOnly
+  callee +2:17 readsArrayOnly -> @readsArrayOnly
 function FactCollector.collectNamespacePropertyFacts(this: FactCollector, node: Node): void -> @FactCollector.collectNamespacePropertyFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -8034,7 +8074,7 @@ function GraphReads.resolveValue(this: GraphReads, value: ValueDesc): void -> @G
 function buildFactGraph(facts: FactsTable, runtime: RuntimeTable): FactGraph -> @buildFactGraph
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:7
-  calls: FactGraph.constructor GraphReads.closeOver GraphReads.constructor GraphReads.resolve GraphReads.resolveValue RuntimeTable.lookup StringSet.at StringSet.has StringSet.size nish_alloc_struct nish_array_grow nish_panic_overflow
+  calls: FactGraph.constructor GraphReads.closeOver GraphReads.constructor GraphReads.resolve GraphReads.resolveValue RuntimeTable.lookup StringSet.at StringSet.has StringSet.size nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 nish_alloc_struct nish_array_grow nish_panic_overflow
   pointer facts: size=24 writesThrough=true captured=true passedTo=GraphReads.constructor#1
   pointer runtime: size=16 writesThrough=false captured=false passedTo=RuntimeTable.lookup#0
   stackSites=3 stackLocals=3
@@ -8053,38 +8093,38 @@ function buildFactGraph(facts: FactsTable, runtime: RuntimeTable): FactGraph -> 
   callee -4:30 StringSet.has -> @StringSet.has
   local -1:16 site: CallSite (const)
   callee +0:21 GraphReads.resolve -> @GraphReads.resolve
-  local +3:16 name: string (const)
-  callee +4:24 GraphReads.resolve -> @GraphReads.resolve
-  local +6:16 pp: PointerParamFacts (const)
-  local +8:18 name: string (const)
-  callee +9:31 GraphReads.resolve -> @GraphReads.resolve
-  local +12:18 name: string (const)
-  callee +13:31 GraphReads.resolve -> @GraphReads.resolve
+  callee +2:19 map<string, FunctionFacts | null, (name) => ...> -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0
+  callee +2:47 GraphReads.resolve -> @GraphReads.resolve
+  local +3:16 pp: PointerParamFacts (const)
+  local +5:18 name: string (const)
+  callee +6:31 GraphReads.resolve -> @GraphReads.resolve
+  local +9:18 name: string (const)
+  callee +10:31 GraphReads.resolve -> @GraphReads.resolve
+  local +13:16 edge: ArgEdge (const)
+  callee +14:21 GraphReads.resolve -> @GraphReads.resolve
   local +16:16 edge: ArgEdge (const)
   callee +17:21 GraphReads.resolve -> @GraphReads.resolve
-  local +19:16 edge: ArgEdge (const)
-  callee +20:21 GraphReads.resolve -> @GraphReads.resolve
-  local +22:16 d: DirtMark (const)
-  callee +23:41 GraphReads.resolve -> @GraphReads.resolve
-  local +24:13 value: ValueDesc | null (const)
+  local +19:16 d: DirtMark (const)
+  callee +20:41 GraphReads.resolve -> @GraphReads.resolve
+  local +21:13 value: ValueDesc | null (const)
+  callee +23:9 GraphReads.resolveValue -> @GraphReads.resolveValue
+  local +25:18 arg: ValueDesc (const)
   callee +26:9 GraphReads.resolveValue -> @GraphReads.resolveValue
-  local +28:18 arg: ValueDesc (const)
-  callee +29:9 GraphReads.resolveValue -> @GraphReads.resolveValue
-  local +32:16 store: ParamStore (const)
-  callee +33:7 GraphReads.resolveValue -> @GraphReads.resolveValue
-  callee +35:5 GraphReads.closeOver -> @GraphReads.closeOver
-  local +37:16 name: string (const)
-  callee +38:29 GraphReads.resolve -> @GraphReads.resolve
-  local +41:16 name: string (const)
-  callee +42:29 GraphReads.resolve -> @GraphReads.resolve
-  local +48:9 counts: i32[] (const)
-  local +52:14 g: i32 (const)
-  local +57:9 next: i32[] (const)
-  local +58:7 total: i32 (let)
-  local +59:14 count: i32 (const)
-  local +68:7 k: i32 (let)
-  local +70:11 g: i32 (const)
-  local +72:13 at: i32 (const)
+  local +29:16 store: ParamStore (const)
+  callee +30:7 GraphReads.resolveValue -> @GraphReads.resolveValue
+  callee +32:5 GraphReads.closeOver -> @GraphReads.closeOver
+  local +34:16 name: string (const)
+  callee +35:29 GraphReads.resolve -> @GraphReads.resolve
+  local +38:16 name: string (const)
+  callee +39:29 GraphReads.resolve -> @GraphReads.resolve
+  local +45:9 counts: i32[] (const)
+  local +49:14 g: i32 (const)
+  local +54:9 next: i32[] (const)
+  local +55:7 total: i32 (let)
+  local +56:14 count: i32 (const)
+  local +65:7 k: i32 (let)
+  local +67:11 g: i32 (const)
+  local +69:13 at: i32 (const)
 function propagate(facts: FactsTable, runtime: RuntimeTable): void -> @propagate
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via clearRecursiveWillReturn
@@ -8332,7 +8372,7 @@ function handsArgvOn(f: FunctionFacts): boolean -> @handsArgvOn
   local +2:11 g: FunctionFacts | null (const)
   local +3:11 index: i32 (const)
   local +4:11 target: PointerParamFacts | null (const)
-  callee +4:66 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  callee +4:46 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
 function markParam(f: FunctionFacts, name: string, deep: boolean): boolean -> @markParam
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8610,17 +8650,15 @@ function valueClean(f: FunctionFacts, value: ValueDesc): boolean -> @valueClean
   stackSites=0 stackLocals=0
   callee +0:33 valueUnknown -> @valueUnknown
 function polluteName(f: FunctionFacts, name: string): boolean -> @polluteName
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: name
-  calls: nish_str_eq storeName
-  pointer f: size=544 writesThrough=false captured=false passedTo=storeName#0
+  calls: nish_str_eq
+  pointer f: size=544 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:7 changed: boolean (let)
   local -2:14 pp: PointerParamFacts (const)
-  callee +5:10 storeName -> @storeName
 function pollutePath(f: FunctionFacts, path: MemPath): boolean -> @pollutePath
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via polluteName
   calls: polluteName
   pointer f: size=544 writesThrough=false captured=false passedTo=polluteName#0 polluteName#0
@@ -8769,8 +8807,8 @@ function settleKeeps(f: FunctionFacts): boolean -> @settleKeeps
 function composeArguments(f: FunctionFacts): boolean -> @composeArguments
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: FunctionFacts.pointerParam FunctionFacts.pointerParamAt callWrites edgeWrites keepsArgument keepsOwn keptOnly markPastWrite markPath markStores nish_panic_index ownEdgeWrites pastBelow polluteName pollutePath reachesForeign settleDirt valueClean
-  pointer f: size=544 writesThrough=true captured=false passedTo=settleDirt#0 markPath#0 markStores#0 reachesForeign#0 markPastWrite#0 callWrites#0 markStores#0 pastBelow#0 markPastWrite#0 valueClean#0 polluteName#0 keepsOwn#0 pastBelow#0 markPastWrite#0 callWrites#0 markStores#0 pollutePath#0 markPastWrite#0 ownEdgeWrites#0 markPastWrite#0 FunctionFacts.pointerParam#0 markPastWrite#0
+  calls: FunctionFacts.pointerParam FunctionFacts.pointerParamAt callWrites edgeWrites keepsArgument keepsOwn keptOnly markPastWrite markPath markStores nish_panic_index ownEdgeWrites pastBelow polluteName pollutePath reachesForeign settleDirt storeName valueClean
+  pointer f: size=544 writesThrough=true captured=false passedTo=settleDirt#0 markPath#0 markStores#0 reachesForeign#0 markPastWrite#0 callWrites#0 markStores#0 pastBelow#0 markPastWrite#0 valueClean#0 polluteName#0 storeName#0 keepsOwn#0 pastBelow#0 markPastWrite#0 callWrites#0 markStores#0 pollutePath#0 markPastWrite#0 ownEdgeWrites#0 markPastWrite#0 FunctionFacts.pointerParam#0 markPastWrite#0
   stackSites=0 stackLocals=0
   local -21:7 changed: boolean (let)
   local -20:14 d: DirtMark (const)
@@ -8795,32 +8833,33 @@ function composeArguments(f: FunctionFacts): boolean -> @composeArguments
   callee +19:18 pastBelow -> @pastBelow
   callee +20:31 markPastWrite -> @markPastWrite
   local +24:14 store: ParamStore (const)
-  callee +25:10 valueClean -> @valueClean
-  callee +25:40 polluteName -> @polluteName
-  local +29:14 edge: ArgEdge (const)
-  callee +30:9 keepsOwn -> @keepsOwn
-  local +33:11 past: i32 (const)
-  callee +33:18 pastBelow -> @pastBelow
-  callee +34:31 markPastWrite -> @markPastWrite
-  local +38:14 edge: ArgEdge (const)
-  local +40:11 g: FunctionFacts | null (const)
-  local +41:11 target: PointerParamFacts | null (const)
-  callee +41:46 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +42:11 reached: boolean (const)
-  callee +43:20 callWrites -> @callWrites
-  callee +46:66 markStores -> @markStores
-  callee +52:7 pollutePath -> @pollutePath
-  local +56:11 owner: PrivateArray | null (const)
-  callee +57:42 keepsArgument -> @keepsArgument
-  callee +60:34 markPastWrite -> @markPastWrite
-  callee +64:10 edgeWrites -> @edgeWrites
-  callee +64:30 keptOnly -> @keptOnly
-  local +76:13 deep: boolean (const)
-  callee +77:11 ownEdgeWrites -> @ownEdgeWrites
-  callee +77:43 markPastWrite -> @markPastWrite
-  local +82:11 pointer: PointerParamFacts | null (const)
-  callee +82:71 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
-  callee +84:11 markPastWrite -> @markPastWrite
+  callee +25:9 valueClean -> @valueClean
+  callee +28:9 polluteName -> @polluteName
+  callee +32:9 storeName -> @storeName
+  local +36:14 edge: ArgEdge (const)
+  callee +37:9 keepsOwn -> @keepsOwn
+  local +40:11 past: i32 (const)
+  callee +40:18 pastBelow -> @pastBelow
+  callee +41:31 markPastWrite -> @markPastWrite
+  local +45:14 edge: ArgEdge (const)
+  local +47:11 g: FunctionFacts | null (const)
+  local +48:11 target: PointerParamFacts | null (const)
+  callee +48:46 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  local +49:11 reached: boolean (const)
+  callee +50:20 callWrites -> @callWrites
+  callee +53:66 markStores -> @markStores
+  callee +59:7 pollutePath -> @pollutePath
+  local +63:11 owner: PrivateArray | null (const)
+  callee +64:42 keepsArgument -> @keepsArgument
+  callee +67:34 markPastWrite -> @markPastWrite
+  callee +71:10 edgeWrites -> @edgeWrites
+  callee +71:30 keptOnly -> @keptOnly
+  local +83:13 deep: boolean (const)
+  callee +84:11 ownEdgeWrites -> @ownEdgeWrites
+  callee +84:43 markPastWrite -> @markPastWrite
+  local +89:11 pointer: PointerParamFacts | null (const)
+  callee +89:71 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
+  callee +91:11 markPastWrite -> @markPastWrite
 function writesAnArgument(f: FunctionFacts, callee: string): boolean -> @writesAnArgument
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pastBelow
@@ -9107,3 +9146,11 @@ function (unit) => ...(unit: AnalysisUnit): CheckedProgram -> @settleBuilderScop
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1120
   pointer unit: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function (name) => ...(name: string, reads: GraphReads): FunctionFacts | null -> @buildFactGraph$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphReads.resolve
+  escaping: name
+  calls: GraphReads.resolve
+  pointer reads: size=48 writesThrough=false captured=false passedTo=GraphReads.resolve#0
+  stackSites=0 stackLocals=0
+  callee +0:47 GraphReads.resolve -> @GraphReads.resolve

@@ -7962,9 +7962,9 @@ function Bench.run(this: Bench, mode: i32, n: i32, depth: i32, fold: boolean): b
   callee +92:11 PgConnection.closed -> @nish.PgConnection.closed
   callee +94:11 PgConnection.received -> @nish.PgConnection.received
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: Bench.constructor Bench.flush Bench.run bytesOf cpuMicros llvm.fptosi.sat.i32.f64 nish.PgConnection.terminate nish.PgPool.connection nish.PgPool.constructor nish.PgPool.dispose nish.PgPool.register nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_monotonic_nanos nish_net_address nish_net_close nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 serverNanos serverTicks
+  calls: Bench.constructor Bench.flush Bench.run bytesOf cpuMicros llvm.fptosi.sat.i32.f64 nish.PgConnection.terminate nish.PgPool.connection nish.PgPool.constructor nish.PgPool.dispose nish.PgPool.register nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_arena_mark nish_arena_release nish_monotonic_nanos nish_net_address nish_net_close nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 serverNanos serverTicks
   stackSites=7 stackLocals=3
   local -41:9 name: string (const)
   local -40:7 mode: i32 (let)
