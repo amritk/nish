@@ -407,9 +407,9 @@ function gridOf(wide: i32, high: i32, columns: i32, rows: i32): string -> @gridO
   local +18:19 p: i32 (const)
   local +26:13 d: f64 (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: flagGiven flagNumber flagText gridOf hashOf llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_floor nish_monotonic_nanos nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_u64 nish_write raytraceCamera raytraceSample raytraceSetSimd raytraceTonemap sizeOf
+  calls: flagGiven flagNumber flagText gridOf hashOf llvm.fptosi.sat.i32.f64 nish_floor nish_monotonic_nanos nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_u64 nish_write raytraceCamera raytraceSample raytraceSetSimd raytraceTonemap sizeOf
   stackSites=0 stackLocals=0
   local +0:9 args: string[] (const)
   local +1:9 size: string (const)

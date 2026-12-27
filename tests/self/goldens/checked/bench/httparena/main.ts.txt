@@ -73005,9 +73005,9 @@ function failureCodeType<string>(_code: string): string -> @nish.failureCodeType
 import ArenaServer from "./server" -> struct ArenaServer
 import arenaMain from "./server" -> generic function arenaMain
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via arenaMain$fn.16.nish_main$arrow0$fn.16.nish_main$arrow1
-  calls: arenaMain$fn.16.nish_main$arrow0$fn.16.nish_main$arrow1 nish_arena_mark nish_arena_release
+  calls: arenaMain$fn.16.nish_main$arrow0$fn.16.nish_main$arrow1
   stackSites=0 stackLocals=0
   callee +0:3 arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker, server) => ...> -> @arenaMain$fn.16.nish_main$arrow0$fn.16.nish_main$arrow1
 function (worker, port, h2cPort, tlsPort, securePort) => ...(worker: i32, port: i32, h2cPort: i32, tlsPort: i32, securePort: i32): void -> @nish_main$arrow0

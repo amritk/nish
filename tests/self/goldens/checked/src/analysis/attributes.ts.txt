@@ -4089,6 +4089,7 @@ import isResultConstructorCall from "../codegen/result" -> function @isResultCon
 import resultMethodName from "../codegen/result" -> function @resultMethodName
 import isResultConstructor from "../checker/result" -> function @isResultConstructor
 import resultLayout from "../checker/result" -> function @resultLayout
+import arrayMethodOfLocal from "../checker/std-modules" -> function @arrayMethodOfLocal
 import isForeignBuffer from "../checker/types" -> function @isForeignBuffer
 import isHostWindow from "../checker/types" -> function @isHostWindow
 import isInteger from "../checker/types" -> function @isInteger
@@ -4378,36 +4379,37 @@ struct FunctionFacts (class) size=520 align=8 exported
   field makesBuilders: boolean index=63 offset=307
   field builderScope: boolean index=64 offset=308
   field feedsTasks: boolean index=65 offset=309
-  field callSites: CallSite[] index=66 offset=312
-  field escapingNodes: Node[] index=67 offset=320
-  field carriedStores: Node[] index=68 offset=328
-  field carriers: Local[] index=69 offset=336
-  field arenaNodes: Node[] index=70 offset=344
-  field arenaFlows: i32[] index=71 offset=352
-  field loopScopes: LoopScope[] index=72 offset=360
-  field contained: boolean index=73 offset=368
-  field escapeSite: Node | null index=74 offset=376
-  field returnsScalar: boolean index=75 offset=384
-  field sourceName: string index=76 offset=392
-  field allocatesItself: boolean index=77 offset=400
-  field managesArena: boolean index=78 offset=401
-  field netAllocates: boolean index=79 offset=402
-  field hoistedHeaders: HoistedHeader[] index=80 offset=408
-  field hoistedScopeStarts: i32[] index=81 offset=416
-  field panicSites: PanicSite[] index=82 offset=424
-  field contractBreaks: ContractBreak[] index=83 offset=432
-  field cycleOrder: i32 index=84 offset=440
-  field cycleLow: i32 index=85 offset=444
-  field onCycleStack: boolean index=86 offset=448
-  field callerProven: boolean index=87 offset=449
-  field forwardGuard: string index=88 offset=456
-  field caps: i32 index=89 offset=464
-  field capVia: string[] index=90 offset=472
-  field capSite: Node | null[] index=91 offset=480
-  field capDist: i32[] index=92 offset=488
-  field capCallees: string[] index=93 offset=496
-  field capSites: Node[] index=94 offset=504
-  field ringListen: boolean index=95 offset=512
+  field handsArgv: boolean index=66 offset=310
+  field callSites: CallSite[] index=67 offset=312
+  field escapingNodes: Node[] index=68 offset=320
+  field carriedStores: Node[] index=69 offset=328
+  field carriers: Local[] index=70 offset=336
+  field arenaNodes: Node[] index=71 offset=344
+  field arenaFlows: i32[] index=72 offset=352
+  field loopScopes: LoopScope[] index=73 offset=360
+  field contained: boolean index=74 offset=368
+  field escapeSite: Node | null index=75 offset=376
+  field returnsScalar: boolean index=76 offset=384
+  field sourceName: string index=77 offset=392
+  field allocatesItself: boolean index=78 offset=400
+  field managesArena: boolean index=79 offset=401
+  field netAllocates: boolean index=80 offset=402
+  field hoistedHeaders: HoistedHeader[] index=81 offset=408
+  field hoistedScopeStarts: i32[] index=82 offset=416
+  field panicSites: PanicSite[] index=83 offset=424
+  field contractBreaks: ContractBreak[] index=84 offset=432
+  field cycleOrder: i32 index=85 offset=440
+  field cycleLow: i32 index=86 offset=444
+  field onCycleStack: boolean index=87 offset=448
+  field callerProven: boolean index=88 offset=449
+  field forwardGuard: string index=89 offset=456
+  field caps: i32 index=90 offset=464
+  field capVia: string[] index=91 offset=472
+  field capSite: Node | null[] index=92 offset=480
+  field capDist: i32[] index=93 offset=488
+  field capCallees: string[] index=94 offset=496
+  field capSites: Node[] index=95 offset=504
+  field ringListen: boolean index=96 offset=512
   constructor -> @FunctionFacts.constructor
   method offerCapability -> @FunctionFacts.offerCapability
   method pointerParam -> @FunctionFacts.pointerParam
@@ -4541,6 +4543,7 @@ struct FactCollector (class) size=96 align=8
   method collectDivisionFacts -> @FactCollector.collectDivisionFacts
   method collectOverflowFacts -> @FactCollector.collectOverflowFacts
   method collectRangeFacts -> @FactCollector.collectRangeFacts
+  method onlyReadsArgv -> @FactCollector.onlyReadsArgv
   method collectNamespacePropertyFacts -> @FactCollector.collectNamespacePropertyFacts
   method noteBuiltinSite -> @FactCollector.noteBuiltinSite
   method noteWrittenArguments -> @FactCollector.noteWrittenArguments
@@ -5427,6 +5430,17 @@ function pointerTarget(table: TypeTable, type: i32): i32 -> @pointerTarget
   local +1:11 sole: i32 (const)
   callee +1:18 TypeTable.dynSole -> @TypeTable.dynSole
   callee +1:32 TypeTable.dynInterface -> @TypeTable.dynInterface
+function readsArrayOnly(parents: ParentTable, node: Node): boolean -> @readsArrayOnly
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: ParentTable.parentOf arrayMethodOfLocal nish_arena_mark nish_arena_release nish_panic_index nish_str_eq
+  pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
+  stackSites=0 stackLocals=0
+  local +0:9 parent: Node | null (const)
+  callee +0:18 ParentTable.parentOf -> @ParentTable.parentOf
+  local +5:11 call: Node | null (const)
+  callee +5:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +10:7 arrayMethodOfLocal -> @arrayMethodOfLocal
 function takesArray(table: TypeTable, callee: FunctionSig, index: i32): boolean -> @takesArray [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -6796,7 +6810,7 @@ function FactCollector.noteHandleClose(this: FactCollector, node: Node): void ->
 function FactCollector.addCallee(this: FactCollector, callee: FunctionSig, call: Node): void -> @FactCollector.addCallee [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addComposedCallee
-  calls: FactCollector.addCallees FactCollector.addComposedCallee FactCollector.elementTypeOf FactCollector.noteArguments FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.offerCapability FunctionSig.foreign StringSet.add TypeTable.isFnRef TypeTable.isNullable TypeTable.isOpaque TypeTable.isReadonlyArray TypeTable.stripNull foreignBufferCount foreignBufferCountProven foreignCountConversion foreignResultCallees foreignStringCallees foreignStringIsNulFree hostFunction hostWindowProven layoutClass lentBuffer nish_panic_index pageModuleFunction panicTailCallees unwrapParens
+  calls: FactCollector.addCallees FactCollector.addComposedCallee FactCollector.elementTypeOf FactCollector.noteArguments FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.offerCapability FunctionSig.foreign StringSet.add TypeTable.isCallback TypeTable.isNullable TypeTable.isOpaque TypeTable.isReadonlyArray TypeTable.stripNull foreignBufferCount foreignBufferCountProven foreignCountConversion foreignResultCallees foreignStringCallees foreignStringIsNulFree hostFunction hostWindowProven layoutClass lentBuffer nish_panic_index pageModuleFunction panicTailCallees unwrapParens
   pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0
   pointer callee: size=344 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FactCollector.noteArguments#2 pageModuleFunction#0 hostFunction#0 lentBuffer#1 hostFunction#0 foreignBufferCount#1 foreignCountConversion#0 foreignBufferCount#1
   pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FunctionFacts.offerCapability#3 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 hostWindowProven#2 foreignBufferCountProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1
@@ -6819,7 +6833,8 @@ function FactCollector.addCallee(this: FactCollector, callee: FunctionSig, call:
   callee +27:9 foreignStringCallees -> @foreignStringCallees
   callee +28:9 FactCollector.addCallees -> @FactCollector.addCallees
   callee +29:9 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +33:20 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +33:20 TypeTable.isCallback -> @TypeTable.isCallback
+  callee +33:67 unwrapParens -> @unwrapParens
   local +34:15 tail: string[] (const)
   callee +35:9 panicTailCallees -> @panicTailCallees
   callee +36:9 FactCollector.addCallees -> @FactCollector.addCallees
@@ -7154,18 +7169,39 @@ function FactCollector.collectRangeFacts(this: FactCollector, node: Node): void 
   callee +9:7 FactCollector.addCallees -> @FactCollector.addCallees
   callee +12:7 FactCollector.noteSite -> @FactCollector.noteSite
   callee +15:7 FactCollector.noteSite -> @FactCollector.noteSite
+function FactCollector.onlyReadsArgv(this: FactCollector, node: Node): boolean -> @FactCollector.onlyReadsArgv [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.namedInArrow
+  calls: FactCollector.namedInArrow FunctionSig.body ParentTable.parentOf classifyUse collectRefs nish_panic_index readsArrayOnly
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.namedInArrow#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 readsArrayOnly#1
+  stackSites=1 stackLocals=1
+  local +0:11 program: CheckedProgram (const)
+  local +1:11 parent: Node | null (const)
+  callee +1:20 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +3:14 readsArrayOnly -> @readsArrayOnly
+  local +5:11 body: Node | null (const)
+  callee +5:18 FunctionSig.body -> @FunctionSig.body
+  local +6:11 local: Local | null (const)
+  callee +11:7 FactCollector.namedInArrow -> @FactCollector.namedInArrow
+  local +15:11 refs: Node[] (const)
+  callee +16:5 collectRefs -> @collectRefs
+  local +17:16 ref: Node (const)
+  callee +19:10 readsArrayOnly -> @readsArrayOnly
+  callee +20:9 classifyUse -> @classifyUse
 function FactCollector.collectNamespacePropertyFacts(this: FactCollector, node: Node): void -> @FactCollector.collectNamespacePropertyFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: StringSet.add dottedName nish_panic_index nish_str_eq receiverIsValue
-  pointer this: size=96 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false passedTo=dottedName#0
+  calls: FactCollector.onlyReadsArgv StringSet.add dottedName nish_panic_index nish_str_eq receiverIsValue
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.onlyReadsArgv#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=dottedName#0 FactCollector.onlyReadsArgv#1
   stackSites=0 stackLocals=0
   local -15:9 name: string (let)
   callee -13:11 receiverIsValue -> @receiverIsValue
   callee -10:14 dottedName -> @dottedName
-  callee +2:7 StringSet.add -> @StringSet.add
-  callee +4:7 StringSet.add -> @StringSet.add
+  callee +1:12 FactCollector.onlyReadsArgv -> @FactCollector.onlyReadsArgv
+  callee +5:7 StringSet.add -> @StringSet.add
+  callee +7:7 StringSet.add -> @StringSet.add
 function FactCollector.noteBuiltinSite(this: FactCollector, call: Node, name: string): void -> @FactCollector.noteBuiltinSite [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
@@ -7707,29 +7743,29 @@ function analyzeFunctions(units: AnalysisUnit[], table: TypeTable, opts: Options
   callee -4:27 collectRound -> @collectRound
   callee -2:3 propagateCapabilities -> @propagateCapabilities
   local -1:14 f: FunctionFacts (const)
-  callee +5:3 scopeParallelBodies -> @scopeParallelBodies
-  callee +6:3 settleCalleeScopes -> @settleCalleeScopes
-  local +9:14 unit: AnalysisUnit (const)
-  local +10:16 sig: FunctionSig (const)
-  local +11:13 f: FunctionFacts | null (const)
-  callee +11:17 FactsTable.get -> @FactsTable.get
-  callee +12:41 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +15:13 instance: Instantiation | null (const)
-  callee +17:9 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
-  callee +19:7 decideLoopScopes -> @decideLoopScopes
-  callee +21:9 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
-  local +30:16 f: FunctionFacts (const)
-  local +33:18 scope: LoopScope (const)
-  local +37:9 changed: boolean (let)
-  local +40:18 f: FunctionFacts (const)
-  callee +41:32 someCalleeNetAllocates -> @someCalleeNetAllocates
-  callee +48:3 settleBuilderScopes -> @settleBuilderScopes
-  local +49:14 f: FunctionFacts (const)
-  callee +54:7 StringSet.add -> @StringSet.add
-  callee +56:25 FunctionFacts.scopesAnyPass -> @FunctionFacts.scopesAnyPass
-  callee +57:7 StringSet.add -> @StringSet.add
-  callee +59:47 FunctionFacts.scopesAnyPass -> @FunctionFacts.scopesAnyPass
-  callee +60:7 StringSet.add -> @StringSet.add
+  callee +6:3 scopeParallelBodies -> @scopeParallelBodies
+  callee +7:3 settleCalleeScopes -> @settleCalleeScopes
+  local +10:14 unit: AnalysisUnit (const)
+  local +11:16 sig: FunctionSig (const)
+  local +12:13 f: FunctionFacts | null (const)
+  callee +12:17 FactsTable.get -> @FactsTable.get
+  callee +13:41 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +16:13 instance: Instantiation | null (const)
+  callee +18:9 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
+  callee +20:7 decideLoopScopes -> @decideLoopScopes
+  callee +22:9 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  local +31:16 f: FunctionFacts (const)
+  local +34:18 scope: LoopScope (const)
+  local +38:9 changed: boolean (let)
+  local +41:18 f: FunctionFacts (const)
+  callee +42:32 someCalleeNetAllocates -> @someCalleeNetAllocates
+  callee +49:3 settleBuilderScopes -> @settleBuilderScopes
+  local +50:14 f: FunctionFacts (const)
+  callee +55:7 StringSet.add -> @StringSet.add
+  callee +57:25 FunctionFacts.scopesAnyPass -> @FunctionFacts.scopesAnyPass
+  callee +58:7 StringSet.add -> @StringSet.add
+  callee +60:47 FunctionFacts.scopesAnyPass -> @FunctionFacts.scopesAnyPass
+  callee +61:7 StringSet.add -> @StringSet.add
 function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void -> @settleBuilderScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

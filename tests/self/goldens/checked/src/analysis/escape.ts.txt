@@ -5135,7 +5135,7 @@ function EscapeAnalysis.answersOwn(this: EscapeAnalysis, call: Node, callee: Fun
   local +0:11 g: FunctionFacts | null (const)
   callee +0:15 FactsTable.get -> @FactsTable.get
   callee +1:23 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +7:34 capturesNoMemory -> @capturesNoMemory
+  callee +7:49 capturesNoMemory -> @capturesNoMemory
   local +10:9 at: i32 (let)
   callee +13:34 arrayMethodName -> @arrayMethodName
   local +14:13 receiver: Node | null (const)

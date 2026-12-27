@@ -1,0 +1,10 @@
+visits 1.2
+no context 30
+no context 10
+no context 20
+sum 60
+context 10
+context 20
+context 30
+sum 60
+none -1

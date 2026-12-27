@@ -3824,9 +3824,9 @@ function send(w: JsonWriter): void -> @send$
   callee +0:3 JsonWriter.endObject -> @nish.JsonWriter.endObject
   callee +1:15 JsonWriter.text -> @nish.JsonWriter.text
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declare
-  calls: call declare list nish.Cli.parse nish.JsonWriter.boolean nish.JsonWriter.key nish.JsonWriter.nullValue nish.JsonWriter.string nish.ParseResult.readFlag nish.ParseResult.readPositional nish.ParseResult.readPositionals nish.ParseResult.readSource nish.ParseResult.readValue nish.ParseResult.readValues nish.agentDriven nish.finish nish.styleFor nish_arena_mark nish_arena_release nish_str_concat nish_str_eq nish_write send$
+  calls: call declare list nish.Cli.parse nish.JsonWriter.boolean nish.JsonWriter.key nish.JsonWriter.nullValue nish.JsonWriter.string nish.ParseResult.readFlag nish.ParseResult.readPositional nish.ParseResult.readPositionals nish.ParseResult.readSource nish.ParseResult.readValue nish.ParseResult.readValues nish.agentDriven nish.finish nish.styleFor nish_str_concat nish_str_eq nish_write send$
   stackSites=0 stackLocals=0
   local +0:9 declared: Result<Api, string> (const)
   callee +0:20 declare -> @declare
