@@ -1617,19 +1617,26 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
       broke = broke || clauseBroke
-      if (i === clauses.length - 1 && !terminates) {
+      // The last body falls out of the bottom. Any other that runs on is
+      // refused below, and counts as the `break` it lacks, so that what is
+      // read after the `switch` is judged as it will be once that is written.
+      if (!terminates) {
         snapshotExit(ctx, switchFrame, clauseScope)
       }
-      if (clauseBroke || (i === clauses.length - 1 && !terminates)) {
+      if (clauseBroke || !terminates) {
         for (const member of group) {
           reaching.push(member)
         }
         defaultReaches = defaultReaches || groupDefault
       }
       // A statement already refused ends no path, so a body that reported
-      // something may leave by it and is not said to run on as well.
-      if (!terminates && i < clauses.length - 1 && ctx.sink.count() === errors) {
+      // something may leave by it and is not said to run on as well. The
+      // refusal costs this clause alone: the flag is cleared so that the
+      // clauses after it are still checked, as `checkStatements` clears it
+      // between statements. A `switch` whose head was refused keeps it.
+      if (!terminates && i < clauses.length - 1 && !ctx.errored && ctx.sink.count() === errors) {
         refuseFallthrough(ctx, clause, clauses[i + 1])
+        ctx.errored = false
       }
       group = []
       groupDefault = false
