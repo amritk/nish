@@ -6,6 +6,7 @@ const address =
 
 export const declared = [
   { program: "tests/cases/c_callback_null.ts", file: "exit", changelog, why: nullable },
+  { program: "tests/link/c_callback_only_null/main.ts", file: "exit", changelog, why: nullable },
   { program: "tests/link/c_import_callbacks/main.ts", file: "exit", changelog, why: nullable },
   { program: "tests/cases/ffi_address.ts", file: "exit", changelog, why: address },
   { program: "docs/cookbook/decl-ffi-callback-null.ts", file: "exit", changelog, why: nullable },
