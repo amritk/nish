@@ -21,6 +21,19 @@ const gfxTouchById = (input: GfxInput, id: i32): GfxTouch | null => {
   return null
 }
 
+// Whether another touch of this step was down at the same moment as `c`: two
+// that are down now, or one that landed before the other lifted. `c` must
+// be down, or a touch that landed and lifted inside the step.
+const downTogether = (input: GfxInput, c: GfxTouch): boolean => {
+  for (const o of input.touches) {
+    const here = o.pressed || o.down
+    if (here && o !== c && (o.down || c.downAt < o.changedAt) && (c.down || o.downAt < c.changedAt)) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * A floating stick: a touch that lands in its region anchors the ring
  * there, and the knob follows the finger, held to the ring's radius. Its
@@ -246,8 +259,20 @@ export class GfxPinch {
  * A touch that moves further than the slop from where it landed is a drag
  * and taps nothing; one that stays inside it and lifts before the long
  * press's time is a tap, and one that stays inside it that long is a long
- * press. A finger that lands and lifts inside one step is a tap wherever it
- * lifted, on that step, with `down` never true.
+ * press.
+ *
+ * Inside one step the touches' times decide. A finger that lands and lifts
+ * inside the step is a tap wherever it lifted, on that step, and does not
+ * set `down`. Fingers that take turns inside a step end nothing: a tap and
+ * then a finger that stays make `tapped` and `down` true on the same step,
+ * with the start and the pixel of the finger that stayed. Two of them down
+ * at the same moment are a second finger, and tap nothing. A finger held from
+ * an earlier step that lifts on the step another lands is read as lifting
+ * first. `tapped` is one flag, so two taps on one step read as one.
+ *
+ * A touch the system took away (a cancelled touch, a window that lost the
+ * focus) is a lift here, so it can be a tap, and so can a flick quick enough
+ * to land and lift inside one step.
  */
 export class GfxDrag {
   /** The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. */
@@ -280,7 +305,7 @@ export class GfxDrag {
   longPressed: boolean
   // Whether this touch was a long press already, or a second finger ended it.
   private spent: boolean
-  // Whether two fingers were down since the last step none was.
+  // Whether two fingers were down together since the last step that ended with none down.
   private waitLift: boolean
 
   /**
@@ -319,33 +344,35 @@ export class GfxDrag {
     this.dy = 0.0
     this.tapped = false
     this.longPressed = false
-    let count: i32 = 0
     let first: GfxTouch | null = null
-    for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
-      const c = input.touches[i]
+    let tap = false
+    let together = false
+    for (const c of input.touches) {
       if (c.down || c.pressed) {
-        count++
-        if (first === null) {
+        if (first === null || (c.down && !first.down)) {
           first = c
         }
+        tap = tap || !c.down
+        together = together || downTogether(input, c)
       }
     }
-    if (count > 1) {
-      this.waitLift = true
-    } else if (count === 0) {
-      this.waitLift = false
-    }
-    const t: GfxTouch | null = this.down ? gfxTouchById(input, this.touchId) : null
+    // Once two fingers were down together, nothing starts until a step ends
+    // with none down.
+    const wait = this.waitLift || together
+    this.waitLift = wait && first !== null && first.down
+    const held: GfxTouch | null = this.down ? gfxTouchById(input, this.touchId) : null
+    // One that also landed on this step had lifted: that lift ended the drag.
+    const t: GfxTouch | null = held !== null && held.pressed ? null : held
     if (t === null) {
       if (this.down && !this.moved && !this.spent) {
         this.tapped = true
       }
       this.down = false
-      if (first === null || this.waitLift) {
+      if (first === null || wait) {
         return
       }
       this.down = first.down
-      this.tapped = this.tapped || !first.down
+      this.tapped = this.tapped || tap
       this.touchId = first.id
       this.startX = first.x
       this.startY = first.y
@@ -357,7 +384,7 @@ export class GfxDrag {
       return
     }
     this.heldMs += stepMs >= 0.0 && stepMs - stepMs === 0.0 ? stepMs : 0.0
-    if (this.waitLift) {
+    if (wait) {
       // A second finger joined this drag: it is spent, and reports no motion.
       this.spent = true
       return

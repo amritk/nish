@@ -772,7 +772,14 @@ export interface GfxInput {
   /**
    * Pushes one record, after every record kept before it.
    *
-   * @param at - when it happened, as `stamp` gives it: now by default
+   * @returns false when the ring is full, and then nothing was pushed
+   */
+  push(type: number, what: number, code: number, modifiers: number, action: number, x: number, y: number): boolean;
+  /**
+   * Pushes one record that says when it happened. Without `at` a record
+   * happened now, and one `keep` holds back holds its time too.
+   *
+   * @param at - when it happened, as `stamp` gives it
    *
    * @returns false when the ring is full, and then nothing was pushed
    */
@@ -784,9 +791,9 @@ export interface GfxInput {
     action: number,
     x: number,
     y: number,
-    at?: number,
+    at: number,
   ): boolean;
-  /** Pushes one record, or keeps it under `key`, with its time, until the ring has room. */
+  /** Pushes one record, or keeps it under `key` until the ring has room. */
   keep(key: string, words: readonly number[]): void;
   /** A `keydown`. */
   keyDown(e: KeyboardEvent): void;

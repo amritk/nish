@@ -926,14 +926,14 @@ const NATIVE_MUTANTS = [
     edits: [
       {
         guard: "GfxDrag's wait for every finger to lift after a second one",
-        was: "if (first === null || this.waitLift) {",
-        to: "if (first === null || (!PICKED && this.waitLift)) {",
+        was: "this.waitLift = wait && first",
+        to: "this.waitLift = !PICKED && wait && first",
         line: "drag pinch lift down false",
       },
       {
         guard: "GfxDrag's stop on a second finger",
-        was: "    if (this.waitLift) {\n      // A second finger joined",
-        to: "    if (!PICKED && this.waitLift) {\n      // A second finger joined",
+        was: "    if (wait) {\n      // A second finger joined",
+        to: "    if (!PICKED && wait) {\n      // A second finger joined",
         line: "drag joined 0 0 false",
       },
       {
@@ -1580,12 +1580,12 @@ const WINDOW_LINES = [
   "look 10 5",
   "look -400 -3",
   "press 60 60",
-  "pressed after the lock true",
   "wheel 60 60",
   "w",
   "locked 0",
   "w",
   "locked 1",
+  "fingers apart true",
   "closed false -1",
 ]
 
@@ -1594,7 +1594,7 @@ const WINDOW_LINES = [
  * stderr to stdout, so a warning of the graphics driver can be among them.
  */
 const windowLines = (out) =>
-  out.split("\n").filter((line) => /^(open|locked .*|look .*|press(ed)? .*|wheel .*|w|closed .*)$/.test(line))
+  out.split("\n").filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|fingers .*|closed .*)$/.test(line))
 
 /** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -1652,7 +1652,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return
   }
   check(
-    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, a click and a wheel notch leave the mouse where it was locked, the click's own time is between the lock and its step, W is read by its place, and Escape and the window's close give the pointer back",
+    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, a click and a wheel notch leave the mouse where it was locked, two fingers the loop hears of at once keep the time each landed, W is read by its place, and Escape and the window's close give the pointer back",
     ran.status === 0 && same(windowLines(ran.stdout), WINDOW_LINES),
     shown(ran)
   )

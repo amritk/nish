@@ -141,16 +141,62 @@ const keptLines = (): void => {
   stepAt(440.0)
 }
 
-/** A tap inside one step, as GfxDrag tells it. */
+/** Steps `drag` at `ms` and prints whether it tapped, whether a finger is down, and which. */
+const dragStep = (rule: string, drag: GfxDrag, ms: f64): void => {
+  drag.update(stepAt(ms), STEP_MS)
+  console.log(`${rule} ${drag.tapped} ${drag.down} ${drag.touchId}`)
+}
+
+/** What GfxDrag makes of fingers that land and lift inside one step; each rule ends with every finger up. */
 const dragLines = (): void => {
   const drag = new GfxDrag(8.0, 500.0)
   drag.update(stepAt(520.0), STEP_MS)
   finger(DOWN, 1, 521.0)
   finger(UP, 1, 522.0)
-  drag.update(stepAt(530.0), STEP_MS)
-  const tapped = drag.tapped
-  drag.update(stepAt(540.0), STEP_MS)
-  console.log(`drag tap ${tapped} ${drag.tapped}`)
+  dragStep("drag tap", drag, 530.0)
+  dragStep("drag tap, after", drag, 540.0)
+
+  // A tap, then a finger that stays.
+  finger(DOWN, 1, 541.0)
+  finger(UP, 1, 543.0)
+  finger(DOWN, 2, 545.0)
+  dragStep("tap then land", drag, 550.0)
+  finger(UP, 2, 551.0)
+  dragStep("tap then land, its lift", drag, 560.0)
+  dragStep("tap then land, after", drag, 570.0)
+
+  // Two taps, one after the other.
+  finger(DOWN, 1, 571.0)
+  finger(UP, 1, 573.0)
+  finger(DOWN, 2, 575.0)
+  finger(UP, 2, 577.0)
+  dragStep("two taps", drag, 580.0)
+  dragStep("two taps, after", drag, 590.0)
+
+  // Two fingers down at once, both up again inside the step: no tap, and the next finger starts afresh.
+  finger(DOWN, 1, 591.0)
+  finger(DOWN, 2, 593.0)
+  finger(UP, 1, 595.0)
+  finger(UP, 2, 597.0)
+  dragStep("two at once", drag, 600.0)
+  finger(DOWN, 3, 601.0)
+  dragStep("two at once, the next", drag, 610.0)
+  finger(UP, 3, 611.0)
+  dragStep("two at once, its lift", drag, 620.0)
+
+  // A finger held from an earlier step lifts and lands again.
+  finger(DOWN, 1, 621.0)
+  dragStep("held", drag, 630.0)
+  finger(UP, 1, 631.0)
+  finger(DOWN, 1, 633.0)
+  dragStep("held, lifts and lands", drag, 640.0)
+
+  // A second finger inside a step ends the drag that is held.
+  finger(DOWN, 2, 641.0)
+  finger(UP, 2, 642.0)
+  drag.update(stepAt(650.0), STEP_MS)
+  finger(UP, 1, 651.0)
+  dragStep("held, a tap beside it", drag, 660.0)
 }
 
 /**

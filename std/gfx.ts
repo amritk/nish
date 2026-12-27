@@ -1114,7 +1114,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   // The window's first event is its size in device pixels, which a HiDPI
   // display makes larger than the points it was opened at: taken before the
   // setup, so the targets it declares and the first frame see that size.
-  let running = !native.drain(gpu, sched, event, gfxNow(app, 0, opened))
+  let running = !native.drain(gpu, sched, event, app, 0, opened)
   gfxTakeFirstSize(event, toI32(gpu.width), toI32(gpu.height))
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
@@ -1265,7 +1265,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
       if (gfxTakeRedraw()) {
         sched.request()
       }
-      if (native.drain(gpu, sched, event, gfxNow(app, turn, opened))) {
+      if (native.drain(gpu, sched, event, app, turn, opened)) {
         running = false
       }
       if (native.takeDisplayChanged()) {
@@ -1560,7 +1560,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         }
         if (gpu.windowed) {
           native.wait(gpu)
-          if (native.drain(gpu, sched, event, gfxNow(app, turn, opened))) {
+          if (native.drain(gpu, sched, event, app, turn, opened)) {
             running = false
           }
         }
@@ -1974,10 +1974,12 @@ class GfxNative {
    * @param gpu the context
    * @param sched the loop's scheduler
    * @param event a buffer of `GFX_WINDOW_EVENT_WORDS` words
-   * @param nowMs the app's clock, which the events' ages count back from
+   * @param app the app, whose clock the events' ages count back from
+   * @param turn the loop's turn, which a fake clock counts
+   * @param opened when the loop began, on the machine's clock
    * @returns true when the window asked to close or a resize failed
    */
-  drain(gpu: GpuContext, sched: FrameScheduler, event: i32[], nowMs: f64): boolean {
+  drain(gpu: GpuContext, sched: FrameScheduler, event: i32[], app: App, turn: i32, opened: f64): boolean {
     const w = gpu.window
     if (w === null) {
       gfxPlayAudio()
@@ -2002,7 +2004,8 @@ class GfxNative {
           this.displayChanged = true
         }
         if (time < toI32(event.length)) {
-          event[time] = gfxEventTime(nowMs - toF64(event[time]) / toF64(GFX_TIME_FIXED))
+          // Read at each event: a resize before it, or an earlier round, took time.
+          event[time] = gfxEventTime(gfxNow(app, turn, opened) - toF64(event[time]) / toF64(GFX_TIME_FIXED))
         }
         const pushed = gfxPushWindowEvent(event)
         if (pushed === GFX_WINDOW_QUIT) {

@@ -213,9 +213,9 @@ one. Each touch says when, on the clock `input.at` reads, which is 0 when the
 app opens and counts milliseconds:
 
 - `pressed` is true on the one step that first reads the finger, and
-  `released` on the one that reads it lifting. A tap shorter than a step has
-  both true on the same step, and `down` false, so a game that looks for a tap
-  reads `pressed` and not `down`.
+  `released` on the one that reads it lifting. A tap that lands and
+  lifts between two steps has both true on the same step, and `down` false, so
+  a game that looks for a tap reads `pressed` and not `down`.
 - `downAt` is when the finger landed, and `changedAt` when it last landed,
   moved or lifted. Both keep their values after the finger lifts, until another
   finger takes the slot.
@@ -241,6 +241,7 @@ const EVERY: f64 = 2000.0;
 const GOOD: f64 = 40.0;
 const VIEW_W: f64 = 640.0;
 const VIEW_H: f64 = 360.0;
+const PLATE_X: f64 = VIEW_W / 2.0;
 
 export const step = (): void => {
   const input = gfxReadInput();
@@ -261,12 +262,13 @@ export const step = (): void => {
 export const draw = (alpha: f64): void => {
   const batch = new SpriteBatch(new Camera2D(VIEW_W, VIEW_H));
   batch.clear(0.0, 0.2, 0.1);
-  batch.rect(0.0, 100.0, 60.0, 4.0, 1.0, 1.0, 1.0, 1.0);
+  batch.rect(PLATE_X, 100.0, 60.0, 4.0, 1.0, 1.0, 1.0, 1.0);
   // The ball is on the plate at PITCH[0].
-  batch.rect(0.0, 100.0 - (PITCH[0] - PITCH[1]) / 5.0, 12.0, 12.0, 1.0, 1.0, 1.0, 1.0);
-  // Where the last swing met it: green when it was close.
+  batch.rect(PLATE_X, 100.0 - (PITCH[0] - PITCH[1]) / 5.0, 12.0, 12.0, 1.0, 1.0, 1.0, 1.0);
+  // Where the last swing met it, right of the plate when early and left when
+  // late: green when it was close.
   const green: f64 = Math.abs(PITCH[2]) <= GOOD ? 1.0 : 0.0;
-  batch.rect(PITCH[2], 150.0, 8.0, 8.0, 1.0 - green, green, 0.0, 1.0);
+  batch.rect(PLATE_X + PITCH[2] / 5.0, 150.0, 8.0, 8.0, 1.0 - green, green, 0.0, 1.0);
   batch.end();
 };
 
@@ -428,6 +430,19 @@ finger starts a new one until every finger has lifted, so a pinch never
 ends in a tap. A finger that lifts in the same step another lands, with a
 third resting, never takes the count to 0, so the drag stays ended. Its
 `update` takes the step's milliseconds.
+
+A tap that lands and lifts between two steps sets `tapped` with `down` false.
+When another finger lands after that lift and before the same step, the tap
+still counts and the drag follows the new finger, so `tapped` and `down` are
+both true. Two fingers that both landed since the last step and were down at
+one moment, by their own times, tap nothing. A finger held from an earlier
+step that lifts while another lands is judged as if it lifted first, so it can
+still be a tap.
+
+`tapped` is one flag: two taps between two steps
+read as one, so count `pressed` over the slots when each tap matters. A touch
+the system cancels counts as a lift, and can be a tap; so can a flick that
+starts and ends between two steps, wherever it lifted.
 
 ```ts
 import { GfxStick } from "nish/gfx/touch"

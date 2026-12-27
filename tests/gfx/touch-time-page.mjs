@@ -28,9 +28,9 @@ const recorder = () => {
   return { ring, words }
 }
 
-/** A finger that lands at `down` and lifts at `up`, over a full ring when `held`: the two records' time words. */
-const stamps = (down, up, held = false) => {
-  clock = 5000
+/** A finger that lands at `down` and lifts at `up`, at `now`, over a full ring when `held`: the two records' time words. */
+const stamps = (down, up, held = false, now = 5000) => {
+  clock = now
   const { ring, words } = recorder()
   const input = createGfxInput({
     ring,
@@ -44,7 +44,7 @@ const stamps = (down, up, held = false) => {
   ring.room = held ? 0 : 512
   input.pointerUp({ ...finger, timeStamp: up })
   ring.room = 512
-  clock = 5100
+  clock = now + 100
   input.flush()
   return [words[7], words[15]]
 }
@@ -106,16 +106,17 @@ const runApp = async () => {
   const log = view(Float64Array, "STEP_LOG")
   const rows = Array.from({ length: count }, (_, i) => [...log.slice(6 * i, 6 * i + 6)].join(" "))
   app.stop?.()
-  return rows
+  return { rows, drawn: view(Float64Array, "DRAWN_AT")[0] }
 }
 
 const got = {
-  rows: await runApp(),
+  ...(await runApp()),
   good: stamps(4500.25, 4600.5),
   missing: stamps(undefined, Number.NaN),
   text: stamps("4500", null),
   ahead: stamps(5000.5, Number.POSITIVE_INFINITY),
   early: stamps(12, 1000),
+  late: stamps(300000000, 300000000.5, false, 400000000),
   kept: stamps(4000, 4500, true),
 }
 process.stdout.write(`${JSON.stringify(got)}\n`, () => process.exit(0))

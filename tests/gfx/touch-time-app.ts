@@ -3,7 +3,7 @@
 // its own; `start` is what tests/gfx/touch-time-page.mjs starts on a stand-in
 // page, whose frames and pointer events happen at the same moments.
 import { App, appScheduler, runApp, runFrame } from "nish/gfx"
-import { FrameScheduler } from "nish/gfx/clock"
+import { FrameScheduler, GFX_APP, GFX_APP_STEP_AT } from "nish/gfx/clock"
 import { gfxEventTime, gfxPushWindowEvent, gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 
@@ -11,6 +11,8 @@ import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 export const STEP_LOG = new Float64Array(240)
 /** [0] the steps logged. */
 export const STEPS_LOGGED = new Int32Array(1)
+/** [0] the moment the last frame drawn stood for. */
+export const DRAWN_AT = new Float64Array(1)
 const MAX_LOGGED: i32 = 40
 
 const SECOND_STEPS: f64 = 100.0
@@ -38,6 +40,7 @@ export const step = (): void => {
 
 /** Clears the window. */
 export const draw = (alpha: f64): void => {
+  DRAWN_AT[0] = GFX_APP[GFX_APP_STEP_AT]
   const batch = new SpriteBatch(new Camera2D(64.0, 40.0))
   batch.clear(0.0, 0.0, 0.0)
   batch.end()

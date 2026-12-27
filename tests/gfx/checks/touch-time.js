@@ -71,7 +71,27 @@ const RULES = [
     "a lift a full ring of 256 records refuses keeps the time it happened",
     ["full ring 2050 1", "kept lift false false true 401 412.5"],
   ],
-  ["GfxDrag tells a land and a lift inside one step as one tap", ["drag tap true false"]],
+  [
+    "GfxDrag tells a land and a lift inside one step as one tap",
+    ["drag tap true false 1", "drag tap, after false false 1"],
+  ],
+  [
+    "GfxDrag tells a tap and the finger that lands after it, inside one step, as a tap and a new drag",
+    ["tap then land true true 2", "tap then land, its lift true false 2", "tap then land, after false false 2"],
+  ],
+  [
+    "GfxDrag tells two taps in turn inside one step as a tap",
+    ["two taps true false 1", "two taps, after false false 1"],
+  ],
+  [
+    "GfxDrag tells no tap for two fingers down at once inside one step, and follows the next finger",
+    ["two at once false false 1", "two at once, the next false true 3", "two at once, its lift true false 3"],
+  ],
+  [
+    "GfxDrag tells a held finger that lifts and lands inside one step as a tap and a new drag",
+    ["held false true 1", "held, lifts and lands true true 1"],
+  ],
+  ["GfxDrag ends a held drag with no tap when another finger taps beside it", ["held, a tap beside it false false 1"]],
 ]
 
 /** What touch-time-app.ts's steps read: at, down, pressed, released, downAt, changedAt. */
@@ -151,9 +171,39 @@ const NATIVE_MUTANTS = [
     edits: [
       {
         guard: "GfxDrag's read of the pressed edge",
-        line: "drag tap true false",
+        line: "drag tap true false 1",
         was: "if (c.down || c.pressed) {",
         to: "if (c.down || (c.pressed && !PICKED)) {",
+      },
+      {
+        guard: "GfxDrag's test that two fingers were down at once",
+        line: "tap then land true true 2",
+        was: "(o.down || c.downAt < o.changedAt) && (c.down || o.downAt < c.changedAt)",
+        to: "(PICKED || ((o.down || c.downAt < o.changedAt) && (c.down || o.downAt < c.changedAt)))",
+      },
+      {
+        guard: "GfxDrag's test for a second finger",
+        line: "two at once false false 1",
+        was: "together = together || downTogether(input, c)",
+        to: "together = together || (!PICKED && downTogether(input, c))",
+      },
+      {
+        guard: "GfxDrag's end of the wait once no finger is down",
+        line: "two at once, the next false true 3",
+        was: "this.waitLift = wait && first !== null && first.down",
+        to: "this.waitLift = wait && first !== null && (PICKED || first.down)",
+      },
+      {
+        guard: "GfxDrag's choice of the finger that is down",
+        line: "tap then land true true 2",
+        was: "first === null || (c.down && !first.down)",
+        to: "first === null || (c.down && !first.down && !PICKED)",
+      },
+      {
+        guard: "GfxDrag's read of a held finger that landed again",
+        line: "held, lifts and lands true true 1",
+        was: "held !== null && held.pressed ? null : held",
+        to: "held !== null && held.pressed && !PICKED ? null : held",
       },
     ],
   },
@@ -169,6 +219,8 @@ const PAGE_ANSWERS = [
   ["a page's event whose time is not a number is timed when it arrives", "text", [32000, 32000]],
   ["a page's event timed ahead of now, or never, is timed when it arrives", "ahead", [32000, 32000]],
   ["a page's event from before the app opened has the first time there is", "early", [1, 1]],
+  ["a page's event past what a record's time can say has the last time there is", "late", [2147483647, 2147483647]],
+  ["a page's draw stands for its frame's own moment, not its last step's", "drawn", 1066],
   ["a page's lift kept over a full ring keeps its event's time", "kept", [24000, 28000]],
 ]
 
@@ -193,6 +245,13 @@ const PAGE_MUTANTS = [
     "Number.isFinite(at)",
   ],
   ["the smallest time", ["early"], "Math.max(Math.round(ms * TIME_FIXED), 1)", "Math.round(ms * TIME_FIXED)"],
+  ["the largest time", ["late"], "Math.round(ms * TIME_FIXED), 1), TIME_MAX)", "Math.round(ms * TIME_FIXED), 1), 2 * TIME_MAX)"],
+  [
+    "the frame's moment for its draw",
+    ["drawn"],
+    "        storage().GFX_APP[APP_STEP_AT] = nowMs - opened;\n",
+    "",
+  ],
   [
     "a kept record's own time",
     ["kept"],
