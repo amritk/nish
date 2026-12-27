@@ -218,6 +218,10 @@ PASS  work: a $dynamicRef to itself, on a smaller budget
 PASS  work: a budget below zero is zero
 PASS  work: 40 strings against a long class
 PASS  work: the default budget
+PASS  name: the longest
+PASS  name: at the cap
+PASS  name: past the cap
+PASS  name: past the cap, with no propertyNames
 PASS  charge: exclusiveMinimum reads the number
 PASS  charge: multipleOf divides
 PASS  charge: type reads an integer's digits
@@ -346,4 +350,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 348 passed, 0 failed, 0 skipped
+std/json-schema: 352 passed, 0 failed, 0 skipped

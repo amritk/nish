@@ -400,7 +400,7 @@ stem-prefix std/net/handler.ts 22
 stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
 stem-prefix std/net/http-fields.ts 19
-stem-prefix std/net/http-server.ts 20
+stem-prefix std/net/http-server.ts 19
 stem-prefix std/net/http1-client-codec.ts 39
 stem-prefix std/net/http1-codec.ts 51
 stem-prefix std/net/http1-server.ts 20
