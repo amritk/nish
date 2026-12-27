@@ -4422,12 +4422,25 @@ function spelledArrayWrite(node: Node): string -> @spelledArrayWrite
   local +17:14 child: Node (const)
   local +18:11 inside: string (const)
   callee +18:20 spelledArrayWrite -> @spelledArrayWrite
+function refuseInlineWrite(ctx: CheckContext, arg: Node, decl: Node, checked: boolean, elem: string): boolean -> @refuseInlineWrite
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via inlineArrayWrite
+  escaping: elem
+  calls: CheckContext.error inlineArrayWrite nish_str_concat nish_str_eq spelledArrayWrite
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer arg: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  pointer decl: size=40 writesThrough=false captured=false passedTo=inlineArrayWrite#2 spelledArrayWrite#0
+  stackSites=0 stackLocals=0
+  local +0:9 write: string (const)
+  callee +0:27 inlineArrayWrite -> @inlineArrayWrite
+  callee +0:82 spelledArrayWrite -> @spelledArrayWrite
+  callee +4:3 CheckContext.error -> @CheckContext.error
 function checkFind(ctx: CheckContext, call: Node, access: Node, args: Node, receiver: i32, scope: Scope): i32 -> @checkFind
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorAtProperty
   escaping: receiver
-  calls: CheckContext.error CheckContext.errorAtProperty TypeTable.isPointer TypeTable.maybeOf TypeTable.refOf TypeTable.scalarPayload TypeTable.typeName checkCallbackMethod inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorAtProperty#0 checkCallbackMethod#0 CheckContext.error#0
+  calls: CheckContext.errorAtProperty TypeTable.isPointer TypeTable.maybeOf TypeTable.refOf TypeTable.scalarPayload TypeTable.typeName checkCallbackMethod inlineArrayElement nish_panic_index nish_str_concat nish_str_eq refuseInlineWrite unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorAtProperty#0 checkCallbackMethod#0 refuseInlineWrite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=checkCallbackMethod#1
   pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1 checkCallbackMethod#2
   pointer args: size=40 writesThrough=true captured=false passedTo=checkCallbackMethod#3
@@ -4451,11 +4464,8 @@ function checkFind(ctx: CheckContext, call: Node, access: Node, args: Node, rece
   local +19:11 written: Node (const)
   callee +19:21 unwrapParens -> @unwrapParens
   local +20:16 fn: FunctionSig (const)
-  local +21:13 write: string (const)
-  callee +23:13 inlineArrayWrite -> @inlineArrayWrite
-  callee +24:13 spelledArrayWrite -> @spelledArrayWrite
-  callee +26:9 CheckContext.error -> @CheckContext.error
-  callee +34:10 TypeTable.maybeOf -> @TypeTable.maybeOf
+  callee +21:11 refuseInlineWrite -> @refuseInlineWrite
+  callee +26:10 TypeTable.maybeOf -> @TypeTable.maybeOf
 function builtInitialValue(init: Node): string -> @builtInitialValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer init: size=40 writesThrough=false captured=false

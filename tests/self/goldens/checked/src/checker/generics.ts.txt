@@ -5708,11 +5708,11 @@ function captureOuter(ctx: CheckContext, expr: Node, name: string): Local | null
   callee -4:8 Scope.declare -> @Scope.declare
   callee -3:5 refuseOnce -> @refuseOnce
   callee -3:27 capturedMessage -> @capturedMessage
-function refuseResolvedMismatch(ctx: CheckContext, arg: Node, lead: string, fn: FunctionSig, param: Node, names: string[], types: i32[], returnType: i32, hint: string): boolean -> @refuseResolvedMismatch
+function refuseResolvedMismatch(ctx: CheckContext, arg: Node, lead: string, fn: FunctionSig, param: Node, names: string[], types: i32[], returnType: i32, foldStart: boolean): boolean -> @refuseResolvedMismatch
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseOnce
   escaping: lead returnType
-  calls: functionTypeText mismatchMessage nish_str_concat refuseOnce
+  calls: foldStartText functionTypeText mismatchMessage nish_str_concat refuseOnce
   pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0
   pointer arg: size=40 writesThrough=false captured=false passedTo=refuseOnce#1
   pointer fn: size=344 writesThrough=false captured=false passedTo=mismatchMessage#2
@@ -5720,14 +5720,16 @@ function refuseResolvedMismatch(ctx: CheckContext, arg: Node, lead: string, fn: 
   pointer names: size=0 writesThrough=false captured=false passedTo=functionTypeText#1
   pointer types: size=0 writesThrough=true captured=false passedTo=functionTypeText#2
   stackSites=0 stackLocals=0
-  local +0:9 wanted: string (const)
-  callee +0:18 functionTypeText -> @functionTypeText
-  callee +1:3 refuseOnce -> @refuseOnce
-  callee +1:27 mismatchMessage -> @mismatchMessage
+  local +0:9 hint: string (const)
+  callee +0:28 foldStartText -> @foldStartText
+  local +1:9 wanted: string (const)
+  callee +1:18 functionTypeText -> @functionTypeText
+  callee +2:3 refuseOnce -> @refuseOnce
+  callee +2:27 mismatchMessage -> @mismatchMessage
 function matchFunctionArguments(ctx: CheckContext, call: Node, template: TemplateInfo, bindings: StringMap, functions: FunctionSig[], args: Node): boolean -> @matchFunctionArguments
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resolveInTemplate
-  calls: FunctionSig.isAsync FunctionSig.writtenArity answerAnnotation argumentLead canonicalArgument foldStartText isFoldStart isFunctionParameter isReduceTemplate nish_array_grow nish_panic_index nish_panic_overflow promisesAnswer refuseResolvedMismatch resolveInTemplate unwrapTypeParens
+  calls: FunctionSig.isAsync FunctionSig.writtenArity answerAnnotation argumentLead canonicalArgument isFoldStart isFunctionParameter isReduceTemplate nish_array_grow nish_panic_index nish_panic_overflow promisesAnswer refuseResolvedMismatch resolveInTemplate unwrapTypeParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseResolvedMismatch#0
   pointer call: size=40 writesThrough=false captured=false passedTo=argumentLead#0
   pointer template: size=64 writesThrough=false captured=false passedTo=resolveInTemplate#0 resolveInTemplate#0 isReduceTemplate#0
@@ -5767,7 +5769,6 @@ function matchFunctionArguments(ctx: CheckContext, call: Node, template: Templat
   callee +37:11 argumentLead -> @argumentLead
   callee +43:11 isReduceTemplate -> @isReduceTemplate
   callee +43:41 isFoldStart -> @isFoldStart
-  callee +44:15 foldStartText -> @foldStartText
 function rejectDollarInSymbolName(ctx: CheckContext, name: string, what: string, node: Node): boolean -> @rejectDollarInSymbolName [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

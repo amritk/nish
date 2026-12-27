@@ -76,26 +76,66 @@ function find<P, (x) => ...>(xs: readonly P[], pred: void): P | null -> @nish.fi
   local +1:12 i: i32 (let)
   local +2:11 x: P (const)
   callee +3:9 (x) => ... -> @has$$P$arrow0
-function reduce<i32, i32, (a, v) => ...>(xs: readonly i32[], f: void, init: i32): i32 -> @nish.reduce$i32$i32$fn.14.sum$i32$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+function reduce<i32, i32, (a, v) => ...>(xs: readonly i32[], f: void, init: i32): i32 -> @nish.reduce$i32$i32$fn.15.last$i32$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: init
-  calls: sum$i32$arrow0
+  calls: last$i32$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:7 acc: i32 (let)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:11 (a, v) => ... -> @sum$i32$arrow0
-function reduce<f64, f64, (a, v) => ...>(xs: readonly f64[], f: void, init: f64): f64 -> @nish.reduce$f64$f64$fn.14.sum$f64$arrow0 [exported instance]
+  callee +3:11 (a, v) => ... -> @last$i32$arrow0
+function reduce<f64, f64, (a, v) => ...>(xs: readonly f64[], f: void, init: f64): f64 -> @nish.reduce$f64$f64$fn.15.last$f64$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: init
-  calls: sum$f64$arrow0
+  calls: last$f64$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:7 acc: f64 (let)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:11 (a, v) => ... -> @sum$f64$arrow0
+  callee +3:11 (a, v) => ... -> @last$f64$arrow0
+function reduce<i32, i32, (n, x) => ...>(xs: readonly i32[], f: void, init: i32): i32 -> @nish.reduce$i32$i32$fn.16.count$i32$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: init
+  calls: count$i32$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 acc: i32 (let)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:11 (n, x) => ... -> @count$i32$arrow0
+function reduce<f64, i32, (n, x) => ...>(xs: readonly f64[], f: void, init: i32): i32 -> @nish.reduce$f64$i32$fn.16.count$f64$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: init
+  calls: count$f64$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 acc: i32 (let)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:11 (n, x) => ... -> @count$f64$arrow0
+function reduce<string, i32, (n, x) => ...>(xs: readonly string[], f: void, init: i32): i32 -> @nish.reduce$str$i32$fn.16.count$str$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: init
+  calls: count$str$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 acc: i32 (let)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:11 (n, x) => ... -> @count$str$arrow0
+function reduce<P, i32, (n, x) => ...>(xs: readonly P[], f: void, init: i32): i32 -> @nish.reduce$$P$i32$fn.15.count$$P$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: init
+  calls: count$$P$arrow0
+  pointer xs: size=0 writesThrough=false captured=false passedTo=count$$P$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 acc: i32 (let)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:11 (n, x) => ... -> @count$$P$arrow0
 function find<P, isTwo>(xs: readonly P[], pred: void): P | null -> @nish.find$$P$fn.5.isTwo [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: xs
@@ -150,32 +190,38 @@ function isTwo(p: P): boolean -> @isTwo$
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: first$$P first$f64 first$i32 first$str fold$fn.16.nish_main$arrow1 fold$fn.16.nish_main$arrow2 has$$P has$f64 has$i32 has$str nish_alloc_struct nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 search$fn.16.nish_main$arrow0 search$fn.5.isTwo sum$f64 sum$i32
+  calls: count$$P count$f64 count$i32 count$str first$$P first$f64 first$i32 first$str fold$fn.16.nish_main$arrow1 fold$fn.16.nish_main$arrow2 has$$P has$f64 has$i32 has$str last$f64 last$i32 nish_alloc_struct nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 search$fn.16.nish_main$arrow0 search$fn.5.isTwo
   stackSites=6 stackLocals=3
   local +0:9 ints: i32[] (const)
   local +1:9 floats: f64[] (const)
   local +2:9 words: string[] (const)
   local +3:9 ps: P[] (const)
-  local +4:9 none: P (const)
-  local +5:9 empty: P[] (const)
-  callee +6:18 first<i32> -> @first$i32
-  callee +6:36 first<f64> -> @first$f64
-  callee +6:56 first<string> -> @first$str
-  callee +7:18 first<P> -> @first$$P
-  callee +7:39 first<P> -> @first$$P
-  callee +8:18 has<i32> -> @has$i32
-  callee +8:31 has<f64> -> @has$f64
-  callee +8:46 has<string> -> @has$str
-  callee +8:60 has<P> -> @has$$P
-  callee +8:71 has<P> -> @has$$P
-  callee +9:18 sum<i32> -> @sum$i32
-  callee +9:31 sum<f64> -> @sum$f64
-  local +10:9 want: i32 (const)
-  callee +11:18 search<isTwo> -> @search$fn.5.isTwo
-  callee +11:39 search<(p) => ...> -> @search$fn.16.nish_main$arrow0
-  callee +11:74 search<isTwo> -> @search$fn.5.isTwo
-  callee +12:18 fold<(a, x) => ...> -> @fold$fn.16.nish_main$arrow1
-  callee +12:49 fold<(a, x) => ...> -> @fold$fn.16.nish_main$arrow2
+  local +6:9 none: P (const)
+  local +7:9 other: P (const)
+  local +8:9 empty: P[] (const)
+  callee +9:18 first<i32> -> @first$i32
+  callee +9:36 first<f64> -> @first$f64
+  callee +9:56 first<string> -> @first$str
+  callee +10:18 first<P> -> @first$$P
+  callee +10:39 first<P> -> @first$$P
+  callee +11:18 has<i32> -> @has$i32
+  callee +11:31 has<f64> -> @has$f64
+  callee +11:46 has<string> -> @has$str
+  callee +11:60 has<P> -> @has$$P
+  callee +11:71 has<P> -> @has$$P
+  callee +12:18 last<i32> -> @last$i32
+  callee +12:35 last<f64> -> @last$f64
+  callee +13:18 count<i32> -> @count$i32
+  callee +13:36 count<f64> -> @count$f64
+  callee +13:56 count<string> -> @count$str
+  callee +13:75 count<P> -> @count$$P
+  callee +13:91 count<P> -> @count$$P
+  local +14:9 want: i32 (const)
+  callee +15:18 search<isTwo> -> @search$fn.5.isTwo
+  callee +15:39 search<(p) => ...> -> @search$fn.16.nish_main$arrow0
+  callee +15:74 search<isTwo> -> @search$fn.5.isTwo
+  callee +16:18 fold<(a, x) => ...> -> @fold$fn.16.nish_main$arrow1
+  callee +16:49 fold<(a, x) => ...> -> @fold$fn.16.nish_main$arrow2
 function (p) => ...(p: P, want: i32): boolean -> @nish_main$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer p: size=4 writesThrough=false captured=false
@@ -271,24 +317,72 @@ function (x) => ...(x: P): boolean -> @has$$P$arrow0 [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer x: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function sum<i32>(xs: i32[]): i32 -> @sum$i32 [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.reduce$i32$i32$fn.14.sum$i32$arrow0
-  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$i32$i32$fn.14.sum$i32$arrow0#0
+function last<i32>(xs: i32[], start: i32): i32 -> @last$i32 [instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$i32$i32$fn.15.last$i32$arrow0
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$i32$i32$fn.15.last$i32$arrow0#0
   stackSites=0 stackLocals=0
-  callee +0:32 reduce<i32, i32, (a, v) => ...> -> @nish.reduce$i32$i32$fn.14.sum$i32$arrow0
-function (a, v) => ...(a: i32, v: i32): i32 -> @sum$i32$arrow0 [instance]
+  callee +0:43 reduce<i32, i32, (a, v) => ...> -> @nish.reduce$i32$i32$fn.15.last$i32$arrow0
+function (a, v) => ...(a: i32, v: i32): i32 -> @last$i32$arrow0 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: v
+  stackSites=0 stackLocals=0
+function last<f64>(xs: f64[], start: f64): f64 -> @last$f64 [instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$f64$f64$fn.15.last$f64$arrow0
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$f64$f64$fn.15.last$f64$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:43 reduce<f64, f64, (a, v) => ...> -> @nish.reduce$f64$f64$fn.15.last$f64$arrow0
+function (a, v) => ...(a: f64, v: f64): f64 -> @last$f64$arrow0 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: v
+  stackSites=0 stackLocals=0
+function count<i32>(xs: i32[], start: i32): i32 -> @count$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$i32$i32$fn.16.count$i32$arrow0
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$i32$i32$fn.16.count$i32$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:48 reduce<i32, i32, (n, x) => ...> -> @nish.reduce$i32$i32$fn.16.count$i32$arrow0
+function (n, x) => ...(n: i32, x: i32): i32 -> @count$i32$arrow0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
-function sum<f64>(xs: f64[]): f64 -> @sum$f64 [instance]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.reduce$f64$f64$fn.14.sum$f64$arrow0
-  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$f64$f64$fn.14.sum$f64$arrow0#0
+function count<f64>(xs: f64[], start: i32): i32 -> @count$f64 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$f64$i32$fn.16.count$f64$arrow0
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$f64$i32$fn.16.count$f64$arrow0#0
   stackSites=0 stackLocals=0
-  callee +0:32 reduce<f64, f64, (a, v) => ...> -> @nish.reduce$f64$f64$fn.14.sum$f64$arrow0
-function (a, v) => ...(a: f64, v: f64): f64 -> @sum$f64$arrow0 [instance]
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  callee +0:48 reduce<f64, i32, (n, x) => ...> -> @nish.reduce$f64$i32$fn.16.count$f64$arrow0
+function (n, x) => ...(n: i32, x: f64): i32 -> @count$f64$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function count<string>(xs: string[], start: i32): i32 -> @count$str [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$str$i32$fn.16.count$str$arrow0
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$str$i32$fn.16.count$str$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:48 reduce<string, i32, (n, x) => ...> -> @nish.reduce$str$i32$fn.16.count$str$arrow0
+function (n, x) => ...(n: i32, x: string): i32 -> @count$str$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function count<P>(xs: P[], start: i32): i32 -> @count$$P [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.reduce$$P$i32$fn.15.count$$P$arrow0
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.reduce$$P$i32$fn.15.count$$P$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:48 reduce<P, i32, (n, x) => ...> -> @nish.reduce$$P$i32$fn.15.count$$P$arrow0
+function (n, x) => ...(n: i32, x: P): i32 -> @count$$P$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  pointer x: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function search<isTwo>(ps: readonly P[], pred: void): i32 -> @search$fn.5.isTwo [instance]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
