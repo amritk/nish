@@ -4,6 +4,39 @@ interface P {
   x: i32
 }
 
+enum Kind {
+  Dot,
+  Bar
+}
+
+interface Dot {
+  readonly kind: Kind.Dot
+  r: i32
+}
+
+interface Bar {
+  readonly kind: Kind.Bar
+  w: i32
+}
+
+type Shape = Dot | Bar
+
+interface Note {
+  text: string
+  marks: i32[]
+}
+
+const size = (s: Shape): i32 => (s.kind === Kind.Dot ? s.r : s.w)
+
+const barOf = (w: i32): Shape => {
+  const bar: Bar = { kind: Kind.Bar, w }
+  return bar
+}
+
+const noteOf = (text: string): Note | null => (text === "" ? null : { text, marks: [7, 8] })
+
+const weigh = (n: Note | null): i32 => (n === null ? 0 : n.marks.length)
+
 const isTwo = (p: P): boolean => p.x === 2
 
 const count = (ps: readonly P[]): i32 => ps.length
@@ -51,5 +84,12 @@ export const main = (): number => {
     return true
   })
   console.log(byLoop === undefined ? "none" : `${byLoop.x}`)
+  // A union or a nullable record leads only where its fields do.
+  const shape = barOf(2)
+  const byUnion = ps.find((p) => size(shape) === p.x)
+  console.log(byUnion === undefined ? "none" : `${byUnion.x}`)
+  const note = noteOf("a")
+  const byNullable = ps.find((p) => weigh(note) === p.x)
+  console.log(byNullable === undefined ? "none" : `${byNullable.x}`)
   return 0
 }

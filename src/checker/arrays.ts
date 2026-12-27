@@ -729,14 +729,13 @@ const holdsInline = (ctx: CheckContext, node: Node, elem: string): boolean => {
 
 /**
  * Whether `arg`, handed to a parameter of type `param` (`-1` for a builtin's),
- * gives the callee a way to write an array of `elem`. An arrow written here is
- * walked with the body around it. A `readonly` parameter is the promise not to
- * write the array itself, and says nothing of what its elements lead to.
+ * gives the callee a way to write an array of `elem`. A function given to a
+ * function parameter is recorded as `void`: an arrow written here is walked with
+ * the body around it, and a named one captured nothing. A `readonly` parameter
+ * is the promise not to write the array itself, and says nothing of what its
+ * elements lead to.
  */
 const handsInline = (ctx: CheckContext, arg: Node, param: i32, elem: string): boolean => {
-  if (unwrapParens(arg).kind === NodeKind.Arrow) {
-    return false
-  }
   if (param >= 0 && ctx.table.isReadonlyArray(param)) {
     const seen: i32[] = []
     return leadsToInline(ctx, ctx.table.refOf(param), elem, seen)
@@ -746,9 +745,9 @@ const handsInline = (ctx: CheckContext, arg: Node, param: i32, elem: string): bo
 
 /**
  * What the call or `new` at `call` may do to an array of `elem`, as a message
- * names it, or `""`. A callee that is handed nothing leading to such an array,
- * and captured nothing, can still name one held at module level: that is the
- * limit the element-reference rule has too (CG-15).
+ * names it, or `""`. A callee that is handed nothing leading to such an array can
+ * still name one held at module level: that is the limit the element-reference
+ * rule has too (CG-15).
  */
 const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string => {
   const program = ctx.program
@@ -761,7 +760,7 @@ const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string =>
   const spelled =
     method !== "" && args.length > 0 ? `${ctx.textOf(args[0])}.${method}(...)` : `${ctx.textOf(name)}(...)`
   if (call.kind === NodeKind.Call) {
-    if (callee === null ? program.nodeTypes[name.id] >= 0 : callee.captures.length > 0) {
+    if (callee === null && program.nodeTypes[name.id] >= 0) {
       return `calls \`${spelled}\`, a function value or a closure, which may hold the array`
     }
     if (callee === null && name.kind === NodeKind.Member && program.nodeTypes[name.children[0].id] >= 0) {

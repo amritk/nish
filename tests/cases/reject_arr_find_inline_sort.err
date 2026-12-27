@@ -1,1 +1,1 @@
-The callback of `find` calls `ps.sort(...)`, and the array holds its records inline
+The callback of `find` calls `ps.sort(...)` with `ps`, which may be or hold the array, and the array holds its records inline

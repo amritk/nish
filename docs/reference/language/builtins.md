@@ -4510,9 +4510,9 @@ read:
   (`_inline_closure`, `_inline_closure_field`, `_inline_reference`);
 - a call, a method or a `new` that is given something leading to a `P[]`: the
   array itself for a parameter that is not `readonly` (`_inline_passed`), an
-  array of such arrays (`_inline_array_of_arrays`, `_inline_readonly_outer`), an
-  object with one in a field, however deep (`_inline_holder`,
-  `_inline_constructor`), or the object the method is called on
+  array of such arrays (`_inline_array_of_arrays`, `_inline_readonly_outer`,
+  `_inline_template`), an object with one in a field, however deep
+  (`_inline_holder`, `_inline_constructor`), or the object the method is called on
   (`_inline_method`). A `Map<K, P[]>` leads to one too (`_inline_map`), and so,
   whatever it holds, does a function value, a `Dyn` (`_inline_interface`), an
   `interface` that a class implements, any other `Map` or `Set`, and a `Result`.
