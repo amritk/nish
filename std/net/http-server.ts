@@ -1851,8 +1851,7 @@ export class HttpServer {
       }
     }
     timeout = this.sweepCap(now, timeout)
-    const sets: i32[][] = this.readySets
-    const set: i32 = this.readySet
+    const { readySets: sets, readySet: set } = this
     if (set < 0 || set >= toI32(sets.length)) {
       return this.queueCount
     }
@@ -1936,8 +1935,7 @@ export class HttpServer {
    * ready in the loop, ahead of those just reported.
    */
   private pace(n: i32, queued: i64): void {
-    const sets: i32[][] = this.readySets
-    const set: i32 = this.readySet
+    const { readySets: sets, readySet: set } = this
     if (set < 0 || set >= toI32(sets.length)) {
       return
     }
