@@ -24,10 +24,7 @@ export const innerEnd = (inner: readonly u8[], length: i32): i32 => {
   while (k < length - 7 && k < toI32(inner.length) - 7) {
     // Two halves of four bytes: each compiles to one load, where eight bytes ORed into a `u64` do not.
     const low: u32 =
-      toU32(inner[k]) |
-      (toU32(inner[k + 1]) << 8) |
-      (toU32(inner[k + 2]) << 16) |
-      (toU32(inner[k + 3]) << 24)
+      toU32(inner[k]) | (toU32(inner[k + 1]) << 8) | (toU32(inner[k + 2]) << 16) | (toU32(inner[k + 3]) << 24)
     const high: u32 =
       toU32(inner[k + 4]) |
       (toU32(inner[k + 5]) << 8) |
