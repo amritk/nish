@@ -11,9 +11,14 @@ export const fsmUnreachableChecks = (): i32 => {
   const rules: FsmRule<Room, Way, Out>[] = [
     { from: Room.Hall, event: Way.Up, to: Room.Study, effect: Out.Creak },
     { from: Room.Study, event: Way.Down, to: Room.Hall, effect: Out.None },
-    { from: Room.Attic, event: Way.Up, to: Room.Roof, effect: Out.Creak },
-    { from: Room.Roof, event: Way.Down, to: Room.Attic, effect: Out.None },
   ];
+  // No rule names the attic or the roof.
+  const unnamed = fsmBuild(rules, Room.Hall, false);
+  if (unnamed.ok || unnamed.error !== FsmBuildError.UnreachableState) {
+    return 6;
+  }
+  rules.push({ from: Room.Attic, event: Way.Up, to: Room.Roof, effect: Out.Creak });
+  rules.push({ from: Room.Roof, event: Way.Down, to: Room.Attic, effect: Out.None });
   const cut = fsmBuild(rules, Room.Hall, false);
   if (cut.ok || cut.error !== FsmBuildError.UnreachableState) {
     return 1;
