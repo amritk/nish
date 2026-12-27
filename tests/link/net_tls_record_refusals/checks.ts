@@ -108,6 +108,62 @@ const craft = (p: TlsRecordProtection, inner: u8[]): u8[] => {
   return join([aad, sealed === null ? none : sealed]);
 };
 
+/**
+ * How many records are opened wrongly out of every content length and padding
+ * length up to 40 bytes, each written at an offset that moves with them, and
+ * the lengths either side of a word near the largest record. The contents end
+ * in zeros, which are content and not padding, and the types take in ones with
+ * the top bit set. A record is right when its length, its type and its bytes
+ * are, and the bytes of `out` around them are untouched.
+ */
+const paddingFaults = (): i32 => {
+  const sealer = clientReader();
+  const reader = clientReader();
+  const out: u8[] = filled(17000, 0xee);
+  const fault = (length: i32, padding: i32): i32 => {
+    const content: u8[] = filled(length, 0);
+    for (let i: i32 = 0; i < length - (length & 3) && i < toI32(content.length); i++) {
+      content[i] = toU8((i * 7 + length) & 255);
+    }
+    const type: i32 = ((length * 37 + padding * 11) % 255) + 1;
+    const record: u8[] = craft(sealer, join([content, [toU8(type)], filled(padding, 0)]));
+    const at: i32 = ((length + padding) & 7) + 1;
+    const got: i32 = reader.open(record, ZERO, toI32(record.length), out, at);
+    let right: boolean = got === length && reader.contentType === type && out[at - 1] === toU8(0xee) && out[at + length] === toU8(0xee);
+    for (let i: i32 = 0; i < length; i++) {
+      right = right && out[at + i] === content[i];
+      out[at + i] = toU8(0xee);
+    }
+    return right ? 0 : 1;
+  };
+  let faults: i32 = 0;
+  for (let length: i32 = 0; length <= 40; length++) {
+    for (let padding: i32 = 0; padding <= 40; padding++) {
+      faults += fault(length, padding);
+    }
+  }
+  for (let short: i32 = 0; short <= 9; short++) {
+    const long: i32 = toI32(16384) - short;
+    faults += fault(long, ZERO);
+    faults += fault(long, short);
+    faults += fault(short, long);
+    faults += fault(long - 8192, 8192);
+  }
+  return faults;
+};
+
+/** How many runs of nothing but zeros, of every length from 1 to 40 and three near the largest, are not `unexpected_message`. */
+const allPaddingFaults = (): i32 => {
+  const sealer = clientReader();
+  const reader = clientReader();
+  let faults: i32 = 0;
+  for (let n: i32 = 1; n <= 43; n++) {
+    const length: i32 = n <= 40 ? n : toI32(16385) - (n - 41) * 4;
+    faults = openOne(reader, craft(sealer, filled(length, 0))).alert === TLS_ALERT_UNEXPECTED_MESSAGE ? faults : faults + 1;
+  }
+  return faults;
+};
+
 /** The one alert record in `bytes`, read under `p` (or in the clear), as "level description". */
 const alertIn = (p: TlsRecordProtection, bytes: u8[]): string => {
   const o: Opened = openOne(p, bytes);
@@ -270,6 +326,8 @@ export const refusalChecks = (): i32 => {
   t.eqI32("open: a record of nothing but padding is unexpected_message (§5.4)", openOne(reading, zeros).alert, TLS_ALERT_UNEXPECTED_MESSAGE);
   t.eqI32("open: an inner plaintext of 2^14 + 2 bytes is record_overflow", openOne(reading, overlong).alert, TLS_ALERT_RECORD_OVERFLOW);
   t.eqStr("open: an inner type nobody defined is answered, for the caller to refuse", `${openOne(reading, unknownType).type}`, "99");
+  t.eqI32("open: the content ends where its padding starts, at every length of both", paddingFaults(), ZERO);
+  t.eqI32("open: nothing but padding is unexpected_message at every length", allPaddingFaults(), ZERO);
   const tiny = clientReader();
   t.eqI32("open: no room for the protected content", tiny.open(good, ZERO, toI32(good.length), small, ZERO), -TLS_ALERT_INTERNAL_ERROR);
   const last = clientReader();

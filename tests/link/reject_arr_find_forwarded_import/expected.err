@@ -1,0 +1,1 @@
+lib.ts:6:23: error: The callback of `find` is not an arrow function written in the call, and the array holds its records inline: `find` answers a reference to the element, which a write to the array would overwrite or move; write the arrow in the call, use `findIndex`, or change the array after the call
