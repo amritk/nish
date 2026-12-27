@@ -619,4 +619,6 @@ loop always runs.
 
 These modules read and write arrays through `nish:unsafe`'s unchecked access
 in their inner loops (each site is justified in the record), so a program
-built with `--deny unsafe` cannot import them.
+built with `--deny unsafe` cannot import them. Importing an unchecked function
+of `nish:unsafe` warns in your own package only, so importing these modules
+prints nothing.

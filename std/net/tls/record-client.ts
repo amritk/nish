@@ -60,6 +60,7 @@
  * Refusals are alerts, never panics. Written from RFC 8446 §4.6.3, §5, §6
  * and §D.4, not ported from another implementation.
  */
+import { tryCopyBytes } from "nish/bytes"
 import {
   TLS_LEVEL_APPLICATION,
   TLS_LEVEL_HANDSHAKE,
@@ -1291,20 +1292,10 @@ export class TlsRecordClient {
         n = len
       }
       const plain: u8[] = this.plain
-      // All `n` bytes are copied or none: the guards inside the loop are the
-      // prover's, and never skip a byte past this check.
-      if (end > toI32(plain.length) || toI64(off) + toI64(n) > toI64(buf.length)) {
+      // All `n` bytes are copied or none.
+      if (end > toI32(plain.length) || !tryCopyBytes(buf, off, plain, start, n)) {
         this.fail(TLS_ALERT_INTERNAL_ERROR)
         return TLS_RECORD_RESET
-      }
-      for (let k: i32 = 0; k < n; k++) {
-        // The window fits in `buf`, so the sum never wraps.
-        const at: i32 = toI32(toI64(off) + toI64(k))
-        const from: i32 = start + k
-        if (at < 0 || at >= toI32(buf.length) || from >= toI32(plain.length)) {
-          break
-        }
-        buf[at] = plain[from]
       }
       this.plainStart = start + n
       if (start + n === end) {

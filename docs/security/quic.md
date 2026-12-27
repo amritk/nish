@@ -441,6 +441,18 @@ twins) are unchanged, byte for byte, with all of it in.
   receive is handed to a connection segment by segment in place.
 - **Nothing is kept per packet, and the slot does not grow** (`arena.ts`,
   `datagram.ts`): see QUIC-3 for the figures.
+- **A packet's record of what it carried is fixed, and larger since #4095.**
+  A connection keeps, for each of the 129 rows of its application space's
+  record (128 packets in flight and the one being built), room for
+  `QUIC_CONN_PACKET_STREAMS` STREAM frames, 21 bytes each. That limit went
+  from 4 to 32, so that one packet can carry the answers to many small
+  requests. A packet that carried 32 streams and is lost sends all 32 again
+  (`net_quic_recovery`, `conn.ts`: "the first carries thirty-two streams",
+  "and each of its thirty-two streams goes again").
+- **What that record costs is made once with the slot, whatever the peer
+  sends**: 75,848 bytes more a connection. It took an HTTP/3 slot from
+  113,232 bytes to 189,080, and a slot is 189,088 now ("net_http3_server:
+  building one Http3Server slot takes exactly HTTP3_SERVER_SLOT_BYTES").
 - **A stream's buffers are lent, kept until acknowledged and zeroed on the
   way back** (`tests/link/net_quic_stream`, `pool.ts`; `net_http3_server`,
   `loopback.ts`; `net_quic_memory`): a send buffer stays lent while any byte
@@ -685,7 +697,7 @@ ML-KEM-768 gives for the entropy's bytes 64 to 96, not for an all-zero m
 the entropy's bytes 64 to 96", "not with all-zero randomness"); both fail
 with the `exposeWith` copy in `establish` removed.
 Each HTTP/3 slot grows by those 32 bytes
-([http3.md](http3.md), H3-1: 113,240 bytes a slot).
+([http3.md](http3.md), H3-1: 189,088 bytes a slot).
 
 A hybrid ClientHello carries a 1216-byte key share and does not fit one
 1,200-byte Initial, so a client sends it in two. The server buffers the

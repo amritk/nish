@@ -431,9 +431,12 @@ export const QUIC_CONN_IDLE_FLOOR: i64 = 3000
 /**
  * The most STREAM frames one packet carries, which is how many chunks a
  * packet's record keeps for retransmission; the rest of the streams go in
- * the next packet.
+ * the next packet. A server answering many small requests at once fills a
+ * packet with their responses, so this is well over what a packet of large
+ * ones needs. Every connection holds a record of this many chunks for each
+ * packet it may have in flight, 21 bytes a chunk.
  */
-export const QUIC_CONN_PACKET_STREAMS: i32 = 4
+export const QUIC_CONN_PACKET_STREAMS: i32 = 32
 /**
  * The most control frames one packet carries — NEW_CONNECTION_ID,
  * RETIRE_CONNECTION_ID and the flow-control, limit and stream-ending frames
