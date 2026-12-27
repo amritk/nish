@@ -75,9 +75,10 @@
  * fetch to the same place reuses it once the last body has been read to its
  * end; a fetch while a body is unread closes it, and the old reader answers an
  * error. "The same place" is the origin, the proxy with its credentials, and
- * for https the trust roots and distrusted keys the server was checked against:
- * a fetch that differs in any of them, in its outbound policy or in
- * `maxHeaderBytes` or `maxBodyBytes`, opens its own.
+ * for https the trust roots and distrusted keys the server was checked against
+ * and the client certificate it was offered: a fetch that differs in any of
+ * them, in its outbound policy or in `maxHeaderBytes` or `maxBodyBytes`, opens
+ * its own.
  *
  * A reused connection the server closed while it sat idle is the one failure a
  * client cannot avoid, so a request with an idempotent method that fails on it
@@ -87,11 +88,11 @@
  *
  * **Redirects** are not followed unless `followRedirects` is set, and then
  * only to the same origin unless `crossOriginRedirects` is set too. A hop to
- * another origin drops `Authorization`, `Proxy-Authorization`, `Cookie` and
- * the caller's `Host`; a hop from https to http is always refused; 303 turns
- * any method but HEAD into a GET without a body, as do 301 and 302 after a
- * POST, and 307 and 308 keep the method and the body (RFC 9110 §15.4). Past
- * `maxRedirects` hops the fetch fails.
+ * another origin drops `Authorization`, `Proxy-Authorization`, `Cookie`, the
+ * caller's `Host` and the client certificate; a hop from https to http is
+ * always refused; 303 turns any method but HEAD into a GET without a body, as
+ * do 301 and 302 after a POST, and 307 and 308 keep the method and the body
+ * (RFC 9110 §15.4). Past `maxRedirects` hops the fetch fails.
  *
  * **Proxies** come from the environment when `useEnvProxy` is set:
  * `http_proxy` (or `HTTP_PROXY`), `https_proxy` (or `HTTPS_PROXY`) and
@@ -193,10 +194,12 @@ import {
 } from "nish:net"
 import { cancelled, readable, readableWithin, sleep, WaitOutcome, writable, writableWithin } from "nish:async"
 import { wrappingAdd } from "nish:unsafe"
+import { readFileSync } from "nish:fs"
 import { getenv, monotonicNanos, wallClockNanos } from "nish:process"
 import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { PkiRoots, pkiLoadRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots"
-import { TlsClient, TlsClientConfig, tlsClientIsIpLiteral } from "nish/net/tls/client"
+import { TlsClient, TlsClientCertificate, TlsClientConfig, tlsClientIsIpLiteral } from "nish/net/tls/client"
+import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
 import { TLS_RECORD_AGAIN, TLS_RECORD_STATE_FAILED, TLS_RECORD_STATE_OPEN } from "nish/net/tls/record-server"
 import { TlsClientTrust, tlsClientDistrustSpki, tlsClientTrust, tlsClientVerdict } from "nish/net/tls/verify"
@@ -246,6 +249,13 @@ export const HTTP_E_CANCELLED: i32 = 18
 export const HTTP_E_CONTENT_CODING: i32 = 19
 /** A fetch that would have waited for a stream of its pool's HTTP/2 connection, with `maxParked` already waiting. */
 export const HTTP_E_POOL_FULL: i32 = 20
+/**
+ * `clientCertPemPath` and `clientKeyPemPath` give no certificate an https
+ * fetch can use: one is set without the other, a file does not read, the
+ * chain holds no certificate, a malformed one or more than one TLS message
+ * does, or the key is encrypted, is not P-256, or is not the first certificate's.
+ */
+export const HTTP_E_CLIENT_CERT: i32 = 21
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const HTTP_CLIENT_ZERO: i32 = 0
@@ -323,6 +333,7 @@ export const httpErrorName = (code: i32): string => {
     "cancelled",
     "content coding",
     "pool full",
+    "client certificate",
   ]
   return code >= 0 && code < toI32(names.length) ? names[code] : "unknown"
 }
@@ -392,6 +403,19 @@ export class HttpOptions {
    * another length fails every https fetch rather than being skipped.
    */
   distrustSpkiSha256: u8[][] | null = null
+  /**
+   * A PEM file of the certificate an https server that asks for one is
+   * answered with, the client's own first and each issuer after it; null, the
+   * default, for none. It goes with `clientKeyPemPath`. A redirect to another
+   * origin is not given it.
+   */
+  clientCertPemPath: string | null = null
+  /**
+   * A PEM file of that certificate's P-256 key, unencrypted. Anything wrong
+   * with the pair fails an https fetch with `HTTP_E_CLIENT_CERT` before it
+   * connects.
+   */
+  clientKeyPemPath: string | null = null
   /**
    * For a URL the program did not choose: only the addresses and hosts the
    * policy allows are reached, no proxy is used, and its caps apply (see
@@ -576,6 +600,8 @@ export class FetchSyncClient {
   /** The `rootsPemPath` that `trust` was read from, and a copy of the hashes it distrusts. */
   private trustPath: string | null = null
   private trustHashes: u8[][] = []
+  /** The certificate the options give this client, read on the first https fetch that may offer it. */
+  private own: HttpClientOwn
   private ready: i32[]
   private rbuf: u8[]
   /** Where TLS application data is read before the parser takes it; empty until the first https connection. */
@@ -616,6 +642,8 @@ export class FetchSyncClient {
   private bodyOpen: boolean = false
   /** Whether the latest response's body is read through `decoder`. */
   private coded: boolean = false
+  /** Whether the open connection was made for a hop that offered it. */
+  private offered: boolean = false
   /** Whether this is `fetchSync`'s client, closed whole once its one body is done with. @internal */
   once: boolean = false
 
@@ -626,6 +654,7 @@ export class FetchSyncClient {
    */
   constructor(options: HttpOptions) {
     this.options = options
+    this.own = new HttpClientOwn()
     this.parser = httpClientParser(options)
     this.ready = new Array<i32>(8)
     this.rbuf = new Array<u8>(HTTP_CLIENT_READ_BYTES)
@@ -681,12 +710,17 @@ export class FetchSyncClient {
     }
     const hop: HttpClientHop = new HttpClientHop(req.method, req.body, req.names, req.values)
     while (url !== null) {
+      this.own.choose(this.options, hop.offers)
       const res: HttpResponse | null = this.exchange(url, hop.method, hop.names, hop.values, hop.body)
       if (res === null) {
         return null
       }
       const location: string | null = res.header("location")
       if (!this.options.followRedirects || location === null || !httpClientIsRedirect(res.status)) {
+        if (this.once) {
+          // No later connection needs the key, and a body left unread never reaches `close`.
+          this.own.wipe()
+        }
         return res
       }
       const next: Url | null = httpClientRedirect(hop, this.options, url, res.status, location, fault)
@@ -702,6 +736,7 @@ export class FetchSyncClient {
   /** Closes the connection; the client can still fetch, on a new one. */
   close(): void {
     this.drop()
+    this.own.wipe()
     if (this.loop >= 0) {
       netClose(this.loop)
       this.loop = -1
@@ -769,7 +804,7 @@ export class FetchSyncClient {
       httpClientSamePolicy(this.routePolicy, this.options.outbound) &&
       this.sameLimits() &&
       (this.h2 === null || this.options.http2) &&
-      (this.tls === null || this.trusted()) &&
+      (this.tls === null || (this.trusted() && this.sameOwn())) &&
       this.quiet()
     ) {
       this.reused = true
@@ -778,7 +813,7 @@ export class FetchSyncClient {
     this.drop()
     this.reused = false
     // The roots come first, so a client with none never reaches the network.
-    if (url.scheme === "https" && !this.loadTrust()) {
+    if (url.scheme === "https" && !(this.loadTrust() && this.loadOwn())) {
       return false
     }
     const fd: i32 = this.dial(way.dialHost, way.dialPort)
@@ -855,6 +890,22 @@ export class FetchSyncClient {
     return true
   }
 
+  /** Whether the open connection was offered the certificate this hop would offer, or none as this one. */
+  private sameOwn(): boolean {
+    return this.offered === this.own.offers && (!this.offered || this.own.current(this.options))
+  }
+
+  /** Reads the client certificate this hop offers, if any; false, with the error set, when it cannot be used. */
+  private loadOwn(): boolean {
+    this.offered = this.own.offers
+    const fault: HttpClientFault = new HttpClientFault()
+    if (this.own.load(this.options, fault)) {
+      return true
+    }
+    this.fail(fault.code, fault.message)
+    return false
+  }
+
   /**
    * Runs a TLS 1.3 handshake for `host` over the fresh `fd`, `early` being
    * what the proxy sent past its CONNECT answer. The server's chain and
@@ -869,7 +920,13 @@ export class FetchSyncClient {
       return false
     }
     const fault: HttpClientFault = new HttpClientFault()
-    const conn: TlsRecordClient | null = httpClientTlsStart(host, early, this.options.http2, fault)
+    const conn: TlsRecordClient | null = httpClientTlsStart(
+      host,
+      early,
+      this.options.http2,
+      this.own.offer(),
+      fault
+    )
     if (conn === null) {
       this.fail(fault.code, fault.message)
       return false
@@ -1722,7 +1779,7 @@ export class FetchSyncClient {
 
 /**
  * One fetch on a client of its own, closed once the body has been read or
- * the fetch failed. Null on a failure, with no way to say why: a program
+ * the fetch failed; a client certificate's key is wiped before it returns. Null on a failure, with no way to say why: a program
  * that reports its errors fetches through a `FetchSyncClient`.
  *
  * @param req The request to send, as a `FetchSyncClient` takes it.
@@ -2009,6 +2066,8 @@ const httpClientOptionsCopy = (options: HttpOptions): HttpOptions => {
   if (distrusted !== null) {
     copy.distrustSpkiSha256 = distrusted.map((hash) => hash.slice())
   }
+  copy.clientCertPemPath = options.clientCertPemPath
+  copy.clientKeyPemPath = options.clientKeyPemPath
   copy.outbound = options.outbound
   copy.dns = options.dns
   copy.connectTimeoutMs = options.connectTimeoutMs
@@ -2466,6 +2525,81 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
   return trust
 }
 
+/** The client certificate `HttpOptions` names, kept from its first use until `wipe`. */
+class HttpClientOwn {
+  /** Whether the hop being fetched offers it. */
+  offers: boolean = false
+  private certificate: TlsClientCertificate | null = null
+  /** The files `certificate` was read from. */
+  private certPath: string = ""
+  private keyPath: string = ""
+
+  /** Settles whether the next hop offers it: `options` name one, or half of one, and the hop `allowed` it. */
+  choose(options: HttpOptions, allowed: boolean): void {
+    this.offers = allowed && (options.clientCertPemPath !== null || options.clientKeyPemPath !== null)
+  }
+
+  /** What this hop's server is to be offered, once `load` has read it; null for none. */
+  offer(): TlsClientCertificate | null {
+    return this.offers ? this.certificate : null
+  }
+
+  /** Whether `certificate` came from the files `options` name now, which are the caller's to change. */
+  current(options: HttpOptions): boolean {
+    const { clientCertPemPath: certPath, clientKeyPemPath: keyPath } = options
+    return (
+      this.certificate !== null &&
+      certPath !== null &&
+      certPath === this.certPath &&
+      keyPath !== null &&
+      keyPath === this.keyPath
+    )
+  }
+
+  /**
+   * Reads the certificate and key `options` name, unless this hop offers none
+   * or they are the ones held. False with `fault` set when they are no usable pair. The key's text
+   * is a string, which nothing can wipe (X509-7 in docs/security/crypto-x509.md).
+   */
+  load(options: HttpOptions, fault: HttpClientFault): boolean {
+    if (!this.offers || this.current(options)) {
+      return true
+    }
+    this.wipe()
+    const { clientCertPemPath: certPath, clientKeyPemPath: keyPath } = options
+    if (certPath === null || keyPath === null) {
+      fault.fail(HTTP_E_CLIENT_CERT, "clientCertPemPath and clientKeyPemPath are set together or not at all")
+      return false
+    }
+    const chain = readFileSync(certPath)
+    const key = readFileSync(keyPath)
+    if (chain.isErr() || key.isErr()) {
+      fault.fail(HTTP_E_CLIENT_CERT, `could not read ${chain.isErr() ? certPath : keyPath}`)
+      return false
+    }
+    this.certificate = tlsClientCertificateFromPem(chain.value, key.value)
+    if (this.certificate === null) {
+      fault.fail(
+        HTTP_E_CLIENT_CERT,
+        `${certPath} and ${keyPath} are not a certificate chain and its unencrypted P-256 key`
+      )
+      return false
+    }
+    this.certPath = certPath
+    this.keyPath = keyPath
+    return true
+  }
+
+  /** Forgets the certificate and wipes its key; no connection that was offered it still has a handshake to finish. */
+  wipe(): void {
+    const own: TlsClientCertificate | null = this.certificate
+    if (own !== null) {
+      own.wipe()
+      this.certificate = null
+    }
+  }
+}
+
 /** Whether `a` and `b` list the same hashes in the same order. */
 const httpClientSameHashes = (a: u8[][], b: u8[][]): boolean => {
   if (a.length !== b.length) {
@@ -2484,7 +2618,8 @@ const httpClientSameHashes = (a: u8[][], b: u8[][]): boolean => {
  * A fresh TLS client for `host`, offering http/1.1 and, with `http2`, h2
  * before it, its random and key shares drawn from
  * `crypto.getRandomValues`; `early`, bytes read past a proxy's CONNECT answer,
- * are fed to it first. Null with `fault` set to
+ * are fed to it first, and `own`, lent until the connection closes, answers a
+ * server that asks for a certificate. Null with `fault` set to
  * `HTTP_E_TLS` when the operating system gave no randomness: no ClientHello
  * is made.
  */
@@ -2492,6 +2627,7 @@ const httpClientTlsStart = (
   host: string,
   early: u8[],
   http2: boolean,
+  own: TlsClientCertificate | null,
   fault: HttpClientFault
 ): TlsRecordClient | null => {
   const random: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
@@ -2512,9 +2648,9 @@ const httpClientTlsStart = (
   }
   // `TlsClient` copies the keys and the seed and zeroes these arrays.
   const alpn: string[] = http2 ? ["h2", "http/1.1"] : ["http/1.1"]
-  const conn: TlsRecordClient = new TlsRecordClient(
-    new TlsClient(new TlsClientConfig(host, alpn), random, x25519, p256, mlkem)
-  )
+  const config: TlsClientConfig = new TlsClientConfig(host, alpn)
+  config.clientCertificate = own
+  const conn: TlsRecordClient = new TlsRecordClient(new TlsClient(config, random, x25519, p256, mlkem))
   if (toI32(early.length) > 0) {
     conn.receive(early, HTTP_CLIENT_ZERO, toI32(early.length))
   }
@@ -2653,6 +2789,8 @@ class HttpClientHop {
   names: string[]
   values: string[]
   hops: i32 = 0
+  /** Whether an https server may be offered the client certificate: false past a hop to another origin. */
+  offers: boolean = true
 
   constructor(method: string, body: u8[] | null, names: string[], values: string[]) {
     this.method = method
@@ -2721,6 +2859,7 @@ const httpClientRedirect = (
     httpClientDropField(hop.names, hop.values, "proxy-authorization")
     httpClientDropField(hop.names, hop.values, "cookie")
     httpClientDropField(hop.names, hop.values, "host")
+    hop.offers = false
   }
   if (
     (status === 303 && hop.method !== "HEAD") ||
@@ -4260,6 +4399,9 @@ class HttpClientOrigin {
   private distrusted: u8[][]
   private policy: OutboundPolicy | null
   private headerCap: i32
+  /** The files of the client certificate it is opened with; null for one opened without. */
+  private certPath: string | null
+  private keyPath: string | null
   mux: HttpClientMux | null = null
   /** What those in line park on. */
   gate: HttpClientBell
@@ -4277,13 +4419,15 @@ class HttpClientOrigin {
   private failure: HttpClientFault
   private failedAt: i64 = 0
 
-  constructor(route: string, proxy: string, options: HttpOptions) {
+  constructor(route: string, proxy: string, options: HttpOptions, offers: boolean) {
     this.route = route
     this.proxy = proxy
     this.roots = options.rootsPemPath
     this.distrusted = (options.distrustSpkiSha256 ?? []).map((hash) => hash.slice())
     this.policy = options.outbound
     this.headerCap = httpClientHeaderCap(options)
+    this.certPath = offers ? options.clientCertPemPath : null
+    this.keyPath = offers ? options.clientKeyPemPath : null
     this.gate = new HttpClientBell()
     this.tickets = []
     this.failure = new HttpClientFault()
@@ -4305,15 +4449,17 @@ class HttpClientOrigin {
     return this.failedAt > from ? this.failure : null
   }
 
-  /** Whether a fetch under these may use the connection. */
-  matches(route: string, proxy: string, options: HttpOptions): boolean {
+  /** Whether a fetch under these may use the connection; `offers` says whether it offers `options`' client certificate. */
+  matches(route: string, proxy: string, options: HttpOptions, offers: boolean): boolean {
     return (
       this.route === route &&
       this.proxy === proxy &&
       httpClientSameText(this.roots, options.rootsPemPath) &&
       httpClientSameHashes(this.distrusted, options.distrustSpkiSha256 ?? []) &&
       httpClientSamePolicy(this.policy, options.outbound) &&
-      this.headerCap === httpClientHeaderCap(options)
+      this.headerCap === httpClientHeaderCap(options) &&
+      httpClientSameText(this.certPath, offers ? options.clientCertPemPath : null) &&
+      httpClientSameText(this.keyPath, offers ? options.clientKeyPemPath : null)
     )
   }
 
@@ -4423,7 +4569,11 @@ class HttpClientOrigin {
  * seconds when neither sets one.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
- * distrusted keys, outbound policy and response header limit are all the same.
+ * distrusted keys, outbound policy, response header limit and client
+ * certificate are all the same. A certificate is compared by the paths of its
+ * two files, which are read as each connection starts to open. A pair put
+ * under the same names is offered on connections opened after that, not on one
+ * the pool already shares; `close()` stops later fetches from sharing that one.
  * An https connection that speaks HTTP/1.1 is not kept.
  *
  * What a fetch allocates while it is handed a pool is freed when the function
@@ -4509,28 +4659,39 @@ export class FetchPool {
 
   /**
    * The place of the connection shared by fetches under these, made when it is
-   * new; null when the pool's places are all in use.
+   * new; null when the pool's places are all in use. `offers` is false for a hop
+   * the options' client certificate is kept from.
    * @internal
    */
-  origin(route: string, proxy: string, options: HttpOptions): HttpClientOrigin | null {
-    const origin: HttpClientOrigin | null = this.placeOf(route, proxy, options)
+  origin(
+    route: string,
+    proxy: string,
+    options: HttpOptions,
+    offers: boolean = true
+  ): HttpClientOrigin | null {
+    const origin: HttpClientOrigin | null = this.placeOf(route, proxy, options, offers)
     if (origin !== null) {
       origin.keeps = this.maxIdlePerOrigin > 0
     }
     return origin
   }
 
-  private placeOf(route: string, proxy: string, options: HttpOptions): HttpClientOrigin | null {
+  private placeOf(
+    route: string,
+    proxy: string,
+    options: HttpOptions,
+    offers: boolean
+  ): HttpClientOrigin | null {
     let quiet: i32 = -1
     for (let i: i32 = 0; i < toI32(this.origins.length); i += 1) {
       const origin: HttpClientOrigin = this.origins[i]
-      if (origin.matches(route, proxy, options)) {
+      if (origin.matches(route, proxy, options, offers)) {
         return origin
       }
       quiet = quiet < 0 && origin.quiet() ? i : quiet
     }
     if (toI32(this.origins.length) < FETCH_POOL_SLOTS) {
-      const made: HttpClientOrigin = new HttpClientOrigin(route, proxy, options)
+      const made: HttpClientOrigin = new HttpClientOrigin(route, proxy, options, offers)
       this.origins.push(made)
       return made
     }
@@ -4539,7 +4700,7 @@ export class FetchPool {
     }
     const old: HttpClientOrigin = this.origins[quiet]
     old.detach()
-    const fresh: HttpClientOrigin = new HttpClientOrigin(route, proxy, options)
+    const fresh: HttpClientOrigin = new HttpClientOrigin(route, proxy, options, offers)
     if (quiet < toI32(this.origins.length)) {
       this.origins[quiet] = fresh
     }
@@ -4762,6 +4923,8 @@ class HttpClientConn {
   plain: u8[]
   /** The roots https servers are checked against, read once per fetch, before its first dial. */
   trust: TlsClientTrust | null = null
+  /** The certificate the fetch's options give it, read before its first dial that may offer it. */
+  own: HttpClientOwn
 
   constructor(options: HttpOptions) {
     this.options = options
@@ -4771,6 +4934,7 @@ class HttpClientConn {
     this.rbuf = []
     this.plain = []
     this.fault = new HttpClientFault()
+    this.own = new HttpClientOwn()
     const proxies: string[] = httpClientEnvProxies(options)
     this.httpProxy = proxies[0]
     this.httpsProxy = proxies[1]
@@ -5040,7 +5204,13 @@ const httpClientSecureAsync = async (conn: HttpClientConn, host: string, early: 
     conn.fault.fail(HTTP_E_CERTIFICATE, "no trusted root certificates are loaded")
     return false
   }
-  const tls: TlsRecordClient | null = httpClientTlsStart(host, early, conn.options.http2, conn.fault)
+  const tls: TlsRecordClient | null = httpClientTlsStart(
+    host,
+    early,
+    conn.options.http2,
+    conn.own.offer(),
+    conn.fault
+  )
   if (tls === null) {
     return false
   }
@@ -5751,6 +5921,14 @@ const httpClientConnectAsync = async (
       return false
     }
   }
+  if (secure) {
+    // The files may have been replaced since this fetch last connected, and
+    // the pool may share this connection, so its pair is read afresh.
+    conn.own.wipe()
+    if (!conn.own.load(conn.options, conn.fault)) {
+      return false
+    }
+  }
   conn.ready()
   const fd: i32 = await httpClientDialAsync(conn, way.dialHost, way.dialPort)
   if (fd < 0) {
@@ -5875,7 +6053,7 @@ const httpClientOpenAsync = async (
   const s: HttpClientH2Stream = new HttpClientH2Stream(conn.options)
   let origin: HttpClientOrigin | null = null
   if (pool !== null) {
-    origin = pool.origin(way.route, way.proxy !== null ? conn.httpsProxy : "", conn.options)
+    origin = pool.origin(way.route, way.proxy !== null ? conn.httpsProxy : "", conn.options, conn.own.offers)
   }
   let mine: boolean = false
   if (origin !== null && pool !== null) {
@@ -6151,25 +6329,21 @@ const httpClientExchangeAsync = async (
   return null
 }
 
-/** `fetch` before its answer is wrapped: the response, or null with `fault` set. */
+/** `fetch` on `conn` and under its options, before its answer is wrapped: the response, or null with the fault set. */
 const httpClientFetchAsync = async (
+  conn: HttpClientConn,
   text: string,
   init: RequestInit,
-  fault: HttpClientFault
+  pool: FetchPool | null
 ): Promise<FetchResponse | null> => {
-  // The caller may change its options while the fetch waits. A connection must
-  // be checked, opened and shared under the same ones, on every hop. So the
-  // pool is read once too: one attached later would come without the copy.
-  const pool: FetchPool | null = init.pool
-  const options: HttpOptions = pool !== null ? httpClientOptionsCopy(init.options) : init.options
-  const conn: HttpClientConn = new HttpClientConn(options)
-  conn.fault = fault
+  const { options, fault } = conn
   let url: Url | null = httpClientTarget(text, options, fault)
   if (url === null) {
     return null
   }
   const hop: HttpClientHop = new HttpClientHop(init.method, init.body, init.names, init.values)
   while (url !== null) {
+    conn.own.choose(options, hop.offers)
     const res: FetchResponse | null = await httpClientExchangeAsync(
       conn,
       url,
@@ -6208,8 +6382,16 @@ export const fetch = async (
   init: RequestInit | null = null
 ): Promise<Result<FetchResponse, FetchError>> => {
   const req: RequestInit = init ?? new RequestInit()
-  const fault: HttpClientFault = new HttpClientFault()
-  const res: FetchResponse | null = await httpClientFetchAsync(url, req, fault)
+  // The caller may change its options while the fetch waits. A connection must
+  // be checked, opened and shared under the same ones, on every hop. So the
+  // pool is read once too: one attached later would come without the copy.
+  const pool: FetchPool | null = req.pool
+  const conn: HttpClientConn = new HttpClientConn(
+    pool !== null ? httpClientOptionsCopy(req.options) : req.options
+  )
+  const fault: HttpClientFault = conn.fault
+  const res: FetchResponse | null = await httpClientFetchAsync(conn, url, req, pool)
+  conn.own.wipe()
   if (res === null) {
     return Err(new FetchError(fault.code, `${httpErrorName(fault.code)}: ${fault.message}`, fault))
   }
