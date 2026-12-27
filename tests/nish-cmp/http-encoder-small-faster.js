@@ -50,7 +50,11 @@ export const declared = [
   ...entries("handler.ll", DECLARES, link(["net_grpc_window", "net_handler_lifo", "net_handler_shed"])),
   ...entries("rig.ll", DECLARES, link(["net_handler_lifo", "net_handler_shed"])),
   ...entries("main.ll", DECLARES, link(["net_handler_lifo", "std_gzip_small"])),
-  ...entries("main.h", FIELDS, link(["net_handler_lifo", "net_handler_shed", "std_gzip_small", "wp68_be_load"])),
+  ...entries(
+    "main.h",
+    FIELDS,
+    link(["net_handler_lifo", "net_handler_shed", "std_gzip_small", "wp68_be_load"])
+  ),
   ...entries("std-compress-inflate-reader.ll", DECLARES, [READER]),
   ...entries("std-compress-inflate-reader.h", FIELDS, [READER]),
 ]
