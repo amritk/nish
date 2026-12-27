@@ -4988,20 +4988,21 @@ function httpClientFetchAsync(text: string, init: RequestInit, fault: HttpClient
   pointer init: size=48 writesThrough=false captured=false
   pointer fault: size=32 writesThrough=true captured=true passedTo=nish.httpClientTarget#2 nish.httpClientRedirect#5
   stackSites=2 stackLocals=2
-  local +0:9 options: HttpOptions (const)
-  callee +0:53 httpClientOptionsCopy -> @nish.httpClientOptionsCopy
-  local +1:9 conn: HttpClientConn (const)
-  callee +1:32 new HttpClientConn -> @nish.HttpClientConn.constructor
-  local +3:7 url: Url | null (let)
-  callee +3:25 httpClientTarget -> @nish.httpClientTarget
-  local +7:9 hop: HttpClientHop (const)
-  callee +7:30 new HttpClientHop -> @nish.HttpClientHop.constructor
-  local +9:11 res: FetchResponse | null (const)
-  callee +9:45 httpClientExchangeAsync -> @nish.httpClientExchangeAsync
-  local +19:11 location: string | null (const)
-  callee +19:37 FetchResponse.header -> @nish.FetchResponse.header
-  callee +20:59 httpClientIsRedirect -> @nish.httpClientIsRedirect
-  callee +23:11 httpClientRedirect -> @nish.httpClientRedirect
+  local +0:9 pool: FetchPool | null (const)
+  local +1:9 options: HttpOptions (const)
+  callee +1:48 httpClientOptionsCopy -> @nish.httpClientOptionsCopy
+  local +2:9 conn: HttpClientConn (const)
+  callee +2:32 new HttpClientConn -> @nish.HttpClientConn.constructor
+  local +4:7 url: Url | null (let)
+  callee +4:25 httpClientTarget -> @nish.httpClientTarget
+  local +8:9 hop: HttpClientHop (const)
+  callee +8:30 new HttpClientHop -> @nish.HttpClientHop.constructor
+  local +10:11 res: FetchResponse | null (const)
+  callee +10:45 httpClientExchangeAsync -> @nish.httpClientExchangeAsync
+  local +20:11 location: string | null (const)
+  callee +20:37 FetchResponse.header -> @nish.FetchResponse.header
+  callee +21:59 httpClientIsRedirect -> @nish.httpClientIsRedirect
+  callee +24:11 httpClientRedirect -> @nish.httpClientRedirect
 function fetch(url: string, init: RequestInit | null): Result<FetchResponse, FetchError> -> @nish.fetch [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.httpClientFetchAsync

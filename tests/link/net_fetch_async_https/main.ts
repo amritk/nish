@@ -134,6 +134,29 @@ async function retargeted(t: Tally, good: string, h2: string, trusted: string, s
   return 0
 }
 
+/** Gives `init` a pool, and its options other roots and h2, as soon as it is started. */
+async function attach(init: RequestInit, pem: string, pool: FetchPool): Promise<i32> {
+  init.pool = pool
+  init.options.rootsPemPath = pem
+  init.options.http2 = true
+  return 0
+}
+
+/** `retargeted` for a fetch that had no pool when it started. */
+async function attached(t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> {
+  const pool: FetchPool = new FetchPool()
+  const first: RequestInit = initFor(trusting(trusted))
+  first.options.http2 = false
+  first.options.followRedirects = true
+  first.options.crossOriginRedirects = true
+  const [link, given] = await awaitAll(linkOf(`${good}/to-h2`, first), attach(first, stranger, pool))
+  const second: RequestInit = initFor(trusting(stranger))
+  second.pool = pool
+  const answer = await fetch(`${h2}/a`, second)
+  t.check(link > 0 && answer.isErr() && answer.error.code === HTTP_E_CERTIFICATE, "a pool attached with other roots while a fetch is redirected is not given its connection")
+  return 0
+}
+
 /** Every fetch here goes to the site of `../net_http_fetch_tls/h2-site.ts`, which speaks only HTTP/2. */
 async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Promise<i32> {
   const site: string = `https://localhost:${port}`
@@ -297,6 +320,7 @@ async function checks(ports: i32[], proxy: i32, trusted: string, stranger: strin
   t.check(q1 > 0 && q2 > 0 && q3 > 0, "once a server is known to have no h2, fetches of it do not wait for one another")
 
   await retargeted(t, good, `https://localhost:${h2}`, trusted, stranger)
+  await attached(t, good, `https://localhost:${h2}`, trusted, stranger)
 
   // --- certificates that are refused, as fetchSync refuses them
   const expiredUrl: string = `https://localhost:${ports[1]}/`

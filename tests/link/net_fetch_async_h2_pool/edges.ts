@@ -216,9 +216,10 @@ async function overdue(t: Tally, single: string, pem: string): Promise<void> {
 async function unopened(t: Tally, pem: string): Promise<void> {
   const silent: i32 = tcpListen("127.0.0.1", 0, 16)
   const options: HttpOptions = trusting(pem)
-  // Clear of `readTimeoutMs`, so what stops the one that tries comes first for all.
-  options.connectTimeoutMs = 4000
-  options.readTimeoutMs = 400
+  // The first gives up after 1000 ms and the second tries until 2000, so the
+  // time of the two still in line, 1600, ends well after the one and before the other.
+  options.connectTimeoutMs = 1600
+  options.readTimeoutMs = 1000
   const b: Batch = new Batch(`https://127.0.0.1:${netLocalPort(silent)}/`, options, new FetchPool())
   await together(b, 4)
   let told: i32 = 0

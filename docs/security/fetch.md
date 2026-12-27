@@ -325,10 +325,13 @@ The `dns` settings are not compared, so a fetch that names another resolver uses
 the connection already open. A policy is not asked about the address again for a
 fetch that joins: it accepted that address when the connection was opened.
 
-The options are copied once, when the fetch starts, so the settings a connection
-is shared under are the ones it was verified with, on every redirect hop
-(`roots changed while a pooled fetch is redirected do not open its connection to
-a fetch that trusts only them`, in `tests/link/net_fetch_async_https`).
+The pool is read and the options are copied once, when the fetch starts, so the
+settings a connection is shared under are the ones it was verified with, on
+every redirect hop (`roots changed while a pooled fetch is redirected do not
+open its connection to a fetch that trusts only them`, in
+`tests/link/net_fetch_async_https`). A fetch that starts without a pool shares
+no connection, even when one is attached before it ends (`a pool attached with
+other roots while a fetch is redirected is not given its connection`).
 
 **What bounds it.** Open streams stay at the lower of the server's
 `SETTINGS_MAX_CONCURRENT_STREAMS` and the client's 100, and at one until the
@@ -373,8 +376,8 @@ leaves hands on what it had read (`an answer read by the fetch that leaves wakes
 the one it is for`).
 
 A fetch parked on the socket cannot be woken by another, so it looks again
-within 50 ms while bytes wait for room to be written, and within a second
-otherwise: when the fetch that waited for room is stopped, the rest still goes
+within 50 ms if bytes waited for room to be written when it parked, and within a
+second if none did, even when some have come to wait since: when the fetch that waited for room is stopped, the rest still goes
 out (`the POST beside it is sent whole once the server reads again`).
 
 A stalled fetch ends alone at its

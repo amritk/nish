@@ -6160,8 +6160,10 @@ const httpClientFetchAsync = async (
   fault: HttpClientFault
 ): Promise<FetchResponse | null> => {
   // The caller may change its options while the fetch waits. A connection must
-  // be checked, opened and shared under the same ones, on every hop.
-  const options: HttpOptions = init.pool !== null ? httpClientOptionsCopy(init.options) : init.options
+  // be checked, opened and shared under the same ones, on every hop. So the
+  // pool is read once too: one attached later would come without the copy.
+  const pool: FetchPool | null = init.pool
+  const options: HttpOptions = pool !== null ? httpClientOptionsCopy(init.options) : init.options
   const conn: HttpClientConn = new HttpClientConn(options)
   conn.fault = fault
   let url: Url | null = httpClientTarget(text, options, fault)
@@ -6174,7 +6176,7 @@ const httpClientFetchAsync = async (
       conn,
       url,
       hop,
-      init.pool,
+      pool,
       options.followRedirects
     )
     if (res === null) {
