@@ -1,8 +1,8 @@
 tpl: template
 par: paren
-into: into default after
-after:  after
-other: default after
+into: into
+after: after
+other: default
 empty: 
 group: 
 calls 7
