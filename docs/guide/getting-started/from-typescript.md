@@ -74,10 +74,11 @@ interfaces, classes with fields and methods, enums, object and array
 literals, `for...of`, `switch` and template literals. The `if` tests in `add`
 and `manhattan` are what let the compiler prove each sum fits an `i32`
 ([below](#number-is-an-integer)).
-Some come with limits: `for...of` walks an array (or a `Map` or `Set`), a
-`switch` is on an integer or an enum (a clause without `break` falls through
-into the next, as in TypeScript; see
-[`switch`](../language/control-flow.md#switch)), and an enum value can only be
+
+Some come with limits. `for...of` walks an array (or a `Map` or `Set`). A
+`switch` is on an integer or an enum, and a clause that would run into the next
+one is refused, so a forgotten `break` is a compile error (see
+[`switch`](../language/control-flow.md#switch)). An enum value can only be
 compared with `===` and `!==`. An enum may be numeric or string; a string
 enum's value is not a `string`, so `String(r)` gives its text
 ([Enums](../language/types.md#enums)). The [language

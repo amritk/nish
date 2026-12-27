@@ -1,0 +1,5 @@
+PASS  fresh: unsupported
+PASS  vibrate: refused
+PASS  share: refused
+PASS  share: still unsupported
+device-native: 4 passed, 0 failed, 0 skipped

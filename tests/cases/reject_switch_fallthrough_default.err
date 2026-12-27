@@ -1,0 +1,1 @@
+`case 0` runs into `default`: end it with `break` or `return`; if both labels should do the same work, write them together (`case 0: default:`); if one does extra work first, put the shared part in a function both call

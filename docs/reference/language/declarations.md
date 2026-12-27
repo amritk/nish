@@ -6532,8 +6532,8 @@ ffi.copy:
   %2 = call i8* @nish.ffi.str(i8* %0)
 ```
 
-- **The copy is one scan for the NUL and one `nish_str_new`**, in a private
-  helper the module defines once (`@nish.ffi.str`). C's pointer is never held
+- **The copy is one scan for the NUL, one arena allocation and one copy of the
+  bytes**, in a private helper the module defines once (`@nish.ffi.str`). C's pointer is never held
   past it, so a buffer C reuses or frees later cannot reach the program.
 - **Every call's copy is new, and is the calling function's allocation**, as
   `s.substring(...)` is: a loop that keeps one keeps it past the pass, and a
@@ -6690,8 +6690,8 @@ be allocated inside the `using arena()` block ``,
 `reject_ffi_owned_string_arena`). C's buffer is never held past the call, so
 `free(p)` straight after it is safe.
 
-**On wasm32 it lowers to the same helper.** `@nish.ffi.str` is a byte scan and
-a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
+**On wasm32 it calls a helper of the same name.** `@nish.ffi.str` is there a byte
+scan and a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
 the link; whether the program links there is the `declare function`'s
 question, answered by the libc the target has.
 
