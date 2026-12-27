@@ -36866,6 +36866,32 @@ const DECLARED = [
     why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
   })),
   ...FETCH_H2_ALPN_DECLARED,
+  // An array grown through what a function answered counts as grown itself, so the function growing it opens no scope.
+  ...["call", "field", "function", "let", "loop", "object"].map((name) => ({
+    program: `tests/cases/mem_grow_alias_${name}.ts`,
+    file: `mem_grow_alias_${name}.ll`,
+    changelog: "Keep an array grown through a helper's answer",
+    why: "the functions that grow a parameter's array through a second name open no arena scope, so the grown buffer lives as long as the caller's array",
+  })),
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/features/dyn/dispatch.ts",
+    "src/features/dyn/emit.ts",
+    "src/features/dyn/places.ts",
+    "src/features/dyn/refuse.ts",
+    "src/features/handles/ties.ts",
+    "src/features/module-storage/c-global-rules.ts",
+    "src/features/module-storage/c-globals.ts",
+    "src/tools/c-import/c-import.ts",
+  ].map((program) => ({
+    program,
+    file: "parallel.ll",
+    changelog: "Keep an array grown through a helper's answer",
+    why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+  })),
 ]
 
 /**
