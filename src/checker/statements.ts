@@ -1616,7 +1616,6 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       const errors = ctx.sink.count()
       terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
-      broke = broke || clauseBroke
       // The last body falls out of the bottom. Any other that runs on is
       // refused below, and counts as the `break` it lacks, so that what is
       // read after the `switch` is judged as it will be once that is written.
@@ -1624,6 +1623,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
         snapshotExit(ctx, switchFrame, clauseScope)
       }
       if (clauseBroke || !terminates) {
+        broke = true
         for (const member of group) {
           reaching.push(member)
         }
