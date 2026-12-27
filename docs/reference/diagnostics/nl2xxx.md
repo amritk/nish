@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 933 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 934 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17542,6 +17542,14 @@ export const main = (): i32 => {
 
 ```log
 A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+` takes a value of an enum, got …
 ```
 
 ## NL2941

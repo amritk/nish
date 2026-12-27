@@ -2969,6 +2969,69 @@ and their `.ll` goldens are byte-identical files.
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
+#### Enum ordinals
+
+Two builtins read an enum as a table index. Both are global, like `toI32`, and
+both take a value of any enum, numeric or string.
+
+```ts
+enum Level { Low = 10, Mid = 20, High = 40 }
+
+export function weight(level: Level): i32 {
+  const table: i32[] = [1, 5, 25]
+  return table[enumOrdinal(level)] // no bounds check: the ordinal is integer<0, 2>
+}
+```
+
+- **`enumOrdinal(k)` is the 0-based index of `k` among its enum's distinct
+  values**, in declaration order. Its type is `integer<0, N-1>`, `N` being how
+  many distinct values the enum has, so it indexes an array known to hold `N`
+  elements with no check (`tests/cases/enum_ordinal_indexed`). Members that
+  share a value are one type ([Enums](#enums)) and so share one ordinal, and
+  the members after them count on from there
+  (`enum_ordinal_duplicate_value`). A string enum's ordinal is the one that
+  already represents it (`enum_ordinal_string`).
+- **`enumCount(k)` is `N`**, an `i32` constant. It takes a value because a call
+  has no explicit type arguments; only the type of `k` decides the answer. The
+  argument is still an ordinary expression and is evaluated, so a call in it
+  runs (`enum_count_effect`).
+- **Where the count is known as a length.** The prover reads `enumCount(k)`
+  written as an array's size, `new Array<T>(enumCount(k))`, at most as well as
+  it reads the literal `N` there. Where it does not learn the length, as for
+  `const n = enumCount(k)` and then `new Array<T>(n)`, the index needs a guard.
+  A module-level constant cannot be initialized from either builtin.
+- **What they cost.** An enum whose values are exactly `0` to `N-1` in
+  declaration order, which every string enum and every numeric enum without
+  initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
+  (`enum_ordinal_dense`). The exception is a wasm build, or one with
+  `--emit-dts`, where it is one compare and one `select`
+  (`enum_ordinal_wasm_host`). Any other enum is a `switch` from value to index,
+  and a member named in the call folds to its index (`enum_ordinal_sparse`).
+  `enumCount` emits nothing but its argument.
+- **In a generic both take a type parameter.** Each instantiation is checked
+  with `T` bound to its own type, so one body serves every enum
+  (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
+  refused there (`reject_enum_ordinal_generic_not_enum`). `--emit-ts` writes a
+  generic once, so it refuses one whose instances would be written as
+  different TypeScript, as the ordinals of a dense enum and a sparse one are
+  (NL4013).
+- **Anything but an enum is refused**:
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940,
+  `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
+- **A value that is no member.** The zero fill of `new Array<K>(n)` is the
+  number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
+  first member's (`enum_ordinal_zero_fill`), so the result is always in its
+  range.
+  A page can hand a wasm module any number as an enum, from a host function or
+  through its exported memory, and a number that is no member has ordinal 0 too
+  (`enum_ordinal_wasm_host`).
+- **In a native build an enum that holds its ordinal already is not checked**,
+  as a ranged field read from memory is not. An array, an object or a
+  `Result` that holds enums can cross to a C host, and a host that puts a
+  number that is no member in one breaks the range, so the unchecked index
+  reads outside its table. Take an `i32` from a host and `switch` it into the
+  enum.
+
 #### String enums
 
 An enum whose members are each given a string literal is a **string enum**.
@@ -11058,17 +11121,70 @@ Three consequences, each of them a rule:
   into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
   `reject_element_store_moves`).
 
+A second name for the *array* counts as the array
+(`tests/cases/reject_arr_ref_alias_*`). After `const qs = ps`, a reference into
+`ps` may not be held across `qs.push(...)`, nor one into `qs` across
+`ps.push(...)`.
+
+The names a function's own body gives an array are followed: a
+`const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
+`c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
+field, a store into a slot (`grid[0] = ps`), an object or array literal
+(`{ ps }`, `{ ...o }`, `[ps]`), and the variable of a `for ... of` over an
+array, a `Set` or a `Map`'s `keys()` or `values()`. A union, a `T | null` and a
+`Result` are followed as the arrays and objects inside them are.
+
+So is every built-in that keeps or answers what it is given:
+
+- an array's `push`, `pop`, `slice`, `sort`, `filter` and `map`;
+- a `Map`'s `set`, `get`, `keys` and `values`, and a `Set`'s `add`, `keys` and
+  `values`;
+- `Ok` and `Err`, and a `Result`'s `value`, `error`, `context`, `expect`,
+  `orReturn` and `unwrapOr`;
+- the cause of a `new Error`, `wrap`, `withContext` and `withTime`, and
+  `findCause`;
+- `lend` of `nish:async`;
+- the parameters of an arrow written as the argument of `forEach`, `map`,
+  `filter`, `some`, `every`, `findIndex` or `sort`.
+
+When the body shows that `a` and `b` may be one object, `a.ps` and `b.ps` are
+one array. All the slots of one array are taken to be one value, so two
+separate objects pushed into one array make their array fields one array
+(`reject_arr_ref_alias_shared_slot`), and `const pick = c ? xs : ys` makes `xs`
+and `ys` one. Two parameters with one element type are taken to be one array as
+well, since a caller may pass the same one twice
+(`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
+array of arrays (`reject_arr_ref_alias_grid_params`).
+
+The parameter of a built-in's callback is not one of those: it is what the
+built-in passes it, unless the body does not show what that is. An array that
+comes from the list of what is not covered, below, stays not covered when a
+callback is handed it. Arrays that nothing in the function joins stay apart
+(`arr_ref_unrelated`).
+
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
-signature promises it does not.
+signature promises it does not. A second name likewise counts for the whole
+body, wherever it is given and whatever the variable holds by then
+(`reject_arr_ref_alias_loop`): a variable of its own for the other array keeps
+the two apart.
 
 It also misses a push the call is not handed the array for: a method that
 pushes to `this.ps`, called while a reference into `this.ps` is held, or a
-call handed an object that holds the array. A field store into the element
-is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+call handed an object, or an array of arrays, that holds the array. A field
+store into the element is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
 ([codegen.md](security/codegen.md), CG-15).
+
+Nothing else gives a second name (CG-18). These are not covered:
+
+- any other function or constructor called by its name, in the program, the
+  library or a `nish:` module: what it stores, returns or hands to a callback;
+- a method of any class but `Map` and `Set`, in the same way;
+- a function passed by its name as a callback;
+- an array that `this`, or a parameter that is an object, an array of objects,
+  a `Map`, a union or a `Result`, holds and another parameter may also name.
 
 ### Fixed-length array fields are stored inline
 

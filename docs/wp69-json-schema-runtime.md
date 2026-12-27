@@ -1,7 +1,7 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: proposed, design only; nothing in `runtime/`, `src/` or `std/` is
-built.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
+**Status: S1, `nish/json-schema` for draft 2020-12, is built; S2 to S5
+([§7](#7-stages)) are not.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
 (`daveshanley/vacuum`).
@@ -126,6 +126,25 @@ are live and what a few of them mean.
 default is Spectral's (§3), and stopping is cheaper. With all errors, the
 order is the one ajv reports in, so the linter's findings come out in
 Spectral's order.
+
+ajv does not follow the order of the schema's text. It groups the keywords by
+the type they apply to, and each group has an order of its own:
+
+1. any type: `$dynamicRef`, `$ref`, `const`, `enum`, `not`, `anyOf`, `oneOf`,
+   `allOf`, `if`;
+2. numbers: `maximum`, `minimum`, `exclusiveMaximum`, `exclusiveMinimum`,
+   `multipleOf`, `format`;
+3. strings: `maxLength`, `minLength`, `pattern`, `format`;
+4. arrays: `maxItems`, `minItems`, `prefixItems`, `items`, `contains`,
+   `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
+5. objects: `maxProperties`, `minProperties`, `required`, `propertyNames`,
+   `additionalProperties`, `properties`, `patternProperties`,
+   `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`.
+
+`type` comes before all of them, with one exception: when it names a single
+type and the schema has a keyword of that type's group, it comes at the start
+of that group, after the first one. The guide page lists where this module
+still differs from ajv.
 
 ### 4.4 Formats when asked
 

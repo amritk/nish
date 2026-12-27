@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 19 modules.
+Strings, regular expressions, JSON and YAML: 20 modules.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 53 modules.
+Drawing into a frame of pixels and making short sounds: 54 modules.
 
 </scalar-card>
 
@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 66 modules.
 
 </scalar-card>
 
@@ -154,6 +154,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
+| [`nish/json-schema`](json-schema.md) | JSON Schema draft 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
 | [`nish/json-value`](json-value.md) | Any JSON document as a tree a program can read, build and write back, with every number kept as the text it was written in. |
@@ -189,6 +190,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/features/module-storage/twins.ts`). |
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
 | [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound` or `gfxAddSound32`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
+| [`nish/gfx/bloom`](gfx/bloom.md) | The glow round what is brighter than white, in two calls. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/cull`](gfx/cull.md) | Which things a camera can see, so a frame draws only those. |
 | [`nish/gfx/ease`](gfx/ease.md) | Values that settle into place at one speed on any screen. |
@@ -323,9 +325,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
+| [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |
 | [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
 | [`nish/net/tls/record-server`](net/tls/record-server.md) | A TLS 1.3 server over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls`'s `TlsServer`, sans-IO. |
 | [`nish/net/tls/record`](net/tls/record.md) | The TLS 1.3 record layer (RFC 8446 §5): the framing of a byte stream into records, the protection of one direction of it under a traffic secret, and the next secret a KeyUpdate moves to. |
+| [`nish/net/tls/record12`](net/tls/record12.md) | TLS 1.2 record protection for the opt-in client profile (`docs/wp75-tls-client-reach.md`): RFC 5246 §6.2.3.3 AEAD records under AES-GCM (RFC 5288) and ChaCha20-Poly1305 (RFC 7905). |
 | [`nish/net/tls/schedule`](net/tls/schedule.md) | The TLS 1.3 key schedule and transcript hash (RFC 8446 §4.4.1, §7.1, §7.3) for the three cipher suites `nish/net/tls` negotiates. |
 | [`nish/net/tls/ticket`](net/tls/ticket.md) | TLS 1.3 session tickets a server seals for itself (RFC 8446 §4.6.1), and the strike register that makes each one single-use (§8.1). |
 | [`nish/net/tls/verify`](net/tls/verify.md) | The TLS client's one authentication seam: whether the server a `TlsRecordClient` reached is the one its `serverName` says, decided at `TLS_RECORD_AUTH` and handed to the connection as its verdict. |

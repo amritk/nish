@@ -614,13 +614,14 @@ Test cases from the yaml-test-suite (https://github.com/yaml/yaml-test-suite). C
 
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
 Copyright (c) 2012 Julian Berman, under the MIT licence. The licence text is
-upstream's `LICENSE`, verbatim. Nineteen files of its `tests/draft2020-12/` at
+upstream's `LICENSE`, verbatim. Sixty-two files of its `tests/draft2020-12/` at
 commit `89e83a7` (each pinned by sha256) are packed into one file, one test
 group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
 drops the whitespace between tokens and changes nothing else. The pack ships
 in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
-`tests/link/std_json_pointer` and `tests/json-schema-suite/drive.js` read it.
+`tests/link/std_json_pointer`, `tests/link/std_json_schema` and
+`tests/json-schema-suite/drive.js` read it.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
@@ -917,7 +918,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
-| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 442 groups (1,542 tests) of every file but those of `optional/format/`, and of that directory `ecmascript-regex`, `json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
@@ -1000,6 +1001,12 @@ against, so a modified copy is caught.
 `rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
 
+`rfcs/rfc5246.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5246.txt>, notices intact.
+
+`rfcs/rfc7627.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7627.txt>, notices intact.
+
 `rfcs/rfc3987.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3987.txt>, notices intact.
 
@@ -1036,6 +1043,8 @@ against, so a modified copy is caught.
 | 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
 | 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
 | 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
+| 5246 | The Transport Layer Security (TLS) Protocol Version 1.2 | IETF | © The IETF Trust (2008) |
+| 7627 | Transport Layer Security (TLS) Session Hash and Extended Master Secret Extension | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
@@ -1085,6 +1094,11 @@ from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
 and 4648, it was published before the IETF Trust's Legal Provisions and carries
 The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
 
+Portions of the TLS 1.2 PRF contract, spec and test are likewise derived from
+IETF RFC 5246 and 7627; please reproduce this note if possible. RFC 5246 was
+published in August 2008, before the IETF Trust's Legal Provisions, so its
+excerpts rely on §3.c.iii alone.
+
 Portions of the json-format contracts, specs and tests are likewise derived from
 IETF RFC 3339, 3986, 3987, 4122 and 6570; please reproduce this note if
 possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
@@ -1103,6 +1117,9 @@ RFC 9000 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
 RFC 3629 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.{5246,7627}.xml` are the same: the `<reference>`
+elements for RFC 5246 and RFC 7627 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.3987.xml` is the same: the `<reference>` element for
 RFC 3987 from the IETF BibXML Service, kept unedited.

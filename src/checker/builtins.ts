@@ -37,7 +37,7 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FunctionSig } from "./program"
+import { EnumInfo, FunctionSig } from "./program"
 import { checkSimdCall } from "../features/simd/simd"
 import { opaqueReferenceMessage } from "../features/fnrefs/fnrefs"
 import { routedBuiltinLocal } from "./std-modules"
@@ -343,6 +343,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     isTermExport(name) ||
     isNetExport(name) ||
     isUnsafeExport(name) ||
+    name === "enumOrdinal" ||
+    name === "enumCount" ||
     name === "misuse"
   )
 }
@@ -450,6 +452,56 @@ const checkMulHighOperand = (ctx: CheckContext, arg: Node, scope: Scope, name: s
     return false
   }
   return true
+}
+
+/**
+ * The enum whose type is `type`, wherever the program declares it: a generic
+ * body is checked in its own module, which need not import the enum it is
+ * instantiated over. `null` for a type that is no enum.
+ */
+const enumOfType = (ctx: CheckContext, type: i32): EnumInfo | null => {
+  const base = ctx.table.enumBase(type)
+  if (base < 0) {
+    return null
+  }
+  for (const info of ctx.program.enumList) {
+    if (info.type === base) {
+      return info
+    }
+  }
+  for (const peer of ctx.peers) {
+    for (const info of peer.program.enumList) {
+      if (info.type === base) {
+        return info
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * `enumOrdinal(k)`, the index of `k` among its enum's distinct values, and
+ * `enumCount(k)`, how many there are. The ordinal's type is the range it lands
+ * in. The count is recorded on either call for the prover, since an index or an
+ * operand is recorded at its base type and says nothing of its range, and for
+ * the emitter.
+ */
+const checkEnumBuiltin = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 => {
+  if (!checkBuiltinArity(ctx, call, name, args, 1)) {
+    return T_ERROR
+  }
+  const arg = args.children[0]
+  const got = checkExpression(ctx, arg, scope, -1)
+  if (got === T_ERROR) {
+    return T_ERROR
+  }
+  const info = enumOfType(ctx, got)
+  if (info === null) {
+    return ctx.errorType(arg, `\`${name}\` takes a value of an enum, got ${ctx.table.typeName(got)}`)
+  }
+  const count = info.distinctValues().length
+  ctx.program.nodeCaseValues[call.id] = toI64(count)
+  return name === "enumCount" ? T_I32 : ctx.table.rangedOf(0, count - 1)
 }
 
 /**
@@ -1270,6 +1322,9 @@ export const checkBuiltinFunctionNamed = (
   if (name === "mulHighIsNative") {
     checkBuiltinArity(ctx, call, name, args, 0)
     return T_BOOL
+  }
+  if (name === "enumOrdinal" || name === "enumCount") {
+    return checkEnumBuiltin(ctx, call, scope, name, args)
   }
   // Reached only through a `nish:unsafe` import (`checkBuiltinFunction`), so
   // every call here is a site the module chose; each is recorded for the
