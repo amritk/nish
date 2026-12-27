@@ -566,6 +566,9 @@ The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
 and `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, which copy C
 memory, have no export, so a program that calls one does not run under Node.
+When `nish` compiles your own package, an import of one of those four, of
+`uncheckedGet` or of `uncheckedSet` from `nish:unsafe` warns, because each can
+break memory.
 
 The `nish:term` functions are written as imports from `nish/runtime` too, and
 they resolve. Under Node, `isTerminal` and `terminalSize` answer, and
@@ -613,9 +616,24 @@ Every code, with its rule and an example program that provokes it, is in the
 [diagnostic index](../../reference/diagnostics.md).
 
 A compile reports every error it finds, in source order, up to 20. Besides
-errors there are **performance warnings** — the compiler took a slow path and
-names the faster one — which are on by default, print on stderr and never
-change the exit code. `--no-warn-performance` silences them.
+errors there are **performance warnings**, which are on by default, print on
+stderr and never change the exit code. One says that the compiler took a slow
+path and names the faster one, that the arithmetic is not what you meant, or
+that the code can break memory. `--no-warn-performance` silences them.
+
+The one about memory is at an import of `uncheckedGet`, `uncheckedSet`,
+`readCString`, `readStruct`, `readCBytes` or `writeCBytes` from `nish:unsafe`:
+
+```console
+$ nish first.ts
+first.ts:1:1: performance: `uncheckedGet` is unsafe: nothing checks its index, so a wrong one reads memory the array does not own
+  1 | import { uncheckedGet } from "nish:unsafe";
+    | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+```
+
+It tells you what the import takes on, and refuses nothing. To refuse a program
+that calls any `nish:unsafe` function, build with
+[`--deny unsafe`](#asking-what-a-program-can-do).
 
 <a id="--json-for-tools" style="scroll-margin-top: 65px"></a>
 
@@ -911,7 +929,8 @@ leaves the IR unchanged.
 processes, the network, the environment, the clock and so on — and
 `--allow <cap>` / `--deny <cap>` refuse a program that reaches more than you
 grant. A call to a `nish:unsafe` function, in your code or in a
-dependency's, shows up as `unsafe`, and `--deny unsafe` refuses it.
+dependency's, shows up as `unsafe`, and `--deny unsafe` refuses it. Without
+that flag, an import in your own package that can break memory only warns.
 `nish run --capabilities hello.ts` prints
 `capabilities: none (deterministic)` before the program's own output. See
 [Capabilities](../../reference/language/builtins.md#capabilities).
@@ -1024,7 +1043,8 @@ a test that reaches the site, a `const` bound to an integer literal (never a
 answers, and a loop counting down from `s.length` under `end > 0`. A call to
 `readCString` or `readStruct` from `nish:unsafe` is refused there: each
 tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-removes. So is a descriptor wait from `nish:async`
+removes. (Importing either in your own package also warns, with
+`--allow-panics` or without.) So is a descriptor wait from `nish:async`
 (`readable`, `writable` and their `Within` forms), which exits when the
 system's poller fails
 ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
