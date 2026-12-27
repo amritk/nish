@@ -64314,6 +64314,14 @@ explain-layout: 0 of 1 classes compact
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 explain-layout: 0 of 1 classes compact
 
+== tests/link/std_host_device/main.ts
+std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
+explain-layout: 0 of 1 classes compact
+
+== tests/link/std_host_device_wasm32/main.ts
+std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
+explain-layout: 0 of 1 classes compact
+
 == tests/link/std_host_fetch/main.ts
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 explain-layout: 0 of 1 classes compact

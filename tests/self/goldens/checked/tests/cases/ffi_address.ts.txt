@@ -30,7 +30,7 @@ function addressOfTable(): boolean -> @addressOfTable
 function run(): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: addressOfTable nish_alloc_struct nish_arena_mark nish_arena_release nish_panic nish_panic_index nish_print nish_str_concat nish_str_from_i32 nish_str_from_u64 nish_str_new sameAsTable setLine sumOf
+  calls: addressOfTable nish_alloc_struct nish_arena_mark nish_arena_release nish_panic nish_panic_index nish_print nish_str_concat nish_str_from_i32 nish_str_from_u64 sameAsTable setLine sumOf
   stackSites=0 stackLocals=0
   callee +0:22 sumOf -> @sumOf
   callee +0:48 addressOfTable -> @addressOfTable

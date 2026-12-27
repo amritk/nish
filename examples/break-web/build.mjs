@@ -89,6 +89,7 @@ const PAGE = [
   "page-socket.mjs",
   "page-datagram.mjs",
   "page-fetch.mjs",
+  "page-device.mjs",
   "page.mjs",
 ]
 
