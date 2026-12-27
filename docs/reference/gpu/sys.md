@@ -438,7 +438,7 @@ How many reports found the device's ring full.
 
 <scalar-card title="nishgfx_​event_​read" icon="phosphor/regular/function" href="#nishgfx_event_read">
 
-Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in dx for a mouse button SDL made from a finger), width and height.
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in dx for a mouse button SDL made from a finger), width and height, and last how long ago the event happened, in 1/8 ms: from 0, which is also a time SDL gave ahead of its own clock, to INT32_MAX.
 
 </scalar-card>
 
@@ -2371,7 +2371,10 @@ Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
 button, modifiers, then x and y rounded to whole pixels, dx and dy (a
 mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
 whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
-dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
+dx for a mouse button SDL made from a finger), width and height, and last
+how long ago the event happened, in 1/8 ms: from 0, which is also a time
+SDL gave ahead of its own clock, to INT32_MAX. It is
+nishgfx_event_next() for a caller that has no struct layout.
 
 ```ts
 const nishgfx_event_read: (
@@ -5550,11 +5553,11 @@ The wheel turned.
 
 </scalar-card>
 
-<scalar-card title="10" icon="phosphor/regular/hash">
+<scalar-card title="11" icon="phosphor/regular/hash">
 
 `NISHGFX_EVENT_WORDS: i32`
 
-The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height.
+The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height, age.
 
 </scalar-card>
 

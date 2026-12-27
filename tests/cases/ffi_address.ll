@@ -26,7 +26,6 @@ declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noa
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
@@ -40,7 +39,49 @@ entry:
   %to = ptrtoint i8* %nul to i64
   %from = ptrtoint i8* %p to i64
   %n = sub i64 %to, %from
-  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  %room = add i64 %n, 9
+  %s = call i8* @nish_alloc_struct(i64 %room)
+  %len = bitcast i8* %s to i64*
+  store i64 %n, i64* %len, align 8
+  %d = getelementptr inbounds i8, i8* %s, i64 8
+  %all = add i64 %n, 1
+  %k = sub i64 %all, 8
+  %mid = icmp ult i64 %k, 25
+  br i1 %mid, label %inline, label %call
+
+call:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %d, i8* %p, i64 %all, i1 false)
+  ret i8* %s
+
+inline:
+  %two = icmp ult i64 %all, 17
+  br i1 %two, label %words, label %vectors
+
+words:
+  %wp = bitcast i8* %p to i64*
+  %w = load i64, i64* %wp, align 1
+  %xp = getelementptr inbounds i8, i8* %p, i64 %k
+  %xq = bitcast i8* %xp to i64*
+  %x = load i64, i64* %xq, align 1
+  %wd = bitcast i8* %d to i64*
+  store i64 %w, i64* %wd, align 1
+  %xd = getelementptr inbounds i8, i8* %d, i64 %k
+  %xe = bitcast i8* %xd to i64*
+  store i64 %x, i64* %xe, align 1
+  ret i8* %s
+
+vectors:
+  %j = sub i64 %all, 16
+  %vp = bitcast i8* %p to <2 x i64>*
+  %v = load <2 x i64>, <2 x i64>* %vp, align 1
+  %yp = getelementptr inbounds i8, i8* %p, i64 %j
+  %yq = bitcast i8* %yp to <2 x i64>*
+  %y = load <2 x i64>, <2 x i64>* %yq, align 1
+  %vd = bitcast i8* %d to <2 x i64>*
+  store <2 x i64> %v, <2 x i64>* %vd, align 1
+  %yd = getelementptr inbounds i8, i8* %d, i64 %j
+  %ye = bitcast i8* %yd to <2 x i64>*
+  store <2 x i64> %y, <2 x i64>* %ye, align 1
   ret i8* %s
 }
 

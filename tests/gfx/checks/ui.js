@@ -774,7 +774,7 @@ const browserChecks = (helpers) => {
     stuck.status === 0 &&
       stuck.stdout.startsWith(`${PAGE_LINES.join("\n")}\n`) &&
       stuck.stdout.includes("filled frames 4 owed false ") &&
-      stuck.stdout.endsWith("\nunsent 7\n"),
+      stuck.stdout.endsWith("\nunsent 8\n"),
     shown(stuck)
   )
   const lends = driveText(helpers, "lends", LENDS, lendDriver)

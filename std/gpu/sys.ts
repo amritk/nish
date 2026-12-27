@@ -75,6 +75,7 @@ declare class NishGfxEvent {
   dy: f32
   width: u32
   height: u32
+  time: u64
 }
 
 /** A buffer to create. `usage` is WGPUBufferUsage bits. */
@@ -134,8 +135,8 @@ export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
 export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
-/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height. */
-export const NISHGFX_EVENT_WORDS: i32 = 10
+/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height, age. */
+export const NISHGFX_EVENT_WORDS: i32 = 11
 /** The gamepads a window tracks at once; a pad past them is not opened. */
 export const NISHGFX_PADS: i32 = 4
 /** The fragment's color replaces the target's. */
@@ -276,7 +277,10 @@ export declare function nishgfx_events_dropped(window: NishGfxWindow): u32
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
  * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
  * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
- * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * dx for a mouse button SDL made from a finger), width and height, and last
+ * how long ago the event happened, in 1/8 ms: from 0, which is also a time
+ * SDL gave ahead of its own clock, to INT32_MAX. It is
+ * nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written

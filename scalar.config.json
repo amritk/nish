@@ -1564,6 +1564,18 @@
                           ]
                         }
                       },
+                      "/fsm": {
+                        "type": "page",
+                        "title": "fsm",
+                        "filepath": "docs/reference/fsm.md",
+                        "head": {
+                          "title": "fsm · Nish",
+                          "meta": [{ "property": "og:title", "content": "fsm" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/fsm" }
+                          ]
+                        }
+                      },
                       "/math": {
                         "type": "page",
                         "title": "math",
@@ -3019,6 +3031,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/host/datagram.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/device": {
+                            "type": "page",
+                            "title": "device",
+                            "filepath": "docs/reference/host/device.md",
+                            "head": {
+                              "title": "device · Nish",
+                              "meta": [{ "property": "og:title", "content": "device" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/device"
+                                }
+                              ]
+                            }
+                          },
+                          "/device.wasm32": {
+                            "type": "page",
+                            "title": "device.wasm32",
+                            "filepath": "docs/reference/host/device.wasm32.md",
+                            "head": {
+                              "title": "device.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "device.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/device.wasm32"
                                 }
                               ]
                             }
@@ -5155,6 +5197,16 @@
                       "title": "nish/host/fetch and its page half · Nish",
                       "meta": [{ "property": "og:title", "content": "nish/host/fetch and its page half" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-fetch" }]
+                    }
+                  },
+                  "/host-device": {
+                    "type": "page",
+                    "title": "nish/host/device and its page half",
+                    "filepath": "docs/security/host-device.md",
+                    "head": {
+                      "title": "nish/host/device and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/device and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-device" }]
                     }
                   },
                   "/secret": {
