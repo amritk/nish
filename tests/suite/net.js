@@ -3048,6 +3048,16 @@ export const netTlsTcpSections = async () => {
         }
       }
       install("client")
+      // `/held/turn` and `/held/again` go unanswered until `/release`, which
+      // redirects the one to `/who` and refuses the other unprocessed, so it is
+      // sent again. `/replace` answers once one is held.
+      let held = null
+      let whenHeld = null
+      const replace = (answer) => {
+        whenHeld = null
+        install("other")
+        answer()
+      }
       const h2Origin = (name) => {
         const sessions = []
         const server = http2.createSecureServer({
@@ -3072,10 +3082,35 @@ export const netTlsTcpSections = async () => {
           if (headers[":path"] === "/swap") {
             install("other")
           }
-          const { socket } = stream.session
-          const who = socket.getPeerCertificate().subject?.CN ?? "nobody"
-          stream.respond({ ":status": 200 })
-          stream.end(`${name} ${sessions.indexOf(stream.session) + 1} ${who} ${socket.authorized}`)
+          const answer = () => {
+            const { socket } = stream.session
+            const who = socket.getPeerCertificate().subject?.CN ?? "nobody"
+            stream.respond({ ":status": 200 })
+            stream.end(`${name} ${sessions.indexOf(stream.session) + 1} ${who} ${socket.authorized}`)
+          }
+          if (headers[":path"].startsWith("/held/") && held === null) {
+            held = { stream, turn: headers[":path"] === "/held/turn" }
+            whenHeld?.()
+            return
+          }
+          if (headers[":path"] === "/replace") {
+            if (held === null) {
+              whenHeld = () => replace(answer)
+            } else {
+              replace(answer)
+            }
+            return
+          }
+          answer()
+          if (headers[":path"] === "/release") {
+            if (held?.turn) {
+              held.stream.respond({ ":status": 302, location: "/who" }, { endStream: true })
+            } else if (held !== null) {
+              // Node reports this refusal as the stream's own error.
+              held.stream.off("error", fault).on("error", () => {})
+              held.stream.close(http2.constants.NGHTTP2_REFUSED_STREAM)
+            }
+          }
         })
         return { server, sessions, at: "" }
       }
@@ -3145,6 +3180,33 @@ export const netTlsTcpSections = async () => {
             [...own, `${first}/who`, "200 first 2 nish other true"],
           ]
         )
+        // The held fetch opens connection 1 with the old pair. The two around the
+        // close come with no pair, on connections of their own. Let go, the held
+        // one opens the fourth, which the pool shares with the fetch after it.
+        for (const [path, name] of [
+          [
+            "/held/turn",
+            "a fetch in flight as its pair is replaced and its pool closed is redirected onto a connection with the new pair",
+          ],
+          ["/held/again", "and one the server refused is sent again on a connection with the new pair"],
+        ]) {
+          install("client")
+          held = null
+          const urls = [path, "/replace", "/release", "/who"].map((to) => `${first}${to}`)
+          const got = await run(["flight", "ca.pem", ...own, ...urls])
+          const rows = got.out.trim().split("\n")
+          const [around = "", ...pooledRows] = rows
+          const late = "200 first 4 nish other true"
+          check(
+            `fetch-client-cert: ${name}`,
+            got.status === 0 &&
+              around.split("nobody false").length === 3 &&
+              pooledRows.join("|") === `${late}|${late}` &&
+              h2Faults.length === 0,
+            `exit ${got.status}; ${JSON.stringify(h2Faults)}\n${got.out}${got.err}`
+          )
+          h2Origins[0].sessions.length = 0
+        }
       }
       for (const o of h2Origins) {
         if (o.at !== "") {

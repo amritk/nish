@@ -8,7 +8,9 @@
 // refused fetch never opened one. Those servers ask for no certificate: that
 // one is presented is checked in tests/suite/net.js, which runs this program
 // as `ask <roots> <cert> <key> <url>...` against openssl and Node, and as
-// `pool <roots> (<cert> <key> <url>)...` for the connections a pool shares.
+// `pool <roots> (<cert> <key> <url>)...` for the connections a pool shares, and
+// as `flight <roots> <cert> <key> <url>...` for a pool closed under a fetch.
+import { awaitAll } from "nish:async";
 import { writeFileSync } from "nish:fs";
 import { spawn } from "nish:process";
 import { FetchPool, FetchResponse, FetchSyncClient, HTTP_E_CLIENT_CERT, HTTP_E_REFUSED, HttpOptions, HttpResponse, RequestInit, fetch, fetchSync, httpErrorName } from "nish/net/fetch";
@@ -199,8 +201,50 @@ async function askPool(roots: string, steps: string[]): Promise<i32> {
   return 0;
 }
 
+/** Fetches `url`, through `pool` when there is one, and answers its status and body, or the error's name. */
+async function told(url: string, options: HttpOptions, pool: FetchPool | null): Promise<string> {
+  const init: RequestInit = initFor(options);
+  init.pool = pool;
+  const r = await fetch(url, init);
+  if (r.isErr()) {
+    return httpErrorName(r.error.code);
+  }
+  const res: FetchResponse = r.value;
+  return `${res.status} ${res.text()}`;
+}
+
+/** Fetches `before`, closes `pool` and fetches `after`, neither through the pool. */
+async function closing(before: string, after: string, options: HttpOptions, pool: FetchPool): Promise<string> {
+  const first: string = await told(before, options, null);
+  pool.close();
+  const second: string = await told(after, options, null);
+  return `${first}, ${second}`;
+}
+
+/**
+ * Fetches `urls[0]` with a `FetchPool` and, while the server holds that one,
+ * fetches `urls[1]`, closes the pool and fetches `urls[2]`, which lets it go.
+ * Then fetches `urls[3]` with the pool. Prints what the first and the last got.
+ */
+async function askFlight(roots: string, cert: string, key: string, urls: string[]): Promise<i32> {
+  if (toI32(urls.length) < 4) {
+    return 1;
+  }
+  const pool: FetchPool = new FetchPool();
+  const options: HttpOptions = presenting(roots, cert, key);
+  options.followRedirects = true;
+  const [held, others] = await awaitAll(told(urls[0], options, pool), closing(urls[1], urls[2], trusting(roots), pool));
+  const joined: string = await told(urls[3], options, pool);
+  console.log(`${others}\n${held}\n${joined}`);
+  pool.close();
+  return 0;
+}
+
 export async function main(): Promise<i32> {
   const argv: string[] = process.argv;
+  if (toI32(argv.length) >= 6 && argv[1] === "flight") {
+    return await askFlight(argv[2], argv[3], argv[4], argv.slice(5));
+  }
   if (toI32(argv.length) >= 6 && argv[1] === "pool") {
     return await askPool(argv[2], argv.slice(3));
   }

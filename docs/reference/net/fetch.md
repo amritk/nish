@@ -576,8 +576,9 @@ seconds when neither sets one.
 Fetches share a connection only when their origin, proxy, trust roots,
 distrusted keys, outbound policy, response header limit and client
 certificate are all the same. A certificate is compared by the paths of its
-two files, so a new one under the same names is offered on the next
-connection, not on one the pool already shares.
+two files, which are read as each connection starts to open. A pair put
+under the same names is offered on connections opened after that, not on one
+the pool already shares; `close()` stops later fetches from sharing that one.
 An https connection that speaks HTTP/1.1 is not kept.
 
 What a fetch allocates while it is handed a pool is freed when the function

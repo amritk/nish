@@ -338,9 +338,11 @@ export const main = (): number => {
 ```
 
 A `FetchSyncClient` reads the files once: after you replace them, `close()` it
-and the next fetch reads them again. A `FetchPool` works the same way: async
-fetches share its HTTP/2 connection only when they name the same two files, and
-after you replace the files, `pool.close()` makes the next fetch read them.
+and the next fetch reads them again. An async `fetch` reads them each time it
+opens an https connection. With a `FetchPool`, async fetches share an HTTP/2
+connection only when they name the same two files, and one that joins a shared
+connection does not read them. After you replace both files, call
+`pool.close()`: no later fetch joins a connection opened with the old pair.
 
 ## What it offers and refuses
 

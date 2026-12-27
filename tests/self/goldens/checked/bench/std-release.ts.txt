@@ -3703,27 +3703,28 @@ function httpClientJoinAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop,
 function httpClientConnectAsync(conn: HttpClientConn, url: Url, way: HttpClientRoute): boolean -> @nish.httpClientConnectAsync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Http1ResponseParser.tunnelBytes nish.HttpClientConn.close nish.HttpClientConn.ready nish.HttpClientOwn.load nish.httpClientDialAsync nish.httpClientLoadTrust nish.httpClientParser nish.httpClientSecureAsync nish.httpClientTunnelAsync nish_str_eq
+  calls: nish.Http1ResponseParser.tunnelBytes nish.HttpClientConn.close nish.HttpClientConn.ready nish.HttpClientOwn.load nish.HttpClientOwn.wipe nish.httpClientDialAsync nish.httpClientLoadTrust nish.httpClientParser nish.httpClientSecureAsync nish.httpClientTunnelAsync nish_str_eq
   pointer conn: size=136 writesThrough=true captured=false passedTo=nish.HttpClientConn.ready#0 nish.httpClientDialAsync#0 nish.httpClientTunnelAsync#0 nish.HttpClientConn.close#0 nish.httpClientSecureAsync#0 nish.HttpClientConn.close#0
   pointer url: size=64 writesThrough=false captured=false
   pointer way: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:9 secure: boolean (const)
   callee +0:18 httpClientLoadTrust -> @nish.httpClientLoadTrust
-  callee +5:18 HttpClientOwn.load -> @nish.HttpClientOwn.load
-  callee +8:3 HttpClientConn.ready -> @nish.HttpClientConn.ready
-  local +9:9 fd: i32 (const)
-  callee +9:25 httpClientDialAsync -> @nish.httpClientDialAsync
-  local +17:7 early: u8[] (let)
-  local +18:9 proxy: Url | null (const)
-  local +20:11 tunnelled: boolean (const)
-  callee +20:29 httpClientTunnelAsync -> @nish.httpClientTunnelAsync
-  callee +22:7 HttpClientConn.close -> @nish.HttpClientConn.close
-  callee +25:13 Http1ResponseParser.tunnelBytes -> @nish.Http1ResponseParser.tunnelBytes
-  callee +26:19 httpClientParser -> @nish.httpClientParser
-  local +28:9 secured: boolean (const)
-  callee +28:25 httpClientSecureAsync -> @nish.httpClientSecureAsync
-  callee +30:5 HttpClientConn.close -> @nish.HttpClientConn.close
+  callee +8:5 HttpClientOwn.wipe -> @nish.HttpClientOwn.wipe
+  callee +9:10 HttpClientOwn.load -> @nish.HttpClientOwn.load
+  callee +13:3 HttpClientConn.ready -> @nish.HttpClientConn.ready
+  local +14:9 fd: i32 (const)
+  callee +14:25 httpClientDialAsync -> @nish.httpClientDialAsync
+  local +22:7 early: u8[] (let)
+  local +23:9 proxy: Url | null (const)
+  local +25:11 tunnelled: boolean (const)
+  callee +25:29 httpClientTunnelAsync -> @nish.httpClientTunnelAsync
+  callee +27:7 HttpClientConn.close -> @nish.HttpClientConn.close
+  callee +30:13 Http1ResponseParser.tunnelBytes -> @nish.Http1ResponseParser.tunnelBytes
+  callee +31:19 httpClientParser -> @nish.httpClientParser
+  local +33:9 secured: boolean (const)
+  callee +33:25 httpClientSecureAsync -> @nish.httpClientSecureAsync
+  callee +35:5 HttpClientConn.close -> @nish.HttpClientConn.close
 function httpClientAdoptMux(conn: HttpClientConn, origin: HttpClientOrigin | null): HttpClientMux | null -> @nish.httpClientAdoptMux
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

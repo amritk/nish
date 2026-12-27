@@ -4571,8 +4571,9 @@ class HttpClientOrigin {
  * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy, response header limit and client
  * certificate are all the same. A certificate is compared by the paths of its
- * two files, so a new one under the same names is offered on the next
- * connection, not on one the pool already shares.
+ * two files, which are read as each connection starts to open. A pair put
+ * under the same names is offered on connections opened after that, not on one
+ * the pool already shares; `close()` stops later fetches from sharing that one.
  * An https connection that speaks HTTP/1.1 is not kept.
  *
  * What a fetch allocates while it is handed a pool is freed when the function
@@ -5922,8 +5923,13 @@ const httpClientConnectAsync = async (
       return false
     }
   }
-  if (secure && !conn.own.load(conn.options, conn.fault)) {
-    return false
+  if (secure) {
+    // The files may have been replaced since this fetch last connected, and
+    // the pool may share this connection, so its pair is read afresh.
+    conn.own.wipe()
+    if (!conn.own.load(conn.options, conn.fault)) {
+      return false
+    }
   }
   conn.ready()
   const fd: i32 = await httpClientDialAsync(conn, way.dialHost, way.dialPort)

@@ -858,9 +858,15 @@ in `tests/suite/net.js`.
   so it joins only a connection opened with none (`… a pooled fetch redirected
   to another origin shares only a connection with no certificate`).
 - **A shared connection, too, is matched by path and not by file.** A fetch that
-  joins one does not read the files, and a replaced pair is presented on the
-  next connection, which `pool.close()` brings on (`… a pair replaced under the same names is presented once the pool
-  is closed, not before`).
+  joins one does not read the files, so a replaced pair is not presented there.
+  `pool.close()` keeps later fetches off it (`… a pair replaced under the same
+  names is presented once the pool is closed, not before`).
+- **An async fetch reads the files for each https connection it opens**, as it
+  starts to open it. One in flight across the replacement and the close may open
+  another, which the pool then shares. That one presents the new pair (`… a
+  fetch in flight as its pair is replaced and its pool closed is redirected onto
+  a connection with the new pair`, `… and one the server refused is sent again
+  on a connection with the new pair`).
 - **An http fetch does not read the files** (`an http fetch does not read the
   pair: FetchSyncClient`, `: fetch`).
 
@@ -870,7 +876,8 @@ The key is held as a `Secret`, and who read it says when it is wiped:
   so a client that is never closed never wipes it;
 - `fetchSync` wipes it before it answers, with a response or without one, so
   a caller that leaves the body unread leaves no key behind;
-- the async `fetch` wipes it before it settles.
+- the async `fetch` wipes it before it settles, and before it reads the files
+  again for another connection.
 
 A check shows that `close()` lets go of the pair (`a closed one reads the files
 again`). The wipes themselves are read from the code and **not pinned**:
