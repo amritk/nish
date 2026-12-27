@@ -707,6 +707,9 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
   gfxUniform(0, toF64(gfxPassWidth()))
   gfxUniform(1, toF64(gfxPassHeight()))
   gfxUniform(2, glow >= 0 ? BLOOM_SHARE : 0.0)
+  // The scale is what is left of the width once its side is a whole number of
+  // pixels, so the height it gives can be a row or two short of the one drawn.
+  // Those rows then repeat the row above them, as they do in `gfxBloom`.
   gfxUniform(4, toF64(gfxPassWidth()) * gfxPassScale())
   gfxUniform(5, toF64(gfxPassHeight()) * gfxPassScale())
   gfxDraw(IDS[FINAL], 3)

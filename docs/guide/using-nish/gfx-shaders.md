@@ -479,7 +479,7 @@ Besides the harness's flags, the demo takes these:
 | `--cull-off` | Draws every object, seen or not. |
 | `--play LIST` | Pushes input as the frames go by: up to 80 events of five numbers, `frame,kind,finger,x,y`. Kinds 0 to 2 press, move and release the mouse, 3 turns the wheel, 4 to 6 put down, move and lift a finger, and 7 gains or loses the focus. A list it cannot read exits 2. |
 | `--frame-ms MS` | Steps each frame by MS milliseconds, more than 0 and up to 1000. Any other value exits 2. |
-| `--scale S` | Draws at S of the picture's width and height, from 0.5 to 1, and spreads that over all of it. Any other value exits 2. It is 1 without the flag, however slow the frames. |
+| `--scale S` | Draws at S of the picture's width and height, from 0.5 to 1, and spreads that over all of it. S is rounded down to a sixteenth, so `--scale 0.73` draws at 0.6875. Any other value exits 2. It is 1 without the flag, however slow the frames. |
 | `--held` | Prints the objects drawn, the camera's pose, and the spheres' glow and places on the screen. |
 | `--held-each` | Prints that line after every frame too, with `each ` before it. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |

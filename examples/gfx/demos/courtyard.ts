@@ -14,8 +14,9 @@
 //   --play LIST    push input as the frames go by, for tests: events of five
 //                  numbers, frame,kind,finger,x,y (courtyard-run.ts)
 //   --frame-ms MS  step every frame by MS milliseconds, more than 0 up to 1000
-//   --scale S      draw at S of the picture's width and height, 0.5 to 1, and
-//                  spread that over the whole of it; 1 without the flag
+//   --scale S      draw at S of the picture's width and height, 0.5 to 1, with
+//                  S rounded down to a sixteenth, and spread that over the
+//                  whole of it; 1 without the flag
 //   --held         after the --bench line, print a JSON line of the objects
 //                  drawn, the camera's pose and the spheres
 //   --held-each    print that line after every frame too, `each ` first

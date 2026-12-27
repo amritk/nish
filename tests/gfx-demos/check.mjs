@@ -528,9 +528,11 @@ const starts = (name, { before = "", after = "" } = {}) => `(async () => {
       getCurrentTexture() { frame.presents += 1; return frame.texture; },
     };
   };
+  // Its own hold on the clock, so \`before\` may give the page another.
+  const realNow = performance.now.bind(performance);
   const wait = async (done, ms) => {
-    const until = performance.now() + ms;
-    while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+    const until = realNow() + ms;
+    while (!done() && realNow() < until) await new Promise((r) => setTimeout(r, 20));
     return done();
   };
   const read = async () => {
@@ -819,7 +821,22 @@ if (adapter) {
   // its first pose however slow the GPU, a sphere is where that pose puts it,
   // and what a touch did is read after the same second of the demo's time. The
   // demo turns by itself, but not for three seconds after a touch.
-  const STILL_CLOCK = `const clock = { t: 1000, step: 0 };
+  //
+  // The page times each frame to choose the size it draws the next at, and a
+  // size changed between two reads changes the pixels with no touch at all. So
+  // `performance.now` is this check's too: every read of it is a second after
+  // the one before, every frame is over its budget, and the size is at its
+  // least after the first few and stays there. `drawn` keeps the size of every
+  // pass of each frame, and the checks below ask that from the first read on
+  // every frame's sizes were the same.
+  const STILL_CLOCK = `const clock = { t: 1000, step: 0, reads: 0 };
+  performance.now = () => (clock.reads += 1) * 1000;
+  const drawn = [];
+  const realViewport = GPURenderPassEncoder.prototype.setViewport;
+  GPURenderPassEncoder.prototype.setViewport = function (x, y, width, height, ...rest) {
+    drawn[frame.presents] = (drawn[frame.presents] ?? "") + width + "x" + height + " ";
+    return realViewport.call(this, x, y, width, height, ...rest);
+  };
   const realRequest = globalThis.requestAnimationFrame.bind(globalThis);
   globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; f(clock.t); });`
   // Both points are from the canvas's middle, in canvas heights, which is what
@@ -859,6 +876,7 @@ if (adapter) {
     for (let i = 0; i < a.length; i += 4) if (apart(a, b, i) > 12) n += 1;
     return n / (a.length / 4);
   };
+  const from = frame.presents + 1;
   const first = await read();
   const beside = await tap(${JSON.stringify(YARD_BESIDE)});
   const lit = await tap(${JSON.stringify(YARD_SPHERE)});
@@ -880,6 +898,7 @@ if (adapter) {
   finger("pointerup", 21, [-0.2, 0]);
   finger("pointerup", 22, [0.2, 0]);
   extra = {
+    sizes: [...new Set(drawn.slice(from, -1))],
     beside: [onSphere(first, beside), moved(first, beside)],
     lit: [onSphere(beside, lit), moved(beside, lit)],
     turned: moved(lit, turned),
@@ -893,7 +912,7 @@ if (adapter) {
     chromium,
   })
   const yarded = yard.value?.extra ?? {}
-  const yardRan = yard.error === undefined && yard.value?.state === "running"
+  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1
   const yardDetail = JSON.stringify({ ...yard, value: { ...yard.value, pixels: yard.value?.pixels?.length } })
   check(
     "gfx-demos: a tap on a sphere of the page's courtyard changes that sphere's pixels, and a tap on the floor beside it changes none",
