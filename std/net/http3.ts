@@ -2709,6 +2709,8 @@ export class Http3Connection {
       return H3_NEED_MORE // never: every caller holds a slot of the table
     }
     if (slots[k].room() <= 0) {
+      // What was owed took all the room: a write that takes nothing asks QUIC for the event again.
+      this.quic.streamWrite(id, this.zeros, H3_ZERO, H3_ONE, false)
       return H3_NEED_MORE
     }
     if (k >= toI32(this.flags.length)) {

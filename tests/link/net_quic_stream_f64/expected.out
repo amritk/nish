@@ -200,4 +200,6 @@ PASS  what is in flight straddles the 1,001-byte ring's end, round after round
 PASS  every chunk off a 1,001-byte ring carries the bytes written at its offset
 PASS  the send base stops at the first unacknowledged byte through out-of-order, mid-byte acknowledgements
 PASS  once every byte and the FIN are acknowledged nothing is left to send
-quic streams: 202 passed, 0 failed, 0 skipped
+PASS  the far half then the near half of a flight are acknowledged
+PASS  the next lap of the ring owes the bytes that lie where the far half was
+quic streams: 204 passed, 0 failed, 0 skipped

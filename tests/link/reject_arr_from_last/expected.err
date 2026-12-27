@@ -1,0 +1,1 @@
+main.ts:5:18: error: `reduceRight` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`

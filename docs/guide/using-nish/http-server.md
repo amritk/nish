@@ -348,43 +348,49 @@ server.write(r, body, 0, toI32(body.length))
 server.trailers(r, names, values)
 ```
 
-`server.trailers(r, names, values)` sends the fields as one HEADERS frame
-that ends the stream, after the last byte of the body, on HTTP/2 over TLS
-and on h2c alike. It returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the
-client has gone or when there are more fields than `maxResponseFields`,
-which resets the stream. A section too large for the connection's output
-buffer returns `HANDLER_SENT`, and the stream is reset when the server
-comes to send it.
+`server.trailers(r, names, values)` sends the fields as one HEADERS
+frame that ends the stream, after the last byte of the body, on HTTP/2
+over TLS and on h2c alike. It returns `HANDLER_REFUSED` when a field
+cannot be sent. Otherwise it returns `HANDLER_SENT`, or `HANDLER_DROPPED`
+when the client has gone or when there are more fields than
+`maxResponseFields`. A refused field, or too many, resets a stream whose
+body has not ended. A section too large for the connection's output buffer returns
+`HANDLER_SENT`, and the stream is reset when the server comes to send
+it.
 
 The server keeps the `names` and `values` arrays you pass, not a copy, and
 reads them when it sends the section, which can be after `trailers`
 returns while the body waits for the client's window. Give each answer
 arrays you do not change or reuse for another request.
 
-Start with `HTTP1_CHUNKED` or a length you then write in full: a head that
-declared a length of 0 has already ended the stream, and calling
-`trailers` on it panics. An answer to a HEAD request, or a 204 or 304, ends
-with its head and sends no trailers (more fields than `maxResponseFields`
-still reset its stream). Trailers are only for HTTP/2: on a request taken
-from an HTTP/1.1 or HTTP/3 listener (`r.version` is not 2), end with
-`server.end`: calling `trailers` there panics. The client chooses the
-version, so a server with more than one kind of listener checks first:
+Start with `HTTP1_CHUNKED` or a length you then write in full. A body
+short of its declared length is a bug in your program, and `trailers` can
+panic on it on any version, as `end` can. On HTTP/2 it can also panic
+after a head that declared a length of 0, which has already ended the
+stream. An answer to a HEAD request, or a 204 or 304, ends with its head,
+needs no body written and sends no trailers.
+
+Only HTTP/2 sends trailers here. On a request from an HTTP/1.1 or HTTP/3
+listener, `trailers` does what `server.end` does: the client gets the body
+without them, or a bare 500 if `start` was refused, and the server goes on.
+The call returns `HANDLER_REFUSED`, `server.whyRefused()` says why, and `r`
+is no longer yours. If the client has gone, it returns `HANDLER_DROPPED`.
+
+The client chooses the version, so when a response is wrong without its
+trailers, as a gRPC status is, check before you start it:
 
 ```ts
-if (r.version === 2) {
-  server.trailers(r, names, values)
-} else {
-  server.end(r)
+if (r.version !== 2) {
+  server.problem(r, 505, "HTTP Version Not Supported", "This call needs HTTP/2.")
+  return
 }
 ```
-
-Without that check, any HTTP/1.1 or HTTP/3 client can make the handler
-panic.
 
 On HTTP/2 and HTTP/3, field names are lowercase. The server writes the
 length and connection fields itself. A status outside 200 to 599, more or
 less body than the length said, a request answered twice, or one answered
-through another server, panics, as a bug in your program.
+through another server, is a bug in your program, and the server can panic
+on it.
 
 ### Reading a body in pieces on HTTP/2
 
@@ -623,6 +629,11 @@ below `requests` times `maxBody + 3T`, beside the heads.
 An answer waits in memory until its client has taken it. For the files
 [`nish/net/static`](static-files.md#files-waiting-for-their-clients) sends,
 `StaticLimits.maxWaitingBytes` bounds how much of that a server holds at once.
+The memory comes in blocks of 16 KiB, at least one for each answer that waits,
+and serves later answers: a server keeps as many blocks as were ever in use at
+one time, and does not return them to the operating system while the program
+runs. An array your program builds a body in is the program's own: the server
+copies what has to wait into its blocks, so that array is memory on top of them.
 
 `minEvents` and `maxWaitUs` trade latency for CPU on a server whose
 listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,

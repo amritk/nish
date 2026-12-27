@@ -1,0 +1,5 @@
+refused: true
+HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them
+200: true
+whole body: true
+no trailers: true

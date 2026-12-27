@@ -1,0 +1,1 @@
+`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array

@@ -1,0 +1,5 @@
+PASS  HTTP/1.1 over TLS, chunked: 16383 bytes wait, and the body arrives whole
+PASS  HTTP/1.1 over TLS, chunked: 16384 bytes wait, and the body arrives whole
+PASS  HTTP/1.1 over TLS, chunked: 16385 bytes wait, and the body arrives whole
+PASS  HTTP/1.1 over TLS, chunked: 65537 bytes wait, and the body arrives whole
+net_http_server_block_edges_tls: 4 passed, 0 failed, 0 skipped

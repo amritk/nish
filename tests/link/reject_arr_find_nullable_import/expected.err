@@ -1,0 +1,1 @@
+lib.ts:9:18: error: `find` is not supported over an array of `C | null`: its answer is an element or `undefined`, and this element type leaves no way to tell the two apart; use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`
