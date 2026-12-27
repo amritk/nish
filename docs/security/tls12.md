@@ -9,8 +9,8 @@ protection of RFC 5288 and RFC 7905. It says what they refuse, what they hold
 in memory, and the check that pins each property. Written with the code, from
 those RFCs; functions are cited by name.
 
-**Result.** No Critical, High or Medium finding. One is open, TLS12-1 (Low):
-no check reads the optimised code for these modules' wipes. A program reaches
+**Result.** No Critical, High or Medium finding, and none open. TLS12-1 (Low),
+that no check read the optimised code for these modules' wipes, is fixed. A program reaches
 the handshake only by setting `TlsClientConfig.allowTls12`, which is false by
 default; `nish/net/tls-tcp` and `nish/net/fetch` do not set it yet.
 
@@ -48,7 +48,7 @@ key.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| TLS12-1 | Low | `std/net/tls/client12.ts`, `std/net/tls/prf12.ts`, `std/net/tls/record12.ts` | The pre-master and master secrets and the traffic keys of the handshake, the chain, blocks and key block of the PRF, and the nonce, IV and keys of a direction, are wiped with `wipe`, `secureZero` and `aesKeyWipe`, which are volatile stores. No check counts them in these modules' optimised code, as `tests/wipes/tls.js` does for the TLS 1.3 connection, so a wipe removed from the source would not turn a test red. | **Open.** The count belongs in `tests/wipes/tls.js`, on `tests/link/net_tls_client_record`, which now links all three modules. |
+| TLS12-1 | Low | `std/net/tls/client12.ts`, `std/net/tls/prf12.ts`, `std/net/tls/record12.ts` | The pre-master and master secrets and the traffic keys of the handshake, the chain, blocks and key block of the PRF, and the nonce, IV and keys of a direction, are wiped with `wipe`, `secureZero` and `aesKeyWipe`, which are volatile stores. No check counted them in these modules' optimised code, as `tests/wipes/tls.js` does for the TLS 1.3 connection, so a wipe removed from the source would not have turned a test red. | **Fixed.** `tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)` counts the wipes `opt -O2` keeps in, and under, every function of the three modules that makes one. A wipe deleted from the source lowers a count; `secondFlight`'s three and `Tls12ClientHandshake.wipe`'s one are `Secret`s, which the compiler also refuses to leave unwiped. |
 
 ## Properties verified
 
@@ -84,6 +84,7 @@ AES-128-GCM only.
 | A message out of its place is refused | `receive` | `link/net_tls_client_refusals: exits with 0 and stdout matches expected.out` ("no Certificate", "no ServerKeyExchange", "a second CertificateRequest", "a second ServerHello", "a Finished in the clear") |
 | The server's Finished is compared in full, in constant time | `receive` | `link/net_tls_client_refusals: exits with 0 and stdout matches expected.out` ("a Finished of 11 bytes", "a Finished of other bytes", "the client's own Finished sent back") |
 | The master secret does not outlive the server's Finished, or a wipe | `receive`, `wipe` | `link/net_tls12_client: exits with 0 and stdout matches expected.out` ("and is gone once it verified", "leaves no master secret") |
+| Every wipe of a secret, a key, an IV, verify data, a PRF block or a nonce is in the optimised code | `wipe`, `secureZero` and `aesKeyWipe` are volatile stores | `tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)` |
 | No module adds a panic site a peer could reach | every index and sum is proven | `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)`: the file has no row for any of the three modules, so each may have none |
 
 ## What it does not bound
