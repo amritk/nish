@@ -431,3 +431,56 @@ bloom: a second `gfxBloomSetup` answers false and changes nothing.
 The [`nish/gfx/bloom` reference](../../reference/gfx/bloom.md) gives both
 functions in full, and [the neon trails demo](gfx-games.md#neon-trails-through-hdr-bloom)
 uses them in a game.
+
+## All of it in one scene
+
+`examples/gfx/demos/courtyard.ts` draws a stone courtyard at dusk with all six
+strings, the glow, and the shapes, culling and picking of
+[`nish/gfx` maths](gfx-math.md). It loads no picture: brick, tile and stone, and
+the bumps on them, are made from noise at start.
+
+`courtyard-scene.ts` draws a frame in four steps:
+
+1. **The shadow map.** Every object but the paving, drawn from the sun into a
+   depth target of 2048 by 1024.
+2. **The scene, in linear light.** `frustumSpheres4` picks the objects the
+   camera may see, and one draw a shape draws those of its kind into an
+   `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
+   the sun and the nearest lamps, `gfxShadowSoft` for the sun's shadow, and
+   `gfxNoise3` for a slow change of tone, which hides that the pictures repeat.
+   The sky is one triangle behind it all.
+3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
+4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,
+   where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`
+   hides the steps between two dark shades.
+
+`gfxBloom` can answer -1. The last pass then binds the scene in the place of the
+glow and adds none of it, so the courtyard is drawn without its glow.
+
+Drag with the mouse or one finger to go round, and use the wheel or two fingers
+to come closer. Click or tap a metal sphere to light it, and again to put it
+out. The camera goes round by itself from the start, and again once the
+courtyard has been left alone for three seconds. F1 shows or hides the frame time
+and how many of the 844 objects were drawn.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cull-off` | Draws every object, seen or not. The picture is the same. |
+| `--play LIST` | Pushes input as the frames go by: up to 80 events of five numbers, `frame,kind,finger,x,y`. Kinds 0 to 2 press, move and release the mouse, 3 turns the wheel, 4 to 6 put down, move and lift a finger, and 7 gains or loses the focus. A list it cannot read exits 2. |
+| `--frame-ms MS` | Steps each frame by MS milliseconds, more than 0 and up to 1000. Any other value exits 2. |
+| `--held` | Prints the objects drawn, the camera's pose, and the spheres' glow and places on the screen. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as hex. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/courtyard.ts --link courtyard
+./courtyard --windowed
+./courtyard --offscreen --size 320x180 --time 0 --frames 1 --grid
+```
+
+The gfx tests pin the first frame as a grid. They also build copies of the demo,
+each with one thing taken out: the images, the bumps, the light, the shadow, the
+culling, the glow or the easing. Each copy must fail the test of the thing it
+lacks.

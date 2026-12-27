@@ -1600,6 +1600,54 @@ These have no mutant that fails a check:
 - The first level in the range of the bloom's own ids that `gfxBloom` refuses
   as a source: a pass already refuses to read the target it draws.
 
+## The courtyard demo (WP113 S7)
+
+`examples/gfx/demos/courtyard.ts` is a program on `nish/gfx`. It adds no new
+attack surface: it brings no shim and no `std/` code, and its pages load no
+file but the program. Its WGSL is the demo's own (`courtyard-scene.ts`), joined
+to the strings of `nish/gfx/wgsl`, and the
+[bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
+metal from noise at the start, so it decodes no picture.
+
+The only input it
+reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
+`--held`, `--grid` and `--rgba`, and the window's pointer, wheel, touches and
+focus. Its own bounds are below. Each row's check failed against the mutant it
+names, which was run in a scratch copy of `examples/gfx/demos/`.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| `--frame-ms` takes milliseconds, more than 0 up to 1000; a value out of that range, not a number, or missing exits 2 before the GPU opens | `courtyardRunFrameMs` (`examples/gfx/demos/courtyard-run.ts`) and the flag loop (`examples/gfx/demos/courtyard.ts`) | "gfx: courtyard --frame-ms X is refused with its reason", once each for `0`, `-5`, `1001`, `x` and with no value. With the range test removed, a copy opens the GPU for the first four |
+| `--play` takes at most 80 events of five numbers, each within 100000 of 0 and each kind a whole number from 0 to 7; anything else exits 2 before the GPU opens | `courtyardRunPlay` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: courtyard --play X is refused with its reason", once each for a part of an event, an empty number, `x`, 100001, -100001, kinds `-1`, `8` and `0.5`, 81 events and no value. A copy without the range, kind, empty, whole-event or count test takes the lists that test refuses |
+| A frame moves the camera no further than one of 1/20 of a second does, so a hitch is one short step | `courtyardStepOf` (`examples/gfx/demos/courtyard-camera.ts`) | "gfx: a frame of a second moves the courtyard's camera as one of 50 ms does", which fails with the clamp removed |
+| The camera's goal stays from 0.1 to 0.95 of a radian up and from 6 to 12 units out, whatever a drag, a pinch or the wheel asks | the two clamps in `courtyardCameraStep` (`examples/gfx/demos/courtyard-camera.ts`) | "gfx: in the courtyard a long drag down and the wheel up stop at the highest, nearest view" and its twin for the lowest and farthest; both fail with either clamp removed |
+| A press on a sphere that a block hides chooses nothing | `hidden` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: a click on a courtyard sphere past a block chooses it, and one on the block before it does not", which fails with `hidden` answering false |
+| A finger down when the window loses focus is let go, and chooses nothing | `letGo` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: in the courtyard a finger held while the window loses focus is let go: it turns nothing after, and chooses none", which fails with the call removed |
+
+These are read from the code and have no mutant that fails a check:
+
+- The same for a button: the case for a held button passes without `letGo`,
+  because `nish/gfx/input` lets the button go by itself.
+- The bounds on each index into the demo's tables. The compiler needs them to
+  prove the index, and no input reaches them.
+- The picture when `gfxBloom` answers -1: the last pass then adds no glow and
+  binds the scene's own target in its place, so it never samples target -1. No
+  device of the tests refuses the bloom.
+
+The frame itself is checked, not trusted. "gfx: the courtyard's first frame
+matches tests/gfx/grids/courtyard.txt" holds it on a grid, within 8 a cell. The
+images, the bumps, the light, the shadow and the bloom each have a copy with
+only that part taken out ("gfx: a courtyard with X fails for its Y and nothing
+else"): the copy fails the probe of its own part and passes the others.
+
+Culling has no picture of its own to lose, so its checks compare the drawn
+count with the total, and the culled picture with the picture of every object,
+byte for byte. "gfx: the browser's courtyard is the native one within its
+device's rounding" holds the browser's frame to the native one: no pixel more
+than 160 apart, a mean of at most 2 over the r, g and b bytes, and at most 2%
+of pixels more than 12 apart. On lavapipe the mean was 1.40 and the share
+1.15%, most of it on the edges of the small tiles far away.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
