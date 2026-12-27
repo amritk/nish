@@ -187,6 +187,29 @@ const jsuChoice = (t: Suite): void => {
   t.eqStr("choice: a schema inside a document does not take the document's $schema", inside.isErr() ? inside.error : jsuShow(inside.value.validate(two.doc, two.root)), 'const "" #/const {"allowedValue":1}');
 };
 
+/** `schema` on `value` with `compiler` as it stands. */
+const jsuWith = (compiler: SchemaCompiler, schema: string, value: string): string => {
+  const text = new JsuText(schema);
+  return jsuAnswer(compiler.compile(text.doc, text.root), value);
+};
+
+/** A compiler nobody has set anything on, and one that compiles many schemas. */
+const jsuPlain = (t: Suite): void => {
+  const compiler = new SchemaCompiler();
+  t.eqStr("plain: a format is an annotation", jsuWith(compiler, '{"format":"ipv4"}', '"x"'), "valid");
+  t.eqStr("plain: the first error is the only one", jsuWith(compiler, '{"type":"null","const":1}', "2"), 'type "" #/type {"type":"null"}');
+  // Only draft-07 answers this from `then`: the older drafts have no `if`, and
+  // the later ones refuse the `type` beside the `$ref`.
+  const draft07: string = '{"allOf":[{"prefixItems":[false]},{"$ref":"#/definitions/a","type":"null"}],"if":true,"then":false,"definitions":{"a":{}}}';
+  const read07: string = 'false schema "" #/then/false schema {}';
+  t.eqStr("plain: no $schema is draft-07", jsuWith(new SchemaCompiler(), draft07, "[1]"), read07);
+  // Each schema's own `$schema` counts, whatever the compiler read before it.
+  t.eqStr("plain: a draft-04 schema", jsuWith(compiler, '{"$schema":"http://json-schema.org/draft-04/schema#","const":1}', "2"), "valid");
+  t.eqStr("plain: then one with no $schema", jsuWith(compiler, draft07, "[1]"), read07);
+  t.eqStr("plain: then a 2020-12 schema", jsuWith(compiler, '{"$schema":"https://json-schema.org/draft/2020-12/schema","prefixItems":[false]}', "[1]"), 'false schema "/0" #/prefixItems/0/false schema {}');
+  t.eqStr("plain: then a draft-04 schema again", jsuWith(compiler, '{"$schema":"http://json-schema.org/draft-04/schema#","const":1}', "2"), "valid");
+};
+
 /**
  * A brace that `u` patterns have to escape, as a caller with Annex B patterns
  * would. Neither this nor the four below ever returns the string it is given:
@@ -194,7 +217,7 @@ const jsuChoice = (t: Suite): void => {
  * only while the module puts none of its own there.
  */
 const jsuBraces = (source: string): string => {
-  const at: i32 = source.indexOf("{}");
+  const at: i32 = toI32(source.indexOf("{}"));
   return at < 0 ? "no braces" : `${source.slice(0, at)}\\{\\}${source.slice(at + 2)}`;
 };
 
@@ -214,8 +237,7 @@ const jsuWide = (source: string): string => `${source}${jsuTimes(2000, "b?", "")
 const jsuTranslated = (translate: PatternSource, schema: string, value: string): string => {
   const compiler = new SchemaCompiler();
   compiler.setPatternSource(translate);
-  const text = new JsuText(schema);
-  return jsuAnswer(compiler.compile(text.doc, text.root), value);
+  return jsuWith(compiler, schema, value);
 };
 
 /** Patterns as written, translated, and refused either way. */
@@ -253,5 +275,6 @@ export const jsuDialects = (t: Suite): void => {
   jsuDifferences(t);
   jsuOldErrors(t);
   jsuChoice(t);
+  jsuPlain(t);
   jsuPatterns(t);
 };

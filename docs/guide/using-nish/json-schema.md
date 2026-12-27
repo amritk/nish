@@ -323,7 +323,7 @@ This one is short because it is an example: it would also escape the braces of
 `a{2}`. An error's `params` hold the schema's own pattern, not the rewritten one.
 When the rewritten pattern is refused too, the error of `compile` shows both.
 
-The function is a top-level one or an arrow, and an arrow may use the locals
+The function is a top-level one or an arrow, and an arrow may use the `const`s
 around it. Two limits of [function references](../language/function-references.md) reach the callers of this module:
 
 - When a program sets more than one such function, either each of them can return

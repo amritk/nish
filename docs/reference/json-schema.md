@@ -100,8 +100,9 @@ neither a pass nor a fail, so a caller that only tests for
 
 A schema is read under one dialect from its root to its last
 subschema: the one `setDialect` names, or else the one the root's `$schema`
-names, or else draft-07. A `$schema` this module does not know is an error of
-`compile`; one below the root is not read, and neither is `$vocabulary`.
+names, or else draft-07. Unless `setDialect` named one, a `$schema` this
+module does not know is an error of `compile`. A `$schema` below the root is
+not read, and neither is `$vocabulary`.
 
 </scalar-detail>
 

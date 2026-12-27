@@ -92,7 +92,7 @@ const jsuRegexes = (): string[] => [
   "optional/format/ecmascript-regex: ECMA 262 lookbehind is valid, including variable width: a variable-width lookbehind (ES2018)",
 ];
 
-/** Two hyphens in the third and fourth place of a label: RFC 1123, which draft-04 and draft-06 name, has them, and `nish/json-format` reads host names as the later drafts do. */
+/** Two hyphens in the third and fourth place of a label: RFC 1034, which draft-04 and draft-06 name, allows them, and `nish/json-format` reads host names as the later drafts do. */
 const jsuHyphens = (): string[] => ["optional/format/hostname: validation of host names: hostname with consecutive hyphens (RFC1123)"];
 
 /** `first` with `more` after it. */

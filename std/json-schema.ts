@@ -28,8 +28,9 @@
  *
  * **Dialects.** A schema is read under one dialect from its root to its last
  * subschema: the one `setDialect` names, or else the one the root's `$schema`
- * names, or else draft-07. A `$schema` this module does not know is an error of
- * `compile`; one below the root is not read, and neither is `$vocabulary`.
+ * names, or else draft-07. Unless `setDialect` named one, a `$schema` this
+ * module does not know is an error of `compile`. A `$schema` below the root is
+ * not read, and neither is `$vocabulary`.
  *
  * The dialect decides which keywords there are, and what a few of them mean:
  * before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
@@ -996,7 +997,9 @@ class JsonSchemaBuilder {
 
   /** Record that keyword `kind` of node `n` is wrong. The first error stays. */
   fail(n: i32, kind: i32, why: string): void {
-    this.failAt(n, `/${textAt(this.t.keywords, kind)}`, why)
+    if (this.error === "") {
+      this.error = `${this.t.nodePath(n)}/${textAt(this.t.keywords, kind)}: ${why}`
+    }
   }
 
   /** `fail` for what is at `token` under node `n`. */
@@ -1154,7 +1157,7 @@ class JsonSchemaBuilder {
           this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`)
         } else {
           this.resourceBase.push(uri)
-          this.resourceNode.push(name === "" ? n : -1)
+          this.resourceNode.push(name === "" ? n : toI32(-1))
           this.resourceOf.set(uri, r)
           putCell(t.nodeResource, n, r)
         }

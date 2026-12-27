@@ -260,6 +260,13 @@ PASS  says: 0 {"$schema":""} on 1
 PASS  says: 0 {"$schema":7} on 1
 PASS  says: 5 true on 1
 PASS  choice: a schema inside a document does not take the document's $schema
+PASS  plain: a format is an annotation
+PASS  plain: the first error is the only one
+PASS  plain: no $schema is draft-07
+PASS  plain: a draft-04 schema
+PASS  plain: then one with no $schema
+PASS  plain: then a 2020-12 schema
+PASS  plain: then a draft-04 schema again
 PASS  pattern: a text in two places is one pattern
 PASS  pattern: each text is translated once
 PASS  pattern: refused as written
@@ -713,4 +720,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 715 passed, 0 failed, 0 skipped
+std/json-schema: 722 passed, 0 failed, 0 skipped

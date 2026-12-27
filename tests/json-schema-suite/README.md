@@ -194,9 +194,9 @@ says valid. No stage changes that.
 
 **A host name with two hyphens** (1 test of `optional/format/hostname`, in
 draft-04 and in draft-06: hostname with consecutive hyphens (RFC1123)). Those
-drafts name RFC 1123, which allows `--` as the third and fourth characters of a
-label. `nish/json-format` reads host names as the later drafts do, which reserve
-that place for `xn--`.
+drafts name RFC 1034, section 3.1, and no Punycode rule, so `--` may be the third
+and fourth characters of a label. `nish/json-format` reads host names as the
+later drafts do, which add RFC 5891 and so reserve that place for `xn--`.
 
 **Encoded content** (4 tests of `optional/content`, in draft-07). Draft-07 lets a
 validator check `contentEncoding` and `contentMediaType`, and lets it leave them.
