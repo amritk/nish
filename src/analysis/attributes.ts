@@ -1190,12 +1190,21 @@ export class FunctionFacts {
   feedsTasks: boolean
   /**
    * Does more with `process.argv`, or a local it initialises, than read it
-   * (`FactCollector.onlyReadsArgv`), directly or through a callee (fixpoint).
+   * (`FactCollector.noteArgv`), directly or through a callee (fixpoint).
    * The checker refuses a write spelled on `process.argv`, but not one through
    * another name for it, so what this function grows may be that array, which
    * no parameter names.
    */
   handsArgv: boolean
+  /**
+   * The parameters `process.argv` is handed to, as a callee and an index
+   * (`argvIndices`) each, which the fixpoint reads `handsArgv` off: a callee
+   * that only reads its parameter leaves this function only reading too.
+   * `argvFacts` is each callee resolved (`FactGraph`).
+   */
+  argvCallees: string[]
+  argvIndices: i32[]
+  argvFacts: (FunctionFacts | null)[]
   /** Calls to pointer-returning user functions and where each result flows. */
   callSites: CallSite[]
   /** `EscapeResult.escapingNodes`: the sites whose value escapes. */
@@ -1403,6 +1412,9 @@ export class FunctionFacts {
     this.builderScope = false
     this.feedsTasks = false
     this.handsArgv = false
+    this.argvCallees = []
+    this.argvIndices = []
+    this.argvFacts = []
     this.callSites = []
     this.escapingNodes = []
     this.carriedStores = []
@@ -2594,25 +2606,14 @@ const pointerTarget = (table: TypeTable, type: i32): i32 => {
 }
 
 /**
- * Whether the use of the `string[]` at `node` only reads it: an element, its
- * length, a walk, or a method whose answer is not the array. `slice` answers a
- * copy, and the checker has made it a call with the array in front
- * (`arrayMethodOfLocal`). Anything not named here may give the array a name it
- * can be grown through.
+ * Whether the use of the `string[]` at `node` only reads it, in place: an
+ * element, its length, a walk or an `indexOf`. Anything not named here may
+ * give the array a name it can be grown through.
  */
 const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
   const parent = parents.parentOf(node)
   if (parent === null) {
     return false
-  }
-  if (parent.kind === NodeKind.List) {
-    const call = parents.parentOf(parent)
-    return (
-      call !== null &&
-      call.kind === NodeKind.Call &&
-      call.children[0].kind === NodeKind.Ident &&
-      arrayMethodOfLocal(call.children[0].text) === "slice"
-    )
   }
   if (parent.kind === NodeKind.ForOf) {
     return parent.children[1] === node
@@ -5457,15 +5458,16 @@ class FactCollector {
   }
 
   /**
-   * Whether `process.argv` at `node` is only read, there or through the local
-   * it initialises. The checker's refusal of a write covers the first and not
-   * the local, so a use of that has to be a read as well (`args[0] = word`).
+   * What the body does with `process.argv` at `node`, there or through the
+   * local it initialises. The checker's refusal of a write covers the first
+   * and not the local, so every use of that is looked at (`args[0] = word`).
    */
-  onlyReadsArgv(node: Node): boolean {
+  noteArgv(node: Node): void {
     const program = this.unit.program
     const parent = this.unit.parents.parentOf(node)
     if (parent === null || parent.kind !== NodeKind.VarDecl) {
-      return readsArrayOnly(this.unit.parents, node)
+      this.noteArgvUse(node)
+      return
     }
     const body = this.sig.body()
     const local = program.nodeLocals[parent.id]
@@ -5475,19 +5477,26 @@ class FactCollector {
       local.storage !== STORAGE_LOCAL ||
       this.namedInArrow(body, local)
     ) {
-      return false
+      this.facts.handsArgv = true
+      return
     }
     const refs: Node[] = []
     collectRefs(program, body, local, refs)
     for (const ref of refs) {
-      if (
-        !readsArrayOnly(this.unit.parents, ref) ||
-        classifyUse(this.unit, this.table, ref).kind === USE_WRITE
-      ) {
-        return false
-      }
+      this.noteArgvUse(ref)
     }
-    return true
+  }
+
+  /** One use of `process.argv`: a read, an argument the callee's facts answer for, or more than either. */
+  noteArgvUse(ref: Node): void {
+    const found = classifyUse(this.unit, this.table, ref)
+    const callee = found.callee
+    if (found.kind === USE_ARGUMENT && callee !== null) {
+      this.facts.argvCallees.push(callee.name)
+      this.facts.argvIndices.push(found.index)
+    } else if (found.kind === USE_WRITE || !readsArrayOnly(this.unit.parents, ref)) {
+      this.facts.handsArgv = true
+    }
   }
 
   /**
@@ -5515,9 +5524,7 @@ class FactCollector {
     }
     if (name === "process.argv") {
       this.facts.readsMemory = true
-      if (!this.onlyReadsArgv(node)) {
-        this.facts.handsArgv = true
-      }
+      this.noteArgv(node)
     } else if (name === "process.platform") {
       this.facts.callees.add("nish_platform")
     } else if (name === "process.arch") {
@@ -7159,7 +7166,7 @@ const clearRecursiveWillReturn = (facts: FactsTable): void => {
  * entry, its name and whether the caller hands it a receiver whole
  * (`FunctionFacts.wholeCallees`). Every other name a visit reads is resolved
  * onto the record that holds it: `ArgEdge.target`, `CallSite.target`,
- * `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
+ * `FunctionFacts.argvFacts`, `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
  * `ValueDesc.ctorFacts`.
  *
  * `callers` is each of those reads turned round, once per pair: the functions
@@ -7324,6 +7331,10 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     }
     for (const site of f.callSites) {
       site.target = reads.resolve(site.callee)
+    }
+    f.argvFacts = []
+    for (const name of f.argvCallees) {
+      f.argvFacts.push(reads.resolve(name))
     }
     for (const pp of f.pointerParams) {
       pp.passedToFacts = []
@@ -7616,6 +7627,9 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.returnsForeign !== g.returnsForeign) {
     return "returnsForeign"
   }
+  if (f.handsArgv !== g.handsArgv) {
+    return "handsArgv"
+  }
   return ""
 }
 
@@ -7639,6 +7653,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     changed = true
   }
   if (settleKeeps(f)) {
+    changed = true
+  }
+  if (!f.handsArgv && handsArgvOn(f)) {
+    f.handsArgv = true
     changed = true
   }
   if (
@@ -8053,6 +8071,21 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
   }
   const target = g.pointerParamAt(index)
   return target === null || target.captured
+}
+
+/** Whether a callee `f` hands `process.argv` to may write it, or keep or answer it. */
+const handsArgvOn = (f: FunctionFacts): boolean => {
+  let i = 0
+  while (i < f.argvFacts.length && i < f.argvIndices.length) {
+    const g = f.argvFacts[i]
+    const index = f.argvIndices[i]
+    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(index)
+    if (target === null || target.writesShared || target.captured) {
+      return true
+    }
+    i = i + 1
+  }
+  return false
 }
 
 /** Mark the parameter `name` as written in `f` (`PointerParamFacts.writesReach`), `deep` past its own slots; answers whether that moved anything. */

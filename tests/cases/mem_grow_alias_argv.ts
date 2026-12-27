@@ -91,6 +91,31 @@ const lastNamed = (word: string): i32 => {
   return all[all.length - 1] === word ? words.items.length + all.length : -1;
 };
 
+const lastOf = (words: string[]): string => words[words.length - 1];
+
+const pushOnto = (words: string[], word: string): void => {
+  for (let k = 0; k < 160; k++) {
+    words.push(word);
+  }
+};
+
+// Hands it to a helper that only reads it, so what this builds is released.
+const lastHanded = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  const all = process.argv;
+  return lastOf(process.argv) === lastOf(all) ? words.items.length : -1;
+};
+
+// Hands it to a helper that grows it, two calls down, so the array is kept.
+const pushBelow = (words: string[], word: string): void => pushOnto(words, word);
+
+const growHanded = (word: string): i32 => {
+  const all = process.argv;
+  const words = keep(new Words(), word);
+  pushBelow(all, word);
+  return words.items.length;
+};
+
 // Stores into it through the local, so what it stores is kept.
 const storeLast = (word: string): i32 => {
   const all = process.argv;
@@ -111,6 +136,9 @@ export const main = (): i32 => {
   show("below", n);
   console.log(`read ${lastRead("d")}`);
   console.log(`named ${lastNamed("d")}`);
+  console.log(`handed ${lastHanded("d")}`);
+  growHanded("f");
+  show("handed", n);
   storeLast("e");
   show("store", n);
   return 0;
