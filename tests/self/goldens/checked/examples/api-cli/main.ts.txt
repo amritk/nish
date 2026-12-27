@@ -14,9 +14,6 @@ const PARSE_ERROR: i32 = 3 [exported]
 const SOURCE_ARGV: i32 = 0 [exported]
 const SOURCE_DEFAULT: i32 = 1 [exported]
 const SOURCE_UNSET: i32 = 2 [exported]
-const VALUE_NONE: i32 = 0
-const VALUE_REQUIRED: i32 = 1
-const VALUE_OPTIONAL: i32 = 2
 const GLOBAL: i32 = -1
 const NO_PARENT: i32 = -1
 const GROUP_ID: i32 = -1
@@ -32,7 +29,7 @@ struct FlagSpec (class) size=32 align=8
   field short: string index=0 offset=0
   field long: string index=1 offset=8
   field meta: string index=2 offset=16
-  field value: i32 index=3 offset=24
+  field value: FlagValue index=3 offset=24
   field negated: boolean index=4 offset=28
   constructor -> @nish.FlagSpec.constructor
 struct CommandRec (class) size=72 align=8
@@ -62,7 +59,7 @@ struct CliFlag (class) size=72 align=8 exported
   field short: string index=3 offset=16
   field long: string index=4 offset=24
   field meta: string index=5 offset=32
-  field value: i32 index=6 offset=40
+  field value: FlagValue index=6 offset=40
   field negated: boolean index=7 offset=44
   field negatable: boolean index=8 offset=45
   field description: string index=9 offset=48
@@ -253,7 +250,7 @@ function closest(typed: string, names: string[]): string -> @nish.closest
   local +8:14 name: string (const)
   local +9:11 d: i32 (const)
   callee +9:15 editDistance -> @nish.editDistance
-function FlagSpec.constructor(this: FlagSpec, short: string, long: string, meta: string, value: i32, negated: boolean): void -> @nish.FlagSpec.constructor [constructor]
+function FlagSpec.constructor(this: FlagSpec, short: string, long: string, meta: string, value: FlagValue, negated: boolean): void -> @nish.FlagSpec.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: long meta negated short value
   pointer this: size=32 writesThrough=true captured=false
@@ -270,7 +267,7 @@ function parseFlagSpec(call: string, spec: string): Result<FlagSpec, string> -> 
   local +16:7 long: string (let)
   local +18:9 meta: string (const)
   callee +19:8 isWord -> @nish.isWord
-  local +24:7 value: i32 (let)
+  local +24:7 value: FlagValue (let)
   local +26:11 inner: string (const)
   callee +27:55 isWord -> @nish.isWord
   callee +29:62 isWord -> @nish.isWord

@@ -2560,12 +2560,6 @@ const JWT_JSON_STRING: i32 = 6
 const JWT_JSON_NUMBER: i32 = 7
 const JWT_JSON_LITERAL: i32 = 8
 const JWT_JSON_ERR: i32 = -1
-const JWT_JSON_WANT_VALUE: i32 = 0
-const JWT_JSON_WANT_VALUE_OR_CLOSE: i32 = 1
-const JWT_JSON_WANT_KEY: i32 = 2
-const JWT_JSON_WANT_KEY_OR_CLOSE: i32 = 3
-const JWT_JSON_WANT_COMMA_OR_CLOSE: i32 = 4
-const JWT_JSON_WANT_NOTHING: i32 = 5
 const JWT_JSON_IN_OBJECT: i32 = 1
 const JWT_JSON_IN_ARRAY: i32 = 2
 const JWT_CH_TAB: i32 = 9
@@ -2603,7 +2597,7 @@ struct JwtJson (class) size=64 align=8
   field pos: i32 index=3 offset=24
   field end: i32 index=4 offset=28
   field depth: i32 index=5 offset=32
-  field want: i32 index=6 offset=36
+  field want: JwtJsonWant index=6 offset=36
   field kind: i32 index=7 offset=40
   field failed: i32 index=8 offset=44
   field tokStart: i32 index=9 offset=48
@@ -2935,7 +2929,7 @@ function JwtJson.advance(this: JwtJson): i32 -> @nish.JwtJson.advance [method]
   pointer this: size=64 writesThrough=true captured=false passedTo=nish.JwtJson.skipBlanks#0 nish.JwtJson.at#0 nish.JwtJson.fail#0 nish.JwtJson.step#0 nish.JwtJson.skipBlanks#0 nish.JwtJson.top#0 nish.JwtJson.fail#0 nish.JwtJson.readKey#0 nish.JwtJson.readValue#0 nish.JwtJson.readClose#0 nish.JwtJson.readClose#0 nish.JwtJson.readKey#0 nish.JwtJson.readKey#0 nish.JwtJson.readClose#0 nish.JwtJson.readValue#0
   stackSites=0 stackLocals=0
   callee -7:5 JwtJson.skipBlanks -> @nish.JwtJson.skipBlanks
-  local -6:11 want: i32 (const)
+  local -6:11 want: JwtJsonWant (const)
   local -5:11 b: i32 (const)
   callee -5:20 JwtJson.at -> @nish.JwtJson.at
   callee -2:16 JwtJson.fail -> @nish.JwtJson.fail

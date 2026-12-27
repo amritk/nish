@@ -2771,9 +2771,6 @@ const JSON_REPAIR_DEFAULTED: i32 = 2 [exported]
 const JSON_REPAIR_DROPPED: i32 = 3 [exported]
 const JSON_REPAIR_LOG_CAP: i32 = 65536 [exported]
 const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
-const JSON_NUMERIC_NONE: i32 = 0
-const JSON_NUMERIC_DIGITS: i32 = 1
-const JSON_NUMERIC_OTHER: i32 = 2
 const JSON_REF_MAX_HOPS: i32 = 32 [exported]
 const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
@@ -3082,7 +3079,7 @@ function JsonRaw.setBytes(this: JsonRaw, src: u8[], off: i32, len: i32): boolean
 function jsonIsDigit(b: u8): boolean -> @nish.jsonIsDigit
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function jsonNumericShape(src: u8[], from: i32, end: i32): i32 -> @nish.jsonNumericShape
+function jsonNumericShape(src: u8[], from: i32, end: i32): JsonNumeric -> @nish.jsonNumericShape
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
   calls: nish.jsonIsDigit
@@ -3810,7 +3807,7 @@ function JsonCoerceDecoder.repairAction(this: JsonCoerceDecoder, i: i32): i32 ->
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonCoerceDecoder.logGet -> @nish.JsonCoerceDecoder.logGet
-function JsonCoerceDecoder.stringShape(this: JsonCoerceDecoder): i32 -> @nish.JsonCoerceDecoder.stringShape [exported method]
+function JsonCoerceDecoder.stringShape(this: JsonCoerceDecoder): JsonNumeric -> @nish.JsonCoerceDecoder.stringShape [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonCoerceDecoder.stringEnd nish.JsonCoerceDecoder.stringFrom nish.jsonNumericShape
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.stringFrom#0 nish.JsonCoerceDecoder.stringEnd#0

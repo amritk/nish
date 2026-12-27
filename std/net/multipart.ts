@@ -132,14 +132,15 @@ export const MULTIPART_ERR_WINDOW: i32 = -7
 /** The longest boundary RFC 2046 §5.1.1 allows. */
 const MULTIPART_BOUNDARY_MAX: i32 = 70
 
-/** `MultipartReader.kind`: the last delimiter found is not one. */
-const MULTIPART_NONE: i32 = 0
-
-/** `MultipartReader.kind`: the last delimiter found opens a part. */
-const MULTIPART_OPEN: i32 = 1
-
-/** `MultipartReader.kind`: the last delimiter found is the close delimiter. */
-const MULTIPART_CLOSE: i32 = 2
+/** What the last delimiter a `MultipartReader` found is. */
+enum MultipartDelimiter {
+  /** It is not one. */
+  None = 0,
+  /** It opens a part. */
+  Open = 1,
+  /** It is the close delimiter. */
+  Close = 2,
+}
 
 /**
  * How much one body may make a `MultipartReader` read. The defaults hold a
@@ -235,8 +236,8 @@ export class MultipartReader {
   maxHeaders: i32 = 0
   /** @internal The most octets of header lines one part may hold. */
   maxHeaderBytes: i32 = 0
-  /** @internal What the last delimiter found is: `MULTIPART_OPEN` or `MULTIPART_CLOSE`. */
-  kind: i32 = 0
+  /** @internal What the last delimiter found is: `MultipartDelimiter.Open` or `MultipartDelimiter.Close`. */
+  kind: MultipartDelimiter = MultipartDelimiter.None
   /** @internal Where the octets after the last opening delimiter's line start. */
   after: i32 = 0
   /** @internal How many more parts `next` may answer. */
@@ -300,11 +301,11 @@ export class MultipartReader {
       this.started = true
       // The first delimiter may open the body, with no CR LF before it.
       this.kind = this.delimiterAt(toI32(0), toI32(2))
-      if (this.kind === MULTIPART_NONE && this.find(toI32(0)) < 0) {
+      if (this.kind === MultipartDelimiter.None && this.find(toI32(0)) < 0) {
         return this.fail(MULTIPART_ERR_UNTERMINATED)
       }
     }
-    if (this.kind === MULTIPART_CLOSE) {
+    if (this.kind === MultipartDelimiter.Close) {
       return this.fail(MULTIPART_END)
     }
     const left: i32 = this.partsLeft
@@ -335,10 +336,10 @@ export class MultipartReader {
 
   /**
    * @internal Whether `body[at ..]` holds `delimiter[skip ..]` followed by
-   * `--` (`MULTIPART_CLOSE`) or by spaces and tabs and CR LF
-   * (`MULTIPART_OPEN`, `after` set past the LF); `MULTIPART_NONE` otherwise.
+   * `--` (`MultipartDelimiter.Close`) or by spaces and tabs and CR LF
+   * (`MultipartDelimiter.Open`, `after` set past the LF); `MultipartDelimiter.None` otherwise.
    */
-  delimiterAt(at: i32, skip: i32): i32 {
+  delimiterAt(at: i32, skip: i32): MultipartDelimiter {
     const body: readonly u8[] = this.body
     const delimiter: u8[] = this.delimiter
     const length: i32 = this.length
@@ -346,14 +347,16 @@ export class MultipartReader {
     let k: i32 = skip
     while (k >= 0 && k < toI32(delimiter.length)) {
       if (i < 0 || i >= length || i >= toI32(body.length) || body[i] !== delimiter[k]) {
-        return MULTIPART_NONE
+        return MultipartDelimiter.None
       }
       i = i + 1
       k = k + 1
     }
     if (i >= 0 && i < length && i < toI32(body.length) && toI32(body[i]) === 45) {
       const j: i32 = i + 1
-      return j < length && j < toI32(body.length) && toI32(body[j]) === 45 ? MULTIPART_CLOSE : MULTIPART_NONE
+      return j < length && j < toI32(body.length) && toI32(body[j]) === 45
+        ? MultipartDelimiter.Close
+        : MultipartDelimiter.None
     }
     while (
       i >= 0 &&
@@ -364,14 +367,14 @@ export class MultipartReader {
       i = i + 1
     }
     if (i < 0 || i >= length || i >= toI32(body.length) || toI32(body[i]) !== 13) {
-      return MULTIPART_NONE
+      return MultipartDelimiter.None
     }
     const lf: i32 = i + 1
     if (lf >= length || lf >= toI32(body.length) || toI32(body[lf]) !== 10) {
-      return MULTIPART_NONE
+      return MultipartDelimiter.None
     }
     this.after = lf + 1
-    return MULTIPART_OPEN
+    return MultipartDelimiter.Open
   }
 
   /**
@@ -384,8 +387,8 @@ export class MultipartReader {
     let p: i32 = from
     while (p >= 0 && p < length && p < toI32(body.length)) {
       if (toI32(body[p]) === 13) {
-        const kind: i32 = this.delimiterAt(p, toI32(0))
-        if (kind !== MULTIPART_NONE) {
+        const kind: MultipartDelimiter = this.delimiterAt(p, toI32(0))
+        if (kind !== MultipartDelimiter.None) {
           this.kind = kind
           return p
         }

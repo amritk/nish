@@ -57,9 +57,6 @@ const NODE_CAT: i32 = 5
 const NODE_ALT: i32 = 6
 const NODE_GROUP: i32 = 7
 const NODE_REPEAT: i32 = 8
-const SET_DIGIT: i32 = 0
-const SET_WORD: i32 = 1
-const SET_SPACE: i32 = 2
 const REGEX_MAX_CP: i32 = 1114111
 const REGEX_INVALID: i32 = 1114112
 const DFA_MATCH: i32 = 1
@@ -886,7 +883,7 @@ function RegexParser.addSet(this: RegexParser, letter: i32): void -> @nish.Regex
   stackSites=1 stackLocals=1
   local +0:11 negate: boolean (const)
   local +2:11 lower: i32 (const)
-  local +3:9 set: i32 (let)
+  local +3:9 set: RegexSet (let)
   local +10:11 r: i32[] (const)
   local +55:9 from: i32 (let)
   local +56:9 i: i32 (let)

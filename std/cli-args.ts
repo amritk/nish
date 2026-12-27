@@ -71,14 +71,15 @@ export const SOURCE_DEFAULT: i32 = 1
 /** `ParseResult.source`: the flag was not given and has no default. */
 export const SOURCE_UNSET: i32 = 2
 
-/** A flag that takes no value. */
-const VALUE_NONE: i32 = 0
-
-/** A flag whose value is required: `--name <value>`. */
-const VALUE_REQUIRED: i32 = 1
-
-/** A flag whose value is optional: `--name [value]`. */
-const VALUE_OPTIONAL: i32 = 2
+/** Whether a flag takes a value. */
+enum FlagValue {
+  /** A flag that takes no value. */
+  None = 0,
+  /** A flag whose value is required: `--name <value>`. */
+  Required = 1,
+  /** A flag whose value is optional: `--name [value]`. */
+  Optional = 2,
+}
 
 /** The owner of a global flag, which no command handle is. */
 const GLOBAL: i32 = -1
@@ -227,11 +228,11 @@ class FlagSpec {
   /** @internal Used by `Cli`. */
   meta: string
   /** @internal Used by `Cli`. */
-  value: i32
+  value: FlagValue
   /** @internal Used by `Cli`. */
   negated: boolean
 
-  constructor(short: string, long: string, meta: string, value: i32, negated: boolean) {
+  constructor(short: string, long: string, meta: string, value: FlagValue, negated: boolean) {
     this.short = short
     this.long = long
     this.meta = meta
@@ -266,18 +267,18 @@ const parseFlagSpec = (call: string, spec: string): Result<FlagSpec, string> => 
       `cli-args: ${call}: bad flag spec '${spec}': the name is empty or has a space, '=' or leading dash`
     )
   }
-  let value = VALUE_NONE
+  let value = FlagValue.None
   if (meta.length > 0) {
     const inner = meta.substring(1, meta.length - 1)
     if (meta.startsWith("<") && meta.endsWith(">") && isWord(inner)) {
-      value = VALUE_REQUIRED
+      value = FlagValue.Required
     } else if (meta.startsWith("[") && meta.endsWith("]") && isWord(inner)) {
-      value = VALUE_OPTIONAL
+      value = FlagValue.Optional
     } else {
       return Err(`cli-args: ${call}: bad flag spec '${spec}': a value is written <value> or [value]`)
     }
   }
-  const negated = value === VALUE_NONE && long.startsWith("no-") && long.length > 3
+  const negated = value === FlagValue.None && long.startsWith("no-") && long.length > 3
   if (negated) {
     long = long.substring(3)
   }
@@ -373,7 +374,7 @@ export class CliFlag {
   /** @internal Used by `Cli`. */
   meta: string
   /** @internal Used by `Cli` and `ParseResult`. */
-  value: i32
+  value: FlagValue
   /** @internal Used by `Cli` and `ParseResult`. */
   negated: boolean
   /** @internal Used by `Cli`. */
@@ -907,7 +908,7 @@ export class Cli {
       return Err(at.error)
     }
     const fl = at.value
-    if (fl.value === VALUE_NONE) {
+    if (fl.value === FlagValue.None) {
       return Err(`cli-args: ${call}: --${fl.long} takes no value`)
     }
     if (fl.required) {
@@ -990,7 +991,7 @@ export class Cli {
       return Err(at.error)
     }
     const fl = at.value
-    if (fl.value === VALUE_NONE) {
+    if (fl.value === FlagValue.None) {
       return Err(`cli-args: repeatable: --${fl.long} takes no value`)
     }
     fl.repeatable = true
@@ -1025,7 +1026,7 @@ export class Cli {
     }
     const fl = at.value
     const call = `negatable(--${fl.long})`
-    if (fl.value !== VALUE_NONE || fl.negated) {
+    if (fl.value !== FlagValue.None || fl.negated) {
       return Err(`cli-args: ${call}: only a boolean flag declared '--name' can be negated`)
     }
     const owner = fl.owner
@@ -1295,7 +1296,7 @@ export class Cli {
     const f = this.lookup(this.flags, r.command, name)
     if (f !== null) {
       if (eq >= 0) {
-        if (f.value === VALUE_NONE) {
+        if (f.value === FlagValue.None) {
           r.fail(r.at, `${name} takes no value`)
         } else {
           // From the `=` on, less the `=` itself: no index arithmetic.
@@ -1334,7 +1335,7 @@ export class Cli {
           return next
         }
         const attached = token.substring(k + 1, token.length)
-        if (f.value !== VALUE_NONE) {
+        if (f.value !== FlagValue.None) {
           if (attached.startsWith("=")) {
             r.set(f, attached.substring(1, attached.length))
             return next
@@ -1357,7 +1358,7 @@ export class Cli {
    * answers the index after whatever it took.
    */
   private takeValue(r: ParseResult, argv: string[], next: i32, f: CliFlag, attached: string): i32 {
-    if (f.value === VALUE_NONE) {
+    if (f.value === FlagValue.None) {
       r.set(f, "true")
       return next
     }
@@ -1368,11 +1369,11 @@ export class Cli {
     if (next >= 0 && next < toI32(argv.length)) {
       const word = argv[next]
       const after: i32 = next + 1
-      if (f.value === VALUE_REQUIRED || !(word.length > 0 && toI32(word.charCodeAt(0)) === DASH)) {
+      if (f.value === FlagValue.Required || !(word.length > 0 && toI32(word.charCodeAt(0)) === DASH)) {
         r.set(f, word)
         return after
       }
-    } else if (f.value === VALUE_REQUIRED) {
+    } else if (f.value === FlagValue.Required) {
       r.fail(r.at, `--${f.long} needs a value`)
       return next
     }
@@ -1708,7 +1709,7 @@ export class ParseResult {
    */
   readFlag(f: CliFlag): boolean {
     const given = this.lastValue(f.handle)
-    if (f.value !== VALUE_NONE) {
+    if (f.value !== FlagValue.None) {
       return given !== null
     }
     return given !== null ? given === "true" : f.negated

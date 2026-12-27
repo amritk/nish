@@ -327,18 +327,21 @@ const H3_FLAG_LATE: i32 = 512
 /** A request already charged to the reset budget: a client's RESET_STREAM and STOP_SENDING on one stream cost one. */
 const H3_FLAG_CHARGED: i32 = 1024
 
-/** The connection's states. */
+/** The connection's states: `i32` constants, not an enum, because the public `state` holds one and callers compare it with 0. */
 const H3_STATE_OPEN: i32 = 0
 const H3_STATE_FAILED: i32 = 1
 
-/** The clock's modes. OFF: no `next` has found `h3` chosen yet, so nothing is timed. */
-const H3_CLOCK_OFF: i32 = -1
-/** IDLE: no request in hand; timed by `idleTimeout`. */
-const H3_CLOCK_IDLE: i32 = 0
-/** HEAD: a request short of its head; timed by `headTimeout` and `idleTimeout`. */
-const H3_CLOCK_HEAD: i32 = 1
-/** BUSY: every request in hand past its head; not timed. */
-const H3_CLOCK_BUSY: i32 = 2
+/** The clock's modes. */
+enum H3Clock {
+  /** No `next` has found `h3` chosen yet, so nothing is timed. */
+  Off = -1,
+  /** No request in hand; timed by `idleTimeout`. */
+  Idle = 0,
+  /** A request short of its head; timed by `headTimeout` and `idleTimeout`. */
+  Head = 1,
+  /** Every request in hand past its head; not timed. */
+  Busy = 2,
+}
 
 /** What `requestFrame` answers when it read a frame header and the stream has more to read. */
 const H3_CONTINUE: i32 = -1
@@ -739,12 +742,12 @@ export class Http3Connection {
   private againCount: i32 = 0
   private waitCount: i32 = 0
   /**
-   * The heads delivered, wrapping, and the count and `H3_CLOCK_*` mode `clock` last saw. The mode is
-   * OFF (-1) from construction and `restart` until `next` finds `h3` chosen and sets it to IDLE.
+   * The heads delivered, wrapping, and the count and mode `clock` last saw. The mode is
+   * `Off` from construction and `restart` until `next` finds `h3` chosen and sets it to `Idle`.
    */
   private heads: i32 = 0
   private clockHeads: i32 = 0
-  private clockMode: i32 = -1
+  private clockMode: H3Clock = H3Clock.Off
   /** How many times `restart` ran: a layer above that keeps state per connection compares it to know when to forget its own. */
   generation: i32 = 0
   /** Whether the client's SETTINGS have arrived. */
@@ -901,7 +904,7 @@ export class Http3Connection {
     this.waitCount = 0
     this.heads = 0
     this.clockHeads = 0
-    this.clockMode = H3_CLOCK_OFF
+    this.clockMode = H3Clock.Off
     const generation: i32 = this.generation
     this.generation = generation < 2147483647 ? generation + 1 : H3_ONE
     this.dataStart = 0
@@ -965,38 +968,38 @@ export class Http3Connection {
    *   found `h3` chosen yet, every request in hand is past its head, or the connection is closed (by this call too).
    */
   clock(now: i64): i64 {
-    if (this.clockMode === H3_CLOCK_OFF || this.quic.closed()) {
+    if (this.clockMode === H3Clock.Off || this.quic.closed()) {
       return -1
     }
-    let mode: i32 = H3_CLOCK_BUSY
+    let mode: H3Clock = H3Clock.Busy
     if (this.live === 0) {
-      mode = H3_CLOCK_IDLE
+      mode = H3Clock.Idle
     } else if (this.awaitsHead()) {
-      mode = H3_CLOCK_HEAD
+      mode = H3Clock.Head
     }
-    const finished: boolean = this.clockMode === H3_CLOCK_BUSY && mode !== H3_CLOCK_BUSY
+    const finished: boolean = this.clockMode === H3Clock.Busy && mode !== H3Clock.Busy
     if (this.clockSince < 0 || this.heads !== this.clockHeads || finished) {
       this.clockSince = now
       this.clockHeads = this.heads
       this.headSince = -1
     }
-    if (mode !== H3_CLOCK_HEAD) {
+    if (mode !== H3Clock.Head) {
       this.headSince = -1
     } else if (this.headSince < 0) {
       this.headSince = now
     }
     this.clockMode = mode
-    if (mode === H3_CLOCK_BUSY) {
+    if (mode === H3Clock.Busy) {
       return -1
     }
     let due: i64 = http3Deadline(this.clockSince, this.config.idleTimeout)
-    if (mode === H3_CLOCK_HEAD) {
+    if (mode === H3Clock.Head) {
       due = http3Min(due, http3Deadline(this.headSince, this.config.headTimeout))
     }
     if (now < due) {
       return due
     }
-    this.quic.close(mode === H3_CLOCK_HEAD ? H3_EXCESSIVE_LOAD : H3_NO_ERROR)
+    this.quic.close(mode === H3Clock.Head ? H3_EXCESSIVE_LOAD : H3_NO_ERROR)
     return -1
   }
 
@@ -1241,8 +1244,8 @@ export class Http3Connection {
       // The clock runs from here, not from start() finishing: a client
       // whose MAX_STREAMS keeps this side's unidirectional streams unopened
       // is still served its requests, so it is still timed.
-      if (this.clockMode === H3_CLOCK_OFF) {
-        this.clockMode = H3_CLOCK_IDLE
+      if (this.clockMode === H3Clock.Off) {
+        this.clockMode = H3Clock.Idle
       }
       this.start()
     }

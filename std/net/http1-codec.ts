@@ -139,17 +139,19 @@ const http1Clamp = (limit: i32): i32 => {
 }
 
 // The parser's states, one per kind of thing it is waiting for.
-const HTTP1_S_REQUEST_LINE: i32 = 0
-const HTTP1_S_FIELDS: i32 = 1
-const HTTP1_S_LENGTH_BODY: i32 = 2
-const HTTP1_S_CHUNK_SIZE: i32 = 3
-const HTTP1_S_CHUNK_DATA: i32 = 4
-const HTTP1_S_CHUNK_CRLF: i32 = 5
-const HTTP1_S_TRAILERS: i32 = 6
-const HTTP1_S_MESSAGE_END: i32 = 7
-const HTTP1_S_UPGRADED: i32 = 8
-const HTTP1_S_CLOSED: i32 = 9
-const HTTP1_S_ERROR: i32 = 10
+enum Http1State {
+  RequestLine = 0,
+  Fields = 1,
+  LengthBody = 2,
+  ChunkSize = 3,
+  ChunkData = 4,
+  ChunkCrlf = 5,
+  Trailers = 6,
+  MessageEnd = 7,
+  Upgraded = 8,
+  Closed = 9,
+  Error = 10,
+}
 
 /**
  * What `http1Tally` found in a comma-separated list: how many elements it
@@ -233,10 +235,10 @@ export class Http1Parser {
    */
   scan: i32 = 0
   /**
-   * Which kind of thing the parser waits for, one of the `HTTP1_S_` states.
+   * Which kind of thing the parser waits for.
    * @internal Read and written by the parser's free functions in this module to drive the state machine.
    */
-  state: i32 = 0
+  state: Http1State = Http1State.RequestLine
   /**
    * The line `http1TakeLine` found is `buf[lineStart .. lineEnd)`, its CRLF dropped.
    * @internal Set by `http1TakeLine` in this module, and reset by
@@ -645,7 +647,7 @@ export class Http1Parser {
    * @returns true when the parser holds no bytes it still needs, so its buffers may be lent out
    */
   resting(): boolean {
-    return this.state === HTTP1_S_REQUEST_LINE && this.end === this.start && !this.headHeld
+    return this.state === Http1State.RequestLine && this.end === this.start && !this.headHeld
   }
 
   /**
@@ -707,7 +709,7 @@ export class Http1Parser {
    * bytes that follow are the next HTTP request. Anywhere else it does nothing.
    */
   declineUpgrade(): void {
-    if (this.state === HTTP1_S_UPGRADED) {
+    if (this.state === Http1State.Upgraded) {
       http1StartRequest(this)
     }
   }
@@ -729,7 +731,7 @@ const HTTP1_MOST_INPUT: i32 = 1073741824
  * drops the bytes; one that cannot make room refuses with a 413.
  */
 const http1Append = (p: Http1Parser, data: u8[], off: i32, len: i32): void => {
-  if (p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+  if (p.state === Http1State.Closed || p.state === Http1State.Error) {
     return
   }
   if (!http1Reserve(p, len)) {
@@ -756,7 +758,7 @@ const http1Append = (p: Http1Parser, data: u8[], off: i32, len: i32): void => {
  * than it is sent; a full one grows by doubling through `http1Reserve`.
  */
 const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
-  if (want <= 0 || p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+  if (want <= 0 || p.state === Http1State.Closed || p.state === Http1State.Error) {
     return 0
   }
   // Checks `0 <= start <= end <= buf.length` (a 400 when a caller broke it),
@@ -791,7 +793,7 @@ const http1Commit = (p: Http1Parser, n: i32): boolean => {
   if (toU32(n) > room) {
     return false
   }
-  if (p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+  if (p.state === Http1State.Closed || p.state === Http1State.Error) {
     return true
   }
   // `n` fits in the room, so the u32 sum is exact: at most `buf.length`.
@@ -905,7 +907,7 @@ const http1Grown = (old: u8[], from: i32, live: u32, size: u32): u8[] => {
 
 /** Refuses the input with `status`. Answers `HTTP1_ERROR`, so a caller can `return` it. */
 const http1Fail = (p: Http1Parser, status: i32, reason: string): i32 => {
-  p.state = HTTP1_S_ERROR
+  p.state = Http1State.Error
   p.status = status
   p.reason = reason
   p.keepAlive = false
@@ -933,7 +935,7 @@ const http1FieldSpans = (p: Http1Parser, name: string): i32 => {
 
 /** Clears the per-request fields and waits for a request line. */
 const http1StartRequest = (p: Http1Parser): void => {
-  p.state = HTTP1_S_REQUEST_LINE
+  p.state = Http1State.RequestLine
   p.method = ""
   p.target = ""
   p.minor = 1
@@ -1426,16 +1428,21 @@ const http1Tally = (p: Http1Parser, name: string, word: string): Http1ListTally 
   return tally
 }
 
-/** `http1FramingField`: a Host field. */
-const HTTP1_FIELD_HOST: i32 = 1
-/** `http1FramingField`: a Content-Length field. */
-const HTTP1_FIELD_LENGTH: i32 = 2
-/** `http1FramingField`: a Transfer-Encoding field. */
-const HTTP1_FIELD_CODING: i32 = 3
-/** `http1FramingField`: a Connection field. */
-const HTTP1_FIELD_CONNECTION: i32 = 4
-/** `http1FramingField`: an Upgrade field. */
-const HTTP1_FIELD_UPGRADE: i32 = 5
+/** The header fields that frame a message, as `http1FramingField` names them. */
+enum Http1Field {
+  /** None of them. */
+  None = 0,
+  /** `http1FramingField`: a Host field. */
+  Host = 1,
+  /** `http1FramingField`: a Content-Length field. */
+  Length = 2,
+  /** `http1FramingField`: a Transfer-Encoding field. */
+  Coding = 3,
+  /** `http1FramingField`: a Connection field. */
+  Connection = 4,
+  /** `http1FramingField`: an Upgrade field. */
+  Upgrade = 5,
+}
 
 /**
  * Whether `head[at .. at + n)` is `word`'s first `n` bytes, `n` at most 16,
@@ -1473,35 +1480,41 @@ const http1HeadIsVector = (
 
 /**
  * Which of the fields that frame a message (RFC 9112 §6, §9.6, RFC 9110 §7.2,
- * §7.8) the lowercase name `head[at .. at + n)` is, as an `HTTP1_FIELD_`
- * kind, or 0. Every kept field line asks once, as its name is read, so the
+ * §7.8) the lowercase name `head[at .. at + n)` is, or
+ * `Http1Field.None`. Every kept field line asks once, as its name is read, so the
  * end of the head counts them without reading a name again; the length picks
  * the one name a field could be, and one vector compare answers.
  */
-const http1FramingField = (head: u8[], at: i32, n: i32): i32 => {
+const http1FramingField = (head: u8[], at: i32, n: i32): Http1Field => {
   if (n === 4) {
     const host: u8x16 = u8x16(104, 111, 115, 116, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-    return http1HeadIsVector(head, at, n, host, "host", false) ? HTTP1_FIELD_HOST : 0
+    return http1HeadIsVector(head, at, n, host, "host", false) ? Http1Field.Host : Http1Field.None
   }
   if (n === 7) {
     const upgrade: u8x16 = u8x16(117, 112, 103, 114, 97, 100, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-    return http1HeadIsVector(head, at, n, upgrade, "upgrade", false) ? HTTP1_FIELD_UPGRADE : 0
+    return http1HeadIsVector(head, at, n, upgrade, "upgrade", false) ? Http1Field.Upgrade : Http1Field.None
   }
   if (n === 10) {
     const connection: u8x16 = u8x16(99, 111, 110, 110, 101, 99, 116, 105, 111, 110, 0, 0, 0, 0, 0, 0)
-    return http1HeadIsVector(head, at, n, connection, "connection", false) ? HTTP1_FIELD_CONNECTION : 0
+    return http1HeadIsVector(head, at, n, connection, "connection", false)
+      ? Http1Field.Connection
+      : Http1Field.None
   }
   if (n === 14) {
     const length: u8x16 = u8x16(99, 111, 110, 116, 101, 110, 116, 45, 108, 101, 110, 103, 116, 104, 0, 0)
-    return http1HeadIsVector(head, at, n, length, "content-length", false) ? HTTP1_FIELD_LENGTH : 0
+    return http1HeadIsVector(head, at, n, length, "content-length", false)
+      ? Http1Field.Length
+      : Http1Field.None
   }
   if (n === 17) {
     // "transfer-encodin" in the vector, and the "g" after it.
     const coding: u8x16 = u8x16(116, 114, 97, 110, 115, 102, 101, 114, 45, 101, 110, 99, 111, 100, 105, 110)
     const g: boolean = at >= 0 && at < toI32(head.length) - 16 && head[at + 16] === 103
-    return g && http1HeadIsVector(head, at, 16, coding, "transfer-encodin", false) ? HTTP1_FIELD_CODING : 0
+    return g && http1HeadIsVector(head, at, 16, coding, "transfer-encodin", false)
+      ? Http1Field.Coding
+      : Http1Field.None
   }
-  return 0
+  return Http1Field.None
 }
 
 /** `http1ConnectionList`: the Connection list names `close`. */
@@ -1762,7 +1775,7 @@ const http1RequestLine = (p: Http1Parser): i32 => {
     p.method = http1Text(buf, a, methodEnd, false)
     p.target = http1Text(buf, targetStart, targetEnd, false)
   }
-  p.state = HTTP1_S_FIELDS
+  p.state = Http1State.Fields
   return HTTP1_NEED_MORE
 }
 
@@ -1847,18 +1860,18 @@ const http1FieldLine = (p: Http1Parser, keep: boolean, shift: integer<0, 2147483
   // are read, for `http1EndOfHead`: every kept field asks the same question.
   // Each count is at most `fieldCount`, and the value bytes at most the
   // head's.
-  const kind: i32 = http1FramingField(head, at, nameEnd - at)
-  if (kind === HTTP1_FIELD_HOST) {
+  const kind: Http1Field = http1FramingField(head, at, nameEnd - at)
+  if (kind === Http1Field.Host) {
     p.hostFields = http1Past(p.hostFields, 1)
     p.hostField = p.headerCount
-  } else if (kind === HTTP1_FIELD_LENGTH) {
+  } else if (kind === Http1Field.Length) {
     p.lengthFields = http1Past(p.lengthFields, 1)
     p.lengthField = p.headerCount
-  } else if (kind === HTTP1_FIELD_CODING) {
+  } else if (kind === Http1Field.Coding) {
     p.codingFields = http1Past(p.codingFields, 1)
-  } else if (kind === HTTP1_FIELD_CONNECTION) {
+  } else if (kind === Http1Field.Connection) {
     p.connectionOptions = p.connectionOptions | http1ConnectionList(head, valueStart, valueEnd)
-  } else if (kind === HTTP1_FIELD_UPGRADE) {
+  } else if (kind === Http1Field.Upgrade) {
     p.upgradeFields = http1Past(p.upgradeFields, 1)
     p.upgradeValueBytes = http1Past(p.upgradeValueBytes, http1Less(valueEnd, valueStart))
   }
@@ -2007,12 +2020,12 @@ const http1EndOfHead = (p: Http1Parser): i32 => {
     p.upgrade = upgrades.join(", ")
   }
   if (p.chunked) {
-    p.state = HTTP1_S_CHUNK_SIZE
+    p.state = Http1State.ChunkSize
   } else if (p.contentLength > 0) {
     p.left = p.contentLength
-    p.state = HTTP1_S_LENGTH_BODY
+    p.state = Http1State.LengthBody
   } else {
-    p.state = HTTP1_S_MESSAGE_END
+    p.state = Http1State.MessageEnd
   }
   return HTTP1_HEAD
 }
@@ -2225,7 +2238,7 @@ const http1ChunkSize = (p: Http1Parser): i32 => {
     return http1Fail(p, 413, "a chunked body over the limit")
   }
   p.left = toI32(size)
-  p.state = size === 0 ? HTTP1_S_TRAILERS : HTTP1_S_CHUNK_DATA
+  p.state = size === 0 ? Http1State.Trailers : Http1State.ChunkData
   p.sectionBytes = 0
   return HTTP1_NEED_MORE
 }
@@ -2234,7 +2247,7 @@ const http1ChunkSize = (p: Http1Parser): i32 => {
  * Hands the caller up to `p.left` of the buffered body bytes, and moves to
  * `after` once the last of them is handed out.
  */
-const http1BodyWindow = (p: Http1Parser, after: i32): i32 => {
+const http1BodyWindow = (p: Http1Parser, after: Http1State): i32 => {
   const from: i32 = p.start
   const to: i32 = p.end
   if (from < 0 || to <= from) {
@@ -2296,7 +2309,7 @@ const http1Section = (p: Http1Parser): i32 => {
   const buf: u8[] = p.buf
   const length: i32 = toI32(buf.length)
   const stop: i32 = p.end < length ? p.end : length
-  const trailer: boolean = p.state === HTTP1_S_TRAILERS
+  const trailer: boolean = p.state === Http1State.Trailers
   let i: i32 = p.start
   if (p.scan > p.start) {
     i = p.scan
@@ -2477,7 +2490,7 @@ const http1Section = (p: Http1Parser): i32 => {
       p.sectionBytes = toI32(sectionBytes)
       if (lf - 1 === start) {
         if (trailer) {
-          p.state = HTTP1_S_MESSAGE_END
+          p.state = Http1State.MessageEnd
           return HTTP1_LINE
         }
         p.headLength = after - 1073741823 + shift
@@ -2515,7 +2528,7 @@ const http1Section = (p: Http1Parser): i32 => {
 const http1Next = (p: Http1Parser): i32 => {
   while (true) {
     switch (p.state) {
-      case HTTP1_S_REQUEST_LINE: {
+      case Http1State.RequestLine: {
         // The request that ended was answered while its head was held; the
         // pipelined bytes behind it are only read once it is cleared.
         if (p.headHeld) {
@@ -2545,17 +2558,17 @@ const http1Next = (p: Http1Parser): i32 => {
         }
         break
       }
-      case HTTP1_S_FIELDS:
-      case HTTP1_S_TRAILERS: {
+      case Http1State.Fields:
+      case Http1State.Trailers: {
         const got: i32 = http1Section(p)
         if (got !== HTTP1_LINE) {
           return got
         }
         break
       }
-      case HTTP1_S_LENGTH_BODY:
-        return http1BodyWindow(p, HTTP1_S_MESSAGE_END)
-      case HTTP1_S_CHUNK_SIZE: {
+      case Http1State.LengthBody:
+        return http1BodyWindow(p, Http1State.MessageEnd)
+      case Http1State.ChunkSize: {
         const got: i32 = http1TakeLine(p, p.maxHeaderBytes, 400)
         if (got !== HTTP1_LINE) {
           return got
@@ -2565,35 +2578,35 @@ const http1Next = (p: Http1Parser): i32 => {
         }
         break
       }
-      case HTTP1_S_CHUNK_DATA:
-        return http1BodyWindow(p, HTTP1_S_CHUNK_CRLF)
-      case HTTP1_S_CHUNK_CRLF: {
+      case Http1State.ChunkData:
+        return http1BodyWindow(p, Http1State.ChunkCrlf)
+      case Http1State.ChunkCrlf: {
         // The CRLF after chunk data is an empty line, so a limit of zero
         // refuses anything else in its place with 400.
         const got: i32 = http1TakeLine(p, 0, 400)
         if (got !== HTTP1_LINE) {
           return got
         }
-        p.state = HTTP1_S_CHUNK_SIZE
+        p.state = Http1State.ChunkSize
         break
       }
-      case HTTP1_S_MESSAGE_END: {
+      case Http1State.MessageEnd: {
         if (p.upgrading) {
-          p.state = HTTP1_S_UPGRADED
+          p.state = Http1State.Upgraded
         } else if (!p.keepAlive) {
-          p.state = HTTP1_S_CLOSED
+          p.state = Http1State.Closed
         } else {
           // The head stays this request's until the next call, which clears
           // it before reading on: a response written at HTTP1_END reads its
           // own method, version and fields, and no copy is made.
-          p.state = HTTP1_S_REQUEST_LINE
+          p.state = Http1State.RequestLine
           p.headHeld = true
         }
         return HTTP1_END
       }
-      case HTTP1_S_UPGRADED:
+      case Http1State.Upgraded:
         return HTTP1_UPGRADE
-      case HTTP1_S_CLOSED:
+      case Http1State.Closed:
         return HTTP1_CLOSED
       default:
         return HTTP1_ERROR

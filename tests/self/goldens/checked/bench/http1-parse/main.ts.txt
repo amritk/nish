@@ -31,17 +31,6 @@ const HTTP1_ERROR: i32 = 6 [exported]
 const HTTP1_MAX_METHOD: i32 = 32 [exported]
 const HTTP1_CHUNKED: i32 = -1 [exported]
 const HTTP1_NO_BODY: i32 = -2 [exported]
-const HTTP1_S_REQUEST_LINE: i32 = 0
-const HTTP1_S_FIELDS: i32 = 1
-const HTTP1_S_LENGTH_BODY: i32 = 2
-const HTTP1_S_CHUNK_SIZE: i32 = 3
-const HTTP1_S_CHUNK_DATA: i32 = 4
-const HTTP1_S_CHUNK_CRLF: i32 = 5
-const HTTP1_S_TRAILERS: i32 = 6
-const HTTP1_S_MESSAGE_END: i32 = 7
-const HTTP1_S_UPGRADED: i32 = 8
-const HTTP1_S_CLOSED: i32 = 9
-const HTTP1_S_ERROR: i32 = 10
 const HTTP1_FIRST_INPUT: i32 = 1024 [exported]
 const HTTP1_FIRST_HEAD: i32 = 256 [exported]
 const HTTP1_FIRST_SPANS: i32 = 64
@@ -50,11 +39,6 @@ const HTTP1_LINE: i32 = -1
 const HTTP1_TCHAR_32: i32 = 67071226
 const HTTP1_TCHAR_64: i32 = -939524098
 const HTTP1_TCHAR_96: i32 = 1476395007
-const HTTP1_FIELD_HOST: i32 = 1
-const HTTP1_FIELD_LENGTH: i32 = 2
-const HTTP1_FIELD_CODING: i32 = 3
-const HTTP1_FIELD_CONNECTION: i32 = 4
-const HTTP1_FIELD_UPGRADE: i32 = 5
 const HTTP1_CONNECTION_CLOSE: i32 = 1
 const HTTP1_CONNECTION_KEEP_ALIVE: i32 = 2
 const HTTP1_CONNECTION_UPGRADE: i32 = 4
@@ -73,7 +57,7 @@ struct Http1Parser (class) size=232 align=8 exported
   field start: i32 index=4 offset=32 initialized
   field end: i32 index=5 offset=36 initialized
   field scan: i32 index=6 offset=40 initialized
-  field state: i32 index=7 offset=44 initialized
+  field state: Http1State index=7 offset=44 initialized
   field lineStart: i32 index=8 offset=48 initialized
   field lineEnd: i32 index=9 offset=52 initialized
   field headerCount: i32 index=10 offset=56 initialized
@@ -564,7 +548,7 @@ function http1HeadIsVector(head: u8[], at: i32, n: i32, word: u8x16, text: strin
   callee +1:24 http1HeadIs -> @nish.http1HeadIs
   local +3:7 v: u8x16 (let)
   local +8:7 want: i32 (let)
-function http1FramingField(head: u8[], at: i32, n: i32): i32 -> @nish.http1FramingField
+function http1FramingField(head: u8[], at: i32, n: i32): Http1Field -> @nish.http1FramingField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at n
   calls: nish.http1HeadIsVector
@@ -576,11 +560,11 @@ function http1FramingField(head: u8[], at: i32, n: i32): i32 -> @nish.http1Frami
   callee +5:12 http1HeadIsVector -> @nish.http1HeadIsVector
   local +8:11 connection: u8x16 (const)
   callee +9:12 http1HeadIsVector -> @nish.http1HeadIsVector
-  local +12:11 length: u8x16 (const)
-  callee +13:12 http1HeadIsVector -> @nish.http1HeadIsVector
-  local +17:11 coding: u8x16 (const)
-  local +18:11 g: boolean (const)
-  callee +19:17 http1HeadIsVector -> @nish.http1HeadIsVector
+  local +14:11 length: u8x16 (const)
+  callee +15:12 http1HeadIsVector -> @nish.http1HeadIsVector
+  local +21:11 coding: u8x16 (const)
+  local +22:11 g: boolean (const)
+  callee +23:17 http1HeadIsVector -> @nish.http1HeadIsVector
 function http1ConnectionList(head: u8[], from: i32, to: i32): i32 -> @nish.http1ConnectionList
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from to
@@ -688,8 +672,8 @@ function http1FieldLine(p: Http1Parser, keep: boolean, shift: integer<0, 2147483
   callee -29:24 http1FieldCounted -> @nish.http1FieldCounted
   local -24:7 valueStart: i32 (let)
   local -23:7 valueEnd: i32 (let)
-  local -2:9 kind: i32 (const)
-  callee -2:21 http1FramingField -> @nish.http1FramingField
+  local -2:9 kind: Http1Field (const)
+  callee -2:28 http1FramingField -> @nish.http1FramingField
   callee +0:20 http1Past -> @nish.http1Past
   callee +3:22 http1Past -> @nish.http1Past
   callee +6:22 http1Past -> @nish.http1Past
@@ -842,7 +826,7 @@ function http1ChunkSize(p: Http1Parser): i32 -> @nish.http1ChunkSize
   callee -7:10 http1ChunkExtValid -> @nish.http1ChunkExtValid
   callee -6:14 http1Fail -> @nish.http1Fail
   callee -2:12 http1Fail -> @nish.http1Fail
-function http1BodyWindow(p: Http1Parser, after: i32): i32 -> @nish.http1BodyWindow
+function http1BodyWindow(p: Http1Parser, after: Http1State): i32 -> @nish.http1BodyWindow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: after

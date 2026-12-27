@@ -200,9 +200,14 @@ const HTTP_SERVER_VALUE_START: i32 = 2
 const HTTP_SERVER_VALUE_END: i32 = 3
 
 // Which carrier a request came in on.
-const HTTP_SERVER_H1: i32 = 1
-const HTTP_SERVER_H2: i32 = 2
-const HTTP_SERVER_H3: i32 = 3
+enum HttpVersion {
+  /** Not set yet. */
+  None = 0,
+  H1 = 1,
+  H2 = 2,
+  H3 = 3,
+}
+
 // Poll tokens: an HTTP/1.1 slot is its `h1Slots` index, below `HTTP_SERVER_H2_BASE`; an HTTP/2 slot is that
 // base and its own index; a watched descriptor is `-2 - id`, and a listener's token less -100 is its entry in `restUntil`.
 const HTTP_SERVER_H1_LISTENER: i32 = -100
@@ -399,10 +404,10 @@ export class HttpServerRequest {
   /** Its index in the server's pool. */
   index: i32 = 0
   /**
-   * Which carrier it came on, one of the module's private `HTTP_SERVER_H*` kinds.
+   * Which carrier it came on, an `HttpVersion`.
    * @internal Read by `HttpServer` in this module to answer through that carrier.
    */
-  kind: i32 = 0
+  kind: HttpVersion = HttpVersion.None
   /**
    * Where the request is in its life, one of the module's private `HTTP_SERVER_*` states.
    * @internal Moved by `HttpServer` in this module from free through reading, queued, held and streaming, and back.
@@ -1670,7 +1675,7 @@ export class HttpServer {
     }
     if (was > 0) {
       for (const r of this.requests) {
-        if (r.kind === HTTP_SERVER_H2 && r.entry >= 0) {
+        if (r.kind === HttpVersion.H2 && r.entry >= 0) {
           r.entry = httpServerCell(r.entry / was, width, r.entry % was, toI32(streams.length))
         }
       }
@@ -2715,7 +2720,7 @@ export class HttpServer {
     r.methodEnd = p.methodEnd
     r.targetStart = p.targetStart
     r.targetEnd = p.targetEnd
-    r.kind = HTTP_SERVER_H1
+    r.kind = HttpVersion.H1
     r.version = 1
     r.secure = s.tls
     r.slot = s.slot
@@ -3520,12 +3525,12 @@ export class HttpServer {
     if (!this.live(r)) {
       return true
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       return conn === null || conn.inputEnded
     }
     const conn: Http1Connection | null = this.h1ConnOf(r)
-    return r.kind === HTTP_SERVER_H1 && conn !== null && conn.ended()
+    return r.kind === HttpVersion.H1 && conn !== null && conn.ended()
   }
 
   /** Panics, naming `who`, unless `r` is one of this server's own requests. */
@@ -3556,14 +3561,14 @@ export class HttpServer {
 
   /** Whether `r`'s connection is the one it was read on, still open, and its stream not reset. */
   private live(r: HttpServerRequest): boolean {
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
       return s !== null && this.h1Holds(s) && s.gen === r.gen
     }
     if (r.hung) {
       return false
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       return this.h2Holds(r.slot) && httpServerAt(this.h2Gen, r.slot) === r.gen
     }
     const h3: Http3Server | null = this.h3
@@ -3577,7 +3582,7 @@ export class HttpServer {
     if (e < 0) {
       return
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const reqs: i32[] = this.h2Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         reqs[e] = -1
@@ -3585,7 +3590,7 @@ export class HttpServer {
           this.h2Idle(r.slot, this.turnAt)
         }
       }
-    } else if (r.kind === HTTP_SERVER_H3) {
+    } else if (r.kind === HttpVersion.H3) {
       const reqs: i32[] = this.h3Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h3Gen, r.slot) === r.gen) {
         reqs[e] = -1
@@ -3648,7 +3653,7 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const conn: Http1Connection | null = this.h1ConnOf(r)
       if (conn === null) {
         return HANDLER_DROPPED // `live` holds no HTTP/1.1 request without its slot's carrier
@@ -3678,7 +3683,7 @@ export class HttpServer {
     }
     const endNow: boolean = r.quiet || bodyLength === 0
     let sent: i32 = -1
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         sent = conn.respond(toI32(r.stream), status, this.outNames, this.outValues, endNow)
@@ -3754,12 +3759,12 @@ export class HttpServer {
     // through a proxy that answers on another port.
     const addAlt: boolean =
       altSvc !== null &&
-      r.kind !== HTTP_SERVER_H3 &&
-      (r.kind !== HTTP_SERVER_H2 || r.secure) &&
+      r.kind !== HttpVersion.H3 &&
+      (r.kind !== HttpVersion.H2 || r.secure) &&
       !this.hasField(names, given, this.altSvcName) &&
       !this.hasField(r.addedNames, r.added, this.altSvcName)
     const addLength: boolean =
-      r.kind !== HTTP_SERVER_H1 &&
+      r.kind !== HttpVersion.H1 &&
       !r.quiet &&
       bodyLength >= 0 &&
       !this.hasField(names, given, this.contentLengthName) &&
@@ -3882,7 +3887,7 @@ export class HttpServer {
    */
   private abort(r: HttpServerRequest): void {
     r.hung = true
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
       if (s !== null && this.live(r)) {
         if (s.listed) {
@@ -3893,7 +3898,7 @@ export class HttpServer {
       }
       return
     }
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       if (this.h2Holds(r.slot) && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         const conn: Http2Connection | null = this.h2Conn(r.slot)
         if (conn === null || conn.reset(toI32(r.stream), H2_INTERNAL_ERROR) === H2_AGAIN) {
@@ -3981,7 +3986,7 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    if (!ends || r.kind !== HTTP_SERVER_H2) {
+    if (!ends || r.kind !== HttpVersion.H2) {
       this.nudge(r)
     }
     return HANDLER_SENT
@@ -3994,7 +3999,7 @@ export class HttpServer {
    */
   private carry(r: HttpServerRequest, buf: u8[], off: i32, len: i32, last: boolean): i32 {
     let taken: i32 = -1
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       // `write` keeps `len` within what the head declared, so the carrier
       // refuses only a closed connection here.
       const conn: Http1Connection | null = this.h1ConnOf(r)
@@ -4004,7 +4009,7 @@ export class HttpServer {
       if (taken === H1_AGAIN) {
         return 0
       }
-    } else if (r.kind === HTTP_SERVER_H2) {
+    } else if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         taken = conn.writeData(toI32(r.stream), buf, off, len, last)
@@ -4032,9 +4037,9 @@ export class HttpServer {
   /** After the program wrote to `r`: what the carrier holds is sent now, or by the turn's flush when more is coming, as it always is on HTTP/3. */
   private nudge(r: HttpServerRequest): void {
     const h3: Http3Server | null = this.h3
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       this.driveOf(r, true)
-    } else if (r.kind === HTTP_SERVER_H2) {
+    } else if (r.kind === HttpVersion.H2) {
       if (this.h2Holds(r.slot)) {
         this.h2Later(r.slot)
       }
@@ -4057,15 +4062,15 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.end: the response is not started (state ${r.state})`)
     }
-    const conn: Http1Connection | null = r.kind === HTTP_SERVER_H1 ? this.h1ConnOf(r) : null
-    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && conn === null)) {
+    const conn: Http1Connection | null = r.kind === HttpVersion.H1 ? this.h1ConnOf(r) : null
+    if (!this.live(r) || (r.kind === HttpVersion.H1 && conn === null)) {
       this.release(r)
       return HANDLER_DROPPED
     }
     if (r.left > 0 && !r.quiet) {
       panic(`HttpServer.end: the body is ${r.left} byte(s) short of the length the response declared`)
     }
-    if (r.kind === HTTP_SERVER_H1 && conn !== null) {
+    if (r.kind === HttpVersion.H1 && conn !== null) {
       this.finishH1(r, conn)
       this.driveOf(r, true)
       return HANDLER_SENT
@@ -4109,10 +4114,10 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.trailers: the response is not started (state ${r.state})`)
     }
-    if (r.kind === HTTP_SERVER_H1) {
+    if (r.kind === HttpVersion.H1) {
       panic("HttpServer.trailers: trailers are not sent on HTTP/1.1; end the response with end")
     }
-    if (r.kind === HTTP_SERVER_H3) {
+    if (r.kind === HttpVersion.H3) {
       panic("HttpServer.trailers: trailers are not sent on HTTP/3; end the response with end")
     }
     if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
@@ -4205,7 +4210,7 @@ export class HttpServer {
     // A local zero: the window prover reads locals, not module constants.
     const zero: i32 = 0
     let done: i32 = -1
-    if (r.kind === HTTP_SERVER_H2) {
+    if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
         done = conn.writeData(toI32(r.stream), r.unsent.pending, zero, zero, true)
@@ -4435,7 +4440,7 @@ export class HttpServer {
    */
   acceptWebSocket(r: HttpServerRequest, protocol: string): i32 {
     this.own(r, "acceptWebSocket")
-    if (r.state !== HTTP_SERVER_HELD || r.kind !== HTTP_SERVER_H1 || this.draining) {
+    if (r.state !== HTTP_SERVER_HELD || r.kind !== HttpVersion.H1 || this.draining) {
       return H1_INVALID
     }
     const conn: Http1Connection | null = this.h1ConnOf(r)
@@ -5117,7 +5122,7 @@ export class HttpServer {
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
-      r.kind = HTTP_SERVER_H2
+      r.kind = HttpVersion.H2
       r.version = 2
       r.secure = !this.h2IsClear(slot)
       r.stream = toI64(id)
@@ -5620,7 +5625,7 @@ export class HttpServer {
         conn.reset(id, H3_REQUEST_REJECTED)
         return
       }
-      r.kind = HTTP_SERVER_H3
+      r.kind = HttpVersion.H3
       r.version = 3
       r.secure = true
       r.stream = id

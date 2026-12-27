@@ -137,14 +137,22 @@ export const DNS_CLOSE: i32 = 3
 /** The room `nextOutgoing` needs in `out`, in bytes: a query and TCP's two-byte length. */
 export const DNS_OUTGOING_MAX_BYTES: i32 = DNS_QUERY_MAX_BYTES + 2
 
-// A query's state. A lookup's: free, running, or finished with its result held.
-const DNS_Q_IDLE: i32 = 0
-const DNS_Q_UDP: i32 = 1
-const DNS_Q_TCP: i32 = 2
-const DNS_Q_DONE: i32 = 3
-const DNS_L_FREE: i32 = 0
-const DNS_L_RUNNING: i32 = 1
-const DNS_L_DONE: i32 = 2
+/** A query's state. */
+enum DnsQuery {
+  // A query's state. A lookup's: free, running, or finished with its result held.
+  Idle = 0,
+  Udp = 1,
+  Tcp = 2,
+  Done = 3,
+}
+
+/** A lookup's state: free, running, or finished with its result held. */
+enum DnsLookup {
+  Free = 0,
+  Running = 1,
+  Done = 2,
+}
+
 // One query's addresses and one lookup's, in bytes: module constants fold
 // where a product of the imported ones written inline would not.
 const DNS_RESOLVER_ANSWER_BYTES: i32 = DNS_MAX_ANSWERS * DNS_ADDRESS_BYTES
@@ -200,7 +208,7 @@ export class DnsResolver {
   /** @internal Used by `dnsResolverBegin`, `dnsResolverAsk` and `dnsResolverAnswer` in this module. */
   nameLength: i32[]
   /** @internal Used by `dnsResolverStop`, `dnsResolverSend` and `dnsResolverDone` in this module. */
-  state: i32[]
+  state: DnsQuery[]
   /**
    * The outcome of a finished query: its address count, or `DNS_RESOLVE_*`.
    * @internal Used by `dnsResolverDone` in this module.
@@ -253,7 +261,7 @@ export class DnsResolver {
   /** @internal Used by `dnsResolverNextCandidate` in this module. */
   dots: i32[]
   /** @internal Used by `dnsResolverFinishNow` and `dnsResolverFinish` in this module. */
-  lookupState: i32[]
+  lookupState: DnsLookup[]
   /** @internal Used by `dnsResolverFinishNow` and `dnsResolverFinish` in this module. */
   lookupResult: i32[]
   private lookupPort: i32[]
@@ -340,7 +348,7 @@ export class DnsResolver {
     this.scratch = new Array<u8>(DNS_QUERY_MAX_BYTES)
     this.queryLength = new Array<i32>(n)
     this.nameLength = new Array<i32>(n)
-    this.state = new Array<i32>(n)
+    this.state = new Array<DnsQuery>(n)
     this.outcome = new Array<i32>(n)
     this.pending = new Array<i32>(n)
     this.server = new Array<i32>(n)
@@ -356,7 +364,7 @@ export class DnsResolver {
     this.candidates = new Array<i32>(lookups)
     this.fallback = new Array<i32>(lookups)
     this.dots = new Array<i32>(lookups)
-    this.lookupState = new Array<i32>(lookups)
+    this.lookupState = new Array<DnsLookup>(lookups)
     this.lookupResult = new Array<i32>(lookups)
     this.lookupPort = new Array<i32>(lookups)
   }
@@ -387,9 +395,9 @@ export class DnsResolver {
     if (port < 0 || port > 0xffff) {
       return DNS_ERR_ARGUMENT
     }
-    const lookupState: i32[] = this.lookupState
+    const lookupState: DnsLookup[] = this.lookupState
     let l: i32 = 0
-    while (l < this.maxLookups && l < toI32(lookupState.length) && lookupState[l] !== DNS_L_FREE) {
+    while (l < this.maxLookups && l < toI32(lookupState.length) && lookupState[l] !== DnsLookup.Free) {
       l += 1
     }
     // There are `maxLookups` slots, at most 64, so `l > 63` never holds; it
@@ -399,7 +407,7 @@ export class DnsResolver {
       return DNS_RESOLVE_BUSY
     }
     const a: i32 = l * 2
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const answers: u8[][] = this.answers
     const lookupAddresses: u8[][] = this.lookupAddresses
     const lookupTtls: i32[][] = this.lookupTtls
@@ -415,8 +423,8 @@ export class DnsResolver {
     ) {
       return DNS_RESOLVE_BUSY
     }
-    state[a] = DNS_Q_IDLE
-    state[a + 1] = DNS_Q_IDLE
+    state[a] = DnsQuery.Idle
+    state[a + 1] = DnsQuery.Idle
     const at: u8[] = lookupAddresses[l]
     const ttls: i32[] = lookupTtls[l]
     const base: u8[] = bases[l]
@@ -495,7 +503,7 @@ export class DnsResolver {
     fallback[l] = 0
     candidates[l] = absolute ? 1 : dnsResolverCount(this.config.searchCount)
     lookupPort[l] = port
-    lookupState[l] = DNS_L_RUNNING
+    lookupState[l] = DnsLookup.Running
     lookupResult[l] = DNS_RESOLVE_PENDING
     if (!dnsResolverNextCandidate(this, l, nowNanos)) {
       dnsResolverFinish(this, l, DNS_RESOLVE_NOT_FOUND)
@@ -631,7 +639,7 @@ export class DnsResolver {
     ) {
       return DNS_ERR_ARGUMENT
     }
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const server: i32[] = this.server
     const queries: u8[][] = this.queries
     const queryLength: i32[] = this.queryLength
@@ -650,7 +658,7 @@ export class DnsResolver {
     ) {
       return 0
     }
-    if (state[q] !== DNS_Q_UDP) {
+    if (state[q] !== DnsQuery.Udp) {
       this.droppedMalformed = dnsResolverCount(this.droppedMalformed)
       return 0
     }
@@ -669,7 +677,7 @@ export class DnsResolver {
       this.droppedMalformed = dnsResolverCount(this.droppedMalformed)
     } else if (this.reply.truncated) {
       this.tcpRetries = dnsResolverCount(this.tcpRetries)
-      dnsResolverSend(this, q, DNS_Q_TCP, nowNanos)
+      dnsResolverSend(this, q, DnsQuery.Tcp, nowNanos)
     } else {
       dnsResolverAnswer(this, q, status, nowNanos)
     }
@@ -697,7 +705,7 @@ export class DnsResolver {
     if (!dnsResolverIsQuery(this, q) || len < 0 || len > toI32(buf.length)) {
       return DNS_ERR_ARGUMENT
     }
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const streams: u8[][] = this.streams
     const streamHave: i32[] = this.streamHave
     const streamWant: i32[] = this.streamWant
@@ -720,7 +728,7 @@ export class DnsResolver {
     ) {
       return 0
     }
-    if (state[q] !== DNS_Q_TCP) {
+    if (state[q] !== DnsQuery.Tcp) {
       return 0
     }
     const stream: u8[] = streams[q]
@@ -779,9 +787,9 @@ export class DnsResolver {
     if (!dnsResolverIsQuery(this, q)) {
       return DNS_ERR_ARGUMENT
     }
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     // The check above holds `q` to a query, so `q` is always in `state`.
-    if (q >= 0 && q < toI32(state.length) && (state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP)) {
+    if (q >= 0 && q < toI32(state.length) && (state[q] === DnsQuery.Udp || state[q] === DnsQuery.Tcp)) {
       dnsResolverServerFailed(this, q, nowNanos)
     }
     return 0
@@ -795,11 +803,11 @@ export class DnsResolver {
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
    */
   tick(nowNanos: i64): void {
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const deadline: i64[] = this.deadline
     let q: i32 = 0
     while (q < toI32(state.length) && q < toI32(deadline.length)) {
-      if ((state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP) && deadline[q] <= nowNanos) {
+      if ((state[q] === DnsQuery.Udp || state[q] === DnsQuery.Tcp) && deadline[q] <= nowNanos) {
         this.timeouts = dnsResolverCount(this.timeouts)
         dnsResolverServerFailed(this, q, nowNanos)
       }
@@ -815,12 +823,15 @@ export class DnsResolver {
    *   -1 when no try is in flight.
    */
   nextDeadlineNanos(): i64 {
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const deadline: i64[] = this.deadline
     let soonest: i64 = -1
     let q: i32 = 0
     while (q < toI32(state.length) && q < toI32(deadline.length)) {
-      if ((state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP) && (soonest < 0 || deadline[q] < soonest)) {
+      if (
+        (state[q] === DnsQuery.Udp || state[q] === DnsQuery.Tcp) &&
+        (soonest < 0 || deadline[q] < soonest)
+      ) {
         soonest = deadline[q]
       }
       q += 1
@@ -848,7 +859,7 @@ export class DnsResolver {
    *   or `ttls` is shorter than the above.
    */
   result(lookup: i32, out: u8[], ttls: i32[]): i32 {
-    const lookupState: i32[] = this.lookupState
+    const lookupState: DnsLookup[] = this.lookupState
     // `lookupState` holds `maxLookups` slots, at most 64, so the last two
     // tests add nothing; they bound `lookup` for the panic prover.
     if (
@@ -856,7 +867,7 @@ export class DnsResolver {
       lookup >= this.maxLookups ||
       lookup >= toI32(lookupState.length) ||
       lookup > 63 ||
-      lookupState[lookup] === DNS_L_FREE
+      lookupState[lookup] === DnsLookup.Free
     ) {
       return DNS_ERR_ARGUMENT
     }
@@ -866,7 +877,7 @@ export class DnsResolver {
     ) {
       return DNS_ERR_ARGUMENT
     }
-    if (lookupState[lookup] !== DNS_L_DONE) {
+    if (lookupState[lookup] !== DnsLookup.Done) {
       return DNS_RESOLVE_PENDING
     }
     const lookupResult: i32[] = this.lookupResult
@@ -898,7 +909,7 @@ export class DnsResolver {
       ttls[i] = addressTtls[i]
       i += 1
     }
-    lookupState[lookup] = DNS_L_FREE
+    lookupState[lookup] = DnsLookup.Free
     return count
   }
 
@@ -913,7 +924,7 @@ export class DnsResolver {
    *   `DNS_ERR_ARGUMENT` for.
    */
   cancel(lookup: i32): boolean {
-    const lookupState: i32[] = this.lookupState
+    const lookupState: DnsLookup[] = this.lookupState
     // `lookupState` holds `maxLookups` slots, at most 64, so the last two
     // tests add nothing; they bound `lookup` for the panic prover.
     if (
@@ -921,13 +932,13 @@ export class DnsResolver {
       lookup >= this.maxLookups ||
       lookup >= toI32(lookupState.length) ||
       lookup > 63 ||
-      lookupState[lookup] === DNS_L_FREE
+      lookupState[lookup] === DnsLookup.Free
     ) {
       return false
     }
     dnsResolverStop(this, lookup * 2)
     dnsResolverStop(this, lookup * 2 + 1)
-    lookupState[lookup] = DNS_L_FREE
+    lookupState[lookup] = DnsLookup.Free
     return true
   }
 
@@ -945,7 +956,7 @@ export class DnsResolver {
    *   progress, whose answer from `result` is `DNS_ERR_ARGUMENT`.
    */
   settle(lookup: i32): boolean {
-    const lookupState: i32[] = this.lookupState
+    const lookupState: DnsLookup[] = this.lookupState
     // `lookupState` holds `maxLookups` slots, at most 64, so the last two
     // tests add nothing; they bound `lookup` for the panic prover.
     if (
@@ -953,27 +964,27 @@ export class DnsResolver {
       lookup >= this.maxLookups ||
       lookup >= toI32(lookupState.length) ||
       lookup > 63 ||
-      lookupState[lookup] === DNS_L_FREE
+      lookupState[lookup] === DnsLookup.Free
     ) {
       return true
     }
-    if (lookupState[lookup] === DNS_L_DONE) {
+    if (lookupState[lookup] === DnsLookup.Done) {
       return true
     }
     const a: i32 = lookup * 2
-    const state: i32[] = this.state
+    const state: DnsQuery[] = this.state
     const outcome: i32[] = this.outcome
     // Each lookup has two queries in both, so this never returns.
     if (a >= toI32(state.length) - 1 || a >= toI32(outcome.length) - 1) {
       return false
     }
     let open: i32 = -1
-    if (state[a] === DNS_Q_DONE && outcome[a] > 0) {
+    if (state[a] === DnsQuery.Done && outcome[a] > 0) {
       open = a + 1
-    } else if (state[a + 1] === DNS_Q_DONE && outcome[a + 1] > 0) {
+    } else if (state[a + 1] === DnsQuery.Done && outcome[a + 1] > 0) {
       open = a
     }
-    if (open < 0 || open >= toI32(state.length) || state[open] === DNS_Q_DONE) {
+    if (open < 0 || open >= toI32(state.length) || state[open] === DnsQuery.Done) {
       return false
     }
     // The other has addresses, so this finishes the lookup and never reaches a next name, which alone reads the clock.
@@ -988,11 +999,11 @@ export class DnsResolver {
    *   0 to `maxLookups`.
    */
   active(): i32 {
-    const lookupState: i32[] = this.lookupState
+    const lookupState: DnsLookup[] = this.lookupState
     let count: i32 = 0
     let l: i32 = 0
     while (l < toI32(lookupState.length)) {
-      if (lookupState[l] !== DNS_L_FREE) {
+      if (lookupState[l] !== DnsLookup.Free) {
         count = dnsResolverCount(count)
       }
       l += 1
@@ -1169,27 +1180,27 @@ const dnsResolverFinish = (r: DnsResolver, l: i32, result: i32): void => {
 
 /** Marks lookup `l` done with `result`; every lookup is in both arrays. */
 const dnsResolverSetResult = (r: DnsResolver, l: i32, result: i32): void => {
-  const lookupState: i32[] = r.lookupState
+  const lookupState: DnsLookup[] = r.lookupState
   const lookupResult: i32[] = r.lookupResult
   if (l >= 0 && l < toI32(lookupState.length) && l < toI32(lookupResult.length)) {
-    lookupState[l] = DNS_L_DONE
+    lookupState[l] = DnsLookup.Done
     lookupResult[l] = result
   }
 }
 
 /** Stops query `q`, and owes the driver a close if a socket may be open for it. */
 const dnsResolverStop = (r: DnsResolver, q: i32): void => {
-  const state: i32[] = r.state
+  const state: DnsQuery[] = r.state
   const pending: i32[] = r.pending
   // Every query is in both, so this never returns.
   if (q < 0 || q >= toI32(state.length) || q >= toI32(pending.length)) {
     return
   }
-  if (state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP || pending[q] !== 0) {
+  if (state[q] === DnsQuery.Udp || state[q] === DnsQuery.Tcp || pending[q] !== 0) {
     pending[q] = DNS_CLOSE
   }
-  if (state[q] !== DNS_Q_IDLE) {
-    state[q] = DNS_Q_DONE
+  if (state[q] !== DnsQuery.Idle) {
+    state[q] = DnsQuery.Done
   }
 }
 
@@ -1509,12 +1520,12 @@ const dnsResolverAsk = (r: DnsResolver, q: i32, qtype: i32, nowNanos: i64): void
   nxdomain[q] = false
   server[q] = 0
   round[q] = 0
-  dnsResolverSend(r, q, DNS_Q_UDP, nowNanos)
+  dnsResolverSend(r, q, DnsQuery.Udp, nowNanos)
 }
 
 /** Owes the driver a send of query `q` to its current server over `how`, with a deadline `timeout` seconds after `nowNanos`. */
-const dnsResolverSend = (r: DnsResolver, q: i32, how: i32, nowNanos: i64): void => {
-  const state: i32[] = r.state
+const dnsResolverSend = (r: DnsResolver, q: i32, how: DnsQuery, nowNanos: i64): void => {
+  const state: DnsQuery[] = r.state
   const pending: i32[] = r.pending
   const streamHave: i32[] = r.streamHave
   const streamWant: i32[] = r.streamWant
@@ -1531,7 +1542,7 @@ const dnsResolverSend = (r: DnsResolver, q: i32, how: i32, nowNanos: i64): void 
     return
   }
   state[q] = how
-  pending[q] = how === DNS_Q_TCP ? DNS_SEND_TCP : DNS_SEND_UDP
+  pending[q] = how === DnsQuery.Tcp ? DNS_SEND_TCP : DNS_SEND_UDP
   streamHave[q] = 0
   streamWant[q] = 0
   deadline[q] = dnsResolverDeadline(nowNanos, r.config.timeout)
@@ -1587,7 +1598,7 @@ const dnsResolverServerFailed = (r: DnsResolver, q: i32, nowNanos: i64): void =>
     dnsResolverDone(r, q, DNS_RESOLVE_NO_ANSWER, nowNanos)
     return
   }
-  dnsResolverSend(r, q, DNS_Q_UDP, nowNanos)
+  dnsResolverSend(r, q, DnsQuery.Udp, nowNanos)
 }
 
 /**
@@ -1715,7 +1726,7 @@ const dnsResolverSameName = (a: u8[], b: u8[]): boolean => {
  * when no later candidate answers.
  */
 const dnsResolverDone = (r: DnsResolver, q: i32, outcome: i32, nowNanos: i64): void => {
-  const state: i32[] = r.state
+  const state: DnsQuery[] = r.state
   const pending: i32[] = r.pending
   const outcomes: i32[] = r.outcome
   const nxdomain: boolean[] = r.nxdomain
@@ -1726,10 +1737,10 @@ const dnsResolverDone = (r: DnsResolver, q: i32, outcome: i32, nowNanos: i64): v
   if (q < 0 || q >= toI32(state.length) || q >= toI32(pending.length) || q >= toI32(outcomes.length)) {
     return
   }
-  if (state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP) {
+  if (state[q] === DnsQuery.Udp || state[q] === DnsQuery.Tcp) {
     pending[q] = DNS_CLOSE
   }
-  state[q] = DNS_Q_DONE
+  state[q] = DnsQuery.Done
   outcomes[q] = outcome
   const l: i32 = q / 2
   const a: i32 = l * 2
@@ -1743,7 +1754,7 @@ const dnsResolverDone = (r: DnsResolver, q: i32, outcome: i32, nowNanos: i64): v
   ) {
     return
   }
-  if (state[a] !== DNS_Q_DONE || state[a + 1] !== DNS_Q_DONE) {
+  if (state[a] !== DnsQuery.Done || state[a + 1] !== DnsQuery.Done) {
     return
   }
   const v4: i32 = outcomes[a]

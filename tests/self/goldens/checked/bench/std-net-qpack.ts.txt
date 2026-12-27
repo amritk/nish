@@ -296,9 +296,6 @@ const QPACK_DATES_MAX: i64 = 1073741824
 const QPACK_DATE_ENTRY: i32 = 65
 const QPACK_DATE_ROWS: i32 = 3
 const QPACK_SECTIONS: i32 = 128
-const QPACK_READING_ACKNOWLEDGMENT: i32 = 1
-const QPACK_READING_CANCELLATION: i32 = 2
-const QPACK_READING_INCREMENT: i32 = 3
 const QPACK_MAX_INTEGER: i64 = 4611686018427387903
 const QPACK_INTEGER_TRUNCATED: i64 = -1
 const QPACK_INTEGER_OVERFLOW: i64 = -2
@@ -337,7 +334,7 @@ struct QpackEncoder (class) size=112 align=8 exported
   field lastCancelled: i64 index=4 offset=24
   field pendingId: i64 index=5 offset=32
   field pendingShift: i32 index=6 offset=40
-  field reading: i32 index=7 offset=44
+  field reading: QpackReading index=7 offset=44
   field rows: i32 index=8 offset=48
   field met: boolean index=9 offset=52
   field held: boolean index=10 offset=53
@@ -878,7 +875,7 @@ function QpackEncoder.refuse(this: QpackEncoder, reason: i32): i64 -> @nish.Qpac
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 87:10 wrappingAdd from "nish:unsafe"
-unsafe call 1720:26 wrappingAdd (node 6696)
+unsafe call 1722:26 wrappingAdd (node 6684)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -904,11 +901,6 @@ const HPACK_EOS: i32 = 256
 const HPACK_HUFFMAN_MAX_BITS: i32 = 30
 const HPACK_REPEAT_FIELDS: i32 = 64
 const HPACK_REPEAT_OCTETS: i32 = 1024
-const HPACK_REP_INDEXED: i32 = 0
-const HPACK_REP_INCREMENTAL: i32 = 1
-const HPACK_REP_SIZE_UPDATE: i32 = 2
-const HPACK_REP_NEVER: i32 = 3
-const HPACK_REP_WITHOUT: i32 = 4
 const HPACK_FIELD_CLASSES: i32 = 24
 struct HpackHuffman (class) size=48 align=8 exported
   field codes: i32[] index=0 offset=0
@@ -1458,7 +1450,7 @@ function HpackTable.resize(this: HpackTable, maxSize: i32): void -> @nish.HpackT
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.HpackTable.evictTo#0
   stackSites=0 stackLocals=0
   callee +1:5 HpackTable.evictTo -> @nish.HpackTable.evictTo
-function hpackRepresentationOf(b: i32): i32 -> @nish.hpackRepresentationOf
+function hpackRepresentationOf(b: i32): HpackRep -> @nish.hpackRepresentationOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function HpackWork.constructor(this: HpackWork): void -> @nish.HpackWork.constructor [exported constructor]
@@ -1634,8 +1626,8 @@ function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @
   local -29:13 at: i32 (const)
   callee -22:11 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -17:13 at: i32 (const)
-  local -13:13 rep: i32 (const)
-  callee -13:24 hpackRepresentationOf -> @nish.hpackRepresentationOf
+  local -13:13 rep: HpackRep (const)
+  callee -13:29 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -7:17 size: i32 (const)
   callee -7:29 hpackDecodeInteger -> @nish.hpackDecodeInteger
   callee +1:11 HpackTable.resize -> @nish.HpackTable.resize

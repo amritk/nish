@@ -1423,27 +1423,29 @@ export class HpackTable {
 }
 
 /** The four kinds of representation, as the decoder's `switch` reads them. */
-const HPACK_REP_INDEXED: i32 = 0
-const HPACK_REP_INCREMENTAL: i32 = 1
-const HPACK_REP_SIZE_UPDATE: i32 = 2
-const HPACK_REP_NEVER: i32 = 3
-const HPACK_REP_WITHOUT: i32 = 4
+enum HpackRep {
+  Indexed = 0,
+  Incremental = 1,
+  SizeUpdate = 2,
+  Never = 3,
+  Without = 4,
+}
 
 /** Which representation a block's next byte starts (§6, Figures 5–12). */
-const hpackRepresentationOf = (b: i32): i32 => {
+const hpackRepresentationOf = (b: i32): HpackRep => {
   if ((b & 128) !== 0) {
-    return HPACK_REP_INDEXED
+    return HpackRep.Indexed
   }
   if ((b & 64) !== 0) {
-    return HPACK_REP_INCREMENTAL
+    return HpackRep.Incremental
   }
   if ((b & 32) !== 0) {
-    return HPACK_REP_SIZE_UPDATE
+    return HpackRep.SizeUpdate
   }
   if ((b & 16) !== 0) {
-    return HPACK_REP_NEVER
+    return HpackRep.Never
   }
-  return HPACK_REP_WITHOUT
+  return HpackRep.Without
 }
 
 /**
@@ -1812,7 +1814,7 @@ export class HpackDecoder {
       if (at < 0 || at >= toI32(buf.length)) {
         return HPACK_ERR_TRUNCATED
       }
-      if (hpackRepresentationOf(toI32(buf[at])) !== HPACK_REP_SIZE_UPDATE) {
+      if (hpackRepresentationOf(toI32(buf[at])) !== HpackRep.SizeUpdate) {
         return HPACK_ERR_SIZE_UPDATE_MISSING
       }
     }
@@ -1821,9 +1823,9 @@ export class HpackDecoder {
       if (at < 0 || at >= toI32(buf.length)) {
         return HPACK_ERR_TRUNCATED
       }
-      const rep: i32 = hpackRepresentationOf(toI32(buf[at]))
+      const rep: HpackRep = hpackRepresentationOf(toI32(buf[at]))
       switch (rep) {
-        case HPACK_REP_SIZE_UPDATE: {
+        case HpackRep.SizeUpdate: {
           if (sawField) {
             return HPACK_ERR_SIZE_UPDATE_POSITION
           }
@@ -1838,7 +1840,7 @@ export class HpackDecoder {
           this.table.resize(size)
           break
         }
-        case HPACK_REP_INDEXED: {
+        case HpackRep.Indexed: {
           const index: i32 = hpackDecodeInteger(c, 7)
           if (index < 0) {
             return index
@@ -1866,7 +1868,7 @@ export class HpackDecoder {
           break
         }
         default: {
-          const index: i32 = hpackDecodeInteger(c, rep === HPACK_REP_INCREMENTAL ? 6 : 4)
+          const index: i32 = hpackDecodeInteger(c, rep === HpackRep.Incremental ? 6 : 4)
           if (index < 0) {
             return index
           }
@@ -1894,7 +1896,7 @@ export class HpackDecoder {
           sawField = true
           listSize += toU64(size)
           tooLarge = tooLarge || listSize > toU64(this.maxHeaderListSize)
-          const incremental: boolean = rep === HPACK_REP_INCREMENTAL
+          const incremental: boolean = rep === HpackRep.Incremental
           const fits: boolean = size <= toI64(this.table.maxSize)
           // The table copies the field in, and an indexed name out first.
           const added: boolean = incremental && fits
@@ -1926,7 +1928,7 @@ export class HpackDecoder {
             }
             this.names.push(kept)
             this.values.push(this.copyOf(value))
-            this.neverIndexed.push(rep === HPACK_REP_NEVER)
+            this.neverIndexed.push(rep === HpackRep.Never)
           }
           if (added) {
             this.countCopied(this.table.add(name, value))

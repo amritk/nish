@@ -1231,12 +1231,15 @@ const tlsFlightCapacity = (config: TlsServerConfig): i32 => {
 
 // ---- Resumption ------------------------------------------------------------------
 
-/** What `tlsServerStrikeProbe` finds for an id: a free entry it could be recorded in. */
-const TLS_SERVER_STRIKE_FREE: i32 = 0
-/** The id is held: recorded and live (row 6 of the record's table). */
-const TLS_SERVER_STRIKE_HELD: i32 = 1
-/** No entry is free (row 7). */
-const TLS_SERVER_STRIKE_FULL: i32 = 2
+/** What `tlsServerStrikeProbe` finds for an id. */
+enum StrikeSlot {
+  /** What `tlsServerStrikeProbe` finds for an id: a free entry it could be recorded in. */
+  Free = 0,
+  /** The id is held: recorded and live (row 6 of the record's table). */
+  Held = 1,
+  /** No entry is free (row 7). */
+  Full = 2,
+}
 
 /**
  * What `strikes.take(id, …, now)` would find, without recording anything:
@@ -1246,20 +1249,20 @@ const TLS_SERVER_STRIKE_FULL: i32 = 2
  * with `take` only once the binder verifies, so that a binder that fails
  * records nothing (row 9).
  */
-const tlsServerStrikeProbe = (strikes: TlsTicketStrikes, id: u8[], now: i64): i32 => {
+const tlsServerStrikeProbe = (strikes: TlsTicketStrikes, id: u8[], now: i64): StrikeSlot => {
   const capacity: i32 = strikes.capacity
   const home: i32 = strikes.home(id)
   let free: i32 = -1
   // `home` answers a slot below `capacity`; any other fails closed.
   if (capacity < 1 || home < 0 || home >= capacity) {
-    return TLS_SERVER_STRIKE_FULL
+    return StrikeSlot.Full
   }
   // `(home + n) % capacity`, stepped: it wraps to 0 past the last slot.
   let slot: i32 = home
   for (let n: i32 = 0; n < capacity; n++) {
     // The table's arrays are `capacity` long; a slot outside them fails closed.
     if (slot < 0 || slot >= toI32(strikes.used.length) || slot >= toI32(strikes.expires.length)) {
-      return TLS_SERVER_STRIKE_FULL
+      return StrikeSlot.Full
     }
     if (strikes.used[slot] === 0) {
       if (free < 0) {
@@ -1272,14 +1275,14 @@ const tlsServerStrikeProbe = (strikes: TlsTicketStrikes, id: u8[], now: i64): i3
         free = slot
       }
     } else if (n <= strikes.longest && strikes.holds(slot, id)) {
-      return TLS_SERVER_STRIKE_HELD
+      return StrikeSlot.Held
     }
     if (free >= 0 && n >= strikes.longest) {
       break
     }
     slot = slot < 0 || slot >= capacity - 1 ? 0 : slot + 1
   }
-  return free < 0 ? TLS_SERVER_STRIKE_FULL : TLS_SERVER_STRIKE_FREE
+  return free < 0 ? StrikeSlot.Full : StrikeSlot.Free
 }
 
 /** `answerHello`'s index when no ticket was chosen: a full handshake. */
@@ -2238,12 +2241,12 @@ export class TlsServer {
         tlsTicketOpen(current, currentInfo, ticket, now, opened) ||
         tlsTicketOpen(previous, previousInfo, ticket, now, opened)
       if (opens && this.ticketFits()) {
-        const probe: i32 = tlsServerStrikeProbe(strikes, opened.id, now)
-        if (probe === TLS_SERVER_STRIKE_FREE) {
+        const probe: StrikeSlot = tlsServerStrikeProbe(strikes, opened.id, now)
+        if (probe === StrikeSlot.Free) {
           chosen = k
           break
         }
-        if (probe === TLS_SERVER_STRIKE_FULL) {
+        if (probe === StrikeSlot.Full) {
           strikes.take(opened.id, opened.expiresAt(), now)
           secureZero(opened.psk)
           break

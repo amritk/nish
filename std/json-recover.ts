@@ -138,10 +138,12 @@ const JSON_RECOVER_TRUE: i32 = 3
 const JSON_RECOVER_FALSE: i32 = 4
 
 /** What the tree builder does next. */
-const JSON_RECOVER_AT_VALUE: i32 = 0
-const JSON_RECOVER_AT_RESULT: i32 = 1
-const JSON_RECOVER_AT_MEMBER: i32 = 2
-const JSON_RECOVER_AT_END: i32 = 3
+enum RecoverAt {
+  Value = 0,
+  Result = 1,
+  Member = 2,
+  End = 3,
+}
 
 /** No value, no key: an index or handle that is not one. */
 const JSON_RECOVER_NONE: i32 = -1
@@ -528,28 +530,28 @@ export class JsonRecoverReader {
    * or closing mark, which the turn after reads.
    */
   private tree(doc: JsonDocument): i32 {
-    let phase: i32 = JSON_RECOVER_AT_VALUE
+    let phase: RecoverAt = RecoverAt.Value
     let value: i32 = JSON_RECOVER_NONE
     this.next()
-    while (phase !== JSON_RECOVER_AT_END && this.failed === 0) {
-      if (phase === JSON_RECOVER_AT_VALUE) {
+    while (phase !== RecoverAt.End && this.failed === 0) {
+      if (phase === RecoverAt.Value) {
         if (this.kind === JSON_RECOVER_OPEN_OBJECT || this.kind === JSON_RECOVER_OPEN_ARRAY) {
           this.open()
-          phase = JSON_RECOVER_AT_MEMBER
+          phase = RecoverAt.Member
         } else {
           value = this.scalar(doc)
-          phase = JSON_RECOVER_AT_RESULT
+          phase = RecoverAt.Result
         }
-      } else if (phase === JSON_RECOVER_AT_RESULT) {
+      } else if (phase === RecoverAt.Result) {
         if (this.depth <= 0) {
-          phase = JSON_RECOVER_AT_END
+          phase = RecoverAt.End
         } else {
           this.hold(value)
-          phase = JSON_RECOVER_AT_MEMBER
+          phase = RecoverAt.Member
         }
       } else if (this.kind === JSON_RECOVER_EOF || this.kind === this.closer()) {
         value = this.close(doc)
-        phase = JSON_RECOVER_AT_RESULT
+        phase = RecoverAt.Result
       } else {
         phase = this.member(doc)
       }
@@ -595,10 +597,10 @@ export class JsonRecoverReader {
   /**
    * Reads up to the value of the innermost container's next member: the comma
    * before it, and in an object its key and colon. Answers the next phase,
-   * `JSON_RECOVER_AT_VALUE`, or `JSON_RECOVER_AT_MEMBER` when there is no
+   * `RecoverAt.Value`, or `RecoverAt.Member` when there is no
    * value to read.
    */
-  private member(doc: JsonDocument): i32 {
+  private member(doc: JsonDocument): RecoverAt {
     const d: i32 = plusOf(this.depth, -1)
     const needsComma: boolean = intAt(this.openComma, d) === 1
     if (this.kind === JSON_RECOVER_COMMA) {
@@ -611,29 +613,29 @@ export class JsonRecoverReader {
     }
     putInt(this.openComma, d, 1)
     if (this.inArray()) {
-      return JSON_RECOVER_AT_VALUE
+      return RecoverAt.Value
     }
     if (this.kind !== JSON_RECOVER_QUOTE) {
       this.report(JSON_RECOVER_ERR_PROPERTY_NAME_EXPECTED)
       this.skip()
       this.report(JSON_RECOVER_ERR_VALUE_EXPECTED)
-      return JSON_RECOVER_AT_MEMBER
+      return RecoverAt.Member
     }
     // A key with no value adds no value to the document, whose own limit then
     // never sees it.
     if (this.keys >= doc.maxValues) {
       this.failed = JSON_VALUE_ERR_VALUES
-      return JSON_RECOVER_AT_MEMBER
+      return RecoverAt.Member
     }
     this.addKey(d)
     this.next()
     if (this.kind !== JSON_RECOVER_COLON) {
       this.report(JSON_RECOVER_ERR_COLON_EXPECTED)
       this.skip()
-      return JSON_RECOVER_AT_MEMBER
+      return RecoverAt.Member
     }
     this.next()
-    return JSON_RECOVER_AT_VALUE
+    return RecoverAt.Value
   }
 
   /** Moves to the next comma, the innermost container's closing mark or the end of the text. */

@@ -162,47 +162,49 @@ const CHAR_BRACE_CLOSE: i32 = 0x7d
 // 1 at `p`. A state is built after the states it continues into, so its index
 // is higher than theirs, and one sweep in index order computes a position. `a`
 // is the state it continues into unless the line says otherwise.
-const OP_FAIL: i32 = 0
-const OP_TRUE: i32 = 1
-/** The end of the path; in minimatch also a trailing slash. */
-const OP_END: i32 = 2
-/** The character `b`. */
-const OP_CHAR: i32 = 3
-/** Any character but a slash. */
-const OP_ANY: i32 = 4
-/** A character of the class `b`. */
-const OP_CLASS: i32 = 5
-/** Any run of characters but slashes. */
-const OP_STAR: i32 = 6
-/** Either `a` or `b`. */
-const OP_ALT: i32 = 7
-/** `a`, provided `b` does not match here: `!(...)`. */
-const OP_ANDNOT: i32 = 8
-/** The head of a loop: leaves for `a`. Its body continues into this state. */
-const OP_LOOP: i32 = 9
-/** The foot of the loop whose head is `a` and whose body starts at `b`. */
-const OP_LOOPBACK: i32 = 10
-/** `a`, unless a dot is next. */
-const OP_NODOT: i32 = 11
-/** `a`, provided a character is next; `b` is 1 where a slash counts. */
-const OP_NONEMPTY: i32 = 12
-/** `a`, unless a whole segment `.` or `..` is next. */
-const OP_NODOTS: i32 = 13
-/** `a`, unless the segment ends here or after one more dot. */
-const OP_NODOTSLASH: i32 = 14
-/** fast-glob's `**`: any run in which no whole segment is `.` or `..`. */
-const OP_GLOBSTAR: i32 = 15
-/** `a`, at the very end of the path only. */
-const OP_ATEND: i32 = 16
-/** The end of a segment. */
-const OP_SEGEND: i32 = 17
-/** minimatch's last `**`: every segment left, none starting with a dot. */
-const OP_TAIL: i32 = 18
-const OP_TAIL_IN: i32 = 19
-/** The rest of a segment, its slash, and then `a`. */
-const OP_SKIP: i32 = 20
-/** A number of the range `b`. */
-const OP_RANGE: i32 = 21
+enum GlobOp {
+  Fail = 0,
+  True = 1,
+  /** The end of the path; in minimatch also a trailing slash. */
+  End = 2,
+  /** The character `b`. */
+  Char = 3,
+  /** Any character but a slash. */
+  Any = 4,
+  /** A character of the class `b`. */
+  Class = 5,
+  /** Any run of characters but slashes. */
+  Star = 6,
+  /** Either `a` or `b`. */
+  Alt = 7,
+  /** `a`, provided `b` does not match here: `!(...)`. */
+  Andnot = 8,
+  /** The head of a loop: leaves for `a`. Its body continues into this state. */
+  Loop = 9,
+  /** The foot of the loop whose head is `a` and whose body starts at `b`. */
+  Loopback = 10,
+  /** `a`, unless a dot is next. */
+  Nodot = 11,
+  /** `a`, provided a character is next; `b` is 1 where a slash counts. */
+  Nonempty = 12,
+  /** `a`, unless a whole segment `.` or `..` is next. */
+  Nodots = 13,
+  /** `a`, unless the segment ends here or after one more dot. */
+  Nodotslash = 14,
+  /** fast-glob's `**`: any run in which no whole segment is `.` or `..`. */
+  Globstar = 15,
+  /** `a`, at the very end of the path only. */
+  Atend = 16,
+  /** The end of a segment. */
+  Segend = 17,
+  /** minimatch's last `**`: every segment left, none starting with a dot. */
+  Tail = 18,
+  TailIn = 19,
+  /** The rest of a segment, its slash, and then `a`. */
+  Skip = 20,
+  /** A number of the range `b`. */
+  Range = 21,
+}
 
 // The two states every table starts with.
 const STATE_FAIL: i32 = 0
@@ -481,7 +483,7 @@ const isLetter = (c: i32): boolean => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && 
  * to learn which states it needs.
  */
 class GlobTable {
-  op: i32[]
+  op: GlobOp[]
   a: i32[]
   b: i32[]
   /** For each class, three numbers: its first range, how many, and flags. */
@@ -506,8 +508,8 @@ class GlobTable {
     this.spelled = 0
     this.error = ""
     // STATE_FAIL and STATE_TRUE.
-    this.state(OP_FAIL, 0, 0)
-    this.state(OP_TRUE, 0, 0)
+    this.state(GlobOp.Fail, 0, 0)
+    this.state(GlobOp.True, 0, 0)
   }
 
   fail(message: string): void {
@@ -530,7 +532,7 @@ class GlobTable {
     return true
   }
 
-  state(op: i32, a: i32, b: i32): i32 {
+  state(op: GlobOp, a: i32, b: i32): i32 {
     if (this.dry) {
       return 0
     }
@@ -612,7 +614,7 @@ class GlobTable {
 
   /** The state that tries `way` after what `at` already tries, -1 for none. */
   either(at: i32, way: i32): i32 {
-    return at < 0 ? way : this.state(OP_ALT, at, way)
+    return at < 0 ? way : this.state(GlobOp.Alt, at, way)
   }
 
   emitAlts(alts: GlobItem[][], next: i32, look: i32): i32 {
@@ -627,44 +629,44 @@ class GlobTable {
   emitItem(item: GlobItem, next: i32, look: i32): i32 {
     switch (item.kind) {
       case ITEM_CHAR:
-        return this.state(OP_CHAR, next, item.value)
+        return this.state(GlobOp.Char, next, item.value)
       case ITEM_ANY:
-        return this.state(OP_ANY, next, 0)
+        return this.state(GlobOp.Any, next, 0)
       case ITEM_CLASS:
-        return this.state(OP_CLASS, next, item.value)
+        return this.state(GlobOp.Class, next, item.value)
       case ITEM_STAR:
-        return this.state(OP_STAR, next, 0)
+        return this.state(GlobOp.Star, next, 0)
       case ITEM_GLOBSTAR:
-        return this.state(OP_GLOBSTAR, next, 0)
+        return this.state(GlobOp.Globstar, next, 0)
       case ITEM_NODOTS:
-        return this.state(OP_NODOTS, next, 0)
+        return this.state(GlobOp.Nodots, next, 0)
       case ITEM_NODOTSLASH:
-        return this.state(OP_NODOTSLASH, next, 0)
+        return this.state(GlobOp.Nodotslash, next, 0)
       case ITEM_NONEMPTY:
-        return this.state(OP_NONEMPTY, next, 1)
+        return this.state(GlobOp.Nonempty, next, 1)
       case ITEM_ATEND:
-        return this.state(OP_ATEND, next, 0)
+        return this.state(GlobOp.Atend, next, 0)
       case ITEM_RANGE:
-        return this.state(OP_RANGE, next, item.value)
+        return this.state(GlobOp.Range, next, item.value)
       case ITEM_ONCE:
         return this.emitAlts(item.alts, next, look)
       case ITEM_OPTIONAL:
-        return this.state(OP_ALT, next, this.emitAlts(item.alts, next, look))
+        return this.state(GlobOp.Alt, next, this.emitAlts(item.alts, next, look))
       case ITEM_REPEAT:
       case ITEM_PLUS: {
-        const head: i32 = this.state(OP_LOOP, next, 0)
+        const head: i32 = this.state(GlobOp.Loop, next, 0)
         const body: i32 = this.emitAlts(item.alts, head, look)
-        this.state(OP_LOOPBACK, head, body)
+        this.state(GlobOp.Loopback, head, body)
         return item.kind === ITEM_PLUS ? body : head
       }
       case ITEM_NOT: {
         const refused: i32 = this.emitAlts(item.alts, look, look)
-        return this.state(OP_ANDNOT, this.state(OP_STAR, next, 0), refused)
+        return this.state(GlobOp.Andnot, this.state(GlobOp.Star, next, 0), refused)
       }
       case ITEM_NOT_PREFIX: {
         const refused: i32 = this.emitAlts(item.alts, STATE_TRUE, STATE_TRUE)
-        const run: i32 = this.state(item.value === 1 ? OP_GLOBSTAR : OP_STAR, next, 0)
-        return this.state(OP_ANDNOT, run, refused)
+        const run: i32 = this.state(item.value === 1 ? GlobOp.Globstar : GlobOp.Star, next, 0)
+        return this.state(GlobOp.Andnot, run, refused)
       }
       default:
         return STATE_FAIL
@@ -700,18 +702,20 @@ const pushGroup = (items: GlobItem[], kind: i32, alts: GlobItem[][]): void => {
 
 // What a fast-glob pattern character follows, which decides what `*`, `.`, `?`
 // and `+` mean.
-const AFTER_START: i32 = 0
-const AFTER_SLASH: i32 = 1
-const AFTER_OPEN: i32 = 2
-const AFTER_CLOSE: i32 = 3
-const AFTER_BRACE_OPEN: i32 = 4
-const AFTER_BRACE_CLOSE: i32 = 5
-const AFTER_COMMA: i32 = 6
-const AFTER_TEXT: i32 = 7
-const AFTER_DOT: i32 = 8
-const AFTER_BRACKET: i32 = 9
-const AFTER_STAR: i32 = 10
-const AFTER_GLOBSTAR: i32 = 11
+enum GlobAfter {
+  Start = 0,
+  Slash = 1,
+  Open = 2,
+  Close = 3,
+  BraceOpen = 4,
+  BraceClose = 5,
+  Comma = 6,
+  Text = 7,
+  Dot = 8,
+  Bracket = 9,
+  Star = 10,
+  Globstar = 11,
+}
 
 /** Whether `c` after `(?` makes it one of a regular expression's own groups. */
 const isLook = (c: i32): boolean => isOneOf("!=<:", c)
@@ -1077,7 +1081,7 @@ class GlobFast {
       const rest: GlobItem[][] = this.parse(
         advance(shut, 1),
         this.size(),
-        AFTER_START,
+        GlobAfter.Start,
         0,
         0,
         advance(depth, 1)
@@ -1110,15 +1114,20 @@ class GlobFast {
   }
 
   /** A run of `*` from `i`; answers the index after what it took. */
-  stars(items: GlobItem[], i: i32, prev: i32, prev2: i32, braces: i32): i32 {
+  stars(items: GlobItem[], i: i32, prev: GlobAfter, prev2: GlobAfter, braces: i32): i32 {
     let end: i32 = i
     while (this.at(end) === CHAR_STAR) {
       end = advance(end, 1)
     }
     const inBrace: boolean =
-      braces > 0 && (prev === AFTER_COMMA || prev === AFTER_BRACE_OPEN || prev === AFTER_BRACE_CLOSE)
+      braces > 0 &&
+      (prev === GlobAfter.Comma || prev === GlobAfter.BraceOpen || prev === GlobAfter.BraceClose)
     const whole: boolean =
-      prev === AFTER_START || prev === AFTER_SLASH || prev === AFTER_OPEN || prev === AFTER_CLOSE || inBrace
+      prev === GlobAfter.Start ||
+      prev === GlobAfter.Slash ||
+      prev === GlobAfter.Open ||
+      prev === GlobAfter.Close ||
+      inBrace
     // The last star opens a `*(...)`, unless a globstar took it first: where one
     // can stand, the second star makes it and any after that only join it.
     if (
@@ -1139,13 +1148,13 @@ class GlobFast {
         end = advance(end, 3)
       }
       const next: i32 = this.at(end)
-      if (prev === AFTER_START && next === -1) {
+      if (prev === GlobAfter.Start && next === -1) {
         pushItem(items, ITEM_GLOBSTAR)
         return end
       }
       const run: GlobItem[] = []
-      const inner: boolean = prev === AFTER_SLASH && prev2 !== AFTER_START
-      if (inner && next === -1 && prev2 !== AFTER_STAR && prev2 !== AFTER_GLOBSTAR) {
+      const inner: boolean = prev === GlobAfter.Slash && prev2 !== GlobAfter.Start
+      if (inner && next === -1 && prev2 !== GlobAfter.Star && prev2 !== GlobAfter.Globstar) {
         dropItem(items)
         pushChar(run, CHAR_SLASH)
         pushItem(run, ITEM_NODOTS)
@@ -1166,7 +1175,7 @@ class GlobFast {
         pushGroup(items, ITEM_ONCE, alts)
         return advance(end, 1)
       }
-      if (prev === AFTER_START && next === CHAR_SLASH) {
+      if (prev === GlobAfter.Start && next === CHAR_SLASH) {
         pushItem(run, ITEM_GLOBSTAR)
         pushChar(run, CHAR_SLASH)
         pushGroup(items, ITEM_ONCE, [[], [new GlobItem(ITEM_CHAR, CHAR_SLASH)], run])
@@ -1201,11 +1210,11 @@ class GlobFast {
   }
 
   /** What keeps a star at the start of a segment off `.` and `..`. */
-  guard(items: GlobItem[], prev: i32, nonempty: boolean): void {
-    if ((prev !== AFTER_START || this.bangs) && prev !== AFTER_SLASH && prev !== AFTER_DOT) {
+  guard(items: GlobItem[], prev: GlobAfter, nonempty: boolean): void {
+    if ((prev !== GlobAfter.Start || this.bangs) && prev !== GlobAfter.Slash && prev !== GlobAfter.Dot) {
       return
     }
-    pushItem(items, prev === AFTER_DOT ? ITEM_NODOTSLASH : ITEM_NODOTS)
+    pushItem(items, prev === GlobAfter.Dot ? ITEM_NODOTSLASH : ITEM_NODOTS)
     if (nonempty) {
       pushItem(items, ITEM_NONEMPTY)
     }
@@ -1215,15 +1224,15 @@ class GlobFast {
    * The alternatives of `codes[from..to)`, which follows `before`. `braces` and
    * `parens` count the groups around it.
    */
-  parse(from: i32, to: i32, before: i32, braces: i32, parens: i32, depth: i32): GlobItem[][] {
+  parse(from: i32, to: i32, before: GlobAfter, braces: i32, parens: i32, depth: i32): GlobItem[][] {
     const alts: GlobItem[][] = []
     if (depth > GLOB_MAX_DEPTH) {
       this.table.fail(GLOB_TOO_DEEP)
       return alts
     }
     let items: GlobItem[] = []
-    let prev: i32 = before
-    let prev2: i32 = AFTER_START
+    let prev: GlobAfter = before
+    let prev2: GlobAfter = GlobAfter.Start
     // Quotes stand at the start, so a wildcard behind them needs no guard.
     let led: boolean = false
     let i: i32 = from
@@ -1234,23 +1243,23 @@ class GlobFast {
       }
       const c: i32 = this.at(i)
       const next: i32 = this.at(i + 1)
-      let now: i32 = AFTER_TEXT
+      let now: GlobAfter = GlobAfter.Text
       const shut: i32 = isExtglobType(c) && next === CHAR_OPEN ? slotOf(this.close, i + 1, -1) : -1
       const classed: i32 = c === CHAR_BRACKET ? this.classEnd(i) : -1
       if (
         shut > 0 &&
         (this.at(advance(i, 2)) !== CHAR_QUESTION || (c === CHAR_BANG && !isLook(this.at(advance(i, 3))))) &&
-        !(c === CHAR_QUESTION && prev === AFTER_OPEN)
+        !(c === CHAR_QUESTION && prev === GlobAfter.Open)
       ) {
         // Something has to be there when the pattern opens with a group that
         // could match nothing.
-        if (prev === AFTER_START && c !== CHAR_AT && !(led && lastKind(items) >= 0)) {
+        if (prev === GlobAfter.Start && c !== CHAR_AT && !(led && lastKind(items) >= 0)) {
           pushItem(items, ITEM_NONEMPTY)
         }
         const inner: GlobItem[][] = this.parse(
           advance(i, 2),
           shut,
-          AFTER_OPEN,
+          GlobAfter.Open,
           braces,
           advance(parens, 1),
           advance(depth, 1)
@@ -1260,7 +1269,7 @@ class GlobFast {
         } else {
           pushGroup(items, groupKind(c), inner)
         }
-        now = AFTER_CLOSE
+        now = GlobAfter.Close
         i = advance(shut, 1)
       } else if (c === CHAR_BACKSLASH) {
         i = this.escape(items, i)
@@ -1270,21 +1279,21 @@ class GlobFast {
         i = advance(end, 1)
         if (!escaped) {
           // Quoted text belongs to the piece before it, as `/""**` shows.
-          led = led || prev === AFTER_START
+          led = led || prev === GlobAfter.Start
           continue
         }
       } else if (classed > 0) {
         this.bracket(items, i, classed)
-        now = AFTER_BRACKET
+        now = GlobAfter.Bracket
         i = classed
       } else if (c === CHAR_OPEN && slotOf(this.close, i, -1) > 0) {
         const end: i32 = slotOf(this.close, i, -1)
         pushGroup(
           items,
           ITEM_ONCE,
-          this.parse(advance(i, 1), end, AFTER_OPEN, braces, advance(parens, 1), advance(depth, 1))
+          this.parse(advance(i, 1), end, GlobAfter.Open, braces, advance(parens, 1), advance(depth, 1))
         )
-        now = AFTER_CLOSE
+        now = GlobAfter.Close
         i = advance(end, 1)
       } else if (c === CHAR_BRACE && slotOf(this.close, i, -1) > 0) {
         const end: i32 = slotOf(this.close, i, -1)
@@ -1295,7 +1304,7 @@ class GlobFast {
           const inner: GlobItem[][] = this.parse(
             advance(i, 1),
             end,
-            AFTER_BRACE_OPEN,
+            GlobAfter.BraceOpen,
             advance(braces, 1),
             parens,
             advance(depth, 1)
@@ -1308,30 +1317,30 @@ class GlobFast {
             pushChar(items, CHAR_BRACE_CLOSE)
           }
         }
-        now = AFTER_BRACE_CLOSE
+        now = GlobAfter.BraceClose
         i = advance(end, 1)
-      } else if (c === CHAR_PIPE || (c === CHAR_COMMA && before === AFTER_BRACE_OPEN)) {
+      } else if (c === CHAR_PIPE || (c === CHAR_COMMA && before === GlobAfter.BraceOpen)) {
         alts.push(items)
         items = []
-        now = c === CHAR_PIPE ? AFTER_TEXT : AFTER_COMMA
+        now = c === CHAR_PIPE ? GlobAfter.Text : GlobAfter.Comma
         i += 1
       } else if (c === CHAR_STAR) {
         const start: i32 = i
         // Empty quotes lead a `*` but not a `**`.
         const open: boolean = led && (lastKind(items) >= 0 || next !== CHAR_STAR)
-        i = this.stars(items, i, open && prev === AFTER_START ? AFTER_TEXT : prev, prev2, braces)
-        now = AFTER_STAR
+        i = this.stars(items, i, open && prev === GlobAfter.Start ? GlobAfter.Text : prev, prev2, braces)
+        now = GlobAfter.Star
         const last: i32 = this.at(difference(i, 1))
         if (last === CHAR_SLASH) {
-          prev = AFTER_GLOBSTAR
-          now = AFTER_SLASH
+          prev = GlobAfter.Globstar
+          now = GlobAfter.Slash
         } else if (difference(i, start) >= 2 && lastKind(items) !== ITEM_STAR) {
-          now = AFTER_GLOBSTAR
+          now = GlobAfter.Globstar
         }
       } else if (c === CHAR_QUESTION) {
-        if (prev === AFTER_OPEN) {
+        if (prev === GlobAfter.Open) {
           pushChar(items, c)
-        } else if (prev === AFTER_CLOSE) {
+        } else if (prev === GlobAfter.Close) {
           this.quantify(items, false)
         } else {
           pushItem(items, ITEM_ANY)
@@ -1339,33 +1348,34 @@ class GlobFast {
         i += 1
       } else if (
         c === CHAR_PLUS &&
-        prev !== AFTER_OPEN &&
+        prev !== GlobAfter.Open &&
         (parens > 0 ||
-          prev === AFTER_BRACKET ||
-          prev === AFTER_CLOSE ||
-          prev === AFTER_BRACE_OPEN ||
-          prev === AFTER_BRACE_CLOSE)
+          prev === GlobAfter.Bracket ||
+          prev === GlobAfter.Close ||
+          prev === GlobAfter.BraceOpen ||
+          prev === GlobAfter.BraceClose)
       ) {
         this.quantify(items, true)
         i += 1
       } else {
         pushChar(items, c)
         if (c === CHAR_SLASH) {
-          now = AFTER_SLASH
+          now = GlobAfter.Slash
         } else if (c === CHAR_COMMA) {
-          now = AFTER_COMMA
+          now = GlobAfter.Comma
         } else if (c === CHAR_DOT) {
-          const opens: boolean = braces > 0 || parens > 0 || prev === AFTER_START || prev === AFTER_SLASH
-          now = opens ? AFTER_DOT : AFTER_TEXT
+          const opens: boolean =
+            braces > 0 || parens > 0 || prev === GlobAfter.Start || prev === GlobAfter.Slash
+          now = opens ? GlobAfter.Dot : GlobAfter.Text
         } else if (c === CHAR_CLOSE) {
-          now = AFTER_CLOSE
+          now = GlobAfter.Close
         }
         i += 1
       }
       prev2 = prev
       prev = now
     }
-    if (depth === 0 && to === this.size() && (prev === AFTER_STAR || prev === AFTER_BRACKET)) {
+    if (depth === 0 && to === this.size() && (prev === GlobAfter.Star || prev === GlobAfter.Bracket)) {
       pushSlash(items)
     }
     alts.push(items)
@@ -1562,7 +1572,7 @@ const isOnStep = (value: u64, from: u64, step: u64): boolean =>
   step > toU64(0) && (value > from ? value - from : from - value) % step === toU64(0)
 
 /**
- * What `OP_TAIL_IN` answers before `c`, for the tail whose state is `tail`:
+ * What `GlobOp.TailIn` answers before `c`, for the tail whose state is `tail`:
  * its own state is the one after.
  */
 const tailAt = (prev: i32[], tail: i32, c: i32): i32 => {
@@ -2243,7 +2253,7 @@ class GlobMini {
     table.classes = []
     table.spans = []
     table.spelled = 0
-    this.end = table.state(OP_END, 0, 0)
+    this.end = table.state(GlobOp.End, 0, 0)
     while (node < count && table.error === "") {
       let role: i32 = 0
       while (role < ALL_ROLES) {
@@ -2277,7 +2287,7 @@ class GlobMini {
       const over: boolean = kind === NODE_END || value === CHAR_SLASH
       if (role < ROLE_AHEAD_WAIT) {
         if (over) {
-          return role === ROLE_AHEAD ? STATE_TRUE : table.state(OP_SEGEND, 0, 0)
+          return role === ROLE_AHEAD ? STATE_TRUE : table.state(GlobOp.Segend, 0, 0)
         }
         return this.start(node, ROLE_AHEAD, false)
       }
@@ -2304,7 +2314,7 @@ class GlobMini {
       if (own === ROLE_START) {
         return this.ref(next, role)
       }
-      return table.state(OP_CHAR, this.ref(next, ROLE_START), CHAR_SLASH)
+      return table.state(GlobOp.Char, this.ref(next, ROLE_START), CHAR_SLASH)
     }
     return this.start(node, mid, own !== ROLE_MID)
   }
@@ -2315,7 +2325,7 @@ class GlobMini {
     const value: i32 = slotOf(this.value, node, 0)
     const next: i32 = slotOf(this.next, node, 0)
     if (slotOf(this.kind, node, 0) === NODE_NUMBER) {
-      return table.state(OP_RANGE, this.ref(next, mid), value)
+      return table.state(GlobOp.Range, this.ref(next, mid), value)
     }
     const wait: i32 = toI32(WAITING.indexOf(value))
     if (wait >= 0) {
@@ -2326,7 +2336,7 @@ class GlobMini {
     }
     return value === CHAR_BRACKET
       ? this.bracket(next, mid, first)
-      : table.state(OP_CHAR, this.ref(next, mid), value)
+      : table.state(GlobOp.Char, this.ref(next, mid), value)
   }
 
   /** The state for the node after the character `WAITING[wait]`. */
@@ -2338,8 +2348,8 @@ class GlobMini {
     const type: i32 = slotOf(WAITING, wait, CHAR_BACKSLASH)
     if (type === CHAR_BACKSLASH) {
       return kind === NODE_CHAR && value !== CHAR_SLASH
-        ? table.state(OP_CHAR, this.ref(next, mid), value)
-        : table.state(OP_CHAR, this.ref(node, mid), CHAR_BACKSLASH)
+        ? table.state(GlobOp.Char, this.ref(next, mid), value)
+        : table.state(GlobOp.Char, this.ref(node, mid), CHAR_BACKSLASH)
     }
     if (kind === NODE_CHAR && value === CHAR_OPEN) {
       return this.group(next, type, mid, first)
@@ -2353,17 +2363,17 @@ class GlobMini {
   /** The state for `type` where it opens no group. */
   plain(type: i32, next: i32, first: boolean): i32 {
     if (type === CHAR_STAR) {
-      return this.guarded(this.table.state(OP_STAR, next, 0), first)
+      return this.guarded(this.table.state(GlobOp.Star, next, 0), first)
     }
     if (type === CHAR_QUESTION) {
-      return this.guarded(this.table.state(OP_ANY, next, 0), first)
+      return this.guarded(this.table.state(GlobOp.Any, next, 0), first)
     }
-    return this.table.state(OP_CHAR, next, type)
+    return this.table.state(GlobOp.Char, next, type)
   }
 
   /** `at`, behind what a segment that starts with a wildcard asks of its name. */
   guarded(at: i32, first: boolean): i32 {
-    return first ? this.table.state(OP_NODOT, this.table.state(OP_NONEMPTY, at, 0), 0) : at
+    return first ? this.table.state(GlobOp.Nodot, this.table.state(GlobOp.Nonempty, at, 0), 0) : at
   }
 
   /** The state for the node after a `**` at a segment's start. */
@@ -2374,8 +2384,8 @@ class GlobMini {
       if (mid === LAYER_DEEP) {
         return STATE_FAIL
       }
-      const tail: i32 = table.state(OP_TAIL, 0, 0)
-      table.state(OP_TAIL_IN, 0, 0)
+      const tail: i32 = table.state(GlobOp.Tail, 0, 0)
+      table.state(GlobOp.TailIn, 0, 0)
       return tail
     }
     if (kind === NODE_CHAR && slotOf(this.value, node, 0) === CHAR_SLASH) {
@@ -2383,15 +2393,15 @@ class GlobMini {
         return STATE_FAIL
       }
       const rest: i32 = this.ref(slotOf(this.next, node, 0), ROLE_START)
-      const skip: i32 = table.state(OP_SKIP, 0, 0)
-      const at: i32 = table.state(OP_ALT, rest, table.state(OP_NODOT, skip, 0))
+      const skip: i32 = table.state(GlobOp.Skip, 0, 0)
+      const at: i32 = table.state(GlobOp.Alt, rest, table.state(GlobOp.Nodot, skip, 0))
       if (!table.dry) {
         putSlot(table.a, skip, at)
       }
       return at
     }
     const rest: i32 = this.ref(node, advance(advance(mid, ROLE_MID_WAIT), WAIT_STAR))
-    return this.guarded(table.state(OP_STAR, rest, 0), true)
+    return this.guarded(table.state(GlobOp.Star, rest, 0), true)
   }
 
   /**
@@ -2503,13 +2513,13 @@ class GlobMini {
         literal = true
       } else {
         const next: i32 = this.ref(slotOf(after, k, 0), mid)
-        const way: i32 = this.guarded(this.table.state(OP_CLASS, next, id), first)
+        const way: i32 = this.guarded(this.table.state(GlobOp.Class, next, id), first)
         at = this.table.either(at, way)
       }
       k = advance(k, 1)
     }
     if (literal) {
-      const way: i32 = this.table.state(OP_CHAR, this.ref(node, mid), CHAR_BRACKET)
+      const way: i32 = this.table.state(GlobOp.Char, this.ref(node, mid), CHAR_BRACKET)
       at = this.table.either(at, way)
     }
     return at < 0 ? STATE_FAIL : at
@@ -2533,7 +2543,7 @@ class GlobMini {
       k = advance(k, 1)
     }
     if (unclosed) {
-      const way: i32 = this.plain(type, table.state(OP_CHAR, this.ref(node, mid), CHAR_OPEN), first)
+      const way: i32 = this.plain(type, table.state(GlobOp.Char, this.ref(node, mid), CHAR_OPEN), first)
       at = table.either(at, way)
     }
     return at < 0 ? STATE_FAIL : at
@@ -2790,35 +2800,35 @@ export class Glob {
       const b: i32 = bs[q]
       let v: i32 = 0
       switch (op[q]) {
-        case OP_TRUE:
+        case GlobOp.True:
           v = 1
           break
-        case OP_END:
+        case GlobOp.End:
           v =
             (end && !partial) || (this.minimatch && c === CHAR_SLASH && p === toI32(path.length) - 1) ? 1 : 0
           break
-        case OP_CHAR:
+        case GlobOp.Char:
           v = more || c !== b ? unknown : slotOf(prev, a, 0) & 1
           break
-        case OP_ANY:
+        case GlobOp.Any:
           v = more || segment ? unknown : slotOf(prev, a, 0) & 1
           break
-        case OP_CLASS:
+        case GlobOp.Class:
           v = more || end || !this.inClass(b, c) ? unknown : slotOf(prev, a, 0) & 1
           break
-        case OP_STAR:
+        case GlobOp.Star:
           v = more ? 1 : (slotOf(cur, a, 0) & 1) | (segment ? 0 : slotOf(prev, q, 0) & 1)
           break
-        case OP_ALT:
+        case GlobOp.Alt:
           v = (slotOf(cur, a, 0) | slotOf(cur, b, 0)) & 1
           break
-        case OP_ANDNOT:
+        case GlobOp.Andnot:
           v = slotOf(cur, a, 0) & 1 & (partial ? 1 : (slotOf(cur, b, 0) & 1) ^ 1)
           break
-        case OP_LOOP:
+        case GlobOp.Loop:
           v = (slotOf(cur, a, 0) & 1) | (slotOf(this.mark, q, -1) === p ? 1 : 0)
           break
-        case OP_LOOPBACK:
+        case GlobOp.Loopback:
           if ((slotOf(cur, b, 0) & 1) === 1 && (slotOf(cur, a, 0) & 1) === 0) {
             // The body reaches the head without the head being reachable on
             // its own: what is built on the head is computed once more.
@@ -2827,21 +2837,21 @@ export class Glob {
             continue
           }
           break
-        case OP_NODOT:
+        case GlobOp.Nodot:
           v = c === CHAR_DOT ? 0 : slotOf(cur, a, 0) & 1
           break
-        case OP_NONEMPTY:
+        case GlobOp.Nonempty:
           v = more || !(end || (b === 0 && c === CHAR_SLASH)) ? slotOf(cur, a, 0) & 1 : 0
           break
-        case OP_NODOTS:
+        case GlobOp.Nodots:
           v = c === CHAR_DOT && dotsAt(path, p) ? 0 : slotOf(cur, a, 0) & 1
           break
-        case OP_NODOTSLASH: {
+        case GlobOp.Nodotslash: {
           const next: i32 = c === CHAR_DOT ? byteAt(path, advance(p, 1)) : c
           v = !more && (next === -1 || next === CHAR_SLASH) ? 0 : slotOf(cur, a, 0) & 1
           break
         }
-        case OP_GLOBSTAR: {
+        case GlobOp.Globstar: {
           const stuck: boolean =
             end ||
             isLineEnd(c) ||
@@ -2850,22 +2860,22 @@ export class Glob {
           v = more ? 1 : (slotOf(cur, a, 0) & 1) | (stuck ? 0 : slotOf(prev, q, 0) & 1)
           break
         }
-        case OP_ATEND:
+        case GlobOp.Atend:
           v = end && !partial ? slotOf(cur, a, 0) & 1 : 0
           break
-        case OP_SEGEND:
+        case GlobOp.Segend:
           v = segment ? 1 : 0
           break
-        case OP_TAIL:
+        case GlobOp.Tail:
           v = c === CHAR_DOT ? 0 : tailAt(prev, q, c)
           break
-        case OP_TAIL_IN:
+        case GlobOp.TailIn:
           v = tailAt(prev, difference(q, 1), c)
           break
-        case OP_SKIP:
+        case GlobOp.Skip:
           v = end ? 0 : slotOf(prev, c === CHAR_SLASH ? a : q, 0) & 1
           break
-        case OP_RANGE:
+        case GlobOp.Range:
           // Bit 0 is the answer, and bit k the answer of `a` at k characters
           // to the right.
           v = (((slotOf(prev, q, 0) >> 1) & 0x1fffffff) << 2) | ((slotOf(prev, a, 0) & 1) << 1)
@@ -2935,9 +2945,9 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
       parser = new GlobFast(table, codesOf(text.substring(start)))
       parser.bangs = !negated
     }
-    alts = parser.parse(0, parser.size(), AFTER_START, 0, 0, 0)
+    alts = parser.parse(0, parser.size(), GlobAfter.Start, 0, 0, 0)
   }
-  const end: i32 = table.state(OP_END, 0, 0)
+  const end: i32 = table.state(GlobOp.End, 0, 0)
   const root: i32 = parser.never ? STATE_FAIL : table.emitAlts(alts, end, end)
   if (table.error !== "") {
     return Err(table.error)
@@ -2981,7 +2991,7 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
   const table: GlobTable = new GlobTable()
   const text: string = trimmed(pattern)
   if (text === "") {
-    return Ok(new Glob(table, table.state(OP_ATEND, STATE_TRUE, 0), 0, false, true))
+    return Ok(new Glob(table, table.state(GlobOp.Atend, STATE_TRUE, 0), 0, false, true))
   }
   if (byteAt(text, 0) === CHAR_HASH) {
     return Ok(new Glob(table, STATE_FAIL, 0, false, true))
@@ -2992,7 +3002,7 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
   }
   const negated: boolean = (bangs & 1) === 1
   if (bangs === toI32(text.length)) {
-    return Ok(new Glob(table, table.state(OP_END, 0, 0), 0, negated, true))
+    return Ok(new Glob(table, table.state(GlobOp.End, 0, 0), 0, negated, true))
   }
   const reader: GlobMini = new GlobMini(table)
   const entry: i32 = reader.read(text.substring(bangs, toI32(text.length)))

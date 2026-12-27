@@ -3638,9 +3638,6 @@ const JSON_REPAIR_DEFAULTED: i32 = 2 [exported]
 const JSON_REPAIR_DROPPED: i32 = 3 [exported]
 const JSON_REPAIR_LOG_CAP: i32 = 65536 [exported]
 const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
-const JSON_NUMERIC_NONE: i32 = 0
-const JSON_NUMERIC_DIGITS: i32 = 1
-const JSON_NUMERIC_OTHER: i32 = 2
 const JSON_REF_MAX_HOPS: i32 = 32 [exported]
 const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
@@ -3949,7 +3946,7 @@ function JsonRaw.setBytes(this: JsonRaw, src: u8[], off: i32, len: i32): boolean
 function jsonIsDigit(b: u8): boolean -> @nish.jsonIsDigit
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function jsonNumericShape(src: u8[], from: i32, end: i32): i32 -> @nish.jsonNumericShape
+function jsonNumericShape(src: u8[], from: i32, end: i32): JsonNumeric -> @nish.jsonNumericShape
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
   calls: nish.jsonIsDigit
@@ -4677,7 +4674,7 @@ function JsonCoerceDecoder.repairAction(this: JsonCoerceDecoder, i: i32): i32 ->
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonCoerceDecoder.logGet -> @nish.JsonCoerceDecoder.logGet
-function JsonCoerceDecoder.stringShape(this: JsonCoerceDecoder): i32 -> @nish.JsonCoerceDecoder.stringShape [exported method]
+function JsonCoerceDecoder.stringShape(this: JsonCoerceDecoder): JsonNumeric -> @nish.JsonCoerceDecoder.stringShape [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonCoerceDecoder.stringEnd nish.JsonCoerceDecoder.stringFrom nish.jsonNumericShape
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.stringFrom#0 nish.JsonCoerceDecoder.stringEnd#0
@@ -6177,12 +6174,6 @@ const JSON_FORMAT_IRI: i32 = 11 [exported]
 const JSON_FORMAT_IRI_REFERENCE: i32 = 12 [exported]
 const JSON_FORMAT_URI_TEMPLATE: i32 = 13 [exported]
 const JSON_FORMAT_REGEX: i32 = 14 [exported]
-const JF_REG_NAME: i32 = 0
-const JF_USERINFO: i32 = 1
-const JF_SEGMENT: i32 = 2
-const JF_PATH: i32 = 3
-const JF_FRAGMENT: i32 = 4
-const JF_QUERY: i32 = 5
 function jfUnitAt(s: string, i: i32): i32 -> @nish.jfUnitAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -6512,14 +6503,14 @@ function jfIsUnreserved(c: i32): boolean -> @nish.jfIsUnreserved
 function jfIsSubDelim(c: i32): boolean -> @nish.jfIsSubDelim
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function jfInSet(c: i32, set: i32): boolean -> @nish.jfInSet
+function jfInSet(c: i32, set: UriPart): boolean -> @nish.jfInSet
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish.jfIsSubDelim nish.jfIsUnreserved
   stackSites=0 stackLocals=0
   callee +0:7 jfIsUnreserved -> @nish.jfIsUnreserved
   callee +0:28 jfIsSubDelim -> @nish.jfIsSubDelim
-function jfUriUnit(s: string, i: i32, set: i32, iri: boolean): i32 -> @nish.jfUriUnit
+function jfUriUnit(s: string, i: i32, set: UriPart, iri: boolean): i32 -> @nish.jfUriUnit
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i s set
   calls: nish.jfInSet nish.jfIsHex nish.jfUcsWidth nish.jfUnitAt
@@ -6533,7 +6524,7 @@ function jfUriUnit(s: string, i: i32, set: i32, iri: boolean): i32 -> @nish.jfUr
   callee +3:76 jfUnitAt -> @nish.jfUnitAt
   callee +6:12 jfInSet -> @nish.jfInSet
   callee +8:16 jfUcsWidth -> @nish.jfUcsWidth
-function jfUriRun(s: string, from: i32, to: i32, set: i32, iri: boolean): boolean -> @nish.jfUriRun
+function jfUriRun(s: string, from: i32, to: i32, set: UriPart, iri: boolean): boolean -> @nish.jfUriRun
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from iri s set
   calls: nish.jfStep nish.jfUriUnit
@@ -6814,9 +6805,6 @@ const NODE_CAT: i32 = 5
 const NODE_ALT: i32 = 6
 const NODE_GROUP: i32 = 7
 const NODE_REPEAT: i32 = 8
-const SET_DIGIT: i32 = 0
-const SET_WORD: i32 = 1
-const SET_SPACE: i32 = 2
 const REGEX_MAX_CP: i32 = 1114111
 const REGEX_INVALID: i32 = 1114112
 const DFA_MATCH: i32 = 1
@@ -7643,7 +7631,7 @@ function RegexParser.addSet(this: RegexParser, letter: i32): void -> @nish.Regex
   stackSites=1 stackLocals=1
   local +0:11 negate: boolean (const)
   local +2:11 lower: i32 (const)
-  local +3:9 set: i32 (let)
+  local +3:9 set: RegexSet (let)
   local +10:11 r: i32[] (const)
   local +55:9 from: i32 (let)
   local +56:9 i: i32 (let)

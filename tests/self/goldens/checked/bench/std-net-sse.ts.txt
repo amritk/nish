@@ -480,13 +480,6 @@ const SSE_NAME_DATA: u64 = 5979075681
 const SSE_NAME_EVENT: u64 = 1535289683572
 const SSE_NAME_RETRY: u64 = 1590840029817
 const SSE_NAME_FULL: u64 = 1099511627776
-const SSE_IN_BOM: i32 = 0
-const SSE_IN_NAME: i32 = 1
-const SSE_IN_IGNORED: i32 = 2
-const SSE_IN_DATA: i32 = 3
-const SSE_IN_EVENT: i32 = 4
-const SSE_IN_ID: i32 = 5
-const SSE_IN_RETRY: i32 = 6
 struct SseLimits (class) size=8 align=4 exported
   field maxLineBytes: i32 index=0 offset=0 initialized
   field maxEventBytes: i32 index=1 offset=4 initialized
@@ -509,7 +502,7 @@ struct SseParser (class) size=112 align=8 exported
   field idNextLength: i32 index=15 offset=80 initialized
   field idLastLength: i32 index=16 offset=84 initialized
   field retryLine: i32 index=17 offset=88 initialized
-  field state: i32 index=18 offset=92
+  field state: SseIn index=18 offset=92
   field lineLength: i32 index=19 offset=96 initialized
   field refused: i32 index=20 offset=100 initialized
   field hasData: boolean index=21 offset=104 initialized
@@ -707,7 +700,7 @@ function SseParser.endLine(this: SseParser): boolean -> @nish.SseParser.endLine 
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.SseParser.endEvent#0 nish.SseParser.openField#0 nish.SseParser.startLine#0
   stackSites=0 stackLocals=0
   callee -8:7 SseParser.endEvent -> @nish.SseParser.endEvent
-  callee -5:42 SseParser.openField -> @nish.SseParser.openField
+  callee -5:41 SseParser.openField -> @nish.SseParser.openField
   local -1:15 spare: u8[] (const)
   callee +8:5 SseParser.startLine -> @nish.SseParser.startLine
 function SseParser.startLine(this: SseParser): void -> @nish.SseParser.startLine [exported method]

@@ -185,9 +185,11 @@ const H2_CLIENT_RECENT_CLOSED: i32 = 16
 const H2_CLIENT_LAST_ID: i32 = 2147483647
 
 /** The connection's states: waiting for the server's SETTINGS, open, and failed. */
-const H2_CLIENT_STATE_SETTINGS: i32 = 0
-const H2_CLIENT_STATE_OPEN: i32 = 1
-const H2_CLIENT_STATE_FAILED: i32 = 2
+enum H2ClientState {
+  Settings = 0,
+  Open = 1,
+  Failed = 2,
+}
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const H2_CLIENT_ZERO: i32 = 0
@@ -539,7 +541,7 @@ export class Http2ClientConnection {
   private blockError: i32 = 0
   private closedAt: i32 = 0
   private resetCredit: i32
-  private state: i32 = H2_CLIENT_STATE_SETTINGS
+  private state: H2ClientState = H2ClientState.Settings
   /** Whether the last response head or body bytes end the response. */
   endStream: boolean = false
   /** Whether the server reset the stream of the last `H2_CLIENT_RESET`, rather than the client. */
@@ -625,7 +627,7 @@ export class Http2ClientConnection {
     this.resetCredit = config.resetBudget
     if (refused) {
       this.errorCode = toI64(H2_INTERNAL_ERROR)
-      this.state = H2_CLIENT_STATE_FAILED
+      this.state = H2ClientState.Failed
     }
   }
 
@@ -635,7 +637,7 @@ export class Http2ClientConnection {
    * first write calls it when the program has not.
    */
   start(): void {
-    if (this.started || this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.started || this.state === H2ClientState.Failed) {
       return
     }
     this.started = true
@@ -689,7 +691,7 @@ export class Http2ClientConnection {
     if (!spanInside(buf, off, len)) {
       return H2_CLIENT_INVALID
     }
-    if (this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.state === H2ClientState.Failed) {
       return len
     }
     const end: i32 = compactBuffer(this.input, this.inputStart, this.inputEnd)
@@ -733,12 +735,12 @@ export class Http2ClientConnection {
    * @returns 0 or more; 0 for a connection that opens no more streams
    */
   openable(): i32 {
-    if (this.state === H2_CLIENT_STATE_FAILED || this.leaving() || this.lastOpened >= H2_CLIENT_LAST_ID) {
+    if (this.state === H2ClientState.Failed || this.leaving() || this.lastOpened >= H2_CLIENT_LAST_ID) {
       return 0
     }
     const slots: i32 = toI32(this.streams.length)
     const peer: i32 = toI32(Math.min(this.peerMaxStreams, toI64(slots)))
-    const cap: i32 = this.state === H2_CLIENT_STATE_SETTINGS ? 1 : peer
+    const cap: i32 = this.state === H2ClientState.Settings ? 1 : peer
     const { active } = this
     return active >= 0 && active < cap ? cap - active : 0
   }
@@ -753,7 +755,7 @@ export class Http2ClientConnection {
     if (this.wantsWrite()) {
       return false
     }
-    return this.state === H2_CLIENT_STATE_FAILED || (this.leaving() && this.active === 0)
+    return this.state === H2ClientState.Failed || (this.leaving() && this.active === 0)
   }
 
   /** Whether a GOAWAY went either way, so the connection opens no more streams. */
@@ -820,7 +822,7 @@ export class Http2ClientConnection {
    * @param now the current time in `monotonicNanos`, as `expired` was asked at
    */
   timeOut(now: i64): void {
-    if (this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.state === H2ClientState.Failed) {
       return
     }
     this.room()
@@ -986,7 +988,7 @@ export class Http2ClientConnection {
 
   /** Ends the connection for good with GOAWAY `code` (§5.4.1), and answers `H2_CLIENT_ERROR`. */
   private fail(code: i32): i32 {
-    this.state = H2_CLIENT_STATE_FAILED
+    this.state = H2ClientState.Failed
     this.errorCode = toI64(code)
     this.headersTooLarge = false
     this.headersTooManyFrames = false
@@ -1060,7 +1062,7 @@ export class Http2ClientConnection {
    *   every call once the connection has failed
    */
   next(): i32 {
-    if (this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.state === H2ClientState.Failed) {
       // `fail` left its code in `errorCode`, and every open stream is lost, those a GOAWAY left out among them.
       return H2_CLIENT_ERROR
     }
@@ -1106,12 +1108,12 @@ export class Http2ClientConnection {
     if (this.blockStream !== 0 && (type !== H2_FRAME_CONTINUATION || f.streamId !== this.blockStream)) {
       return this.fail(H2_PROTOCOL_ERROR)
     }
-    if (this.state === H2_CLIENT_STATE_SETTINGS) {
+    if (this.state === H2ClientState.Settings) {
       // The server's preface is a SETTINGS frame that is not an acknowledgement.
       if (type !== H2_FRAME_SETTINGS || f.has(H2_FLAG_ACK)) {
         return this.fail(H2_PROTOCOL_ERROR)
       }
-      this.state = H2_CLIENT_STATE_OPEN
+      this.state = H2ClientState.Open
     }
     switch (type) {
       case H2_FRAME_DATA:
@@ -1572,7 +1574,7 @@ export class Http2ClientConnection {
 
   /** The stream the program may still send on, or `null`. */
   private writable(id: i32): Http2ClientStream | null {
-    if (this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.state === H2ClientState.Failed) {
       return null
     }
     const s: Http2ClientStream | null = this.find(id)
@@ -1689,7 +1691,7 @@ export class Http2ClientConnection {
    */
   request(names: u8[][], values: u8[][], endStream: boolean): i32 {
     const last: i32 = this.lastOpened
-    if (this.state === H2_CLIENT_STATE_FAILED || this.leaving() || last >= H2_CLIENT_LAST_ID) {
+    if (this.state === H2ClientState.Failed || this.leaving() || last >= H2_CLIENT_LAST_ID) {
       return H2_CLIENT_CLOSED
     }
     const outgoing: HttpFields = this.outgoing
@@ -1824,7 +1826,7 @@ export class Http2ClientConnection {
    */
   reset(id: i32, code: i32): i32 {
     const s: Http2ClientStream | null = this.find(id)
-    if (this.state === H2_CLIENT_STATE_FAILED || s === null) {
+    if (this.state === H2ClientState.Failed || s === null) {
       return H2_CLIENT_CLOSED
     }
     if (code < 0) {
@@ -1850,7 +1852,7 @@ export class Http2ClientConnection {
    *   `H2_CLIENT_AGAIN` when the output has no room for it yet
    */
   goaway(code: i32): i32 {
-    if (this.state === H2_CLIENT_STATE_FAILED) {
+    if (this.state === H2ClientState.Failed) {
       return H2_CLIENT_CLOSED
     }
     if (code < 0) {
