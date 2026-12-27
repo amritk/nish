@@ -1,7 +1,3 @@
-@nish_errno_slot = external global i32, align 4
-@.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
-
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
@@ -22,10 +18,6 @@ entry:
   %5 = sub i32 %4, 1
   %6 = call i8* @nish_str_from_i32(i32 %5)
   call void @nish_print(i8* %6)
-  %7 = load i32, i32* @nish_errno_slot, align 4
-  %8 = icmp sge i32 %7, 0
-  %9 = select i1 %8, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %9)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

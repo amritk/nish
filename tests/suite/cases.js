@@ -2352,27 +2352,46 @@ export const unsafeGetSetSections = () => {
     const hushed = ofCase("unsafe_import_warns", ["--no-warn-performance"])
     check("unsafe_import_warns: --no-warn-performance silences it", says(hushed, []), shown(hushed))
 
+    /** Compiles a program that only imports `names`: the ones Node has no definition of cannot be a case, which runs there too. */
+    const importing = (name, names) => {
+      const file = path.join(buildDir, `unsafe_import_${name}.ts`)
+      fs.writeFileSync(
+        file,
+        `import { ${names} } from "nish:unsafe"\n\nexport const main = (): i32 => {\n  return 0\n}\n`
+      )
+      return compileTo(path.join(buildDir, `unsafe_import_${name}.ll`), file)
+    }
+
     // The renamed, mixed and repeated imports: the exported name, once each, and
     // never a wrapping function beside it.
     const shapes = ofCase("perf_unsafe_import")
     check(
       "perf_unsafe_import: one warning per import statement, naming each memory function it takes once and by its exported name",
       says(shapes, [
-        `5:1 ${getWarning}; \`uncheckedSet\` is unsafe: nothing checks its index, so a wrong one writes memory the array does not own`,
-        "7:1 performance: `readCString` is unsafe: nothing checks that its pointer is to text a `NUL` ends, so a wrong one reads memory the text does not own; " +
-          "`readStruct` is unsafe: nothing checks that its pointer is to a whole struct, so a wrong one reads memory the struct does not own; " +
-          "`readCBytes` is unsafe: nothing checks that its count of bytes is at its pointer, so a wrong one reads memory the buffer does not own; " +
-          "`writeCBytes` is unsafe: nothing checks that its bytes fit at its pointer, so a wrong one writes memory the buffer does not own",
-        `8:1 ${getWarning}`,
+        `7:1 ${getWarning}; \`uncheckedSet\` is unsafe: nothing checks its index, so a wrong one writes memory the array does not own`,
+        `9:1 ${getWarning}`,
       ]),
       shown(shapes)
     )
+    const copies = importing("copies", "readCString, readStruct, readCBytes, writeCBytes")
+    check(
+      "perf_unsafe_import: one import of the four functions that copy C memory says what can go wrong with each",
+      says(copies, [
+        "1:1 performance: `readCString` is unsafe: nothing checks that its pointer is to text a `NUL` ends, so a wrong one reads memory the text does not own; " +
+          "`readStruct` is unsafe: nothing checks that its pointer is to a whole struct, so a wrong one reads memory the struct does not own; " +
+          "`readCBytes` is unsafe: nothing checks that its count of bytes is at its pointer, so a wrong one reads memory the buffer does not own; " +
+          "`writeCBytes` is unsafe: nothing checks that its bytes fit at its pointer, so a wrong one writes memory the buffer does not own",
+      ]),
+      shown(copies)
+    )
     const quiet = ofCase("unsafe_import_quiet")
     check(
-      "unsafe_import_quiet: an import of only the wrapping functions and cErrno does not warn",
+      "unsafe_import_quiet: an import of only the wrapping functions does not warn",
       says(quiet, []),
       shown(quiet)
     )
+    const errno = importing("errno", "cErrno")
+    check("unsafe_import_quiet: an import of cErrno does not warn", says(errno, []), shown(errno))
 
     // The warning refuses nothing and replaces no refusal.
     for (const name of ["unsafe_import_warns", "unsafe_wrapping"]) {
