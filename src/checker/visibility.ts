@@ -104,11 +104,24 @@ export const buildsWasmModule = (opts: Options): boolean => isWasmBuild(opts) ||
  * Whether the build makes a module a page instantiates (WP50 §3): a
  * freestanding wasm build, or an `--emit-dts` compile whose IR
  * `scripts/build.sh --profile wasm-host` links. Only there may a program
- * import a host module, and only there is `declare function` refused, since
- * a C library on wasm stays a `--profile wasi` program.
+ * import a host module. Its C is linked in from the sources `--emit-link`
+ * names, so a `declare function` of any other module is C's, as natively.
  */
 export const buildsPageModule = (opts: Options): boolean =>
   isFreestandingWasmBuild(opts) || (opts.emitDts.length > 0 && !isWasmBuild(opts))
+
+/**
+ * Whether a build that does not link itself leaves its `nish.link` to a page's
+ * link. An `--emit-dts` compile beside a native sidecar (`--emit-header`,
+ * `--emit-napi`, `--emit-napi-async`) is a native library that is typed for
+ * Node, so its libraries stay native ones, unless `--emit-link` asks for the
+ * page's file.
+ */
+export const linksPageModule = (opts: Options): boolean =>
+  buildsPageModule(opts) &&
+  (isFreestandingWasmBuild(opts) ||
+    opts.emitLink.length > 0 ||
+    (opts.emitHeader.length === 0 && opts.emitNapi.length === 0 && opts.emitNapiAsync.length === 0))
 
 /**
  * Whether the build describes its exports to a host, which then calls them by
@@ -136,7 +149,7 @@ const declaresForeign = (programs: CheckedProgram[]): boolean => {
 
 /** How C reads a plain `char` on the build's target, which is the host when none is named. */
 const charSignOfBuild = (opts: Options): string => {
-  if (isWasmBuild(opts)) {
+  if (buildsWasmModule(opts)) {
     return charSignOf("wasm32-wasi")
   }
   const target = resolveTarget(opts.target.length > 0 ? opts.target : "host")
