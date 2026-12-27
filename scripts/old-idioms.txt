@@ -51,7 +51,7 @@ consecutive-loads src/codegen/emit.ts 1
 consecutive-loads src/contracts/caller.ts 1
 consecutive-loads src/contracts/window.ts 1
 consecutive-loads src/dump/dump.ts 1
-consecutive-loads src/emit-ts/edits.ts 5
+consecutive-loads src/emit-ts/edits.ts 4
 consecutive-loads src/emit-ts/numbers.ts 3
 consecutive-loads src/emit-ts/strings.ts 2
 consecutive-loads src/features/accumulate/check.ts 1
