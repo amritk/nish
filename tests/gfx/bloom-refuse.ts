@@ -289,6 +289,16 @@ const fixed = (): void => {
   console.log(`fixed source ${recorded(0, 0)} ${recorded(0, 1)} ${recorded(0, 2)} ${recorded(0, 3)}`)
 }
 
+/** The scene as the source, whose size is no target's: at half scale, the side it is spread over and a thousandth of the last texel read. */
+const scene = (): void => {
+  fresh()
+  gfxBloomSetup(1)
+  build()
+  gfxPassBeginFrame(0.5)
+  gfxBloom(GFX_TARGET_SCENE, 1.0)
+  console.log(`scene source ${recorded(0, 0)} ${recorded(0, 1)} ${Math.round(recorded(0, 2) * 1000.0)} ${Math.round(recorded(0, 3) * 1000.0)}`)
+}
+
 export const main = (): i32 => {
   setups()
   bytes()
@@ -297,5 +307,6 @@ export const main = (): i32 => {
   apps()
   clamps()
   fixed()
+  scene()
   return 0
 }

@@ -155,6 +155,7 @@ const REFUSALS = [
     "clamp past 0 short 0 at full size 0 of 123120",
   ],
   ["a source of a fixed size goes whole into the part of a level drawn", "fixed source 16 9 0.9375 0.875"],
+  ["a bloom of the scene stops at the last pixel drawn", "scene source 32 18 492 486"],
 ]
 
 // [the guard, its source, the source without it, the first words of the line that must change].
@@ -250,6 +251,12 @@ const NATIVE_MUTANTS = [
     "divisor >= 1.0 ? Math.max",
     "PICKED || divisor >= 1.0 ? Math.max",
     "fixed source",
+  ],
+  [
+    "the scene's own scale",
+    "let divisor: f64 = 1.0",
+    "let divisor: f64 = PICKED ? 0.0 : 1.0",
+    "scene source",
   ],
   ["the share of a fixed source", "divisor >= 1.0 ? 1.0", "PICKED || divisor >= 1.0 ? 1.0", "fixed source"],
 ].map(([guard, was, to, start]) => ({
