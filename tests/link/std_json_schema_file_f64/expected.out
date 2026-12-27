@@ -13,6 +13,8 @@ PASS  a path of any bytes is a URI
 PASS  a reference is percent-decoded
 PASS  localhost is this host
 PASS  an absolute path compiles too
+PASS  a path is followed as the system does, a link before its ..
+PASS  a file beside the working directory's own is found
 PASS  without a root, any file is read
 PASS  a .json file of YAML
 PASS  a .yaml file with an error
@@ -22,6 +24,9 @@ PASS  two YAML documents
 PASS  a YAML number JSON has none for
 PASS  an empty file
 PASS  a directory
+PASS  a file in a missing directory
+PASS  a path that ends in ..
+PASS  a backslash in a name is escaped
 PASS  a missing file is named, not the one that asks
 PASS  another scheme
 PASS  another host
@@ -32,12 +37,16 @@ PASS  a query
 PASS  an escaped NUL
 PASS  ../ out of the root
 PASS  ../ with its slash escaped
+PASS  a way back through a directory outside
+PASS  and through one that is not there
 PASS  a file link out of the root
 PASS  a directory link out of the root
 PASS  a directory whose name starts with the root's
 PASS  a missing file outside gets the same answer
 PASS  and so does one inside
 PASS  the first file is held to the root
+PASS  a file outside, read before there was a root
+PASS  stays in the compiler after it
 PASS  a link that stays inside is read
 PASS  a root may be a link
 PASS  and its files are read by either name
@@ -55,6 +64,11 @@ PASS  and with some to spare
 PASS  and again, for the limit is one call's
 PASS  a file of one byte more is not
 PASS  the limit is over all the files
+PASS  a name with @ or + is one file by its path and by a reference
+PASS  maxFiles files are read
+PASS  and as many by compileFile again
+PASS  and by compile
+PASS  one more is not
 PASS  a limit below 0 reads nothing
 PASS  one that fails
 PASS  does not stop the next
@@ -63,4 +77,4 @@ PASS  a file under the limit
 PASS  and another, for the limit is one compile's too
 PASS  and still fails
 PASS  a resource the compiler was given is not looked for
-std/json-schema-file: 65 passed, 0 failed, 0 skipped
+std/json-schema-file: 79 passed, 0 failed, 0 skipped

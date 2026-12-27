@@ -448,10 +448,26 @@ PASS  a reference to a place an added document does not have
 PASS  and one inside it
 PASS  two documents that hold one $id: the first met has the name
 PASS  and each document keeps its own copy for its own pointers
+PASS  an anchor in each copy is its own copy's
+PASS  and so is one in a document that is a copy
+PASS  a pointer after a copy's whole URI is the copy's own
+PASS  and so is an anchor after it
+PASS  and one after a relative reference
+PASS  a part of a resource in two documents is each one's own
+PASS  and so it is with the resource beside it
+PASS  a document with a part of a resource takes the rest from the one that has it
+PASS  and from the document of that URI
+PASS  a copy without a place does not get another copy's
+PASS  a reference from a document with no copy goes to the first met
+PASS  and so with parts
+PASS  but the one with the resource has the name before one with a part
+PASS  and the part stays its own document's
+PASS  one $id twice in an added document
+PASS  is an error when the schema has it too
 PASS  a schema of two documents
 PASS  is unusable once one is cleared
 PASS  and does not compile again
 PASS  4,096 resources in one document
 PASS  and one more in another
 PASS  one resource however often it is named
-std/json-schema: 456 passed, 0 failed, 0 skipped
+std/json-schema: 472 passed, 0 failed, 0 skipped

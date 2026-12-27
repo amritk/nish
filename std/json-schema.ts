@@ -154,7 +154,11 @@ export const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096
 export const JSON_SCHEMA_MAX_PATTERN_BYTES: i32 = 475000000
 /** The most distinct patterns one schema may hold. */
 export const JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32 = 128
-/** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
+/**
+ * The longest chain of references each found only through the one before,
+ * outside the places a keyword puts a subschema or in another resource that
+ * `addResource` gave.
+ */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
 /**
  * The steps one `compile` may take over what can cost more than one reading
@@ -1033,7 +1037,11 @@ class JsonSchemaBuilder {
   /** The base URI of each resource, and its root: `-1` while only a fragment of it was met. */
   resourceBase: string[] = []
   resourceNode: i32[] = []
+  /** The source of each resource: each document has its own, even where two hold one URI. */
+  resourceSource: i32[] = []
   resourceOf: Map<string, i32> = new Map<string, i32>()
+  /** The resource a source holds under a URI that `resourceOf` gives to another source, by `source uri`. */
+  copies: Map<string, i32> = new Map<string, i32>()
   /** The node of an anchor, by (resource, label). */
   anchors: Map<i64, i32> = new Map<i64, i32>()
 
@@ -1156,12 +1164,10 @@ class JsonSchemaBuilder {
 
   /**
    * Add the schema `root` of `doc` as the next source, whose root is a new
-   * node of schema path `path`: the root of resource `uri`, which is new too
-   * unless a fragment of it was met.
+   * node of schema path `path`: the root of its resource `uri`, which is new too.
    */
   open(uri: string, path: string, doc: JsonDocument, root: JsonValue, dialect: i32): void {
-    const known: i32 = this.resourceOf.get(uri) ?? -1
-    const r: i32 = known < 0 ? toI32(this.resourceNode.length) : known
+    const r: i32 = toI32(this.resourceNode.length)
     if (r >= JSON_SCHEMA_MAX_RESOURCES) {
       this.error = `#: more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`
       return
@@ -1173,14 +1179,34 @@ class JsonSchemaBuilder {
     t.sourceDialect.push(dialect)
     this.sourceNodes.push(source === 0 ? this.nodeOf : new Map<i32, i32>())
     this.stand(source)
-    const n: i32 = this.node(-1, path, r, root)
-    if (known < 0) {
-      this.resourceBase.push(uri)
-      this.resourceNode.push(n)
-      this.resourceOf.set(uri, r)
-    } else {
-      putCell(this.resourceNode, r, n)
+    this.newResource(uri, this.node(-1, path, r, root))
+  }
+
+  /** Add a resource of the source being read: its URI, and its root or `-1`. */
+  newResource(uri: string, root: i32): void {
+    const r: i32 = toI32(this.resourceNode.length)
+    this.resourceBase.push(uri)
+    this.resourceNode.push(root)
+    this.resourceSource.push(this.source)
+    this.claim(uri, r)
+  }
+
+  /**
+   * Give the name `uri` to resource `r` of the source being read. Another
+   * source's resource keeps the name when it had it first, unless only a
+   * fragment of it was met and `r` has its root. The one without the name is
+   * in `copies`.
+   */
+  claim(uri: string, r: i32): void {
+    const known: i32 = this.resourceOf.get(uri) ?? -1
+    if (known >= 0 && known !== r) {
+      if (cell(this.resourceNode, known) >= 0 || cell(this.resourceNode, r) < 0) {
+        this.copies.set(`${this.source} ${uri}`, r)
+        return
+      }
+      this.copies.set(`${cell(this.resourceSource, known)} ${uri}`, known)
     }
+    this.resourceOf.set(uri, r)
   }
 
   /** The node at `token` under `n`, for the subschema `v`. */
@@ -1259,6 +1285,14 @@ class JsonSchemaBuilder {
     return label
   }
 
+  /** The resource of URI `uri` for a source: its own before another source's, or `-1`. */
+  held(source: i32, uri: string): i32 {
+    const known: i32 = this.resourceOf.get(uri) ?? -1
+    return known < 0 || cell(this.resourceSource, known) === source
+      ? known
+      : (this.copies.get(`${source} ${uri}`) ?? known)
+  }
+
   /**
    * Read `$id` (`id` in draft-04) and the anchors, which come before the
    * subschemas that inherit them. Before 2019-09 a fragment of `$id` is the
@@ -1283,30 +1317,27 @@ class JsonSchemaBuilder {
       } else if (cell(t.nodeParent, n) < 0) {
         this.rename(cell(t.nodeResource, n), uri)
       } else {
-        const known: i32 = this.resourceOf.get(uri) ?? -1
+        // Two documents may each hold a copy of one resource, so another's does not count.
+        const found: i32 = this.held(this.source, uri)
+        const known: i32 = found >= 0 && cell(this.resourceSource, found) === this.source ? found : -1
         const r: i32 = toI32(this.resourceNode.length)
         const root: i32 = known < 0 ? -1 : cell(this.resourceNode, known)
-        // Two documents may each hold a copy of one resource: the first met keeps the name.
-        const copy: boolean = name === "" && root >= 0 && cell(t.nodeSource, root) !== this.source
-        if (name === "" && root >= 0 && !copy) {
+        if (name === "" && root >= 0) {
           this.fail(
             n,
             kind,
             `${jsonStringifyString(id)} is already the ${textAt(t.keywords, kind)} of ${t.nodePath(root)}`
           )
-        } else if (known >= 0 && !copy) {
+        } else if (known >= 0) {
           putCell(t.nodeResource, n, known)
           if (name === "") {
             putCell(this.resourceNode, known, n)
+            this.claim(uri, known)
           }
         } else if (r >= JSON_SCHEMA_MAX_RESOURCES) {
           this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`)
         } else {
-          this.resourceBase.push(uri)
-          this.resourceNode.push(name === "" ? n : toI32(-1))
-          if (!copy) {
-            this.resourceOf.set(uri, r)
-          }
+          this.newResource(uri, name === "" ? n : -1)
           putCell(t.nodeResource, n, r)
         }
       }
@@ -1331,12 +1362,7 @@ class JsonSchemaBuilder {
     if (r >= 0 && r < toI32(this.resourceBase.length)) {
       this.resourceBase[r] = uri
     }
-    const known: i32 = this.resourceOf.get(uri) ?? -1
-    if (known < 0) {
-      this.resourceOf.set(uri, r)
-    } else if (cell(this.resourceNode, known) < 0) {
-      putCell(this.resourceNode, known, cell(this.resourceNode, r))
-    }
+    this.claim(uri, r)
   }
 
   /** Read `$recursiveAnchor`, which means something at the root of a resource only. */
@@ -1947,6 +1973,19 @@ class JsonSchemaBuilder {
     return uri === "" ? base : resolveUri(base, uri)
   }
 
+  /** The node `fragment` names in resource `r`, `-1` while there is none. */
+  within(r: i32, fragment: string): i32 {
+    if (r < 0) {
+      return -1
+    }
+    if (fragment === "") {
+      return cell(this.resourceNode, r)
+    }
+    return fragment.startsWith("/")
+      ? this.walk(r, fragment)
+      : (this.anchors.get(pairKey(r, this.t.label(fragment))) ?? -1)
+  }
+
   /** The node reference `i` leads to, `-1` while there is none. */
   target(i: i32): i32 {
     const t: JsonSchemaTables = this.t
@@ -1960,20 +1999,16 @@ class JsonSchemaBuilder {
     const text: string = textAt(t.labels, label)
     const hash: i32 = toI32(text.indexOf("#"))
     const whole: string | null = this.resourceNamed(i)
-    // A fragment alone stays in its own resource, even where another holds the name.
-    const named: i32 = whole === null ? -1 : (this.resourceOf.get(whole) ?? -1)
-    const r: i32 = hash === 0 || text === "" ? from : named
     const fragment: string | null = fragmentOf(text, hash)
-    if (r < 0 || fragment === null) {
+    if (whole === null || fragment === null) {
       return -1
     }
-    let node: i32 = -1
-    if (fragment === "") {
-      node = cell(this.resourceNode, r)
-    } else if (fragment.startsWith("/")) {
-      node = this.walk(r, fragment)
-    } else {
-      node = this.anchors.get(pairKey(r, t.label(fragment))) ?? -1
+    // A fragment alone stays in its own resource, even where another holds the name.
+    const r: i32 = hash === 0 || text === "" ? from : this.held(cell(this.resourceSource, from), whole)
+    let node: i32 = this.within(r, fragment)
+    // Where the document has only a fragment of the resource, the rest is another's.
+    if (node < 0 && r >= 0 && cell(this.resourceNode, r) < 0) {
+      node = this.within(this.resourceOf.get(whole) ?? -1, fragment)
     }
     if (node >= 0) {
       this.resolved.set(key, node)

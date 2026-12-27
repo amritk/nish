@@ -123,6 +123,18 @@ const mixes = (t: Suite): void => {
   t.eqStr("a $schema that is no string", says(holding("http://a/x", '{"$schema":1}'), ref, "1"), "refused: http://a/x#/$schema: must be a string");
 };
 
+/** `http://a/i` with a `g` that has `id`, reached by the reference `by`. */
+const named = (id: string, type: string, by: string): string => `{"$id":"http://a/i","definitions":{"g":{${id}"type":"${type}"}},"allOf":[{"$ref":"${by}"}]}`;
+
+/** A schema with one of those, and a document that is another, where only the document is used. */
+const copied = (id: string, by: string): string => says(holding("http://a/x", named(id, "string", by)), `{"definitions":{"i":${named(id, "integer", by)}},"allOf":[{"$ref":"http://a/x"}]}`, "1");
+
+/** A schema with a part of `http://a/i`, `more` beside it, and a reference to the part. */
+const part = (type: string, more: string): string => `{"definitions":{"g":{"$id":"http://a/i#g","type":"${type}"}${more}},"allOf":[{"$ref":"http://a/i#g"}]}`;
+
+/** A schema with one of those, and a document that is another, where only the document is used. */
+const parted = (more: string): string => says(holding("http://a/x", part("string", more)), `{"definitions":{"i":${part("integer", more)}},"allOf":[{"$ref":"http://a/x"}]}`, "1");
+
 /** What a document may hold and what may happen to it. */
 const reads = (t: Suite): void => {
   const ref = '{"$ref":"http://a/x"}';
@@ -138,6 +150,40 @@ const reads = (t: Suite): void => {
   const copies = holding("http://a/x", '{"definitions":{"i":{"$id":"http://a/i","type":"string"}},"allOf":[{"$ref":"#/definitions/i"}]}');
   t.eqStr("two documents that hold one $id: the first met has the name", says(copies, '{"definitions":{"i":{"$id":"http://a/i","type":["string","null"]}},"anyOf":[{"$ref":"http://a/x"},{"$ref":"http://a/i"}]}', "null"), "valid");
   t.eqStr("and each document keeps its own copy for its own pointers", says(copies, '{"definitions":{"n":{"$id":"http://a/i"}},"allOf":[{"$ref":"http://a/x"}]}', "1"), 'type "" http://a/x#/definitions/i/type {"type":"string"}');
+
+  const bundle = (type: string): string => `{"$id":"http://a/i","definitions":{"g":{"$id":"#g","type":"${type}"}},"allOf":[{"$ref":"#g"}]}`;
+  const bundled = holding("http://a/x", `{"definitions":{"i":${bundle("string")}},"allOf":[{"$ref":"#/definitions/i"}]}`);
+  t.eqStr("an anchor in each copy is its own copy's", says(bundled, `{"definitions":{"i":${bundle("integer")}},"allOf":[{"$ref":"http://a/x"}]}`, "1"), 'type "" http://a/x#/definitions/i/definitions/g/type {"type":"string"}');
+  const rooted = holding("http://a/x", bundle("string"));
+  t.eqStr("and so is one in a document that is a copy", says(rooted, `{"definitions":{"i":${bundle("integer")}},"allOf":[{"$ref":"http://a/x"}]}`, "1"), 'type "" http://a/x#/definitions/g/type {"type":"string"}');
+  const own = 'type "" http://a/x#/definitions/g/type {"type":"string"}';
+  t.eqStr("a pointer after a copy's whole URI is the copy's own", copied("", "http://a/i#/definitions/g"), own);
+  t.eqStr("and so is an anchor after it", copied('"$id":"#g",', "http://a/i#g"), own);
+  t.eqStr("and one after a relative reference", copied('"$id":"#g",', "i#g"), own);
+  t.eqStr("a part of a resource in two documents is each one's own", parted(""), own);
+  t.eqStr("and so it is with the resource beside it", parted(',"h":{"$id":"http://a/i"}'), own);
+  const split = holding("http://a/x", '{"definitions":{"i":{"$id":"http://a/i","type":"string"}}}');
+  const piece = (of: string): string => `{"definitions":{"g":{"$id":"http://a/i#g","type":"integer"}},"anyOf":[{"$ref":"${of}"}],"allOf":[{"$ref":"http://a/i#g"},{"$ref":"http://a/i"}]}`;
+  t.eqStr("a document with a part of a resource takes the rest from the one that has it", says(split, piece("http://a/x"), "1"), 'type "" http://a/x#/definitions/i/type {"type":"string"}');
+  const later = holding("http://a/i", '{"type":"string"}');
+  t.eqStr("and from the document of that URI", says(later, piece("#/definitions/g"), "1"), 'type "" http://a/i#/type {"type":"string"}');
+  const both = (x: string, y: string): SchemaCompiler => {
+    const compiler = holding("http://a/x", x);
+    gives(compiler, "http://a/y", y);
+    return compiler;
+  };
+  const three = (then: string): string => `{"allOf":[{"$ref":"http://a/x"},{"$ref":"http://a/y"}${then}]}`;
+  const whole = '{"definitions":{"i":{"$id":"http://a/i","definitions":{"g":{"type":"integer"}}}}}';
+  t.eqStr("a copy without a place does not get another copy's", loads(both(whole, '{"definitions":{"i":{"$id":"http://a/i"}},"allOf":[{"$ref":"http://a/i#/definitions/g"}]}'), three("")), 'http://a/y#/allOf/0/$ref: "http://a/i#/definitions/g" leads nowhere in http://a/i');
+  const holds = (type: string): string => `{"definitions":{"i":{"$id":"http://a/i","type":"${type}"}}}`;
+  t.eqStr("a reference from a document with no copy goes to the first met", says(both(holds("string"), holds("integer")), three(',{"$ref":"http://a/i"}'), "1"), 'type "" http://a/x#/definitions/i/type {"type":"string"}');
+  const has = (type: string, more: string): string => `{"definitions":{"g":{"$id":"http://a/i#g","type":"${type}"}${more}}}`;
+  t.eqStr("and so with parts", says(both(has("string", ""), has("integer", "")), three(',{"$ref":"http://a/i#g"}'), "1"), 'type "" http://a/x#/definitions/g/type {"type":"string"}');
+  t.eqStr("but the one with the resource has the name before one with a part", says(both(has("string", ""), has("integer", ',"h":{"$id":"http://a/i","type":"null"}')), three(',{"$ref":"http://a/i"}'), "1"), 'type "" http://a/y#/definitions/h/type {"type":"null"}');
+  t.eqStr("and the part stays its own document's", says(both(part("string", ""), whole), three(""), "1"), own);
+  const twice = holding("http://a/x", '{"definitions":{"p":{"$id":"http://a/i"},"q":{"$id":"http://a/i"}}}');
+  t.eqStr("one $id twice in an added document", loads(twice, ref), 'http://a/x#/definitions/q/$id: "http://a/i" is already the $id of http://a/x#/definitions/p');
+  t.eqStr("is an error when the schema has it too", loads(twice, '{"definitions":{"i":{"$id":"http://a/i"}},"allOf":[{"$ref":"http://a/x"}]}'), 'http://a/x#/definitions/q/$id: "http://a/i" is already the $id of http://a/x#/definitions/p');
 
   const text = new JsuText('{"type":"null"}');
   const stale = new SchemaCompiler();

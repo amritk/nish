@@ -360,7 +360,7 @@ export const main = (): i32 => {
   }
   const compiled = files.compileFile("schemas/order.yaml");
   if (compiled.isErr()) {
-    console.log(compiled.error); // names the file and what is wrong
+    console.log(compiled.error); // says where and what is wrong
     return 1;
   }
   console.log("compiled");
@@ -372,7 +372,8 @@ It reads `schemas/order.yaml`, then each file that one refers to, and so on. A
 relative reference is looked for beside the file it is written in, or where that
 file's `$id` says. An absolute `file:` URI works too. A reference with another
 scheme, such as `https:`, is an error unless you
-[added that document](#from-anywhere-else) to the compiler yourself.
+[added that document](#from-anywhere-else) yourself, by the URI the reference
+uses.
 
 A file whose name ends in `.json` must hold JSON. Any other file is read as JSON
 if it is JSON, and as one YAML document if it is not.
@@ -381,18 +382,21 @@ if it is JSON, and as one YAML document if it is not.
 can name any file your program can read. With it, a file is read only if it is
 under that directory after its symbolic links are followed. When `setRoot`
 answers `false` there is no such directory, and the loader reads nothing until
-you give it one that exists.
+you give it one that exists. Call it before you compile anything: a document the
+compiler already holds stays in reach, from under the root or not.
 
 The loader looks where a path leads and then opens it. Someone who can write
 under the root could swap a file for a link between the two. Where that matters,
 build the program with [`--sandbox --allow fs.read=<root>`](sandbox.md).
 
-One `compileFile` reads at most 16,777,216 bytes over all its files. Set
-`files.maxBytes` to change that.
+One `compileFile` reads at most 256 files, and at most 16,777,216 bytes over all
+of them. Set `files.maxFiles` and `files.maxBytes` to change that. A chain of
+files, each found only through the one before, costs the square of its length in
+time and memory, so raise `maxFiles` for schemas you trust.
 
-A file that was read stays in the compiler and is not read again, so a later
-change to it is not seen. Make a new `SchemaCompiler` and loader to read it
-again.
+A file that a reference led to stays in the compiler and is not read again, so a
+later change to it is not seen. Make a new `SchemaCompiler` and loader to read
+it again. The file you give `compileFile` is read at each call.
 
 The loader needs the capability `fs.read`.
 [`nish run --capabilities`](cli.md) also shows `unsafe` for a program that uses

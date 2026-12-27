@@ -75,6 +75,8 @@ const loads = (t: Suite): void => {
   t.eqStr("a reference is percent-decoded", refAlone("odd%20names/50%25%20%C3%A9%23.json", true), "valid");
   t.eqStr("localhost is this host", refAlone(`file://localhost${realpathSync(".").unwrapOr("")}/${TREE}/root/odd%20names/50%25%20%C3%A9%23.json`, true), "valid");
   t.eqStr("an absolute path compiles too", verdict(fenced().compileFile(`${realpathSync(".").unwrapOr("")}/${TREE}/root/parts/plain`), "1"), "valid");
+  t.eqStr("a path is followed as the system does, a link before its ..", verdict(fenced().compileFile(`${TREE}/root/link-dir/../root/parts/plain`), "1"), "valid");
+  t.eqStr("a file beside the working directory's own is found", verdict(new SchemaFileLoader(new SchemaCompiler()).compileFile("package.json"), "null"), "#/type: must be the name of a type, or an array of them");
   t.eqStr("without a root, any file is read", refAlone("../outside/secret.json", false), "valid");
 };
 
@@ -88,6 +90,9 @@ const refuses = (t: Suite): void => {
   t.eqStr("a YAML number JSON has none for", ofFile("infinite.yaml", "1"), "TREE:/root/infinite.yaml: cannot be read as JSON values: 2:10 (code -42)");
   t.eqStr("an empty file", ofFile("empty.json", "1"), "TREE:/root/empty.json: the file is empty");
   t.eqStr("a directory", ofFile("folder.json", "1"), "TREE:/root/folder.json: the file could not be opened (errno 21)");
+  t.eqStr("a file in a missing directory", verdict(fenced().compileFile(`${TREE}/none/../root/parts/plain`), "1"), `${TREE}/none/../root/parts/plain: its directory cannot be found`);
+  t.eqStr("a path that ends in ..", verdict(fenced().compileFile(`${TREE}/root/parts/..`), "1"), "TREE:/root/parts/..: no such file under the root");
+  t.eqStr("a backslash in a name is escaped", verdict(new SchemaFileLoader(new SchemaCompiler()).compileFile(`${TREE}/root/a\\b.json`), "1"), "TREE:/root/a%5Cb.json: the file could not be opened (errno 2)");
   t.eqStr("a missing file is named, not the one that asks", refAlone("parts/none.json", false), "TREE:/root/parts/none.json: the file could not be opened (errno 2)");
   t.eqStr("another scheme", refAlone("https://example.com/a.json", true), "https://example.com/a.json: only file: URIs are read");
   t.eqStr("another host", refAlone("file://example.com/a.json", true), "file://example.com/a.json: the file is on another host");
@@ -101,13 +106,21 @@ const refuses = (t: Suite): void => {
 /** The root: what is under it is read, and nothing else is, however it is named. */
 const holds = (t: Suite): void => {
   t.eqStr("../ out of the root", refAlone("../outside/secret.json", true), "TREE:/outside/secret.json: no such file under the root");
-  t.eqStr("../ with its slash escaped", refAlone("..%2Foutside%2Fsecret.json", true), "TREE:/root/..%2Foutside%2Fsecret.json: no such file under the root");
+  t.eqStr("../ with its slash escaped", refAlone("..%2Foutside%2Fsecret.json", true), "TREE:/root/..%2Foutside%2Fsecret.json: the URI has no path to a file");
+  // The two answers would differ for a directory that is there and one that is not.
+  t.eqStr("a way back through a directory outside", refAlone("..%2Foutside%2F..%2Froot%2Fparts%2Fplain", true), "TREE:/root/..%2Foutside%2F..%2Froot%2Fparts%2Fplain: the URI has no path to a file");
+  t.eqStr("and through one that is not there", refAlone("..%2Fnone%2F..%2Froot%2Fparts%2Fplain", true), "TREE:/root/..%2Fnone%2F..%2Froot%2Fparts%2Fplain: the URI has no path to a file");
   t.eqStr("a file link out of the root", refAlone("link-out.json", true), "TREE:/root/link-out.json: no such file under the root");
   t.eqStr("a directory link out of the root", refAlone("link-dir/secret.json", true), "TREE:/root/link-dir/secret.json: no such file under the root");
   t.eqStr("a directory whose name starts with the root's", refAlone("../root-beside/secret.json", true), "TREE:/root-beside/secret.json: no such file under the root");
   t.eqStr("a missing file outside gets the same answer", refAlone("../outside/none.json", true), "TREE:/outside/none.json: no such file under the root");
   t.eqStr("and so does one inside", refAlone("none.json", true), "TREE:/root/none.json: no such file under the root");
   t.eqStr("the first file is held to the root", verdict(fenced().compileFile(`${TREE}/outside/secret.json`), "null"), "TREE:/outside/secret.json: no such file under the root");
+  const held: SchemaCompiler = new SchemaCompiler();
+  const later: SchemaFileLoader = new SchemaFileLoader(held);
+  t.eqStr("a file outside, read before there was a root", ofRef(later, held, "../outside/secret.json"), "valid");
+  later.setRoot(`${TREE}/root`);
+  t.eqStr("stays in the compiler after it", ofRef(later, held, "../outside/secret.json"), "valid");
   t.eqStr("a link that stays inside is read", ofFile("link-in.yaml", "1"), "valid");
 
   const linked: SchemaFileLoader = new SchemaFileLoader(new SchemaCompiler());
@@ -141,6 +154,20 @@ const bounds = (t: Suite): void => {
   const both: SchemaFileLoader = fenced();
   both.maxBytes = 90;
   t.contains("the limit is over all the files", verdict(both.compileFile(`${TREE}/root/moved/based.json`), "1"), "TREE:/root/parts/weight.json: the file is larger than the");
+  // Two files that refer to each other, 50 and 68 bytes.
+  const spelled: SchemaFileLoader = fenced();
+  spelled.maxBytes = 118;
+  t.eqStr("a name with @ or + is one file by its path and by a reference", verdict(spelled.compileFile(`${TREE}/root/odd names/a@b.json`), '{"a":{"a":{"a":1}}}'), "invalid");
+  // based.json refers to weight.json, which refers to nothing.
+  const pairs: SchemaCompiler = new SchemaCompiler();
+  const pair: SchemaFileLoader = new SchemaFileLoader(pairs);
+  pair.maxFiles = 2;
+  t.eqStr("maxFiles files are read", verdict(pair.compileFile(`${TREE}/root/moved/based.json`), "1"), "valid");
+  t.eqStr("and as many by compileFile again", verdict(pair.compileFile(`${TREE}/root/order.json`), "1"), "TREE:/root/parts/item.yaml: more files than maxFiles allows (2)");
+  t.eqStr("and by compile", ofRef(pair, pairs, "bad.yaml#/x"), "TREE:/root/bad.yaml: not YAML: 1:7: Missing closing quote");
+  const single: SchemaFileLoader = fenced();
+  single.maxFiles = 1;
+  t.eqStr("one more is not", verdict(single.compileFile(`${TREE}/root/moved/based.json`), "1"), "TREE:/root/parts/weight.json: more files than maxFiles allows (1)");
   const none: SchemaFileLoader = fenced();
   none.maxBytes = -1;
   t.eqStr("a limit below 0 reads nothing", verdict(none.compileFile(`${TREE}/root/parts/plain`), "1"), "TREE:/root/parts/plain: the file is larger than the 0 bytes left to read");

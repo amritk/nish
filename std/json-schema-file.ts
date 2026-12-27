@@ -11,7 +11,7 @@
  *     }
  *     const compiled = files.compileFile("schemas/order.yaml")
  *     if (compiled.isErr()) {
- *       return 1                                // compiled.error names the file and what is wrong
+ *       return 1                                // compiled.error says where and what is wrong
  *     }
  *
  * It is the loop `nish/json-schema` describes: compile, load what `missing()`
@@ -24,9 +24,8 @@
  * so a relative reference is read beside the file that has it, or where that
  * file's `$id` says. An absolute `file:` URI is read as it stands: its host is
  * empty or `localhost`, and it has no query. A reference to any other scheme is
- * an error, unless the caller gave the compiler that resource with
- * `addResource`, and so is a file that cannot be read: a schema that reaches it
- * is not compiled.
+ * an error, unless you gave the compiler that document with `addResource`, and
+ * so is a file that cannot be read: a schema that reaches it is not compiled.
  *
  * **JSON or YAML.** A file whose name ends in `.json` holds JSON. Any other,
  * `.yaml` and `.yml` included, holds JSON or YAML: what is not JSON is read as
@@ -36,22 +35,29 @@
  * **The root.** After `setRoot`, only files under that directory are read, the
  * first one included. What is compared is the path with every symbolic link
  * resolved, so neither `../` nor a link leads out. A file outside and one that
- * does not exist get the same error. Without a root a reference may name any
- * file the process can read: set one when the schemas are not your own.
+ * does not exist get the same error when a reference names them. Without a root
+ * a reference may name any file the process can read: set one when the schemas
+ * are not your own, and before the first of them is compiled. What the compiler
+ * holds by then stays in reach of every schema, from under the root or not. A
+ * path that leaves the root and comes back in through a link outside is read,
+ * so whoever writes a schema can learn whether such a link exists.
  *
  * The path is resolved and then opened by its name, so somebody who can change
  * the directories under the root while a schema is loaded can still swap one
  * for a link in between. Run with `--sandbox --allow fs.read=<root>` where that
  * matters.
  *
- * **Limits.** One `compile` or `compileFile` reads at most `maxBytes` bytes over
- * all its files, a file read under two names counting twice. Only a regular
+ * **Limits.** One `compile` or `compileFile` reads at most `maxFiles` files and
+ * `maxBytes` bytes over all of them, a file read under two names counting twice.
+ * Each file that is found only through the one before compiles all of them
+ * again, so a long chain costs the square of its length. Only a regular
  * file is opened: a directory, a pipe or a device is an error, and none is
  * waited for.
  *
- * What was loaded stays in the compiler, so a file is read once however many
- * schemas refer to it, and a change to it is not seen. Use a new compiler to
- * read the files again.
+ * A file that a reference led to stays in the compiler, so it is read once
+ * however many schemas refer to it, and a change to it is not seen. Use a new
+ * compiler to read those files again. The file given to `compileFile` is read
+ * at each call.
  *
  * Paths are POSIX paths, with `/` between their names.
  *
@@ -61,7 +67,7 @@ import { fileClose, fileOpen, fileReadAt, fileSize, isDirectorySync, realpathSyn
 import { Schema, SchemaCompiler } from "nish/json-schema"
 import { JSON_DEFAULT_MAX_TOTAL_BYTES, JsonLimits } from "nish/json-tokenizer"
 import { JsonDocument, JsonValue } from "nish/json-value"
-import { URL_ENCODE_COMPONENT, percentEncode, percentEncodedLength, urlDecode, urlParse } from "nish/net/url"
+import { URL_ENCODE_PATH_SEGMENT, percentEncode, percentEncodedLength, urlDecode, urlParse } from "nish/net/url"
 import { split } from "nish/text"
 import { YamlStream, parseYaml } from "nish/yaml"
 import { YamlJsonLoader } from "nish/yaml-json"
@@ -70,23 +76,34 @@ import { YamlLineIndex } from "nish/yaml-lines"
 /** The most bytes one `compile` reads over all its files, unless `SchemaFileLoader.maxBytes` is set. */
 export const JSON_SCHEMA_FILE_MAX_BYTES: i32 = JSON_DEFAULT_MAX_TOTAL_BYTES
 
-/** The `file:` URI of an absolute path, or null for a path too long to write as one. */
+/** The most files one `compile` reads, unless `SchemaFileLoader.maxFiles` is set. */
+export const JSON_SCHEMA_FILE_MAX_FILES: i32 = 256
+
+/**
+ * The `file:` URI of an absolute path, or null for a path too long to write as
+ * one. It is spelled as a reference spells it, `@` and `+` as they are, so a
+ * file has one URI from both, except where a reference has a character that no
+ * URI may hold (`"`, `<`, `>`, `^`, `{`, `}` or a backquote) as it is: that is
+ * another URI, and the file is read once for each.
+ */
 const schemaFileUri = (path: string): string | null => {
   const bytes: u8[] = new Array<u8>(path.length)
   for (let i: i32 = 0; i < toI32(bytes.length) && i < toI32(path.length); i += 1) {
     bytes[i] = toU8(toI32(path.charCodeAt(i)))
   }
-  const length: i32 = percentEncodedLength(bytes, 0, toI32(bytes.length), URL_ENCODE_COMPONENT)
+  const length: i32 = percentEncodedLength(bytes, 0, toI32(bytes.length), URL_ENCODE_PATH_SEGMENT)
   if (length < 0) {
     return null
   }
   const out: u8[] = new Array<u8>(length)
-  const end: i32 = percentEncode(bytes, 0, toI32(bytes.length), out, 0, URL_ENCODE_COMPONENT)
+  const end: i32 = percentEncode(bytes, 0, toI32(bytes.length), out, 0, URL_ENCODE_PATH_SEGMENT)
   if (end !== length) {
     return null
   }
   // Only a `/` is encoded as `%2F`: a `%` in the path became `%25`.
-  return `file://${split(String.fromBytes(out, 0, toI32(out.length)), "%2F").join("/")}`
+  const encoded: string = split(String.fromBytes(out, 0, toI32(out.length)), "%2F").join("/")
+  // The path set leaves `\`, which a URI cannot hold.
+  return `file://${split(encoded, "\\").join("%5C")}`
 }
 
 /** The path a `file:` URI names, or why this loader does not read it. */
@@ -107,8 +124,9 @@ const schemaFilePath = (uri: string): Result<string, string> => {
     return Err(`${uri}: a file has no query`)
   }
   const path = urlDecode(url.path, 0)
-  // A NUL, which would end the path early at the system call, does not decode.
-  if (path === null || !path.startsWith("/")) {
+  // A NUL, which would end the path early at the system call, does not decode. A
+  // `..` is there only behind a `%2F`, and says whether the directory it leaves exists.
+  if (path === null || !path.startsWith("/") || `${path}/`.indexOf("/../") >= 0) {
     return Err(`${uri}: the URI has no path to a file`)
   }
   return Ok(path)
@@ -174,8 +192,12 @@ export class SchemaFileLoader {
   private under: string = ""
   /** The most bytes one `compile` or `compileFile` reads over all its files. */
   maxBytes: i32 = JSON_SCHEMA_FILE_MAX_BYTES
+  /** The most files one `compile` or `compileFile` reads. */
+  maxFiles: i32 = JSON_SCHEMA_FILE_MAX_FILES
   /** The bytes the call in progress may still read. */
   private left: i32 = 0
+  /** The files the call in progress may still read. */
+  private filesLeft: i32 = 0
   /** Whether `setRoot` was called. */
   private fenced: boolean = false
 
@@ -188,7 +210,8 @@ export class SchemaFileLoader {
   }
 
   /**
-   * Read only files under a directory from now on.
+   * Read only files under a directory from now on. What the compiler already
+   * holds is not taken away: call this before anything is compiled.
    *
    * @param path - the directory. It is resolved here, once: a relative path
    *   against the working directory, and a symbolic link to where it leads.
@@ -213,14 +236,25 @@ export class SchemaFileLoader {
    * Compile the schema in a file, with every file it leads to.
    *
    * @param path - the file's path, relative to the working directory or
-   *   absolute. The compiler's base URI is this file's from now on.
+   *   absolute, followed as the system follows it: a link before a `..` first.
+   *   The compiler's base URI is this file's from now on, its directory with
+   *   every link resolved.
    * @returns the schema, or why it cannot be used: `compile`'s own error, or
    *   the URI of a file that could not be loaded and what is wrong with it.
    */
   compileFile(path: string): Result<Schema, string> {
     this.left = this.maxBytes
-    const from: string = path.startsWith("/") ? "" : `${realpathSync(".").unwrapOr("")}/`
-    const uri = schemaFileUri(from + path)
+    this.filesLeft = this.maxFiles
+    let name: string = ""
+    for (const part of split(path, "/")) {
+      name = part
+    }
+    const directory: string = path.slice(0, path.length - name.length)
+    const real: string = realpathSync(directory === "" ? "." : directory).unwrapOr("")
+    if (!real.startsWith("/")) {
+      return Err(`${path}: its directory cannot be found`)
+    }
+    const uri = schemaFileUri(real.endsWith("/") ? real + name : `${real}/${name}`)
     if (uri === null || !this.compiler.setBaseUri(uri)) {
       return Err(`${path}: the path cannot be written as a URI`)
     }
@@ -234,9 +268,10 @@ export class SchemaFileLoader {
 
   /**
    * Compile a schema that is already in a document, with every file it leads
-   * to. Give the compiler the schema's own URI first (`setBaseUri`): its
-   * relative references resolve against that, and against `json-schema:///`,
-   * where there is no file, without it.
+   * to. Give the compiler the schema's own URI first (`setBaseUri`). Its
+   * relative references resolve against the last one the compiler was given, by
+   * `setBaseUri` or by a `compileFile` that found its directory. With none
+   * they resolve against `json-schema:///`, where there is no file.
    *
    * @param doc - the document the schema is in. Leave it as it is while the
    *   compiled schema is used.
@@ -245,6 +280,7 @@ export class SchemaFileLoader {
    */
   compile(doc: JsonDocument, value: JsonValue): Result<Schema, string> {
     this.left = this.maxBytes
+    this.filesLeft = this.maxFiles
     return this.complete(doc, value)
   }
 
@@ -279,6 +315,10 @@ export class SchemaFileLoader {
   /** Read the file `uri` names into `doc`: its root, or the URI and what is wrong. */
   private load(uri: string, doc: JsonDocument): Result<JsonValue, string> {
     const path: string = schemaFilePath(uri).orReturn()
+    if (this.filesLeft <= 0) {
+      return Err(`${uri}: more files than maxFiles allows (${this.maxFiles})`)
+    }
+    this.filesLeft -= 1
     const bytes: u8[] = this.readFile(uri, path).orReturn()
     return schemaFileParse(uri, path, bytes, doc)
   }
