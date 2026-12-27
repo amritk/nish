@@ -270,17 +270,16 @@ let passes = 0
  * tools were missing, so a reader -- or an agent -- can tell the two apart.
  */
 const skipped = []
-// Where `npm run ci:local` wants each skip with the calls that led to it, to
-// name its section by (scripts/ci-local.mjs). Taken out of the environment, so
-// a suite that a section starts does not report into this one's.
-export const SKIP_REPORT = process.env.NISH_SKIP_REPORT
+// Where `npm run section-reads` wants each skip's reason
+// (scripts/section-reads.mjs). Taken out of the environment, so a suite that a
+// section starts does not report into this one's.
+const SKIP_REPORT = process.env.NISH_SKIP_REPORT
 delete process.env.NISH_SKIP_REPORT
 export const skip = (reason) => {
   console.log(`SKIP  ${reason}`)
   skipped.push(reason)
   if (SKIP_REPORT) {
-    Error.stackTraceLimit = 100
-    fs.appendFileSync(SKIP_REPORT, `${JSON.stringify({ reason, stack: new Error("skipped").stack })}\n`)
+    fs.appendFileSync(SKIP_REPORT, `${JSON.stringify({ reason })}\n`)
   }
 }
 /**

@@ -9,7 +9,6 @@ import { pathToFileURL } from "node:url"
 import { isProxy } from "node:util/types"
 import { pool, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
-import * as ciLocal from "../../scripts/ci-local.mjs"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import * as ciVerdict from "../../scripts/ci-verdict.mjs"
 import { nishCmpMain } from "../nish-cmp-main.js"
@@ -1328,10 +1327,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "scripts/ci-scope.mjs,tests/ci-scope/backtest-prs.json,tests/section-reads.json",
       exempt.join("\n")
     )
-    // Comments are prose, not reads; the suite's own ci-scope and ci-receipt
-    // blocks name the paths as changes to decide about.
-    const ownBlocks = ["ci-scope", "ci-receipt"].map((word) =>
-      SUITE.statements.find((s) => s.expression?.getText() === `selects("${word}", "ci.yml")`)
+    // Comments are prose, not reads; the suite's own ci-scope blocks name the
+    // paths as changes to decide about.
+    const ownBlocks = SUITE.statements.filter(
+      (s) => s.expression?.getText() === 'selects("ci-scope", "ci.yml")'
     )
     const codeIn = (f) =>
       lessComments(
@@ -1583,8 +1582,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         .split("\n")
         .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
         .flatMap((l) => {
-          const planRead =
-            { test: ["plan", "delegate", "rest", "shards"], "runtime-net": ["delegate_ir"] }[job] ?? []
+          const planRead = { test: ["plan", "delegate", "shards"], "runtime-net": ["delegate_ir"] }[job] ?? []
           const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : planRead
           return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
             .map((m) => m[1] ?? m[0])
@@ -1610,10 +1608,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
       path.join(focusDir, "npm"),
-      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+      '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
       { mode: 0o755 }
     )
-    const focusRun = (words, rest = "[]", before = null) => {
+    const focusRun = (words, before = null) => {
       fs.rmSync(path.join(focusDir, "asked"), { force: true })
       fs.rmSync(path.join(focusDir, "test.status"), { force: true })
       if (before !== null) {
@@ -1626,8 +1624,6 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           ...process.env,
           PATH: `${focusDir}:${process.env.PATH}`,
           WORDS: words,
-          REST: rest,
-          DELEGATE: "--delegate-a --delegate-b",
           RUNNER_TEMP: focusDir,
         },
       })
@@ -1636,14 +1632,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         : ""
       return `${focusRan.status === 0 ? "green" : "red"} ${focusAsked.split("\n").join(" ")}`
     }
-    const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none")]
-    // A section a receipt left to CI that skips there too passes nothing, and is no failure.
-    const restRuns = ["skips", "none", "bad"].map((word) => focusRun(`a ${word}`, '["simd"]'))
-    // It hands other jobs the checks the Test step hands them, which a focused run keeps.
-    const delegates = (text) => (text.match(/--delegate-[\w-]+/g) ?? []).join(" ")
-    const restDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
-    restRuns.push(focusRun("a skips"))
-    const focusDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
+    const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none"), focusRun("a skips")]
     // Beside the Test step's lists, the summary is still told how those ended.
     const statuses = [
       ["a", null],
@@ -1651,7 +1640,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["a", "npm=1 tee=2"],
       ["a bad", "npm=0 tee=0"],
     ].map(([words, before]) => {
-      const verdict = focusRun(words, "[]", before)
+      const verdict = focusRun(words, before)
       return `${verdict.split(" ")[0]} ${fs.readFileSync(path.join(focusDir, "test.status"), "utf8").trim()}`
     })
     fs.rmSync(focusDir, { recursive: true, force: true })
@@ -1660,6 +1649,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       focusRuns[0] === "green a b.yml c" &&
         focusRuns[1] === "red a bad" &&
         focusRuns[2] === "red a none" &&
+        focusRuns[3] === "red a skips" &&
         focusStep.includes(
           `\n        if: \${{ (success() || steps.lists.outcome == 'failure') && ${planned}.words != '' }}\n`
         ) &&
@@ -1674,21 +1664,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       statuses.join(" | ")
     )
     check(
-      "ci.yml: a section a receipt left to CI may skip everything, and only then",
-      restRuns.join(" | ") === "green a skips | red a none | red a bad | red a skips",
-      restRuns.join(" | ")
-    )
-    const delegateEnv = "\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n"
-    check(
-      "ci.yml: a section a receipt left to CI delegates what the Test step does, which scope wrote, and a focused run nothing",
-      stepNamed("Test\n").includes(delegateEnv) &&
+      "ci.yml: the Test step delegates what scope wrote, and the filters' step runs every check itself",
+      stepNamed("Test\n").includes("\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n") &&
         stepNamed("Test\n").includes('"${delegate[@]}"') &&
-        focusStep.includes(delegateEnv) &&
-        restDelegates === "--delegate-a --delegate-b" &&
-        focusDelegates === "",
-      `${restDelegates}\n${focusDelegates}`
+        focusStep !== "" &&
+        !/DELEGATE|--delegate|outputs\.delegate/.test(focusStep),
+      focusStep
     )
-    // Shard 1 does not run behind every receipt, so the save is the first row's.
     check(
       "ci.yml: the first shard that runs saves the compiler, whichever it is",
       stepNamed("The compiler under test").includes(
@@ -1701,14 +1683,18 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // release.yml calls ci.yml under its own events and release-lock.mjs
     // dispatches it, and each of those runs everything whatever changed.
     const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
-    const runScope = (files, env) => {
+    const runScope = (files, env, node = []) => {
       const list = path.join(scopeDir, "files.txt")
       const output = path.join(scopeDir, "output.txt")
       fs.writeFileSync(list, files.join("\n"))
       fs.writeFileSync(output, "")
       const scopeRan = spawnSync(
         process.execPath,
-        [path.join(root, "scripts", "ci-scope.mjs"), "--files", list],
+        [
+          ...node,
+          path.join(root, "scripts", "ci-scope.mjs"),
+          ...(node.length === 0 ? ["--files", list] : []),
+        ],
         {
           encoding: "utf8",
           timeout: 60000,
@@ -1764,6 +1750,27 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
+    )
+    // The step as CI runs it, which asks the API for the pull request's files:
+    // answered here by a stand-in, with a path that no rule knows.
+    const stubbedApi = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url) => ({
+      ok: true,
+      status: 200,
+      json: async () => (url.includes("/pulls/7/files?") ? [{ filename: "no-such-area/x.txt", status: "modified" }] : []),
+      headers: new Headers(),
+    })`)}`
+    const asApi = runScope(
+      [],
+      { GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", PR_NUMBER: "7", PR_LABELS: "[]" },
+      ["--import", stubbedApi]
+    )
+    const askedOf = (name) =>
+      asApi.lines.find((l) => l.startsWith(`${name}=`))?.slice(name.length + 1) ?? "{}"
+    const askedSaid = `${asApi.ran.status} ${askedOf("shards")} ${askedOf("examples")} ${partsOf(askedOf("plan"))}`
+    check(
+      "ci-scope: the scope step reads a pull request's files from the API, and nine shards run the suite for one no rule knows",
+      askedSaid.trim() === nine && asApi.ran.stdout.includes("no-such-area/x.txt"),
+      `${askedSaid}\n${asApi.ran.stdout}${asApi.ran.stderr}`
     )
     // `--files` names no ci.yml job, so every lane is selected and the suite is
     // still the FOCUS filters: no shard builds what windows-native runs, and
@@ -1855,11 +1862,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest, examples and runner, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples", "runner"].every(
-        (l) => outputs.includes(l)
+      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "examples", "runner"].every((l) =>
+        outputs.includes(l)
       ) &&
-        outputs.length === lanes.length + 8 &&
+        outputs.length === lanes.length + 7 &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -1948,7 +1955,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples|runner)=/.test(l))
+      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|examples|runner)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -1960,12 +1967,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 9 &&
+        carriage.lines.length === lanes.length + 8 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
             l.startsWith("why=") ||
-            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|delegate_ir=(--delegate-ir-checks)?|rest=\[\]|[a-z0-9_]+=(true|false))$/.test(
+            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|delegate_ir=(--delegate-ir-checks)?|[a-z0-9_]+=(true|false))$/.test(
               l
             )
         ),
@@ -2349,1041 +2356,6 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       wrongly.length === 0 && unseen.length === 0,
       [...wrongly, ...unseen].join("\n")
     )
-  }
-
-  // `npm run ci:local` writes a receipt for the `test` work it ran, and the
-  // `scope` job of ci.yml runs less by one it accepts (docs/wp10-ci.md, "A
-  // receipt for checks already run"). A receipt accepted wrongly is a check that
-  // ran nowhere while the pull request is green, so each refusal has a case here
-  // that only that refusal answers.
-  if (selects("ci-receipt", "ci.yml")) {
-    const ts = require("typescript")
-    const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8")
-    const suite = ciScope.suiteFiles(root)
-    const names = ciScope.sectionNames(suite.map((f) => f.text))
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-    // 0x...1 is not divisible by ten, 0x...a is.
-    const tree = `${"0".repeat(39)}1`
-    const spotTree = `${"0".repeat(39)}a`
-    const receipt = (changes = {}) => ciScope.formatReceipt({ tree, node: 26, rest: [], ...changes })
-    const carrying = (trailer, of = tree) => ({
-      message: `fix(cli): a change\n\nIts prose.\n\nTests: x\n${trailer}\n`,
-      tree: of,
-    })
-    const accepted = {
-      event: "pull_request",
-      head: "fix/a-change",
-      repo: "o/r",
-      headRepo: "o/r",
-      labels: [],
-      mode: "",
-      author: "Owner-Name",
-      actor: "second",
-      logins: "owner-name, Second",
-      commit: carrying(receipt()),
-      files: [{ path: "src/checker/x.ts" }],
-      truncated: false,
-      engines: ">=22.18.0",
-      names,
-    }
-    const judged = (changes) => ciScope.judgeReceipt({ ...accepted, ...changes })
-    const line = (text) => ({ commit: carrying(text) })
-    const nobody = "NISH_RECEIPT_LOGINS is missing, empty or unreadable, so it accepts nobody"
-    const notAuthor = "the pull request's author is not in NISH_RECEIPT_LOGINS"
-    const garbled = "the Checked-Locally line does not parse"
-    const refusals = [
-      [{ event: "push" }, "the run is not a pull request's"],
-      [{ event: "workflow_dispatch" }, "the run is not a pull request's"],
-      [{ commit: null }, "the head commit could not be read"],
-      [line(`${receipt()}\n${receipt()}`), "the commit has 2 Checked-Locally lines"],
-      [line(`${receipt()}\n checked-locally: v1`), "the commit has 2 Checked-Locally lines"],
-      [line(receipt().replace("v1", "v2")), "the receipt's version is v2, not v1"],
-      [line(receipt().replace("v1 ", "")), garbled],
-      [line(receipt().replace("tests=all", "tests=some")), garbled],
-      [line(receipt().replace("0001", "001")), garbled],
-      [line(`${receipt()} lint=all`), garbled],
-      [line(receipt({ rest: ["simd", "simd"] })), garbled],
-      [line(receipt({ rest: ["simd", ""] })), garbled],
-      [line(receipt({ rest: ["simd;id"] })), garbled],
-      [line(receipt({ rest: ["--shard"] })), garbled],
-      [{ head: "release/next" }, "this is the Release PR"],
-      [{ labels: ["ci:full"] }, "ci:full asks for everything"],
-      [{ labels: ["other", "CI:Full"] }, "ci:full asks for everything"],
-      [{ labels: [" ci:full "] }, "ci:full asks for everything"],
-      [{ mode: "full" }, "ci:full asks for everything"],
-      [{ mode: "FULL" }, "ci:full asks for everything"],
-      [{ mode: " full " }, "ci:full asks for everything"],
-      [{ headRepo: "someone/r" }, "the pull request is a fork's"],
-      [{ headRepo: "" }, "the pull request is a fork's"],
-      [{ repo: "", headRepo: "" }, "the pull request is a fork's"],
-      [{ logins: undefined }, nobody],
-      [{ logins: "" }, nobody],
-      [{ logins: " , " }, nobody],
-      [{ logins: "owner-name second" }, nobody],
-      [{ logins: "owner-name,second,*" }, nobody],
-      [{ author: "owner" }, notAuthor],
-      [{ author: "owner-name2" }, notAuthor],
-      [{ author: "" }, notAuthor],
-      [{ actor: "someone" }, "the login that triggered the run is not in NISH_RECEIPT_LOGINS"],
-      [{ actor: "" }, "the login that triggered the run is not in NISH_RECEIPT_LOGINS"],
-      [{ commit: carrying(receipt(), `${"0".repeat(39)}2`) }, "its tree is not the head commit's"],
-      [line(receipt({ node: 20 })), "Node 20 is older than package.json's engines allows (>=22.18.0)"],
-      [{ engines: "*" }, "Node 26 is older than package.json's engines allows (*)"],
-      [line(receipt({ rest: ["no-such-section"] })), "no-such-section names no section of the suite"],
-      [{ files: null }, "the changed files are unknown"],
-      [{ files: [] }, "the changed files are unknown"],
-      [{ truncated: true }, "the changed files are unknown"],
-      [
-        line(receipt({ rest: [...names].slice(0, ciScope.REST_LIMIT + 1) })),
-        `it leaves ${ciScope.REST_LIMIT + 1} sections, more than the shards' share`,
-      ],
-    ]
-    const unrefused = refusals.flatMap(([changes, why]) => {
-      const got = judged(changes)
-      return got.rest === null && got.note === `receipt ignored: ${why}`
-        ? []
-        : [`${why}: ${JSON.stringify(got)}`]
-    })
-    check(
-      `ci-receipt: each of ${refusals.length} receipts that must not count is ignored, for its own reason`,
-      unrefused.length === 0,
-      unrefused.join("\n")
-    )
-    // Written out, not read from the export, so an entry it loses is a failure.
-    const runningFiles = [
-      "scripts/ci-local.mjs",
-      "scripts/ci-scope.mjs",
-      "scripts/ci-test-summary.mjs",
-      "scripts/fetch-seed.sh",
-      "scripts/section-reads.mjs",
-      ".github/workflows/ci.yml",
-      ".github/actions/**",
-      ".github/apt-mirror.sh",
-      "package.json",
-      "package-lock.json",
-      "tests/suite/harness.js",
-      "tests/suite/sections.js",
-      "tests/pool.js",
-      "tests/link-results.js",
-      "tests/shard-costs.json",
-      "tests/section-reads.json",
-      "tests/panics-oracle.js",
-      "tests/allow-panics.js",
-      "tests/stdio.js",
-      "tests/suite-source.js",
-      "tests/typecheck.js",
-      "tests/verify-memo.js",
-      "tests/self/compiler-cache.js",
-      "tests/self/corpus.js",
-      "tests/self/seed.js",
-    ]
-    check(
-      "ci-receipt: RECEIPT_VOIDS is the list of files the suite's own running depends on",
-      same(ciScope.RECEIPT_VOIDS, runningFiles),
-      `${ciScope.RECEIPT_VOIDS.join("\n")}\n\nwant\n${runningFiles.join("\n")}`
-    )
-    const platformFiles = ciScope.PLATFORM_LANES.map((name) => {
-      const { pullRequestPaths, jobs } = ciScope.LANES.find((l) => l.name === name)
-      return [pullRequestPaths[0].replace("**", "x.ts").replace("*", "x"), jobs[0]]
-    })
-    const voidedWrongly = (voids) =>
-      voids.flatMap(([p, why]) =>
-        [[{ path: "src/checker/x.ts" }, { path: p }], [{ path: "docs/new.md", previous: p }]].flatMap(
-          (files) => {
-            const { rest, note } = judged({ files })
-            return rest === null && note.startsWith(`receipt ignored: ${why}`) ? [] : [`${p}: ${note}`]
-          }
-        )
-      )
-    const covered = voidedWrongly([
-      ...runningFiles
-        .map((p) => p.replace("actions/**", "actions/compiler-cache/action.yml"))
-        .map((p) => [p, `the change touches ${p}, which the suite's own running depends on`]),
-      ...platformFiles.map(([p]) => [p, `the change touches ${p}, a file of the platform job`]),
-    ])
-    const suiteVoid = voidedWrongly([
-      [
-        "tests/run.js",
-        "the change touches tests/run.js, which runs the suite's sections, and no file of sections",
-      ],
-    ])
-    // With a file of sections the change is that file's; with the harness it is not.
-    const withRunJs = (area, status = "modified") =>
-      judged({
-        files: [
-          { path: "tests/run.js", status: "modified" },
-          { path: area, status },
-        ],
-      })
-    const withArea = withRunJs("tests/suite/link.js")
-    const withHarness = withRunJs("tests/suite/harness.js")
-    const withDeleted = withRunJs("tests/suite/gone.js", "removed")
-    check(
-      "ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own, unless a file of sections changes with it",
-      suiteVoid.length === 0 &&
-        withArea.rest !== null &&
-        withHarness.rest === null &&
-        withDeleted.rest === null,
-      [
-        ...suiteVoid,
-        `with link.js: ${withArea.note}`,
-        `with harness.js: ${withHarness.note}`,
-        `with a deleted file: ${withDeleted.note}`,
-      ].join("\n")
-    )
-    const absent = ciScope.RECEIPT_VOIDS.filter(
-      (p) => !p.includes("*") && !p.startsWith("tests/suite/") && !fs.existsSync(path.join(root, p))
-    )
-    check(
-      `ci-receipt: a change to, or a move of, any of ${runningFiles.length} files the suite runs by or of ${platformFiles.length} platform jobs' files voids it`,
-      covered.length === 0 && absent.length === 0,
-      [...covered, ...absent.map((p) => `RECEIPT_VOIDS names ${p}, which is not there`)].join("\n")
-    )
-    // A lane added for another platform has to join PLATFORM_LANES: the author's
-    // machine cannot run its job. A lane with a Linux x64 row runs that row on
-    // the pull request, whatever a receipt says.
-    const elsewhere = ciScope.LANES.filter(
-      (l) =>
-        l.pullRequestPaths &&
-        !l.jobs.some((job) => ciScope.NATIVE_ROW_JOBS.includes(job)) &&
-        l.jobs.some((job) => /^ {4}runs-on: (?!ubuntu-latest$)/m.test(ciJob(workflow, job)))
-    ).map((l) => l.name)
-    check(
-      "ci-receipt: every lane with a job off Linux x64 is a platform lane",
-      same(elsewhere, ciScope.PLATFORM_LANES),
-      `${elsewhere}\n${ciScope.PLATFORM_LANES}`
-    )
-    const withSteps = Object.values(ciScope.NEEDS).flatMap((n) => n.words.slice(0, 1))
-    const takes = [
-      ["a receipt that leaves nothing", judged({}), [], "receipt accepted: the test shards run nothing"],
-      [
-        "runtime files",
-        judged({ files: [{ path: "runtime/runtime-map.c" }, { path: "std/text.ts" }] }),
-        [],
-        "receipt accepted: the test shards run nothing",
-      ],
-      [
-        "sections with a step of their own",
-        judged(line(receipt({ rest: withSteps }))),
-        withSteps,
-        `receipt accepted: the test shards run only what it left (${withSteps.join(", ")})`,
-      ],
-      ["no receipt", judged(line("Refs: y")), null, "no receipt"],
-      [
-        "one tree in ten",
-        judged({ commit: carrying(receipt({ tree: spotTree }), spotTree) }),
-        null,
-        "receipt valid, and this tree is one of the one in ten CI runs in full all the same",
-      ],
-    ].flatMap(([what, got, rest, note]) =>
-      same(got, { rest, note }) ? [] : [`${what}: ${JSON.stringify(got)}`]
-    )
-    check(
-      "ci-receipt: a listed author's receipt for the head's tree counts, whatever the logins' case, but for one tree in ten",
-      takes.length === 0,
-      takes.join("\n")
-    )
-
-    // A path no rule knows, which selects the whole suite and voids no receipt.
-    const UNKNOWN = "no-such-area/x.txt"
-    const many = Array.from({ length: 12 }, (_, i) => `n${i}`)
-    const change = (...paths) =>
-      ciScope.decide({ event: "pull_request", files: paths.map((p) => ({ path: p })), jobs: new Set() }).suite
-    const [whole, focus, unread, guide] = [
-      change(UNKNOWN),
-      change("package.json"),
-      change(".claude/plans/x.plan.md"),
-      change("docs/guide/index.md"),
-    ]
-    const wordy = (words, needs = []) => ({ args: "", words: words.join(" "), needs })
-    const nineShards = Array.from({ length: 9 }, (_, i) => ({
-      args: `--shard ${i + 1}/9`,
-      words: "",
-      needs: needsOfShard(i + 1),
-    }))
-    const plans = [
-      ["a receipt", whole, false, [], []],
-      ["a receipt and the Windows job", whole, true, [], [wordy(["windows"], ["wine"])]],
-      ["a receipt for ci.yml's words", focus, true, [], []],
-      ["simd left", whole, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
-      ["windows left", whole, true, ["windows"], [wordy(["windows"], ["wine"])]],
-      ["a guide's receipt with gdb left", guide, false, ["gdb"], [wordy(["gdb"])]],
-      ["one of the words left", focus, false, ["wp12"], [wordy(["wp12"])]],
-      [
-        "more than a shard's words",
-        whole,
-        false,
-        [...many, "sandbox", "playground"],
-        [wordy(many.slice(0, 10)), wordy(["n10", "n11", "sandbox", "playground"], ["browser", "landlock"])],
-      ],
-      ["no receipt", whole, true, null, nineShards],
-      ["no receipt for ci.yml's words", focus, false, null, [wordy(ciScope.FOCUS)]],
-      ["nothing to run", unread, false, null, []],
-      ["nothing to run, and a receipt", unread, false, ["gdb"], []],
-    ].flatMap(([what, selection, windows, rest, want]) => {
-      const got = ciScope.planTests(selection, { windows }, rest)
-      return same(got, {
-        shards: want.map((_, i) => i + 1),
-        plan: Object.fromEntries(want.map((s, i) => [`s${i + 1}`, s])),
-      })
-        ? []
-        : [`${what}: ${JSON.stringify(got)}`]
-    })
-    check(
-      "ci-receipt: what a receipt leaves runs on shards with those sections' steps, and the Windows programs are built whenever a job runs them",
-      plans.length === 0,
-      plans.join("\n")
-    )
-
-    // The `scope` step itself, with the API answered by a stand-in: a receipt
-    // changes the shards and no other output, and an API it cannot read costs the
-    // receipt alone.
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ci-receipt-"))
-    const sha = "c".repeat(40)
-    const stand = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url) => {
-    const answer = url.includes("/git/commits/") ? JSON.parse(process.env.STUB_COMMIT) : url.includes("/files?") ? JSON.parse(process.env.STUB_FILES) : [];
-    return { ok: answer !== null, status: 500, json: async () => answer, headers: new Headers() };
-  }`)}`
-    const scopeOf = (message, changes = {}) => {
-      const output = path.join(scratch, "output.txt")
-      const summary = path.join(scratch, "summary.md")
-      fs.writeFileSync(output, "")
-      fs.writeFileSync(summary, "")
-      const ran = spawnSync(
-        process.execPath,
-        ["--import", stand, path.join(root, "scripts", "ci-scope.mjs")],
-        {
-          encoding: "utf8",
-          timeout: 60000,
-          env: {
-            ...process.env,
-            GITHUB_EVENT_NAME: "pull_request",
-            GITHUB_HEAD_REF: "fix/a-change",
-            GITHUB_REPOSITORY: "o/r",
-            GITHUB_TOKEN: "t",
-            PR_NUMBER: "7",
-            PR_LABELS: "[]",
-            NISH_CI_SCOPE: "",
-            HEAD_SHA: sha,
-            HEAD_REPO: "o/r",
-            PR_AUTHOR: "owner",
-            TRIGGERING_ACTOR: "owner",
-            NISH_RECEIPT_LOGINS: "owner",
-            STUB_COMMIT: JSON.stringify({ sha, message, tree: { sha: tree } }),
-            STUB_FILES: JSON.stringify([{ filename: UNKNOWN, status: "modified" }]),
-            ...changes,
-            GITHUB_OUTPUT: output,
-            GITHUB_STEP_SUMMARY: summary,
-          },
-        }
-      )
-      const outputs = Object.fromEntries(
-        fs
-          .readFileSync(output, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
-      )
-      const { shards, plan, delegate, delegate_ir: delegateIr, rest, ...others } = outputs
-      const note = /^Checks run locally: (.*)$/m.exec(fs.readFileSync(summary, "utf8"))?.[1]
-      return { tests: [ran.status, shards, plan, rest, note].join(" | "), others, outputs }
-    }
-    const without = scopeOf("fix(cli): a change")
-    const covering = scopeOf(carrying(receipt()).message)
-    const everything = `0 | [1,2,3,4,5,6,7,8,9] | ${JSON.stringify(Object.fromEntries(nineShards.map((s, i) => [`s${i + 1}`, s])))} | []`
-    const scopes = [
-      [without, `${everything} | no receipt`],
-      [covering, "0 | [] | {} | [] | receipt accepted: the test shards run nothing"],
-      [
-        scopeOf(carrying(receipt({ rest: ["sandbox"] })).message),
-        '0 | [1] | {"s1":{"args":"","words":"sandbox","needs":["landlock"]}} | ["sandbox"] | receipt accepted: the test shards run only what it left (sandbox)',
-      ],
-      [
-        scopeOf(carrying(receipt()).message, { NISH_RECEIPT_LOGINS: "" }),
-        `${everything} | receipt ignored: ${nobody}`,
-      ],
-      [
-        scopeOf(carrying(receipt()).message, { TRIGGERING_ACTOR: "other" }),
-        `${everything} | receipt ignored: the login that triggered the run is not in NISH_RECEIPT_LOGINS`,
-      ],
-      [
-        scopeOf(carrying(receipt()).message, { HEAD_REPO: "f/r" }),
-        `${everything} | receipt ignored: the pull request is a fork's`,
-      ],
-      [
-        scopeOf("", { STUB_COMMIT: "null" }),
-        `${everything} | receipt ignored: it could not be read (GET git/commits/${sha}: 500)`,
-      ],
-      [
-        scopeOf(carrying(receipt()).message, { HEAD_SHA: "d".repeat(40) }),
-        `${everything} | receipt ignored: it could not be read (the response for ${"d".repeat(40)} is not that commit)`,
-      ],
-    ].flatMap(([got, want]) => [
-      ...(got.tests === want ? [] : [`got ${got.tests}\nwant ${want}`]),
-      ...(same(got.others, without.others)
-        ? []
-        : [`${want}: another output changed: ${JSON.stringify(got.others)}`]),
-    ])
-    check(
-      "ci-receipt: the scope step runs less by a receipt it accepts, says why in the summary, and changes no other job",
-      scopes.length === 0,
-      scopes.join("\n")
-    )
-    const gone = ciScope
-      .unselected(covering.outputs)
-      .filter((j) => !ciScope.unselected(without.outputs).includes(j))
-    check(
-      "ci-receipt: ci-gate expects the test job, and no other, to be skipped by a receipt that leaves nothing",
-      same(gone, ["test"]),
-      gone.join(", ")
-    )
-    const scopeJob = ciJob(workflow, "scope")
-    const passed = [
-      "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
-      "HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}",
-      "PR_AUTHOR: ${{ github.event.pull_request.user.login }}",
-      "TRIGGERING_ACTOR: ${{ github.triggering_actor }}",
-      "NISH_RECEIPT_LOGINS: ${{ vars.NISH_RECEIPT_LOGINS }}",
-    ].filter((l) => !scopeJob.includes(`          ${l}\n`))
-    check(
-      "ci-receipt: ci.yml passes the scope step both logins from the event and the list from the repository variable",
-      passed.length === 0,
-      passed.join("\n")
-    )
-
-    // The steps some shards alone have: one ci-local.mjs does not know would run
-    // nowhere once a receipt covers its shard.
-    const steps = ciLocal.testSteps(workflow)
-    const alone = steps.filter((s) => s.need !== null).map((s) => s.name)
-    const known = Object.keys(ciLocal.SHARD_STEPS)
-    const stepProblems = [
-      ...alone.filter((n) => !known.includes(n)).map((n) => `SHARD_STEPS lacks "${n}"`),
-      ...known
-        .filter((n) => !alone.includes(n))
-        .map((n) => `SHARD_STEPS has "${n}", no step with a need in ci.yml`),
-      ...steps
-        .filter((s) => s.run === null && ![undefined, "ci"].includes(ciLocal.SHARD_STEPS[s.name]))
-        .map((s) => `"${s.name}" has no script`),
-      ...Object.values(ciScope.NEEDS)
-        .flatMap((n) => n.words)
-        .filter((n) => n !== "kernel" && !names.has(n))
-        .map((n) => `${n} names no section`),
-      ...steps
-        .map((s) => [s, ciLocal.SHARD_STEPS[s.name]?.section])
-        .filter(([s, section]) => section !== undefined && !ciScope.NEEDS[s.need]?.words.includes(section))
-        .map(([s, section]) => `"${s.name}" reads ${section}, which is no word of its need, ${s.need}`),
-    ]
-    check(
-      `ci-receipt: each of the ${alone.length} steps only some shards have is answered for in SHARD_STEPS`,
-      alone.length > 0 && stepProblems.length === 0,
-      stepProblems.join("\n")
-    )
-    // A skip nothing is left to CI for has to be one CI's own run makes.
-    const suiteText = ciScope
-      .suiteFiles(root)
-      .map((f) => f.text)
-      .join("\n")
-    const skipProblems = [
-      ...ciLocal.CI_SKIPS.filter((start) => !suiteText.includes(`"${start}`)).map(
-        (start) => `no skip of the suite starts "${start}"`
-      ),
-      ...(/^\s*NISH_BOOTSTRAP:|NISH_BOOTSTRAP=/m.test(
-        [workflow.slice(0, workflow.indexOf("\njobs:")), ciJob(workflow, "test")].join("\n")
-      )
-        ? ["the `test` job sets NISH_BOOTSTRAP, so its suite makes no such skip"]
-        : []),
-    ]
-    check(
-      "ci-receipt: each skip in CI_SKIPS is one the suite makes and CI's `test` job makes too",
-      skipProblems.length === 0,
-      skipProblems.join("\n")
-    )
-    const flags = ciLocal.suiteArgs(steps).join(" ")
-    let shapeless = ""
-    try {
-      shapeless = ciLocal
-        .suiteArgs([{ name: "Test", need: null, run: "node tests/run.js | tee log" }])
-        .join(" ")
-    } catch (err) {
-      shapeless = err.message
-    }
-    check(
-      "ci-receipt: the command takes the suite's flags from the Test step, without the ones that split or replay it",
-      flags === "--seed build/seed/bin/nish" && shapeless.includes("no `npm test --` line"),
-      `${flags}\n${shapeless}`
-    )
-
-    // Every call of `skip` has a section CI can be left to run: by the gates
-    // around it, or by those around each call of the function it is in. One with
-    // none costs the whole receipt on a machine that takes it.
-    const nameOf = ciLocal.sectionNamer(ts, suite)
-    const calls = new Map()
-    for (const { name: file, text } of suite) {
-      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-      const visit = (node, within) => {
-        let inside = within
-        if (
-          (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
-          ts.isVariableDeclaration(node.parent)
-        ) {
-          inside = node.parent.name.getText()
-        }
-        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-          const { line: at, character } = source.getLineAndCharacterOfPosition(node.getStart())
-          const { text: callee } = node.expression
-          calls.set(callee, [
-            ...(calls.get(callee) ?? []),
-            {
-              frame: { file, line: at + 1, column: character + 1 },
-              inside,
-              says: node.arguments[0]?.getText() ?? "",
-            },
-          ])
-        }
-        ts.forEachChild(node, (child) => visit(child, inside))
-      }
-      visit(source, null)
-    }
-    const unnamed = (site, frames = []) => {
-      const stack = [...frames, site.frame]
-      if (nameOf(stack) !== null) {
-        return []
-      }
-      const callers = stack.length < 5 && site.inside !== null ? (calls.get(site.inside) ?? []) : []
-      return callers.length === 0
-        ? [stack.map((f) => f.line).join(" < ")]
-        : callers.flatMap((c) => unnamed(c, stack))
-    }
-    const sites = calls.get("skip") ?? []
-    const nameless = sites.filter((s) => unnamed(s).length > 0).map((s) => s.says)
-    // Without clang the suite stops at its first line, before a receipt can be earned.
-    const clangless = ["`every check: ${seed.error}`", "`${name}: clang not found`"]
-    // A link case skips by host only off x86-64 Linux, where `machineLacks` stops ci:local first.
-    const receiptless = [...clangless, "step.offHost"]
-    check(
-      `ci-receipt: each of the ${sites.length} places the suite skips names its section`,
-      same(nameless.toSorted(), receiptless.toSorted()),
-      sites
-        .filter((s) => !receiptless.includes(s.says))
-        .flatMap((s) => unnamed(s).map((at) => `${s.says}: ${at}`))
-        .join("\n")
-    )
-
-    // A tool the suite looks for and does without in silence would leave a receipt
-    // for checks nobody ran, so each is one ci:local demands or one whose absence
-    // is a counted skip at every place that asks.
-    const skippedWithout = [
-      "gdb",
-      "lldb",
-      "jq",
-      "curl",
-      "h2load",
-      "valgrind",
-      "pgrep",
-      "shasum",
-      "size",
-      "taskset",
-      "unshare",
-      "llvm-dwarfdump",
-      "llvm-tli-checker",
-      "llvm-size",
-      "llvm-profdata",
-      "llvm-objcopy",
-    ]
-    const toolGroups = suite.flatMap(({ text }) => [
-      ...[...text.matchAll(/(?<![.\w])has\("([^"]+)"\)/g)].map((m) => [m[1]]),
-      ...[...text.matchAll(/\[((?:"[^"]+"(?:, )?)+)\]\.find\((?:has|\((\w+)\) => has\(\2\))\)/g)].map((m) =>
-        JSON.parse(`[${m[1]}]`)
-      ),
-    ])
-    const unsettled = [
-      ...new Set(
-        toolGroups
-          .filter((g) => !g.some((t) => ciLocal.NEEDED_TOOLS.includes(t) || skippedWithout.includes(t)))
-          .map((g) => g.join(" or "))
-      ),
-    ]
-    check(
-      `ci-receipt: each of the ${toolGroups.length} places the suite looks for a tool by name is one ci:local demands or one that skips`,
-      toolGroups.length > 0 && unsettled.length === 0,
-      unsettled.join("\n")
-    )
-
-    // The command in a repository of its own, on a suite of a few sections that
-    // skips through this file's own `skip`. What it was asked ends in "local"
-    // only when a suite it started would inherit neither CI's variable nor the
-    // report's path.
-    const here = suite.find((f) => /^(?:export )?const skip = /m.test(f.text)).text
-    const skipSource = here.slice(
-      here.indexOf("const SKIP_REPORT = "),
-      here.indexOf("\n}\n", here.indexOf("const skip = ")) + 3
-    )
-    const repo = path.join(scratch, "repo")
-    const asked = path.join(scratch, "asked")
-    const write = (file, text) => {
-      fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
-      fs.writeFileSync(path.join(repo, file), text)
-    }
-    const gitEnv = Object.fromEntries(
-      Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("npm_"))
-    )
-    Object.assign(gitEnv, {
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
-      GIT_AUTHOR_NAME: "a",
-      GIT_AUTHOR_EMAIL: "a@example.com",
-      GIT_COMMITTER_NAME: "a",
-      GIT_COMMITTER_EMAIL: "a@example.com",
-    })
-    const git = (...args) =>
-      execFileSync("git", args, {
-        cwd: repo,
-        encoding: "utf8",
-        env: gitEnv,
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim()
-    // The `instructions` section itself, on a count that never fits its baseline.
-    const countsBlock = /^( *)if \(dealtHere\("bench"\) && \(!only \|\| "instructions".*?\n\1\}\n/ms
-    const countsSection = suite.map((f) => countsBlock.exec(f.text)).find((m) => m !== null)[0]
-    write("bench/instructions.json", JSON.stringify({ platform: "linux-x64", programs: { fib: 1 } }))
-    write("bench/run.mjs", 'console.log("instructions: 1 of 1 above")\nprocess.exitCode = 1\n')
-    const lots = Array.from(
-      { length: ciScope.REST_LIMIT + 1 },
-      (_, i) => `if (selects("lot-${i}") && stub === "lots") skip("lot")`
-    )
-    write(
-      "tests/run.js",
-      `import { execFileSync, spawnSync } from "node:child_process"
-import fs from "node:fs"
-import path from "node:path"
-import * as ciLocal from "../scripts/ci-local.mjs"
-const args = process.argv.slice(2)
-const only = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--seed")
-const selects = (...words) => !only || words.some((word) => word.includes(only))
-const stub = process.env.STUB
-const skipped = []
-${skipSource}
-fs.appendFileSync(${JSON.stringify(asked)}, [args.join(" "), process.env.WASI_SYSROOT, process.env.GITHUB_ACTIONS ?? process.env.NISH_SKIP_REPORT ?? "local"].join(" | ") + "\\n")
-if (selects("simd")) console.log(stub === "scalar" ? "PASS  scalar" : "PASS  avx2")
-const debug = () => skip("gdb is not installed")
-if (selects("compact debugger")) { if (stub === "tools") debug() }
-if (selects("wine") && stub === "tools") skip("wine is not installed")
-if (stub === "nameless") skip("nobody's")
-if (stub === "released") {
-  if (process.env.NISH_BOOTSTRAP) throw new Error("NISH_BOOTSTRAP reached the suite")
-  skip(ciLocal.CI_SKIPS[0] + ", so it did not run")
-}
-${lots.join("\n")}
-const root = process.cwd()
-const NISH = root
-const HAS_CLANG = true
-const has = () => true
-const dealtHere = () => stub === "counts"
-let missed = 0
-const check = (name, ok) => {
-  console.log((ok ? "PASS  " : "FAIL  ") + name)
-  if (!ok) missed++
-}
-${countsSection}
-if (stub === "moves") execFileSync("git", ["commit", "--quiet", "--allow-empty", "-m", "moved"])
-const count = skipped.length + (stub === "miscounts" ? 1 : 0)
-console.log((stub === "empty" ? 0 : 3) + " passed, " + (stub === "fails" ? 1 : missed) + " failed" + (count > 0 ? ", " + count + " skipped" : "") + ".")
-process.exitCode = stub === "fails" || stub === "crashes" || missed > 0 ? 1 : 0
-`
-    )
-    const step = (name, need, body) =>
-      `      - name: ${name}\n        if: contains(plan.needs, '${need}')\n        ${body}\n`
-    const stubWorkflow = `jobs:
-  test:
-    steps:
-      - name: Test
-        run: |
-          set -o pipefail
-          npm test -- --seed build/seed/bin/nish "\${args[@]}" --link-results "$RUNNER_TEMP/r" "\${delegate[@]}" | tee "$RUNNER_TEMP/test.log"
-${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", "bench", 'run: test "$STUB" != bench')}${step("Upload the Windows executables", "wine", "uses: actions/upload")}`
-    write(".github/workflows/ci.yml", `${stubWorkflow}  after:\n    steps: []\n`)
-    write("scripts/fetch-seed.sh", 'test "$STUB" != seedless && test "$1" = --force\n')
-    write(
-      "package.json",
-      JSON.stringify({
-        private: true,
-        type: "module",
-        engines: { node: ">=22.18.0" },
-        scripts: { test: "node tests/run.js" },
-      })
-    )
-    write(".gitignore", "node_modules\n")
-    for (const file of [
-      "scripts/ci-local.mjs",
-      "scripts/ci-scope.mjs",
-      "scripts/section-reads.mjs",
-      "tests/shard-costs.json",
-      "tests/suite/harness.js",
-      "tests/suite/sections.js",
-    ]) {
-      write(file, fs.readFileSync(path.join(root, file), "utf8"))
-    }
-    // What the selection reads, small: one section reads the guide.
-    write("tests/cases/add.ts", "")
-    write("tests/link/pair/main.ts", "")
-    write(
-      "tests/section-reads.json",
-      JSON.stringify({
-        startup: { files: [] },
-        sections: Object.fromEntries(
-          sectionKeys(root).map((k) => [k, { files: k === "arenaRemoved" ? ["docs/guide/index.md"] : [] }])
-        ),
-      })
-    )
-    fs.mkdirSync(path.join(repo, "node_modules"))
-    fs.symlinkSync(
-      path.dirname(require.resolve("typescript/package.json")),
-      path.join(repo, "node_modules", "typescript")
-    )
-    git("init", "--quiet", "--initial-branch=main")
-    execFileSync("git", ["init", "--quiet", "--bare", path.join(scratch, "origin.git")], { env: gitEnv })
-    git("remote", "add", "origin", path.join(scratch, "origin.git"))
-    git("add", ".")
-    git("commit", "--quiet", "-m", "chore: base")
-    git("push", "--quiet", "origin", "main")
-    const runLocal = (stub, changes = {}) => {
-      fs.rmSync(asked, { force: true })
-      const { WASI_SYSROOT: _, ...env } = gitEnv
-      const ran = spawnSync(process.execPath, [path.join(repo, "scripts", "ci-local.mjs")], {
-        cwd: repo,
-        encoding: "utf8",
-        timeout: 120000,
-        env: { ...env, STUB: stub, GITHUB_ACTIONS: "true", ...changes },
-      })
-      return {
-        status: ran.status,
-        said: `${ran.stdout}${ran.stderr}`,
-        asked: fs.existsSync(asked) ? fs.readFileSync(asked, "utf8").trim().split("\n") : [],
-        message: git("log", "-1", "--format=%B"),
-      }
-    }
-    const subject = "fix(cli): a change"
-    /** Commits one file on a new branch, runs the command there, and says what is not as wanted. */
-    const local = (
-      branch,
-      {
-        file = UNKNOWN,
-        text = branch,
-        message = subject,
-        stub = "",
-        env = {},
-        before,
-        want,
-        says,
-        rest,
-        runs,
-      }
-    ) => {
-      git("checkout", "--quiet", "--force", "-B", branch, "origin/main")
-      write(file, text)
-      git("add", ".")
-      git("commit", "--quiet", "-m", message)
-      before?.()
-      const parent = git("rev-parse", "HEAD~0^@")
-      const ofTree = git("rev-parse", "HEAD^{tree}")
-      const got = runLocal(stub, env)
-      const read = ciScope.parseReceipt(got.message)
-      const wanted =
-        rest === undefined ? null : { tree: ofTree, node: Number(process.versions.node.split(".")[0]), rest }
-      const wrong = [
-        got.status === want ? null : `exit ${got.status}, not ${want}`,
-        got.said.includes(says) ? null : `never said "${says}"`,
-        rest === undefined && got.message.includes("Checked-Locally") && !message.includes("Checked-Locally")
-          ? "wrote a receipt"
-          : null,
-        rest === undefined || same(read, wanted) ? null : `receipt ${JSON.stringify(read)}`,
-        rest === undefined ||
-        (got.message.startsWith(message.split("\n")[0]) &&
-          git("rev-parse", "HEAD^@") === parent &&
-          git("rev-parse", "HEAD^{tree}") === ofTree &&
-          git("status", "--porcelain") === "")
-          ? null
-          : "the commit changed by more than its trailer",
-        runs === undefined || same(got.asked, runs) ? null : `ran ${JSON.stringify(got.asked)}`,
-      ].filter(Boolean)
-      return wrong.length === 0 ? [] : [`${branch}: ${wrong.join("; ")}\n${got.said.slice(-600)}`]
-    }
-    const suiteRun = "--seed build/seed/bin/nish"
-    const old = receipt({ rest: ["simd"] })
-    // CI's runner has to qualify, so there the cases run and say what it lacks.
-    const lacks = process.env.GITHUB_ACTIONS === "true" ? null : ciLocal.machineLacks()
-    if (lacks !== null) {
-      skip(`ci-receipt: ci:local on a suite of its own: ${lacks}`)
-    } else {
-      const wrote = [
-        ...local("whole", {
-          want: 0,
-          says: "wrote to the last commit: Checked-Locally: v1 tree=",
-          rest: [],
-          runs: [`${suiteRun} | /usr | local`],
-        }),
-        ...(() => {
-          const again = runLocal("")
-          return again.status === 0 &&
-            again.said.includes("already carries a receipt") &&
-            again.asked.length === 0
-            ? []
-            : [`again: ${again.said}`]
-        })(),
-        ...local("tools", {
-          stub: "tools",
-          want: 0,
-          says: "left to CI: compact\n  gdb is not installed\nleft to CI: wine\n  wine is not installed",
-          rest: ["compact", "wine"],
-        }),
-        ...local("scalar", {
-          stub: "scalar",
-          want: 0,
-          says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here',
-          rest: ["simd"],
-        }),
-        ...local("released", {
-          stub: "released",
-          env: { NISH_BOOTSTRAP: "/seed" },
-          want: 0,
-          says: "wrote to",
-          rest: [],
-        }),
-        ...local("focused", {
-          file: ".github/dependabot.yml",
-          stub: "scalar",
-          want: 0,
-          says: "wrote to",
-          rest: [],
-          runs: ciScope.FOCUS.map((f) => `${suiteRun} ${f} | /usr | local`),
-        }),
-        ...local("guide", {
-          file: "docs/guide/index.md",
-          want: 0,
-          says: "wrote to",
-          rest: [],
-          runs: [`${suiteRun} --sections arenaRemoved | /usr | local`],
-        }),
-        ...local("stale", {
-          message: `${subject}\n\nIts prose.\n\nRefs: y\n${old}\nTests: z`,
-          want: 0,
-          says: "wrote to",
-          rest: [],
-        }),
-      ]
-      const kept = git("log", "-1", "--format=%B")
-      if (!kept.startsWith(`${subject}\n\nIts prose.\n\nRefs: y\nTests: z\nChecked-Locally: v1 `)) {
-        wrote.push(`stale: the message became\n${kept}`)
-      }
-      check(
-        "ci-receipt: ci:local runs what CI would, amends the last commit with one trailer, and names each section that skipped",
-        wrote.length === 0,
-        wrote.join("\n")
-      )
-      // A `PATH` whose glibc and valgrind say these versions.
-      const hostOf = (glibc, valgrind) => {
-        const bin = fs.mkdtempSync(path.join(scratch, "host-"))
-        for (const [tool, says] of [
-          ["getconf", glibc],
-          ["valgrind", valgrind],
-        ]) {
-          fs.writeFileSync(path.join(bin, tool), `#!/bin/sh\necho '${says}'\n`, { mode: 0o755 })
-        }
-        return { PATH: `${bin}:${process.env.PATH}` }
-      }
-      const ciHost = hostOf(ciLocal.CI_HOST.glibc, ciLocal.CI_HOST.valgrind)
-      const others = [
-        ["glibc", "glibc 2.39", ciLocal.CI_HOST.valgrind],
-        ["valgrind", ciLocal.CI_HOST.glibc, "valgrind-3.22.0"],
-        ["silent", "", ciLocal.CI_HOST.valgrind],
-      ].map(([name, ...versions]) => [name, hostOf(...versions)])
-      const risen = "FAIL  instructions: no benchmark executes more"
-      const moved = "FAIL  instructions: this runner is the CI_HOST"
-      const outright = (env) => {
-        const { GITHUB_ACTIONS: _, ...rest } = gitEnv
-        const ran = spawnSync(process.execPath, ["tests/run.js", "instructions"], {
-          cwd: repo,
-          encoding: "utf8",
-          env: { ...rest, STUB: "counts", ...env },
-        })
-        return `${ran.status} ${[risen, moved].map((said) => ran.stdout.includes(said)).join(" ")} ${ran.stdout.includes("SKIP")}`
-      }
-      const counted = [
-        ...others.flatMap(([name, env]) => [
-          ...local(`other-${name}`, {
-            stub: "counts",
-            env,
-            want: 0,
-            says: "left to CI: instructions\n  instructions: a count depends on glibc and valgrind: ",
-            rest: ["instructions"],
-          }),
-          ...(outright(env) === "1 true false false"
-            ? []
-            : [`${name}: a run for no receipt: ${outright(env)}`]),
-          ...(outright({ ...env, GITHUB_ACTIONS: "true" }) === "1 true true false"
-            ? []
-            : [`${name}: in CI: ${outright({ ...env, GITHUB_ACTIONS: "true" })}`]),
-        ]),
-        ...local("ci-host", { stub: "counts", env: ciHost, want: 1, says: risen }),
-        ...(outright({ ...ciHost, GITHUB_ACTIONS: "true" }) === "1 true false false"
-          ? []
-          : [`CI's host in CI: ${outright({ ...ciHost, GITHUB_ACTIONS: "true" })}`]),
-      ]
-      check(
-        "ci-receipt: ci:local leaves the instruction counts to CI on another glibc or valgrind, and nothing else passes over them",
-        counted.length === 0,
-        counted.join("\n")
-      )
-      const hook = path.join(repo, ".git", "hooks", "pre-commit")
-      const exclude = path.join(repo, ".git", "info", "exclude")
-      // Every tool the command needs but one.
-      const fewer = path.join(scratch, "bin")
-      fs.mkdirSync(fewer)
-      for (const tool of ["bash", "sh", "git", "which", "sudo", ...ciLocal.NEEDED_TOOLS]) {
-        const at = spawnSync("which", [tool], { encoding: "utf8" }).stdout.trim()
-        if (at !== "" && tool !== "setpriv") {
-          fs.symlinkSync(at, path.join(fewer, tool))
-        }
-      }
-      const none = [
-        ...local("fails", { stub: "fails", want: 1, says: "failed: no receipt" }),
-        ...local("crashes", { stub: "crashes", want: 1, says: "failed: no receipt" }),
-        ...local("empty", { stub: "empty", want: 1, says: "failed: no receipt" }),
-        ...local("bench", {
-          stub: "bench",
-          want: 1,
-          says: 'step "The CRC-32 benchmark answers the same on both paths" failed: no receipt',
-        }),
-        ...local("nameless", {
-          stub: "nameless",
-          want: 1,
-          says: "no section is known for this skip, so CI could not be left to run it: nobody's",
-        }),
-        ...local("miscounts", {
-          stub: "miscounts",
-          want: 1,
-          says: "the suite skipped 1 time(s) and reported 0",
-        }),
-        ...local("lots", {
-          stub: "lots",
-          want: 1,
-          says: `${lots.length} sections skipped something, more than`,
-        }),
-        ...local("seedless", { stub: "seedless", want: 1, says: "fetched no seed", runs: [] }),
-        ...local("moves", { stub: "moves", want: 2, says: "the branch moved while its tests ran" }),
-        ...local("dirty", {
-          before: () => write("loose.txt", "x"),
-          want: 2,
-          says: "the working tree is not clean",
-          runs: [],
-        }),
-        ...(fs.rmSync(path.join(repo, "loose.txt")), []),
-        ...local("unshown", {
-          before: () => {
-            git("config", "status.showUntrackedFiles", "no")
-            write("loose.txt", "x")
-          },
-          want: 2,
-          says: "Commit or remove:\n  loose.txt",
-          runs: [],
-        }),
-        ...(git("config", "--unset", "status.showUntrackedFiles"),
-        fs.rmSync(path.join(repo, "loose.txt")),
-        []),
-        ...local("excluded", {
-          before: () => {
-            fs.writeFileSync(exclude, "loose.txt\n")
-            write("loose.txt", "x")
-          },
-          want: 2,
-          says: "Commit or remove:\n  loose.txt",
-          runs: [],
-        }),
-        ...(fs.rmSync(exclude), fs.rmSync(path.join(repo, "loose.txt")), []),
-        ...["assume-unchanged", "skip-worktree"].flatMap((flag) => {
-          const before = () => {
-            git("update-index", `--${flag}`, UNKNOWN)
-            write(UNKNOWN, "not what was committed")
-          }
-          const wrong = local(flag, { before, want: 2, says: `Commit or remove:\n  ${UNKNOWN}`, runs: [] })
-          git("update-index", `--no-${flag}`, UNKNOWN)
-          return wrong
-        }),
-        ...[
-          ["platform", "darwin"],
-          ["arch", "arm64"],
-        ].flatMap(([key, value]) =>
-          local(value, {
-            env: {
-              NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(`Object.defineProperty(process, "${key}", { value: "${value}" })`)}`,
-            },
-            want: 2,
-            says: "CI's `test` job runs on linux-x64, and this is ",
-            runs: [],
-          })
-        ),
-        ...local("toolless", {
-          env: { PATH: fewer },
-          want: 2,
-          says: "without setpriv, not on the PATH here",
-          runs: [],
-        }),
-        ...local("pushed", {
-          before: () => git("push", "--quiet", "origin", "pushed"),
-          want: 2,
-          says: "already pushed",
-          runs: [],
-        }),
-        ...local("voided", {
-          file: "tests/pool.js",
-          want: 2,
-          says: "CI ignores a receipt for this branch: the change touches tests/pool.js",
-          runs: [],
-        }),
-        ...local("release/next", { want: 2, says: "the Release PR", runs: [] }),
-        ...local("plans", {
-          file: ".claude/plans/x.plan.md",
-          want: 0,
-          says: "CI runs no `test` shard for this change",
-          runs: [],
-        }),
-        ...local("node", {
-          file: "package.json",
-          text: JSON.stringify({ engines: { node: ">=99.0.0" } }),
-          want: 2,
-          says: "is older than package.json's engines allows (>=99.0.0)",
-          runs: [],
-        }),
-        ...local("rootless", {
-          before: () => git("reset", "--quiet", "--hard", git("commit-tree", "HEAD^{tree}", "-m", subject)),
-          want: 2,
-          says: "git fetch --unshallow origin",
-          runs: [],
-        }),
-        ...local("hooked", {
-          before: () =>
-            fs.writeFileSync(hook, "#!/bin/sh\necho x > hooked.txt\ngit add hooked.txt\n", { mode: 0o755 }),
-          want: 1,
-          says: "a commit hook changed the tree",
-          message: `${subject}\n\n${old}`,
-        }),
-      ]
-      fs.rmSync(hook)
-      git("checkout", "--quiet", "--force", "main")
-      write(".github/workflows/ci.yml", `${stubWorkflow}${step("A step nobody listed", "simd", "run: true")}`)
-      git("commit", "--quiet", "-am", "ci: a step")
-      git("push", "--quiet", "origin", "main")
-      none.push(
-        ...local("unlisted", { want: 1, says: 'does not know ci.yml\'s step "A step nobody listed"' })
-      )
-      check(
-        "ci-receipt: ci:local writes no receipt for a failed run, a skip CI could not take over, or a branch CI would ignore it on",
-        none.length === 0,
-        none.join("\n")
-      )
-    }
-
-    fs.rmSync(scratch, { recursive: true, force: true })
   }
 
   // tests/link-results.js: a pull request's `test` shard replays a link
@@ -4927,10 +3899,10 @@ export const workflowPermissionsSections = async () => {
           ? tree.links
           : new Set(args.flatMap((a) => (/--links (\S+)/.exec(a)?.[1] ?? "").split(",")))
       }
-      const planOf = (file, rest = null) => {
+      const planOf = (file) => {
         const files = [{ path: file, status: "modified" }]
         const { suite, lanes } = ciScope.decide({ event: "pull_request", files, jobs: [], tree })
-        return ciScope.planTests(suite, lanes, rest, tree)
+        return ciScope.planTests(suite, lanes, tree)
       }
       // The flag has to go with a run of everything, or runtime-net never saves the work.
       const plans = {
@@ -4939,7 +3911,6 @@ export const workflowPermissionsSections = async () => {
         "a page of the guide": [planOf("docs/guide/index.md"), false],
         "one link program": [planOf(`tests/link/${net[0]}/main.ts`), false],
         "a library module": [planOf("std/net/http.ts"), false],
-        "a receipt": [planOf("tests/suite/harness.js", "ci-receipt"), false],
       }
       const wrongPlans = Object.entries(plans).flatMap(([name, [planned, want]]) => {
         const flag = ciScope.delegateIr(planned)
@@ -5532,10 +4503,6 @@ export const workflowPermissionsSections = async () => {
       (l) => l === "if: always() && github.event_name == 'workflow_dispatch'", // the dispatch status
       (l) => l === "PR_NUMBER: ${{ github.event.pull_request.number }}",
       (l) => l === "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}",
-      // Whose receipt counts, which a run that is no pull request's never asks.
-      (l) => l === "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
-      (l) => l === "HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}",
-      (l) => l === "PR_AUTHOR: ${{ github.event.pull_request.user.login }}",
       // The link programs' results are restored on a pull request alone, so a
       // dispatched run builds every program, as the tag's would.
       (l) =>
