@@ -1,8 +1,7 @@
 // WP89 S5a: a library module of the root package whose exports take, give or
 // are methods of a handle class. They link to `main.ts`, which imports them,
-// but no C sidecar offers them: `c/probe.c` includes the generated header and
-// declares each name with a type the header would contradict. `twice`, which
-// names no handle, is still declared there, and the probe calls it.
+// and the C header offers them with a `Stack_free` (WP99 S15), which
+// `c/probe.c` calls. The N-API sidecar of the same build leaves them out.
 import { Cell, cell_open, cell_read, cell_close } from "./sys"
 
 /** A C cell this class owns and closes. */

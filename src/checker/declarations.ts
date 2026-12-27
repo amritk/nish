@@ -21,6 +21,7 @@ import {
   ASYNC_RETURN_MESSAGE,
   promiseArgument,
   deferExportedLayout,
+  deferForeignLayout,
   rejectForeignPointer,
   resolveType,
 } from "./annotations"
@@ -197,7 +198,11 @@ export const collectParams = (
     if (sig.exported && !(foreign && ctx.table.isOpaque(ctx.table.stripNull(type)))) {
       const where =
         owner >= 0 ? "a parameter of an exported class's method" : "a parameter of an exported function"
-      deferExportedLayout(ctx, type, where, param.children[1])
+      if (foreign) {
+        deferForeignLayout(ctx, type, where, param.children[1])
+      } else {
+        deferExportedLayout(ctx, type, where, param.children[1])
+      }
     }
     if (isCompatOptional(ctx, param)) {
       collectOptional(ctx, sig, param, type)
