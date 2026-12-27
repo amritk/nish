@@ -184,7 +184,8 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
 - **`xs.includes(x)` inside a loop** (NL9033), when the loop only reads `xs` or
   pushes to it, searches it from the start on every pass. Build a `Set` of the
   elements once before the loop and ask `has`; where the loop pushes, `add` to
-  the set as well.
+  the set as well. The compiler looks only at the name `xs`: if the loop also
+  changes the array through another name or a function, keep the search.
 
 ### `reduce`
 

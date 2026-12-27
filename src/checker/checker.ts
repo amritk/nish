@@ -180,7 +180,7 @@ import {
   StructTemplateInfo,
 } from "./program"
 import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "../analysis/bounds"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
+import { isArrayWriteMethod, isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "../codegen/result"
 import { checkHygiene } from "./hygiene"
@@ -3473,17 +3473,21 @@ const checkLoopSort = (walk: PerfWalk, call: Node): void => {
 
 /**
  * `xs.includes(x)` in a loop: a search of the whole array every pass, where a
- * `Set` built once answers each with one probe. It fires only where that `Set`
- * would hold what the array holds: an element a `Set` takes as its key, and a
- * loop that does no more to `xs` than read it and push to it.
+ * `Set` built once answers each with one probe. It fires for an element a
+ * `Set` takes as its key, in a loop that does no more to `xs` than read it and
+ * push to it. The loop is read for the name `xs` alone: a store through an
+ * alias, or in a closure made before the loop, is not seen.
  */
 const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
   const ctx = walk.ctx
   const local = outerArrayLocal(walk, call, "includes")
-  if (local === null || !onlyReadOrPushed(ctx, walk.loops[walk.loops.length - 1], local)) {
+  if (
+    local === null ||
+    !isCollectionKey(ctx, ctx.table.refOf(ctx.program.nodeTypes[perfReceiverOf(call).id]))
+  ) {
     return
   }
-  if (!isCollectionKey(ctx, ctx.table.refOf(ctx.program.nodeTypes[perfReceiverOf(call).id]))) {
+  if (!onlyReadOrPushed(ctx, walk.loops[walk.loops.length - 1], local)) {
     return
   }
   const name = ctx.program.localText(local)
@@ -3494,14 +3498,22 @@ const checkLoopIncludes = (walk: PerfWalk, call: Node): void => {
   )
 }
 
-/** Whether `expr` is a name for the array `local`. */
-const namesArray = (ctx: CheckContext, expr: Node, local: Local): boolean => {
+/** Whether `expr` is a name for `local`. */
+const namesLocal = (ctx: CheckContext, expr: Node, local: Local): boolean => {
   const target = unwrapPerfParens(expr)
   if (target.kind !== NodeKind.Ident) {
     return false
   }
   const bound: Local | null = sourceLocal(ctx.program.nodeLocals[target.id])
   return bound !== null && bound === local
+}
+
+/** The target `root` assigns, or steps with `++` or `--`; `null` when `root` itself writes nothing. */
+const writtenTarget = (root: Node): Node | null => {
+  const writes =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  return writes ? unwrapPerfParens(root.children[0]) : null
 }
 
 /**
@@ -3511,22 +3523,17 @@ const namesArray = (ctx: CheckContext, expr: Node, local: Local): boolean => {
  * somewhere else, so it answers no.
  */
 const onlyReadOrPushed = (ctx: CheckContext, root: Node, local: Local): boolean => {
-  const assigns =
-    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
-  if (assigns) {
-    const target = unwrapPerfParens(root.children[0])
-    if (target.kind === NodeKind.Index && namesArray(ctx, target.children[0], local)) {
-      return false
-    }
+  const target = writtenTarget(root)
+  if (target !== null && target.kind === NodeKind.Index && namesLocal(ctx, target.children[0], local)) {
+    return false
   }
-  if (root.kind === NodeKind.Member && namesArray(ctx, root.children[0], local)) {
-    return root.text !== "pop" && root.text !== "fill" && root.text !== "set"
+  if (root.kind === NodeKind.Member && namesLocal(ctx, root.children[0], local)) {
+    return root.text === "push" || !isArrayWriteMethod(root.text)
   }
-  if (root.kind === NodeKind.Index && namesArray(ctx, root.children[0], local)) {
+  if (root.kind === NodeKind.Index && namesLocal(ctx, root.children[0], local)) {
     return onlyReadOrPushed(ctx, root.children[1], local)
   }
-  if (root.kind === NodeKind.Ident && namesArray(ctx, root, local)) {
+  if (namesLocal(ctx, root, local)) {
     return false
   }
   for (const child of root.children) {
@@ -3631,16 +3638,9 @@ const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
 
 /** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
 const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
-  const written =
-    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
-  if (written) {
-    const target = unwrapPerfParens(root.children[0])
-    const bound: Local | null =
-      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
-    if (bound !== null && bound === local) {
-      return true
-    }
+  const target = writtenTarget(root)
+  if (target !== null && namesLocal(ctx, target, local)) {
+    return true
   }
   for (const child of root.children) {
     if (assignedIn(ctx, child, local)) {

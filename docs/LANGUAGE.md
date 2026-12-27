@@ -15370,7 +15370,9 @@ itself.
 - *Warning:* a search of an array the innermost loop did not make, on every
   pass of that loop, is NL9033, when a `Set` could key on the element and the
   loop does nothing to the array but read it and push to it
-  (`perf_includes_loop`).
+  (`perf_includes_loop`). Only what the loop does under the array's own name
+  counts: where it also changes the array through another name or a function,
+  the `Set` would miss the change, so keep the search.
 - *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_callback`,
   `arr_includes_fnref`, `arr_includes_lend`, `arr_includes_scope`;
   `reject_arr_includes_from`, `reject_arr_includes_type`,
@@ -15541,7 +15543,8 @@ not ASCII (NL8001, under "Portability warnings").
 
 **`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
 includes `""`. The answer is no offset, so on text that is not ASCII it is still
-Node's. It takes one argument: JavaScript's second, the offset to start from, is
+Node's; only a `sub` that is half of a surrogate pair (`"\uD83C"`) is not found
+inside the whole character, where Node finds it. It takes one argument: JavaScript's second, the offset to start from, is
 refused under NL2952, whose message gives the same test as
 `indexOf(sub, from) >= 0`.
 

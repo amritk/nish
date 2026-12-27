@@ -1109,15 +1109,15 @@ export const checkArrayMethod = (
     checkBuiltinArity(ctx, call, "pop", args, 0)
     return elem
   }
+  if (name === "includes" && args.children.length === 2) {
+    return refuseIncludesFrom(
+      ctx,
+      args.children[1],
+      "compare each element in a loop that starts there, `for (let i = from; i < xs.length; i++)`"
+    )
+  }
   if (name === "indexOf" || name === "includes") {
     const answer = name === "includes" ? T_BOOL : ctx.numberType()
-    if (name === "includes" && args.children.length === 2) {
-      return refuseIncludesFrom(
-        ctx,
-        args.children[1],
-        "compare each element in a loop that starts there, `for (let i = from; i < xs.length; i++)`"
-      )
-    }
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
       return answer
     }

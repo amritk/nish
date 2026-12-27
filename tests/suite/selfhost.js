@@ -1019,10 +1019,7 @@ export const diagnosticsSections = async () => {
       incl.stderr
     )
     const inclJson = compile("perf_includes_loop", "perf_includes_json.ll", ["--json"])
-    const inclCodes = inclJson.stdout
-      .split("\n")
-      .filter((l) => l.startsWith("{"))
-      .map((l) => JSON.parse(l).code)
+    const inclCodes = diagnosticsOf(inclJson.stdout).map((d) => d.code)
     check(
       "performance: --json gives NL9033 for both searches",
       inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033",
