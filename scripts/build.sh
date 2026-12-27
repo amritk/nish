@@ -167,7 +167,8 @@
 #                   own), instead of -Oz without LTO; wasm-host's wasm-opt
 #                   pass runs at -O2. Larger and faster
 #                   (bench/wasm-host-json/run.mjs times both and prints the
-#                   sizes). SQLite, under wasi,
+#                   sizes). A page's own C takes LTO too, so a short
+#                   function inlines into its Nish caller. SQLite, under wasi,
 #                   compiles at -O2 without LTO. `--opt size` is the default,
 #                   spelled out.
 #   --cpu simd128   compile every C input with -msimd128, so the runtime's
@@ -1287,7 +1288,8 @@ if [ "$page_c" = 1 ] || { [ -n "$link_depends" ] && [[ "$profile" = wasm* ]]; };
   page_libc="$(cd "$(dirname "$0")/../runtime" && pwd)/page-libc"
   page_compile=(--target=wasm32-wasi --sysroot="$sysroot" -isystem "$page_libc" -mbulk-memory -ffp-contract=off -ffunction-sections -fdata-sections)
   if [ "$debug" = 1 ]; then page_compile+=(-g); fi
-  # Never LTO bitcode: its triple is the sysroot's, and the page's is not.
+  # An object, never LTO bitcode, whose triple would be the sysroot's: a page's
+  # own sources take page_source instead.
   source_compile=("${page_compile[@]}" "${wasm_sqlite_level[@]}" ${wasm_simd[@]+"${wasm_simd[@]}"})
   if [ -n "$link_depends" ]; then exec "$CC" "${source_compile[@]}" "${depends[@]}"; fi
 fi
@@ -1632,12 +1634,35 @@ if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_di
     link_libs+=(-Xlinker -rpath -Xlinker "$i")
   done
 fi
+# Compiles link_sources[<n>] for a page, with its `own` flags, to link<n>.o.
+# Under --opt speed that is LTO bitcode, so a short C function inlines into the
+# Nish that calls it. Clang writes the source's IR against the sysroot first,
+# then compiles that IR for the page's own target, as it does the compiler's
+# .ll: the linker warns of bitcode whose target is not the page's. LLVM inlines
+# only into a caller with every wasm feature of the callee, and the compiler's
+# .ll names simd128 at most, so the C asks for no other. The link gives the
+# whole module the features of any one function, the runtime's among them.
+page_source() {                        # <n>
+  local compile=("$CC" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$1]}")
+  if [ "$opt" != speed ]; then "${compile[@]}" -o "$work/link$1.o"; return; fi
+  "${compile[@]}" -mcpu=mvp -mno-bulk-memory -emit-llvm -Xclang -disable-llvm-passes -o "$work/link$1.bc" &&
+    "$CC" "${wasm_compile[@]}" -c "$work/link$1.bc" -o "$work/link$1.o"
+}
 # Runs `page_link`, the link of a page with C, and says of a refusal what the
 # page can do about it.
 run_page_link() {
   local name undefined status=0
   "${page_link[@]}" "$@" 2> "$work/page.err" || status=$?
-  if [ "$status" = 0 ]; then cat "$work/page.err" >&2; return; fi
+  if [ "$status" = 0 ]; then
+    cat "$work/page.err" >&2
+    # The linker only warns of this, and puts a trap where the call was.
+    if grep -q 'function signature mismatch' "$work/page.err"; then
+      rm -f "$out"
+      echo "error: a declare function and its C function do not take or answer the same types: a page's size_t, long and pointer are 32 bits" >&2
+      exit 2
+    fi
+    return
+  fi
   # An object of another target stops the link; in an archive it is only passed
   # over, and what it defines is then undefined.
   if grep -Eq 'unknown file type|neither Wasm object file nor LLVM bitcode' "$work/page.err"; then
@@ -2060,7 +2085,7 @@ case "$profile${lib:+ library}" in
       page_objects=("$work/page-libc.o")
       for ((n = 0; n < ${#link_sources[@]}; n++)); do
         own_flags "$n"
-        "$CC" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$n]}" -o "$work/link$n.o" &
+        page_source "$n" &
         pids+=("$!")
         page_objects+=("$work/link$n.o")
       done

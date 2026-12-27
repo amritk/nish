@@ -937,7 +937,8 @@ limits.ts:3:16: error: this module was written by nish c-import for ILP32, and t
 ```
 
 Regenerate the module with `--target` for that build, and keep one module per
-data model if you build for both.
+data model if you build for both. [C in a page](c-in-a-page.md#binding-a-library)
+shows the command for a page.
 
 The target also decides whether a plain `char` is signed: it is on x86-64 and on
 Apple's arm64, where it becomes `i8`, and it is not on AArch64 Linux, where it

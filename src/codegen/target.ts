@@ -231,3 +231,10 @@ export const hardeningModuleFlags = (): string[] => [
  * guard page below a thread's stack.
  */
 export const HARDENING_ATTRS: string = '"probe-stack"="inline-asm"'
+
+/**
+ * The function attribute `--cpu simd128` puts on every definition: clang
+ * writes the same one under `-msimd128`, and LLVM inlines a function only into
+ * a caller that has every feature it has.
+ */
+export const SIMD128_ATTRS: string = '"target-features"="+simd128"'

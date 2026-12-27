@@ -367,6 +367,17 @@ The answers in `runtime/page-libc.c` give nothing of the user's: output is
 counted and dropped, the clock and random bytes answer an error, the
 environment is empty, and `exit` traps.
 
+`nish --emit-link <file>` writes the `--link-file` a page's build is given. It
+goes through the same `readLinkSet` as a native link: a dependency's entry is
+written only when the root grants it (NL3061), and the path checks of PL-1 to
+PL-3 come first. A key that names native code is refused (NL3060), and so is an
+argument holding a line break, which the one-argument-a-line file would split
+in two. A refused program writes no file, and a page with something to link and
+no `--emit-link` is refused (`tests/page-c/calls.js`).
+
+The loader calls the module's `_initialize` before any export when the program
+links C, so a linked source's constructors run at load, with PL-7's powers.
+
 Four things the check does not claim:
 
 - C and Nish share one memory. A stray write in C can change Nish's data and the
