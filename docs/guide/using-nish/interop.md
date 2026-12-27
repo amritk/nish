@@ -1556,7 +1556,8 @@ export const main = (): i32 => {
 The copy is an ordinary Nish string, so it outlives `free(p)`. `readCString`
 is in `nish:unsafe` because nothing proves the pointer is live or that its
 bytes end in a NUL: reading a freed or unterminated buffer is undefined
-behaviour, and the import is where a module says it takes that on. It takes a
+behaviour, and the import is where a module says it takes that on. The compiler
+warns at that import, and still builds the program. `readCString` takes a
 `CPtr`, not a `CPtr | null`, so an unnarrowed pointer is refused. A C function
 declared to answer `CPtr` may still answer `NULL`, so `readCString` tests its
 pointer first: `NULL` stops the program with
@@ -1565,8 +1566,8 @@ the no-panic default refuses the call for that reason. Declare a result that may
 `NULL` as `CPtr | null` and narrow it instead.
 
 Bytes that are not a C string are copied with `readCBytes` and `writeCBytes`,
-also from `nish:unsafe`. `readCBytes(p, n)` answers a new `u8[]` of the `n`
-bytes at `p`, and `writeCBytes(p, src)` stores every byte of `src` at `p`:
+also from `nish:unsafe`, and importing either warns too. `readCBytes(p, n)`
+answers a new `u8[]` of the `n` bytes at `p`, and `writeCBytes(p, src)` stores every byte of `src` at `p`:
 
 <!-- nish:ok -->
 ```ts
@@ -1975,7 +1976,7 @@ status 1, and the no-panic default refuses the call for that reason. Nothing els
 is checked: the pointer must be live, and the class must declare C's fields
 in C's order, or the copy reads the wrong bytes. That is why `readStruct`
 comes from `nish:unsafe`: a call to it gives the function the `unsafe`
-capability, and a build with `--deny unsafe` refuses it. A
+capability, a build with `--deny unsafe` refuses it, and importing it warns. A
 `CPtr` field is copied as C's address, not followed, so read what it points
 at, with `readCString` here, while C still holds it. A `CPtr | null` result
 is narrowed with `!== null` before the call. The rules are in
@@ -2082,7 +2083,8 @@ A C function that fails through `errno` is checked with `cErrno` from
 `nish:unsafe`. It answers the errno the most recent `declare function` call on
 this thread left, and naming it makes the compiler set errno to 0 just before
 every C call, so a function like `strtol`, which reports an out-of-range number
-only through errno, can be told apart from a success:
+only through errno, can be told apart from a success. It reads one number and
+cannot break memory, so importing it does not warn:
 
 <!-- nish:ok -->
 ```ts

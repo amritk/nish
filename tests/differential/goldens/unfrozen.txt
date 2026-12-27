@@ -788,6 +788,7 @@ cases/perf_rng_counter added after R6: no rewriter to freeze it with
 cases/perf_rng_getbyte added after R6: no rewriter to freeze it with
 cases/perf_rng_loop added after R6: no rewriter to freeze it with
 cases/perf_rng_quiet added after R6: no rewriter to freeze it with
+cases/perf_unsafe_import added after R6: no rewriter to freeze it with
 cases/port_array_quiet added after R6: no rewriter to freeze it with
 cases/port_array_quiet_f64 added after R6: no rewriter to freeze it with
 cases/port_array_zero_fill added after R6: no rewriter to freeze it with
@@ -977,6 +978,8 @@ cases/union_switch_narrowed added after R6: no rewriter to freeze it with
 cases/union_switch_secret added after R6: no rewriter to freeze it with
 cases/union_types added after R6: no rewriter to freeze it with
 cases/unsafe_get_set added after R6: no rewriter to freeze it with
+cases/unsafe_import_quiet added after R6: no rewriter to freeze it with
+cases/unsafe_import_warns added after R6: no rewriter to freeze it with
 cases/unsafe_wrapping added after R6: no rewriter to freeze it with
 cases/wall_clock added after R6: no rewriter to freeze it with
 cases/wasm_math_std added after R6: no rewriter to freeze it with

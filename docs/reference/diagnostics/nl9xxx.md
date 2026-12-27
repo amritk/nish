@@ -2,7 +2,7 @@
 
 # NL9xxx\: performance warnings
 
-The 31 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 32 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL9001
 
@@ -920,4 +920,12 @@ export const main = (): i32 => {
 
 ```log
 this call of `area` through `Dyn<Shape>` can reach 9 classes, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through `return new S0()` (nl9031_dyn_wide_set.ts:65), `return new S1()` (nl9031_dyn_wide_set.ts:68), `return new S2()` (nl9031_dyn_wide_set.ts:71), `return new S3()` (nl9031_dyn_wide_set.ts:74), `return new S4()` (nl9031_dyn_wide_set.ts:77), `return new S5()` (nl9031_dyn_wide_set.ts:80), `return new S6()` (nl9031_dyn_wide_set.ts:83), `return new S7()` (nl9031_dyn_wide_set.ts:86), `return new S8()` (nl9031_dyn_wide_set.ts:88)
+```
+
+## NL9032
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+` is unsafe: nothing checks …
 ```

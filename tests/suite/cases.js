@@ -2296,6 +2296,156 @@ export const unsafeGetSetSections = () => {
     )
   }
 
+  // ---- NL9032: an import that can break memory warns -----------------------------
+  //
+  // One warning per `import` statement of the root package that names one of the six
+  // functions of `nish:unsafe` that can break memory, at the statement and on by
+  // default. The four that cannot, a dependency's import and the standard library's
+  // are silent, and what refuses is still `--deny unsafe`.
+  if (!only || "unsafe_import_warns".includes(only)) {
+    const run = (file, extra = []) =>
+      spawnNish(
+        [file, "-o", path.join(buildDir, `unsafe_import_${path.basename(file, ".ts")}.ll`), ...extra],
+        {
+          cwd: root,
+          encoding: "utf8",
+        }
+      )
+    const ofCase = (name, extra) => run(path.join("tests", "cases", `${name}.ts`), extra)
+    const reads = "nothing checks its index, so a wrong one reads memory the array does not own"
+    const getWarning = `performance: \`uncheckedGet\` is unsafe: ${reads}`
+    /** Each NL9032 line of a compile as `line:col sentence`; no other rule's sentence says "is unsafe: nothing checks". */
+    const warnings = (r) =>
+      r.stderr
+        .split("\n")
+        .map((line) => /:(\d+:\d+): (performance: .*` is unsafe: nothing checks .*)$/.exec(line))
+        .filter((m) => m !== null)
+        .map((m) => `${m[1]} ${m[2]}`)
+    const says = (r, want) => r.status === 0 && warnings(r).join("\n") === want.join("\n")
+
+    const warned = ofCase("unsafe_import_warns")
+    check(
+      "unsafe_import_warns: an import of uncheckedGet warns once, at the import, and the compile exits 0",
+      says(warned, [`4:1 ${getWarning}`]),
+      shown(warned)
+    )
+    const json = ofCase("unsafe_import_warns", ["--json"])
+    const lines = `${json.stdout}${json.stderr}`.split("\n").filter((line) => line.startsWith("{"))
+    const parsed = lines.length === 1 ? JSON.parse(lines[0]) : {}
+    check(
+      "unsafe_import_warns: --json reports it as NL9032, severity performance",
+      json.status === 0 && parsed.code === "NL9032" && parsed.severity === "performance" && parsed.line === 4,
+      shown(json)
+    )
+    const hushed = ofCase("unsafe_import_warns", ["--no-warn-performance"])
+    check("unsafe_import_warns: --no-warn-performance silences it", says(hushed, []), shown(hushed))
+
+    // The renamed, mixed and repeated imports: the exported name, once each, and
+    // never a wrapping function beside it.
+    const shapes = ofCase("perf_unsafe_import")
+    check(
+      "perf_unsafe_import: one warning per import statement, naming each memory function it takes once and by its exported name",
+      says(shapes, [
+        `5:1 ${getWarning}; \`uncheckedSet\` is unsafe: nothing checks its index, so a wrong one writes memory the array does not own`,
+        "7:1 performance: `readCString` is unsafe: nothing checks that its pointer is to text a `NUL` ends, so a wrong one reads memory the text does not own; " +
+          "`readStruct` is unsafe: nothing checks that its pointer is to a whole struct, so a wrong one reads memory the struct does not own; " +
+          "`readCBytes` is unsafe: nothing checks that its count of bytes is at its pointer, so a wrong one reads memory the buffer does not own; " +
+          "`writeCBytes` is unsafe: nothing checks that its bytes fit at its pointer, so a wrong one writes memory the buffer does not own",
+        `8:1 ${getWarning}`,
+      ]),
+      shown(shapes)
+    )
+    const quiet = ofCase("unsafe_import_quiet")
+    check(
+      "unsafe_import_quiet: an import of only the wrapping functions and cErrno does not warn",
+      says(quiet, []),
+      shown(quiet)
+    )
+
+    // The warning refuses nothing and replaces no refusal.
+    for (const name of ["unsafe_import_warns", "unsafe_wrapping"]) {
+      const denied = ofCase(name, ["--deny", "unsafe"])
+      check(
+        `${name}: --deny unsafe still refuses the call`,
+        denied.status === 1 && denied.stderr.includes("unsafe") && warnings(denied).length === 0,
+        shown(denied)
+      )
+    }
+
+    const linkOut = path.join(buildDir, "unsafe_import_dep")
+    fs.mkdirSync(linkOut, { recursive: true })
+    const dep = spawnNish(
+      [path.join("tests", "link", "caps_dep_unsafe_import", "main.ts"), "-o", `${linkOut}/`],
+      {
+        cwd: root,
+        encoding: "utf8",
+      }
+    )
+    check(
+      "caps_dep_unsafe_import: the root's import warns and the granted dependency's does not",
+      says(dep, [`4:1 ${getWarning}`]) &&
+        dep.stderr.includes("caps_dep_unsafe_import/main.ts:4:1: performance: "),
+      shown(dep)
+    )
+
+    // `std/compress/checksum.ts` imports `uncheckedGet`: silent as the entry too,
+    // where its module is in the root package by name and the library by place.
+    const std = path.join("std", "compress", "checksum.ts")
+    const entry = run(std, ["--allow-panics"])
+    check(
+      "unsafe_import_warns: a std/ module that imports uncheckedGet is silent, compiled as the entry",
+      /import \{[^}]*\buncheckedGet\b[^}]*\} from "nish:unsafe"/.test(
+        fs.readFileSync(path.join(root, std), "utf8")
+      ) && says(entry, []),
+      shown(entry)
+    )
+
+    // The words an editor shows, on both declarations of each function: the global
+    // and the one in `declare module "nish:unsafe"` that an import resolves to.
+    const memory = ["uncheckedGet", "uncheckedSet", "readCString", "readStruct", "readCBytes", "writeCBytes"]
+    const dts = fs.readFileSync(path.join(root, "runtime", "nish.d.ts"), "utf8").split("\n")
+    /** The first line of the doc comment over each declaration of `name`. */
+    const openings = (name) =>
+      dts.flatMap((line, at) => {
+        if (!new RegExp(`^\\s*(?:declare|export) function ${name}\\b`).test(line)) {
+          return []
+        }
+        return [dts[dts.lastIndexOf(line.startsWith(" ") ? "  /**" : "/**", at) + 1].trim()]
+      })
+    const unmarked = memory.filter((name) => {
+      const opens = openings(name)
+      return opens.length !== 2 || !opens[0].startsWith("* Unsafe: `") || opens[0] !== opens[1]
+    })
+    check(
+      'unsafe_import_warns: both declarations of each memory function in runtime/nish.d.ts open with one "Unsafe:" line',
+      unmarked.length === 0,
+      `not so: ${unmarked.join(", ")}`
+    )
+
+    // Every page that names the module says what importing it does.
+    const pages = ["docs/guide", "skills"].flatMap((dir) =>
+      fs
+        .readdirSync(path.join(root, dir), { recursive: true })
+        .map((file) => path.join(dir, String(file)))
+        .filter((file) => file.endsWith(".md"))
+    )
+    const naming = [...pages, "docs/LANGUAGE.md", "docs/AI.md"].filter((file) =>
+      fs.readFileSync(path.join(root, file), "utf8").includes("nish:unsafe")
+    )
+    const mute = naming.filter((file) => {
+      const paragraphs = fs.readFileSync(path.join(root, file), "utf8").split(/\n\s*\n/)
+      return !paragraphs.some(
+        (p) =>
+          /\bimport/i.test(p) && /\bwarns?\b/.test(p) && /unsafe|`(?:unchecked|read|write|cErrno)/.test(p)
+      )
+    })
+    check(
+      "unsafe_import_warns: every guide and skill page that names nish:unsafe says its import warns",
+      naming.length > 2 && mute.length === 0,
+      `silent about it: ${mute.join(", ")}`
+    )
+  }
+
   // ---- small_signed_prelude: toI8 and toI16 under Node ---------------------------
   //
   // An `i64` or `u64` is a BigInt under `runtime/nish.mjs`, where a conversion wraps

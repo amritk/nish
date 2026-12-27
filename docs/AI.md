@@ -3045,7 +3045,10 @@ built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows
-them (as `"allowed": true` sites) and a call into them is never refused:
+them (as `"allowed": true` sites) and a call into them is never refused. The
+import warns (NL9032, exit 0), as an import of `readCString`, `readStruct`,
+`readCBytes` or `writeCBytes` does; the `wrapping*` functions and `cErrno` do
+not. Do not import one to silence a refusal: write the guard the message names:
 
 <!-- nish:ok --deny-panics -->
 ```ts
@@ -3073,7 +3076,8 @@ reaches more is refused (NL2459), spanned at the first call and naming the
 whole chain to the builtin; nothing changes in a program
 that keeps to it ([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-capability-policy)). Under an
 allowlist `exit` is a capability like the others, and `unsafe` can be denied
-but never allowed: importing `nish:unsafe` is the opt-in.
+but never allowed: importing `nish:unsafe` is the opt-in, and importing a
+function of it that can break memory warns (NL9032).
 
 <!-- nish:err NL2459 --deny fs.read -->
 ```ts
