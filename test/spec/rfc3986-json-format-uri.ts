@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f2bccfaca92bdd8405cf22d01c0ac0c33de37adbcc2d62e8dd5fbe6fd811776f
+// vector-contract-sha256: 8c531272c8e4d42f653eafafa05e618dc026a19ff3f11622cc388763703aef39
 
 import { Suite } from "nish/testing";
 import { isUri, isUriReference } from "nish/json-format";
@@ -2567,6 +2567,78 @@ const clause_U_FUTURE_BRACKET = (t: Suite): boolean => t.eqBool("[U-FUTURE-BRACK
 const clause_U_FUTURE_SLASHLESS = (t: Suite): boolean => t.eqBool("[U-FUTURE-SLASHLESS] an at sign after the point (R-IPVFUTURE)", isUri("s://[v1.a@b]"), false);
 
 /**
+ * a percent-encoded letter after the point
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_PCT = (t: Suite): boolean => t.eqBool("[U-FUTURE-PCT] a percent-encoded letter after the point (R-IPVFUTURE)", isUri("s://[v1.%41]"), false);
+
+/**
+ * a percent-encoded octet first, with an upper-case digit
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_PCT_UPPER = (t: Suite): boolean => t.eqBool("[U-FUTURE-PCT-UPPER] a percent-encoded octet first, with an upper-case digit (R-IPVFUTURE)", isUri("s://[v1.%C3a]"), false);
+
+/**
+ * a percent-encoded octet in the middle, with a lower-case digit
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_PCT_LOWER = (t: Suite): boolean => t.eqBool("[U-FUTURE-PCT-LOWER] a percent-encoded octet in the middle, with a lower-case digit (R-IPVFUTURE)", isUri("s://[v1.a%c3b]"), false);
+
+/**
+ * a percent-encoded octet last
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_PCT_LAST = (t: Suite): boolean => t.eqBool("[U-FUTURE-PCT-LAST] a percent-encoded octet last (R-IPVFUTURE)", isUri("s://[v1.a:b%41]"), false);
+
+/**
+ * a percent-encoding cut by the bracket
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_PCT_CUT = (t: Suite): boolean => t.eqBool("[U-FUTURE-PCT-CUT] a percent-encoding cut by the bracket (R-IPVFUTURE)", isUri("s://[v1.a%4]"), false);
+
+/**
+ * a colon after the point
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_COLON = (t: Suite): boolean => t.eqBool("[U-FUTURE-COLON] a colon after the point (R-IPVFUTURE)", isUri("s://[v1.a:b]"), true);
+
+/**
+ * sub-delims alone after the point
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_U_FUTURE_SUB_DELIMS = (t: Suite): boolean => t.eqBool("[U-FUTURE-SUB-DELIMS] sub-delims alone after the point (R-IPVFUTURE)", isUri("s://[vF.!$&]"), true);
+
+/**
+ * a percent-encoded letter in the IPvFuture of a relative reference
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_R_FUTURE_PCT = (t: Suite): boolean => t.eqBool("[R-FUTURE-PCT] a percent-encoded letter in the IPvFuture of a relative reference (R-IPVFUTURE)", isUriReference("//[v1.%41]/a"), false);
+
+/**
+ * an IPvFuture in a relative reference
+ *
+ * R-IPVFUTURE — RFC 3986 §3.2.2, DEFINITION:
+ *   IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
+ */
+const clause_R_FUTURE_COLON = (t: Suite): boolean => t.eqBool("[R-FUTURE-COLON] an IPvFuture in a relative reference (R-IPVFUTURE)", isUriReference("//[v1.a:b]/a"), true);
+
+/**
  * a character past ASCII in the scheme
  *
  * R-ASCII — rfc3986-json-format-uri §3, MUST:
@@ -3479,6 +3551,15 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_FUTURE_COLON_VERSION(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_FUTURE_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_FUTURE_SLASHLESS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_PCT_UPPER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_PCT_LOWER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_PCT_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_PCT_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_FUTURE_SUB_DELIMS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_FUTURE_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_FUTURE_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_ASCII_SCHEME(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_ASCII_USER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_ASCII_HOST(t) ? "1" : "0"}`;
