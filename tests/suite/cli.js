@@ -11769,8 +11769,9 @@ export const pageCSections = () => {
   const oneSource = ["--link-source", at("report.c")]
   const hostObject = path.join(out, "host.o")
   spawnSync(process.env.CC || "clang", ["-c", at("count.c"), "-o", hostObject])
+  const archiver = ["llvm-ar", "llvm-ar-18"].find(has) ?? "ar"
   const hostArchive = path.join(out, "libhost.a")
-  spawnSync("ar", ["rcs", hostArchive, hostObject])
+  spawnSync(archiver, ["rcs", hostArchive, hostObject])
   for (const [flags, message] of [
     [["--link-lib", "z"], "--link-lib z: a page has no system libraries to link"],
     [["--link-dir", "/opt"], "a page has none: name the library's sources with --link-source instead"],
@@ -11818,7 +11819,6 @@ export const pageCSections = () => {
     ["--target=wasm32-wasi", `--sysroot=${WASI_SYSROOT}`, "-O2", "-c", at("count.cpp"), "-o", object],
     { encoding: "utf8" }
   )
-  const archiver = ["llvm-ar", "llvm-ar-18"].find(has) ?? "ar"
   const archived = spawnSync(archiver, ["rcs", archive, object], { encoding: "utf8" })
   for (const [what, flags] of [
     ["a C++ archive", ["--link-prebuilt", archive]],
