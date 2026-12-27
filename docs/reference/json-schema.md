@@ -9,6 +9,7 @@ import {
   JSON_SCHEMA_COMPILE_WORK,
   JSON_SCHEMA_MAX_DEPTH,
   JSON_SCHEMA_MAX_DISTINCT_PATTERNS,
+  JSON_SCHEMA_MAX_NAME_BYTES,
   JSON_SCHEMA_MAX_NODES,
   JSON_SCHEMA_MAX_PATTERN_BYTES,
   JSON_SCHEMA_MAX_RESOURCES,
@@ -118,7 +119,8 @@ A `$ref` cycle that never reaches a smaller value is refused by `compile`.
 `validate` gives up at `JSON_SCHEMA_MAX_DEPTH` nested subschemas, and when
 the work `setMaxWork` allows is spent: a step is one keyword, member or
 item, and text, numbers, patterns and comparisons are charged by their
-size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
+size. It also gives up where `propertyNames` meets a member name of more
+than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
 `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
 `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`, `JSON_SCHEMA_MAX_ROUNDS` or
 `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
@@ -210,6 +212,14 @@ The most subschemas `validate` holds open at once.
 `JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32`
 
 The most distinct patterns one schema may hold.
+
+</scalar-card>
+
+<scalar-card title="1,048,576" icon="phosphor/regular/hash">
+
+`JSON_SCHEMA_MAX_NAME_BYTES: i32`
+
+The longest member name, in bytes, that `propertyNames` checks: the longest a parse with the default `JsonLimits` lets in.
 
 </scalar-card>
 
