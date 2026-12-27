@@ -2,7 +2,7 @@
 // translation of patterns.
 import { JSON_SCHEMA_MAX_WORK, PatternSource, SCHEMA_DIALECT_AUTO, SCHEMA_DRAFT_04, SCHEMA_DRAFT_06, SCHEMA_DRAFT_07, SCHEMA_DRAFT_2019_09, SCHEMA_DRAFT_2020_12, SchemaCompiler } from "nish/json-schema";
 import { Suite } from "nish/testing";
-import { jsuAsk, jsuCompile, JsuOptions, JsuText, jsuShow, jsuTimes } from "./ask";
+import { jsuAnswer, jsuAsk, JsuOptions, jsuRefusal, JsuText, jsuShow, jsuTimes } from "./ask";
 
 const JSU_DIALECTS: readonly i32[] = [SCHEMA_DRAFT_04, SCHEMA_DRAFT_06, SCHEMA_DRAFT_07, SCHEMA_DRAFT_2019_09, SCHEMA_DRAFT_2020_12];
 
@@ -215,18 +215,7 @@ const jsuTranslated = (translate: PatternSource, schema: string, value: string):
   const compiler = new SchemaCompiler();
   compiler.setPatternSource(translate);
   const text = new JsuText(schema);
-  const compiled = compiler.compile(text.doc, text.root);
-  if (compiled.isErr()) {
-    return `refused: ${compiled.error}`;
-  }
-  const asked = new JsuText(value);
-  return jsuShow(compiled.value.validate(asked.doc, asked.root));
-};
-
-/** The refusal of `schema` as it is written. */
-const jsuPlain = (schema: string): string => {
-  const compiled = jsuCompile(new JsuOptions(SCHEMA_DIALECT_AUTO), schema);
-  return compiled.isErr() ? compiled.error : "compiles";
+  return jsuAnswer(compiler.compile(text.doc, text.root), value);
 };
 
 /** Patterns as written, translated, and refused either way. */
@@ -240,10 +229,10 @@ const jsuPatterns = (t: Suite): void => {
   t.eqI32("pattern: each text is translated once", toI32(seen.length), 2);
   const one: string = '{"properties":{"a/b":{"pattern":"^/{}$"}}}';
   const keyed: string = '{"patternProperties":{"^/{}$":{"type":"null"}},"additionalProperties":false}';
-  t.eqStr("pattern: refused as written", jsuPlain(one), '#/properties/a~1b/pattern: "^/{}$": regex: lone quantifier bracket at byte 2');
-  t.eqStr("pattern: a refused key", jsuPlain(keyed), '#/patternProperties/^~1{}$: "^/{}$": regex: lone quantifier bracket at byte 2');
-  t.eqStr("pattern: lookahead is refused", jsuPlain('{"items":{"pattern":"^(?!a)"}}'), '#/items/pattern: "^(?!a)": regex: lookahead is not supported at byte 1');
-  t.eqStr("pattern: a backreference is refused", jsuPlain('{"items":{"pattern":"(a)\\\\1"}}'), '#/items/pattern: "(a)\\\\1": regex: backreferences are not supported at byte 3');
+  t.eqStr("pattern: refused as written", jsuRefusal(one), '#/properties/a~1b/pattern: "^/{}$": regex: lone quantifier bracket at byte 2');
+  t.eqStr("pattern: a refused key", jsuRefusal(keyed), '#/patternProperties/^~1{}$: "^/{}$": regex: lone quantifier bracket at byte 2');
+  t.eqStr("pattern: lookahead is refused", jsuRefusal('{"items":{"pattern":"^(?!a)"}}'), '#/items/pattern: "^(?!a)": regex: lookahead is not supported at byte 1');
+  t.eqStr("pattern: a backreference is refused", jsuRefusal('{"items":{"pattern":"(a)\\\\1"}}'), '#/items/pattern: "(a)\\\\1": regex: backreferences are not supported at byte 3');
   t.eqStr("pattern: translated, it matches", jsuTranslated(jsuBraces, one, '{"a/b":"/{}"}'), "valid");
   t.eqStr("pattern: an error names it as written", jsuTranslated(jsuBraces, one, '{"a/b":"/"}'), 'pattern "/a~1b" #/properties/a~1b/pattern {"pattern":"^/{}$"}');
   t.eqStr("pattern: a translated key matches", jsuTranslated(jsuBraces, keyed, '{"/{}":null}'), "valid");

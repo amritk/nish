@@ -249,5 +249,5 @@ node tests/json-schema-suite/pack.js --check    # verify every pack; nothing is 
 body against its sha256, and when the cached checkout is at the pinned commit
 it also repacks that and compares byte for byte. To move the pin, change `COMMIT` and the
 hashes and counts of `FILES` and `PACKS` in `pack.js`, repack, and update the counts in
-the table, the link tests, the design note and `THIRD_PARTY_NOTICES.md`, and
-rewrite `left-out.txt`.
+the table, the link tests, the design note, `docs/security/json.md` and
+`THIRD_PARTY_NOTICES.md`, and rewrite `left-out.txt`.

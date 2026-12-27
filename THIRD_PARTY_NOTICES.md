@@ -620,9 +620,9 @@ commit `89e83a7` are packed into one file, and every file of its `tests/draft4/`
 pinned by sha256), one test group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
 drops the whitespace between tokens and changes nothing else. The packs ship
-in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
-`tests/link/std_json_pointer`, `tests/link/std_json_schema` and
-`tests/json-schema-suite/drive.js` read it.
+in no package: `tests/link/std_json_schema` and
+`tests/json-schema-suite/drive.js` read all five, and `tests/link/std_json_equal`,
+`tests/link/std_json_number` and `tests/link/std_json_pointer` read the first.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.

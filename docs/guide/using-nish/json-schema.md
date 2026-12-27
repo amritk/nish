@@ -221,11 +221,9 @@ compile. [Rewriting the patterns](#rewriting-the-patterns) shows a way round it.
 
 **A keyword that cannot be used does not compile.** `{"type": "text"}` or
 `{"minItems": -1}` is refused with its place, as in
-`#/properties/a/type: …`, rather than ignored. What the draft itself ignores is
-not looked at: a keyword it does not have, and before 2019-09 one beside a
-`$ref`, other than `definitions`. This is not a full check of the schema: a
-repeated name in `required`, say, or a `title` that is not a string is let
-through.
+`#/properties/a/type: …`, rather than ignored. This is not a full check of the
+schema. Some mistakes are let through, such as a repeated name in `required`, a
+`title` that is not a string, or `"prefixItems": 7` in draft-07.
 
 ## Choosing the draft
 

@@ -428,13 +428,20 @@ const dialectNamed = (uri: string): i32 => {
   return -1
 }
 
-/** The dialect the schema `root` names in its `$schema`: draft-07 without one, `-1` for a dialect unknown here. */
-const dialectOf = (doc: JsonDocument, root: JsonValue): i32 => {
+/** The dialect the schema `root` names in its `$schema`, draft-07 without one, or why `compile` refuses it. */
+const dialectOf = (doc: JsonDocument, root: JsonValue): Result<i32, string> => {
   const named: i32 = doc.get(root, "$schema")
   if (named < 0) {
-    return SCHEMA_DRAFT_07
+    return Ok(SCHEMA_DRAFT_07)
   }
-  return doc.kind(named) === JSON_VALUE_STRING ? dialectNamed(doc.string(named)) : -1
+  if (doc.kind(named) !== JSON_VALUE_STRING) {
+    return Err("#/$schema: must be a string")
+  }
+  const uri: string = doc.string(named)
+  const dialect: i32 = dialectNamed(uri)
+  return dialect < 0
+    ? Err(`#/$schema: ${jsonStringifyString(uri)} is not a dialect this module knows`)
+    : Ok(dialect)
 }
 
 /** Whether `dialect` is one of the five this module reads. */
@@ -444,14 +451,6 @@ const isDialect = (dialect: i32): boolean =>
   dialect === SCHEMA_DRAFT_07 ||
   dialect === SCHEMA_DRAFT_2019_09 ||
   dialect === SCHEMA_DRAFT_2020_12
-
-/** Why `compile` refuses the `$schema` of `root`. */
-const unknownDialect = (doc: JsonDocument, root: JsonValue): string => {
-  const named: i32 = doc.get(root, "$schema")
-  return doc.kind(named) === JSON_VALUE_STRING
-    ? `#/$schema: ${jsonStringifyString(doc.string(named))} is not a dialect this module knows`
-    : "#/$schema: must be a string"
-}
 
 /** Whether a number is written as draft-04's `integer` has to be: without a fraction or an exponent. */
 const isWholeText = (text: string): boolean => {
@@ -1140,17 +1139,17 @@ class JsonSchemaBuilder {
         const known: i32 = this.resourceOf.get(uri) ?? -1
         const r: i32 = toI32(this.resourceNode.length)
         const root: i32 = known < 0 ? -1 : cell(this.resourceNode, known)
-        if (known >= 0 && (name !== "" || root < 0)) {
-          putCell(t.nodeResource, n, known)
-          if (name === "") {
-            putCell(this.resourceNode, known, n)
-          }
-        } else if (known >= 0) {
+        if (name === "" && root >= 0) {
           this.fail(
             n,
             kind,
             `${jsonStringifyString(id)} is already the ${textAt(t.keywords, kind)} of ${t.nodePath(root)}`
           )
+        } else if (known >= 0) {
+          putCell(t.nodeResource, n, known)
+          if (name === "") {
+            putCell(this.resourceNode, known, n)
+          }
         } else if (r >= JSON_SCHEMA_MAX_RESOURCES) {
           this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`)
         } else {
@@ -3180,13 +3179,15 @@ export class SchemaCompiler {
     if (doc.kind(value) === JSON_VALUE_NONE) {
       return Err("#: the handle names no value in this document")
     }
-    const dialect: i32 = this.dialect === SCHEMA_DIALECT_AUTO ? dialectOf(doc, value) : this.dialect
-    if (!isDialect(dialect)) {
-      return Err(
-        this.dialect === SCHEMA_DIALECT_AUTO
-          ? unknownDialect(doc, value)
-          : `#: ${dialect} is not a dialect this module knows`
-      )
+    let dialect: i32 = this.dialect
+    if (dialect === SCHEMA_DIALECT_AUTO) {
+      const named = dialectOf(doc, value)
+      if (named.isErr()) {
+        return Err(named.error)
+      }
+      dialect = named.value
+    } else if (!isDialect(dialect)) {
+      return Err(`#: ${dialect} is not a dialect this module knows`)
     }
     const tables: JsonSchemaTables = new JsonSchemaTables(doc, value, dialect)
     tables.allErrors = this.allErrors

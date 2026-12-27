@@ -96,12 +96,14 @@ export const jsuShow = (result: SchemaResult): string => {
   return lines.join("; ");
 };
 
-/** `value` validated against `schema` with `options`, on one line. */
-export const jsuAsk = (options: JsuOptions, schema: string, value: string): string => {
-  const compiled = jsuCompile(options, schema);
+/** `value` validated against the schema `compiled` holds, or why there is none, on one line. */
+export const jsuAnswer = (compiled: Result<Schema, string>, value: string): string => {
   if (compiled.isErr()) {
     return `refused: ${compiled.error}`;
   }
   const text = new JsuText(value);
   return jsuShow(compiled.value.validate(text.doc, text.root));
 };
+
+/** `value` validated against `schema` with `options`, on one line. */
+export const jsuAsk = (options: JsuOptions, schema: string, value: string): string => jsuAnswer(jsuCompile(options, schema), value);
