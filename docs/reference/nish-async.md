@@ -668,7 +668,7 @@ The most milliseconds to wait; a negative `ms` waits without a
 
 Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-  it is not a boolean (NL2939).
+  it is not a boolean (NL2941).
 
 </scalar-field>
 
@@ -782,6 +782,6 @@ The most milliseconds to wait; a negative `ms` waits without a
 
 Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-  it is not a boolean (NL2939).
+  it is not a boolean (NL2941).
 
 </scalar-field>

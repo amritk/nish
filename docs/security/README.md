@@ -79,7 +79,7 @@ the record that found it. The notes below the table name each such finding.
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 5 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 6 / 3 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
-| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 7 / 2 | 0 / 0 / 1 / 5 |
+| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 8 / 2 | 0 / 0 / 1 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) and the second memory's copies and crossings in `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs`, and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 3 |
 | `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`, `runtime/page-parts.mjs`, `runtime/page-parts.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` in `runtime/page-gfx.mjs` load the parts, and where `startGame` calls them around each step and `createGfxLoop` around each frame's steps and update | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
@@ -87,7 +87,7 @@ the record that found it. The notes below the table name each such finding.
 | `nish/host/fetch` and its page half | [host-fetch.md](host-fetch.md) | `std/host/fetch.wasm32.ts`, `std/host/fetch.ts`, `runtime/page-fetch.mjs`, `runtime/page-fetch.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | Async executor | [async.md](async.md) | `runtime/runtime-async.c`, its `WSAPoll` wait on Windows included; the emitted driver and `awaitAll`'s lanes (`src/features/async/emit.ts`); what a spawned task may share (`src/features/async/check.ts`, `src/features/region/rules.ts`); `nish_region_adopt` and `nish_region_lane` in `runtime/runtime-region.c` and the carved chunks they leave in `runtime/runtime.c` | 0 / 1 / 9 / 5 | 0 / 0 / 1 / 3 |
 | Update notice, `nish upgrade` and `nish/release` | [release.md](release.md) | `std/release.ts`, `src/driver/upgrade.ts`; `noticeSuppressed`, `selfPath`, `upgrade` and `cachedTool` in `src/compile.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 2 |
-| Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`, `src/tools/c-import/ownership.ts`, `src/tools/c-import/handles.ts`, `src/tools/c-import/companion.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the build's plain-`char` sign in `src/checker/visibility.ts`; the NL3073 refusal and the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts`; the panic hook and `nish_init` a C host calls in `runtime/runtime.c`, and `--lib` in `scripts/build.sh` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
+| Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`, `src/tools/c-import/ownership.ts`, `src/tools/c-import/handles.ts`, `src/tools/c-import/companion.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the build's plain-`char` sign in `src/checker/visibility.ts`; the NL3073 refusal and the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts`; the close order of a handle and the one it was opened from in `src/features/handles/ties.ts`; the panic hook and `nish_init` a C host calls in `runtime/runtime.c`, and `--lib` in `scripts/build.sh` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-image.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `runtime/page-gfx-stream.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 30 ³⁴ |
@@ -100,7 +100,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
-| **Total** ⁸ | | | **3 / 25 / 136 / 301** | **0 / 1 / 7 / 136** |
+| **Total** ⁸ | | | **3 / 25 / 137 / 301** | **0 / 1 / 7 / 136** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -230,9 +230,8 @@ the record that found it. The notes below the table name each such finding.
    as fixed Lows.
 6. SC-17 (Low) is accepted rather than open, and is not counted: `curl … | sh`
    runs `install.sh` unverified, and the record says why that stands.
-   SC-36 (Low) is accepted too, once narrowed: the Cloudflare token that
-   deploys the playground is a repository secret, so anyone who can push a
-   branch can reach it.
+   SC-36 (Low) is accepted too, once narrowed: Cloudflare builds the
+   playground from `main`, with an account-wide token beside the build.
    SC-34 (Low) is counted as fixed for its zod half; its minimatch half is
    accepted, with the reason in the record.
    SC-16 (Low), left open by the supply-chain stage, was fixed by #389's
@@ -516,7 +515,9 @@ the record that found it. The notes below the table name each such finding.
 23. RSA-1, RSA-3 and RSA-4 (Low), the DigestInfo without its NULL refused,
     the key-size and exponent caps, and a message over 2^31 − 1 bytes
     panicking in the hash, are accepted, with the reason in their record, and
-    are not counted. RSA-2 and RSA-5 are properties checked and found to hold.
+    are not counted. Nor is RSA-7 (Low), a key with the ROCA weakness, which
+    reads and verifies, and which `rsaIsRoca` tells. RSA-2 and RSA-5 are
+    properties checked and found to hold.
     RSA-S1 to RSA-S6 cover RSA-PSS signing. RSA-S4 (Low), the key's bounds and
     strict DER, is fixed by design. RSA-S5 (Low), what a wipe cannot reach,
     is recorded. RSA-S1 to RSA-S3 are properties, and RSA-S6 is a test gap,
@@ -580,7 +581,9 @@ the record that found it. The notes below the table name each such finding.
     fetches block where the caller calls them, a body over the bound is
     stopped by the transport's cap before any parser sees it, discovery is
     read once, and the `kid` is read unauthenticated to choose a key.
-    OIDC-P1 to OIDC-P5 are properties checked and found to hold.
+    OIDC-11 (Low), an RSA key with the ROCA weakness, is accepted with a
+    warning and not counted. OIDC-P1 to OIDC-P6 are properties checked and
+    found to hold.
     The Total is the sum of every row above it, this one included, column
     by column: fixed `3 / 18 / 98 / 211` and open `0 / 0 / 3 / 42`. The
     Total `main` carried before this row (fixed `3 / 17 / 96 / 207`, open

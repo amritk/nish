@@ -1426,6 +1426,8 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             // The storage writes all come before the first dispatch, and
             // the queue applies them before the encoders submitted below.
             gfxReplayWrites(gpu, count, passStorages, writeData)
+            // As the smaller levels of an image written since the last frame do.
+            images.levels()
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
@@ -2625,8 +2627,8 @@ const shaderSlot = (i: i32): i32 => {
 }
 
 /**
- * One shader's compiled WGSL while its pipelines are built. The shim keeps
- * the module of a slot, so shaders of one source compile it once.
+ * One shader's compiled WGSL, which its pipelines are built from. The shim
+ * keeps the module of a slot, so shaders of one source compile it once.
  */
 class GfxPassModule {
   /** The module, or null for a shader with none. */
@@ -2640,13 +2642,12 @@ class GfxPassModule {
    *
    * @param gpu the context
    * @param i the shader's id
-   * @param on whether the game declared it
    */
-  constructor(gpu: GpuContext, i: i32, on: boolean) {
+  constructor(gpu: GpuContext, i: i32) {
     const d = gpu.device
     const source: string = gfxPassShaderSource(i)
     this.module =
-      on && d !== null && source.indexOf("\u0000") < 0
+      d !== null && i >= 0 && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT] && source.indexOf("\u0000") < 0
         ? nishgfx_shader_shared(d, toU32(shaderSlot(i)), source)
         : null
     this.sound = true
@@ -2789,11 +2790,12 @@ const attributeInt = (i: i32, a: i32, field: i32): i32 => {
  * uses depth has the one of its own format. One that does not has one for a
  * target with no depth, and one for each format some target of its sample
  * count was declared with. A shader of the window has the one the window's
- * depth asks for.
- * WGSL the device refuses, or a pipeline it does not make, marks the
- * shader dead with the device's first message, and it is never bound.
+ * depth asks for. WGSL the device refuses, or a pipeline it does not make,
+ * marks the shader dead with the device's first message: it is never bound.
  */
 class GfxPassPipeline {
+  /** The module the pipelines are built from, first so that it closes after them. */
+  readonly source: GfxPassModule
   /** The pipeline for a target with no depth. */
   readonly pipeline: GfxPassBuilt
   /** The pipeline for a target with a `GFX_FORMAT_DEPTH24` depth. */
@@ -2804,13 +2806,14 @@ class GfxPassPipeline {
   usable: boolean
 
   /**
-   * Compiles shader `i` when a game declared it, and records whether it built.
+   * Builds shader `i`'s pipelines when a game declared it, and records whether it built.
    *
    * @param gpu the context
+   * @param source the shader's module, which the pipelines own
    * @param i the shader's id
    * @param message the bytes a device error is drained into
    */
-  constructor(gpu: GpuContext, i: i32, message: u8[]) {
+  constructor(gpu: GpuContext, source: GfxPassModule, i: i32, message: u8[]) {
     const d = gpu.device
     const declared: boolean = d !== null && i >= 0 && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]
     const own: i32 = declared ? shaderInt(i, GFX_SHADER_DEPTH_AT) : toI32(0)
@@ -2824,7 +2827,7 @@ class GfxPassPipeline {
     const on32: boolean = window
       ? (flat || own === GFX_FORMAT_DEPTH32F) && windowDepthFormat() === GFX_FORMAT_DEPTH32F
       : own === GFX_FORMAT_DEPTH32F || (flat && anyTargetHasDepth(GFX_FORMAT_DEPTH32F, samples))
-    using source = new GfxPassModule(gpu, i, declared)
+    this.source = source
     this.pipeline = new GfxPassBuilt(gpu, source, i, on0, toI32(0))
     this.depth24 = new GfxPassBuilt(gpu, source, i, on24, GFX_FORMAT_DEPTH24)
     this.depth32 = new GfxPassBuilt(gpu, source, i, on32, GFX_FORMAT_DEPTH32F)
@@ -2865,7 +2868,7 @@ class GfxPassPipeline {
   }
 
   [Symbol.dispose](): void {
-    // Each pipeline releases its own.
+    // Each pipeline releases its own, and then the module does.
   }
 }
 
@@ -2947,40 +2950,39 @@ class GfxPassShaders {
    * @param message the bytes a device error is drained into
    */
   constructor(gpu: GpuContext, message: u8[]) {
-    this.p0 = new GfxPassPipeline(gpu, toI32(0), message)
-    this.p1 = new GfxPassPipeline(gpu, toI32(1), message)
-    this.p2 = new GfxPassPipeline(gpu, toI32(2), message)
-    this.p3 = new GfxPassPipeline(gpu, toI32(3), message)
-    this.p4 = new GfxPassPipeline(gpu, toI32(4), message)
-    this.p5 = new GfxPassPipeline(gpu, toI32(5), message)
-    this.p6 = new GfxPassPipeline(gpu, toI32(6), message)
-    this.p7 = new GfxPassPipeline(gpu, toI32(7), message)
-    this.p8 = new GfxPassPipeline(gpu, toI32(8), message)
-    this.p9 = new GfxPassPipeline(gpu, toI32(9), message)
-    this.p10 = new GfxPassPipeline(gpu, toI32(10), message)
-    this.p11 = new GfxPassPipeline(gpu, toI32(11), message)
-    this.p12 = new GfxPassPipeline(gpu, toI32(12), message)
-    this.p13 = new GfxPassPipeline(gpu, toI32(13), message)
-    this.p14 = new GfxPassPipeline(gpu, toI32(14), message)
-    this.p15 = new GfxPassPipeline(gpu, toI32(15), message)
-    this.p16 = new GfxPassPipeline(gpu, toI32(16), message)
-    this.p17 = new GfxPassPipeline(gpu, toI32(17), message)
-    this.p18 = new GfxPassPipeline(gpu, toI32(18), message)
-    this.p19 = new GfxPassPipeline(gpu, toI32(19), message)
-    this.p20 = new GfxPassPipeline(gpu, toI32(20), message)
-    this.p21 = new GfxPassPipeline(gpu, toI32(21), message)
-    this.p22 = new GfxPassPipeline(gpu, toI32(22), message)
-    this.p23 = new GfxPassPipeline(gpu, toI32(23), message)
-    this.p24 = new GfxPassPipeline(gpu, toI32(24), message)
-    this.p25 = new GfxPassPipeline(gpu, toI32(25), message)
-    this.p26 = new GfxPassPipeline(gpu, toI32(26), message)
-    this.p27 = new GfxPassPipeline(gpu, toI32(27), message)
-    this.p28 = new GfxPassPipeline(gpu, toI32(28), message)
-    this.p29 = new GfxPassPipeline(gpu, toI32(29), message)
-    this.p30 = new GfxPassPipeline(gpu, toI32(30), message)
-    this.p31 = new GfxPassPipeline(gpu, toI32(31), message)
-    // The pipelines keep what they need of a module, so the ones shaders
-    // of one source shared are let go.
+    this.p0 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(0)), toI32(0), message)
+    this.p1 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(1)), toI32(1), message)
+    this.p2 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(2)), toI32(2), message)
+    this.p3 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(3)), toI32(3), message)
+    this.p4 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(4)), toI32(4), message)
+    this.p5 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(5)), toI32(5), message)
+    this.p6 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(6)), toI32(6), message)
+    this.p7 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(7)), toI32(7), message)
+    this.p8 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(8)), toI32(8), message)
+    this.p9 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(9)), toI32(9), message)
+    this.p10 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(10)), toI32(10), message)
+    this.p11 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(11)), toI32(11), message)
+    this.p12 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(12)), toI32(12), message)
+    this.p13 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(13)), toI32(13), message)
+    this.p14 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(14)), toI32(14), message)
+    this.p15 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(15)), toI32(15), message)
+    this.p16 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(16)), toI32(16), message)
+    this.p17 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(17)), toI32(17), message)
+    this.p18 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(18)), toI32(18), message)
+    this.p19 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(19)), toI32(19), message)
+    this.p20 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(20)), toI32(20), message)
+    this.p21 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(21)), toI32(21), message)
+    this.p22 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(22)), toI32(22), message)
+    this.p23 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(23)), toI32(23), message)
+    this.p24 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(24)), toI32(24), message)
+    this.p25 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(25)), toI32(25), message)
+    this.p26 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(26)), toI32(26), message)
+    this.p27 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(27)), toI32(27), message)
+    this.p28 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(28)), toI32(28), message)
+    this.p29 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(29)), toI32(29), message)
+    this.p30 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(30)), toI32(30), message)
+    this.p31 = new GfxPassPipeline(gpu, new GfxPassModule(gpu, toI32(31)), toI32(31), message)
+    // Each shader holds its own reference by now, so the slots are emptied.
     const d = gpu.device
     if (d !== null) {
       nishgfx_shader_shared_clear(d)
@@ -5795,6 +5797,13 @@ declare function nishgfx_images_bind(device: NishGfxDevice): CPtr | null
 declare function nishgfx_images_unbind(lend: CPtr): void
 
 /**
+ * Makes the smaller levels of every image layer written since the last call,
+ * which is nothing when none was.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_images_levels(): i32
+
+/**
  * The texture rows a window of `width` by `height` pixels lends: enough for
  * its pixels at `GFX_FRAMEBUFFER_MAX_WIDTH` a row, from
  * `GFX_FRAMEBUFFER_MAX_HEIGHT` to `GFX_FRAMEBUFFER_MAX_LENT`'s rows.
@@ -5899,6 +5908,11 @@ class GfxImageLend {
   bound(): boolean {
     const k = this.lend
     return k !== null
+  }
+
+  /** Makes the smaller levels of what was written since the last call. */
+  levels(): void {
+    nishgfx_images_levels()
   }
 
   /** Releases the images and takes the device back from the shim. */

@@ -303,7 +303,7 @@ one type
 
 All but `n5` exited with status 1. The messages are the spike compiler's, word
 for word; only `n4`'s names something the spike touched. S2 changed four of the
-answers: `n1` and `!o` give NL2939, which names the comparison to write, `n4`'s
+answers: `n1` and `!o` give NL2941, which names the comparison to write, `n4`'s
 list ends `lend, WaitOutcome`, and `n5` is refused.
 
 | Program | It writes | The compiler's answer |

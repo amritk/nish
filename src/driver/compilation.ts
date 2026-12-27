@@ -53,6 +53,7 @@ import { REGION_STD_SPECIFIER } from "../features/region/region"
 import { explainLayout, LayoutModule, LayoutReport } from "../analysis/compact-rule"
 import { computeLayout } from "../checker/structs"
 import { handleDisposes, handleFindings } from "../features/handles/handles"
+import { handleTies } from "../features/handles/ties"
 import { realPath } from "./files"
 import { RefModule, resolveReferences } from "../features/fnrefs/places"
 import {
@@ -2502,6 +2503,16 @@ export class Compilation {
       const program = unit.checker.program
       for (const finding of handleFindings(program, this.table)) {
         this.sink.report(program.source, finding.node.start, finding.node.end, finding.message)
+      }
+    }
+    // WP99 D10: which handle closes first reads what the two passes settled, so
+    // it is asked only of handles that are already confined.
+    if (!this.sink.hasErrors()) {
+      for (const unit of this.modules) {
+        const program = unit.checker.program
+        for (const finding of handleTies(program, this.table)) {
+          this.sink.report(program.source, finding.node.start, finding.node.end, finding.message)
+        }
       }
     }
     this.rejectWideSpreads()
