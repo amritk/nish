@@ -45,6 +45,7 @@ PASS  a deadline passed on arrival: 10000 calls answered
 PASS  a deadline passed on arrival: at most 96 KiB more at 10000 calls than at 1000
 PASS  a deadline passed before the reply: answered
 PASS  a deadline passed before the reply: 10000 calls answered
+PASS  a deadline passed before the reply: the program held them
 PASS  a deadline passed before the reply: at most 96 KiB more at 10000 calls than at 1000
 PASS  a status: answered
 PASS  a status: 10000 calls answered
@@ -66,11 +67,14 @@ PASS  another content type, streamed: 10000 calls answered
 PASS  another content type, streamed: at most 96 KiB more at 10000 calls than at 1000
 PASS  a deadline passed in a stream: answered
 PASS  a deadline passed in a stream: 10000 calls answered
+PASS  a deadline passed in a stream: the program held them
 PASS  a deadline passed in a stream: at most 96 KiB more at 10000 calls than at 1000
 PASS  a cancelled call: answered
 PASS  a cancelled call: 10000 calls answered
+PASS  a cancelled call: the program held them
 PASS  a cancelled call: at most 96 KiB more at 10000 calls than at 1000
 PASS  a cancelled stream: answered
 PASS  a cancelled stream: 10000 calls answered
+PASS  a cancelled stream: the program held them
 PASS  a cancelled stream: at most 96 KiB more at 10000 calls than at 1000
-grpc memory: 75 passed, 0 failed, 0 skipped
+grpc memory: 79 passed, 0 failed, 0 skipped

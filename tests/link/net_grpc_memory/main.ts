@@ -25,7 +25,7 @@ import { platform } from "nish:process"
 import { Suite } from "nish/testing"
 import { GRPC_CALL, GRPC_END, GRPC_INTERNAL, GRPC_MESSAGE, GRPC_MORE, GRPC_NOT_FOUND, GRPC_OK, GRPC_UNIMPLEMENTED, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
-import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_FRAME_DATA, H2_FRAME_HEADERS, H2_FRAME_RST_STREAM, http2WriteData, http2WriteHeaders, http2WriteRstStream } from "nish/net/http2-frame"
+import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_FRAME_DATA, H2_FRAME_HEADERS, http2WriteData, http2WriteHeaders, http2WriteRstStream } from "nish/net/http2-frame"
 import { Http2Config } from "nish/net/http2"
 import { Router, RouterLimits } from "nish/net/router"
 import { FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
@@ -76,6 +76,8 @@ class MemoryRig {
   held: HttpServerRequest[]
   /** Whether the streamed call at each request index is open. */
   open: boolean[]
+  /** How many calls have been held. */
+  waited: i32 = 0
   /** How many calls have been answered, by the program or by the gRPC layer for it. */
   done: i32 = 0
 
@@ -144,6 +146,12 @@ class MemoryRig {
     }
   }
 
+  /** Leaves `r` unanswered for `settle` to end. */
+  private hold(r: HttpServerRequest): void {
+    this.held.push(r)
+    this.waited = this.waited + 1
+  }
+
   private reply(r: HttpServerRequest): void {
     this.grpc.reply(r, this.out, ZERO, toI32(this.out.length))
   }
@@ -175,7 +183,7 @@ class MemoryRig {
           this.grpc.finish(r, GRPC_INTERNAL, LONG_MESSAGE)
           break
         case HELD:
-          this.held.push(r)
+          this.hold(r)
           return
         default:
           this.grpc.fail(r, GRPC_UNIMPLEMENTED, "")
@@ -201,7 +209,7 @@ class MemoryRig {
       if (got === GRPC_MESSAGE) {
         if (r.route === QUIET) {
           this.grpc.send(r, this.out, ZERO, toI32(this.out.length))
-          this.held.push(r)
+          this.hold(r)
           return
         }
         if (r.route === ECHO) {
@@ -243,8 +251,10 @@ class MemoryClient {
   have: i32 = 0
   left: i32 = 0
   last: boolean = false
-  /** How many streams the server has ended. */
+  /** How many streams the server has ended with END_STREAM: a reset is not an answer. */
   ended: i32 = 0
+  /** How many DATA bytes have arrived. */
+  data: i32 = 0
   closed: boolean = false
   /** Every frame as text, while `logging`. */
   log: FrameLog
@@ -308,7 +318,7 @@ class MemoryClient {
     }
   }
 
-  /** Counts the streams `buf[0, n)` ends. */
+  /** Counts the streams `buf[0, n)` ends and the DATA bytes in it. */
   private frames(n: i32): void {
     let at: i32 = 0
     while (at < n) {
@@ -327,7 +337,10 @@ class MemoryClient {
         this.left = (toI32(this.head[0]) << 16) | (toI32(this.head[1]) << 8) | toI32(this.head[2])
         const type: i32 = toI32(this.head[3])
         const flagged: boolean = (toI32(this.head[4]) & H2_FLAG_END_STREAM) !== 0
-        this.last = type === H2_FRAME_RST_STREAM || (flagged && (type === H2_FRAME_DATA || type === H2_FRAME_HEADERS))
+        this.last = flagged && (type === H2_FRAME_DATA || type === H2_FRAME_HEADERS)
+        if (type === H2_FRAME_DATA) {
+          this.data = this.data + this.left
+        }
       }
       if (this.left === 0 && this.last) {
         this.ended = this.ended + 1
@@ -389,6 +402,8 @@ class Shape {
   cancels: boolean = false
   /** Whether the client ends its half of the stream with the body. */
   ends: boolean = true
+  /** Whether the program holds each call before it is over. */
+  waits: boolean = false
 
   /** A call to `method` of content type `type` whose body is `body`, with `grpc-timeout: timeout` unless that is empty. */
   constructor(name: string, method: string, timeout: string, body: u8[], want: string, type: string = "application/grpc") {
@@ -460,11 +475,17 @@ const measure = (t: Suite, shape: Shape): void => {
   const right: boolean = answered && (shape.want.length === 0 ? answer.indexOf("grpc-status") < 0 : answer.indexOf(shape.want) >= 0)
   t.ok(right ? `${shape.name}: answered` : `${shape.name}: answered (got ${answer})`, right)
   c.logging = false
+  const each: i32 = c.data
   const few: boolean = right && c.run(shape, FEW)
   const before: i64 = rssKib()
   const many: boolean = few && c.run(shape, MANY - FEW)
   const after: i64 = rssKib()
-  t.ok(`${shape.name}: ${MANY} calls answered`, many)
+  // Every answer brings as many message bytes as the checked one; a cancelled call may be cut off before its own.
+  t.ok(`${shape.name}: ${MANY} calls answered`, many && (shape.cancels || c.data === each * (MANY + 1)))
+  if (shape.waits) {
+    // A call that arrives past its deadline is never held. Half of them held is still growth the ceiling catches.
+    t.ok(`${shape.name}: the program held them`, c.rig.waited >= MANY / 2)
+  }
   if (platform === "linux") {
     console.error(`${shape.name}: ${before} KiB at ${FEW} calls, ${after} KiB at ${MANY}`)
   }
@@ -504,7 +525,9 @@ export const main = (): i32 => {
   measure(t, new Shape("a message over the limit, streamed", "Echo", "", long, "grpc-status=8"))
   measure(t, new Shape("a malformed timeout", "Unary", "1x", one, "grpc-status=13"))
   measure(t, new Shape("a deadline passed on arrival", "Unary", "1n", one, "grpc-status=4"))
-  measure(t, new Shape("a deadline passed before the reply", "Held", "3m", one, "grpc-status=4"))
+  const late = new Shape("a deadline passed before the reply", "Held", "3m", one, "grpc-status=4")
+  late.waits = true
+  measure(t, late)
   measure(t, new Shape("a status", "Status", "", one, "grpc-status=5"))
   measure(t, new Shape("a status with a message", "Plain", "", one, "grpc-status=5 grpc-message=no such row"))
   measure(t, new Shape("a status with a long, escaped message", "Encoded", "", one, "grpc-status=13 grpc-message="))
@@ -513,13 +536,16 @@ export const main = (): i32 => {
   measure(t, new Shape("another content type, streamed", "Echo", "", one, ":status=415", "text/plain"))
   const quiet = new Shape("a deadline passed in a stream", "Quiet", "3m", one, "grpc-status=4")
   quiet.ends = false
+  quiet.waits = true
   measure(t, quiet)
   const cancelled = new Shape("a cancelled call", "Held", "", one, "")
   cancelled.cancels = true
+  cancelled.waits = true
   measure(t, cancelled)
   const left = new Shape("a cancelled stream", "Quiet", "", one, "")
   left.cancels = true
   left.ends = false
+  left.waits = true
   measure(t, left)
 
   return t.done()

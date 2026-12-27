@@ -27,16 +27,20 @@ const INITIAL_WINDOW: i32 = 4
 /** The lengths of call `call`'s messages: none is another's, and one is empty. */
 const lengths = (call: i32): i32[] => [1 + call, 260 + 7 * call, 0, 90 + 11 * call, 5]
 
-/** The letters that end call `call`'s status message. */
+/** The status that ends call `call`: 13, 12, 11, 10. */
+const statusOf = (call: i32): i32 => GRPC_INTERNAL - call
+
+/** The letters that end call `call`'s status message: call 1's is shorter than call 0's, call 2's the longest, and call 3's shorter again. */
 const tail = (call: i32): string => {
+  const more: i32[] = [3, 0, 5, 1]
   let out: string = "abcdefgh"
-  for (let k: i32 = 0; k < call; k++) {
+  for (let k: i32 = 0; k < more[call]; k++) {
     out = `${out}abcdefgh`
   }
   return out
 }
 
-/** The status message that ends call `call`, longer for a later one, with bytes that need escapes. */
+/** The status message that ends call `call`, with bytes that need escapes. */
 const reason = (call: i32): string => `call ${call}: 100% é ${tail(call)}`
 
 /** `reason(call)` as `grpc-message` carries it. */
@@ -99,6 +103,7 @@ class WindowRig {
     const router = new Router(new RouterLimits())
     router.add("POST", "/m.S/Full")
     router.add("POST", "/m.S/Late")
+    router.add("POST", "/m.S/Bare")
     const limits = new HttpServerLimits()
     limits.requests = requests
     this.h = new HttpServer(limits, router)
@@ -110,7 +115,7 @@ class WindowRig {
     this.late = []
   }
 
-  /** One turn of the server's loop and the program's answers: `Full` sends every message and its status at once. */
+  /** One turn of the server's loop and the program's answers: `Full` sends every message and its status at once, and `Bare` the same with no status message. */
   step(): void {
     this.h.wait(1)
     while (this.h.ready()) {
@@ -127,7 +132,7 @@ class WindowRig {
       if (r.route === 1) {
         this.late.push(r)
       } else {
-        this.grpc.finish(r, GRPC_INTERNAL, reason(call))
+        this.grpc.finish(r, statusOf(call), r.route === 2 ? "" : reason(call))
       }
     }
     if (this.late.length > 0) {
@@ -306,12 +311,12 @@ class WindowClient {
   }
 }
 
-/** Checks that `a` is all of call `call`'s answer, ended by its own status and message. */
-const whole = (t: Suite, name: string, a: Answer, call: i32): void => {
+/** Checks that `a` is all of call `call`'s answer, ended by its own status and by `message`. */
+const whole = (t: Suite, name: string, a: Answer, call: i32, message: string): void => {
   t.ok(`${name}: every byte of its messages`, same(a.data, wanted(call)))
   t.ok(`${name}: nothing past the window`, !a.overrun)
-  t.ok(`${name}: its status`, a.status === "13")
-  t.ok(`${name}: its message`, a.message === escaped(call))
+  t.ok(`${name}: its status`, a.status === `${statusOf(call)}`)
+  t.ok(`${name}: its message`, a.message === message)
 }
 
 /** One call whose five messages and status all wait, let through three bytes at a time. */
@@ -321,7 +326,7 @@ const slowly = (t: Suite): void => {
   t.ok("a slow reader: the call is taken", c.taken(1))
   t.ok("a slow reader: nothing leaves on a closed window", a.data.length === 0 && !a.ended)
   t.ok("a slow reader: the answer ends", c.drain(0, 3))
-  whole(t, "a slow reader", a, 0)
+  whole(t, "a slow reader", a, 0, escaped(0))
 }
 
 /** Four calls at once, every one answered before a byte of any leaves. */
@@ -333,7 +338,20 @@ const together = (t: Suite): void => {
   t.ok("four calls at once: all are taken", c.taken(4))
   t.ok("four calls at once: every answer ends", c.drain(0, 7))
   for (let k: i32 = 0; k < 4; k++) {
-    whole(t, `four calls at once, call ${k}`, c.answers[k], k)
+    whole(t, `four calls at once, call ${k}`, c.answers[k], k, escaped(k))
+  }
+}
+
+/** Four calls one after another at one index: each status and status message is the call's own, whatever the one before it left. */
+const inTurn = (t: Suite): void => {
+  const c = new WindowClient(new WindowRig(4))
+  for (let k: i32 = 0; k < 4; k++) {
+    const bare: boolean = k === 1
+    c.call(bare ? "Bare" : "Full", "", 0)
+    t.ok(`one after another, call ${k}: it is taken`, c.taken(k + 1))
+    t.ok(`one after another, call ${k}: at the same index`, c.rig.indexes[k] === c.rig.indexes[0])
+    t.ok(`one after another, call ${k}: the answer ends`, c.drain(k, 50))
+    whole(t, `one after another, call ${k}`, c.answers[k], k, bare ? "" : escaped(k))
   }
 }
 
@@ -346,7 +364,7 @@ const afterReset = (t: Suite): void => {
   t.ok("after a reset: the second call is taken", c.taken(2))
   t.ok("after a reset: the second call has the first one's index", c.rig.indexes[1] === c.rig.indexes[0])
   t.ok("after a reset: the second answer ends", c.drain(1, 3))
-  whole(t, "after a reset", c.answers[1], 1)
+  whole(t, "after a reset", c.answers[1], 1, escaped(1))
   t.ok("after a reset: nothing more of the first", first.data.length === 0 && first.status === "")
 }
 
@@ -366,13 +384,14 @@ const afterDeadline = (t: Suite): void => {
   t.ok("after a deadline: the second call is taken", c.taken(2))
   t.ok("after a deadline: the second call has the first one's index", c.rig.indexes[1] === c.rig.indexes[0])
   t.ok("after a deadline: the second answer ends", c.drain(1, 3))
-  whole(t, "after a deadline", c.answers[1], 1)
+  whole(t, "after a deadline", c.answers[1], 1, escaped(1))
 }
 
 export const main = (): i32 => {
   const t = new Suite("grpc window")
   slowly(t)
   together(t)
+  inTurn(t)
   afterReset(t)
   afterDeadline(t)
   return t.done()
