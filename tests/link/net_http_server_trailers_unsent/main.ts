@@ -3,7 +3,7 @@
 // HTTP/1.1 and HTTP/3 the client gets the whole response without them and the
 // call answers `HANDLER_REFUSED`: the client chose the version, so the call may
 // not end the program, and the same connection serves the next request.
-// docs/security/http-server.md, HTTPSRV-41.
+// docs/security/http-server.md, HTTPSRV-42.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { netClose } from "nish:net"

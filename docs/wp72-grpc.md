@@ -72,7 +72,7 @@ HTTP/3 the same call sends no trailers until a profile asks for it: chunked
 trailers on HTTP/1.1 and a trailing HEADERS frame on HTTP/3 are each their own
 change to a carrier. It was a panic there as first built, which a client could
 cause by its choice of version; it now ends the answer without them and answers
-`HANDLER_REFUSED` (HTTPSRV-41 in [the record](security/http-server.md)).
+`HANDLER_REFUSED` (HTTPSRV-42 in [the record](security/http-server.md)).
 
 ## 4. `nish/net/grpc`: unary calls (S3)
 

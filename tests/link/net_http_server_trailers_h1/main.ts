@@ -1,6 +1,6 @@
 // Trailers on an HTTP/1.1 response end it as `end` does, whole and without
 // them, and answer HANDLER_REFUSED: the client chose the version, so the call
-// may not end the program. docs/security/http-server.md, HTTPSRV-41.
+// may not end the program. docs/security/http-server.md, HTTPSRV-42.
 import { netRead } from "nish:net"
 import { HANDLER_REFUSED } from "nish/net/handler"
 import { HTTP1_CHUNKED } from "nish/net/http1-codec"

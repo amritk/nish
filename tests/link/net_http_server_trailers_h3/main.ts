@@ -1,7 +1,7 @@
 // Trailers on an HTTP/3 response end it as `end` does, whole and without
 // them, and answer HANDLER_REFUSED: the client chose the version, so the call
 // may not end the program. The rig answers `GET /trailers` with a body and a
-// trailer section. docs/security/http-server.md, HTTPSRV-41.
+// trailer section. docs/security/http-server.md, HTTPSRV-42.
 import { secret, wipe } from "nish:secret"
 import { HANDLER_REFUSED } from "nish/net/handler"
 import { H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER, H3_FRAME_HEADERS } from "nish/net/http3-frame"

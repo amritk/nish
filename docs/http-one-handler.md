@@ -279,7 +279,7 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
   carrier's chunked trailers and HTTP/3's trailing HEADERS are not wired
   through the façade. The client picks the version, so this is no panic: the
   answer ends as `end` ends it, and the call answers `HANDLER_REFUSED`
-  (HTTPSRV-41 in [the record](security/http-server.md)).
+  (HTTPSRV-42 in [the record](security/http-server.md)).
 
 ### 2.5 The request view
 
