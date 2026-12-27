@@ -287,6 +287,7 @@ struct JsonSchemaRun (class) size=128 align=8
   method begin -> @nish.JsonSchemaRun.begin
   method here -> @nish.JsonSchemaRun.here
   method leave -> @nish.JsonSchemaRun.leave
+  method keeps -> @nish.JsonSchemaRun.keeps
   method path -> @nish.JsonSchemaRun.path
   method name -> @nish.JsonSchemaRun.name
   method schemaText -> @nish.JsonSchemaRun.schemaText
@@ -1866,8 +1867,8 @@ function JsonSchemaRun.here(this: JsonSchemaRun, node: i32, extra: i32): void ->
 function JsonSchemaRun.leave(this: JsonSchemaRun): void -> @nish.JsonSchemaRun.leave [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.JsonSchemaRun.has nish.cell nish.cutTo$i32 nish.popCell
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.has#0 nish.JsonSchemaRun.has#0
+  calls: nish.JsonSchemaRun.has nish.JsonSchemaRun.keeps nish.cell nish.cutTo$i32 nish.popCell
+  pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.has#0 nish.JsonSchemaRun.has#0 nish.JsonSchemaRun.keeps#0
   stackSites=0 stackLocals=0
   local -3:11 passed: boolean (const)
   callee -3:30 JsonSchemaRun.has -> @nish.JsonSchemaRun.has
@@ -1884,11 +1885,16 @@ function JsonSchemaRun.leave(this: JsonSchemaRun): void -> @nish.JsonSchemaRun.l
   callee +11:18 popCell -> @nish.popCell
   callee +12:17 popCell -> @nish.popCell
   callee +13:16 cell -> @nish.cell
-  local +19:11 kind: i32 (const)
-  callee +19:23 cell -> @nish.cell
-  local +20:11 conjunct: boolean (const)
-  callee +28:8 JsonSchemaRun.has -> @nish.JsonSchemaRun.has
-  callee +31:7 cutTo<i32> -> @nish.cutTo$i32
+  callee +15:46 JsonSchemaRun.has -> @nish.JsonSchemaRun.has
+  callee +15:78 JsonSchemaRun.keeps -> @nish.JsonSchemaRun.keeps
+  callee +16:7 cutTo<i32> -> @nish.cutTo$i32
+function JsonSchemaRun.keeps(this: JsonSchemaRun, passed: boolean): boolean -> @nish.JsonSchemaRun.keeps [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.cell
+  pointer this: size=128 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 kind: i32 (const)
+  callee +0:23 cell -> @nish.cell
 function JsonSchemaRun.path(this: JsonSchemaRun): string -> @nish.JsonSchemaRun.path [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonSchemaRun.name nish.addSizes nish.cell nish.jsonPointerEscape nish.reachLabel nish.timesSizes nish_alloc_struct nish_array_grow nish_str_from_i32
@@ -2078,8 +2084,8 @@ function JsonSchemaRun.compare(this: JsonSchemaRun, kind: i32, a: i32, strict: i
   local +8:11 most: boolean (const)
   local +9:11 open: boolean (const)
   local +10:11 passed: boolean (const)
-  local +11:11 sign: string (const)
-  callee +12:9 JsonSchemaRun.explains -> @nish.JsonSchemaRun.explains
+  callee +11:9 JsonSchemaRun.explains -> @nish.JsonSchemaRun.explains
+  local +12:13 sign: string (const)
   callee +13:7 JsonSchemaRun.settle -> @nish.JsonSchemaRun.settle
 function JsonSchemaRun.divide(this: JsonSchemaRun, a: i32, b: i32): void -> @nish.JsonSchemaRun.divide [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
