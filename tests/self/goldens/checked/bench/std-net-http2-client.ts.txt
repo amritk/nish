@@ -4,7 +4,7 @@ entry: bench/std-net-http2-client.ts
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 87:10 wrappingAdd from "nish:unsafe"
-unsafe call 1722:26 wrappingAdd (node 6684)
+unsafe call 1720:26 wrappingAdd (node 6696)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -30,6 +30,11 @@ const HPACK_EOS: i32 = 256
 const HPACK_HUFFMAN_MAX_BITS: i32 = 30
 const HPACK_REPEAT_FIELDS: i32 = 64
 const HPACK_REPEAT_OCTETS: i32 = 1024
+const HPACK_REP_INDEXED: i32 = 0
+const HPACK_REP_INCREMENTAL: i32 = 1
+const HPACK_REP_SIZE_UPDATE: i32 = 2
+const HPACK_REP_NEVER: i32 = 3
+const HPACK_REP_WITHOUT: i32 = 4
 const HPACK_FIELD_CLASSES: i32 = 24
 struct HpackHuffman (class) size=48 align=8 exported
   field codes: i32[] index=0 offset=0
@@ -579,7 +584,7 @@ function HpackTable.resize(this: HpackTable, maxSize: i32): void -> @nish.HpackT
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.HpackTable.evictTo#0
   stackSites=0 stackLocals=0
   callee +1:5 HpackTable.evictTo -> @nish.HpackTable.evictTo
-function hpackRepresentationOf(b: i32): HpackRep -> @nish.hpackRepresentationOf
+function hpackRepresentationOf(b: i32): i32 -> @nish.hpackRepresentationOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function HpackWork.constructor(this: HpackWork): void -> @nish.HpackWork.constructor [exported constructor]
@@ -755,8 +760,8 @@ function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @
   local -29:13 at: i32 (const)
   callee -22:11 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -17:13 at: i32 (const)
-  local -13:13 rep: HpackRep (const)
-  callee -13:29 hpackRepresentationOf -> @nish.hpackRepresentationOf
+  local -13:13 rep: i32 (const)
+  callee -13:24 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -7:17 size: i32 (const)
   callee -7:29 hpackDecodeInteger -> @nish.hpackDecodeInteger
   callee +1:11 HpackTable.resize -> @nish.HpackTable.resize
@@ -1502,6 +1507,9 @@ const H2_CLIENT_BLOCK_START: i32 = 16384
 const H2_CLIENT_CONTROL_RESERVE: i32 = 128
 const H2_CLIENT_RECENT_CLOSED: i32 = 16
 const H2_CLIENT_LAST_ID: i32 = 2147483647
+const H2_CLIENT_STATE_SETTINGS: i32 = 0
+const H2_CLIENT_STATE_OPEN: i32 = 1
+const H2_CLIENT_STATE_FAILED: i32 = 2
 const H2_CLIENT_ZERO: i32 = 0
 const H2_CLIENT_SETTINGS_SIZE: i32 = 30
 const H2_CLIENT_TABLE_SIZE_ZERO: u8 = 32
@@ -1577,7 +1585,7 @@ struct Http2ClientConnection (class) size=280 align=8 exported
   field blockError: i32 index=38 offset=248 initialized
   field closedAt: i32 index=39 offset=252 initialized
   field resetCredit: i32 index=40 offset=256
-  field state: H2ClientState index=41 offset=260 initialized
+  field state: i32 index=41 offset=260
   field endStream: boolean index=42 offset=264 initialized
   field resetByPeer: boolean index=43 offset=265 initialized
   field notProcessed: boolean index=44 offset=266 initialized
@@ -1828,7 +1836,7 @@ function Http2ClientConnection.openable(this: Http2ClientConnection): i32 -> @ni
   calls: llvm.smin.i64 nish.Http2ClientConnection.leaving
   pointer this: size=280 writesThrough=false captured=false passedTo=nish.Http2ClientConnection.leaving#0
   stackSites=0 stackLocals=0
-  callee +0:48 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
+  callee +0:50 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
   local +3:11 slots: i32 (const)
   local +4:11 peer: i32 (const)
   local +5:11 cap: i32 (const)
@@ -1839,7 +1847,7 @@ function Http2ClientConnection.isDone(this: Http2ClientConnection): boolean -> @
   pointer this: size=280 writesThrough=false captured=false passedTo=nish.Http2ClientConnection.wantsWrite#0 nish.Http2ClientConnection.leaving#0
   stackSites=0 stackLocals=0
   callee +0:9 Http2ClientConnection.wantsWrite -> @nish.Http2ClientConnection.wantsWrite
-  callee +3:52 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
+  callee +3:54 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
 function Http2ClientConnection.leaving(this: Http2ClientConnection): boolean -> @nish.Http2ClientConnection.leaving [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=280 writesThrough=false captured=false
@@ -2449,7 +2457,7 @@ function Http2ClientConnection.request(this: Http2ClientConnection, names: u8[][
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.HttpFields.readRequest#2 nish.Http2ClientConnection.sendHead#3
   stackSites=0 stackLocals=0
   local -12:11 last: i32 (const)
-  callee -11:48 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
+  callee -11:50 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
   local -8:11 outgoing: HttpFields (const)
   callee -6:7 HttpFields.readRequest -> @nish.HttpFields.readRequest
   callee -5:7 httpFieldsCheckOutgoing -> @nish.httpFieldsCheckOutgoing

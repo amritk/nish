@@ -12257,248 +12257,248 @@ unsafe import 60:24 uncheckedSet from "nish:unsafe"
 unsafe import 60:38 wrappingAdd from "nish:unsafe"
 unsafe import 60:51 wrappingMul from "nish:unsafe"
 unsafe import 60:64 wrappingSub from "nish:unsafe"
-unsafe call 270:9 uncheckedGet (node 604)
-unsafe call 271:10 uncheckedGet (node 615)
-unsafe call 272:10 uncheckedGet (node 631)
-unsafe call 273:10 uncheckedGet (node 647)
-unsafe call 283:3 wrappingMul (node 672)
-unsafe call 292:9 uncheckedGet (node 705)
-unsafe call 293:10 uncheckedGet (node 716)
-unsafe call 294:10 uncheckedGet (node 736)
-unsafe call 295:10 uncheckedGet (node 756)
-unsafe call 296:10 uncheckedGet (node 776)
-unsafe call 297:10 uncheckedGet (node 796)
-unsafe call 298:10 uncheckedGet (node 816)
-unsafe call 299:10 uncheckedGet (node 836)
-unsafe call 303:3 uncheckedSet (node 874)
-unsafe call 304:3 uncheckedSet (node 886)
-unsafe call 305:3 uncheckedSet (node 906)
-unsafe call 306:3 uncheckedSet (node 926)
-unsafe call 307:3 uncheckedSet (node 946)
-unsafe call 308:3 uncheckedSet (node 966)
-unsafe call 309:3 uncheckedSet (node 986)
-unsafe call 310:3 uncheckedSet (node 1006)
-unsafe call 376:9 uncheckedGet (node 1316)
-unsafe call 376:38 uncheckedGet (node 1324)
-unsafe call 593:20 uncheckedGet (node 2125)
-unsafe call 597:20 uncheckedGet (node 2149)
-unsafe call 598:20 uncheckedGet (node 2163)
-unsafe call 599:5 uncheckedSet (node 2170)
-unsafe call 605:5 uncheckedSet (node 2229)
-unsafe call 686:5 uncheckedSet (node 2581)
-unsafe call 687:5 uncheckedSet (node 2589)
-unsafe call 699:35 uncheckedGet (node 2659)
-unsafe call 723:7 uncheckedSet (node 2837)
-unsafe call 728:23 uncheckedGet (node 2896)
-unsafe call 730:7 uncheckedSet (node 2907)
-unsafe call 730:44 uncheckedGet (node 2921)
-unsafe call 738:22 uncheckedGet (node 2957)
-unsafe call 739:7 uncheckedSet (node 2964)
-unsafe call 746:22 uncheckedGet (node 3017)
-unsafe call 750:29 uncheckedGet (node 3045)
-unsafe call 754:7 uncheckedSet (node 3061)
-unsafe call 755:7 uncheckedSet (node 3075)
-unsafe call 760:20 uncheckedGet (node 3116)
-unsafe call 761:5 uncheckedSet (node 3123)
-unsafe call 762:5 uncheckedSet (node 3133)
-unsafe call 767:19 uncheckedGet (node 3148)
-unsafe call 768:19 uncheckedGet (node 3160)
-unsafe call 772:3 uncheckedSet (node 3188)
-unsafe call 780:25 uncheckedGet (node 3241)
-unsafe call 780:52 uncheckedGet (node 3247)
-unsafe call 781:7 uncheckedSet (node 3257)
-unsafe call 781:32 uncheckedGet (node 3263)
-unsafe call 782:7 uncheckedSet (node 3270)
-unsafe call 785:7 uncheckedSet (node 3283)
-unsafe call 785:32 uncheckedGet (node 3289)
-unsafe call 791:24 uncheckedGet (node 3314)
-unsafe call 792:41 uncheckedGet (node 3328)
-unsafe call 792:68 uncheckedGet (node 3334)
-unsafe call 793:27 uncheckedGet (node 3350)
-unsafe call 797:7 uncheckedSet (node 3378)
-unsafe call 798:7 uncheckedSet (node 3388)
-unsafe call 801:27 uncheckedGet (node 3406)
-unsafe call 805:7 uncheckedSet (node 3434)
-unsafe call 811:3 uncheckedSet (node 3448)
-unsafe call 813:21 uncheckedGet (node 3480)
-unsafe call 813:40 uncheckedGet (node 3485)
-unsafe call 817:5 uncheckedSet (node 3501)
-unsafe call 834:25 uncheckedGet (node 3580)
-unsafe call 917:22 uncheckedGet (node 3997)
-unsafe call 1378:7 uncheckedSet (node 6074)
-unsafe call 1404:9 uncheckedSet (node 6237)
-unsafe call 1405:9 uncheckedSet (node 6255)
-unsafe call 1406:9 uncheckedSet (node 6282)
-unsafe call 1407:9 uncheckedSet (node 6309)
-unsafe call 1609:21 uncheckedGet (node 7370)
-unsafe call 1610:5 uncheckedSet (node 7377)
-unsafe call 1611:5 uncheckedSet (node 7385)
-unsafe call 1644:24 uncheckedGet (node 7556)
-unsafe call 1657:13 uncheckedGet (node 7617)
-unsafe call 1661:16 uncheckedGet (node 7637)
-unsafe call 1689:14 uncheckedGet (node 7797)
-unsafe call 1762:25 uncheckedGet (node 8226)
-unsafe call 1763:9 uncheckedSet (node 8233)
-unsafe call 1764:9 uncheckedSet (node 8241)
-unsafe call 1811:18 uncheckedGet (node 8561)
-unsafe call 1825:9 uncheckedSet (node 8637)
-unsafe call 1827:37 uncheckedGet (node 8667)
-unsafe call 1828:25 uncheckedGet (node 8682)
-unsafe call 1830:25 uncheckedGet (node 8702)
-unsafe call 1830:56 uncheckedGet (node 8710)
-unsafe call 1832:25 uncheckedGet (node 8730)
-unsafe call 1836:9 uncheckedSet (node 8750)
-unsafe call 1837:9 uncheckedSet (node 8760)
-unsafe call 1847:11 uncheckedSet (node 8849)
-unsafe call 1847:57 uncheckedGet (node 8860)
-unsafe call 1848:11 uncheckedSet (node 8867)
-unsafe call 1852:30 uncheckedGet (node 8889)
-unsafe call 1853:9 uncheckedSet (node 8896)
-unsafe call 1855:24 uncheckedGet (node 8913)
-unsafe call 1859:9 uncheckedSet (node 8929)
-unsafe call 1924:28 uncheckedGet (node 9310)
-unsafe call 1925:28 uncheckedGet (node 9322)
-unsafe call 1926:9 uncheckedSet (node 9331)
-unsafe call 1927:9 uncheckedSet (node 9341)
-unsafe call 1994:11 uncheckedSet (node 9749)
-unsafe call 1994:41 uncheckedGet (node 9759)
-unsafe call 2001:9 uncheckedSet (node 9792)
-unsafe call 2001:39 uncheckedGet (node 9802)
-unsafe call 2008:25 uncheckedGet (node 9838)
-unsafe call 2009:25 uncheckedGet (node 9865)
-unsafe call 2013:9 uncheckedSet (node 9881)
-unsafe call 2014:9 uncheckedSet (node 9891)
-unsafe call 2022:11 uncheckedSet (node 9978)
-unsafe call 2022:38 uncheckedGet (node 9986)
-unsafe call 2023:11 uncheckedSet (node 9993)
-unsafe call 2025:11 uncheckedSet (node 10027)
-unsafe call 2025:38 uncheckedGet (node 10035)
-unsafe call 2026:11 uncheckedSet (node 10042)
-unsafe call 2035:23 uncheckedGet (node 10098)
-unsafe call 2036:23 uncheckedGet (node 10125)
-unsafe call 2040:7 uncheckedSet (node 10141)
-unsafe call 2041:7 uncheckedSet (node 10151)
-unsafe call 2046:7 uncheckedSet (node 10189)
-unsafe call 2046:37 uncheckedGet (node 10199)
-unsafe call 2053:22 uncheckedGet (node 10234)
-unsafe call 2054:24 uncheckedGet (node 10246)
-unsafe call 2055:23 uncheckedGet (node 10262)
-unsafe call 2059:7 uncheckedSet (node 10278)
-unsafe call 2133:30 uncheckedGet (node 10690)
-unsafe call 2134:9 uncheckedSet (node 10697)
-unsafe call 2136:24 uncheckedGet (node 10714)
-unsafe call 2140:9 uncheckedSet (node 10730)
-unsafe call 2148:9 uncheckedSet (node 10788)
-unsafe call 2150:37 uncheckedGet (node 10818)
-unsafe call 2151:25 uncheckedGet (node 10833)
-unsafe call 2153:25 uncheckedGet (node 10853)
-unsafe call 2153:56 uncheckedGet (node 10861)
-unsafe call 2155:25 uncheckedGet (node 10881)
-unsafe call 2159:9 uncheckedSet (node 10901)
-unsafe call 2160:9 uncheckedSet (node 10911)
-unsafe call 2181:11 uncheckedSet (node 11063)
-unsafe call 2181:57 uncheckedGet (node 11074)
-unsafe call 2182:11 uncheckedSet (node 11081)
-unsafe call 2254:9 uncheckedSet (node 11487)
-unsafe call 2255:9 uncheckedSet (node 11501)
-unsafe call 2256:9 uncheckedSet (node 11517)
-unsafe call 2257:9 uncheckedSet (node 11534)
-unsafe call 2308:22 uncheckedGet (node 11743)
-unsafe call 2339:13 uncheckedGet (node 11914)
-unsafe call 2387:20 uncheckedGet (node 12138)
-unsafe call 2391:5 uncheckedSet (node 12158)
-unsafe call 2392:5 uncheckedSet (node 12171)
-unsafe call 2462:22 uncheckedGet (node 12571)
-unsafe call 2466:22 uncheckedGet (node 12596)
-unsafe call 2467:22 uncheckedGet (node 12610)
-unsafe call 2468:7 uncheckedSet (node 12619)
-unsafe call 2471:28 uncheckedGet (node 12656)
-unsafe call 2472:47 uncheckedGet (node 12682)
-unsafe call 2488:22 uncheckedGet (node 12787)
-unsafe call 2492:22 uncheckedGet (node 12812)
-unsafe call 2493:22 uncheckedGet (node 12826)
-unsafe call 2494:7 uncheckedSet (node 12835)
-unsafe call 2498:36 uncheckedGet (node 12891)
-unsafe call 2694:7 uncheckedSet (node 14049)
-unsafe call 2701:22 uncheckedGet (node 14108)
-unsafe call 2705:28 uncheckedGet (node 14146)
-unsafe call 2706:15 uncheckedGet (node 14155)
-unsafe call 2709:24 uncheckedGet (node 14179)
-unsafe call 2710:24 uncheckedGet (node 14193)
-unsafe call 2713:25 uncheckedGet (node 14236)
-unsafe call 2715:31 uncheckedGet (node 14267)
-unsafe call 2717:23 uncheckedGet (node 14287)
-unsafe call 2719:24 uncheckedGet (node 14321)
-unsafe call 2740:11 uncheckedSet (node 14491)
-unsafe call 3011:29 uncheckedGet (node 15797)
-unsafe call 3092:11 uncheckedSet (node 16347)
-unsafe call 3118:5 uncheckedSet (node 16508)
-unsafe call 3237:5 uncheckedSet (node 16807)
-unsafe call 3237:30 uncheckedGet (node 16813)
-unsafe call 3461:22 uncheckedGet (node 17990)
-unsafe call 3516:22 uncheckedGet (node 18281)
-unsafe call 3549:9 uncheckedSet (node 18450)
-unsafe call 3554:32 uncheckedGet (node 18496)
-unsafe call 3573:13 uncheckedSet (node 18635)
-unsafe call 3603:9 uncheckedSet (node 18782)
-unsafe call 3690:9 uncheckedSet (node 19215)
-unsafe call 3719:9 uncheckedSet (node 19388)
-unsafe call 3821:26 uncheckedGet (node 19961)
-unsafe call 3894:26 uncheckedGet (node 20270)
-unsafe call 3934:30 uncheckedGet (node 20574)
-unsafe call 3977:30 uncheckedGet (node 20848)
-unsafe call 3983:22 uncheckedGet (node 20876)
-unsafe call 4209:34 uncheckedGet (node 21802)
-unsafe call 4209:66 uncheckedGet (node 21813)
-unsafe call 4210:35 uncheckedGet (node 21834)
-unsafe call 4210:71 uncheckedGet (node 21847)
-unsafe call 4361:14 wrappingAdd (node 22594)
-unsafe call 4363:22 uncheckedGet (node 22624)
-unsafe call 4369:18 wrappingSub (node 22660)
-unsafe call 4370:13 uncheckedSet (node 22667)
-unsafe call 4371:18 wrappingAdd (node 22683)
-unsafe call 4372:17 uncheckedGet (node 22692)
-unsafe call 4375:20 wrappingSub (node 22725)
-unsafe call 4376:15 uncheckedSet (node 22732)
-unsafe call 4377:20 wrappingAdd (node 22748)
-unsafe call 4378:19 uncheckedGet (node 22757)
-unsafe call 4381:22 wrappingSub (node 22790)
-unsafe call 4382:17 uncheckedSet (node 22797)
-unsafe call 4383:22 wrappingAdd (node 22813)
-unsafe call 4384:21 uncheckedGet (node 22822)
-unsafe call 4391:20 wrappingSub (node 22860)
-unsafe call 4394:19 uncheckedGet (node 22869)
-unsafe call 4406:18 wrappingSub (node 22936)
-unsafe call 4409:17 uncheckedSet (node 22963)
-unsafe call 4410:22 wrappingAdd (node 22979)
-unsafe call 4411:21 uncheckedGet (node 22988)
-unsafe call 4427:20 wrappingSub (node 23082)
-unsafe call 4428:28 uncheckedGet (node 23094)
-unsafe call 4431:22 wrappingSub (node 23129)
-unsafe call 4433:21 uncheckedGet (node 23138)
-unsafe call 4445:20 wrappingSub (node 23204)
-unsafe call 4450:20 wrappingSub (node 23264)
-unsafe call 4460:19 uncheckedGet (node 23297)
-unsafe call 4461:33 wrappingAdd (node 23315)
-unsafe call 4475:24 wrappingAdd (node 23374)
-unsafe call 4476:26 wrappingAdd (node 23383)
-unsafe call 4479:19 uncheckedSet (node 23395)
-unsafe call 4479:41 uncheckedGet (node 23401)
-unsafe call 4480:24 wrappingAdd (node 23410)
-unsafe call 4481:26 wrappingAdd (node 23419)
-unsafe call 4486:41 uncheckedGet (node 23440)
-unsafe call 4491:24 wrappingAdd (node 23501)
-unsafe call 4494:19 uncheckedSet (node 23513)
-unsafe call 4495:24 wrappingAdd (node 23527)
-unsafe call 4502:19 uncheckedSet (node 23556)
-unsafe call 4502:41 uncheckedGet (node 23562)
-unsafe call 4503:24 wrappingAdd (node 23571)
-unsafe call 4504:26 wrappingAdd (node 23580)
-unsafe call 4515:16 wrappingAdd (node 23639)
-unsafe call 4535:28 uncheckedGet (node 23768)
-unsafe call 4571:9 uncheckedSet (node 23933)
-unsafe call 4657:11 uncheckedSet (node 24430)
-unsafe call 4657:33 uncheckedGet (node 24436)
+unsafe call 268:9 uncheckedGet (node 617)
+unsafe call 269:10 uncheckedGet (node 628)
+unsafe call 270:10 uncheckedGet (node 644)
+unsafe call 271:10 uncheckedGet (node 660)
+unsafe call 281:3 wrappingMul (node 685)
+unsafe call 290:9 uncheckedGet (node 718)
+unsafe call 291:10 uncheckedGet (node 729)
+unsafe call 292:10 uncheckedGet (node 749)
+unsafe call 293:10 uncheckedGet (node 769)
+unsafe call 294:10 uncheckedGet (node 789)
+unsafe call 295:10 uncheckedGet (node 809)
+unsafe call 296:10 uncheckedGet (node 829)
+unsafe call 297:10 uncheckedGet (node 849)
+unsafe call 301:3 uncheckedSet (node 887)
+unsafe call 302:3 uncheckedSet (node 899)
+unsafe call 303:3 uncheckedSet (node 919)
+unsafe call 304:3 uncheckedSet (node 939)
+unsafe call 305:3 uncheckedSet (node 959)
+unsafe call 306:3 uncheckedSet (node 979)
+unsafe call 307:3 uncheckedSet (node 999)
+unsafe call 308:3 uncheckedSet (node 1019)
+unsafe call 374:9 uncheckedGet (node 1329)
+unsafe call 374:38 uncheckedGet (node 1337)
+unsafe call 591:20 uncheckedGet (node 2138)
+unsafe call 595:20 uncheckedGet (node 2162)
+unsafe call 596:20 uncheckedGet (node 2176)
+unsafe call 597:5 uncheckedSet (node 2183)
+unsafe call 603:5 uncheckedSet (node 2242)
+unsafe call 684:5 uncheckedSet (node 2594)
+unsafe call 685:5 uncheckedSet (node 2602)
+unsafe call 697:35 uncheckedGet (node 2672)
+unsafe call 721:7 uncheckedSet (node 2850)
+unsafe call 726:23 uncheckedGet (node 2909)
+unsafe call 728:7 uncheckedSet (node 2920)
+unsafe call 728:44 uncheckedGet (node 2934)
+unsafe call 736:22 uncheckedGet (node 2970)
+unsafe call 737:7 uncheckedSet (node 2977)
+unsafe call 744:22 uncheckedGet (node 3030)
+unsafe call 748:29 uncheckedGet (node 3058)
+unsafe call 752:7 uncheckedSet (node 3074)
+unsafe call 753:7 uncheckedSet (node 3088)
+unsafe call 758:20 uncheckedGet (node 3129)
+unsafe call 759:5 uncheckedSet (node 3136)
+unsafe call 760:5 uncheckedSet (node 3146)
+unsafe call 765:19 uncheckedGet (node 3161)
+unsafe call 766:19 uncheckedGet (node 3173)
+unsafe call 770:3 uncheckedSet (node 3201)
+unsafe call 778:25 uncheckedGet (node 3254)
+unsafe call 778:52 uncheckedGet (node 3260)
+unsafe call 779:7 uncheckedSet (node 3270)
+unsafe call 779:32 uncheckedGet (node 3276)
+unsafe call 780:7 uncheckedSet (node 3283)
+unsafe call 783:7 uncheckedSet (node 3296)
+unsafe call 783:32 uncheckedGet (node 3302)
+unsafe call 789:24 uncheckedGet (node 3327)
+unsafe call 790:41 uncheckedGet (node 3341)
+unsafe call 790:68 uncheckedGet (node 3347)
+unsafe call 791:27 uncheckedGet (node 3363)
+unsafe call 795:7 uncheckedSet (node 3391)
+unsafe call 796:7 uncheckedSet (node 3401)
+unsafe call 799:27 uncheckedGet (node 3419)
+unsafe call 803:7 uncheckedSet (node 3447)
+unsafe call 809:3 uncheckedSet (node 3461)
+unsafe call 811:21 uncheckedGet (node 3493)
+unsafe call 811:40 uncheckedGet (node 3498)
+unsafe call 815:5 uncheckedSet (node 3514)
+unsafe call 832:25 uncheckedGet (node 3593)
+unsafe call 915:22 uncheckedGet (node 4010)
+unsafe call 1376:7 uncheckedSet (node 6087)
+unsafe call 1402:9 uncheckedSet (node 6250)
+unsafe call 1403:9 uncheckedSet (node 6268)
+unsafe call 1404:9 uncheckedSet (node 6295)
+unsafe call 1405:9 uncheckedSet (node 6322)
+unsafe call 1607:21 uncheckedGet (node 7383)
+unsafe call 1608:5 uncheckedSet (node 7390)
+unsafe call 1609:5 uncheckedSet (node 7398)
+unsafe call 1642:24 uncheckedGet (node 7569)
+unsafe call 1655:13 uncheckedGet (node 7630)
+unsafe call 1659:16 uncheckedGet (node 7650)
+unsafe call 1687:14 uncheckedGet (node 7810)
+unsafe call 1760:25 uncheckedGet (node 8239)
+unsafe call 1761:9 uncheckedSet (node 8246)
+unsafe call 1762:9 uncheckedSet (node 8254)
+unsafe call 1809:18 uncheckedGet (node 8574)
+unsafe call 1823:9 uncheckedSet (node 8650)
+unsafe call 1825:37 uncheckedGet (node 8680)
+unsafe call 1826:25 uncheckedGet (node 8695)
+unsafe call 1828:25 uncheckedGet (node 8715)
+unsafe call 1828:56 uncheckedGet (node 8723)
+unsafe call 1830:25 uncheckedGet (node 8743)
+unsafe call 1834:9 uncheckedSet (node 8763)
+unsafe call 1835:9 uncheckedSet (node 8773)
+unsafe call 1845:11 uncheckedSet (node 8862)
+unsafe call 1845:57 uncheckedGet (node 8873)
+unsafe call 1846:11 uncheckedSet (node 8880)
+unsafe call 1850:30 uncheckedGet (node 8902)
+unsafe call 1851:9 uncheckedSet (node 8909)
+unsafe call 1853:24 uncheckedGet (node 8926)
+unsafe call 1857:9 uncheckedSet (node 8942)
+unsafe call 1922:28 uncheckedGet (node 9323)
+unsafe call 1923:28 uncheckedGet (node 9335)
+unsafe call 1924:9 uncheckedSet (node 9344)
+unsafe call 1925:9 uncheckedSet (node 9354)
+unsafe call 1992:11 uncheckedSet (node 9762)
+unsafe call 1992:41 uncheckedGet (node 9772)
+unsafe call 1999:9 uncheckedSet (node 9805)
+unsafe call 1999:39 uncheckedGet (node 9815)
+unsafe call 2006:25 uncheckedGet (node 9851)
+unsafe call 2007:25 uncheckedGet (node 9878)
+unsafe call 2011:9 uncheckedSet (node 9894)
+unsafe call 2012:9 uncheckedSet (node 9904)
+unsafe call 2020:11 uncheckedSet (node 9991)
+unsafe call 2020:38 uncheckedGet (node 9999)
+unsafe call 2021:11 uncheckedSet (node 10006)
+unsafe call 2023:11 uncheckedSet (node 10040)
+unsafe call 2023:38 uncheckedGet (node 10048)
+unsafe call 2024:11 uncheckedSet (node 10055)
+unsafe call 2033:23 uncheckedGet (node 10111)
+unsafe call 2034:23 uncheckedGet (node 10138)
+unsafe call 2038:7 uncheckedSet (node 10154)
+unsafe call 2039:7 uncheckedSet (node 10164)
+unsafe call 2044:7 uncheckedSet (node 10202)
+unsafe call 2044:37 uncheckedGet (node 10212)
+unsafe call 2051:22 uncheckedGet (node 10247)
+unsafe call 2052:24 uncheckedGet (node 10259)
+unsafe call 2053:23 uncheckedGet (node 10275)
+unsafe call 2057:7 uncheckedSet (node 10291)
+unsafe call 2131:30 uncheckedGet (node 10703)
+unsafe call 2132:9 uncheckedSet (node 10710)
+unsafe call 2134:24 uncheckedGet (node 10727)
+unsafe call 2138:9 uncheckedSet (node 10743)
+unsafe call 2146:9 uncheckedSet (node 10801)
+unsafe call 2148:37 uncheckedGet (node 10831)
+unsafe call 2149:25 uncheckedGet (node 10846)
+unsafe call 2151:25 uncheckedGet (node 10866)
+unsafe call 2151:56 uncheckedGet (node 10874)
+unsafe call 2153:25 uncheckedGet (node 10894)
+unsafe call 2157:9 uncheckedSet (node 10914)
+unsafe call 2158:9 uncheckedSet (node 10924)
+unsafe call 2179:11 uncheckedSet (node 11076)
+unsafe call 2179:57 uncheckedGet (node 11087)
+unsafe call 2180:11 uncheckedSet (node 11094)
+unsafe call 2252:9 uncheckedSet (node 11500)
+unsafe call 2253:9 uncheckedSet (node 11514)
+unsafe call 2254:9 uncheckedSet (node 11530)
+unsafe call 2255:9 uncheckedSet (node 11547)
+unsafe call 2306:22 uncheckedGet (node 11756)
+unsafe call 2337:13 uncheckedGet (node 11927)
+unsafe call 2385:20 uncheckedGet (node 12151)
+unsafe call 2389:5 uncheckedSet (node 12171)
+unsafe call 2390:5 uncheckedSet (node 12184)
+unsafe call 2460:22 uncheckedGet (node 12584)
+unsafe call 2464:22 uncheckedGet (node 12609)
+unsafe call 2465:22 uncheckedGet (node 12623)
+unsafe call 2466:7 uncheckedSet (node 12632)
+unsafe call 2469:28 uncheckedGet (node 12669)
+unsafe call 2470:47 uncheckedGet (node 12695)
+unsafe call 2486:22 uncheckedGet (node 12800)
+unsafe call 2490:22 uncheckedGet (node 12825)
+unsafe call 2491:22 uncheckedGet (node 12839)
+unsafe call 2492:7 uncheckedSet (node 12848)
+unsafe call 2496:36 uncheckedGet (node 12904)
+unsafe call 2692:7 uncheckedSet (node 14062)
+unsafe call 2699:22 uncheckedGet (node 14121)
+unsafe call 2703:28 uncheckedGet (node 14159)
+unsafe call 2704:15 uncheckedGet (node 14168)
+unsafe call 2707:24 uncheckedGet (node 14192)
+unsafe call 2708:24 uncheckedGet (node 14206)
+unsafe call 2711:25 uncheckedGet (node 14249)
+unsafe call 2713:31 uncheckedGet (node 14280)
+unsafe call 2715:23 uncheckedGet (node 14300)
+unsafe call 2717:24 uncheckedGet (node 14334)
+unsafe call 2738:11 uncheckedSet (node 14504)
+unsafe call 3009:29 uncheckedGet (node 15810)
+unsafe call 3090:11 uncheckedSet (node 16360)
+unsafe call 3116:5 uncheckedSet (node 16521)
+unsafe call 3235:5 uncheckedSet (node 16820)
+unsafe call 3235:30 uncheckedGet (node 16826)
+unsafe call 3457:22 uncheckedGet (node 18003)
+unsafe call 3512:22 uncheckedGet (node 18293)
+unsafe call 3545:9 uncheckedSet (node 18460)
+unsafe call 3550:32 uncheckedGet (node 18506)
+unsafe call 3569:13 uncheckedSet (node 18645)
+unsafe call 3599:9 uncheckedSet (node 18792)
+unsafe call 3686:9 uncheckedSet (node 19225)
+unsafe call 3715:9 uncheckedSet (node 19398)
+unsafe call 3817:26 uncheckedGet (node 19971)
+unsafe call 3890:26 uncheckedGet (node 20280)
+unsafe call 3930:30 uncheckedGet (node 20584)
+unsafe call 3973:30 uncheckedGet (node 20857)
+unsafe call 3979:22 uncheckedGet (node 20885)
+unsafe call 4205:34 uncheckedGet (node 21806)
+unsafe call 4205:66 uncheckedGet (node 21817)
+unsafe call 4206:35 uncheckedGet (node 21838)
+unsafe call 4206:71 uncheckedGet (node 21851)
+unsafe call 4357:14 wrappingAdd (node 22593)
+unsafe call 4359:22 uncheckedGet (node 22623)
+unsafe call 4365:18 wrappingSub (node 22659)
+unsafe call 4366:13 uncheckedSet (node 22666)
+unsafe call 4367:18 wrappingAdd (node 22682)
+unsafe call 4368:17 uncheckedGet (node 22691)
+unsafe call 4371:20 wrappingSub (node 22724)
+unsafe call 4372:15 uncheckedSet (node 22731)
+unsafe call 4373:20 wrappingAdd (node 22747)
+unsafe call 4374:19 uncheckedGet (node 22756)
+unsafe call 4377:22 wrappingSub (node 22789)
+unsafe call 4378:17 uncheckedSet (node 22796)
+unsafe call 4379:22 wrappingAdd (node 22812)
+unsafe call 4380:21 uncheckedGet (node 22821)
+unsafe call 4387:20 wrappingSub (node 22859)
+unsafe call 4390:19 uncheckedGet (node 22868)
+unsafe call 4402:18 wrappingSub (node 22935)
+unsafe call 4405:17 uncheckedSet (node 22962)
+unsafe call 4406:22 wrappingAdd (node 22978)
+unsafe call 4407:21 uncheckedGet (node 22987)
+unsafe call 4423:20 wrappingSub (node 23080)
+unsafe call 4424:28 uncheckedGet (node 23092)
+unsafe call 4427:22 wrappingSub (node 23127)
+unsafe call 4429:21 uncheckedGet (node 23136)
+unsafe call 4441:20 wrappingSub (node 23202)
+unsafe call 4446:20 wrappingSub (node 23262)
+unsafe call 4456:19 uncheckedGet (node 23295)
+unsafe call 4457:33 wrappingAdd (node 23313)
+unsafe call 4471:24 wrappingAdd (node 23372)
+unsafe call 4472:26 wrappingAdd (node 23381)
+unsafe call 4475:19 uncheckedSet (node 23393)
+unsafe call 4475:41 uncheckedGet (node 23399)
+unsafe call 4476:24 wrappingAdd (node 23408)
+unsafe call 4477:26 wrappingAdd (node 23417)
+unsafe call 4482:41 uncheckedGet (node 23438)
+unsafe call 4487:24 wrappingAdd (node 23499)
+unsafe call 4490:19 uncheckedSet (node 23511)
+unsafe call 4491:24 wrappingAdd (node 23525)
+unsafe call 4498:19 uncheckedSet (node 23554)
+unsafe call 4498:41 uncheckedGet (node 23560)
+unsafe call 4499:24 wrappingAdd (node 23569)
+unsafe call 4500:26 wrappingAdd (node 23578)
+unsafe call 4511:16 wrappingAdd (node 23637)
+unsafe call 4531:28 uncheckedGet (node 23766)
+unsafe call 4567:9 uncheckedSet (node 23930)
+unsafe call 4653:11 uncheckedSet (node 24426)
+unsafe call 4653:33 uncheckedGet (node 24432)
 const DEFLATE_STORE: i32 = 0 [exported]
 const DEFLATE_FAST: i32 = 1 [exported]
 const DEFLATE_DEFAULT: i32 = 6 [exported]
@@ -12542,8 +12542,15 @@ const INF_LIT_ENOUGH: i32 = 2342
 const INF_DIST_ENOUGH: i32 = 402
 const INF_FAST_ROOM: i32 = 290
 const INF_CL_BITS: i32 = 7
+const INF_S_BLOCK: i32 = 0
+const INF_S_STORED: i32 = 1
+const INF_S_HUFF: i32 = 2
+const INF_S_DONE: i32 = 3
 const DEFLATE_BYTE_TOPS: u64 = 9259542123273814144
 const DEFLATE_BYTE_ONES: u64 = 72340172838076673
+const INF_TABLE_LITLEN: i32 = 0
+const INF_TABLE_DIST: i32 = 1
+const INF_TABLE_CODELEN: i32 = 2
 const DEFLATE_ERR_LEVEL: i32 = -17 [exported]
 struct DeflateHuffmanScratch (class) size=48 align=8 exported
   field syms: i32[] index=0 offset=0 readonly
@@ -12646,7 +12653,7 @@ struct Inflater (class) size=160 align=8 exported
   field lengthExtra: i32[] index=12 offset=96 readonly
   field distBase: i32[] index=13 offset=104 readonly
   field distExtra: i32[] index=14 offset=112 readonly
-  field state: InflateState index=15 offset=120
+  field state: i32 index=15 offset=120
   field last: boolean index=16 offset=124
   field fixed: boolean index=17 offset=125
   field fixedStatus: i32 index=18 offset=128
@@ -13786,7 +13793,7 @@ function Inflater.reset(this: Inflater): void -> @nish.Inflater.reset [exported 
   sharedWrite: +0:5
   pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function Inflater.entryOf(this: Inflater, kind: InflateTableKind, s: i32, len: i32): i32 -> @nish.Inflater.entryOf [exported method]
+function Inflater.entryOf(this: Inflater, kind: i32, s: i32, len: i32): i32 -> @nish.Inflater.entryOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
   pointer this: size=160 writesThrough=false captured=false
@@ -13795,7 +13802,7 @@ function Inflater.entryOf(this: Inflater, kind: InflateTableKind, s: i32, len: i
   local +1:11 dx: i32[] (const)
   local +2:11 lb: i32[] (const)
   local +3:11 lx: i32[] (const)
-function Inflater.build(this: Inflater, t: InflateTable, lens: i32[], from: i32, n: i32, kind: InflateTableKind): i32 -> @nish.Inflater.build [exported method]
+function Inflater.build(this: Inflater, t: InflateTable, lens: i32[], from: i32, n: i32, kind: i32): i32 -> @nish.Inflater.build [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
@@ -13879,7 +13886,7 @@ function Inflater.build(this: Inflater, t: InflateTable, lens: i32[], from: i32,
   local +275:13 lead: i32 (const)
   local +283:13 remain: i32 (const)
   local +289:15 next: i32 (const)
-function Inflater.slowDecode(this: Inflater, t: InflateTable, kind: InflateTableKind, bb: u64, bc: i32): i32 -> @nish.Inflater.slowDecode [exported method]
+function Inflater.slowDecode(this: Inflater, t: InflateTable, kind: i32, bb: u64, bc: i32): i32 -> @nish.Inflater.slowDecode [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bb kind
   calls: nish.Inflater.entryOf
@@ -14012,7 +14019,7 @@ function Inflater.step(this: Inflater, src: u8[], inEnd: i32, more: boolean, out
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.fill#1 nish.Inflater.readDynamic#1 nish.Inflater.stored#1 nish.Inflater.huffman#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.stored#4 nish.Inflater.huffman#4
   stackSites=0 stackLocals=0
-  local -9:13 s: InflateState (const)
+  local -9:13 s: i32 (const)
   callee -3:16 Inflater.unread -> @nish.Inflater.unread
   local +3:15 saveBuf: u64 (const)
   local +4:15 saveCount: i32 (const)
@@ -14119,7 +14126,7 @@ function Inflater.huffman(this: Inflater, src: u8[], inEnd: i32, more: boolean, 
   local +275:15 gap: i32 (const)
   local +283:15 stop: i32 (const)
   local +285:13 from: i32 (let)
-function Inflater.lookup(this: Inflater, t: InflateTable, kind: InflateTableKind, entries: i32[], bb: u64, bc: i32): i32 -> @nish.Inflater.lookup [exported method]
+function Inflater.lookup(this: Inflater, t: InflateTable, kind: i32, entries: i32[], bb: u64, bc: i32): i32 -> @nish.Inflater.lookup [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bb bc kind
   calls: nish.Inflater.slowDecode
@@ -48640,6 +48647,10 @@ const H2_PREFACE_SIZE: i32 = 24
 const H2_MAX_FRAGMENTS: i32 = 64 [exported]
 const H2_CONTROL_RESERVE: i32 = 128
 const H2_RECENT_RESETS: i32 = 16
+const H2_STATE_PREFACE: i32 = 0
+const H2_STATE_SETTINGS: i32 = 1
+const H2_STATE_OPEN: i32 = 2
+const H2_STATE_FAILED: i32 = 3
 const H2_ZERO: i32 = 0
 const H2_DIGIT_ZERO: i32 = 48
 const H2_STATUS_TOO_LARGE: i32 = 431
@@ -48722,7 +48733,7 @@ struct Http2Connection (class) size=368 align=8 exported
   field blockFragments: i32 index=41 offset=292 initialized
   field resetAt: i32 index=42 offset=296 initialized
   field closedAt: i32 index=43 offset=300 initialized
-  field state: H2State index=44 offset=304 initialized
+  field state: i32 index=44 offset=304 initialized
   field lastPeerStream: i32 index=45 offset=308 initialized
   field active: i32 index=46 offset=312 initialized
   field peerMaxFrameSize: i32 index=47 offset=316 initialized
@@ -49136,8 +49147,7 @@ function Http2Connection.feed(this: Http2Connection, buf: u8[], off: i32, len: i
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.inputTail#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http2CheckWindow#1 nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  callee -18:5 http2CheckWindow -> @nish.http2CheckWindow
-  local -16:11 before: H2State (const)
+  callee -16:5 http2CheckWindow -> @nish.http2CheckWindow
   local -12:11 room: i32 (const)
   callee -12:23 Http2Connection.inputTail -> @nish.Http2Connection.inputTail
   local -7:11 n: i32 (const)
@@ -49369,7 +49379,7 @@ function Http2Connection.settleCredit(this: Http2Connection): boolean -> @nish.H
   calls: nish.Http2Connection.room nish.Http2Connection.settleOwed
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0
   stackSites=0 stackLocals=0
-  callee +0:57 Http2Connection.room -> @nish.Http2Connection.room
+  callee +0:58 Http2Connection.room -> @nish.Http2Connection.room
   callee +3:5 Http2Connection.settleOwed -> @nish.Http2Connection.settleOwed
 function Http2Connection.next(this: Http2Connection): i32 -> @nish.Http2Connection.next [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -49377,7 +49387,6 @@ function Http2Connection.next(this: Http2Connection): i32 -> @nish.Http2Connecti
   calls: nish.Http2Connection.fail nish.Http2Connection.handleFrame nish.Http2Connection.room nish.Http2Connection.settleOwed nish.http2IsPreface nish.http2ParseFrame nish.http2ReadHeader
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.handleFrame#0
   stackSites=0 stackLocals=0
-  local -23:13 before: H2State (const)
   callee -19:11 Http2Connection.room -> @nish.Http2Connection.room
   callee -14:9 Http2Connection.settleOwed -> @nish.Http2Connection.settleOwed
   local -12:13 start: i32 (const)
@@ -49843,7 +49852,7 @@ function Http2Connection.reset(this: Http2Connection, id: i32, code: i32): i32 -
   calls: nish.Http2Connection.find nish.Http2Connection.ready nish.Http2Connection.resetStream
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.ready#0 nish.Http2Connection.resetStream#0
   stackSites=0 stackLocals=0
-  callee +0:42 Http2Connection.find -> @nish.Http2Connection.find
+  callee +0:43 Http2Connection.find -> @nish.Http2Connection.find
   callee +3:10 Http2Connection.ready -> @nish.Http2Connection.ready
   callee +6:12 Http2Connection.resetStream -> @nish.Http2Connection.resetStream
 function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connection.goaway [exported method]
@@ -49857,7 +49866,7 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 87:10 wrappingAdd from "nish:unsafe"
-unsafe call 1722:26 wrappingAdd (node 6684)
+unsafe call 1720:26 wrappingAdd (node 6696)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -49883,6 +49892,11 @@ const HPACK_EOS: i32 = 256
 const HPACK_HUFFMAN_MAX_BITS: i32 = 30
 const HPACK_REPEAT_FIELDS: i32 = 64
 const HPACK_REPEAT_OCTETS: i32 = 1024
+const HPACK_REP_INDEXED: i32 = 0
+const HPACK_REP_INCREMENTAL: i32 = 1
+const HPACK_REP_SIZE_UPDATE: i32 = 2
+const HPACK_REP_NEVER: i32 = 3
+const HPACK_REP_WITHOUT: i32 = 4
 const HPACK_FIELD_CLASSES: i32 = 24
 struct HpackHuffman (class) size=48 align=8 exported
   field codes: i32[] index=0 offset=0
@@ -50432,7 +50446,7 @@ function HpackTable.resize(this: HpackTable, maxSize: i32): void -> @nish.HpackT
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.HpackTable.evictTo#0
   stackSites=0 stackLocals=0
   callee +1:5 HpackTable.evictTo -> @nish.HpackTable.evictTo
-function hpackRepresentationOf(b: i32): HpackRep -> @nish.hpackRepresentationOf
+function hpackRepresentationOf(b: i32): i32 -> @nish.hpackRepresentationOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function HpackWork.constructor(this: HpackWork): void -> @nish.HpackWork.constructor [exported constructor]
@@ -50608,8 +50622,8 @@ function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @
   local -29:13 at: i32 (const)
   callee -22:11 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -17:13 at: i32 (const)
-  local -13:13 rep: HpackRep (const)
-  callee -13:29 hpackRepresentationOf -> @nish.hpackRepresentationOf
+  local -13:13 rep: i32 (const)
+  callee -13:24 hpackRepresentationOf -> @nish.hpackRepresentationOf
   local -7:17 size: i32 (const)
   callee -7:29 hpackDecodeInteger -> @nish.hpackDecodeInteger
   callee +1:11 HpackTable.resize -> @nish.HpackTable.resize
@@ -53315,6 +53329,9 @@ const QPACK_DATES_MAX: i64 = 1073741824
 const QPACK_DATE_ENTRY: i32 = 65
 const QPACK_DATE_ROWS: i32 = 3
 const QPACK_SECTIONS: i32 = 128
+const QPACK_READING_ACKNOWLEDGMENT: i32 = 1
+const QPACK_READING_CANCELLATION: i32 = 2
+const QPACK_READING_INCREMENT: i32 = 3
 const QPACK_MAX_INTEGER: i64 = 4611686018427387903
 const QPACK_INTEGER_TRUNCATED: i64 = -1
 const QPACK_INTEGER_OVERFLOW: i64 = -2
@@ -53353,7 +53370,7 @@ struct QpackEncoder (class) size=112 align=8 exported
   field lastCancelled: i64 index=4 offset=24
   field pendingId: i64 index=5 offset=32
   field pendingShift: i32 index=6 offset=40
-  field reading: QpackReading index=7 offset=44
+  field reading: i32 index=7 offset=44
   field rows: i32 index=8 offset=48
   field met: boolean index=9 offset=52
   field held: boolean index=10 offset=53

@@ -44,6 +44,10 @@ const JSON_RECOVER_NUMBER: i32 = 1
 const JSON_RECOVER_NULL: i32 = 2
 const JSON_RECOVER_TRUE: i32 = 3
 const JSON_RECOVER_FALSE: i32 = 4
+const JSON_RECOVER_AT_VALUE: i32 = 0
+const JSON_RECOVER_AT_RESULT: i32 = 1
+const JSON_RECOVER_AT_MEMBER: i32 = 2
+const JSON_RECOVER_AT_END: i32 = 3
 const JSON_RECOVER_NONE: i32 = -1
 struct JsonRecoverReader (class) size=280 align=8 exported
   field text: string index=0 offset=0 initialized
@@ -263,7 +267,7 @@ function JsonRecoverReader.tree(this: JsonRecoverReader, doc: JsonDocument): i32
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.next#0 nish.JsonRecoverReader.open#0 nish.JsonRecoverReader.scalar#0 nish.JsonRecoverReader.hold#0 nish.JsonRecoverReader.closer#0 nish.JsonRecoverReader.close#0 nish.JsonRecoverReader.member#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.report#0
   pointer doc: size=248 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.scalar#1 nish.JsonRecoverReader.close#1 nish.JsonRecoverReader.member#1
   stackSites=0 stackLocals=0
-  local +0:9 phase: RecoverAt (let)
+  local +0:9 phase: i32 (let)
   local +1:9 value: i32 (let)
   callee +2:5 JsonRecoverReader.next -> @nish.JsonRecoverReader.next
   callee +6:11 JsonRecoverReader.open -> @nish.JsonRecoverReader.open
@@ -302,7 +306,7 @@ function JsonRecoverReader.open(this: JsonRecoverReader): void -> @nish.JsonReco
   callee +7:5 putInt -> @nish.putInt
   callee +8:5 putInt -> @nish.putInt
   callee +10:5 JsonRecoverReader.next -> @nish.JsonRecoverReader.next
-function JsonRecoverReader.member(this: JsonRecoverReader, doc: JsonDocument): RecoverAt -> @nish.JsonRecoverReader.member [exported method]
+function JsonRecoverReader.member(this: JsonRecoverReader, doc: JsonDocument): i32 -> @nish.JsonRecoverReader.member [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonRecoverReader.addKey nish.JsonRecoverReader.inArray nish.JsonRecoverReader.next nish.JsonRecoverReader.report nish.JsonRecoverReader.skip nish.intAt nish.plusOf nish.putInt

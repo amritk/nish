@@ -481,6 +481,9 @@ const MULTIPART_ERR_DISPOSITION: i32 = -5 [exported]
 const MULTIPART_ERR_PARTS: i32 = -6 [exported]
 const MULTIPART_ERR_WINDOW: i32 = -7 [exported]
 const MULTIPART_BOUNDARY_MAX: i32 = 70
+const MULTIPART_NONE: i32 = 0
+const MULTIPART_OPEN: i32 = 1
+const MULTIPART_CLOSE: i32 = 2
 const MULTIPART_ERR_CONTENT_TYPE: i32 = -8 [exported]
 const MULTIPART_ERR_COLLISION: i32 = -9 [exported]
 const MULTIPART_ERR_SIZE: i32 = -10 [exported]
@@ -500,7 +503,7 @@ struct MultipartReader (class) size=80 align=8 exported
   field length: i32 index=7 offset=48 initialized
   field maxHeaders: i32 index=8 offset=52 initialized
   field maxHeaderBytes: i32 index=9 offset=56 initialized
-  field kind: MultipartDelimiter index=10 offset=60 initialized
+  field kind: i32 index=10 offset=60 initialized
   field after: i32 index=11 offset=64 initialized
   field partsLeft: i32 index=12 offset=68 initialized
   field sticky: i32 index=13 offset=72 initialized
@@ -566,7 +569,7 @@ function MultipartReader.next(this: MultipartReader): i32 -> @nish.MultipartRead
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.MultipartReader.delimiterAt#0 nish.MultipartReader.find#0 nish.MultipartReader.fail#0 nish.MultipartReader.fail#0 nish.MultipartReader.fail#0 nish.MultipartReader.readHeaders#0 nish.MultipartReader.fail#0 nish.MultipartReader.find#0 nish.MultipartReader.fail#0
   stackSites=0 stackLocals=0
   callee +2:19 MultipartReader.delimiterAt -> @nish.MultipartReader.delimiterAt
-  callee +3:52 MultipartReader.find -> @nish.MultipartReader.find
+  callee +3:43 MultipartReader.find -> @nish.MultipartReader.find
   callee +4:16 MultipartReader.fail -> @nish.MultipartReader.fail
   callee +8:14 MultipartReader.fail -> @nish.MultipartReader.fail
   local +10:11 left: i32 (const)
@@ -584,18 +587,18 @@ function MultipartReader.fail(this: MultipartReader, code: i32): i32 -> @nish.Mu
   escaping: code
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function MultipartReader.delimiterAt(this: MultipartReader, at: i32, skip: i32): MultipartDelimiter -> @nish.MultipartReader.delimiterAt [exported method]
+function MultipartReader.delimiterAt(this: MultipartReader, at: i32, skip: i32): i32 -> @nish.MultipartReader.delimiterAt [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at skip
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -33:11 body: readonly u8[] (const)
-  local -32:11 delimiter: u8[] (const)
-  local -31:11 length: i32 (const)
-  local -30:9 i: i32 (let)
-  local -29:9 k: i32 (let)
-  local -20:13 j: i32 (const)
+  local -31:11 body: readonly u8[] (const)
+  local -30:11 delimiter: u8[] (const)
+  local -29:11 length: i32 (const)
+  local -28:9 i: i32 (let)
+  local -27:9 k: i32 (let)
+  local -18:13 j: i32 (const)
   local -4:11 lf: i32 (const)
 function MultipartReader.find(this: MultipartReader, from: i32): i32 -> @nish.MultipartReader.find [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -607,8 +610,8 @@ function MultipartReader.find(this: MultipartReader, from: i32): i32 -> @nish.Mu
   local -7:11 body: readonly u8[] (const)
   local -6:11 length: i32 (const)
   local -5:9 p: i32 (let)
-  local -2:15 kind: MultipartDelimiter (const)
-  callee -2:42 MultipartReader.delimiterAt -> @nish.MultipartReader.delimiterAt
+  local -2:15 kind: i32 (const)
+  callee -2:27 MultipartReader.delimiterAt -> @nish.MultipartReader.delimiterAt
 function MultipartReader.readHeaders(this: MultipartReader, at: i32): i32 -> @nish.MultipartReader.readHeaders [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
