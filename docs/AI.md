@@ -63,7 +63,7 @@ stdout, nothing on stderr, every field 1-based with `endLine`/`endColumn`
 exclusive:
 
 ```json
-{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":23,"severity":"error","code":"NL2249","message":"Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice)"}
+{"file":"p.ts","line":3,"column":17,"endLine":3,"endColumn":23,"severity":"error","code":"NL2249","message":"Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice)"}
 ```
 
 - **Key on `code`, never on `message`.** A code is a promise: `NL2249` means
@@ -207,8 +207,12 @@ rejects. This table is the highest-value part of the page.
 | `x == y` | `Loose equality is forbidden` | `x === y` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
-| `xs.reduce(f)`, `.shift` | `` Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work, with a one- or two-parameter callback |
-| `xs.find(f)` | `` `find` is not supported: TypeScript types its answer `T \| undefined` … `` (NL2697) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
+| `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
+| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2950) | `xs.reduce(f, 0)` |
+| `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2945) | a `for` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2946) | `for (let i = xs.length - 1; i >= 0; i--)` |
+| `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
+| `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2948) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
 | `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
@@ -1140,8 +1144,8 @@ export const main = (): i32 => {
   `exposeWith`, captures nothing; outside generic code, one given to an
   alias-typed parameter of a method or a constructor is a
   [closure](#function-references). The callbacks of
-  the array methods `sort`, `map`, `filter`, `some`, `every`, `findIndex` and
-  `forEach`, and of `Map` and `Set` `forEach`, capture as an arrow argument
+  the array methods `sort`, `map`, `filter`, `some`, `every`, `find`,
+  `findIndex`, `forEach` and `reduce`, and of `Map` and `Set` `forEach`, capture as an arrow argument
   does.
 - **The argument's type must match exactly**: `(x: i32) => i64` for a
   `(x: i32) => i32` parameter is refused. A generic function cannot be passed
@@ -2412,13 +2416,14 @@ reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `a.indexOf(v)`, `a.join(sep)` (**`string[]` only**), `a.slice(start, end)`;
 with a callback of the element, and the index if it names two parameters:
 `a.map(f)` `a.filter(f)` `a.some(f)` `a.every(f)` `a.findIndex(f)`
-`a.forEach(f)`. Arrays of numbers only, as statements: `dst.set(src[, offset])`
+`a.forEach(f)`, and `a.find(f)`, whose `T | undefined` is read as `m.get(k)`'s
+is. `a.reduce((acc, x) => ..., init)` folds into a number or a `boolean`;
+`init` is required and types the accumulator. Arrays of numbers only, as statements: `dst.set(src[, offset])`
 (past the end panics) and `a.fill(v[, start[, end]])` (clamps). `a.sort(cmp)`
 is in place and stable; the comparator is required and may read `const` locals
 and parameters, not a `let`; `a - b` panics on `i32`s a full range apart
 (`a > b ? 1 : a < b ? -1 : 0` does not); a readonly array and `process.argv`
-are refused. No `find`, no `reduce`, and no view type: a window is
-`(buf, offset, length)`.
+are refused. There is no view type: a window is `(buf, offset, length)`.
 
 **Strings.** `s.length` (**bytes**), `s.charCodeAt(i)` (the byte,
 bounds-checked), `s.substring(start[, end])` (**clamps**),
@@ -2620,6 +2625,11 @@ if (a !== undefined) {
   annotated `i32` — the maybe is refused with a message naming the place.
   Default it with `??` first: `m.get(a) ?? (m.get(b) ?? 0)`.
 - The only spelling of the type is `const a: i32 | undefined = m.get(k)`.
+- `xs.find(f)` answers a maybe under the same rules. Over an array of
+  `interface` records it is a reference into the array: do not hold it across a
+  `push`. Its callback is an arrow written in the call that neither writes an
+  array of that record type nor hands one, or anything holding one, to a call,
+  and calls no function value or closure (NL2949); `findIndex` has no such rule.
 - `??` does not mix with `||` or `&&` without parentheses, and its default must
   be the value type. For a `Map<K, Node | null>` it replaces a stored `null`
   too, but the result is still `Node | null`.
@@ -2854,8 +2864,10 @@ nested `enter` of one region stops the program. `--emit-ts` refuses the module
 
 ## Recipes for what is missing
 
-**Accumulate** — there is no `reduce`, and a callback may not assign a local of
-its caller; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work. Fold in a loop:
+**Accumulate** — `reduce` folds into a number or a `boolean` only,
+`xs.reduce((sum, x) => sum + x, 0)`, and a callback may not assign a local of
+its caller. For every other accumulator (a string, an array, two totals at
+once), fold in a loop:
 
 <!-- nish:ok-body -->
 ```ts

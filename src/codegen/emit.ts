@@ -211,6 +211,7 @@ import {
   isEnumStringCall,
 } from "./strings"
 import {
+  answersMaybe,
   dottedName,
   intrinsicType,
   isAssignmentOperator,
@@ -2756,7 +2757,12 @@ export class Emitter {
     }
     // WP17: a small `Result` comes back in a register; unpack it into the
     // caller's own object, which is what every other construct reads.
-    if (this.table.passesResultByValue(sig.returnType, calleeAbi)) {
+    // WP105: `xs.find(f)` reads the register itself (`emitFind`,
+    // `src/features/collections/emit.ts`), so it is given no object.
+    if (
+      this.table.passesResultByValue(sig.returnType, calleeAbi) &&
+      !answersMaybe(this.program, this.table, expr)
+    ) {
       return emitResultReturningCall(this, call, sig.returnType, expr, calleeAbi)
     }
     let answer = this.fn.emitValue(call)
