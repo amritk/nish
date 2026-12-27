@@ -4,6 +4,7 @@ const why =
 
 export const declared = [
   { program: "tests/link/cpp_class/main.ts", file: "exit", changelog, why },
+  { program: "tests/link/cpp_refs/main.ts", file: "exit", changelog, why },
   { program: "tests/link/pkg_link_cpp/main.ts", file: "exit", changelog, why },
   // A program new to the corpus, which reaches a `std/` module `main` has changed since the release.
   {
