@@ -53,22 +53,50 @@ const mix = (a: f64, b: f64, t: f64): f64 => a * (1.0 - t) + b * t
 /** 1 for an odd whole number and 0 for an even one. */
 const odd = (x: f64): f64 => x - Math.floor(x / 2.0) * 2.0
 
-/** Value noise at (u, v), each from 0 to 1 across the picture, with `cells` cells a side: it repeats. */
+/** One more than the highest seed `noise` is asked for. */
+const SEEDS: i32 = 72
+/** The cell each seed's noise was last read in: its column with every bit turned, so 0 is none yet, then its row. */
+const CELL = new Int32Array(144)
+/** The hashes at that cell's corners: top left, top right, bottom left, bottom right. */
+const CORNERS = new Float64Array(288)
+
+/**
+ * Value noise at (u, v), each from 0 to 1 across the picture, with `cells`
+ * cells a side: it repeats. A seed is only ever asked for with one `cells`,
+ * and its corners are kept, because the next texel is mostly in the same cell.
+ */
 const noise = (u: f64, v: f64, cells: i32, seed: i32): f64 => {
+  if (seed < 0 || seed >= SEEDS) {
+    return 0.0
+  }
   const x: f64 = u * toF64(cells)
   const y: f64 = v * toF64(cells)
-  const x0: f64 = Math.floor(x)
-  const y0: f64 = Math.floor(y)
-  const fx: f64 = x - x0
-  const fy: f64 = y - y0
+  // Neither is below 0, so this rounds down.
+  const column: i32 = toI32(x)
+  const row: i32 = toI32(y)
+  const fx: f64 = x - toF64(column)
+  const fy: f64 = y - toF64(row)
   const sx: f64 = fx * fx * (3.0 - 2.0 * fx)
   const sy: f64 = fy * fy * (3.0 - 2.0 * fy)
-  const left: i32 = toI32(x0) >= cells ? 0 : toI32(x0)
-  const top: i32 = toI32(y0) >= cells ? 0 : toI32(y0)
-  const right: i32 = left < cells - 1 ? left + 1 : 0
-  const below: i32 = top < cells - 1 ? top + 1 : 0
-  const a: f64 = mix(hash(left, top, seed), hash(right, top, seed), sx)
-  const b: f64 = mix(hash(left, below, seed), hash(right, below, seed), sx)
+  const left: i32 = column >= cells ? 0 : column
+  const top: i32 = row >= cells ? 0 : row
+  const c: i32 = seed * 2
+  const k: i32 = seed * 4
+  if (c + 1 >= CELL.length || k + 3 >= CORNERS.length) {
+    return 0.0
+  }
+  if (CELL[c] !== ~left || CELL[c + 1] !== top) {
+    const right: i32 = left < cells - 1 ? left + 1 : 0
+    const below: i32 = top < cells - 1 ? top + 1 : 0
+    CELL[c] = ~left
+    CELL[c + 1] = top
+    CORNERS[k] = hash(left, top, seed)
+    CORNERS[k + 1] = hash(right, top, seed)
+    CORNERS[k + 2] = hash(left, below, seed)
+    CORNERS[k + 3] = hash(right, below, seed)
+  }
+  const a: f64 = mix(CORNERS[k], CORNERS[k + 1], sx)
+  const b: f64 = mix(CORNERS[k + 2], CORNERS[k + 3], sx)
   return mix(a, b, sy)
 }
 

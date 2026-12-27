@@ -225,8 +225,12 @@ fn inMap(place: vec3<f32>) -> vec3<f32> {
   let p = (mat4x4<f32>(frame[4], frame[5], frame[6], frame[7]) * vec4<f32>(place, 1.0)).xyz;
   return vec3<f32>(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, p.z - 0.0004);
 }
-// What a mirror at a place sees that way: the paving, the brick walls, or the sky.
-fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
+// What a mirror at a place sees that way: the paving, the brick walls, or the
+// sky. "spread" is how far apart two pixels next to each other look, in radians:
+// a ball bends what it shows, so the size of picture to read comes from that
+// and not from the distance alone, or its paving is a grain no two devices
+// agree on. A tile picture has 256 texels a metre.
+fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
   let side = (sign(way.x) * 20.0 - from_.x) / (way.x + sign(way.x) * 1e-4 + 1e-6);
   let back = select(1e6, (-20.0 - from_.z) / min(way.z, -1e-4), way.z < 0.0);
   let wall = max(min(side, back), 0.0);
@@ -234,7 +238,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   let sun = frame[9];
   if (down < wall) {
     let hit = from_ + way * down;
-    let tile = textureSampleLevel(colours, repeating, hit.xz * 0.5, 1, 1.0 + log2(1.0 + down)).rgb;
+    let tile = textureSampleLevel(colours, repeating, hit.xz * 0.5, 1, log2(1.0 + 256.0 * spread * down / max(-way.y, 0.05))).rgb;
     let spot = inMap(hit + vec3<f32>(0.0, 0.05, 0.0));
     let lit = textureSampleCompareLevel(map, nearer, spot.xy, spot.z);
     let light = dusk(vec3<f32>(0.0, 1.0, 0.0)) + vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.3 * sun.y * lit);
@@ -246,22 +250,41 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
     return skyColour(way);
   }
   let uv = vec2<f32>(select(along, from_.x + way.x * wall, back < side), -high) * 0.5;
-  let brick = textureSampleLevel(colours, repeating, uv, 0, 2.0 + log2(1.0 + wall)).rgb;
+  let brick = textureSampleLevel(colours, repeating, uv, 0, log2(1.0 + 256.0 * spread * wall)).rgb;
   let faces = select(vec3<f32>(-sign(way.x), 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), back < side);
   let light = vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.13 * max(dot(faces, sun.xyz), 0.0));
   return brick * (dusk(faces) + light);
 }
 @fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
   let layer = i32(in.matter.x + 0.5);
-  let picture = textureSample(colours, repeating, in.uv, layer);
-  let bump = textureSample(bumps, repeating, in.uv, layer);
+  // Four reads along the way the picture is squeezed the most, at a level this
+  // works out: what a sampler does at a steep angle differs between drivers.
+  let dx = dpdx(in.uv);
+  let dy = dpdy(in.uv);
+  let long = select(dy, dx, dot(dx, dx) > dot(dy, dy));
+  let size = max(length(long), 1e-7);
+  let wide = max(abs(dx.x * dy.y - dx.y * dy.x) / size, size * 0.25);
+  let level = log2(max(512.0 * wide, 1.0));
+  let apart = long * ((1.0 - wide / size) / 3.0);
+  var picture = vec4<f32>(0.0);
+  var bump = vec4<f32>(0.0);
+  for (var i = 0; i < 4; i++) {
+    let uv = in.uv + apart * (f32(i) - 1.5);
+    picture += textureSampleLevel(colours, repeating, uv, layer, level) * 0.25;
+    bump += textureSampleLevel(bumps, repeating, uv, layer, level) * 0.25;
+  }
   let flat = normalize(in.normal);
   let normal = gfxBump(flat, in.place, in.uv, bump.xyz);
   let eye = frame[8].xyz - in.place;
   let far = length(eye);
   let toEye = eye / far;
   let metal = in.matter.y;
+  let clear = reflect(-toEye, flat);
+  let spread = min(max(length(dpdx(clear)), length(dpdy(clear))), 1.0);
   let rough = clamp(picture.a * in.matter.z, 0.08, 1.0);
+  // A light's reflection is never sharper than a pixel, or on a small ball it is
+  // one pixel that comes and goes, and the glow around it with it.
+  let blunt = sqrt(sqrt(rough * rough * rough * rough + spread * spread));
   // The pictures repeat, so a slow change of tone over the court hides it.
   let p = in.place;
   let across = sin(p.x * 0.83 + 1.3 * sin(p.z * 0.47));
@@ -273,7 +296,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   let warm = vec3<f32>(1.0, 0.66, 0.4) * sun.w;
   // A side turned from the sun is dark whatever its bumps say.
   let facing = smoothstep(0.0, 0.12, dot(flat, sun.xyz));
-  var light = gfxLight(normal, toEye, sun.xyz, colour, rough, metal) * warm * (shade * facing);
+  var light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm * (shade * facing);
   // The lamps that reach this object, a bit each.
   for (var left = in.lamps; left != 0; left &= left - 1) {
     let lamp = frame[10 + firstTrailingBit(left)];
@@ -283,7 +306,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
       let fade = 1.0 - far2 / 100.0;
       let way = to * inverseSqrt(max(far2, 1e-4));
       let strong = lamp.w * fade * fade / (far2 + 0.6);
-      light += gfxLight(normal, toEye, way, colour, rough, metal) * vec3<f32>(1.0, 0.6, 0.28) * strong;
+      light += gfxLight(normal, toEye, way, colour, blunt, metal) * vec3<f32>(1.0, 0.6, 0.28) * strong;
     }
   }
   let nv = clamp(dot(normal, toEye), 0.0, 1.0);
@@ -294,7 +317,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   let open = bump.a * (1.0 - 0.45 * exp(-max(in.place.y, 0.0) * 2.5) * (1.0 - abs(flat.y)));
   light += colour * dusk(normal) * ((1.0 - metal) * open);
   if (metal > 0.5) {
-    light += court(in.place, mirror) * edge;
+    light += court(in.place, mirror, spread) * edge;
   } else {
     light += skyColour(vec3<f32>(mirror.x, abs(mirror.y), mirror.z)) * edge * (gloss * open);
   }

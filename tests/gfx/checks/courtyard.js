@@ -53,17 +53,20 @@ const BAD_FLAGS = [
 // grid of 5 by 5 pixel cells is the mean of 25 pixels, so a device's rounding
 // moves a cell by a few; the bound leaves the nave's room for Metal and WARP.
 const SIZE = ["--offscreen", "--size", "320x180", "--time", "0"]
+const SMALL = ["--offscreen", "--size", "32x18", "--time", "0"]
 const FRAME = [...SIZE, "--frames", "1", "--held", "--grid", "--rgba"]
 const GRID_TOLERANCE = 8
 // How far the browser's frame may sit from the native one's. An edge between
 // two shapes, a joint between two tiles or a point of the reflection in a
 // sphere falls to one side on one device and to the other on the next: the
-// worst of them is 109 apart between SwiftShader and lavapipe. So the bound on
-// one pixel only catches a frame drawn wrong as a whole. The mean distance (1.4
-// between those two) and the share of pixels more than NEAR apart (0.011) hold
-// the frame close, and a copy without one part of the picture is past both.
+// worst of them is 108 apart between SwiftShader and lavapipe. So the bound on
+// one pixel only catches a frame drawn wrong as a whole. The mean distance and
+// the share of pixels more than NEAR apart hold the frame close: 1.06 and 0.007
+// between SwiftShader and Mesa 25.2.8's lavapipe, 0.81 and 0.008 with 26.2.4's.
+// A copy without one part of the picture is past both; the nearest, without its
+// bumps, is at 2.01 and 0.050 on the older Mesa, 1.85 and 0.050 on the newer.
 const COMPARE_TOLERANCE = 160
-const MEAN_MOST = 2
+const MEAN_MOST = 1.5
 const NEAR = 12
 const FAR_SHARE = 0.02
 
@@ -107,24 +110,24 @@ const roughIn = (frame, box, of) => {
 // the nearest any other copy came, and the copy without that part. A bound
 // sits about half way, so a device's rounding does not reach it.
 const PROBES = {
-  // The bricks' colours on the lit left wall: 1.03, 1.03, 0.13.
+  // The bricks' colours on the lit left wall: 1.08, 1.07, 0.16.
   images: { of: (f) => roughIn(f, [22, 42, 50, 53], redness), keeps: (v) => v > 0.5 },
-  // The tiles' joints at the front of the floor: 14.2, 11.4, 8.8.
+  // The tiles' joints at the front of the floor: 13.9, 11.3, 8.6.
   bumps: { of: (f) => roughIn(f, [78, 136, 102, 152], brightness), keeps: (v) => v > 10 },
-  // The sun's shine on the middle sphere over its shaded side: 135, 133, 50.
+  // The sun's shine on the middle sphere over its shaded side: 139, 136, 50.
   light: {
     of: (f) => mostIn(f, [164, 80, 180, 96]) - meanIn(f, [144, 72, 158, 84]),
     keeps: (v) => v > 90,
   },
-  // The left wall in a shadow over the same wall lit: 0.54, 0.56, 1.02.
+  // The left wall in a shadow over the same wall lit: 0.57, 0.59, 1.06.
   shadow: {
     of: (f) => meanIn(f, [28, 57, 50, 59]) / meanIn(f, [28, 46, 50, 52]),
     keeps: (v) => v < 0.75,
   },
-  // The wall by a lamp's globe over the wall farther from it: 16.6, 15.6, -2.5.
+  // The wall by a lamp's globe over the wall farther from it: 22.2, 21.3, 4.0.
   bloom: {
     of: (f) => meanIn(f, [287, 60, 291, 65]) - meanIn(f, [299, 60, 304, 65]),
-    keeps: (v) => v > 7,
+    keeps: (v) => v > 13,
   },
 }
 
@@ -145,8 +148,8 @@ const COPIES = [
     target: SCENE,
     edits: [
       [
-        "let picture = textureSample(colours, repeating, in.uv, layer);",
-        "let picture = textureSampleLevel(colours, repeating, in.uv, layer, 9.0);",
+        "picture += textureSampleLevel(colours, repeating, uv, layer, level) * 0.25;",
+        "picture += textureSampleLevel(colours, repeating, uv, layer, 9.0) * 0.25;",
       ],
     ],
   },
@@ -162,7 +165,7 @@ const COPIES = [
     target: SCENE,
     edits: [
       [
-        "var light = gfxLight(normal, toEye, sun.xyz, colour, rough, metal) * warm",
+        "var light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm",
         "var light = 0.3 * colour * warm",
       ],
     ],
@@ -252,7 +255,7 @@ const DRAG = [
 ]
 /** Where the camera is after DRAG: an event a frame, or all of it in the frame `every`. */
 const eased = (exe, kit, every, frames, ms) =>
-  playedFor(
+  smallFor(
     exe,
     kit,
     frames,
@@ -263,7 +266,7 @@ const eased = (exe, kit, every, frames, ms) =>
 // What sits where at the first pose, in pixels of the 320x180 frame: the
 // middle sphere, the wall well above every sphere, and a floor's stretch.
 const BALL = [159, 91]
-const WALL = [135, 20]
+const WALL = [140, 20]
 
 // Each input case: its name, its events, and what the camera's goal and the
 // chosen spheres come to. MOVED is a goal that turned, and STILL is one no
@@ -482,6 +485,17 @@ const INPUTS = [
     0,
   ],
   [
+    "a button pressed on a sphere in the frame the window loses focus and has it back chooses none",
+    [
+      [2, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
+      [2, 7, 0, 0, 0],
+      [2, 7, 1, 0, 0],
+    ],
+    STILL,
+    0,
+  ],
+  [
     "a finger held on a sphere while the window loses focus chooses none",
     [
       [1, 4, 7, ...BALL],
@@ -511,6 +525,26 @@ const INPUTS = [
       [3, 7, 1, 0, 0],
       [4, 5, 7, 60, 91],
       [5, 6, 7, 60, 91],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a button pressed on a sphere while the window is not in front chooses none",
+    [
+      [1, 7, 0, 0, 0],
+      [3, 0, 0, ...BALL],
+      [4, 2, 0, ...BALL],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger pressed on a sphere while the window is not in front chooses none",
+    [
+      [1, 7, 0, 0, 0],
+      [3, 4, 7, ...BALL],
+      [4, 6, 7, ...BALL],
     ],
     STILL,
     0,
@@ -671,9 +705,9 @@ const broken = (frame) =>
 /** Whether the camera is put behind its goal and gets there, and what it measured. */
 const easesIn = (exe, kit) => {
   const early = eased(exe, kit, null, 6, 16)
-  const late = eased(exe, kit, null, 60, 16)
+  const late = eased(exe, kit, null, 24, 50)
   // A sixtieth of a second a frame: two frames after the wheel the camera has
-  // most of the way to go, and a second later it is there.
+  // most of the way to go. Twenty frames of 50 ms after it, it is there.
   const behind = early !== null && apart(early.pose, early.goal) > 0.5
   const there = late !== null && apart(late.pose, late.goal) < 0.01
   return { behind, there, shown: JSON.stringify({ early, late }) }
@@ -690,11 +724,11 @@ const ratesApart = (exe, kit) => {
 // The pose one half second in: 0.00003 apart eased by the second, 0.2 by the frame.
 const RATES_APART = 0.01
 
-/** The held line after `frames` frames of `ms` with `events` pushed. */
-const playedFor = (exe, kit, frames, ms, events) =>
+/** The held line after `frames` frames of `ms` with `events` pushed, in a picture of `size`. */
+const playedFor = (exe, kit, frames, ms, events, size = SIZE) =>
   held(
     kit.run(exe, [
-      ...SIZE,
+      ...size,
       "--held",
       "--frames",
       String(kit.frames(frames)),
@@ -702,6 +736,24 @@ const playedFor = (exe, kit, frames, ms, events) =>
       String(ms),
       ...(events.length === 0 ? [] : ["--play", events.join()]),
     ])
+  )
+
+/**
+ * `playedFor` in a picture a tenth as wide and high, with the events' pixels a
+ * tenth as well, for a run that reads the camera and no pixel: a drag turns it
+ * by its share of the picture, and a small one is drawn in half the time. An
+ * event's pixel is whole, so what is given here is a multiple of ten.
+ */
+const smallFor = (exe, kit, frames, ms, events) =>
+  playedFor(
+    exe,
+    kit,
+    frames,
+    ms,
+    events.map(([frame, kind, which, x, y]) =>
+      kind === 3 ? [frame, kind, which, x, y] : [frame, kind, which, x / 10, y / 10]
+    ),
+    SMALL
   )
 
 /** A drag of `down` pixels, then the wheel by `wheel`, which is positive towards the person and backs away. */
@@ -728,7 +780,7 @@ const cameraChecks = (helpers, kit, exe) => {
     ["down and the wheel up stop at the highest, nearest", pulled(9000, -90000), 0.95, 6],
     ["up and the wheel down stop at the lowest, farthest", pulled(-9000, 90000), 0.1, 12],
   ]) {
-    const h = playedFor(exe, kit, 6, 16, events)
+    const h = smallFor(exe, kit, 6, 16, events)
     check(
       `gfx: in the courtyard a long drag ${name} view`,
       h !== null && apart(h.goal.slice(1), [pitch, dist]) < 1e-6,
@@ -738,8 +790,8 @@ const cameraChecks = (helpers, kit, exe) => {
 
   // It turns 0.09 of a radian a second, which fades in over the first one. A
   // drag that has just ended is left alone for three.
-  const alone = playedFor(exe, kit, 100, 50, [])
-  const [soon, before, after] = [10, 55, 115].map((frames) => playedFor(exe, kit, frames, 50, pulled(0, 0)))
+  const alone = smallFor(exe, kit, 100, 50, [])
+  const [soon, before, after] = [10, 55, 105].map((frames) => smallFor(exe, kit, frames, 50, pulled(0, 0)))
   const turned = (from, to) => (from === null || to === null ? Number.NaN : to.goal[0] - from.goal[0])
   check(
     "gfx: the courtyard's camera turns by itself from the start, and again three seconds after a drag",
@@ -750,13 +802,13 @@ const cameraChecks = (helpers, kit, exe) => {
     JSON.stringify({ alone, soon, before, after })
   )
   // Each is over within frame 60, on the wall: no frame ends with one going on.
-  const quiet = playedFor(exe, kit, 61, 50, [])
+  const quiet = smallFor(exe, kit, 61, 50, [])
   for (const [name, ...events] of [
     ["click", [60, 0, 0, ...WALL], [60, 2, 0, ...WALL]],
     ["tap", [60, 4, 0, ...WALL], [60, 6, 0, ...WALL]],
     ["turn of the wheel", [60, 3, 0, 0, -120]],
   ]) {
-    const h = playedFor(exe, kit, 100, 50, events)
+    const h = smallFor(exe, kit, 100, 50, events)
     check(
       `gfx: a ${name} shorter than a frame stops the courtyard's camera turning by itself for three seconds`,
       Math.abs(turned(quiet, h)) < 0.02 && turned(h, alone) > 0.1,
@@ -765,7 +817,7 @@ const cameraChecks = (helpers, kit, exe) => {
   }
 }
 
-/** The mean distance allowed between the demo's picture and one that looks at every lamp for each object. It is 0 on lavapipe. Leaving an object's reach out of the distance a lamp is judged by gives 0.0013, and lamps that reach 12 meters 0.026. */
+/** The mean distance allowed between the demo's picture and one that looks at every lamp for each object. It is 0 on lavapipe, in both of those versions of Mesa. Leaving an object's reach out of the distance a lamp is judged by gives 0.0013, and lamps that reach 12 meters 0.026. */
 const LAMPS_APART = 0.0003
 
 /** The copies: each breaks what it lost, and keeps every other part. */
@@ -811,7 +863,7 @@ const copyChecks = (helpers, kit, env, own) => {
 
 /** What the mouse and the fingers do, by the --held line. */
 const inputChecks = ({ check }, kit, exe) => {
-  const play = (events, frames = 8) => playedFor(exe, kit, frames, 16, events)
+  const play = (events, frames = 6, ms = 16) => playedFor(exe, kit, frames, ms, events)
   for (const [name, events, goal, chosen] of INPUTS) {
     const h = play(events)
     const round = h === null ? 0 : Math.abs(h.goal[0] - POSE[0])
@@ -834,10 +886,11 @@ const inputChecks = ({ check }, kit, exe) => {
         [2, 1, 0, 282, 0],
         [3, 2, 0, 282, 0],
         [4, 3, 0, 0, 480],
-        [58, 0, 0, x, y],
-        [58, 2, 0, x, y],
+        [22, 0, 0, x, y],
+        [22, 2, 0, x, y],
       ],
-      64
+      26,
+      50
     )
   const seen = over(221, 95)
   const behind = over(219, 109)
@@ -884,22 +937,24 @@ const inputChecks = ({ check }, kit, exe) => {
     early !== null && early.chosen === 1 && early.glows[0] > 0.1 && early.glows[0] < 0.6,
     JSON.stringify(early)
   )
-  // Frame 40 is 0.6 s after the first click, and 80 as long after the second.
+  // Frame 14 is 0.6 s after the first click, and 34 a second after the second.
   const lit = play(
     [
       [1, 0, 0, ...BALL],
       [2, 2, 0, ...BALL],
     ],
-    40
+    14,
+    50
   )
   const out = play(
     [
       [1, 0, 0, ...BALL],
       [2, 2, 0, ...BALL],
-      [40, 0, 0, ...BALL],
-      [41, 2, 0, ...BALL],
+      [14, 0, 0, ...BALL],
+      [15, 2, 0, ...BALL],
     ],
-    100
+    35,
+    50
   )
   check(
     "gfx: a sphere chosen in the courtyard glows, no other does, and chosen again it stops",

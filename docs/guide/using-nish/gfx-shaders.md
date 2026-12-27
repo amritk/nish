@@ -447,7 +447,9 @@ the bumps on them, are made from noise at start.
    camera may see, and one draw a shape draws those of its kind into an
    `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
    the sun and the lamps within ten metres, and `gfxShadowSoft` for the sun's
-   shadow. A slow change of tone hides that the pictures repeat. The sky is one
+   shadow. The shader reads each picture four times along the view, at a level it
+   works out itself, because devices filter a slanted picture differently. A slow
+   change of tone hides that the pictures repeat. The sky is one
    triangle behind it all, with clouds from `gfxFbm2`.
 3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
 4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,

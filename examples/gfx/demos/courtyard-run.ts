@@ -115,7 +115,7 @@ const TAPPED: i32 = 18
 /** Whether the window lost focus this frame, back in front again or not. */
 const LOST: i32 = 19
 
-/** Each finger followed: UP, DOWN or IDLE, its touch id, and where it was last. */
+/** Each finger followed: UP or DOWN, its touch id, and where it was last. */
 const FINGER = new Int32Array(GFX_TOUCHES)
 const FINGER_ID = new Int32Array(GFX_TOUCHES)
 const FINGER_X = new Float64Array(GFX_TOUCHES)
@@ -123,8 +123,6 @@ const FINGER_Y = new Float64Array(GFX_TOUCHES)
 
 const UP: i32 = 0
 const DOWN: i32 = 1
-/** On the glass, but pressed while the window was not in front: it does nothing. */
-const IDLE: i32 = 2
 
 /** Which spheres are to glow, 1 or 0, and how much each does now. */
 const WANTED = new Float64Array(COURTYARD_SPHERES)
@@ -156,7 +154,7 @@ const letGo = (): void => {
   STATE[TAPPING] = 0.0
   STATE[TAPPED] = 0.0
   for (let i: i32 = 0; i < FINGER.length; i = i + 1) {
-    FINGER[i] = FINGER[i] === UP ? UP : IDLE
+    FINGER[i] = UP
   }
 }
 
@@ -439,15 +437,14 @@ const touch = (id: i32, action: i32, x: f64, y: f64): void => {
   if (action === ACTION_PRESS) {
     FINGER_ID[at] = id
     // What was pressed before the first frame was not pressed on this picture.
+    // Such a finger is not followed: its moves and its release then do nothing.
     if (STATE[AWAY] !== 0.0 || STATE[STEPS] === 1.0) {
-      FINGER[at] = IDLE
+      FINGER[at] = UP
     } else {
       finger(at, action, x, y)
     }
   } else if (FINGER[at] === DOWN) {
     finger(at, action, x, y)
-  } else if (action === ACTION_RELEASE) {
-    FINGER[at] = UP
   }
 }
 
