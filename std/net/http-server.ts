@@ -182,6 +182,9 @@ const HTTP_SERVER_TRAILERS_REFUSED: string =
 /** `whyRefused` after trailers on a version that carries none, whole for the same reason. */
 const HTTP_SERVER_TRAILERS_UNSENT: string =
   "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
+/** `whyRefused` after trailers on an HTTP/2 stream its head has ended, whole for the same reason. */
+const HTTP_SERVER_TRAILERS_ENDED: string =
+  "HttpServer.trailers: the trailers were not sent, since the head declared a body length of 0, which ended the HTTP/2 stream; HTTP1_CHUNKED leaves it open for them"
 
 // A request's life: free, reading its body, whole but parked behind a full output, queued for `take`,
 // held by the program, streaming its response, and flushing the response's last bytes; or, once
@@ -1156,12 +1159,15 @@ class HttpServerH1Slot {
  * cleartext) and HTTP/3: configure up to one listener of each kind, then
  * loop on `waitSigned` (or `wait`), `ready` and `take`, answering each
  * request with `send`, `json` and `sendJson`, `problem`, `refuse`, or
- * `start`, `write` and `end`. A call out of order or a window outside its
- * buffer is the program's mistake and panics; a field the carrier refuses
- * may be a client's doing, so it never does: the client is answered 500 and
- * the call answers `HANDLER_REFUSED`. The client also chooses the version, so
- * `trailers` on HTTP/1.1 or HTTP/3 ends the response without them and
- * answers `HANDLER_REFUSED` too.
+ * `start`, `write` and `end`.
+ *
+ * A call out of order or a window outside its buffer is the program's
+ * mistake and panics; a field the carrier refuses may be a client's doing,
+ * so it never does: the client is answered 500 and the call answers
+ * `HANDLER_REFUSED`. The client also chooses the version, so `trailers` on
+ * HTTP/1.1 or HTTP/3 ends the response without them and answers
+ * `HANDLER_REFUSED` too, as it does on HTTP/2 after a head that declared a
+ * body length of 0, which an echo of an empty body declares.
  */
 export class HttpServer {
   private router: Router
@@ -3748,7 +3754,7 @@ export class HttpServer {
   /**
    * Why the last answer call answered `HANDLER_REFUSED`.
    * A later refusal replaces it, so read it before the next answer call.
-   * @returns the reason, one of three fixed sentences, or "" before any refusal
+   * @returns the reason, one of four fixed sentences, or "" before any refusal
    */
   whyRefused(): string {
     return this.refusal
@@ -4108,17 +4114,18 @@ export class HttpServer {
    * On HTTP/2 `r` is the server's again once the trailers are sent.
    * The arrays are read until then, not copied: arrays that stay as they
    * are, or ones kept per request (by `r.index`), which `take` hands out
-   * again only after the trailers went. An answer that ends with trailers
-   * starts with a body length above 0 or `HTTP1_CHUNKED`, since a head
-   * declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the
-   * head ended it too, and the trailers are dropped as body bytes are.
+   * again only after the trailers went. A head that declared a body length
+   * of 0 has ended the stream: the client has the whole response, the fields
+   * are neither checked nor sent, and the answer is `HANDLER_REFUSED`. Start
+   * with `HTTP1_CHUNKED` when the body may be empty and the trailers matter.
+   * On a HEAD request, a 204 or a 304 the head ended the stream too, and the
+   * trailers are dropped as body bytes are.
    * Panics on another server's request and when the response is not started.
-   * It can panic on a body short of the declared length, on any version, and
-   * on HTTP/2 on a head that declared a body length of 0. Fields HTTP/2
-   * refuses (a name that is not a lowercase token, a value that is not field
-   * text, a connection-specific field, or names and values of different
-   * lengths) are not sent: a stream whose body has not ended is reset, and
-   * `r` is the server's again.
+   * It can panic on a body short of the declared length, on any version.
+   * Fields HTTP/2 refuses (a name that is not a lowercase token, a value that
+   * is not field text, a connection-specific field, or names and values of
+   * different lengths) are not sent: a stream whose body has not ended is
+   * reset, and `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again once the response is sent
@@ -4128,8 +4135,8 @@ export class HttpServer {
    *   stream closed first, or on HTTP/2 there are more fields than
    *   `limits.maxResponseFields`, which resets a stream whose body has not ended, or
    *   `HANDLER_REFUSED` when the carrier refuses the fields, or when the
-   *   request came over HTTP/1.1 or HTTP/3 and the response ended without
-   *   them (`whyRefused` says which)
+   *   request came over HTTP/1.1 or HTTP/3, or the head declared a body
+   *   length of 0, and the response ended without them (`whyRefused` says which)
    */
   trailers(r: HttpServerRequest, names: u8[][], values: u8[][]): i32 {
     this.own(r, "trailers")
@@ -4146,6 +4153,14 @@ export class HttpServer {
       this.refusal = HTTP_SERVER_TRAILERS_UNSENT
       return HANDLER_REFUSED
     }
+    if (r.ended && !r.quiet) {
+      // Before the fields are checked: a refusal of those resets the stream, and this response is whole.
+      if (this.end(r) === HANDLER_DROPPED) {
+        return HANDLER_DROPPED
+      }
+      this.refusal = HTTP_SERVER_TRAILERS_ENDED
+      return HANDLER_REFUSED
+    }
     if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
       this.refusal = HTTP_SERVER_TRAILERS_REFUSED
       if (r.quiet) {
@@ -4156,11 +4171,6 @@ export class HttpServer {
         this.release(r)
       }
       return HANDLER_REFUSED
-    }
-    if (r.ended && !r.quiet) {
-      panic(
-        "HttpServer.trailers: the head declared a body length of 0, which ended the stream; start with HTTP1_CHUNKED"
-      )
     }
     if (!this.live(r)) {
       this.release(r)

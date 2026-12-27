@@ -1,0 +1,2 @@
+refused: true
+HttpServer.trailers: the trailers were not sent, since the head declared a body length of 0, which ended the HTTP/2 stream; HTTP1_CHUNKED leaves it open for them

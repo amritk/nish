@@ -116,6 +116,7 @@ const HTTP_SERVER_BROKEN: i32 = 500
 const HTTP_SERVER_HEAD_REFUSED: string = "HttpServer.start: the carrier refused the head: a reserved field, a name that is not a token (lowercase on HTTP/2 and HTTP/3), a value that is not field text, or a head larger than the carrier's output"
 const HTTP_SERVER_TRAILERS_REFUSED: string = "HttpServer.trailers: the HTTP/2 carrier refuses the fields: a name that is not a lowercase token, a connection-specific field, a value that is not field text, or names and values of different lengths"
 const HTTP_SERVER_TRAILERS_UNSENT: string = "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
+const HTTP_SERVER_TRAILERS_ENDED: string = "HttpServer.trailers: the trailers were not sent, since the head declared a body length of 0, which ended the HTTP/2 stream; HTTP1_CHUNKED leaves it open for them"
 const HTTP_SERVER_FREE: i32 = 0
 const HTTP_SERVER_READING: i32 = 1
 const HTTP_SERVER_PARKED: i32 = 2
@@ -2398,24 +2399,25 @@ function HttpServer.trailers(this: HttpServer, r: HttpServerRequest, names: u8[]
   sharedWrite: +0:7
   escaping: names values
   calls: nish.HttpServer.abort nish.HttpServer.end nish.HttpServer.live nish.HttpServer.nudge nish.HttpServer.own nish.HttpServer.push nish.HttpServer.release nish.httpFieldsCheckOutgoing nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=656 writesThrough=true captured=false passedTo=nish.HttpServer.own#0 nish.HttpServer.live#0 nish.HttpServer.end#0 nish.HttpServer.end#0 nish.HttpServer.abort#0 nish.HttpServer.release#0 nish.HttpServer.live#0 nish.HttpServer.release#0 nish.HttpServer.abort#0 nish.HttpServer.release#0 nish.HttpServer.push#0 nish.HttpServer.nudge#0
-  pointer r: size=216 writesThrough=true captured=true passedTo=nish.HttpServer.own#1 nish.HttpServer.live#1 nish.HttpServer.end#1 nish.HttpServer.end#1 nish.HttpServer.abort#1 nish.HttpServer.release#1 nish.HttpServer.live#1 nish.HttpServer.release#1 nish.HttpServer.abort#1 nish.HttpServer.release#1 nish.HttpServer.push#1 nish.HttpServer.nudge#1
+  pointer this: size=656 writesThrough=true captured=false passedTo=nish.HttpServer.own#0 nish.HttpServer.live#0 nish.HttpServer.end#0 nish.HttpServer.end#0 nish.HttpServer.end#0 nish.HttpServer.abort#0 nish.HttpServer.release#0 nish.HttpServer.live#0 nish.HttpServer.release#0 nish.HttpServer.abort#0 nish.HttpServer.release#0 nish.HttpServer.push#0 nish.HttpServer.nudge#0
+  pointer r: size=216 writesThrough=true captured=true passedTo=nish.HttpServer.own#1 nish.HttpServer.live#1 nish.HttpServer.end#1 nish.HttpServer.end#1 nish.HttpServer.end#1 nish.HttpServer.abort#1 nish.HttpServer.release#1 nish.HttpServer.live#1 nish.HttpServer.release#1 nish.HttpServer.abort#1 nish.HttpServer.release#1 nish.HttpServer.push#1 nish.HttpServer.nudge#1
   pointer names: size=0 writesThrough=true captured=true passedTo=nish.httpFieldsCheckOutgoing#0
   pointer values: size=0 writesThrough=true captured=true passedTo=nish.httpFieldsCheckOutgoing#1
   stackSites=0 stackLocals=0
   callee -11:5 HttpServer.own -> @nish.HttpServer.own
   callee -6:37 HttpServer.live -> @nish.HttpServer.live
   callee -3:11 HttpServer.end -> @nish.HttpServer.end
-  callee +3:9 httpFieldsCheckOutgoing -> @nish.httpFieldsCheckOutgoing
-  callee +7:9 HttpServer.end -> @nish.HttpServer.end
-  callee +9:9 HttpServer.abort -> @nish.HttpServer.abort
-  callee +10:9 HttpServer.release -> @nish.HttpServer.release
-  callee +19:10 HttpServer.live -> @nish.HttpServer.live
-  callee +20:7 HttpServer.release -> @nish.HttpServer.release
-  callee +27:7 HttpServer.abort -> @nish.HttpServer.abort
-  callee +28:7 HttpServer.release -> @nish.HttpServer.release
-  callee +35:5 HttpServer.push -> @nish.HttpServer.push
-  callee +36:5 HttpServer.nudge -> @nish.HttpServer.nudge
+  callee +5:11 HttpServer.end -> @nish.HttpServer.end
+  callee +11:9 httpFieldsCheckOutgoing -> @nish.httpFieldsCheckOutgoing
+  callee +15:9 HttpServer.end -> @nish.HttpServer.end
+  callee +17:9 HttpServer.abort -> @nish.HttpServer.abort
+  callee +18:9 HttpServer.release -> @nish.HttpServer.release
+  callee +22:10 HttpServer.live -> @nish.HttpServer.live
+  callee +23:7 HttpServer.release -> @nish.HttpServer.release
+  callee +30:7 HttpServer.abort -> @nish.HttpServer.abort
+  callee +31:7 HttpServer.release -> @nish.HttpServer.release
+  callee +38:5 HttpServer.push -> @nish.HttpServer.push
+  callee +39:5 HttpServer.nudge -> @nish.HttpServer.nudge
 function HttpServer.push(this: HttpServer, r: HttpServerRequest): void -> @nish.HttpServer.push [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
