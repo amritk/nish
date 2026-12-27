@@ -108,6 +108,7 @@ const advertisedFlags = (): string[] => [
   "--emit-header",
   "--emit-hpp",
   "--emit-dts",
+  "--emit-link",
   "--emit-ts",
   "--emit-napi",
   "--emit-napi-async",

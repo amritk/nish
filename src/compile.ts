@@ -88,6 +88,7 @@ import { acceptsHpp, generateHpp } from "./interop/hpp"
 import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
+import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
 import {
   LINK_ENTRY,
   LINK_SHAPE,
@@ -181,13 +182,23 @@ const isProfile = (name: string): boolean =>
   name === "speed" || name === "size" || name === "debug" || name === "wasi"
 
 /**
- * The one CPU level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"): the
- * link compiles the program and the runtime for it, and the constant-time
+ * The one x86-64 level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"):
+ * the link compiles the program and the runtime for it, and the constant-time
  * check reads its assembly (CT-16). Every other level is refused rather than
  * passed to clang unread. `native` is refused for a measured reason, which
  * `NATIVE_REFUSED` gives: the check does not pass at every CPU it names.
  */
 const CPU_LEVEL: string = "x86-64-v3"
+
+/**
+ * The wasm32 level: `scripts/build.sh --cpu simd128` compiles a page's C and
+ * the runtime with it, and the `.ll` has to say so on each function, or LLVM
+ * inlines no such C function into Nish.
+ */
+const CPU_SIMD128: string = "simd128"
+
+/** The levels a refusal of `--cpu` names. */
+const CPU_LEVELS: string = "x86-64-v3, or simd128 for a page"
 
 /**
  * Why `--cpu native` is refused (docs/security/ct-verification.md, CT-16):
@@ -1019,16 +1030,18 @@ const commandMain = (): number => {
     } else if (value === "--cpu") {
       arg = arg + 1
       if (arg >= process.argv.length) {
-        console.error(`compile: --cpu needs a level; the one accepted is ${CPU_LEVEL}`)
+        console.error(`compile: --cpu needs a level; the ones accepted are ${CPU_LEVELS}`)
         return 2
       }
       cpu = process.argv[arg]
       if (cpu === "native") {
-        console.error(`compile: --cpu native is refused: ${NATIVE_REFUSED}; the one accepted is ${CPU_LEVEL}`)
+        console.error(
+          `compile: --cpu native is refused: ${NATIVE_REFUSED}; the ones accepted are ${CPU_LEVELS}`
+        )
         return 2
       }
-      if (cpu !== CPU_LEVEL) {
-        console.error(`compile: unknown cpu level \`${cpu}\`; the one accepted is ${CPU_LEVEL}`)
+      if (cpu !== CPU_LEVEL && cpu !== CPU_SIMD128) {
+        console.error(`compile: unknown cpu level \`${cpu}\`; the ones accepted are ${CPU_LEVELS}`)
         return 2
       }
     } else if (value === "--pgo-generate") {
@@ -1090,6 +1103,14 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitDts = process.argv[arg]
+    } else if (value === "--emit-link") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-link needs a file")
+        return 2
+      }
+      opts.emitLink = process.argv[arg]
     } else if (value === "--host") {
       arg = arg + 1
       if (arg >= process.argv.length || process.argv[arg].length === 0) {
@@ -1407,7 +1428,22 @@ const commandMain = (): number => {
   // The level is an x86-64 one, so a module for another machine, or for
   // wasm32 under `--profile wasi`, is refused rather than handed to a clang
   // that would fail on it.
-  if (cpu.length > 0) {
+  if (cpu === CPU_SIMD128) {
+    if (profile === "wasi" || !isFreestandingWasmBuild(opts)) {
+      const what = profile === "wasi" ? "--profile wasi" : "any other target"
+      console.error(
+        `compile: --cpu ${cpu} is for a page's module, so it needs --target wasm32 and cannot be used with ${what}`
+      )
+      return 2
+    }
+    if (link.length > 0) {
+      console.error(
+        `compile: --cpu ${cpu} is for a page's module, which scripts/build.sh links, so it cannot be used with --link`
+      )
+      return 2
+    }
+    opts.simd128 = true
+  } else if (cpu.length > 0) {
     if (profile === "wasi") {
       console.error(`compile: --cpu ${cpu} is an x86-64 level, so it cannot be used with --profile wasi`)
       return 2
@@ -1444,6 +1480,8 @@ const commandMain = (): number => {
       clash = "--emit-hpp"
     } else if (opts.emitDts.length > 0) {
       clash = "--emit-dts"
+    } else if (opts.emitLink.length > 0) {
+      clash = "--emit-link"
     } else if (opts.emitNapi.length > 0) {
       clash = "--emit-napi"
     } else if (opts.emitNapiAsync.length > 0) {
@@ -1456,6 +1494,23 @@ const commandMain = (): number => {
       return 2
     }
     opts.warnPortability = true
+  }
+  // The file is what a page's build links, and `--link` and `--profile wasi`
+  // read the entries themselves. A dump stops before there is anything to
+  // link, so its file would never be written.
+  if (opts.emitLink.length > 0 && !runMode) {
+    let problem = ""
+    if (emitAst || emitChecked) {
+      problem = `cannot be used with ${emitAst ? "--emit-ast" : "--emit-checked"}, which emits no IR to link`
+    } else if (link.length > 0) {
+      problem = "cannot be used with --link, which links what `nish.link` names itself"
+    } else if (profile === "wasi" || !buildsPageModule(opts)) {
+      problem = "is for a page's module, so it needs --target wasm32 or --emit-dts"
+    }
+    if (problem.length > 0) {
+      console.error(`compile: \`--emit-link\` ${problem}`)
+      return 2
+    }
   }
   if (runMode) {
     if (notForRun.length > 0 || productFlag.length > 0) {
@@ -2015,9 +2070,29 @@ const commandMain = (): number => {
   // Read on every compile, not only one that links: a link a package may not
   // have is refused by a compile to IR and by `--json` too, so a check that
   // never links still sees it.
-  if (!readLinkSet(compilation, linkPlace(opts.target, profile, runMode || link.length > 0), links)) {
+  const linksHere = runMode || link.length > 0
+  const page = !linksHere && linksPageModule(opts)
+  if (!readLinkSet(compilation, linkPlace(opts.target, profile, linksHere, page), links)) {
     report(compilation, json)
     return 1
+  }
+  // A page is linked by `scripts/build.sh`, which this compile does not start,
+  // so what it needs is written for it, and never left out without a word.
+  const pageLink: string[] = page ? linkArguments(links) : []
+  opts.linksC = pageLink.length > 0
+  if (opts.linksC && opts.emitLink.length === 0) {
+    console.error(
+      "compile: this page links what `nish.link` names, and nothing would tell its build: pass `--emit-link <file>`, and `--link-file <file>` to scripts/build.sh"
+    )
+    return 2
+  }
+  for (const argument of pageLink) {
+    if (argument.indexOf("\n") >= 0 || argument.indexOf("\r") >= 0) {
+      console.error(
+        "compile: --emit-link writes one argument a line, and a path `nish.link` names holds a line break"
+      )
+      return 2
+    }
   }
   if (runMode && watchStateFile.length > 0) {
     const cached = cachedBinary(
@@ -2083,6 +2158,13 @@ const commandMain = (): number => {
   }
   if (anySidecar && !writeSidecars(compilation, fns)) {
     return 1
+  }
+  if (opts.emitLink.length > 0) {
+    if (!makeDirectoryFor(opts.emitLink)) {
+      return 1
+    }
+    writeTextFile(opts.emitLink, pageLink.length === 0 ? "" : `${pageLink.join("\n")}\n`)
+    console.error(`wrote ${opts.emitLink}`)
   }
   if (link.length === 0) {
     return 0
@@ -2699,18 +2781,41 @@ const refuseUngranted = (
   }
 }
 
+/**
+ * What the packages' `nish.link` asked for and the root granted, as the
+ * arguments `scripts/build.sh` takes: a link passes them (WP66 S7) and
+ * `--emit-link` writes them, one a line. `readLinkSet` checked each name and
+ * path; build.sh checks the names again, since it is a script anyone may call.
+ */
+const linkArguments = (links: LinkSet): string[] => {
+  const argv: string[] = []
+  pushFlagValues(argv, "--link-lib", links.libraries)
+  pushFlagValues(argv, "--link-dir", links.libraryDirs)
+  for (const source of links.sources) {
+    pushFlagValue(argv, "--link-source", source.path)
+    pushAll(argv, source.flags)
+  }
+  pushFlagValues(argv, "--link-prebuilt", links.prebuilt)
+  pushFlagValues(argv, "--link-framework", links.frameworks)
+  pushFlagValues(argv, "--link-rpath", links.rpaths)
+  return argv
+}
+
 /** Where a compile's link would run, which decides what of a `nish.link` it can take. */
 class LinkPlace {
   /** Whether this compile links at all: `--link` or `run`. */
   links: boolean
+  /** Whether it is a page's module, which `scripts/build.sh` links from the file `--emit-link` writes. */
+  page: boolean
   wasm: boolean
   darwin: boolean
   windows: boolean
   /** The private directory a `pkg-config` answer is written in: null until the first asks for it, `""` when there is none. */
   scratchRoot: string | null
 
-  constructor(links: boolean, wasm: boolean, triple: string) {
+  constructor(links: boolean, page: boolean, wasm: boolean, triple: string) {
     this.links = links
+    this.page = page
     this.wasm = wasm
     this.darwin = triple.indexOf("-apple-") >= 0
     this.windows = triple === WINDOWS_TRIPLE
@@ -2719,11 +2824,12 @@ class LinkPlace {
 }
 
 /** The place of a compile for `target`, or for this host when it is `""`. */
-const linkPlace = (target: string, profile: string, links: boolean): LinkPlace => {
+const linkPlace = (target: string, profile: string, links: boolean, page: boolean): LinkPlace => {
   const triple = target.length === 0 ? "host" : target
   const resolved = resolveTarget(triple)
   return new LinkPlace(
     links,
+    page,
     profile === "wasi" || target.startsWith("wasm"),
     resolved === null ? triple : resolved.triple
   )
@@ -2785,16 +2891,39 @@ const addLinkRequest = (site: LinkSite, asked: LinkRequest, grant: LinkRequest, 
 }
 
 /**
+ * Whether a page's module can use `entry` of the list `kind`. The system's
+ * libraries are native code, but C written for them names `m`, `c` and
+ * `pthread` out of habit, and `scripts/build.sh` answers those three.
+ */
+const pageTakes = (kind: string, entry: string): boolean => {
+  if (kind === "libraries") {
+    return entry === "m" || entry === "c" || entry === "pthread"
+  }
+  return (
+    kind === "sources" ||
+    kind === "includeDirs" ||
+    kind === "defines" ||
+    kind === "objects" ||
+    kind === "staticLibraries"
+  )
+}
+
+/**
  * One granted entry of the list `kind` into `links`, or into `flags`, what the
  * package's own sources are compiled with; the answer is why it cannot be, or
  * `""`. Everything a link in this place cannot use is refused here rather than
- * left out of it: a wasm module links no native code, only macOS has
- * frameworks, and a Windows binary has no run path. A compile that does not
- * link takes them all, so a macOS package can be checked on Linux.
+ * left out of it: a WASI module links no native code, a page's takes C as
+ * source or built for wasm32 and no library by name (`pageTakes`), only
+ * macOS has frameworks, and a Windows binary has no run path. Any other
+ * compile that does not link takes them all, so a macOS package can be
+ * checked on Linux.
  */
 const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[], links: LinkSet): string => {
   if (site.place.wasm && site.place.links) {
     return `\`${entry}\` in \`${kind}\` is native code's, and this link is a wasm module`
+  }
+  if (site.place.page && !pageTakes(kind, entry)) {
+    return `\`${entry}\` in \`${kind}\` is native code's, and a page is a wasm module: name the library's C files in \`sources\``
   }
   if (kind === "libraries") {
     addOnce(links.libraries, entry)
@@ -2888,8 +3017,10 @@ const addLinkFile = (
   if (kind === "staticLibraries" && !isStaticLibrary(read.value)) {
     return `\`${entry}\` is no static library: it is not an \`ar\` archive that holds its members`
   }
-  if (kind === "objects" && !isObjectFile(read.value)) {
-    return `\`${entry}\` is no object file`
+  if (kind === "objects" && !isObjectFile(read.value, site.place.page)) {
+    return site.place.page
+      ? `\`${entry}\` is no object file for wasm32, which is what a page links`
+      : `\`${entry}\` is no object file`
   }
   addOnce(links.prebuilt, real)
   return ""
@@ -3615,18 +3746,7 @@ const linkProgram = (
     argv.push("--sqlite-from")
     argv.push(cached.sqlite)
   }
-  // WP66 S7: what the packages' `nish.link` asked for and the root granted,
-  // each name and path already checked by `readLinkSet`; build.sh checks the
-  // names again, since it is a script anyone may call.
-  pushFlagValues(argv, "--link-lib", links.libraries)
-  pushFlagValues(argv, "--link-dir", links.libraryDirs)
-  for (const source of links.sources) {
-    pushFlagValue(argv, "--link-source", source.path)
-    pushAll(argv, source.flags)
-  }
-  pushFlagValues(argv, "--link-prebuilt", links.prebuilt)
-  pushFlagValues(argv, "--link-framework", links.frameworks)
-  pushFlagValues(argv, "--link-rpath", links.rpaths)
+  pushAll(argv, linkArguments(links))
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)

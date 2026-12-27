@@ -113,6 +113,7 @@ export const KEYED_SECTIONS = [
   "gatheredGuard",
   "stdJsonRecover",
   "netHttp2TlsClock",
+  "tiers",
   "pageC",
 ]
 

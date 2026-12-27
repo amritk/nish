@@ -19,6 +19,11 @@ export interface NishViteOptions {
    * (docs/guide/using-nish/store.md). Default: none.
    */
   store?: Record<string, NishStoreOptions>;
+  /**
+   * What `malloc` has in an entry that links C, a whole number of MiB from 1
+   * to 1024: `scripts/build.sh --c-heap`. Default: 16.
+   */
+  cHeap?: number;
   /** The `nish` command. Default: this package's `bin/nish`. */
   compiler?: string;
   /** `scripts/build.sh`. Default: this package's. */

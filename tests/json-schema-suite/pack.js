@@ -1,14 +1,15 @@
-// Packs the JSON-Schema-Test-Suite's draft 2020-12 groups, all but the formats
-// tests/json-schema-suite-format packs, into `cases.txt`: the first nineteen
-// files are what the keyword helpers and `nish schema` are held to, and
-// `std/json-schema.ts` is held to every one. It is one group per line, each the
-// upstream JSON with the whitespace between its tokens dropped and nothing else
-// changed: a number keeps its spelling (`1.0`, `1e308`), which JSON.parse would
-// lose. A line is `<file> <group>`; the format is specified in
-// tests/json-schema-suite/README.md.
+// Packs the JSON-Schema-Test-Suite. `cases.txt` is draft 2020-12, all but the
+// formats tests/json-schema-suite-format packs: its first nineteen files are
+// what the keyword helpers and `nish schema` are held to, and
+// `std/json-schema.ts` is held to every one. `cases-<draft>.txt` is every file
+// of an older draft, formats included, for `std/json-schema.ts` alone. A pack is
+// one group per line, each the upstream JSON with the whitespace between its
+// tokens dropped and nothing else changed: a number keeps its spelling (`1.0`,
+// `1e308`), which JSON.parse would lose. A line is `<file> <group>`; the format
+// is specified in tests/json-schema-suite/README.md.
 //
-//   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), rewrite cases.txt
-//   node tests/json-schema-suite/pack.js --check    verify cases.txt; nothing is fetched or written
+//   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), rewrite every pack
+//   node tests/json-schema-suite/pack.js --check    verify every pack; nothing is fetched or written
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
@@ -16,9 +17,8 @@ import path from "node:path"
 
 const REPOSITORY = "https://github.com/json-schema-org/JSON-Schema-Test-Suite"
 const COMMIT = "89e83a74014617ffbe79a56d83d14d054cd11417"
-const DRAFT = "tests/draft2020-12"
 
-// Each packed file, as its path under DRAFT without `.json`, and its sha256 at COMMIT.
+// Each file of `cases.txt`, as its path under tests/draft2020-12 without `.json`, and its sha256 at COMMIT.
 const FILES = [
   ["const", "83a148d2589cbd211e7e64b31763290f8869d763f513de4658e8d25f0fcc025e"],
   ["enum", "1abe7eb883bde4a78c62f08e484e16f32b72ca5c1be725aa54d85cc4546b5031"],
@@ -86,7 +86,45 @@ const FILES = [
   ["optional/unknownKeyword", "dc66418e962824759cbf5eb6c5a655de320ffeecbb77fd42d50b6e95f9bccecb"],
   ["optional/format/ecmascript-regex", "7604353236f9873e84ae854cc0782be39878dff6f1e93c520ef37c86dbbe8841"],
 ]
-const GROUP_COUNT = 442
+
+/**
+ * Every pack: the file written, the draft's directory upstream, how many groups it holds, and the
+ * sha256 of its record lines. `files` picks and orders the files; without it the pack is every file
+ * of the draft in name order, which the sha256 pins.
+ */
+const PACKS = [
+  {
+    out: "cases.txt",
+    draft: "tests/draft2020-12",
+    files: FILES,
+    groups: 442,
+    body: "74800017e54ce86ba942d0887f07b22d6a619fee872a69655507c08e9d613788",
+  },
+  {
+    out: "cases-draft4.txt",
+    draft: "tests/draft4",
+    groups: 199,
+    body: "06772b70584b5103b52e8d55385e0053d56522bbcbe6cb97e761fd715f2483aa",
+  },
+  {
+    out: "cases-draft6.txt",
+    draft: "tests/draft6",
+    groups: 277,
+    body: "edabd53829bdfe424ca4feeaf34db5062cc5e2ee45e1f4a9cdbf3abb31037fa0",
+  },
+  {
+    out: "cases-draft7.txt",
+    draft: "tests/draft7",
+    groups: 322,
+    body: "1c7cbd151c7df1ee393a8a18ac191f6a27eb7f65068cb51a0bd1ea6a445b6053",
+  },
+  {
+    out: "cases-draft2019-09.txt",
+    draft: "tests/draft2019-09",
+    groups: 449,
+    body: "c185061512a9efea4dcb0a15f82faf165aad147b9c3f5d737e99e4e9e4a8b3bf",
+  },
+]
 
 // The notice the packed file carries, split in two so that this script, which
 // copies nothing, does not carry it itself (`third-party-licence` in tests/run.js).
@@ -96,7 +134,6 @@ const NOTICE = [
 ].join(" ")
 
 const here = import.meta.dirname
-const casesFile = path.join(here, "cases.txt")
 const cacheDir = path.join(here, "..", "..", "build", "json-schema-suite")
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex")
@@ -156,40 +193,60 @@ const elements = (text) => {
   return out
 }
 
-/** Every group of the pinned files in `checkout`, as `{ file, group }`, in FILES order. */
-const readGroups = (checkout) => {
-  const groups = []
-  for (const [file, pin] of FILES) {
-    const bytes = fs.readFileSync(path.join(checkout, DRAFT, `${file}.json`))
-    if (sha256(bytes) !== pin) {
-      throw new Error(`${DRAFT}/${file}.json is not the pinned file (sha256 ${pin})`)
-    }
-    const text = bytes.toString("utf8")
-    for (const group of elements(squeeze(text))) {
-      const parsed = JSON.parse(group)
-      if (typeof parsed.description !== "string" || !Array.isArray(parsed.tests)) {
-        throw new Error(`${file}: a group is not { description, schema, tests }`)
-      }
-      groups.push({ file, group })
-    }
+/** The files `pack` is made of, as `[file, pin]`; the pin is null for a pack that is its whole draft. */
+const packFiles = (checkout, pack) => {
+  if (pack.files !== undefined) {
+    return pack.files
   }
-  return groups
+  const names = fs.readdirSync(path.join(checkout, pack.draft), { recursive: true })
+  const files = names.filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -".json".length))
+  return files.sort().map((file) => [file, null])
 }
 
-const render = (groups) => {
-  const body = groups.map((g) => `${g.file} ${g.group}`)
-  const bodySha = sha256(`${body.join("\n")}\n`)
-  return (
-    [
-      `# ${NOTICE}`,
-      `# Source ${REPOSITORY} at ${COMMIT}, ${DRAFT}.`,
-      `# Groups ${groups.length}. Body sha256 ${bodySha}.`,
-      "# Packed by tests/json-schema-suite/pack.js: one test group per line, `<file> <group>`, the group",
-      "# being upstream's JSON with the whitespace between tokens dropped, every number's spelling kept.",
-      ...body,
-    ].join("\n") + "\n"
-  )
+/** The record lines of `pack`, from `checkout`: every group of its files, in their order. */
+const readRecords = (checkout, pack) => {
+  const records = []
+  for (const [file, pin] of packFiles(checkout, pack)) {
+    const bytes = fs.readFileSync(path.join(checkout, pack.draft, `${file}.json`))
+    if (pin !== null && sha256(bytes) !== pin) {
+      throw new Error(`${pack.draft}/${file}.json is not the pinned file (sha256 ${pin})`)
+    }
+    for (const group of elements(squeeze(bytes.toString("utf8")))) {
+      const record = `${file} ${group}`
+      if (!isRecord(record)) {
+        throw new Error(`${file}: a group is not { description, schema, tests }`)
+      }
+      records.push(record)
+    }
+  }
+  return records
 }
+
+/** Whether `line` is `<file> <group>` with the members every group has. */
+const isRecord = (line) => {
+  const space = line.indexOf(" ")
+  try {
+    const group = JSON.parse(line.slice(space + 1))
+    return (
+      space > 0 && typeof group.description === "string" && "schema" in group && Array.isArray(group.tests)
+    )
+  } catch {
+    return false
+  }
+}
+
+const bodySha = (records) => sha256(`${records.join("\n")}\n`)
+
+/** The five header lines of `pack`. */
+const header = (pack) => [
+  `# ${NOTICE}`,
+  `# Source ${REPOSITORY} at ${COMMIT}, ${pack.draft}.`,
+  `# Groups ${pack.groups}. Body sha256 ${pack.body}.`,
+  "# Packed by tests/json-schema-suite/pack.js: one test group per line, `<file> <group>`, the group",
+  "# being upstream's JSON with the whitespace between tokens dropped, every number's spelling kept.",
+]
+
+const render = (pack, records) => `${[...header(pack), ...records].join("\n")}\n`
 
 const fetchCheckout = () => {
   if (!fs.existsSync(path.join(cacheDir, ".git"))) {
@@ -213,48 +270,35 @@ const cachedAtCommit = () => {
 }
 
 /**
- * The problems with cases.txt; empty when it is the file this script writes.
- * The header, count, shape and sha256 are always checked, and a cached clone
- * at COMMIT is repacked and compared byte for byte too.
+ * The problems with the file of `pack`; empty when it is the file this script
+ * writes. The header, count, shape and sha256 are always checked, and a cached
+ * clone at COMMIT is repacked and compared byte for byte too.
  */
-const problems = () => {
-  const text = fs.readFileSync(casesFile, "utf8")
+const problems = (pack, cached) => {
+  const text = fs.readFileSync(path.join(here, pack.out), "utf8")
   const out = []
-  if (cachedAtCommit() && text !== render(readGroups(cacheDir))) {
-    out.push("cases.txt is not what the cached checkout packs to")
+  if (cached && text !== render(pack, readRecords(cacheDir, pack))) {
+    out.push("it is not what the cached checkout packs to")
   }
   const lines = text.split("\n")
   if (lines.pop() !== "") {
-    out.push("cases.txt does not end in a newline")
+    out.push("it does not end in a newline")
   }
-  const head = lines.slice(0, 5)
-  const body = lines.slice(5)
-  if (head[0] !== `# ${NOTICE}`) {
-    out.push("the notice line is wrong")
+  const head = header(pack)
+  const records = lines.slice(head.length)
+  for (const [i, line] of head.entries()) {
+    if (lines[i] !== line) {
+      out.push(`header line ${i + 1} is wrong`)
+    }
   }
-  if (head[1] !== `# Source ${REPOSITORY} at ${COMMIT}, ${DRAFT}.`) {
-    out.push("the source pin is wrong")
+  if (records.length !== pack.groups) {
+    out.push(`it holds ${records.length} groups, not ${pack.groups}`)
   }
-  const count = /^# Groups (\d+)\. Body sha256 ([0-9a-f]{64})\.$/.exec(head[2] ?? "")
-  if (count === null || Number(count[1]) !== GROUP_COUNT) {
-    out.push(`the group count is not ${GROUP_COUNT}`)
-  }
-  if (body.length !== GROUP_COUNT) {
-    out.push(`cases.txt holds ${body.length} groups, not ${GROUP_COUNT}`)
-  }
-  if (count !== null && sha256(`${body.join("\n")}\n`) !== count[2]) {
+  if (bodySha(records) !== pack.body) {
     out.push("the body does not match its sha256")
   }
-  const files = new Set(FILES.map(([file]) => file))
-  for (const [i, line] of body.entries()) {
-    const space = line.indexOf(" ")
-    let group = null
-    try {
-      group = JSON.parse(line.slice(space + 1))
-    } catch {
-      group = null
-    }
-    if (space < 0 || !files.has(line.slice(0, space)) || group === null || !Array.isArray(group.tests)) {
+  for (const [i, line] of records.entries()) {
+    if (!isRecord(line)) {
       out.push(`group ${i + 1} is not a well-formed record`)
     }
   }
@@ -263,21 +307,31 @@ const problems = () => {
 
 const main = (argv) => {
   if (argv.length === 1 && argv[0] === "--check") {
-    const found = problems()
-    for (const problem of found) {
-      process.stderr.write(`tests/json-schema-suite/cases.txt: ${problem}\n`)
+    const cached = cachedAtCommit()
+    let failed = false
+    for (const pack of PACKS) {
+      for (const problem of problems(pack, cached)) {
+        failed = true
+        process.stderr.write(`tests/json-schema-suite/${pack.out}: ${problem}\n`)
+      }
     }
-    return found.length === 0 ? 0 : 1
+    return failed ? 1 : 0
   }
   if (argv.length > 0) {
     process.stderr.write("usage: node tests/json-schema-suite/pack.js [--check]\n")
     return 2
   }
-  const groups = readGroups(fetchCheckout())
-  if (groups.length !== GROUP_COUNT) {
-    throw new Error(`the pinned files hold ${groups.length} groups, not ${GROUP_COUNT}`)
+  const checkout = fetchCheckout()
+  for (const pack of PACKS) {
+    const records = readRecords(checkout, pack)
+    const sha = bodySha(records)
+    if (records.length !== pack.groups || sha !== pack.body) {
+      throw new Error(
+        `${pack.draft} packs to ${records.length} groups with sha256 ${sha}, which is not its row of PACKS`
+      )
+    }
+    fs.writeFileSync(path.join(here, pack.out), render(pack, records))
   }
-  fs.writeFileSync(casesFile, render(groups))
   return 0
 }
 

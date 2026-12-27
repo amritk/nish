@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1151
+export const RULE_COUNT: i32 = 1153
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -153,6 +153,8 @@ const diagnosticRules = (): string[] => [
   "NL2507",
   " = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns",
   "NL2563",
+  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types whose zeros, literals or arithmetic differ; write a function per element type",
+  "NL4013",
   "` is a `Secret`, and a `Secret` is not copied: two names for one key would leave one of them to be wiped by nobody. Pass it to a function, return it, `wipe` it, or move a local the function made into another (`const j = k`), after which `k` is not read",
   "NL2444",
   "` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined",
@@ -183,8 +185,6 @@ const diagnosticRules = (): string[] => [
   "NL2472",
   "`, which is no module of this program: an entry is the path of a module the program compiles, relative to the `package.json` that lists it, and one that names nothing would leave the module it meant outside the scope without a word",
   "NL3031",
-  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type",
-  "NL4013",
   "`, and an arrow stored as a value carries each capture in one 8-byte slot, which holds a number, a `boolean`, a string, an array or an object and nothing wider; capture the object that holds it, or the field of it the arrow reads",
   "NL2888",
   "` cannot be kept in a program that loads `nish/threads` or `nish:region`: a thread and a region allocate from arenas of their own, and a root could be left pointing into one that is freed; keep that work in a program of its own",
@@ -401,6 +401,8 @@ const diagnosticRules = (): string[] => [
   "NL2539",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
   "NL2431",
+  " is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's",
+  "NL2952",
   ".value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock",
   "NL2466",
   "` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `",
@@ -1101,6 +1103,8 @@ const diagnosticRules = (): string[] => [
   "NL2949",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
+  "; a page's module has one symbol of a name, so rename the host module's function",
+  "NL3074",
   ": --emit-napi-async requires --threads (its exports allocate on a worker thread)",
   "NL3012",
   "` is not supported; a module has no top-level code, so only `const` is available",

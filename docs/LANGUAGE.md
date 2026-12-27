@@ -4452,8 +4452,9 @@ export const main = (): i32 => {
 - **A function parameter may be called and passed on, and nothing else.**
   Passing it to another function-typed parameter forwards the callee as part
   of the key, so the innermost call is still direct
-  (`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-  in an array is
+  (`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+  [callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+  that callee. Storing, returning, comparing or putting it in an array is
   `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
   (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 - **An arrow may read the `const` locals and the parameters of the function
@@ -8441,7 +8442,9 @@ ffi.ok:
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
   operating system:
   `` `cErrno` reaches the operating system, and a wasm32 build has none to reach ``
-  (`reject_ffi_errno_wasm`). `--profile wasi` links wasi-libc and keeps it.
+  (`reject_ffi_errno_wasm`). A build with `--emit-dts` and no `--target` is a
+  page's module too, and is refused the same way at the import
+  (`tests/link/ffi_errno_page`). `--profile wasi` links wasi-libc and keeps it.
 - **It is `nish:unsafe` and an `unsafe` call** to `--deny unsafe`, like every
   export of the module; it reads a defined value and is no panic site.
 
@@ -8567,9 +8570,9 @@ declare function sum(xs: readonly u16[], n: u64): u32;
   32 bits there and the length check is the same 64-bit compare, but a C
   function whose count is a `size_t` takes 32 bits: declare its count `u64`
   only on a target where `size_t` is 64 bits, until a later release gives the
-  count a target-width type. A freestanding wasm build (`--target wasm32`)
-  refuses a `declare function`, so a buffer declaration is for `--profile
-  wasi` there (see "Host modules" below).
+  count a target-width type. For a page or a `--profile wasi` build, write
+  `CountedBy<Float32Array, "n">` and a `u32` count, and pass
+  `toU32(v.length)` (`tests/page-c/calls`).
 
 #### `CountedBy`: a buffer that names its count
 
@@ -9081,12 +9084,13 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
   `_holder`, `_holder_nullable`). The declaration itself stays in its module
   (NL2746, below), and so does an exported `declare function` that takes one.
-- **It is a native build's.** A wasm module a page loads — freestanding wasm,
-  or any build that writes `--emit-dts` — links no C to lend a struct to, and
-  its IR is laid out for wasm32 later: `` `declare class Point` declares a C
-  struct, and a wasm module a page loads links no C to lend it to `` (NL2757,
-  `tests/wordings/nl2757_declare_class_emit_dts`, `nl2757_declare_class_wasm32`).
-  A `--profile wasi` build is wasm32 from the start and keeps it.
+- **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
+  out for wasm32, so a page lends one to the C it links
+  (`tests/page-c/calls`). A build with `--emit-dts` and no `--target` makes a
+  page's module without knowing it is wasm32, so a pointer field, whose size
+  differs, is refused there: `` Field `next` of `declare class Node` is a
+  pointer, which is eight bytes in this build and four in the wasm module a
+  page loads `` (NL2952, `tests/link/ffi_layout_page_pointer`).
 - **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
   any class without a constructor (`reject_ffi_struct_new_args`), and an object
   literal typed as one is
@@ -9516,7 +9520,8 @@ export const main = (): void => {
   `` C called the callback `visit` after the call that registered it returned ``
   (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
   the call, as `sqlite3_create_function` keeps one, is therefore not a use
-  this rule allows. The counter is per function, not per call: while two
+  this rule allows; `nish/sqlite` registers a C function of its own instead,
+  and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
   threads each run a call that passed the same function, C on either thread
   may call it, and the check cannot tell which registration it came through.
   On `wasm32` the counter is a plain global, so the thread half is not
@@ -9554,6 +9559,30 @@ export const main = (): void => {
   (`c_callback_reject_variable`). The address is of the function named at
   the call, so none of these has one. A [function reference](#function-references)
   is still a tag this program's dispatchers read, never an address.
+- **Or a function parameter passed on.** A function whose own parameter is
+  written as an inline function type may hand that parameter to C, so a
+  library can take a program's function and keep the `declare function` to
+  itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+  ```ts
+  declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+  export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+  ```
+
+  [Each call of `each` is compiled for its callee](#function-parameters), so
+  C is given the function that call named, and may call it while the C call
+  runs, which is less than while `each` runs. C's parameter may be `| null`; `each`'s
+  own may not, since a nullable parameter is a variable.
+- **A passed-on function keeps every rule here.** An arrow is still NL2877 and
+  one that captures NL2878, reported where the arrow is written
+  (`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+  many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
+  (`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+  generic function has no one address, and an arrow that calls it has none
+  either: write a function that calls it, and name that. The parameter is
+  still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+  is NL2587, also when a top-level function has the same name (`_shadow`).
 - **The cost.** Around the call: the counter's load, add and store and an
   atomic add before C, the same after. In the entry, over a C callback: the
   counter's load, a compare and a branch, then a tail call to the function.
@@ -9640,6 +9669,36 @@ does not hold for a source whose meaning is "whatever this C function does"
 other way round: a golden `.ll`, an `llvm-as` pass, a native round trip against
 real libc, and the attribute assertions.
 
+#### C in a page
+
+**A page's module calls C.** A build with `--target wasm32`, or with
+`--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
+as a native build does. Their C is linked into the module, so the page imports
+nothing for it. A C variable and `cErrno` are refused there: a C function that
+answers the value stands in for each.
+
+- **`--emit-link <file>` writes what to link**: the entries of the root's
+  `nish.link`, and of every dependency's it grants, one argument a line for
+  `scripts/build.sh --link-file`. The file is written on every compile, empty
+  when nothing is named. It is for a page's module: a native or WASI build, and
+  `--link`, refuse the flag. A page with something to link and no
+  `--emit-link` is refused, and nothing is written (exit 2,
+  `tests/page-c/calls.js`).
+- **The keys**: `sources`, `includeDirs`, `defines`, `objects` and
+  `staticLibraries` link as natively, and an object is one for wasm32. In
+  `libraries`, `m`, `c` and `pthread` are in the C library every such page has.
+  Any other library, and `libraryDirs`, `pkgConfig`, `frameworks` and `rpath`,
+  are native code's: `` `z` in `libraries` is native code's, and a page is a
+  wasm module: name the library's C files in `sources` `` (NL3060).
+- **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **A C function and a [host module](#host-modules-the-functions-a-page-supplies)'s
+  function have different names**, whichever modules declare and import them: a
+  page's module has one symbol of a name, so rename the host module's function
+  (NL3074, `tests/link/ffi_host_name_clash`).
+- **C constructors run once**, before any export is called: the loader calls the
+  module's `_initialize` when the program links anything.
+- **A refused program writes no link file.**
+
 #### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it
@@ -9721,11 +9780,9 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   lose `readnone` and `willreturn` as for a C declaration. `wasm-ld` makes it
   an import with no `--allow-undefined`.
 - **A host module exists only in a freestanding wasm build.** A native or
-  `--target wasm32-wasi` build that imports one is refused (NL3050). A build
-  that makes a page module (`--target wasm32`, or `--emit-dts` with no
-  `--target`) refuses a `declare function` (NL2666): the module links no C, so
-  the declaration would be an import the page does not supply. `--target
-  wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
+  `--target wasm32-wasi` build that imports one is refused (NL3050). A
+  function imported from a host module is the page's; a `declare function` in
+  the same program is C's, which the page links (see "C in a page" above).
 - **The loader and its types.** `--emit-dts` adds
   `Imports = { host: typeof import("./host") }` to the `.d.ts`, and `load`
   takes it. The loader passes a function through by reference when every
@@ -15855,7 +15912,10 @@ is the runtime's `sliceArray`, which applies the same check with the same
 words, so the two agree on every input; `map`, `filter`, `some`, `every`,
 `find`, `findIndex`, `forEach` and `reduce` are the platform's own `Array.prototype` methods
 there, and an answer that holds records inline is copied with the runtime's
-`copyRecords`, as the native `push` copies.
+`copyRecords`, as the native `push` copies. In a `?.` chain the two are written
+as links of it, `sliceOf(h?.xs)?.(1)` and `.map(copyIn)`, so a missing link
+skips them and their arguments, as the native chain does
+(`optional_chain_array_method`).
 
 ### Bulk writes: `set` and `fill`
 
@@ -18709,7 +18769,8 @@ nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
 `x86-64-v3` is the name of a level. It is the only level Nish
-accepts.
+accepts for a native program. A page has a level of its own,
+[`simd128`](#a-pages-level-simd128).
 
 **The catch:** on a processor without AVX2, which the level includes, the program
 stops with an "illegal instruction" error. Use the flag for servers you control, not for a
@@ -18721,9 +18782,9 @@ download anyone may run.
 the module, the runtime and, when the program calls it, SQLite (each
 `runtime/sqlite/*.c` unit) are all compiled, and linked, with
 `-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2
-and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a` and every
-other value are a usage error (exit 2, one line), and so is the flag with
-`--profile wasi` or with a `--target` that is not x86-64.
+and FMA. It is the **one** native level: `native`, `x86-64-v4`, `armv8.2-a` and
+every other value but `simd128` are a usage error (exit 2, one line), and so is
+`x86-64-v3` with `--profile wasi` or with a `--target` that is not x86-64.
 
 Without `--target` the host's triple is the one checked, so a host that is not
 x86-64 refuses it the same way; an x86-64 `--target` on such a host is not
@@ -18731,9 +18792,20 @@ refused, and fails at the link as a toolchain error.
 `scripts/build.sh --cpu x86-64-v3` is the same build, and refuses the `wasm` and
 `wasi` profiles.
 
+#### A page's level: `simd128`
+
+**`--cpu simd128`** is for a page's module: it needs `--target wasm32`, and with
+any other target or with `--profile wasi` it is a usage error (exit 2). It writes
+`"target-features"="+simd128"` on every function the program defines, and
+without it no byte of the IR changes. LLVM inlines a C function only into a
+caller that allows every instruction the function does, so with this flag, and
+`--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
+into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
+browser with wasm SIMD.
+
 #### What stays the same
 
-**It changes the link and nothing else.** The IR is byte for byte the IR
+**`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
 without it, so the flag changes no operation's meaning; and
 `-ffp-contract=off` keeps the code generator from contracting a multiply and
 an add into one fused, once-rounded instruction the source did not write, so
@@ -20070,9 +20142,11 @@ holds a call, a step or an element read, which would then run twice
 
 The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
-one instance and by reference in another (`P` and `P | null`), or element
-types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
-`reject_emit_ts_instances`). Write a function per element type.
+one instance and by reference in another (`P` and `P | null`), or two
+element types whose zeros in `new Array<T>(n)`, whose literals (`0` and `0n`)
+or whose arithmetic (`+` over `i32` and `f64`) differ (NL4013,
+`reject_emit_ts_instances`, `reject_emit_ts_instances_literal`). Write a
+function per element type.
 
 A generic no instance reaches (a function, a method, or the methods and
 constructor of a class no type argument list names) has no types and no native

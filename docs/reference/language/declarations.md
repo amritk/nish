@@ -2685,8 +2685,9 @@ fold's identity `0.0` over an `f64[]` is an `f64` in either number mode
 **A function parameter may be called and passed on, and nothing else.**
 Passing it to another function-typed parameter forwards the callee as part
 of the key, so the innermost call is still direct
-(`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-in an array is
+(`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+[callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+that callee. Storing, returning, comparing or putting it in an array is
 `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
 (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 
@@ -6825,7 +6826,9 @@ ffi.ok:
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
   operating system:
   `` `cErrno` reaches the operating system, and a wasm32 build has none to reach ``
-  (`reject_ffi_errno_wasm`). `--profile wasi` links wasi-libc and keeps it.
+  (`reject_ffi_errno_wasm`). A build with `--emit-dts` and no `--target` is a
+  page's module too, and is refused the same way at the import
+  (`tests/link/ffi_errno_page`). `--profile wasi` links wasi-libc and keeps it.
 - **It is `nish:unsafe` and an `unsafe` call** to `--deny unsafe`, like every
   export of the module; it reads a defined value and is no panic site.
 
@@ -6964,9 +6967,9 @@ passes a buffer is refused by `--deny ffi` like any other foreign call.
 32 bits there and the length check is the same 64-bit compare, but a C
 function whose count is a `size_t` takes 32 bits: declare its count `u64`
 only on a target where `size_t` is 64 bits, until a later release gives the
-count a target-width type. A freestanding wasm build (`--target wasm32`)
-refuses a `declare function`, so a buffer declaration is for `--profile
-wasi` there (see "Host modules" below).
+count a target-width type. For a page or a `--profile wasi` build, write
+`CountedBy<Float32Array, "n">` and a `u32` count, and pass
+`toU32(v.length)` (`tests/page-c/calls`).
 
 ### `CountedBy`: a buffer that names its count
 
@@ -7515,12 +7518,13 @@ an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
 `_holder`, `_holder_nullable`). The declaration itself stays in its module
 (NL2746, below), and so does an exported `declare function` that takes one.
 
-**It is a native build's.** A wasm module a page loads — freestanding wasm,
-or any build that writes `--emit-dts` — links no C to lend a struct to, and
-its IR is laid out for wasm32 later: `` `declare class Point` declares a C
-struct, and a wasm module a page loads links no C to lend it to `` (NL2757,
-`tests/wordings/nl2757_declare_class_emit_dts`, `nl2757_declare_class_wasm32`).
-A `--profile wasi` build is wasm32 from the start and keeps it.
+**It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
+out for wasm32, so a page lends one to the C it links
+(`tests/page-c/calls`). A build with `--emit-dts` and no `--target` makes a
+page's module without knowing it is wasm32, so a pointer field, whose size
+differs, is refused there: `` Field `next` of `declare class Node` is a
+pointer, which is eight bytes in this build and four in the wasm module a
+page loads `` (NL2952, `tests/link/ffi_layout_page_pointer`).
 
 **A class with fields is built with `new` and nothing else.** `new Point(1)` is refused as for
 any class without a constructor (`reject_ffi_struct_new_args`), and an object
@@ -7964,7 +7968,8 @@ with
 `` C called the callback `visit` after the call that registered it returned ``
 (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
 the call, as `sqlite3_create_function` keeps one, is therefore not a use
-this rule allows. The counter is per function, not per call: while two
+this rule allows; `nish/sqlite` registers a C function of its own instead,
+and lends the program's for one step (`stepWith`). The counter is per function, not per call: while two
 threads each run a call that passed the same function, C on either thread
 may call it, and the check cannot tell which registration it came through.
 On `wasm32` the counter is a plain global, so the thread half is not
@@ -8007,6 +8012,32 @@ reference held in a variable or computed by an expression is NL2881
 (`c_callback_reject_variable`). The address is of the function named at
 the call, so none of these has one. A [function reference](#function-references)
 is still a tag this program's dispatchers read, never an address.
+
+**Or a function parameter passed on.** A function whose own parameter is
+written as an inline function type may hand that parameter to C, so a
+library can take a program's function and keep the `declare function` to
+itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+```ts
+declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+```
+
+[Each call of `each` is compiled for its callee](#function-parameters), so
+C is given the function that call named, and may call it while the C call
+runs, which is less than while `each` runs. C's parameter may be `| null`; `each`'s
+own may not, since a nullable parameter is a variable.
+
+**A passed-on function keeps every rule here.** An arrow is still NL2877 and
+one that captures NL2878, reported where the arrow is written
+(`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
+(`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+generic function has no one address, and an arrow that calls it has none
+either: write a function that calls it, and name that. The parameter is
+still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+is NL2587, also when a top-level function has the same name (`_shadow`).
 
 **The cost.** Around the call: the counter's load, add and store and an
 atomic add before C, the same after. In the entry, over a C callback: the
@@ -8094,6 +8125,36 @@ does not hold for a source whose meaning is "whatever this C function does"
 other way round: a golden `.ll`, an `llvm-as` pass, a native round trip against
 real libc, and the attribute assertions.
 
+### C in a page
+
+**A page's module calls C.** A build with `--target wasm32`, or with
+`--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
+as a native build does. Their C is linked into the module, so the page imports
+nothing for it. A C variable and `cErrno` are refused there: a C function that
+answers the value stands in for each.
+
+- **`--emit-link <file>` writes what to link**: the entries of the root's
+  `nish.link`, and of every dependency's it grants, one argument a line for
+  `scripts/build.sh --link-file`. The file is written on every compile, empty
+  when nothing is named. It is for a page's module: a native or WASI build, and
+  `--link`, refuse the flag. A page with something to link and no
+  `--emit-link` is refused, and nothing is written (exit 2,
+  `tests/page-c/calls.js`).
+- **The keys**: `sources`, `includeDirs`, `defines`, `objects` and
+  `staticLibraries` link as natively, and an object is one for wasm32. In
+  `libraries`, `m`, `c` and `pthread` are in the C library every such page has.
+  Any other library, and `libraryDirs`, `pkgConfig`, `frameworks` and `rpath`,
+  are native code's: `` `z` in `libraries` is native code's, and a page is a
+  wasm module: name the library's C files in `sources` `` (NL3060).
+- **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **A C function and a [host module](#host-modules-the-functions-a-page-supplies)'s
+  function have different names**, whichever modules declare and import them: a
+  page's module has one symbol of a name, so rename the host module's function
+  (NL3074, `tests/link/ffi_host_name_clash`).
+- **C constructors run once**, before any export is called: the loader calls the
+  module's `_initialize` when the program links anything.
+- **A refused program writes no link file.**
+
 ### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it
@@ -8179,11 +8240,9 @@ lose `readnone` and `willreturn` as for a C declaration. `wasm-ld` makes it
 an import with no `--allow-undefined`.
 
 **A host module exists only in a freestanding wasm build.** A native or
-`--target wasm32-wasi` build that imports one is refused (NL3050). A build
-that makes a page module (`--target wasm32`, or `--emit-dts` with no
-`--target`) refuses a `declare function` (NL2666): the module links no C, so
-the declaration would be an import the page does not supply. `--target
-wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
+`--target wasm32-wasi` build that imports one is refused (NL3050). A
+function imported from a host module is the page's; a `declare function` in
+the same program is C's, which the page links (see "C in a page" above).
 
 **The loader and its types.** `--emit-dts` adds
 `Imports = { host: typeof import("./host") }` to the `.d.ts`, and `load`

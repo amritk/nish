@@ -2,7 +2,7 @@
 
 # nish/json-schema
 
-JSON Schema draft 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it.
+JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it.
 
 ```ts
 import {
@@ -15,6 +15,13 @@ import {
   JSON_SCHEMA_MAX_RESOURCES,
   JSON_SCHEMA_MAX_ROUNDS,
   JSON_SCHEMA_MAX_WORK,
+  PatternSource,
+  SCHEMA_DIALECT_AUTO,
+  SCHEMA_DRAFT_04,
+  SCHEMA_DRAFT_06,
+  SCHEMA_DRAFT_07,
+  SCHEMA_DRAFT_2019_09,
+  SCHEMA_DRAFT_2020_12,
   SCHEMA_INVALID,
   SCHEMA_UNUSABLE,
   SCHEMA_VALID,
@@ -89,16 +96,42 @@ neither a pass nor a fail, so a caller that only tests for
 
 </scalar-detail>
 
+<scalar-detail title="Dialects">
+
+A schema is read under one dialect from its root to its last
+subschema: the one `setDialect` names, or else the one the root's `$schema`
+names, or else draft-07. Unless `setDialect` named one, a `$schema` this
+module does not know is an error of `compile`. A `$schema` below the root is
+not read, and neither is `$vocabulary`.
+
+</scalar-detail>
+
+The dialect decides which keywords there are, and what a few of them mean:
+before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
+`items` may be an array, with `additionalItems` behind it; and draft-04 has
+`id` for `$id`, a boolean `exclusiveMaximum` and `exclusiveMinimum`, and an
+`integer` that `1.0` is not. Three things are read in every dialect, the
+drafts without them included: a schema that is `true` or `false`,
+`dependencies` and `definitions`.
+
 <scalar-detail title="What is read">
 
-Every applicator and assertion keyword of draft 2020-12,
-with `$id`, `$anchor`, `$dynamicAnchor`, `$ref` and `$dynamicRef` resolved
-inside the schema document. A reference to any other document is an error of
-`compile`: nothing here opens a file or a connection. `format` is an
-annotation, as the draft has it, until `setAssertFormats(true)`; a format
-`nish/json-format` does not know is ignored. `$schema` is not read, and an
-unknown keyword is ignored. `pattern` is `nish/regex`'s dialect, which has
-no lookaround and no backreference: a schema that uses one does not compile.
+Every applicator and assertion keyword of the dialect,
+with references and the names they lead to resolved inside the schema
+document. A reference to any other document is an error of `compile`:
+nothing here opens a file or a connection. `format` is an annotation until
+`setAssertFormats(true)`; a format `nish/json-format` does not know is
+ignored, and so is an unknown keyword.
+
+</scalar-detail>
+
+<scalar-detail title="Patterns">
+
+`pattern` and the keys of `patternProperties` are read by
+`nish/regex`, which has no lookaround and no backreference: a schema that
+uses one does not compile, and the error has the pattern's pointer.
+`setPatternSource` gives a function that rewrites each pattern first, for
+schemas written for another engine.
 
 </scalar-detail>
 
@@ -157,11 +190,13 @@ class SchemaCompiler
 
 | Member | |
 | --- | --- |
-| `new SchemaCompiler()` | A compiler that stops at the first error, takes `format` as an annotation, and allows `JSON_SCHEMA_MAX_WORK` steps. |
+| `new SchemaCompiler()` | A compiler that reads each schema under the dialect its `$schema` names, stops at the first error, takes `format` as an annotation, gives patterns to `nish/regex` as they are written, and allows `JSON_SCHEMA_MAX_WORK` steps. |
 | `compile(doc: JsonDocument, value: JsonValue): Result<Schema, string>` | Compile the schema `value` of `doc`, and every subschema in it, reached or not. |
 | `setAllErrors(all: boolean): void` | Choose between the first error and all of them. |
 | `setAssertFormats(assert: boolean): void` | Choose what `format` does. |
+| `setDialect(dialect: i32): void` | Choose the dialect schemas are read under, whatever their `$schema` says. |
 | `setMaxWork(steps: i64): void` | Set how much one `validate` may do before it answers `SCHEMA_UNUSABLE`. `SchemaResult.work` says what a call took. |
+| `setPatternSource(translate: PatternSource): void` | Set what turns a pattern as a schema writes it into one `nish/regex` reads. |
 
 ### SchemaError
 
@@ -174,7 +209,7 @@ class SchemaError
 | Member | |
 | --- | --- |
 | `instancePath: string` | The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. |
-| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
+| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `additionalItems`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
 | `params: string` | The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. |
 | `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. |
 | `value: JsonValue` | The value that failed, in the document checked. For a member name that fails under `propertyNames` it is the object the member is in. |
@@ -194,6 +229,16 @@ class SchemaResult
 | `reason: string` | Why the question was not answered; `""` unless `state` is `SCHEMA_UNUSABLE`. |
 | `state: i32` | `SCHEMA_VALID`, `SCHEMA_INVALID` or `SCHEMA_UNUSABLE`. |
 | `work: i64` | The steps the call took, to choose a limit for `setMaxWork` by. |
+
+## Types
+
+### PatternSource
+
+What turns a pattern as a schema writes it into the one to compile: a top-level function or an arrow.
+
+```ts
+type PatternSource = { (source: string): string }
+```
 
 ## Limits
 
@@ -281,6 +326,54 @@ times the length of a base URI or of an object, the values of `const` and
 `JSON_SCHEMA_MAX_WORK: i64`
 
 The steps one `validate` may take, unless `setMaxWork` says otherwise.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`SCHEMA_DIALECT_AUTO: i32`
+
+`setDialect`: the root's `$schema` names the dialect, and a root without one is read as draft-07.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_04: i32`
+
+`setDialect`: draft-04.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_06: i32`
+
+`setDialect`: draft-06.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_07: i32`
+
+`setDialect`: draft-07.
+
+</scalar-card>
+
+<scalar-card title="2,019" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_2019_09: i32`
+
+`setDialect`: draft 2019-09.
+
+</scalar-card>
+
+<scalar-card title="2,020" icon="phosphor/regular/hash">
+
+`SCHEMA_DRAFT_2020_12: i32`
+
+`setDialect`: draft 2020-12.
 
 </scalar-card>
 

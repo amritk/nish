@@ -2,9 +2,12 @@
 // to the C adapter, which would read the NUL as the string's end: the SQL
 // "CREATE TABLE a(x)\0junk" would run as its first half. Nothing runs, binds
 // or opens, and the connection goes on working. Built with `--deny-panics`:
-// open, exec, prepare, bind, step, a cursor and its seek key leave no panic
-// site, `ffi-nul` and the negated adapter codes included.
+// open, exec, prepare, bind, step, a cursor and its seek key, registering a
+// function and setting its result leave no panic site, `ffi-nul` and the
+// negated adapter codes included. (`stepWith` has one, `ffi-callback`; what a
+// result holding a NUL does to a step is in std_sqlite_functions.)
 import {
+  FunctionCall,
   OPEN_CREATE,
   OPEN_READWRITE,
   SEEK_GE,
@@ -52,5 +55,13 @@ export const main = (): i32 => {
   const found = cur.value.seek(SEEK_GE)
   console.log(`seek: ${found.isOk() && found.value}`)
   if (db.endRead().isErr()) return 10
+  const badFunction = db.createFunction(1, "f" + nul, 0, false)
+  console.log(`createFunction: ${badFunction.isErr() && badFunction.error === SQLITE_MISUSE}`)
+  // No call is running, so both do nothing; without their NUL check the
+  // compile fails.
+  const call = new FunctionCall(0)
+  call.resultText("a" + nul)
+  call.resultError("b" + nul)
+  console.log(`no call: ${call.argCount() === 0}`)
   return db.close().isOk() ? 0 : 11
 };
