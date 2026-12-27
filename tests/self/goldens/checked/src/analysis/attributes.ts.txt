@@ -111,14 +111,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.17.readsAfter$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: readsAfter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @readsAfter$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.20.leadsToInline$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: leadsToInline$arrow0
@@ -4059,6 +4051,7 @@ import isAssignmentTarget from "../codegen/util" -> function @isAssignmentTarget
 import isArenaCall from "../codegen/util" -> function @isArenaCall
 import isJoinCall from "../codegen/util" -> function @isJoinCall
 import isPushCall from "../codegen/util" -> function @isPushCall
+import isStore from "../codegen/util" -> function @isStore
 import builtinArgumentLetters from "../codegen/util" -> function @builtinArgumentLetters
 import isWrittenArgument from "../codegen/util" -> function @isWrittenArgument
 import isStringMethodCall from "../codegen/util" -> function @isStringMethodCall
@@ -7063,17 +7056,16 @@ function FactCollector.collectResultFacts(this: FactCollector, node: Node): void
 function FactCollector.collectCGlobalFacts(this: FactCollector, node: Node): void -> @FactCollector.collectCGlobalFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: CheckedProgram.cGlobalAt FunctionFacts.offerCapability isAssignmentOperator nish_panic_index nish_str_eq
+  calls: CheckedProgram.cGlobalAt FunctionFacts.offerCapability isStore nish_panic_index
   pointer this: size=96 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true passedTo=FunctionFacts.offerCapability#3
+  pointer node: size=40 writesThrough=true captured=true passedTo=FunctionFacts.offerCapability#3 isStore#0
   stackSites=0 stackLocals=0
   local -3:11 program: CheckedProgram (const)
   local -2:11 info: CGlobalInfo | null (const)
   callee -2:18 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
   callee +2:9 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
-  local +6:11 writes: boolean (const)
-  callee +7:41 isAssignmentOperator -> @isAssignmentOperator
-  callee +9:19 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
+  callee +6:9 isStore -> @isStore
+  callee +6:26 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
 function FactCollector.collectArrayFacts(this: FactCollector, node: Node): void -> @FactCollector.collectArrayFacts [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

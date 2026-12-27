@@ -111,14 +111,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.17.readsAfter$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: readsAfter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @readsAfter$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -4014,6 +4006,7 @@ import CheckContext from "../checker/context" -> struct CheckContext
 import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import cArrayField from "../codegen/util" -> function @cArrayField
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
+import isStore from "../codegen/util" -> function @isStore
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import DiagnosticSink from "../diagnostics/diagnostics" -> struct DiagnosticSink
 import FLAG_CONST from "../syntax/nodes" -> const FLAG_CONST
@@ -9055,11 +9048,10 @@ function siteFacts(walk: BoundsWalk, state: State, call: Node, callee: FunctionS
   callee +51:20 argumentRoot -> @argumentRoot
   local +55:15 later: Effects (const)
   callee +55:23 laterEffects -> @laterEffects
-  local +56:15 moved: boolean (const)
-  callee +56:66 sharesField -> @sharesField
-  local +70:7 r: i32 (let)
-  local +71:14 root: Local | null (const)
-  callee +73:7 mapHolderFacts -> @mapHolderFacts
+  callee +56:60 sharesField -> @sharesField
+  local +69:7 r: i32 (let)
+  local +70:14 root: Local | null (const)
+  callee +72:7 mapHolderFacts -> @mapHolderFacts
 function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i32, out: EntryFacts, k: i32): void -> @arithmeticSiteFacts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -9083,15 +9075,15 @@ function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i3
   callee -2:17 valueRange -> @valueRange
 function mayWrite(ctx: CheckContext, node: Node): boolean -> @mayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: callsNothing isAwait isBoundsAssignment mayWrite nish_str_eq
+  calls: callsNothing isAwait isStore mayWrite
   pointer ctx: size=464 writesThrough=false captured=false passedTo=callsNothing#0 mayWrite#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 isAwait#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 isStore#0 isAwait#0
   stackSites=0 stackLocals=0
   callee +0:70 callsNothing -> @callsNothing
-  callee +3:40 isBoundsAssignment -> @isBoundsAssignment
-  callee +9:7 isAwait -> @isAwait
-  local +12:14 child: Node (const)
-  callee +13:9 mayWrite -> @mayWrite
+  callee +3:7 isStore -> @isStore
+  callee +3:24 isAwait -> @isAwait
+  local +6:14 child: Node (const)
+  callee +7:9 mayWrite -> @mayWrite
 function laterEffects(walk: BoundsWalk, args: Node[], k: i32): Effects -> @laterEffects
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
   sharedWrite: via collectEffects

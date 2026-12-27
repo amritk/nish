@@ -262,7 +262,7 @@ not compile. The message ends with the rewrite for the place the store is in:
 | `while (i++ < 3)` | `while (true)`, then `const old = i`, `i++`, and a `break` where the test of `old` fails |
 | any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails: at the top of the body, or for a `do` at its end and before each `continue` |
 | `a = b = 1` | `b = 1` and then `a = b` |
-| `const id = next++`, `s.charCodeAt(i++)` | the read, and then the step on the next line |
+| `const id = next++`, `s.charCodeAt(i++)` | `const old = next` and `next++` above the statement, and `old` in it |
 | `if (a = b)` | `a === b` to compare, or `a = b` on the line above to assign |
 | `(x) => (x.done = true)` | a block body, `(x) => { x.done = true }` |
 
@@ -276,7 +276,8 @@ parenthesised destructuring assignment keeps its own refusal, NL2773.
   reads the result.
 - *Tests:* `assign_statement`; `reject_assign_value`,
   `reject_assign_value_compat`, `reject_assign_value_skipped`,
-  `reject_assign_value_compare`, `reject_assign_value_arrow`
+  `reject_assign_value_compare`, `reject_assign_value_arrow`,
+  `reject_assign_value_step`
 
 ## Checked integer division
 
