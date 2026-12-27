@@ -823,6 +823,13 @@ const refusedType = (reason: string): CType => {
   return t
 }
 
+/** A pointer to an array or a function returning one: no Nish type, but known not to be `volatile`. */
+const refusedPointer = (reason: string): CType => {
+  const t = refusedType(reason)
+  t.known = true
+  return t
+}
+
 /** A function pointer no callback is passed as, with its reason. */
 const refusedCallback = (reason: string): CType => {
   const t = refusedType(reason)
@@ -2838,15 +2845,15 @@ class Importer {
         return array
       }
       if (inner > star && trimSpaces(spelling.slice(closingParen(spelling, inner) + 1)).startsWith("[")) {
-        return refusedType("a pointer to an array")
+        return refusedPointer("a pointer to an array")
       }
       if (after.startsWith("[")) {
         // `int (*(*)(void))[4]`: a group inside the first is a function
         // pointer whose result is the pointer to an array.
         if (spelling.slice(star + 2, close).indexOf("(") >= 0) {
-          return refusedType("a function pointer whose result is a pointer to an array")
+          return refusedPointer("a function pointer whose result is a pointer to an array")
         }
-        return refusedType("a pointer to an array")
+        return refusedPointer("a pointer to an array")
       }
       return functionPointer(spelling, star, close)
     }

@@ -5235,7 +5235,7 @@ export const cImportSections = () => {
         sqliteModule,
         `import { readCString } from "nish:unsafe"
 ${sqliteText}
-function columns(ctx: CPtr | null, n: i32, values: CPtr | null, names: CPtr | null): i32 {
+const columns = (ctx: CPtr | null, n: i32, values: CPtr | null, names: CPtr | null): i32 => {
   console.log(\`\${n} columns\`)
   return 0
 }

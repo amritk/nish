@@ -2152,6 +2152,7 @@ is a `CAddress`. The name is the address of the first element: a `CPtr` that is
 never `null`. Read a text with `readCString`, and any other array with
 `readCBytes` and a length you know, because the declaration does not carry one:
 
+<!-- allow-panics: reads C's array with `readCString`, whose `NULL` test the checker keeps although a `CAddress` is never `null` yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { readCString } from "nish:unsafe";

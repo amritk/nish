@@ -6,14 +6,14 @@ import { readCBytes, readCString } from "nish:unsafe"
 import { intAt } from "./ints"
 import { visits_each, visits_sort, visits_version, visits_weights } from "./visits"
 
-function ascending(a: CPtr | null, b: CPtr | null): i32 {
+const ascending = (a: CPtr | null, b: CPtr | null): i32 => {
   if (a === null || b === null) {
     return 0
   }
   return intAt(readCBytes(a, 4)) - intAt(readCBytes(b, 4))
 }
 
-function show(ctx: CPtr | null, weight: i32): i32 {
+const show = (ctx: CPtr | null, weight: i32): i32 => {
   console.log(`${ctx === null ? "no context" : "context"} ${weight}`)
   return weight
 }

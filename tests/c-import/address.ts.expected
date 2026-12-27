@@ -27,6 +27,10 @@ export declare const address_kinded: CAddress
 export declare const address_wide: CAddress
 export declare const address_wides: CAddress
 export declare let address_to_maker: CPtr | null
+export declare const address_rows_direct: CAddress
+export declare const address_rows_named: CAddress
+export declare const address_row_makers: CAddress
+export declare const address_rows_held: CAddress
 
 export declare function address_reserved(p: CPtr): i32
 
@@ -72,6 +76,10 @@ export declare function address_reserved(p: CPtr): i32
  *   struct CAddress: its name `CAddress` is a word or type Nish reserves
  *   address_pointer: a pointer to an array
  *   address_to_hooks: a pointer to an array
+ *   struct address_rows: field `rows` is a pointer to an array
+ *   struct address_row_slots: field `rows` is a pointer to an array
+ *   address_row_register: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_row_registers: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
  *   address_register: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_registers: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
  *   struct address_device: field `value` is an array of a `typeof` type

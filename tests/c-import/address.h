@@ -94,6 +94,20 @@ extern int (*address_pointer)[4];
 extern void (*(*address_to_hooks)[3])(int);
 extern int (*(*address_to_maker)(int (*)[3]))(int);
 
+// An array of such pointers, named or in a field, binds as `int (*x[2])[4]` does.
+typedef int (*address_row_ptr)[4];
+typedef int (*(*address_row_maker)(void))[4];
+struct address_rows { int (*rows)[4]; int n; };
+extern int (*address_rows_direct[2])[4];
+extern address_row_ptr address_rows_named[2];
+extern address_row_maker address_row_makers[2];
+extern struct address_rows address_rows_held[2];
+// Not bound: here the pointer itself is `volatile`.
+typedef int (*volatile address_row_slot)[4];
+struct address_row_slots { int (*volatile rows)[4]; };
+extern address_row_slot address_row_register[2];
+extern struct address_row_slots address_row_registers[2];
+
 // Not bound: what `typeof` names is not followed, and here it is `volatile`.
 extern volatile int address_register;
 typedef __typeof__(address_register) address_register_type;

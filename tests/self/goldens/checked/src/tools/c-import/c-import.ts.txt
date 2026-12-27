@@ -4981,6 +4981,14 @@ function refusedType(reason: string): CType -> @refusedType
   stackSites=0 stackLocals=0
   local +0:9 t: CType (const)
   callee +0:13 new CType -> @CType.constructor
+function refusedPointer(reason: string): CType -> @refusedPointer
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
+  sharedWrite: +0:3
+  escaping: reason
+  calls: refusedType
+  stackSites=0 stackLocals=0
+  local -1:9 t: CType (const)
+  callee -1:13 refusedType -> @refusedType
 function refusedCallback(reason: string): CType -> @refusedCallback
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
   sharedWrite: +0:3
@@ -6202,7 +6210,7 @@ function Importer.resolve(this: Importer, spelling: string): CType -> @Importer.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
   sharedWrite: +0:7
   escaping: spelling
-  calls: CType.constructor Importer.builtinType Importer.enumType Importer.resolve StringMap.get arrayType closingParen firstDeclarator functionPointer functionType isArrayGroup isIdent isUnnamed nameGroup nish_alloc_struct nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new refusedType trimSpaces typeWords
+  calls: CType.constructor Importer.builtinType Importer.enumType Importer.resolve StringMap.get arrayType closingParen firstDeclarator functionPointer functionType isArrayGroup isIdent isUnnamed nameGroup nish_alloc_struct nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new refusedPointer refusedType trimSpaces typeWords
   pointer this: size=400 writesThrough=false captured=false passedTo=Importer.enumType#0 Importer.resolve#0 Importer.builtinType#0
   stackSites=0 stackLocals=0
   callee -147:14 refusedType -> @refusedType
@@ -6227,9 +6235,9 @@ function Importer.resolve(this: Importer, spelling: string): CType -> @Importer.
   callee -107:23 new CType -> @CType.constructor
   callee -102:27 trimSpaces -> @trimSpaces
   callee -102:53 closingParen -> @closingParen
-  callee -101:16 refusedType -> @refusedType
-  callee -95:18 refusedType -> @refusedType
-  callee -93:16 refusedType -> @refusedType
+  callee -101:16 refusedPointer -> @refusedPointer
+  callee -95:18 refusedPointer -> @refusedPointer
+  callee -93:16 refusedPointer -> @refusedPointer
   callee -91:14 functionPointer -> @functionPointer
   local -89:11 open: i32 (const)
   callee -87:14 arrayType -> @arrayType

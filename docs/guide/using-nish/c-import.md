@@ -352,7 +352,8 @@ bind today:
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
 - a variable that is a pointer to an array, a union, a struct with no
   `declare class`, `volatile`, an array whose elements or their fields are
-  `volatile`, thread-local, `static`, weak, `dllimport` on a Windows target,
+  `volatile` or of a type `nish c-import` cannot read (`_Atomic`, `typeof`),
+  thread-local, `static`, weak, `dllimport` on a Windows target,
   or declared with an `asm` label, an `alias` attribute or its own alignment;
   a variable called `errno`, or named like a function the C library or the
   start-up code defines (`puts`, `main`); and every variable on wasm32, which
