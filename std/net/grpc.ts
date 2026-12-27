@@ -279,11 +279,8 @@ export class GrpcServer {
   private maxTimeout: i64
   private contentType: u8[][]
   private grpcType: u8[][]
-  private okNames: u8[][]
   private okValues: u8[][]
   private onlyNames: u8[][]
-  private statusName: u8[]
-  private messageName: u8[]
   /** `[grpc-status]`, the trailer names of a status with no message. */
   private statusNames: u8[][]
   /** `[grpc-status, grpc-message]`, the trailer names of a status with a message. */
@@ -319,13 +316,12 @@ export class GrpcServer {
     const contentType: u8[] = httpFieldBytes("content-type")
     this.contentType = [contentType]
     this.grpcType = [grpcType]
-    this.statusName = httpFieldBytes("grpc-status")
-    this.messageName = httpFieldBytes("grpc-message")
-    this.okNames = [this.statusName]
+    const statusName: u8[] = httpFieldBytes("grpc-status")
+    const messageName: u8[] = httpFieldBytes("grpc-message")
     this.okValues = [httpFieldBytes("0")]
-    this.onlyNames = [contentType, this.statusName]
-    this.statusNames = [this.statusName]
-    this.failNames = [this.statusName, this.messageName]
+    this.onlyNames = [contentType, statusName]
+    this.statusNames = [statusName]
+    this.failNames = [statusName, messageName]
     this.statusValues = []
     this.onlyValues = []
     for (let status: i32 = GRPC_OK; status <= GRPC_UNAUTHENTICATED; status++) {
@@ -677,7 +673,7 @@ export class GrpcServer {
       this.server.end(r)
       return HANDLER_DROPPED
     }
-    return this.server.trailers(r, this.okNames, this.okValues)
+    return this.server.trailers(r, this.statusNames, this.okValues)
   }
 
   /**
