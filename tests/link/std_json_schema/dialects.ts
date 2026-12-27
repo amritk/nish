@@ -143,21 +143,22 @@ const jsuChoice = (t: Suite): void => {
   t.eqStr("choice: a schema inside a document does not take the document's $schema", inside.isErr() ? inside.error : jsuShow(inside.value.validate(two.doc, two.root)), 'const "" #/const {"allowedValue":1}');
 };
 
-/** A brace that `u` patterns have to escape, as a caller with Annex B patterns would. */
+/**
+ * A brace that `u` patterns have to escape, as a caller with Annex B patterns
+ * would. Neither this nor the two below ever returns the string it is given:
+ * the functions one field holds have to agree on that, so this program compiles
+ * only while the module puts none of its own there.
+ */
 const jsuBraces = (source: string): string => {
   const at: i32 = source.indexOf("{}");
-  return at < 0 ? source : `${source.slice(0, at)}\\{\\}${source.slice(at + 2)}`;
+  return at < 0 ? "no braces" : `${source.slice(0, at)}\\{\\}${source.slice(at + 2)}`;
 };
 
-/**
- * A translation that `nish/regex` refuses. It gives an empty pattern back as
- * it is because `jsuBraces` can: every function stored in one field has to
- * agree on whether it keeps its argument.
- */
-const jsuBroken = (source: string): string => (source === "" ? source : `(${source}`);
+/** A translation that `nish/regex` refuses. */
+const jsuBroken = (source: string): string => `(${source}`;
 
 /** A translation much larger than what it translates. */
-const jsuHuge = (source: string): string => (source === "" ? source : jsuTimes(1000, `[${jsuTimes(900, "\\S", "")}]`, ""));
+const jsuHuge = (source: string): string => `${source}${jsuTimes(1000, `[${jsuTimes(900, "\\S", "")}]`, "")}`;
 
 /** `schema` on `value` with `translate` for its patterns. */
 const jsuTranslated = (translate: PatternSource, schema: string, value: string): string => {

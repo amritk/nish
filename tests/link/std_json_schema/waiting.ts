@@ -31,7 +31,7 @@ export class JsuPack {
   }
 }
 
-  /** The groups of every draft up to draft-07 whose schema refers to a document outside itself. */
+/** The groups of every draft up to draft-07 whose schema refers to a document outside itself. */
 const jsuDocuments4 = (): string[] => [
   "definitions: validate definition against metaschema",
   "ref: remote ref, containing refs itself",

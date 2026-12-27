@@ -29,8 +29,9 @@
  * **Dialects.** A schema is read under one dialect from its root to its last
  * subschema: the one `setDialect` names, or else the one the root's `$schema`
  * names, or else draft-07. A `$schema` this module does not know is an error of
- * `compile`; one below the root is not read, and neither is `$vocabulary`. The
- * dialect decides which keywords there are, and what a few of them mean:
+ * `compile`; one below the root is not read, and neither is `$vocabulary`.
+ *
+ * The dialect decides which keywords there are, and what a few of them mean:
  * before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
  * `items` may be an array, with `additionalItems` behind it; and draft-04 has
  * `id` for `$id`, a boolean `exclusiveMaximum` and `exclusiveMinimum`, and an
@@ -462,11 +463,8 @@ const isWholeText = (text: string): boolean => {
   return true
 }
 
-/** What turns a pattern as a schema writes it into the one to compile: a top-level function that captures nothing. */
+/** What turns a pattern as a schema writes it into the one to compile: a top-level function or an arrow. */
 export type PatternSource = (source: string) => string
-
-/** What patterns go through when the caller sets no translation. */
-const samePattern = (source: string): string => source
 
 /**
  * Whether `name` is an anchor: a letter or `_`, then letters, digits, `-`, `_`
@@ -965,9 +963,9 @@ class JsonSchemaBuilder {
   patternTotal: i32 = 0
   assertFormats: boolean
   /** What `nish/regex` compiles in place of a pattern. */
-  translate: PatternSource
+  translate: PatternSource | null
 
-  constructor(t: JsonSchemaTables, assertFormats: boolean, translate: PatternSource) {
+  constructor(t: JsonSchemaTables, assertFormats: boolean, translate: PatternSource | null) {
     this.t = t
     this.doc = t.doc
     this.assertFormats = assertFormats
@@ -1267,7 +1265,8 @@ class JsonSchemaBuilder {
       this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_DISTINCT_PATTERNS} distinct patterns`)
       return 0
     }
-    const source: string = this.translate(p)
+    const translate: PatternSource | null = this.translate
+    const source: string = translate === null ? p : translate(p)
     const size: i32 = patternSize(source)
     this.patternTotal = addSizes(
       this.patternTotal,
@@ -3090,7 +3089,7 @@ export class SchemaCompiler {
   /** @internal */
   dialect: i32
   /** @internal */
-  patternSource: PatternSource
+  patternSource: PatternSource | null
 
   /**
    * A compiler that reads each schema under the dialect its `$schema` names,
@@ -3100,7 +3099,7 @@ export class SchemaCompiler {
    */
   constructor() {
     this.dialect = SCHEMA_DIALECT_AUTO
-    this.patternSource = samePattern
+    this.patternSource = null
     this.allErrors = false
     this.assertFormats = false
     this.maxWork = JSON_SCHEMA_MAX_WORK
@@ -3121,9 +3120,10 @@ export class SchemaCompiler {
   /**
    * Set what turns a pattern as a schema writes it into one `nish/regex` reads.
    *
-   * @param translate - called once for each `pattern` and each key of
-   *   `patternProperties` while a schema compiles; what it returns is compiled
-   *   in the pattern's place. Errors name the pattern as the schema has it.
+   * @param translate - called while a schema compiles, once for each distinct
+   *   text among its `pattern`s and the keys of its `patternProperties`; what it
+   *   returns is compiled in the text's place. Errors name the pattern as the
+   *   schema has it.
    */
   setPatternSource(translate: PatternSource): void {
     this.patternSource = translate

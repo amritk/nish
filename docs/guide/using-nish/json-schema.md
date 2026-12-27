@@ -3,7 +3,8 @@
 `nish/json-schema` checks JSON against a JSON Schema that is only known when
 the program runs: one read from a file, sent by a client or stored beside the
 data. It compiles a schema held in a `JsonDocument`, and then checks any value
-of any `JsonDocument` against it, under draft 2020-12.
+of any `JsonDocument` against it. It reads draft-04, draft-06, draft-07, 2019-09
+and 2020-12: see [Choosing the draft](#choosing-the-draft).
 
 If you know the shape when you write the program, you do not need it. A class
 and [typed JSON](typed-json.md) read and check the same text in one pass, and
@@ -83,8 +84,9 @@ for a log; for a text a person reads, switch on `keyword` and write your own.
 
 Where a subschema is `false`, the keyword reported depends on its place, as it
 does in ajv. `"additionalProperties": false`, `"unevaluatedProperties": false`,
-`"unevaluatedItems": false` and an `"items": false` that stands beside
-`prefixItems` report their own keyword. Anywhere else, such as
+`"unevaluatedItems": false`, an `"items": false` that stands beside
+`prefixItems` and an `"additionalItems": false` behind an array `items` report
+their own keyword. Anywhere else, such as
 `"properties": {"a": false}`, the keyword is `false schema` and `schemaPath`
 ends in `/false schema`.
 
@@ -133,10 +135,10 @@ The details in `params`, by keyword:
 | `pattern`, `format` | `{"pattern":"^a"}`, `{"format":"date"}` |
 | `const`, `enum` | `{"allowedValue":1}`, `{"allowedValues":[1,2]}` |
 | `required` | `{"missingProperty":"id"}` |
-| `dependentRequired` | `{"property":"a","missingProperty":"b","depsCount":2,"deps":"b, c"}` |
+| `dependentRequired`, `dependencies` | `{"property":"a","missingProperty":"b","depsCount":2,"deps":"b, c"}` |
 | `additionalProperties`, `unevaluatedProperties` | `{"additionalProperty":"x"}`, `{"unevaluatedProperty":"x"}` |
 | `propertyNames` | `{"propertyName":"x"}` |
-| `items` after `prefixItems`, `unevaluatedItems` | `{"limit":1}`, how many items are allowed |
+| `items` after `prefixItems`, `additionalItems`, `unevaluatedItems` | `{"limit":1}`, how many items are allowed |
 | `contains` | `{"minContains":1}`, with `"maxContains"` when the schema has it |
 | `uniqueItems` | `{"i":2,"j":0}`, the two equal items, the later first |
 | `oneOf` | `{"passingSchemas":[0,2]}`, or `null` when none passed |
@@ -145,7 +147,8 @@ The details in `params`, by keyword:
 ### Differences from ajv
 
 These are the differences found by running both on the same schemas, against ajv
-8.18's build for draft 2020-12. There may be others.
+8.18: its builds for draft-07, 2019-09 and 2020-12, and `ajv-draft-04`. There may
+be others.
 
 In `schemaPath`:
 
@@ -168,19 +171,20 @@ In the errors given:
   `patternProperties` inside an `anyOf` or `oneOf`. Here neither happens.
 - When stopping at the first failure, a branch of `anyOf` that is a `$ref` to
   another `$ref` can report one error more here than in ajv.
-- `dependencies` beside `type` moves the `type` error in ajv's order, and not
-  here.
 
 In whether the value is valid:
 
 - With `contains` beside or inside a schema that has `unevaluatedItems`, ajv
   takes every item as evaluated. Here only the items that match `contains` are,
-  as the draft says, so `{"contains":{"type":"string"},"unevaluatedItems":false}`
-  refuses `["a",1]`.
+  as draft 2020-12 says, so
+  `{"contains":{"type":"string"},"unevaluatedItems":false}` refuses `["a",1]`.
+  Under 2019-09 `contains` evaluates nothing, so it refuses `["a"]` too.
 - When stopping at the first failure, ajv accepts `[]` for a `contains` that
   stands beside `prefixItems`. Here it is invalid.
 - ajv compares numbers as doubles. Here they are compared by their digits.
-- ajv still applies the older keyword `dependencies`. Here it is ignored.
+- Before 2019-09, a `$ref` hides the keywords beside it, as those drafts say. ajv
+  checks them, so `{"$ref":"#/definitions/n","maximum":5}` can refuse a number
+  there that passes here.
 - ajv can count a member or an item that a failed branch of `anyOf` or `oneOf`
   looked at as evaluated, for `unevaluatedProperties` and `unevaluatedItems`.
   Here a failed branch evaluates nothing, as the draft says, so
@@ -189,21 +193,18 @@ In whether the value is valid:
 
 ## What a schema may use
 
-Every keyword of draft 2020-12 that checks a value is supported, `unevaluatedItems`,
-`unevaluatedProperties` and `$dynamicRef` among them. Numbers are compared by
+Every keyword of the five drafts that checks a value is supported,
+`unevaluatedItems`, `unevaluatedProperties`, `$dynamicRef` and `$recursiveRef`
+among them. Numbers are compared by
 their digits, so `0.3` is a multiple of `0.1` and an integer of 30 digits is
 compared exactly. A few points to know:
 
-**References stay in the document.** `$ref` and `$dynamicRef` find a JSON
+**References stay in the document.** A `$ref` finds a JSON
 Pointer, an `$anchor` or an `$id` in the schema's own document. A reference to
 anything else is an error of `compile`: nothing here opens a file or a
 connection.
 
-**`$schema` is not read.** A schema written for an older draft is taken as
-2020-12. The older drafts' own keywords, such as `dependencies`, are ignored
-like any unknown keyword.
-
-**`format` is an annotation**, as the draft says, so it fails nothing until you
+**`format` is an annotation** in every draft, so it fails nothing until you
 call `setAssertFormats(true)`. Then it checks the formats of
 [`nish/json-format`](standard-library.md#nishjson-format) and `json-pointer`
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
@@ -213,13 +214,120 @@ and `idn-hostname` are two it does not know, so any string passes them.
 
 **`pattern` is [`nish/regex`](standard-library.md#nishregex)'s dialect**, which
 has no lookaround and no backreference. A schema that uses one does not
-compile.
+compile. [Rewriting the patterns](#rewriting-the-patterns) shows a way round it.
 
 **A keyword that cannot be used does not compile.** `{"type": "text"}` or
 `{"minItems": -1}` is refused with its place, as in
 `#/properties/a/type: …`, rather than ignored. This is not a full check of the
 schema: a repeated name in `required`, say, or a `title` that is not a string
 is let through.
+
+## Choosing the draft
+
+A schema is read under one draft from its root to its last subschema. It is the
+first of these that applies:
+
+1. the one you name with `setDialect`: `SCHEMA_DRAFT_04`, `SCHEMA_DRAFT_06`,
+   `SCHEMA_DRAFT_07`, `SCHEMA_DRAFT_2019_09` or `SCHEMA_DRAFT_2020_12`;
+2. the one the root's `$schema` names;
+3. draft-07.
+
+So a schema that uses a keyword of a later draft, such as `prefixItems`, needs
+its `$schema` or a `setDialect`. Without one it is draft-07, where that keyword
+is unknown and ignored.
+
+<!-- nish:ok -->
+```ts
+import { SCHEMA_DRAFT_2020_12, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+const check = (compiler: SchemaCompiler): string => {
+  const doc = new JsonDocument(new JsonLimits());
+  const compiled = compiler.compile(doc, doc.parseText('{"prefixItems": [{"type": "string"}]}'));
+  if (compiled.isErr()) {
+    return compiled.error;
+  }
+  const values = new JsonDocument(new JsonLimits());
+  return `${compiled.value.validate(values, values.parseText("[1]")).state === SCHEMA_VALID}`;
+};
+
+export const main = (): i32 => {
+  console.log(check(new SchemaCompiler())); // true: draft-07 has no prefixItems
+  const compiler = new SchemaCompiler();
+  compiler.setDialect(SCHEMA_DRAFT_2020_12);
+  console.log(check(compiler)); // false
+  return 0;
+};
+```
+
+A `$schema` that names anything else, such as a metaschema of your own, is an
+error of `compile` unless you call `setDialect`. A `$schema` below the root is
+not read, and neither is `$vocabulary`.
+
+What changes from one draft to the next:
+
+| | 04 | 06 | 07 | 2019-09 | 2020-12 |
+| --- | --- | --- | --- | --- | --- |
+| A schema's own name | `id` | `$id` | `$id` | `$id`, `$anchor` | `$id`, `$anchor` |
+| Keywords beside a `$ref` | ignored | ignored | ignored | checked | checked |
+| `exclusiveMaximum`, `exclusiveMinimum` | `true` or `false` | a number | a number | a number | a number |
+| `1.0` is an `integer` | no | yes | yes | yes | yes |
+| `const`, `contains`, `propertyNames` | | yes | yes | yes | yes |
+| `if`, `then`, `else` | | | yes | yes | yes |
+| `items` as an array, and `additionalItems` | yes | yes | yes | yes | |
+| `prefixItems` | | | | | yes |
+| `dependentRequired`, `dependentSchemas`, `minContains`, `maxContains`, `unevaluatedItems`, `unevaluatedProperties` | | | | yes | yes |
+| A reference that depends on the caller | | | | `$recursiveRef` | `$dynamicRef` |
+
+`dependencies` is read in all five, and so is a schema that is only `true` or
+`false`.
+
+## Rewriting the patterns
+
+A schema written for another validator can hold a pattern that
+[`nish/regex`](standard-library.md#nishregex) refuses. JavaScript without the
+`u` flag, for one, takes a `{` that starts no count as a plain brace.
+`setPatternSource` takes a function that is given each `pattern` and each key of
+`patternProperties` and returns the pattern to compile in its place:
+
+<!-- nish:ok -->
+```ts
+import { SchemaCompiler } from "nish/json-schema";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+import { replaceAll } from "nish/text";
+
+const escapeBraces = (source: string): string => replaceAll(replaceAll(source, "{", "\\{"), "}", "\\}");
+
+const compile = (compiler: SchemaCompiler): string => {
+  const doc = new JsonDocument(new JsonLimits());
+  const compiled = compiler.compile(doc, doc.parseText('{"properties": {"path": {"pattern": "^/{[a-z]+}$"}}}'));
+  return compiled.isErr() ? compiled.error : "compiled";
+};
+
+export const main = (): i32 => {
+  console.log(compile(new SchemaCompiler()));
+  // #/properties/path/pattern: "^/{[a-z]+}$": regex: lone quantifier bracket at byte 2
+  const compiler = new SchemaCompiler();
+  compiler.setPatternSource(escapeBraces);
+  console.log(compile(compiler)); // compiled
+  return 0;
+};
+```
+
+This one is short because it is an example: it would also escape the braces of
+`a{2}`. An error's `params` hold the schema's own pattern, not the rewritten one.
+When the rewritten pattern is refused too, the error of `compile` shows both.
+
+The function is a top-level one or an arrow, and an arrow may use the locals
+around it. Two limits of [function references](../language/function-references.md) reach the callers of this module:
+
+- When a program sets more than one such function, either each of them can return
+  the string it was given or none of them does.
+- A library that is built for a host, rather than linked into a program, cannot
+  export a function that takes or returns a `SchemaCompiler`. Export one that
+  takes the schema's text, and make the compiler inside it.
 
 ## Limits
 
