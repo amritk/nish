@@ -1,0 +1,2 @@
+`r` refers to an element of `got`, and `two.push(...)` may move or reuse that storage
+index `got` again afterwards rather than holding the element across it
