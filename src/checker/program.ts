@@ -2585,10 +2585,14 @@ export class CheckedProgram {
   /**
    * WP66 S6: every argument this module's calls give a `declare function` as
    * a callback, the top-level function named there, and beside it the function
-   * it names. The emitter passes that function's C entry for it.
+   * it names. The emitter passes that function's C entry for it. A function
+   * parameter passed on names a different function in each instantiation, so
+   * beside both is the `nodeCallees` table installed when it was checked, as
+   * `refCallTables` is beside `refCalls`.
    */
   callbackArgs: Node[]
   callbackFns: FunctionSig[]
+  callbackTables: (FunctionSig | null)[][]
   /** `CPtr` parameters refused unless their function is a C callback (WP66 S6). */
   cptrParamSigs: FunctionSig[]
   cptrParamNodes: Node[]
@@ -2877,6 +2881,7 @@ export class CheckedProgram {
     this.refCalls = []
     this.callbackArgs = []
     this.callbackFns = []
+    this.callbackTables = []
     this.cptrParamSigs = []
     this.cptrParamNodes = []
     this.refCallTables = []

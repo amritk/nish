@@ -116,6 +116,30 @@
       "capabilities": ["clock", "entropy", "fs.read", "net"],
       "modules": [
         {
+          "path": "std/atoms/hex.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "hexCodeValue",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/atoms/hex.ts:54:17", "proven": true }
+              ]
+            },
+            {
+              "name": "hexValue",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/atoms/hex.ts:38:17", "proven": true }
+              ]
+            }
+          ]
+        },
+        {
           "path": "std/bytes.ts",
           "capabilities": [],
           "functions": [
@@ -819,11 +843,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/dns-config.ts:148:20", "allowed": true },
                 { "kind": "oom", "at": "std/net/dns-config.ts:149:20", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:150:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:151:24", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:152:25", "allowed": true }
+                { "kind": "oom", "at": "std/net/dns-config.ts:150:20", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:151:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:152:24", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:153:25", "allowed": true }
               ]
             },
             {
@@ -832,12 +856,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/dns-config.ts:206:22", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:207:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:208:20", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:209:22", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:210:23", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:211:22", "allowed": true }
+                { "kind": "oom", "at": "std/net/dns-config.ts:207:22", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:208:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:209:20", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:210:22", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:211:23", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:212:22", "allowed": true }
               ]
             },
             {
@@ -846,40 +870,40 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/net/dns-config.ts:923:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:930:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:930:38", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:931:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:949:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:955:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:956:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:962:65", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:963:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:964:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:969:13", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:970:15", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:971:15", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:971:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:972:44", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:974:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:975:34", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:981:32", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:982:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:982:60", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:983:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:984:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:993:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:994:30", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:997:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:999:40", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:1006:11", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:1006:20", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1007:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1008:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1009:11", "proven": true },
-                { "kind": "window", "at": "std/net/dns-config.ts:1011:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1012:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1016:5", "proven": true }
+                { "kind": "divide", "at": "std/net/dns-config.ts:910:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:917:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:917:38", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:918:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:936:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:942:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:943:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:949:65", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:950:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:951:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:956:13", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:957:15", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:958:15", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:958:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:959:44", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:961:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:962:34", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:968:32", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:969:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:969:60", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:970:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:971:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:980:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:981:30", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:984:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:986:40", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:993:11", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:993:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:994:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:995:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:996:11", "proven": true },
+                { "kind": "window", "at": "std/net/dns-config.ts:998:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:999:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:1003:5", "proven": true }
               ]
             },
             {
@@ -888,7 +912,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns-config.ts:388:36", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns-config.ts:375:36", "proven": true }
               ]
             },
             {
@@ -897,11 +921,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns-config.ts:864:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:877:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:878:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:880:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:886:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns-config.ts:851:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:864:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:865:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:867:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:873:7", "proven": true }
               ]
             },
             {
@@ -910,12 +934,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns-config.ts:682:25", "proven": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:690:22", "allowed": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:703:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:704:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:706:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:712:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns-config.ts:669:25", "proven": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:677:22", "allowed": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:690:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:691:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:693:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:699:7", "proven": true }
               ]
             }
           ]

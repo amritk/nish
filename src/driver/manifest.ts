@@ -61,7 +61,7 @@
 // is a name no other module can use — which the bootstrap found the moment this
 // file arrived. The stage0 twin keeps the same names so the two stay diffable.
 
-import { isDigit } from "../syntax/lexer"
+import { hexValue, isDigit } from "../syntax/lexer"
 import { splitByte, StringBuilder } from "../support/strings"
 
 const TAB: i32 = 9
@@ -84,7 +84,6 @@ const LOWER_N: i32 = 110
 const LOWER_R: i32 = 114
 const LOWER_T: i32 = 116
 const UPPER_A: i32 = 65
-const UPPER_F: i32 = 70
 const LOWER_U: i32 = 117
 /** Above any position a manifest reaches, so a span end `+ 1` past one is provably in range. */
 const MANIFEST_SPAN_LIMIT: i32 = 1073741824
@@ -322,7 +321,7 @@ const manifestDecodeString = (text: string, at: i32): string | null => {
         if (i >= text.length) {
           return null
         }
-        const digit = manifestHexDigit(text.charCodeAt(i))
+        const digit = hexValue(text.charCodeAt(i))
         if (digit < 0) {
           return null
         }
@@ -339,21 +338,6 @@ const manifestDecodeString = (text: string, at: i32): string | null => {
     i = i + 1
   }
   return null
-}
-
-/**
- * The value of a hex digit, or -1 for any other byte. The low nibble of a
- * digit is its value and that of a letter is its value less nine, so it is
- * masked rather than subtracted, which keeps an overflow check out of it.
- */
-const manifestHexDigit = (code: i32): i32 => {
-  if (isDigit(code)) {
-    return code & 15
-  }
-  if ((code >= LOWER_A && code <= LOWER_F) || (code >= UPPER_A && code <= UPPER_F)) {
-    return (code & 7) + 9
-  }
-  return -1
 }
 
 /**
