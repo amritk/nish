@@ -1,0 +1,8 @@
+{"functions":[
+{"name":"same","symbol":"same","module":"tests/cases/mem_grow_alias_control.ts","line":6,"sites":[]},
+{"name":"reads","symbol":"reads","module":"tests/cases/mem_grow_alias_control.ts","line":8,"sites":[{"kind":"array","line":9,"column":20,"placement":"stack"},{"kind":"call","line":10,"column":13,"placement":"function","callee":"same"},{"kind":"push","line":12,"column":5,"placement":"function","accumulates":true}]},
+{"name":"own","symbol":"own","module":"tests/cases/mem_grow_alias_control.ts","line":17,"sites":[{"kind":"array","line":18,"column":20,"placement":"stack"},{"kind":"call","line":19,"column":13,"placement":"function","callee":"same"},{"kind":"push","line":21,"column":5,"placement":"function","accumulates":true}]},
+{"name":"ownLet","symbol":"ownLet","module":"tests/cases/mem_grow_alias_control.ts","line":26,"sites":[{"kind":"array","line":27,"column":18,"placement":"unscoped"},{"kind":"push","line":29,"column":5,"placement":"unscoped","accumulates":true},{"kind":"array","line":31,"column":7,"placement":"unscoped"},{"kind":"push","line":32,"column":3,"placement":"unscoped"}]},
+{"name":"pass","symbol":"pass","module":"tests/cases/mem_grow_alias_control.ts","line":36,"sites":[{"kind":"array","line":39,"column":22,"placement":"stack"},{"kind":"call","line":40,"column":15,"placement":"function","callee":"same","accumulates":true},{"kind":"push","line":42,"column":7,"placement":"function","accumulates":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/mem_grow_alias_control.ts","line":49,"sites":[{"kind":"array","line":50,"column":14,"placement":"stack"},{"kind":"string","line":51,"column":15,"placement":"function"},{"kind":"call","line":51,"column":42,"placement":"function","callee":"ownLet"}]}
+]}

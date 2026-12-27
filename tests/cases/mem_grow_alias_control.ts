@@ -1,7 +1,8 @@
 // The control: what still releases. `reads` only reads the caller's array
-// through the helper, `own` and `ownLet` grow arrays of their own, through the
-// helper and through a reassigned `let`, and `pass` does it once a pass. Each
-// keeps its scope, which the `.arena` golden pins.
+// through the helper, `own` grows an array of its own through the helper, and
+// `pass` does that once a pass. Each keeps its scope, which the `.arena` golden
+// pins. `ownLet` reassigns the array it grows, which leaves its memory to the
+// scope of `main`, the function that calls it.
 const same = (xs: i32[]): i32[] => xs;
 
 const reads = (xs: i32[]): i32 => {
