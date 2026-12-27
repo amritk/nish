@@ -387,7 +387,7 @@ function describe(code: i32): string -> @nish.describe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via sqlite3_errstr
   escaping: code
-  calls: nish_str_concat nish_str_from_i32 nish_str_new sqlite3_errstr
+  calls: nish_alloc_struct nish_str_concat nish_str_from_i32 sqlite3_errstr
   stackSites=0 stackLocals=0
   local +0:9 text: string | null (const)
   callee +0:16 sqlite3_errstr -> @sqlite3_errstr
@@ -421,7 +421,7 @@ function openDatabase(path: string, flags: i32, vfs: string): Result<Database, S
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nishsqlite_open
   escaping: flags path vfs
-  calls: nish.Database.constructor nish.SqliteError.constructor nish.codeOf nish.describe nish_alloc_struct nish_str_index_of nish_str_index_of_from nish_str_new nishsqlite_open nishsqlite_open_errmsg
+  calls: nish.Database.constructor nish.SqliteError.constructor nish.codeOf nish.describe nish_alloc_struct nish_str_index_of nish_str_index_of_from nishsqlite_open nishsqlite_open_errmsg
   stackSites=0 stackLocals=0
   callee +0:16 new SqliteError -> @nish.SqliteError.constructor
   local +2:9 h: i32 (const)
@@ -571,7 +571,7 @@ function Database.error(this: Database, code: i32): SqliteError -> @nish.Databas
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via nish.messageFor
   escaping: code
-  calls: nish.SqliteError.constructor nish.messageFor nish_alloc_struct nish_str_new nishsqlite_errmsg
+  calls: nish.SqliteError.constructor nish.messageFor nish_alloc_struct nishsqlite_errmsg
   pointer this: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 new SqliteError -> @nish.SqliteError.constructor
@@ -735,7 +735,7 @@ function Statement.columnText(this: Statement, c: i32): string | null -> @nish.S
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nishsqlite_column_text
   escaping: c
-  calls: nish_str_new nishsqlite_column_text
+  calls: nish_alloc_struct nishsqlite_column_text
   pointer this: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 nishsqlite_column_text -> @nishsqlite_column_text
@@ -754,7 +754,7 @@ function Statement.error(this: Statement, code: i32): SqliteError -> @nish.State
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via nish.messageFor
   escaping: code
-  calls: nish.SqliteError.constructor nish.messageFor nish_alloc_struct nish_str_new nishsqlite_stmt_errmsg
+  calls: nish.SqliteError.constructor nish.messageFor nish_alloc_struct nishsqlite_stmt_errmsg
   pointer this: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 new SqliteError -> @nish.SqliteError.constructor

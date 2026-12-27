@@ -113,6 +113,7 @@ const PAGE = [
   "page-gfx-stream.mjs",
   "page-datagram.mjs",
   "page-fetch.mjs",
+  "page-device.mjs",
   "page-parts.mjs",
   "page-socket.mjs",
   "page.mjs",
