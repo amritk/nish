@@ -11,7 +11,7 @@
 // picks. Rounds take turns: one stops at a value's first error, the next asks
 // for all of them. The program prints how many answers were valid and invalid, and the sum of the
 // errors and the steps charged.
-import { SCHEMA_INVALID, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema"
+import { SCHEMA_DRAFT_2020_12, SCHEMA_INVALID, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema"
 import { JsonLimits } from "nish/json-tokenizer"
 import { JsonDocument, JsonValue } from "nish/json-value"
 
@@ -90,6 +90,7 @@ export const main = (): i32 => {
   for (let round: i32 = 0; round < n; round++) {
     const schema = new JsonDocument(new JsonLimits())
     const compiler = new SchemaCompiler()
+    compiler.setDialect(SCHEMA_DRAFT_2020_12)
     compiler.setAssertFormats(true)
     compiler.setAllErrors(round % 2 !== 0)
     const compiled = compiler.compile(schema, schema.parseText(SCHEMA))
