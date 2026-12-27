@@ -29,7 +29,7 @@
  *   label with `--` third and fourth is one IDNA reserves, so it must start
  *   with `xn--`, in either case, and have two characters or more after its last
  *   hyphen (`ab--cd` and `xn--x` are invalid, though DNS can hold them). The
- *   Punycode is not decoded, so malformed or refused by IDNA it is still valid.
+ *   Punycode is not decoded, so a label malformed or refused by IDNA can pass.
  * - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
  *   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
  *   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -476,7 +476,7 @@ export const isIpv6 = (s: string): boolean => jfIpv6Range(s, 0, toI32(s.length))
 
 const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || jfIsDigit(c) || c === 45
 
-/** Whether `s[from, to)` is an RFC 1123 host name whose reserved labels are A-labels. */
+/** Whether `s[from, to)` is an RFC 1123 host name whose reserved labels start with `xn--`. */
 const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
   // `from < to`, so the `u32` difference is exact.
   if (to <= from || toU32(to) - toU32(from) > 253) {
@@ -535,7 +535,7 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
  *
  * A label with `--` third and fourth must start with `xn--` (`xn--9n2bp8q`), so
  * `r3---a.example.com` is refused, though DNS can hold it. The Punycode is not
- * decoded, so a malformed label or a name IDNA refuses is still answered true.
+ * decoded, so a malformed label or a name IDNA refuses can still be answered true.
  *
  * @param s - the text to check, whole: nothing before or after the host name is
  *   allowed.

@@ -10,7 +10,7 @@ import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { splitLines } from "nish/text";
 import { jftLoadCases } from "../std_json_format/cases";
-import { jftIsListed, jftListed, jftVerdict } from "../std_json_format/disagree";
+import { jftIsListed, jftListedCount, jftVerdict } from "../std_json_format/disagree";
 
 const JSU_CASES_PATH: string = "tests/json-schema-suite/cases.txt";
 
@@ -298,7 +298,7 @@ export const jsuFormats = (t: Suite): void => {
     t.pass("formats: every case agrees with upstream or is listed");
   }
   t.eqI32("formats: the cases that ran", ran, 884);
-  const entries: i32 = toI32(jftListed("hostname").length + jftListed("idn-email").length + jftListed("idn-hostname").length);
+  const entries: i32 = jftListedCount();
   t.eqI32("formats: every listed case is in the pack", listed, entries);
   t.eqI32("formats: the listed cases", entries, 88);
 };

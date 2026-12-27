@@ -7,13 +7,13 @@
 import { JftCase } from "./cases";
 
 /** Why the `hostname` cases below disagree. */
-export const JFT_REASON_HOSTNAME: string =
-  "nish/json-format does not decode an A-label's Punycode, and only the decoded label and IDNA's tables show it is refused";
+const JFT_REASON_HOSTNAME: string =
+  "nish/json-format does not decode an A-label's Punycode, and only the decoded label, most often with IDNA's tables, shows it is refused";
 /** Why the `idn-email` cases below disagree. */
-export const JFT_REASON_IDN_EMAIL: string =
+const JFT_REASON_IDN_EMAIL: string =
   "nish/json-format does not implement idn-email, whose domain is an idn-hostname, so the format is unknown and passes everything";
 /** Why the `idn-hostname` cases below disagree. */
-export const JFT_REASON_IDN_HOSTNAME: string =
+const JFT_REASON_IDN_HOSTNAME: string =
   "nish/json-format does not implement idn-hostname, which as a whole needs IDNA's code point tables, so the format is unknown and passes everything";
 
 /** The `hostname` cases, each as its key and the test's name in the suite. */
@@ -126,6 +126,9 @@ export const jftListed = (format: string): string[] => {
   }
   return format === "idn-hostname" ? jftIdnHostname() : [];
 };
+
+/** How many cases are listed, over every format. */
+export const jftListedCount = (): i32 => toI32(jftHostname().length + jftIdnEmail().length + jftIdnHostname().length);
 
 /** The reason a case of the format named is listed. */
 export const jftReason = (format: string): string => {
