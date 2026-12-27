@@ -1230,7 +1230,6 @@ class FnOverride {
 
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
 export class CImportArgs {
-  status: i32 = -1
   header: string = ""
   overrides: string = ""
   target: string = "host"
@@ -1241,13 +1240,14 @@ export class CImportArgs {
   defines: string[]
   /** The `--std` value, or empty for clang's own default. */
   std: string = ""
-  /** Whether `--lang c++` was given: the header is C++, and the module calls it through a shim. */
-  cxx: boolean = false
   /** The `--include` paths, as given. */
   bindPaths: string[]
   maxAstBytes: i64 = 0
   /** The flags above as the `Regenerate:` line repeats them, each with a space before it. */
   repeated: string = ""
+  status: i32 = -1
+  /** Whether `--lang c++` was given: the header is C++, and the module calls it through a shim. */
+  cxx: boolean = false
 
   constructor() {
     this.maxAstBytes = AST_BYTES_DEFAULT
@@ -1445,16 +1445,12 @@ export class Importer {
   files: BoundFile[]
   /** Per file name clang wrote, its index in `files`, or -1 for one that is not bound. */
   fileIds: StringMap
-  /** The bound file the declaration being read is in, or -1. */
-  file: i32 = -1
   /** The `-I` directories every clang run searches, as real paths. */
   includeDirs: string[]
   /** The `-D` macros every clang run defines. */
   defines: string[]
   /** The C standard every clang run reads by, or empty for clang's own default. */
   std: string = ""
-  /** The header is C++ (`--lang c++`), and so is every file clang reads. */
-  cxx: boolean = false
   /** The real paths whose files are bound besides the header. */
   bindPaths: string[]
   maxAstBytes: i64 = 0
@@ -1487,9 +1483,13 @@ export class Importer {
   fnNames: StringSet
   /** The enumerators whose value depends on the sign of a plain `char`, for a constant spelled with one. */
   charConsts: StringSet
+  /** The bound file the declaration being read is in, or -1. */
+  file: i32 = -1
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
+  /** The header is C++ (`--lang c++`), and so is every file clang reads. */
+  cxx: boolean = false
   /**
    * Whether the function being declared names a class with fields, whose
    * layout stays in this module (NL2756), so the function is not exported.

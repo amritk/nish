@@ -83,14 +83,14 @@ const NOT_COMPILED: string = "clang does not compile a call of it from outside"
 
 /** A name that stands for a type. Its index in `types` is its place in the header. */
 class CppName {
-  kind: i32
   /** Without the leading `::`. */
   qualified: string
-  /** The class or the enum it names, for those kinds. */
-  index: i32 = -1
   /** The type an alias stands for, as its declaration spells it, and the scope that was read in. */
   spelling: string = ""
   scope: string = ""
+  kind: i32
+  /** The class or the enum it names, for those kinds. */
+  index: i32 = -1
 
   constructor(kind: i32, qualified: string) {
     this.kind = kind
@@ -296,32 +296,35 @@ const isCppComparison = (name: string): boolean => name === "operator==" || name
 /** Whether `name` is an operator's: `operator+`, `operator bool`, and not `operators`. */
 const isOperator = (name: string): boolean => name.startsWith("operator") && !isIdent(name)
 
-/** Whether `kind` declares a template or one of its specialisations. */
-const isTemplateKind = (kind: string): boolean =>
-  kind === "ClassTemplateDecl" ||
-  kind === "FunctionTemplateDecl" ||
-  kind === "VarTemplateDecl" ||
-  kind === "TypeAliasTemplateDecl" ||
-  kind === "ClassTemplateSpecializationDecl" ||
-  kind === "ClassTemplatePartialSpecializationDecl" ||
-  kind === "VarTemplateSpecializationDecl" ||
-  kind === "VarTemplatePartialSpecializationDecl"
+/** Whether `node` declares a template or one of its specialisations. */
+const isTemplate = (c: Importer, node: i32): boolean =>
+  c.kindIs(node, "ClassTemplateDecl") ||
+  c.kindIs(node, "FunctionTemplateDecl") ||
+  c.kindIs(node, "VarTemplateDecl") ||
+  c.kindIs(node, "TypeAliasTemplateDecl") ||
+  c.kindIs(node, "ClassTemplateSpecializationDecl") ||
+  c.kindIs(node, "ClassTemplatePartialSpecializationDecl") ||
+  c.kindIs(node, "VarTemplateSpecializationDecl") ||
+  c.kindIs(node, "VarTemplatePartialSpecializationDecl")
 
-/** Whether `kind` declares a type, so that a `using` of it brings one in. */
-const isTypeKind = (kind: string): boolean =>
-  kind === "CXXRecordDecl" ||
-  kind === "EnumDecl" ||
-  kind === "TypedefDecl" ||
-  kind === "TypeAliasDecl" ||
-  kind === "ClassTemplateDecl" ||
-  kind === "TypeAliasTemplateDecl"
+/** Whether `node` declares a type, so that a `using` of it brings one in. */
+const isTypeDecl = (c: Importer, node: i32): boolean =>
+  c.kindIs(node, "CXXRecordDecl") ||
+  c.kindIs(node, "EnumDecl") ||
+  c.kindIs(node, "TypedefDecl") ||
+  c.kindIs(node, "TypeAliasDecl") ||
+  c.kindIs(node, "ClassTemplateDecl") ||
+  c.kindIs(node, "TypeAliasTemplateDecl")
 
 /** What the parameter types from `from` on add to an overload's name: `_int_const_char_ptr`. */
 const overloadSuffix = (params: CppType[], from: i32): string => {
   const out = new StringBuilder()
-  for (let i = from; i >= 0 && i < params.length; i++) {
-    out.add("_")
-    out.add(suffixOf(params[i]))
+  for (let i = 0; i < params.length; i++) {
+    const type = params[i]
+    if (i >= from) {
+      out.add("_")
+      out.add(suffixOf(type))
+    }
   }
   return out.isEmpty() ? "_void" : out.toText()
 }
@@ -341,16 +344,16 @@ const signatureKey = (f: CppFunc, signature: CppSignature): string => {
   return out.toText()
 }
 
-/** Why the member of a class that clang calls `kind` is not bound. */
-const unboundMember = (kind: string): string => {
+/** Why `node`, a member of a class, is not bound. */
+const unboundMember = (c: Importer, node: i32): string => {
   // A member of an anonymous union or struct is an `IndirectFieldDecl` of the class around it.
-  if (kind === "FieldDecl" || kind === "IndirectFieldDecl") {
+  if (c.kindIs(node, "FieldDecl") || c.kindIs(node, "IndirectFieldDecl")) {
     return "a field"
   }
-  if (kind === "VarDecl") {
+  if (c.kindIs(node, "VarDecl")) {
     return "a variable"
   }
-  return kind === "CXXConversionDecl" ? "a conversion operator" : "a template"
+  return c.kindIs(node, "CXXConversionDecl") ? "a conversion operator" : "a template"
 }
 
 /** What a type is whose spelling has the byte `c` where a word would be. */
@@ -391,7 +394,6 @@ export class CppImporter {
   operators: CppFunc[]
   friends: CppFunc[]
   notes: CppNote[]
-  nextId: i32 = 0
 
   // ---- One plan, which `plan` starts over ----
 
@@ -416,6 +418,11 @@ export class CppImporter {
   lentTaken: StringSet
   lentClass: string
   constText: StringBuilder
+
+  // ---- The numbers, last so that the object has no padding ----
+
+  /** The id of the next function read, which no plan starts over. */
+  nextId: i32 = 0
   plainChar: boolean = false
 
   constructor(c: Importer) {
@@ -510,9 +517,8 @@ export class CppImporter {
   /** Reads `node`, a declaration of namespace `scope`. */
   readDecl(node: i32, scope: string): void {
     const c = this.c
-    const kind = c.text(node, "kind")
-    const name = c.text(node, "name")
-    if (kind === "NamespaceDecl") {
+    if (c.kindIs(node, "NamespaceDecl")) {
+      const name = c.text(node, "name")
       // The members of an inline namespace and of an unnamed one are found in
       // the namespace around it.
       const isInline = name.length > 0 && c.flag(node, "isInline")
@@ -523,34 +529,34 @@ export class CppImporter {
         this.inlines.add(scoped(scope, name))
       }
       this.readChildren(node, inside)
-    } else if (kind === "LinkageSpecDecl") {
+    } else if (c.kindIs(node, "LinkageSpecDecl")) {
       this.readChildren(node, scope)
-    } else if (kind === "FunctionDecl") {
+    } else if (c.kindIs(node, "FunctionDecl")) {
       this.readFunction(node, scope)
-    } else if (kind === "UsingShadowDecl") {
+    } else if (c.kindIs(node, "UsingShadowDecl")) {
       this.noteShadow(node, scope)
       this.readShadow(node, scope)
-    } else if (!this.readType(node, kind, scope, true)) {
-      if (kind === "UsingDirectiveDecl") {
+    } else if (!this.readType(node, scope, true)) {
+      if (c.kindIs(node, "UsingDirectiveDecl")) {
         // clang writes an implicit one for an unnamed namespace, whose names are already here.
         if (!c.flag(node, "isImplicit")) {
           this.opaque.add(scope)
         }
-      } else if (kind === "NamespaceAliasDecl") {
-        this.scopes.add(scoped(scope, name))
-      } else if (kind === "UsingEnumDecl") {
+      } else if (c.kindIs(node, "NamespaceAliasDecl")) {
+        this.scopes.add(scoped(scope, c.text(node, "name")))
+      } else if (c.kindIs(node, "UsingEnumDecl")) {
         this.noteUsingEnum(node, scope)
-      } else if (kind === "IndirectFieldDecl") {
+      } else if (c.kindIs(node, "IndirectFieldDecl")) {
         // A member of an anonymous union, which C++ reads as a variable of the namespace.
-        this.note(scoped(scope, name), "a variable")
+        this.note(scoped(scope, c.text(node, "name")), "a variable")
       } else if (
-        kind === "VarDecl" &&
+        c.kindIs(node, "VarDecl") &&
         !c.flag(node, "isImplicit") &&
         c.member(node, "parentDeclContextId") < 0
       ) {
-        this.note(scoped(scope, name), "a variable")
-      } else if (isTemplateKind(kind)) {
-        this.note(scoped(scope, name), "a template")
+        this.note(scoped(scope, c.text(node, "name")), "a variable")
+      } else if (isTemplate(c, node)) {
+        this.note(scoped(scope, c.text(node, "name")), "a template")
       }
       c.trackRest(node)
     }
@@ -572,9 +578,11 @@ export class CppImporter {
   noteShadow(node: i32, scope: string): void {
     const c = this.c
     const target = c.member(node, "target")
-    const kind = c.text(target, "kind")
+    if (isTypeDecl(c, target) || c.kindIs(target, "EnumConstantDecl")) {
+      return
+    }
     const name = scoped(scope, c.text(target, "name"))
-    if (!isTypeKind(kind) && kind !== "EnumConstantDecl" && !this.shadows.has(name)) {
+    if (!this.shadows.has(name)) {
       this.shadows.add(name)
       this.note(name, "a name a `using` declaration brings in")
     }
@@ -587,20 +595,21 @@ export class CppImporter {
   }
 
   /** Reads `node` when it declares a type, which `isPublic` says the module can name. */
-  readType(node: i32, kind: string, scope: string, isPublic: boolean): boolean {
-    if (kind === "CXXRecordDecl") {
+  readType(node: i32, scope: string, isPublic: boolean): boolean {
+    const c = this.c
+    if (c.kindIs(node, "CXXRecordDecl")) {
       this.readClass(node, scope, isPublic)
       return true
     }
-    if (kind === "EnumDecl") {
+    if (c.kindIs(node, "EnumDecl")) {
       this.readEnum(node, scope, isPublic)
       return true
     }
-    if (kind === "TypedefDecl" || kind === "TypeAliasDecl") {
+    if (c.kindIs(node, "TypedefDecl") || c.kindIs(node, "TypeAliasDecl")) {
       this.readAlias(node, scope)
       return true
     }
-    if (kind === "UsingShadowDecl") {
+    if (c.kindIs(node, "UsingShadowDecl")) {
       this.readShadow(node, scope)
       return true
     }
@@ -667,7 +676,7 @@ export class CppImporter {
   readShadow(node: i32, scope: string): void {
     const c = this.c
     const target = c.member(node, "target")
-    if (isTypeKind(c.text(target, "kind"))) {
+    if (isTypeDecl(c, target)) {
       const at = this.typeIds.get(c.text(target, "id"), -1)
       const known = at >= 0 && at < this.types.length
       const name = new CppName(known ? NAME_ALIAS : NAME_UNKNOWN, scoped(scope, c.text(target, "name")))
@@ -803,31 +812,29 @@ export class CppImporter {
     for (let i = 0; i < c.count(children); i++) {
       const child = c.doc.at(children, i)
       this.enter(child)
-      const kind = c.text(child, "kind")
       const isImplicit = c.flag(child, "isImplicit")
       const isDeleted =
         c.flag(child, "explicitlyDeleted") || c.textIs(child, "explicitlyDefaulted", "deleted")
-      if (kind === "AccessSpecDecl") {
+      if (c.kindIs(child, "AccessSpecDecl")) {
         isPublic = c.textIs(child, "access", "public")
       }
-      if (this.readType(child, kind, owner.qualified, owner.isBound && isPublic)) {
+      if (this.readType(child, owner.qualified, owner.isBound && isPublic)) {
         continue
       }
-      if (kind === "CXXConstructorDecl") {
+      if (c.kindIs(child, "CXXConstructorDecl")) {
         declaresCtor = declaresCtor || !isImplicit
-        deletesDefault =
-          deletesDefault || (isImplicit && isDeleted && c.qualType(child).startsWith("void ()"))
+        deletesDefault = deletesDefault || (isImplicit && isDeleted && this.takesNothing(child))
         if (owner.isBound && isPublic && !isImplicit && !isDeleted) {
           owner.ctors.push(this.functionOf(child, owner.qualified))
         }
-      } else if (kind === "CXXDestructorDecl") {
+      } else if (c.kindIs(child, "CXXDestructorDecl")) {
         // clang appends an implicit destructor after the last access specifier, which is not its own.
         if (isDeleted || (!isPublic && !isImplicit)) {
           owner.why = `a class whose destructor is ${isDeleted ? "deleted" : "not public"}`
         }
       } else {
-        const isWritten = !isImplicit || kind === "IndirectFieldDecl"
-        this.readMember(child, kind, owner, isPublic && isWritten && !isDeleted)
+        const isWritten = !isImplicit || c.kindIs(child, "IndirectFieldDecl")
+        this.readMember(child, owner, isPublic && isWritten && !isDeleted)
       }
       c.trackRest(child)
     }
@@ -843,13 +850,24 @@ export class CppImporter {
     }
   }
 
+  /** Whether the constructor `node` has no parameters. */
+  takesNothing(node: i32): boolean {
+    const children = this.c.inner(node)
+    for (let i = 0; i < this.c.count(children); i++) {
+      if (this.c.kindIs(this.c.doc.at(children, i), "ParmVarDecl")) {
+        return false
+      }
+    }
+    return true
+  }
+
   /** Reads a member that is no type, constructor or destructor. `isPublic`: a caller can use it. */
-  readMember(node: i32, kind: string, owner: CppClass, isPublic: boolean): void {
+  readMember(node: i32, owner: CppClass, isPublic: boolean): void {
     const c = this.c
     const name = c.text(node, "name")
     const qualified = scoped(owner.qualified, name)
     const isListed = owner.isBound && isPublic
-    if (kind === "CXXMethodDecl") {
+    if (c.kindIs(node, "CXXMethodDecl")) {
       owner.members.add(name)
       if (isListed && isOperator(name) && !isCppComparison(name)) {
         this.note(qualified, "an operator other than `==` and `<`")
@@ -858,24 +876,24 @@ export class CppImporter {
         f.isStatic = c.textIs(node, "storageClass", "static")
         owner.methods.push(f)
       }
-    } else if (kind === "UsingDecl") {
+    } else if (c.kindIs(node, "UsingDecl")) {
       this.readUsing(name, owner, isListed)
-    } else if (kind === "UsingEnumDecl") {
+    } else if (c.kindIs(node, "UsingEnumDecl")) {
       if (isListed) {
         this.noteUsingEnum(node, owner.qualified)
       }
-    } else if (kind === "FriendDecl") {
+    } else if (c.kindIs(node, "FriendDecl")) {
       this.readFriend(node, owner)
     } else if (
-      kind === "FieldDecl" ||
-      kind === "IndirectFieldDecl" ||
-      kind === "VarDecl" ||
-      kind === "CXXConversionDecl" ||
-      isTemplateKind(kind)
+      c.kindIs(node, "FieldDecl") ||
+      c.kindIs(node, "IndirectFieldDecl") ||
+      c.kindIs(node, "VarDecl") ||
+      c.kindIs(node, "CXXConversionDecl") ||
+      isTemplate(c, node)
     ) {
       owner.members.add(name)
       if (isListed) {
-        this.note(qualified, unboundMember(kind))
+        this.note(qualified, unboundMember(c, node))
       }
     }
   }
@@ -1175,7 +1193,7 @@ export class CppImporter {
   /** Adds to `type` the pointers and the reference that `tail` spells after its name. */
   parseTail(type: CppType, tail: string): CppType {
     let at = 0
-    while (at < tail.length) {
+    while (at >= 0 && at < tail.length) {
       const c = tail.charCodeAt(at)
       if (c === 32) {
         at += 1
@@ -1437,13 +1455,12 @@ export class CppImporter {
 
   /** Takes `name` for `owner`, with a `_` for each time it is taken already. */
   reserve(name: string, owner: string): string {
-    let free = name
-    while (this.names.get(free, -1) >= 0) {
-      free = `${free}_`
+    if (this.names.get(name, -1) >= 0) {
+      return this.reserve(`${name}_`, owner)
     }
-    this.names.set(free, this.owners.length)
+    this.names.set(name, this.owners.length)
     this.owners.push(owner)
-    return free
+    return name
   }
 
   /** Starts a plan and makes all of it: the module's text and every wrapper it calls. */
@@ -1519,10 +1536,15 @@ export class CppImporter {
       declared.add(scoped(f.scope, f.name))
     }
     for (const f of this.friends) {
-      const around = scopeOf(f.scope)
-      if (!declared.has(scoped(around, f.name))) {
-        this.list(scoped(around, f.name), "a friend function its namespace does not declare", f.line)
-      }
+      this.planFriend(f, declared)
+    }
+  }
+
+  /** Lists the friend `f` when it is none of the functions `declared`. */
+  planFriend(f: CppFunc, declared: StringSet): void {
+    const name = scoped(scopeOf(f.scope), f.name)
+    if (!declared.has(name)) {
+      this.list(name, "a friend function its namespace does not declare", f.line)
     }
   }
 
@@ -1579,6 +1601,7 @@ export class CppImporter {
   }
 
   planCtors(index: i32, owner: CppClass, name: string, classNames: string[]): void {
+    const shown = `${owner.qualified}::${lastName(owner.qualified)}`
     for (const ctor of owner.ctors) {
       const signature = this.signatureOf(ctor)
       const call = new CppCall()
@@ -1586,7 +1609,6 @@ export class CppImporter {
       call.makes = index
       call.owner = name
       const why = this.whyNot(ctor, signature, call.key, 0, -1, true)
-      const shown = `${owner.qualified}::${lastName(owner.qualified)}`
       if (why.length > 0) {
         this.list(shown, why, ctor.line)
         continue
@@ -1615,23 +1637,23 @@ export class CppImporter {
     const lists = new StringMap()
     const seen = new StringMap()
     const keys: string[] = []
+    const names: string[] = []
     for (let i = 0; i < funcs.length && i < signatures.length; i++) {
       const f = funcs[i]
-      const key = signatureKey(f, signatures[i])
+      const signature = signatures[i]
+      const key = signatureKey(f, signature)
+      const name = scoped(f.isFreeOperator || self >= 0 ? "" : f.scope, f.name)
       keys.push(key)
+      names.push(name)
       const before = seen.get(key, -1)
-      if (before < 0 && !signatures[i].isMoved) {
-        const name = scoped(f.isFreeOperator || self >= 0 ? "" : f.scope, f.name)
+      if (before < 0 && !signature.isMoved) {
         lists.set(name, lists.get(name, 0) + 1)
       }
-      if (
-        before < 0 ||
-        (signatures[i].isConst && before < signatures.length && !signatures[before].isConst)
-      ) {
+      if (before < 0 || (signature.isConst && before < signatures.length && !signatures[before].isConst)) {
         seen.set(key, i)
       }
     }
-    for (let i = 0; i < funcs.length && i < signatures.length && i < keys.length; i++) {
+    for (let i = 0; i < funcs.length && i < signatures.length && i < keys.length && i < names.length; i++) {
       const f = funcs[i]
       const signature = signatures[i]
       const from = f.isFreeOperator ? 1 : 0
@@ -1659,8 +1681,7 @@ export class CppImporter {
         this.list(scoped(f.isFreeOperator ? "" : f.scope, f.name), why, f.line)
         continue
       }
-      const name = scoped(self >= 0 ? "" : f.scope, f.name)
-      const suffix = lists.get(name, 0) > 1 ? overloadSuffix(signature.params, from) : ""
+      const suffix = lists.get(names[i], 0) > 1 ? overloadSuffix(signature.params, from) : ""
       if (self >= 0) {
         const base = methodName(f.name)
         if (!isIdent(base)) {
@@ -1675,17 +1696,23 @@ export class CppImporter {
         const operator = f.name === "operator==" ? "==" : "<"
         call.open = isCppComparison(f.name) ? `(*${object} ${operator} ` : `${object}->${f.name}(`
       } else {
-        call.name =
-          owner.length > 0
-            ? this.claim(`${owner}_`, f.name, suffix, "a static method", f.line)
-            : this.claim("", scoped(f.scope, f.name), suffix, "a function", f.line)
-        call.label = call.name
-        call.open = `::${scoped(f.scope, f.name)}(`
+        this.nameFree(call, f, suffix)
       }
       if (call.name.length > 0) {
         this.write(f, signature, call, classNames)
       }
     }
+  }
+
+  /** Names `call`, of the free function `f`, or of the static method `f` of `call.owner`. */
+  nameFree(call: CppCall, f: CppFunc, suffix: string): void {
+    const name = scoped(f.scope, f.name)
+    call.name =
+      call.owner.length > 0
+        ? this.claim(`${call.owner}_`, f.name, suffix, "a static method", f.line)
+        : this.claim("", name, suffix, "a function", f.line)
+    call.label = call.name
+    call.open = `::${name}(`
   }
 
   /** Writes the wrapper of `f`, its `declare` and the Nish function or method that calls it. */
@@ -1772,21 +1799,24 @@ export class CppImporter {
     const expression = `${call.open}${shimArgs.join(", ")}${call.close}`
     // How the result crosses the C ABI: no result, text or a scalar.
     let abi = "void "
-    let returned = `${expression};`
+    let opens = ""
+    let closes = ""
     let missing = ""
     let rawResult = "void"
     if (isText) {
       abi = "const char *"
-      returned = `return ${expression};`
+      opens = "return "
       missing = "nullptr"
       rawResult = "string | null"
     } else if (!isEmpty) {
       const crossed = crossing(result.scalar)
       abi = `${crossed} `
-      returned = `return static_cast<${crossed}>(${expression});`
+      opens = `return static_cast<${crossed}>(`
+      closes = ")"
       missing = result.scalar === "boolean" ? "false" : "0"
       rawResult = result.scalar
     }
+    const returned = `${opens}${expression}${closes};`
     this.wrapTexts.push(shimWrapper(`${abi}${symbol}(${shimParams.join(", ")})`, returned, missing))
     this.wrapKeys.push(call.key)
 

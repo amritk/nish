@@ -4456,12 +4456,12 @@ const NOT_HERE: i32 = -1
 const UNTOLD: i32 = -2
 const LENT_CLASS: string = "Lent"
 const NOT_COMPILED: string = "clang does not compile a call of it from outside"
-struct CppName (class) size=40 align=8
-  field kind: i32 index=0 offset=0
-  field qualified: string index=1 offset=8
-  field index: i32 index=2 offset=16 initialized
-  field spelling: string index=3 offset=24 initialized
-  field scope: string index=4 offset=32 initialized
+struct CppName (class) size=32 align=8
+  field qualified: string index=0 offset=0
+  field spelling: string index=1 offset=8 initialized
+  field scope: string index=2 offset=16 initialized
+  field kind: i32 index=3 offset=24
+  field index: i32 index=4 offset=28 initialized
   constructor -> @CppName.constructor
 struct CppFunc (class) size=80 align=8
   field name: string index=0 offset=0 initialized
@@ -4511,7 +4511,7 @@ struct CppCall (class) size=56 align=8
   field makes: i32 index=5 offset=36 initialized
   field open: string index=6 offset=40 initialized
   field close: string index=7 offset=48 initialized
-struct CppImporter (class) size=256 align=8 exported
+struct CppImporter (class) size=248 align=8 exported
   field c: Importer index=0 offset=0
   field types: CppName[] index=1 offset=8
   field typeNames: StringMap index=2 offset=16
@@ -4525,25 +4525,25 @@ struct CppImporter (class) size=256 align=8 exported
   field operators: CppFunc[] index=10 offset=80
   field friends: CppFunc[] index=11 offset=88
   field notes: CppNote[] index=12 offset=96
-  field nextId: i32 index=13 offset=104 initialized
-  field prefix: string index=14 offset=112 initialized
-  field dropped: StringSet index=15 offset=120
-  field usable: boolean[] index=16 offset=128
-  field names: StringMap index=17 offset=136
-  field owners: string[] index=18 offset=144
-  field said: StringSet index=19 offset=152
-  field report: string[] index=20 offset=160
-  field reportLines: i64[] index=21 offset=168
-  field wrapTexts: string[] index=22 offset=176
-  field wrapKeys: string[] index=23 offset=184
-  field declares: StringBuilder index=24 offset=192
-  field classText: StringBuilder index=25 offset=200
-  field functionText: StringBuilder index=26 offset=208
-  field lentText: StringBuilder index=27 offset=216
-  field lentTaken: StringSet index=28 offset=224
-  field lentClass: string index=29 offset=232
-  field constText: StringBuilder index=30 offset=240
-  field plainChar: boolean index=31 offset=248 initialized
+  field prefix: string index=13 offset=104 initialized
+  field dropped: StringSet index=14 offset=112
+  field usable: boolean[] index=15 offset=120
+  field names: StringMap index=16 offset=128
+  field owners: string[] index=17 offset=136
+  field said: StringSet index=18 offset=144
+  field report: string[] index=19 offset=152
+  field reportLines: i64[] index=20 offset=160
+  field wrapTexts: string[] index=21 offset=168
+  field wrapKeys: string[] index=22 offset=176
+  field declares: StringBuilder index=23 offset=184
+  field classText: StringBuilder index=24 offset=192
+  field functionText: StringBuilder index=25 offset=200
+  field lentText: StringBuilder index=26 offset=208
+  field lentTaken: StringSet index=27 offset=216
+  field lentClass: string index=28 offset=224
+  field constText: StringBuilder index=29 offset=232
+  field nextId: i32 index=30 offset=240 initialized
+  field plainChar: boolean index=31 offset=244 initialized
   constructor -> @CppImporter.constructor
   method readHeader -> @CppImporter.readHeader
   method readChildren -> @CppImporter.readChildren
@@ -4562,6 +4562,7 @@ struct CppImporter (class) size=256 align=8 exported
   method readClass -> @CppImporter.readClass
   method readBases -> @CppImporter.readBases
   method readMembers -> @CppImporter.readMembers
+  method takesNothing -> @CppImporter.takesNothing
   method readMember -> @CppImporter.readMember
   method readUsing -> @CppImporter.readUsing
   method readFriend -> @CppImporter.readFriend
@@ -4591,10 +4592,12 @@ struct CppImporter (class) size=256 align=8 exported
   method reserve -> @CppImporter.reserve
   method plan -> @CppImporter.plan
   method planUnheld -> @CppImporter.planUnheld
+  method planFriend -> @CppImporter.planFriend
   method compares -> @CppImporter.compares
   method planClass -> @CppImporter.planClass
   method planCtors -> @CppImporter.planCtors
   method planOverloads -> @CppImporter.planOverloads
+  method nameFree -> @CppImporter.nameFree
   method write -> @CppImporter.write
   method compile -> @CppImporter.compile
   method search -> @CppImporter.search
@@ -4603,7 +4606,7 @@ struct CppImporter (class) size=256 align=8 exported
 function CppName.constructor(this: CppName, kind: i32, qualified: string): void -> @CppName.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: kind qualified
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CppFunc.constructor(this: CppFunc): void -> @CppFunc.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -4675,7 +4678,7 @@ function moduleName(name: string): string -> @moduleName
   callee +0:47 isTakenName -> @isTakenName
 function isTopConst(type: CppType): boolean -> @isTopConst
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer type: size=64 writesThrough=false captured=false
+  pointer type: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 last: i32 (const)
 function countLines(text: string): i32 -> @countLines
@@ -4694,28 +4697,46 @@ function isOperator(name: string): boolean -> @isOperator
   calls: isIdent nish_str_at
   stackSites=0 stackLocals=0
   callee +0:79 isIdent -> @isIdent
-function isTemplateKind(kind: string): boolean -> @isTemplateKind
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+function isTemplate(c: Importer, node: i32): boolean -> @isTemplate
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: Importer.kindIs
+  pointer c: size=400 writesThrough=false captured=false passedTo=Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0
   stackSites=0 stackLocals=0
-function isTypeKind(kind: string): boolean -> @isTypeKind
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+  callee +0:3 Importer.kindIs -> @Importer.kindIs
+  callee +1:3 Importer.kindIs -> @Importer.kindIs
+  callee +2:3 Importer.kindIs -> @Importer.kindIs
+  callee +3:3 Importer.kindIs -> @Importer.kindIs
+  callee +4:3 Importer.kindIs -> @Importer.kindIs
+  callee +5:3 Importer.kindIs -> @Importer.kindIs
+  callee +6:3 Importer.kindIs -> @Importer.kindIs
+  callee +7:3 Importer.kindIs -> @Importer.kindIs
+function isTypeDecl(c: Importer, node: i32): boolean -> @isTypeDecl
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: Importer.kindIs
+  pointer c: size=400 writesThrough=false captured=false passedTo=Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0
   stackSites=0 stackLocals=0
+  callee +0:3 Importer.kindIs -> @Importer.kindIs
+  callee +1:3 Importer.kindIs -> @Importer.kindIs
+  callee +2:3 Importer.kindIs -> @Importer.kindIs
+  callee +3:3 Importer.kindIs -> @Importer.kindIs
+  callee +4:3 Importer.kindIs -> @Importer.kindIs
+  callee +5:3 Importer.kindIs -> @Importer.kindIs
 function overloadSuffix(params: CppType[], from: i32): string -> @overloadSuffix
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: from
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText nish_panic_index suffixOf
-  pointer params: size=0 writesThrough=true captured=false
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText suffixOf
+  pointer params: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   local +1:12 i: i32 (let)
-  callee +2:5 StringBuilder.add -> @StringBuilder.add
-  callee +3:5 StringBuilder.add -> @StringBuilder.add
-  callee +3:13 suffixOf -> @suffixOf
-  callee +5:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +5:36 StringBuilder.toText -> @StringBuilder.toText
+  local +2:11 type: CppType (const)
+  callee +4:7 StringBuilder.add -> @StringBuilder.add
+  callee +5:7 StringBuilder.add -> @StringBuilder.add
+  callee +5:15 suffixOf -> @suffixOf
+  callee +8:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +8:36 StringBuilder.toText -> @StringBuilder.toText
 function signatureKey(f: CppFunc, signature: CppSignature): string -> @signatureKey
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_index scoped spellCpp
@@ -4733,10 +4754,16 @@ function signatureKey(f: CppFunc, signature: CppSignature): string -> @signature
   callee +5:59 spellCpp -> @spellCpp
   callee +8:5 StringBuilder.add -> @StringBuilder.add
   callee +10:10 StringBuilder.toText -> @StringBuilder.toText
-function unboundMember(kind: string): string -> @unboundMember
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+function unboundMember(c: Importer, node: i32): string -> @unboundMember
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: Importer.kindIs
+  pointer c: size=400 writesThrough=false captured=false passedTo=Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0
   stackSites=0 stackLocals=0
+  callee +0:7 Importer.kindIs -> @Importer.kindIs
+  callee +0:38 Importer.kindIs -> @Importer.kindIs
+  callee +3:7 Importer.kindIs -> @Importer.kindIs
+  callee +6:10 Importer.kindIs -> @Importer.kindIs
 function unreadableAt(c: i32): string -> @unreadableAt
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -4749,8 +4776,8 @@ function CppImporter.constructor(this: CppImporter, c: Importer): void -> @CppIm
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: c
   calls: StringBuilder.constructor StringMap.constructor StringSet.constructor nish_alloc_struct
-  pointer this: size=256 writesThrough=true captured=false
-  pointer c: size=408 writesThrough=true captured=true
+  pointer this: size=248 writesThrough=true captured=false
+  pointer c: size=400 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:22 new StringMap -> @StringMap.constructor
   callee +1:20 new StringMap -> @StringMap.constructor
@@ -4771,7 +4798,7 @@ function CppImporter.readHeader(this: CppImporter): void -> @CppImporter.readHea
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.dumpAst
   calls: AstStream.constructor AstStream.next CppImporter.enter CppImporter.readDecl Importer.bindFile Importer.dumpAst Importer.endDump Importer.fail Importer.openDump Importer.parseItem Importer.tooMuch clangText nish_panic_overflow nish_str_concat
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readDecl#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readDecl#0
   stackSites=1 stackLocals=1
   local +0:11 c: Importer (const)
   local +1:11 run: ClangRun (const)
@@ -4798,7 +4825,7 @@ function CppImporter.readChildren(this: CppImporter, node: i32, scope: string): 
   sharedWrite: via Importer.trackRange
   escaping: node scope
   calls: CJson.at CppImporter.enter CppImporter.readDecl Importer.count Importer.inner Importer.trackRange
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readDecl#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readDecl#0
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
   callee +1:5 Importer.trackRange -> @Importer.trackRange
@@ -4815,7 +4842,7 @@ function CppImporter.enter(this: CppImporter, node: i32): void -> @CppImporter.e
   sharedWrite: +0:5
   escaping: node
   calls: Importer.boundFile Importer.member Importer.trackLoc
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -1:5 Importer.trackLoc -> @Importer.trackLoc
   callee -1:21 Importer.member -> @Importer.member
@@ -4824,50 +4851,61 @@ function CppImporter.readDecl(this: CppImporter, node: i32, scope: string): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: node scope
-  calls: CppImporter.note CppImporter.noteShadow CppImporter.noteUsingEnum CppImporter.readChildren CppImporter.readFunction CppImporter.readShadow CppImporter.readType Importer.flag Importer.member Importer.text Importer.trackRest StringSet.add isTemplateKind nish_str_eq scoped
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.readChildren#0 CppImporter.readChildren#0 CppImporter.readFunction#0 CppImporter.noteShadow#0 CppImporter.readShadow#0 CppImporter.readType#0 CppImporter.noteUsingEnum#0 CppImporter.note#0 CppImporter.note#0 CppImporter.note#0
+  calls: CppImporter.note CppImporter.noteShadow CppImporter.noteUsingEnum CppImporter.readChildren CppImporter.readFunction CppImporter.readShadow CppImporter.readType Importer.flag Importer.kindIs Importer.member Importer.text Importer.trackRest StringSet.add isTemplate scoped
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.readChildren#0 CppImporter.readChildren#0 CppImporter.readFunction#0 CppImporter.noteShadow#0 CppImporter.readShadow#0 CppImporter.readType#0 CppImporter.noteUsingEnum#0 CppImporter.note#0 CppImporter.note#0 CppImporter.note#0
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
-  local +1:11 kind: string (const)
-  callee +1:18 Importer.text -> @Importer.text
-  local +2:11 name: string (const)
-  callee +2:18 Importer.text -> @Importer.text
-  local +6:13 isInline: boolean (const)
-  callee +6:43 Importer.flag -> @Importer.flag
-  local +7:13 inside: string (const)
-  callee +7:62 scoped -> @scoped
-  callee +8:7 StringSet.add -> @StringSet.add
+  callee +1:9 Importer.kindIs -> @Importer.kindIs
+  local +2:13 name: string (const)
+  callee +2:20 Importer.text -> @Importer.text
+  local +5:13 isInline: boolean (const)
+  callee +5:43 Importer.flag -> @Importer.flag
+  local +6:13 inside: string (const)
+  callee +6:62 scoped -> @scoped
+  callee +7:7 StringSet.add -> @StringSet.add
+  callee +9:9 StringSet.add -> @StringSet.add
+  callee +9:25 scoped -> @scoped
   callee +10:9 StringSet.add -> @StringSet.add
-  callee +10:25 scoped -> @scoped
-  callee +11:9 StringSet.add -> @StringSet.add
-  callee +11:26 scoped -> @scoped
-  callee +13:7 CppImporter.readChildren -> @CppImporter.readChildren
-  callee +15:7 CppImporter.readChildren -> @CppImporter.readChildren
-  callee +17:7 CppImporter.readFunction -> @CppImporter.readFunction
-  callee +19:7 CppImporter.noteShadow -> @CppImporter.noteShadow
-  callee +20:7 CppImporter.readShadow -> @CppImporter.readShadow
-  callee +21:17 CppImporter.readType -> @CppImporter.readType
-  callee +24:14 Importer.flag -> @Importer.flag
-  callee +25:11 StringSet.add -> @StringSet.add
-  callee +28:9 StringSet.add -> @StringSet.add
-  callee +28:25 scoped -> @scoped
-  callee +30:9 CppImporter.noteUsingEnum -> @CppImporter.noteUsingEnum
-  callee +33:9 CppImporter.note -> @CppImporter.note
-  callee +33:19 scoped -> @scoped
-  callee +36:10 Importer.flag -> @Importer.flag
-  callee +37:9 Importer.member -> @Importer.member
-  callee +39:9 CppImporter.note -> @CppImporter.note
-  callee +39:19 scoped -> @scoped
-  callee +40:18 isTemplateKind -> @isTemplateKind
-  callee +41:9 CppImporter.note -> @CppImporter.note
-  callee +41:19 scoped -> @scoped
-  callee +43:7 Importer.trackRest -> @Importer.trackRest
+  callee +10:26 scoped -> @scoped
+  callee +12:7 CppImporter.readChildren -> @CppImporter.readChildren
+  callee +13:16 Importer.kindIs -> @Importer.kindIs
+  callee +14:7 CppImporter.readChildren -> @CppImporter.readChildren
+  callee +15:16 Importer.kindIs -> @Importer.kindIs
+  callee +16:7 CppImporter.readFunction -> @CppImporter.readFunction
+  callee +17:16 Importer.kindIs -> @Importer.kindIs
+  callee +18:7 CppImporter.noteShadow -> @CppImporter.noteShadow
+  callee +19:7 CppImporter.readShadow -> @CppImporter.readShadow
+  callee +20:17 CppImporter.readType -> @CppImporter.readType
+  callee +21:11 Importer.kindIs -> @Importer.kindIs
+  callee +23:14 Importer.flag -> @Importer.flag
+  callee +24:11 StringSet.add -> @StringSet.add
+  callee +26:18 Importer.kindIs -> @Importer.kindIs
+  callee +27:9 StringSet.add -> @StringSet.add
+  callee +27:25 scoped -> @scoped
+  callee +27:39 Importer.text -> @Importer.text
+  callee +28:18 Importer.kindIs -> @Importer.kindIs
+  callee +29:9 CppImporter.noteUsingEnum -> @CppImporter.noteUsingEnum
+  callee +30:18 Importer.kindIs -> @Importer.kindIs
+  callee +32:9 CppImporter.note -> @CppImporter.note
+  callee +32:19 scoped -> @scoped
+  callee +32:33 Importer.text -> @Importer.text
+  callee +34:9 Importer.kindIs -> @Importer.kindIs
+  callee +35:10 Importer.flag -> @Importer.flag
+  callee +36:9 Importer.member -> @Importer.member
+  callee +38:9 CppImporter.note -> @CppImporter.note
+  callee +38:19 scoped -> @scoped
+  callee +38:33 Importer.text -> @Importer.text
+  callee +39:18 isTemplate -> @isTemplate
+  callee +40:9 CppImporter.note -> @CppImporter.note
+  callee +40:19 scoped -> @scoped
+  callee +40:33 Importer.text -> @Importer.text
+  callee +42:7 Importer.trackRest -> @Importer.trackRest
 function CppImporter.note(this: CppImporter, name: string, why: string): void -> @CppImporter.note [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: name why
   calls: CppNote.constructor Importer.here lastName nish_alloc_struct nish_array_grow
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -1:29 lastName -> @lastName
   callee +0:23 new CppNote -> @CppNote.constructor
@@ -4876,51 +4914,56 @@ function CppImporter.noteShadow(this: CppImporter, node: i32, scope: string): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: node scope
-  calls: CppImporter.note Importer.member Importer.text StringSet.add StringSet.has isTypeKind nish_str_eq scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.note#0
+  calls: CppImporter.note Importer.kindIs Importer.member Importer.text StringSet.add StringSet.has isTypeDecl scoped
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.note#0
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
   local +1:11 target: i32 (const)
   callee +1:20 Importer.member -> @Importer.member
-  local +2:11 kind: string (const)
-  callee +2:18 Importer.text -> @Importer.text
-  local +3:11 name: string (const)
-  callee +3:18 scoped -> @scoped
-  callee +3:32 Importer.text -> @Importer.text
-  callee +4:10 isTypeKind -> @isTypeKind
-  callee +4:62 StringSet.has -> @StringSet.has
-  callee +5:7 StringSet.add -> @StringSet.add
-  callee +6:7 CppImporter.note -> @CppImporter.note
+  callee +2:9 isTypeDecl -> @isTypeDecl
+  callee +2:34 Importer.kindIs -> @Importer.kindIs
+  local +5:11 name: string (const)
+  callee +5:18 scoped -> @scoped
+  callee +5:32 Importer.text -> @Importer.text
+  callee +6:10 StringSet.has -> @StringSet.has
+  callee +7:7 StringSet.add -> @StringSet.add
+  callee +8:7 CppImporter.note -> @CppImporter.note
 function CppImporter.noteUsingEnum(this: CppImporter, node: i32, scope: string): void -> @CppImporter.noteUsingEnum [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.note
   escaping: node scope
   calls: CppImporter.note Importer.member Importer.text scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.note#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.note#0
   stackSites=0 stackLocals=0
   local +0:11 target: i32 (const)
   callee +0:20 Importer.member -> @Importer.member
   callee +1:5 CppImporter.note -> @CppImporter.note
   callee +1:15 scoped -> @scoped
   callee +1:29 Importer.text -> @Importer.text
-function CppImporter.readType(this: CppImporter, node: i32, kind: string, scope: string, isPublic: boolean): boolean -> @CppImporter.readType [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function CppImporter.readType(this: CppImporter, node: i32, scope: string, isPublic: boolean): boolean -> @CppImporter.readType [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.readClass
   escaping: isPublic node scope
-  calls: CppImporter.readAlias CppImporter.readClass CppImporter.readEnum CppImporter.readShadow nish_str_eq
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.readClass#0 CppImporter.readEnum#0 CppImporter.readAlias#0 CppImporter.readShadow#0
+  calls: CppImporter.readAlias CppImporter.readClass CppImporter.readEnum CppImporter.readShadow Importer.kindIs
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.readClass#0 CppImporter.readEnum#0 CppImporter.readAlias#0 CppImporter.readShadow#0
   stackSites=0 stackLocals=0
-  callee +0:7 CppImporter.readClass -> @CppImporter.readClass
-  callee +4:7 CppImporter.readEnum -> @CppImporter.readEnum
-  callee +8:7 CppImporter.readAlias -> @CppImporter.readAlias
-  callee +12:7 CppImporter.readShadow -> @CppImporter.readShadow
+  local +0:11 c: Importer (const)
+  callee +1:9 Importer.kindIs -> @Importer.kindIs
+  callee +2:7 CppImporter.readClass -> @CppImporter.readClass
+  callee +5:9 Importer.kindIs -> @Importer.kindIs
+  callee +6:7 CppImporter.readEnum -> @CppImporter.readEnum
+  callee +9:9 Importer.kindIs -> @Importer.kindIs
+  callee +9:42 Importer.kindIs -> @Importer.kindIs
+  callee +10:7 CppImporter.readAlias -> @CppImporter.readAlias
+  callee +13:9 Importer.kindIs -> @Importer.kindIs
+  callee +14:7 CppImporter.readShadow -> @CppImporter.readShadow
 function CppImporter.addName(this: CppImporter, name: CppName): i32 -> @CppImporter.addName [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
   calls: StringMap.get StringMap.set nish_array_grow
-  pointer this: size=256 writesThrough=false captured=false
-  pointer name: size=40 writesThrough=true captured=true
+  pointer this: size=248 writesThrough=false captured=false
+  pointer name: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -5:11 seen: i32 (const)
   callee -5:18 StringMap.get -> @StringMap.get
@@ -4930,7 +4973,7 @@ function CppImporter.declaredBefore(this: CppImporter, node: i32, qualified: str
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: node qualified
   calls: Importer.text StringMap.get
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 previous: i32 (const)
   callee +0:22 StringMap.get -> @StringMap.get
@@ -4941,7 +4984,7 @@ function CppImporter.readAlias(this: CppImporter, node: i32, scope: string): voi
   sharedWrite: +0:7
   escaping: node scope
   calls: CppImporter.addName CppImporter.note CppImporter.ownedTag CppName.constructor Importer.inner Importer.qualType Importer.text Importer.trackRest StringMap.get StringMap.set nish_alloc_struct scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.ownedTag#0 CppImporter.note#0 CppImporter.addName#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.ownedTag#0 CppImporter.note#0 CppImporter.addName#0
   stackSites=0 stackLocals=0
   local -8:11 c: Importer (const)
   local -7:11 name: string (const)
@@ -4970,7 +5013,7 @@ function CppImporter.ownedTag(this: CppImporter, inner: i32): string -> @CppImpo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: inner
   calls: CJson.at Importer.count Importer.member Importer.text
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
   local +1:14 i: i32 (let)
@@ -4983,14 +5026,13 @@ function CppImporter.readShadow(this: CppImporter, node: i32, scope: string): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.addName
   escaping: node scope
-  calls: CppImporter.addName CppName.constructor Importer.member Importer.text Importer.trackRest StringMap.get isTypeKind nish_alloc_struct nish_str_concat scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.addName#0
+  calls: CppImporter.addName CppName.constructor Importer.member Importer.text Importer.trackRest StringMap.get isTypeDecl nish_alloc_struct nish_str_concat scoped
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.addName#0
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
   local +1:11 target: i32 (const)
   callee +1:20 Importer.member -> @Importer.member
-  callee +2:9 isTypeKind -> @isTypeKind
-  callee +2:20 Importer.text -> @Importer.text
+  callee +2:9 isTypeDecl -> @isTypeDecl
   local +3:13 at: i32 (const)
   callee +3:18 StringMap.get -> @StringMap.get
   callee +3:35 Importer.text -> @Importer.text
@@ -5006,7 +5048,7 @@ function CppImporter.readEnum(this: CppImporter, node: i32, scope: string, isPub
   sharedWrite: +0:9
   escaping: node scope
   calls: CppImporter.addName CppImporter.declaredBefore CppName.constructor Importer.hasEnumerators Importer.member Importer.readEnum Importer.text Importer.trackRest StringMap.set nish.map$str$str$fn.27.CppImporter.readEnum$arrow0 nish_alloc_struct nish_array_grow nish_str_concat scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.declaredBefore#0 CppImporter.addName#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.declaredBefore#0 CppImporter.addName#0
   stackSites=0 stackLocals=0
   local -21:11 c: Importer (const)
   local -20:11 name: string (const)
@@ -5041,7 +5083,7 @@ function CppImporter.readClass(this: CppImporter, node: i32, scope: string, isPu
   sharedWrite: +0:7
   escaping: node scope
   calls: CppClass.constructor CppImporter.addName CppImporter.declaredBefore CppImporter.inherit CppImporter.readBases CppImporter.readMembers CppName.constructor Importer.docOf Importer.flag Importer.here Importer.member Importer.text Importer.textIs Importer.trackRest StringMap.set nish_alloc_struct nish_array_grow scoped
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.declaredBefore#0 CppImporter.addName#0 CppImporter.readBases#0 CppImporter.readMembers#0 CppImporter.inherit#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.declaredBefore#0 CppImporter.addName#0 CppImporter.readBases#0 CppImporter.readMembers#0 CppImporter.inherit#0
   stackSites=0 stackLocals=0
   local -10:11 c: Importer (const)
   local -9:11 name: string (const)
@@ -5075,7 +5117,7 @@ function CppImporter.readBases(this: CppImporter, node: i32, owner: CppClass): v
   sharedWrite: +0:9
   escaping: node
   calls: CJson.at CppImporter.classAt CppImporter.note CppImporter.parse Importer.count Importer.flag Importer.member Importer.qualType Importer.textIs StringSet.add nish_array_grow nish_str_concat nish_str_eq scopeOf
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.parse#0 CppImporter.classAt#0 CppImporter.note#0 CppImporter.note#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.parse#0 CppImporter.classAt#0 CppImporter.note#0 CppImporter.note#0
   pointer owner: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:11 c: Importer (const)
@@ -5103,45 +5145,59 @@ function CppImporter.readMembers(this: CppImporter, node: i32, owner: CppClass):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: node
-  calls: CJson.at CppFunc.constructor CppImporter.enter CppImporter.functionOf CppImporter.readMember CppImporter.readType Importer.count Importer.flag Importer.inner Importer.qualType Importer.text Importer.textIs Importer.trackRange Importer.trackRest nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readType#0 CppImporter.functionOf#0 CppImporter.readMember#0
-  pointer owner: size=80 writesThrough=true captured=false passedTo=CppImporter.readMember#3
+  calls: CJson.at CppFunc.constructor CppImporter.enter CppImporter.functionOf CppImporter.readMember CppImporter.readType CppImporter.takesNothing Importer.count Importer.flag Importer.inner Importer.kindIs Importer.textIs Importer.trackRange Importer.trackRest nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.enter#0 CppImporter.readType#0 CppImporter.takesNothing#0 CppImporter.functionOf#0 CppImporter.readMember#0
+  pointer owner: size=80 writesThrough=true captured=false passedTo=CppImporter.readMember#2
   stackSites=0 stackLocals=0
-  local -24:11 c: Importer (const)
-  callee -23:5 Importer.trackRange -> @Importer.trackRange
-  local -22:9 isPublic: boolean (let)
-  callee -22:21 Importer.textIs -> @Importer.textIs
-  local -21:9 declaresCtor: boolean (let)
-  local -20:9 deletesDefault: boolean (let)
-  local -19:11 children: i32 (const)
-  callee -19:22 Importer.inner -> @Importer.inner
-  local -18:14 i: i32 (let)
-  callee -18:25 Importer.count -> @Importer.count
-  local -17:13 child: i32 (const)
-  callee -17:21 CJson.at -> @CJson.at
-  callee -16:7 CppImporter.enter -> @CppImporter.enter
-  local -15:13 kind: string (const)
-  callee -15:20 Importer.text -> @Importer.text
-  local -14:13 isImplicit: boolean (const)
-  callee -14:26 Importer.flag -> @Importer.flag
-  local -13:13 isDeleted: boolean (const)
-  callee -12:9 Importer.flag -> @Importer.flag
-  callee -12:47 Importer.textIs -> @Importer.textIs
-  callee -10:20 Importer.textIs -> @Importer.textIs
-  callee -8:11 CppImporter.readType -> @CppImporter.readType
-  callee -2:57 Importer.qualType -> @Importer.qualType
+  local -22:11 c: Importer (const)
+  callee -21:5 Importer.trackRange -> @Importer.trackRange
+  local -20:9 isPublic: boolean (let)
+  callee -20:21 Importer.textIs -> @Importer.textIs
+  local -19:9 declaresCtor: boolean (let)
+  local -18:9 deletesDefault: boolean (let)
+  local -17:11 children: i32 (const)
+  callee -17:22 Importer.inner -> @Importer.inner
+  local -16:14 i: i32 (let)
+  callee -16:25 Importer.count -> @Importer.count
+  local -15:13 child: i32 (const)
+  callee -15:21 CJson.at -> @CJson.at
+  callee -14:7 CppImporter.enter -> @CppImporter.enter
+  local -13:13 isImplicit: boolean (const)
+  callee -13:26 Importer.flag -> @Importer.flag
+  local -12:13 isDeleted: boolean (const)
+  callee -11:9 Importer.flag -> @Importer.flag
+  callee -11:47 Importer.textIs -> @Importer.textIs
+  callee -10:11 Importer.kindIs -> @Importer.kindIs
+  callee -9:20 Importer.textIs -> @Importer.textIs
+  callee -7:11 CppImporter.readType -> @CppImporter.readType
+  callee -4:11 Importer.kindIs -> @Importer.kindIs
+  callee -2:72 CppImporter.takesNothing -> @CppImporter.takesNothing
   callee +0:28 CppImporter.functionOf -> @CppImporter.functionOf
+  callee +2:18 Importer.kindIs -> @Importer.kindIs
   local +8:15 isWritten: boolean (const)
+  callee +8:42 Importer.kindIs -> @Importer.kindIs
   callee +9:9 CppImporter.readMember -> @CppImporter.readMember
   callee +11:7 Importer.trackRest -> @Importer.trackRest
   local +14:13 ctor: CppFunc (const)
   callee +14:20 new CppFunc -> @CppFunc.constructor
-function CppImporter.readMember(this: CppImporter, node: i32, kind: string, owner: CppClass, isPublic: boolean): void -> @CppImporter.readMember [exported method]
+function CppImporter.takesNothing(this: CppImporter, node: i32): boolean -> @CppImporter.takesNothing [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: CJson.at Importer.count Importer.inner Importer.kindIs
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 children: i32 (const)
+  callee +0:22 Importer.inner -> @Importer.inner
+  local +1:14 i: i32 (let)
+  callee +1:25 Importer.count -> @Importer.count
+  callee +2:11 Importer.kindIs -> @Importer.kindIs
+  callee +2:25 CJson.at -> @CJson.at
+function CppImporter.readMember(this: CppImporter, node: i32, owner: CppClass, isPublic: boolean): void -> @CppImporter.readMember [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  escaping: kind node
-  calls: CppImporter.functionOf CppImporter.note CppImporter.noteUsingEnum CppImporter.readFriend CppImporter.readUsing Importer.text Importer.textIs StringSet.add isCppComparison isOperator isTemplateKind nish_array_grow nish_str_eq scoped unboundMember
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.note#0 CppImporter.functionOf#0 CppImporter.readUsing#0 CppImporter.noteUsingEnum#0 CppImporter.readFriend#0 CppImporter.note#0
+  escaping: node
+  calls: CppImporter.functionOf CppImporter.note CppImporter.noteUsingEnum CppImporter.readFriend CppImporter.readUsing Importer.kindIs Importer.text Importer.textIs StringSet.add isCppComparison isOperator isTemplate nish_array_grow scoped unboundMember
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.note#0 CppImporter.functionOf#0 CppImporter.readUsing#0 CppImporter.noteUsingEnum#0 CppImporter.readFriend#0 CppImporter.note#0
   pointer owner: size=80 writesThrough=false captured=false passedTo=CppImporter.readUsing#2 CppImporter.readFriend#2
   stackSites=0 stackLocals=0
   local -10:11 c: Importer (const)
@@ -5150,6 +5206,7 @@ function CppImporter.readMember(this: CppImporter, node: i32, kind: string, owne
   local -8:11 qualified: string (const)
   callee -8:23 scoped -> @scoped
   local -7:11 isListed: boolean (const)
+  callee -6:9 Importer.kindIs -> @Importer.kindIs
   callee -5:7 StringSet.add -> @StringSet.add
   callee -4:23 isOperator -> @isOperator
   callee -4:44 isCppComparison -> @isCppComparison
@@ -5157,10 +5214,17 @@ function CppImporter.readMember(this: CppImporter, node: i32, kind: string, owne
   local -1:15 f: CppFunc (const)
   callee -1:19 CppImporter.functionOf -> @CppImporter.functionOf
   callee +0:22 Importer.textIs -> @Importer.textIs
+  callee +3:16 Importer.kindIs -> @Importer.kindIs
   callee +4:7 CppImporter.readUsing -> @CppImporter.readUsing
+  callee +5:16 Importer.kindIs -> @Importer.kindIs
   callee +7:9 CppImporter.noteUsingEnum -> @CppImporter.noteUsingEnum
+  callee +9:16 Importer.kindIs -> @Importer.kindIs
   callee +10:7 CppImporter.readFriend -> @CppImporter.readFriend
-  callee +16:7 isTemplateKind -> @isTemplateKind
+  callee +12:7 Importer.kindIs -> @Importer.kindIs
+  callee +13:7 Importer.kindIs -> @Importer.kindIs
+  callee +14:7 Importer.kindIs -> @Importer.kindIs
+  callee +15:7 Importer.kindIs -> @Importer.kindIs
+  callee +16:7 isTemplate -> @isTemplate
   callee +18:7 StringSet.add -> @StringSet.add
   callee +20:9 CppImporter.note -> @CppImporter.note
   callee +20:30 unboundMember -> @unboundMember
@@ -5169,7 +5233,7 @@ function CppImporter.readUsing(this: CppImporter, name: string, owner: CppClass,
   sharedWrite: +0:11
   escaping: name
   calls: CppImporter.lookup CppImporter.note StringSet.add lastName nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq scopeOf
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.lookup#0 CppImporter.lookup#0 CppImporter.note#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.lookup#0 CppImporter.lookup#0 CppImporter.note#0
   pointer owner: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -15:11 base: i32 (const)
@@ -5193,7 +5257,7 @@ function CppImporter.readFriend(this: CppImporter, node: i32, owner: CppClass): 
   sharedWrite: +0:11
   escaping: node
   calls: CJson.at CppImporter.functionOf CppImporter.note Importer.count Importer.inner Importer.kindIs Importer.text isCppComparison nish_array_grow scoped
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.functionOf#0 CppImporter.note#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.functionOf#0 CppImporter.note#0
   pointer owner: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:11 c: Importer (const)
@@ -5216,7 +5280,7 @@ function CppImporter.readFunction(this: CppImporter, node: i32, scope: string): 
   sharedWrite: +0:9
   escaping: node scope
   calls: CppImporter.functionOf CppImporter.note Importer.flag Importer.member Importer.text Importer.trackRest isCppComparison isOperator nish_array_grow scoped
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.functionOf#0 CppImporter.note#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.functionOf#0 CppImporter.note#0
   stackSites=0 stackLocals=0
   local -10:11 c: Importer (const)
   local -9:11 name: string (const)
@@ -5236,7 +5300,7 @@ function CppImporter.functionOf(this: CppImporter, node: i32, scope: string): Cp
   sharedWrite: +0:5
   escaping: node scope
   calls: CJson.at CppFunc.constructor Importer.count Importer.docOf Importer.here Importer.inner Importer.kindIs Importer.qualType Importer.text nish_alloc_struct nish_array_grow nish_panic_overflow
-  pointer this: size=256 writesThrough=true captured=false
+  pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 c: Importer (const)
   local -8:11 f: CppFunc (const)
@@ -5258,7 +5322,7 @@ function CppImporter.inherit(this: CppImporter, owner: CppClass): void -> @CppIm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:15
   calls: CppImporter.note StringMap.constructor StringMap.get StringMap.set StringSet.has nish_array_grow nish_str_concat
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.note#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.note#0
   pointer owner: size=80 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -15:11 from: StringMap (const)
@@ -5278,7 +5342,7 @@ function CppImporter.classAt(this: CppImporter, qualified: string): i32 -> @CppI
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: qualified
   calls: StringMap.get
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5286,7 +5350,7 @@ function CppImporter.withoutInlines(this: CppImporter, qualified: string): strin
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: qualified
   calls: StringSet.has nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new scoped
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string (let)
   local +1:9 rest: string (let)
@@ -5299,7 +5363,7 @@ function CppImporter.lookup(this: CppImporter, name: string, scope: string, befo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: before name scope
   calls: CppImporter.lookupIn CppImporter.withoutInlines StringMap.get StringSet.constructor nish_panic_slice nish_str_at nish_str_new scopeOf
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.withoutInlines#0 CppImporter.lookupIn#0 CppImporter.lookupIn#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.withoutInlines#0 CppImporter.lookupIn#0 CppImporter.lookupIn#0
   stackSites=1 stackLocals=1
   local +0:13 at: i32 (const)
   callee +0:18 StringMap.get -> @StringMap.get
@@ -5316,7 +5380,7 @@ function CppImporter.lookupIn(this: CppImporter, name: string, scope: string, be
   sharedWrite: via StringSet.add
   escaping: before name scope
   calls: CppImporter.classAt CppImporter.lookupIn CppImporter.withoutInlines StringMap.get StringSet.add StringSet.has nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new scoped
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.withoutInlines#0 CppImporter.classAt#0 CppImporter.lookupIn#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.withoutInlines#0 CppImporter.classAt#0 CppImporter.lookupIn#0
   pointer visited: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 CppImporter.lookupIn#4
   stackSites=0 stackLocals=0
   callee +0:10 StringSet.add -> @StringSet.add
@@ -5336,11 +5400,11 @@ function CppImporter.lookupIn(this: CppImporter, name: string, scope: string, be
   callee +19:15 CppImporter.lookupIn -> @CppImporter.lookupIn
   callee +26:12 StringSet.has -> @StringSet.has
 function CppImporter.parse(this: CppImporter, spelling: string, scope: string, before: i32, aliases: i32): CppType -> @CppImporter.parse [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:9
   escaping: aliases before scope spelling
   calls: CppImporter.parseTail CppImporter.parseWords endOfWords isTagWord nish_array_grow nish_panic_index nish_panic_slice nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new refusedCpp splitByte trimSpaces
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.parseWords#0 CppImporter.parseTail#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.parseWords#0 CppImporter.parseTail#0
   stackSites=1 stackLocals=1
   local -30:11 end: i32 (const)
   callee -30:17 endOfWords -> @endOfWords
@@ -5360,11 +5424,11 @@ function CppImporter.parse(this: CppImporter, spelling: string, scope: string, b
   callee -6:18 CppImporter.parseWords -> @CppImporter.parseWords
   callee +5:12 CppImporter.parseTail -> @CppImporter.parseTail
 function CppImporter.parseWords(this: CppImporter, words: string[], scope: string, before: i32, aliases: i32): CppType -> @CppImporter.parseWords [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: via Importer.valueType
   escaping: before scope
   calls: CppImporter.lookup CppImporter.parse CppType.constructor Importer.enumScalar Importer.resolve Importer.valueType isBuiltinWord isIdent lastName nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq refusedCpp
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.lookup#0 CppImporter.parse#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.lookup#0 CppImporter.parse#0
   pointer words: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:14 refusedCpp -> @refusedCpp
@@ -5389,12 +5453,12 @@ function CppImporter.parseWords(this: CppImporter, words: string[], scope: strin
   callee +39:28 Importer.enumScalar -> @Importer.enumScalar
   callee +42:14 refusedCpp -> @refusedCpp
 function CppImporter.parseTail(this: CppImporter, type: CppType, tail: string): CppType -> @CppImporter.parseTail [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:9
   escaping: type
   calls: isCppWordByte nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_eq nish_str_new refusedCpp unreadableAt
-  pointer this: size=256 writesThrough=false captured=false
-  pointer type: size=64 writesThrough=true captured=true
+  pointer this: size=248 writesThrough=false captured=false
+  pointer type: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -6:9 at: i32 (let)
   local -4:13 c: i32 (const)
@@ -5408,7 +5472,7 @@ function CppImporter.signatureOf(this: CppImporter, f: CppFunc): CppSignature ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
   calls: CppImporter.readSignature
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.readSignature#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.readSignature#0
   pointer f: size=80 writesThrough=true captured=false passedTo=CppImporter.readSignature#1
   stackSites=0 stackLocals=0
   local -5:11 known: CppSignature | null (const)
@@ -5419,7 +5483,7 @@ function CppImporter.readSignature(this: CppImporter, f: CppFunc): CppSignature 
   sharedWrite: via nish.map$str$$CppType$fn.32.CppImporter.readSignature$arrow0
   escaping: this
   calls: CppImporter.parse CppSignature.constructor closingParen nish.map$str$$CppType$fn.32.CppImporter.readSignature$arrow0 nish_alloc_struct nish_panic_overflow nish_panic_slice nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new openParen refusedCpp
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.parse#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.parse#0
   pointer f: size=80 writesThrough=false captured=false passedTo=CppImporter.readSignature$arrow0#2
   stackSites=0 stackLocals=0
   local +0:11 out: CppSignature (const)
@@ -5442,15 +5506,15 @@ function CppImporter.hasHandle(this: CppImporter, name: string): boolean -> @Cpp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CppImporter.classAt
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.classAt#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.classAt#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 CppImporter.classAt -> @CppImporter.classAt
 function CppImporter.paramWhy(this: CppImporter, type: CppType): string -> @CppImporter.paramWhy [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CppImporter.hasHandle crossing isTopConst nish_str_concat
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.hasHandle#0
-  pointer type: size=64 writesThrough=false captured=false passedTo=isTopConst#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.hasHandle#0
+  pointer type: size=56 writesThrough=false captured=false passedTo=isTopConst#0
   stackSites=0 stackLocals=0
   local +0:11 depth: i32 (const)
   callee +2:12 CppImporter.hasHandle -> @CppImporter.hasHandle
@@ -5461,9 +5525,9 @@ function CppImporter.resultWhy(this: CppImporter, f: CppFunc, type: CppType, sel
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: self
   calls: CppImporter.givesItself crossing
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.givesItself#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.givesItself#0
   pointer f: size=80 writesThrough=false captured=false passedTo=CppImporter.givesItself#1
-  pointer type: size=64 writesThrough=false captured=false passedTo=CppImporter.givesItself#2
+  pointer type: size=56 writesThrough=false captured=false passedTo=CppImporter.givesItself#2
   stackSites=0 stackLocals=0
   callee +0:9 CppImporter.givesItself -> @CppImporter.givesItself
   local +3:11 depth: i32 (const)
@@ -5473,15 +5537,15 @@ function CppImporter.givesItself(this: CppImporter, f: CppFunc, type: CppType, s
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: self
   calls: nish_str_eq
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   pointer f: size=80 writesThrough=false captured=false
-  pointer type: size=64 writesThrough=false captured=false
+  pointer type: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CppImporter.whyNot(this: CppImporter, f: CppFunc, signature: CppSignature, key: string, from: i32, self: i32, makes: boolean): string -> @CppImporter.whyNot [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: key self
   calls: CppImporter.paramWhy CppImporter.resultWhy StringSet.has isIdent nish_str_concat nish_str_from_i32
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.paramWhy#0 CppImporter.resultWhy#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.paramWhy#0 CppImporter.resultWhy#0
   pointer f: size=80 writesThrough=false captured=false passedTo=CppImporter.resultWhy#1
   pointer signature: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5496,7 +5560,7 @@ function CppImporter.whyNot(this: CppImporter, f: CppFunc, signature: CppSignatu
 function CppImporter.classWhy(this: CppImporter, index: i32, owner: CppClass): string -> @CppImporter.classWhy [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.has nish_str_concat nish_str_from_i32
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   pointer owner: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 StringSet.has -> @StringSet.has
@@ -5505,7 +5569,7 @@ function CppImporter.isMade(this: CppImporter, index: i32, owner: CppClass): boo
   sharedWrite: via nish.some$$CppFunc$fn.25.CppImporter.isMade$arrow0
   escaping: index this
   calls: nish.some$$CppFunc$fn.25.CppImporter.isMade$arrow0
-  pointer this: size=256 writesThrough=true captured=true
+  pointer this: size=248 writesThrough=true captured=true
   pointer owner: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 self: CppImporter (const)
@@ -5516,7 +5580,7 @@ function CppImporter.decideClasses(this: CppImporter): void -> @CppImporter.deci
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CppImporter.classWhy CppImporter.isMade nish.map$$CppClass$bool$fn.32.CppImporter.decideClasses$arrow0 nish_panic_index
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.classWhy#0 CppImporter.isMade#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.classWhy#0 CppImporter.isMade#0
   stackSites=0 stackLocals=0
   callee +0:19 map<CppClass, boolean, (_) => ...> -> @nish.map$$CppClass$bool$fn.32.CppImporter.decideClasses$arrow0
   local +1:9 grew: boolean (let)
@@ -5530,7 +5594,7 @@ function CppImporter.list(this: CppImporter, name: string, why: string, line: i6
   sharedWrite: +0:7
   escaping: line name why
   calls: StringSet.add nish_array_grow reportLine
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 text: string (const)
   callee -2:18 reportLine -> @reportLine
@@ -5540,7 +5604,7 @@ function CppImporter.claim(this: CppImporter, before: string, qualified: string,
   sharedWrite: via Importer.claimName
   escaping: claimant line qualified
   calls: CppImporter.list Importer.claimName isIdent isTakenName joinedWords lastName moduleName nish_str_concat nish_str_eq
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.list#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.list#0
   stackSites=0 stackLocals=0
   local +0:11 short: string (const)
   callee +0:19 moduleName -> @moduleName
@@ -5561,24 +5625,24 @@ function CppImporter.symbol(this: CppImporter, name: string): string -> @CppImpo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.reserve
   calls: CppImporter.reserve nish_str_concat
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.reserve#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.reserve#0
   stackSites=0 stackLocals=0
   callee +0:12 CppImporter.reserve -> @CppImporter.reserve
 function CppImporter.reserve(this: CppImporter, name: string, owner: string): string -> @CppImporter.reserve [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name owner
-  calls: StringMap.get StringMap.set nish_array_grow nish_str_concat
-  pointer this: size=256 writesThrough=false captured=false
+  calls: CppImporter.reserve StringMap.get StringMap.set nish_array_grow nish_str_concat
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.reserve#0
   stackSites=0 stackLocals=0
-  local -5:9 free: string (let)
-  callee -4:12 StringMap.get -> @StringMap.get
+  callee -4:9 StringMap.get -> @StringMap.get
+  callee -3:14 CppImporter.reserve -> @CppImporter.reserve
   callee -1:5 StringMap.set -> @StringMap.set
 function CppImporter.plan(this: CppImporter): void -> @CppImporter.plan [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CppImporter.claim CppImporter.classWhy CppImporter.decideClasses CppImporter.list CppImporter.planClass CppImporter.planOverloads CppImporter.planUnheld CppImporter.reserve Importer.emitConsts StringBuilder.constructor StringMap.constructor StringMap.set StringSet.constructor cppPrefix errorSymbol madeSymbol nish_alloc_struct nish_array_grow nish_panic_index
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.decideClasses#0 CppImporter.list#0 CppImporter.claim#0 CppImporter.classWhy#0 CppImporter.list#0 CppImporter.reserve#0 CppImporter.planClass#0 CppImporter.planOverloads#0 CppImporter.planUnheld#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.decideClasses#0 CppImporter.list#0 CppImporter.claim#0 CppImporter.classWhy#0 CppImporter.list#0 CppImporter.reserve#0 CppImporter.planClass#0 CppImporter.planOverloads#0 CppImporter.planUnheld#0
   stackSites=1 stackLocals=1
   callee +0:18 new StringMap -> @StringMap.constructor
   callee +2:17 new StringSet -> @StringSet.constructor
@@ -5614,8 +5678,8 @@ function CppImporter.plan(this: CppImporter): void -> @CppImporter.plan [exporte
 function CppImporter.planUnheld(this: CppImporter): void -> @CppImporter.planUnheld [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.signatureOf
-  calls: CppImporter.hasHandle CppImporter.list CppImporter.signatureOf StringSet.add StringSet.constructor StringSet.has scopeOf scoped
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.hasHandle#0 CppImporter.list#0 CppImporter.list#0
+  calls: CppImporter.hasHandle CppImporter.list CppImporter.planFriend CppImporter.signatureOf StringSet.add StringSet.constructor scoped
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.hasHandle#0 CppImporter.list#0 CppImporter.planFriend#0
   stackSites=1 stackLocals=1
   local +0:16 f: CppFunc (const)
   local +1:13 params: CppType[] (const)
@@ -5629,17 +5693,25 @@ function CppImporter.planUnheld(this: CppImporter): void -> @CppImporter.planUnh
   callee +8:7 StringSet.add -> @StringSet.add
   callee +8:20 scoped -> @scoped
   local +10:16 f: CppFunc (const)
-  local +11:13 around: string (const)
-  callee +11:22 scopeOf -> @scopeOf
-  callee +12:12 StringSet.has -> @StringSet.has
-  callee +12:25 scoped -> @scoped
-  callee +13:9 CppImporter.list -> @CppImporter.list
-  callee +13:19 scoped -> @scoped
+  callee +11:7 CppImporter.planFriend -> @CppImporter.planFriend
+function CppImporter.planFriend(this: CppImporter, f: CppFunc, declared: StringSet): void -> @CppImporter.planFriend [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CppImporter.list
+  calls: CppImporter.list StringSet.has scopeOf scoped
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.list#0
+  pointer f: size=80 writesThrough=false captured=false
+  pointer declared: size=8 writesThrough=false captured=false passedTo=StringSet.has#0
+  stackSites=0 stackLocals=0
+  local +0:11 name: string (const)
+  callee +0:18 scoped -> @scoped
+  callee +0:25 scopeOf -> @scopeOf
+  callee +1:10 StringSet.has -> @StringSet.has
+  callee +2:7 CppImporter.list -> @CppImporter.list
 function CppImporter.compares(this: CppImporter, f: CppFunc, index: i32): boolean -> @CppImporter.compares [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.signatureOf
   calls: CppImporter.classAt CppImporter.signatureOf
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.classAt#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.classAt#0
   pointer f: size=80 writesThrough=true captured=false passedTo=CppImporter.signatureOf#1
   stackSites=0 stackLocals=0
   local +0:11 params: CppType[] (const)
@@ -5650,7 +5722,7 @@ function CppImporter.planClass(this: CppImporter, index: i32, owner: CppClass, n
   sharedWrite: +0:7
   escaping: index name
   calls: CppImporter.compares CppImporter.planCtors CppImporter.planOverloads CppImporter.symbol Importer.docComment StringBuilder.add joinedWords madeSymbol nish.filter$$CppFunc$fn.28.CppImporter.planClass$arrow0 nish.filter$$CppFunc$fn.28.CppImporter.planClass$arrow1 nish_array_grow nish_str_concat nish_str_from_i32 shimDelete
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.symbol#0 CppImporter.compares#0 CppImporter.planOverloads#0 CppImporter.planCtors#0 CppImporter.planOverloads#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.symbol#0 CppImporter.compares#0 CppImporter.planOverloads#0 CppImporter.planCtors#0 CppImporter.planOverloads#0
   pointer owner: size=80 writesThrough=false captured=false passedTo=CppImporter.planCtors#2
   pointer classNames: size=0 writesThrough=false captured=false passedTo=CppImporter.planOverloads#4 CppImporter.planCtors#4 CppImporter.planOverloads#4
   stackSites=0 stackLocals=0
@@ -5679,18 +5751,18 @@ function CppImporter.planCtors(this: CppImporter, index: i32, owner: CppClass, n
   sharedWrite: via CppImporter.signatureOf
   escaping: index name
   calls: CppImporter.claim CppImporter.list CppImporter.signatureOf CppImporter.whyNot CppImporter.write lastName nish_str_concat nish_str_from_i32 overloadSuffix
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.whyNot#0 CppImporter.list#0 CppImporter.claim#0 CppImporter.write#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0 CppImporter.whyNot#0 CppImporter.list#0 CppImporter.claim#0 CppImporter.write#0
   pointer owner: size=80 writesThrough=false captured=false
   pointer classNames: size=0 writesThrough=false captured=false passedTo=CppImporter.write#4
   stackSites=1 stackLocals=1
-  local +0:16 ctor: CppFunc (const)
-  local +1:13 signature: CppSignature (const)
-  callee +1:25 CppImporter.signatureOf -> @CppImporter.signatureOf
-  local +2:13 call: CppCall (const)
-  local +6:13 why: string (const)
-  callee +6:19 CppImporter.whyNot -> @CppImporter.whyNot
-  local +7:13 shown: string (const)
-  callee +7:44 lastName -> @lastName
+  local +0:11 shown: string (const)
+  callee +0:42 lastName -> @lastName
+  local +1:16 ctor: CppFunc (const)
+  local +2:13 signature: CppSignature (const)
+  callee +2:25 CppImporter.signatureOf -> @CppImporter.signatureOf
+  local +3:13 call: CppCall (const)
+  local +7:13 why: string (const)
+  callee +7:19 CppImporter.whyNot -> @CppImporter.whyNot
   callee +9:9 CppImporter.list -> @CppImporter.list
   local +12:13 suffix: string (const)
   callee +12:47 overloadSuffix -> @overloadSuffix
@@ -5700,11 +5772,11 @@ function CppImporter.planOverloads(this: CppImporter, funcs: CppFunc[], self: i3
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.map$$CppFunc$$CppSignature$fn.32.CppImporter.planOverloads$arrow0
   escaping: owner self this
-  calls: CppImporter.claim CppImporter.list CppImporter.whyNot CppImporter.write StringMap.constructor StringMap.get StringMap.set StringSet.constructor isCppComparison isHandleMember isIdent methodName nish.map$$CppFunc$$CppSignature$fn.32.CppImporter.planOverloads$arrow0 nishName nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 overloadSuffix scoped signatureKey unusedLocal
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.list#0 CppImporter.whyNot#0 CppImporter.list#0 CppImporter.list#0 CppImporter.claim#0 CppImporter.claim#0 CppImporter.write#0
+  calls: CppImporter.list CppImporter.nameFree CppImporter.whyNot CppImporter.write StringMap.constructor StringMap.get StringMap.set StringSet.constructor isCppComparison isHandleMember isIdent methodName nish.map$$CppFunc$$CppSignature$fn.32.CppImporter.planOverloads$arrow0 nishName nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 overloadSuffix scoped signatureKey unusedLocal
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.list#0 CppImporter.whyNot#0 CppImporter.list#0 CppImporter.list#0 CppImporter.nameFree#0 CppImporter.write#0
   pointer funcs: size=0 writesThrough=true captured=false passedTo=nish.map$$CppFunc$$CppSignature$fn.32.CppImporter.planOverloads$arrow0#0
   pointer classNames: size=0 writesThrough=false captured=false passedTo=CppImporter.write#4
-  stackSites=5 stackLocals=5
+  stackSites=6 stackLocals=6
   local +0:11 taken: StringSet (const)
   callee +0:19 new StringSet -> @StringSet.constructor
   local +1:11 importer: CppImporter (const)
@@ -5716,16 +5788,18 @@ function CppImporter.planOverloads(this: CppImporter, funcs: CppFunc[], self: i3
   local +5:11 seen: StringMap (const)
   callee +5:18 new StringMap -> @StringMap.constructor
   local +6:11 keys: string[] (const)
-  local +7:14 i: i32 (let)
-  local +8:13 f: CppFunc (const)
-  local +9:13 key: string (const)
-  callee +9:19 signatureKey -> @signatureKey
-  local +11:13 before: i32 (const)
-  callee +11:22 StringMap.get -> @StringMap.get
-  local +13:15 name: string (const)
-  callee +13:22 scoped -> @scoped
-  callee +14:9 StringMap.set -> @StringMap.set
-  callee +14:25 StringMap.get -> @StringMap.get
+  local +7:11 names: string[] (const)
+  local +8:14 i: i32 (let)
+  local +9:13 f: CppFunc (const)
+  local +10:13 signature: CppSignature (const)
+  local +11:13 key: string (const)
+  callee +11:19 signatureKey -> @signatureKey
+  local +12:13 name: string (const)
+  callee +12:20 scoped -> @scoped
+  local +15:13 before: i32 (const)
+  callee +15:22 StringMap.get -> @StringMap.get
+  callee +17:9 StringMap.set -> @StringMap.set
+  callee +17:25 StringMap.get -> @StringMap.get
   callee +20:9 StringMap.set -> @StringMap.set
   local +23:14 i: i32 (let)
   local +24:13 f: CppFunc (const)
@@ -5740,34 +5814,42 @@ function CppImporter.planOverloads(this: CppImporter, funcs: CppFunc[], self: i3
   callee +46:19 CppImporter.whyNot -> @CppImporter.whyNot
   callee +48:9 CppImporter.list -> @CppImporter.list
   callee +48:19 scoped -> @scoped
-  local +51:13 name: string (const)
-  callee +51:20 scoped -> @scoped
-  local +52:13 suffix: string (const)
-  callee +52:22 StringMap.get -> @StringMap.get
-  callee +52:47 overloadSuffix -> @overloadSuffix
-  local +54:15 base: string (const)
-  callee +54:22 methodName -> @methodName
-  callee +55:14 isIdent -> @isIdent
-  callee +56:11 CppImporter.list -> @CppImporter.list
-  callee +56:21 scoped -> @scoped
-  local +59:15 wanted: string (const)
-  callee +59:24 nishName -> @nishName
-  callee +60:21 unusedLocal -> @unusedLocal
-  callee +60:33 isHandleMember -> @isHandleMember
-  local +62:15 spelled: string (const)
-  local +63:15 object: string (const)
-  local +64:15 operator: string (const)
-  callee +65:21 isCppComparison -> @isCppComparison
-  callee +69:15 CppImporter.claim -> @CppImporter.claim
-  callee +70:15 CppImporter.claim -> @CppImporter.claim
-  callee +70:30 scoped -> @scoped
-  callee +72:26 scoped -> @scoped
-  callee +75:9 CppImporter.write -> @CppImporter.write
+  local +51:13 suffix: string (const)
+  callee +51:22 StringMap.get -> @StringMap.get
+  callee +51:51 overloadSuffix -> @overloadSuffix
+  local +53:15 base: string (const)
+  callee +53:22 methodName -> @methodName
+  callee +54:14 isIdent -> @isIdent
+  callee +55:11 CppImporter.list -> @CppImporter.list
+  callee +55:21 scoped -> @scoped
+  local +58:15 wanted: string (const)
+  callee +58:24 nishName -> @nishName
+  callee +59:21 unusedLocal -> @unusedLocal
+  callee +59:33 isHandleMember -> @isHandleMember
+  local +61:15 spelled: string (const)
+  local +62:15 object: string (const)
+  local +63:15 operator: string (const)
+  callee +64:21 isCppComparison -> @isCppComparison
+  callee +66:9 CppImporter.nameFree -> @CppImporter.nameFree
+  callee +69:9 CppImporter.write -> @CppImporter.write
+function CppImporter.nameFree(this: CppImporter, call: CppCall, f: CppFunc, suffix: string): void -> @CppImporter.nameFree [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: suffix
+  calls: CppImporter.claim nish_str_concat scoped
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.claim#0 CppImporter.claim#0
+  pointer call: size=56 writesThrough=true captured=false
+  pointer f: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:11 name: string (const)
+  callee -1:18 scoped -> @scoped
+  callee +2:11 CppImporter.claim -> @CppImporter.claim
+  callee +3:11 CppImporter.claim -> @CppImporter.claim
 function CppImporter.write(this: CppImporter, f: CppFunc, signature: CppSignature, call: CppCall, classNames: string[]): void -> @CppImporter.write [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: CppImporter.classAt CppImporter.givesItself CppImporter.symbol Importer.docComment StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor crossing errorSymbol indented isIdent nishName nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 shimWrapper unusedLocal
-  pointer this: size=256 writesThrough=true captured=false passedTo=CppImporter.symbol#0 CppImporter.givesItself#0 CppImporter.classAt#0
+  pointer this: size=248 writesThrough=true captured=false passedTo=CppImporter.symbol#0 CppImporter.givesItself#0 CppImporter.classAt#0
   pointer f: size=80 writesThrough=false captured=false passedTo=CppImporter.givesItself#1
   pointer signature: size=32 writesThrough=false captured=false
   pointer call: size=56 writesThrough=false captured=false
@@ -5825,57 +5907,59 @@ function CppImporter.write(this: CppImporter, f: CppFunc, signature: CppSignatur
   callee +1:28 crossing -> @crossing
   local +10:11 expression: string (const)
   local +12:9 abi: string (let)
-  local +13:9 returned: string (let)
-  local +14:9 missing: string (let)
-  local +15:9 rawResult: string (let)
-  local +22:13 crossed: string (const)
-  callee +22:23 crossing -> @crossing
-  callee +28:25 shimWrapper -> @shimWrapper
-  callee +31:5 StringBuilder.add -> @StringBuilder.add
-  local +33:11 gives: string (const)
-  local +34:11 error: string (const)
-  callee +34:19 unusedLocal -> @unusedLocal
-  local +35:11 value: string (const)
-  callee +35:19 unusedLocal -> @unusedLocal
-  local +36:11 body: StringBuilder (const)
-  callee +36:18 new StringBuilder -> @StringBuilder.constructor
-  callee +37:5 StringBuilder.add -> @StringBuilder.add
-  callee +37:14 StringBuilder.toText -> @StringBuilder.toText
-  callee +38:5 StringBuilder.add -> @StringBuilder.add
-  callee +39:5 StringBuilder.add -> @StringBuilder.add
-  callee +40:27 errorSymbol -> @errorSymbol
-  local +42:11 doc: string (const)
-  callee +42:17 Importer.docComment -> @Importer.docComment
-  local +47:11 parameters: string (const)
-  local +48:11 answer: string (const)
-  callee +50:7 StringBuilder.add -> @StringBuilder.add
-  callee +51:7 StringBuilder.add -> @StringBuilder.add
-  callee +52:9 indented -> @indented
-  callee +53:79 indented -> @indented
-  callee +53:88 StringBuilder.toText -> @StringBuilder.toText
-  local +58:11 heading: string (const)
-  callee +60:7 StringBuilder.add -> @StringBuilder.add
-  callee +61:7 StringBuilder.add -> @StringBuilder.add
-  callee +61:46 indented -> @indented
-  callee +61:55 StringBuilder.toText -> @StringBuilder.toText
-  local +66:11 method: string (const)
-  callee +66:20 unusedLocal -> @unusedLocal
-  callee +67:5 StringBuilder.add -> @StringBuilder.add
-  callee +68:5 StringBuilder.add -> @StringBuilder.add
-  callee +69:7 indented -> @indented
-  callee +70:87 indented -> @indented
-  callee +70:96 StringBuilder.toText -> @StringBuilder.toText
-  local +73:11 lent: string (const)
-  local +75:13 made: string (const)
-  callee +75:20 unusedLocal -> @unusedLocal
-  callee +76:7 StringBuilder.add -> @StringBuilder.add
-  callee +80:7 StringBuilder.add -> @StringBuilder.add
+  local +13:9 opens: string (let)
+  local +14:9 closes: string (let)
+  local +15:9 missing: string (let)
+  local +16:9 rawResult: string (let)
+  local +23:13 crossed: string (const)
+  callee +23:23 crossing -> @crossing
+  local +30:11 returned: string (const)
+  callee +31:25 shimWrapper -> @shimWrapper
+  callee +34:5 StringBuilder.add -> @StringBuilder.add
+  local +36:11 gives: string (const)
+  local +37:11 error: string (const)
+  callee +37:19 unusedLocal -> @unusedLocal
+  local +38:11 value: string (const)
+  callee +38:19 unusedLocal -> @unusedLocal
+  local +39:11 body: StringBuilder (const)
+  callee +39:18 new StringBuilder -> @StringBuilder.constructor
+  callee +40:5 StringBuilder.add -> @StringBuilder.add
+  callee +40:14 StringBuilder.toText -> @StringBuilder.toText
+  callee +41:5 StringBuilder.add -> @StringBuilder.add
+  callee +42:5 StringBuilder.add -> @StringBuilder.add
+  callee +43:27 errorSymbol -> @errorSymbol
+  local +45:11 doc: string (const)
+  callee +45:17 Importer.docComment -> @Importer.docComment
+  local +50:11 parameters: string (const)
+  local +51:11 answer: string (const)
+  callee +53:7 StringBuilder.add -> @StringBuilder.add
+  callee +54:7 StringBuilder.add -> @StringBuilder.add
+  callee +55:9 indented -> @indented
+  callee +56:79 indented -> @indented
+  callee +56:88 StringBuilder.toText -> @StringBuilder.toText
+  local +61:11 heading: string (const)
+  callee +63:7 StringBuilder.add -> @StringBuilder.add
+  callee +64:7 StringBuilder.add -> @StringBuilder.add
+  callee +64:46 indented -> @indented
+  callee +64:55 StringBuilder.toText -> @StringBuilder.toText
+  local +69:11 method: string (const)
+  callee +69:20 unusedLocal -> @unusedLocal
+  callee +70:5 StringBuilder.add -> @StringBuilder.add
+  callee +71:5 StringBuilder.add -> @StringBuilder.add
+  callee +72:7 indented -> @indented
+  callee +73:87 indented -> @indented
+  callee +73:96 StringBuilder.toText -> @StringBuilder.toText
+  local +76:11 lent: string (const)
+  local +78:13 made: string (const)
+  callee +78:20 unusedLocal -> @unusedLocal
+  callee +79:7 StringBuilder.add -> @StringBuilder.add
+  callee +83:7 StringBuilder.add -> @StringBuilder.add
 function CppImporter.compile(this: CppImporter, from: i32, to: i32): string -> @CppImporter.compile [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from
   calls: Importer.addSource Importer.clang Importer.plainArgs Importer.probeErrors Importer.probePath StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add clangText countLines nish.some$$ProbeError$fn.26.CppImporter.compile$arrow0 nish_array_grow nish_panic_index nish_panic_overflow shimHead
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -8:11 c: Importer (const)
   local -7:11 text: StringBuilder (const)
@@ -5909,7 +5993,7 @@ function CppImporter.search(this: CppImporter, from: i32, to: i32): void -> @Cpp
   sharedWrite: via StringSet.add
   escaping: from to
   calls: CppImporter.compile CppImporter.search StringSet.add nish_panic_overflow
-  pointer this: size=256 writesThrough=false captured=false passedTo=CppImporter.compile#0 CppImporter.search#0 CppImporter.compile#0 CppImporter.search#0
+  pointer this: size=248 writesThrough=false captured=false passedTo=CppImporter.compile#0 CppImporter.search#0 CppImporter.compile#0 CppImporter.search#0
   stackSites=0 stackLocals=0
   callee +0:7 StringSet.add -> @StringSet.add
   local +2:13 middle: i32 (const)
@@ -5921,7 +6005,7 @@ function CppImporter.bind(this: CppImporter): void -> @CppImporter.bind [exporte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CppImporter.plan
   calls: CppImporter.compile CppImporter.plan CppImporter.search Importer.fail StringBuilder.add StringSet.size nish_str_concat
-  pointer this: size=256 writesThrough=true captured=true passedTo=CppImporter.plan#0 CppImporter.compile#0 CppImporter.compile#0 CppImporter.search#0 CppImporter.plan#0
+  pointer this: size=248 writesThrough=true captured=true passedTo=CppImporter.plan#0 CppImporter.compile#0 CppImporter.compile#0 CppImporter.search#0 CppImporter.plan#0
   stackSites=0 stackLocals=0
   local +0:11 c: Importer (const)
   callee +1:5 CppImporter.plan -> @CppImporter.plan
@@ -5945,8 +6029,8 @@ function CppImporter.emit(this: CppImporter, args: CImportArgs): string -> @CppI
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.headText
   calls: Importer.companionText Importer.headText Importer.regenerateText Importer.reportText Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText charSignOf errorSymbol madeSymbol nish_panic_slice nish_str_at nish_str_concat nish_str_new
-  pointer this: size=256 writesThrough=false captured=false
-  pointer args: size=96 writesThrough=false captured=false passedTo=Importer.headText#1 Importer.companionText#1 Importer.regenerateText#1
+  pointer this: size=248 writesThrough=false captured=false
+  pointer args: size=88 writesThrough=false captured=false passedTo=Importer.headText#1 Importer.companionText#1 Importer.regenerateText#1
   stackSites=1 stackLocals=1
   local +0:11 c: Importer (const)
   local +1:11 out: StringBuilder (const)
@@ -5988,11 +6072,11 @@ function (constant) => ...(constant: string, name: string): string -> @CppImport
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function (spelling) => ...(spelling: string, self: CppImporter, f: CppFunc): CppType -> @CppImporter.readSignature$arrow0
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: via CppImporter.parse
   escaping: spelling
   calls: CppImporter.parse
-  pointer self: size=256 writesThrough=false captured=false passedTo=CppImporter.parse#0
+  pointer self: size=248 writesThrough=false captured=false passedTo=CppImporter.parse#0
   pointer f: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:49 CppImporter.parse -> @CppImporter.parse
@@ -6001,7 +6085,7 @@ function (ctor) => ...(ctor: CppFunc, self: CppImporter, index: i32): boolean ->
   sharedWrite: via CppImporter.signatureOf
   calls: CppImporter.signatureOf CppImporter.whyNot nish_str_concat nish_str_from_i32
   pointer ctor: size=80 writesThrough=true captured=false passedTo=CppImporter.whyNot#1 CppImporter.signatureOf#1
-  pointer self: size=256 writesThrough=true captured=true passedTo=CppImporter.whyNot#0 CppImporter.signatureOf#0
+  pointer self: size=248 writesThrough=true captured=true passedTo=CppImporter.whyNot#0 CppImporter.signatureOf#0
   stackSites=0 stackLocals=0
   callee +0:17 CppImporter.whyNot -> @CppImporter.whyNot
   callee +0:35 CppImporter.signatureOf -> @CppImporter.signatureOf
@@ -6022,7 +6106,7 @@ function (f) => ...(f: CppFunc, importer: CppImporter): CppSignature -> @CppImpo
   sharedWrite: via CppImporter.signatureOf
   calls: CppImporter.signatureOf
   pointer f: size=80 writesThrough=true captured=false passedTo=CppImporter.signatureOf#1
-  pointer importer: size=256 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0
+  pointer importer: size=248 writesThrough=true captured=true passedTo=CppImporter.signatureOf#0
   stackSites=0 stackLocals=0
   callee +0:41 CppImporter.signatureOf -> @CppImporter.signatureOf
 function (error) => ...(error: ProbeError, start: i32, end: i32): boolean -> @CppImporter.compile$arrow0

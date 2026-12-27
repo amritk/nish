@@ -28,7 +28,6 @@ export const REF_RVALUE: i32 = 2
 
 /** One C++ type: what is under its pointers, then the pointers, then the reference. */
 export class CppType {
-  kind: i32 = CPP_REFUSED
   /** Why the type is refused, or empty. */
   why: string = ""
   /** The type under the pointers, as any scope spells it: `unsigned int`, `::app::Mode`. */
@@ -37,11 +36,12 @@ export class CppType {
   scalar: string = ""
   /** The qualified name of a `CPP_CLASS`, without the leading `::`. */
   name: string = ""
-  /** Whether what is under the pointers is `const`. */
-  isConst: boolean = false
   /** Per pointer, the one nearest the base first, whether the pointer is itself `const`. */
   pointers: boolean[]
+  kind: i32 = CPP_REFUSED
   reference: i32 = REF_NONE
+  /** Whether what is under the pointers is `const`. */
+  isConst: boolean = false
 
   constructor() {
     this.pointers = []
