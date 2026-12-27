@@ -3106,8 +3106,9 @@ export const netTlsTcpSections = async () => {
             if (held?.turn) {
               held.stream.respond({ ":status": 302, location: "/who" }, { endStream: true })
             } else if (held !== null) {
-              // Node reports this refusal as the stream's own error.
-              held.stream.off("error", fault).on("error", () => {})
+              held.stream.off("error", fault).on("error", () => {
+                // Node reports this refusal as the stream's own error.
+              })
               held.stream.close(http2.constants.NGHTTP2_REFUSED_STREAM)
             }
           }
@@ -3183,7 +3184,7 @@ export const netTlsTcpSections = async () => {
         // The held fetch opens connection 1 with the old pair. The two around the
         // close come with no pair, on connections of their own. Let go, the held
         // one opens the fourth, which the pool shares with the fetch after it.
-        for (const [path, name] of [
+        for (const [route, name] of [
           [
             "/held/turn",
             "a fetch in flight as its pair is replaced and its pool closed is redirected onto a connection with the new pair",
@@ -3192,7 +3193,7 @@ export const netTlsTcpSections = async () => {
         ]) {
           install("client")
           held = null
-          const urls = [path, "/replace", "/release", "/who"].map((to) => `${first}${to}`)
+          const urls = [route, "/replace", "/release", "/who"].map((to) => `${first}${to}`)
           const got = await run(["flight", "ca.pem", ...own, ...urls])
           const rows = got.out.trim().split("\n")
           const [around = "", ...pooledRows] = rows
