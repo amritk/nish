@@ -11,7 +11,9 @@
 // `implements` is the only widening (WP25): `%struct.Square` lists `Shape`'s
 // fields first, so every `Shape` operation works on a `Square` object through
 // one `bitcast`. There is no inheritance and no vtable — a method call
-// resolves to the method of the receiver's own type.
+// resolves to the method of the receiver's own type. A call on a `Dyn<I>` is no
+// exception here: the callee the checker recorded is its dispatcher, an ordinary
+// function that `src/features/dyn` synthesised.
 //
 // The member dispatch that stage0's `src/` spreads over three tables keyed by the
 // receiver's type kind is the `if` chain in `emitPropertyAccess` and
@@ -796,6 +798,14 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
       noteSignature(emitter, referenced, results, headers, sig)
     }
   }
+  // A member another module defines, which a `Dyn<I>` here reaches, takes a
+  // class this module may never name. Only with a `Dyn`: in any other program
+  // the operations that use these types declare them, in their own order.
+  if (emitter.table.hasDyn) {
+    for (const sig of emitter.program.externalInstances) {
+      noteSignature(emitter, referenced, results, headers, sig)
+    }
+  }
   for (const name of referenced) {
     if (declared.indexOf(name) < 0) {
       lines.push(`%struct.${name} = type opaque`)
@@ -884,6 +894,13 @@ const noteStruct = (
     if (results.indexOf(decl) < 0) {
       results.push(decl)
     }
+    return
+  }
+  // A `Dyn<I>` is laid out as a pointer to its one class, or as the interface's beside a tag.
+  if (table.isDyn(type)) {
+    const iface = table.dynInterface(type)
+    const sole = table.dynSole(iface)
+    noteStruct(emitter, referenced, results, headers, sole >= 0 ? sole : iface)
     return
   }
   if (!table.isStruct(type)) {

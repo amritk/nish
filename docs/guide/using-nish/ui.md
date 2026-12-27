@@ -21,6 +21,7 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | to know when to draw, and what | [`ui.dirty`](#what-a-change-touches) |
 | boxes that share the room, wrap or line up | [the layout setters](#where-each-box-goes): `grow`, `flexWrap`, `itemsCenter` |
 | where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
+| text in your own font, broken into lines | [`ui.font`](ui-text.md) from [Text in your own font](ui-text.md) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
 | a tree's pixels, with no window | [`Paint` and `CpuPainter`](#drawing-a-tree) |
@@ -126,7 +127,7 @@ it can move:
 
 | You change | The next frame redoes |
 | --- | --- |
-| gap, wrapping, how the children are packed, text, font size, the children | the layout of the node and what holds it, up to the nearest fixed box |
+| gap, wrapping, how the children are packed, text, font, font size, most lines, the children | the layout of the node and what holds it, up to the nearest fixed box |
 | width, height, their limits, padding, border, `grow`, `shrink`, `basis`, margin, position | the same, and always the parent |
 | colour, background, opacity, checked, pressed | the node's paint, and no layout |
 
@@ -278,8 +279,9 @@ What to expect that differs from a browser:
 - Percentages are for sizes and `basis` only, not for padding, margin, gap or
   `left` and its siblings, which take pixels.
 - There is no right-to-left direction, no `display: none` and no scrolling box.
-- A text is measured with a built-in 5 by 7 pixel font. To measure it another way,
-  set `ui.layout.measure`. The function you set is asked about every node without
+- A text is measured with a built-in 5 by 7 pixel font, or with
+  [the font you give it](ui-text.md). To measure it another way, set
+  `ui.layout.measure`. The function you set is asked about every node without
   children, images and empty rows too. Keep the one that was there in a field of an
   object of yours, and call it for the nodes you do not measure yourself.
 
@@ -342,9 +344,11 @@ drew 10,10 to 30,30, the dot is 65280
   parent is not cut off.
 - **`opacity` makes each thing in a node fainter on its own**, its children
   included. Where two of them overlap, the lower one shows through.
-- **Text is drawn in one small font**, scaled to the `fontSize`. It has the
-  printable characters of ASCII, and draws one `?` for each byte of any other
-  character, a tab or a line break included.
+- **Text without a font of your own is drawn in one small font**, scaled to the
+  `fontSize`. It has the printable characters of ASCII, and draws one `?` for each
+  byte of any other character, a tab or a line break included.
+  [Text in your own font](ui-text.md) breaks into lines and has every character
+  that the font has.
 - **An image is not drawn yet**, and `checked` and `pressed` change nothing you
   can see.
 
@@ -436,7 +440,7 @@ the node as usual, and the node keeps the first reason in `error`:
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
 A number outside its range is brought into it: a negative gap, padding, border,
-`grow`, `shrink` or font size is 0, and an opacity stays between 0 and 1. A
+`grow`, `shrink`, font size or `maxLines` is 0, and an opacity stays between 0 and 1. A
 negative width or height means as large as the content, and a negative `basis`
 means the width or height that is set. Those are also what a node starts with.
 
@@ -555,7 +559,8 @@ run a program in a web page, where the page calls the exported `start` and `draw
 - **A very large window is drawn smaller and stretched to fit.** This
   starts above 7,864,320 pixels: a window of 3840 x 2160 is drawn at 3739 x 2103.
   The layout, and the numbers in `event.x` and `event.y`, stay those of the
-  window.
+  window. A window with a side of more than 16,384 pixels that is within that
+  number is not made smaller, and shows nothing.
 - **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
   to start a frame. A new camera for each frame keeps its memory until the
   program ends.

@@ -15,15 +15,17 @@
 // context is one argument that is already being threaded.
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
-import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
-import { AliasInfo, CheckedProgram, STRUCT_CLASS, StructInfo } from "./program"
+import { AliasInfo, CheckedProgram, STRUCT_CLASS, STRUCT_INTERFACE, StructInfo } from "./program"
+import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { deferInstantiation, instantiateWritten } from "./generics"
-import { REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
+import { DYN_SPECIFIER, REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
 import { TEMPORAL_GLOBAL, temporalExport, temporalOutsideMessage } from "../features/temporal/global"
 import {
   FLAG_DEFAULT,
@@ -166,7 +168,7 @@ const elementType = (node: Node, ctx: CheckContext): i32 => {
   if (rejectForeignPointer(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, elem, "an array element", node)) {
+  if (rejectStored(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
   if (rejectLayoutElement(ctx, elem, node)) {
@@ -515,6 +517,14 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     return resolveHostHandle(node, args, argc, ctx)
   }
 
+  // WP60 S2: `nish:dyn`'s `Dyn<I>`, by the name its import bound.
+  if (ctx.program.importsDyn) {
+    const dynImport = ctx.program.importNamed(name)
+    if (dynImport !== null && dynImport.specifier === DYN_SPECIFIER) {
+      return resolveDyn(node, args, argc, ctx)
+    }
+  }
+
   if (name === "Array") {
     if (argc !== 1) {
       return ctx.errorType(node, "`Array` needs exactly one type argument, e.g. `Array<number>`")
@@ -762,6 +772,60 @@ const resolveRanged = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   return ctx.table.rangedOf(toI32(lo), toI32(hi))
 }
 
+/**
+ * `Dyn<I>` (WP60 S2, `docs/wp60-dyn-dispatch.md` §3): a tag and a pointer to
+ * an instance of a class that implements `I`. `I` must declare a method,
+ * read from its declaration rather than its collected signatures so the
+ * answer does not hang on which declaration was collected first.
+ */
+const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 => {
+  if (argc !== 1) {
+    return ctx.errorType(node, DYN_ARITY)
+  }
+  const iface = resolveType(args.children[0], ctx)
+  if (iface === T_ERROR) {
+    return T_ERROR
+  }
+  const named = ctx.table.kindOf(iface) === K_STRUCT
+  if (named && ctx.program.structByType(iface) === null) {
+    // An import pass 1b has not bound yet: asked again once it is.
+    ctx.program.deferredDyn.push(node)
+    ctx.program.deferredDynArgs.push(args.children[0])
+    return ctx.table.dynOf(iface)
+  }
+  return refuseUndispatchable(node, iface, ctx) ? T_ERROR : ctx.table.dynOf(iface)
+}
+
+/**
+ * Refuses `Dyn<I>` at `node` when `I`, already resolved, is not an interface
+ * that declares a method; whether it did.
+ */
+const refuseUndispatchable = (node: Node, iface: i32, ctx: CheckContext): boolean => {
+  const info: StructInfo | null =
+    ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.structByType(iface) : null
+  const isInterface = info !== null && info.kind === STRUCT_INTERFACE
+  if (info === null || !isInterface || !declaresMethod(info.decl)) {
+    ctx.error(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
+    return true
+  }
+  return false
+}
+
+/** The `Dyn<I>` checks pass 1 deferred, made now that every import is bound. */
+export const checkDeferredDyn = (ctx: CheckContext): void => {
+  let i = 0
+  while (i < ctx.program.deferredDyn.length) {
+    refuseUndispatchable(ctx.program.deferredDyn[i], resolveType(ctx.program.deferredDynArgs[i], ctx), ctx)
+    i = i + 1
+  }
+  ctx.program.deferredDyn = []
+  ctx.program.deferredDynArgs = []
+}
+
+/** Whether an interface declaration has a method member. */
+const declaresMethod = (decl: Node): boolean =>
+  decl.children[1].children.some((member) => member.kind === NodeKind.Method)
+
 /** Whether a literal type is a string, `"canvas"`, rather than a number: its text keeps the quotes. */
 const isStringLiteralType = (node: Node): boolean => node.text.startsWith('"') || node.text.startsWith("'")
 
@@ -875,10 +939,10 @@ const resolveResult = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   if (rejectOpaque(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, ok, "a `Result` arm", args.children[0])) {
+  if (rejectStored(ctx, ok, "a `Result` arm", args.children[0])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, err, "a `Result` arm", args.children[1])) {
+  if (rejectStored(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
   if (ctx.table.holdsSecret(ok) || ctx.table.holdsSecret(err)) {

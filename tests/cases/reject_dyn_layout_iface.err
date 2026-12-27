@@ -1,0 +1,1 @@
+a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch

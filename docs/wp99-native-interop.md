@@ -42,8 +42,8 @@ in each of four places.
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources (`src/compile.ts:2483`) and has no include paths, defines,
-  search paths, static archives, frameworks or `pkg-config`.
+  `.c` sources. Its include paths, defines, search paths, static archives,
+  frameworks and `pkg-config` came with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -61,7 +61,7 @@ it moved that number.
 | Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
 | Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
@@ -523,7 +523,7 @@ of the root package (S11):
 | `libraryDirs` | `-L` |
 | `staticLibraries`, `objects` | `.a` and `.o` paths inside the package |
 | `frameworks` | `-framework` on macOS, refused elsewhere |
-| `rpath` | `-Wl,-rpath`, limited to `$ORIGIN`-relative paths unless granted |
+| `rpath` | `-Xlinker -rpath`; `$ORIGIN`, a path under it or an absolute one, and a dependency's always granted |
 | `sources` with `.cpp`/`.cc` | compiled by `clang++`, linking the C++ standard library (S19) |
 
 ### 6.8 Nish as a library
@@ -909,3 +909,45 @@ A `declare class` with fields names the struct itself, and `readStruct` copies
 it. `runtime/nish.d.ts` types that parameter `CPtr`, so the variable is written
 `Point & CPtr` and `tsc` accepts the call too. The parser takes an intersection
 in a C variable alone, and `checkCGlobal` takes only that pair.
+
+## 12. S22, as built
+
+The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
+`handleFindings` that returns at once for a program with no handle class.
+
+- **A call is read by what it is lent.** A handle a `new` or a factory gives is
+  tied to every handle argument it borrows, and to every handle whose pointer
+  is among the arguments. No callee's body is read, so the answer does not
+  depend on the order modules or functions are checked, and a recursive factory
+  needs no fixpoint. The cost is that a call whose child keeps nothing of a
+  lent handle is tied to it all the same.
+- **The new refusals are the return and the field** (NL2939). A collection, a
+  capture and a wider `using` were refused by the earlier handle rules, and
+  `reject_handle_tie_array`, `_capture` and `_wider` pin that.
+- **An owner tied to the lender may take the child.** A class whose constructor
+  is lent a parent and opens a child from it into its own field is itself tied
+  to that parent at its `new`, so nothing escapes.
+- **An object that may hold a pointer carries the tie.** Lending a handle beside
+  an object ties that object to the handle, and a handle opened from the object
+  inherits it. Objects a body names together (an alias, a field, an element)
+  are one group, and so are all parameters and `this`, since any of them may
+  be another: a `using` opened from one parameter after the block of a handle
+  that was lent beside a second is refused, though the two are unrelated at
+  every call. What a type can hold is read from its declaration; an
+  interface, a union or a function counts as able to hold a pointer, even an
+  interface of plain numbers. A handle that keeps an object in a field is in
+  that object's group, since the handle may outlive what fills the object in.
+- **A `using` is checked as well as a `return`.** One opened from an object a
+  closed handle filled in is refused: the lender's block has ended, or the
+  object was declared outside the loop that opens the lender. The loop case
+  also refuses a program that refills the object on every pass before it opens
+  from it; declaring the object inside the loop is the way out. A lender that
+  keeps such an object in a field is refused the same way: `gpu.submit(frame)`
+  in a loop that opens each `frame` from `gpu` may have left the last frame's
+  pointer in what `gpu` keeps. A lender that keeps only its native pointers,
+  numbers and strings is not.
+- **The object route stops at the function.** A helper that returns a struct
+  filled in from its own `using` is not refused, since no callee's body is read
+  and a struct's type says nothing of whose pointer it holds. A constructor that
+  leaves its own pointer in an object it is given is the same case: tying every
+  argument to the handle it opens would refuse one descriptor reused by a loop.

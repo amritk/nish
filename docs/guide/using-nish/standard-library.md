@@ -281,6 +281,7 @@ shown).
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
+| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
@@ -296,18 +297,23 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
+| [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
+| [`nish/sound/foley`](game-sound.md#footsteps) | Footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials that follow size and force |
+| [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
+| [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
+| [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
-| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, or in the macOS Keychain |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, in the macOS Keychain or in the Linux Secret Service |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
 | [`nish/net/*`](#nishnet) | TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3, WebSocket (both sides of its handshake), an HTTP router, static files, form uploads, a PostgreSQL client |
-| [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
+| [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed, with a streaming reader that never panics; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
 | [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL; `percentEncode` and `FormWriter` to build a path, a query or a form body |
 | [`nish/net/dns-message`](#nishnetdns-message) | `dnsBuildQuery` and `dnsParseReply`: one DNS question as bytes, and the A or AAAA addresses a reply gives it, following its CNAME chain, with every count and pointer bounded |
 | [`nish/net/dns-config`](#nishnetdns-config) | `dnsParseResolvConf` and `dnsParseHosts`: `/etc/resolv.conf` and `/etc/hosts` read into fixed tables; `dnsHostsFind` and `dnsParseAddress` |
@@ -1443,6 +1449,14 @@ than by `nish/net/url`, which refuses valid URIs that could mislead a client,
 such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
 `optional/format` for these formats gives the suite's answer
 (`tests/link/std_json_format`).
+
+## `nish/json-schema`
+
+`nish/json-schema` checks a value against a JSON Schema your program reads
+while it runs: a file, a request body, a part of an OpenAPI document. For a
+schema you know when you write the program, a class is shorter
+([Schema classes](schema-classes.md)). See
+[Validating with a JSON Schema](json-schema.md).
 
 ## `nish/yaml`
 
@@ -3403,6 +3417,13 @@ signals as one step, and a `Scope` that frees everything made inside it. Only
 what a change reaches runs again. It has a page of its own,
 [Signals](signals.md).
 
+## `nish/font/ttf` and `nish/font/raster`
+
+A TrueType font, read from the bytes of its file: the glyph of a character, how
+far it moves the pen, how a pair is kerned, and its outline, which
+`coverGlyph` turns into a bitmap. `nish` ships no font, so a program loads its
+own. See [Text in your own font](ui-text.md#read-a-font-without-a-tree).
+
 ## `nish/ui/node` and `nish/ui/dirty`
 
 A tree of rows, columns and texts that you build once: each property is set to a
@@ -3424,6 +3445,13 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
 
+## `nish/ui/text` and `nish/ui/atlas`
+
+Text in a font of your own. A `Face` shares a font between the texts of a tree, and
+a `TextLines` breaks a text into lines, with kerning, and measures it. A
+`GlyphAtlas` keeps the bitmaps of the glyphs that are drawn. See
+[Text in your own font](ui-text.md).
+
 ## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
 
 The picture of that tree, which is what a `UiApp` with no `painter` shows. A
@@ -3436,8 +3464,8 @@ own. See [Drawing a tree](ui.md#drawing-a-tree).
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
 `get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
-this user can read or in the macOS Keychain, and every failure a code. The files
-are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
+this user can read, in the macOS Keychain or in the Linux Secret Service, and
+every failure a code. The files are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
 
 ## `nish/threads`
 
@@ -3690,10 +3718,11 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/p384` | P-384 ECDSA verification |
 | `nish/crypto/rsa` | RSA signature verification, PKCS#1 v1.5 and PSS over SHA-256/384/512, under a PKCS#1 public key of 2048 to 8192 bits: `rsaParsePublicKey`, `rsaParsePublicKeyBits` (a caller's floor, from 1024), `rsaVerifyPkcs1v15`, `rsaVerifyPss` |
 | `nish/crypto/rsa-sign` | RSA-PSS signing over SHA-256 under a 2048- to 4096-bit private key held as a `Secret`, in constant-time big-number arithmetic, each signature checked against `e`: `rsaParsePrivateKey`, `rsaSignPssSha256`, `rsaSignPssSha256Into` |
-| `nish/crypto/x509` | DER and PEM, X.509 certificates read with their signature algorithm, key type and v3 extensions, self-signed P-256 certificates, and an RSA private key from PKCS#8 or PKCS#1 PEM (`x509ParseRsaPrivateKey`) |
+| `nish/crypto/x509` | DER and PEM, X.509 certificates read with their signature algorithm, key type and v3 extensions, `x509VerifyMlDsa65(cert, issuer)` for a certificate signed with ML-DSA-65 (RFC 9881), self-signed P-256 certificates, and an RSA private key from PKCS#8 or PKCS#1 PEM (`x509ParseRsaPrivateKey`) |
 | `nish/crypto/x509-random` | a random P-256 key and certificate serial for `x509`; native only, so a program that imports it does not build for WebAssembly |
 | `nish/crypto/pki-roots` | `pkiLoadSystemRoots()`, the root certificates to trust, parsed: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set, with no fallback, and otherwise the first system bundle (`pkiSystemBundles()`) and `/etc/ssl/certs`. A block or file it cannot use is counted in `skipped`, never fatal, and only regular files are read; on macOS it reads `/etc/ssl/cert.pem`, not the Keychain, so roots and trust settings added there are missed. Native only |
-| `nish/crypto/pki` | `pkiVerifyServer(chain, hostname, nowMs, store)`, whether a TLS server's chain leads to a root of `pkiTrustStore(roots)` and names the host, as a `PkiResult` of a `code` (`PKI_OK` or a `PKI_ERR_` reason, `pkiReason(code)` its sentence) and the `path`. Checks signatures, validity, CA and path-length rules, key usages, name constraints and the hostname, never the common name; revocation is not checked. [Verifying TLS certificates](./tls-certificates.md) |
+| `nish/crypto/pki` | `pkiVerifyServer(chain, hostname, nowMs, store)`, whether a TLS server's chain leads to a root of `pkiTrustStore(roots)` and names the host, as a `PkiResult` of a `code` (`PKI_OK` or a `PKI_ERR_` reason, `pkiReason(code)` its sentence) and the `path`. Checks signatures (ECDSA, Ed25519, RSA and ML-DSA-65), validity, CA and path-length rules, key usages, name constraints and the hostname, never the common name; revocation is not checked. [Verifying TLS certificates](./tls-certificates.md) |
+| `nish/crypto/jwt` | JSON Web Tokens: a `JwtVerifier`'s `verifyString(key, token, now)` checks a token's signature and claims under an HS, RS, ES, EdDSA or ML-DSA-65 key, and `jwtSignString(key, claims)` signs one under an HS, ES256 or EdDSA key; see [JSON Web Tokens](auth.md) |
 | `nish/crypto/sha1` | `sha1(data)`, **not for security**: it is here only because the WebSocket handshake is defined on it |
 
 <!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
@@ -4027,7 +4056,7 @@ still takes grows with it: the tables sized from the cap, such as an
 
 `nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
 `Http2ClientConnection` runs many requests at once over whatever carries its
-bytes. `start` queues its preface, `request` opens a stream and answers its
+bytes; `nish/net/fetch` drives one for you. `start` queues its preface, `request` opens a stream and answers its
 id, and `writeData` sends a body as far as the server's windows and the output
 buffer let it. Hand `feed` what the server sent and call `next` until it
 answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
@@ -4045,6 +4074,13 @@ them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
 blocking `tlsConnect` put the client on a TCP socket and check the server
 themselves, against the system's roots or ones you name.
 [TLS client](tls-client.md) shows them.
+
+`nish/net/tls/prf12` and `nish/net/tls/record12` are two parts of TLS 1.2 for a
+client: the key schedule (`tls12Prf`, `tls12ExtendedMasterSecret`,
+`tls12KeysInto`, `tls12VerifyData`) and one direction's record protection
+(`Tls12RecordProtection`), for the ECDHE suites with AES-GCM or
+ChaCha20-Poly1305. They are not a handshake, and the TLS client does not use
+them: it speaks TLS 1.3 only.
 
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
 server accepts with `Http1Connection.acceptWebSocket`, and a client makes its
@@ -4095,7 +4131,9 @@ writes a request's head and `Http1ResponseParser` reads the response, fed
 any slice, refusing every response-smuggling shape RFC 9112 names; [HTTP client](http-client.md)
 shows it.
 
-`nish/net/fetch` is a blocking client for command-line programs:
+`nish/net/fetch` is an HTTP client, over HTTP/2 when an https server picks it
+and HTTP/1.1 otherwise. `await fetch(url)` waits without blocking the process;
+for command-line programs,
 `fetchSync(request, options)` answers the response with a reader for its
 body, and a `FetchSyncClient` keeps a connection alive between fetches. Every
 wait has a timeout, every body a cap, and redirects and proxies are followed
@@ -4178,7 +4216,11 @@ loop's timeout.
 A server that lends byte buffers across connections takes them from
 `nish/net/buffer-pool`'s `BufferPool`: a pool of fixed-size buffers, up to a
 ceiling, whose `give` zeroes the bytes a buffer used before it is lent again,
-and whose `giveSecret` wipes the buffer whole.
+and whose `giveSecret` wipes the buffer whole. Both answer a `boolean`:
+`false` means the pool kept nothing, because the buffer is not the pool's
+size, the used count is outside 0 to that size, or no buffer is lent. That is
+a mistake in the caller's bookkeeping, so check the answer and report it, or
+end the connection that gave the buffer back.
 
 A TLS server that resumes sessions seals its tickets with
 `nish/net/tls/ticket`: `tlsTicketSeal` and `tlsTicketOpen` take the ticket key

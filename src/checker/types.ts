@@ -249,6 +249,14 @@ const K_HOST_HANDLE: i32 = 27
  * spellings of one signature are one type and assignable both ways.
  */
 const K_FNREF: i32 = 28
+/**
+ * WP60 S2: `Dyn<I>`, an instance of any class that declares `implements I`,
+ * carried with the tag of its class. `refs[type]` is the interface's struct
+ * type. Its value is `{ i32, %struct.I* }`: the tag a dispatcher switches on,
+ * numbered from 1 in the order the program's conversions name the classes
+ * (`dynMembersOf`), and the object.
+ */
+const K_DYN: i32 = 29
 
 // What the checker has proved about a `Result` at one use site. The state is
 // part of the *id* because narrowing maps a variable to a type, and it is
@@ -472,6 +480,13 @@ export class TypeTable {
    */
   hostCallsAll: boolean
   hostCallsExports: boolean
+  /**
+   * Whether any module imports `nish:dyn`, which is what a program without a
+   * `Dyn<I>` tests, once, on the paths every expression takes. The import sets
+   * it, not the first `Dyn<I>` resolved: a template's annotations wait for its
+   * first instance, and the layouts a module is owed are closed before that.
+   */
+  hasDyn: boolean
   /** Whether any struct has a home, so `structName` can answer without asking. */
   hasHomes: boolean
   /**
@@ -497,6 +512,15 @@ export class TypeTable {
    * 0 while none does. A type with no slots stays a bare `i32` tag.
    */
   fnRefWidths: i32[]
+  /**
+   * WP60 S2: each interface struct type a conversion to `Dyn` has named, and
+   * parallel to it the class struct types converted, in tag order (tag
+   * `k + 1` is `[k]`). The checker adds a class where it records a conversion.
+   */
+  dynIfaces: i32[]
+  dynMembers: i32[][]
+  /** What `dynMembersOf` answers for an interface nothing was converted to; never written. */
+  dynNone: i32[]
 
   constructor() {
     this.json = false
@@ -507,6 +531,10 @@ export class TypeTable {
     this.fnRefParams = []
     this.fnRefMembers = []
     this.fnRefWidths = []
+    this.dynIfaces = []
+    this.dynMembers = []
+    this.dynNone = []
+    this.hasDyn = false
     this.kinds = []
     this.refs = []
     this.names = []
@@ -1125,6 +1153,88 @@ export class TypeTable {
     return type >= 0 && this.kinds[type] === K_FNREF
   }
 
+  // ---- Dynamic dispatch (WP60 S2) -----------------------------------------
+
+  /** `Dyn<iface>`, where `iface` is an interface's struct type. */
+  dynOf(iface: i32): i32 {
+    return this.intern(K_DYN, iface, "")
+  }
+
+  /** Whether `type` is a `Dyn<I>`; -1 is not. */
+  isDyn(type: i32): boolean {
+    return this.hasDyn && type >= 0 && this.kinds[type] === K_DYN
+  }
+
+  /**
+   * The `Dyn<I>` anywhere in `type`, as `holdsMask` looks: itself, an
+   * element, a nullable's value or a `Result` arm; -1 for none.
+   */
+  findDyn(type: i32): i32 {
+    if (!this.hasDyn || type < 0) {
+      return -1
+    }
+    const kind = this.kinds[type]
+    if (kind === K_DYN) {
+      return type
+    }
+    if (kind === K_ARRAY || kind === K_NULLABLE || kind === K_MAYBE) {
+      return this.findDyn(this.refs[type])
+    }
+    if (kind === K_RESULT) {
+      const ok = this.findDyn(this.refs[type])
+      return ok >= 0 ? ok : this.findDyn(this.errs[type])
+    }
+    return -1
+  }
+
+  /** The interface struct type of a `Dyn<I>`. */
+  dynInterface(type: i32): i32 {
+    return this.refs[type]
+  }
+
+  /**
+   * Adds class `cls` to `Dyn<iface>`'s set. The set is kept in the order the
+   * classes were declared, as a hand-written `kind` numbers them, with generic
+   * instances after them in the order they were made, so neither a tag nor the
+   * order of a dispatcher's arms depends on which conversion the checker met
+   * first. A class's tag is final once every body has checked.
+   */
+  addDynMember(iface: i32, cls: i32): void {
+    let at = this.dynIfaces.indexOf(iface)
+    if (at < 0) {
+      this.dynIfaces.push(iface)
+      const fresh: i32[] = []
+      this.dynMembers.push(fresh)
+      at = this.dynIfaces.length - 1
+    }
+    const members = this.dynMembers[at]
+    if (members.indexOf(cls) >= 0) {
+      return
+    }
+    members.push(cls)
+    let i = members.length - 1
+    while (i > 0 && members[i - 1] > cls) {
+      members[i] = members[i - 1]
+      members[i - 1] = cls
+      i = i - 1
+    }
+  }
+
+  /** The classes converted to `Dyn<iface>`, in tag order; empty for none. */
+  dynMembersOf(iface: i32): i32[] {
+    const at = this.dynIfaces.indexOf(iface)
+    return at < 0 ? this.dynNone : this.dynMembers[at]
+  }
+
+  /**
+   * The one class ever converted to `Dyn<iface>`, whose own pointer the value
+   * then is (WP60 §2.3), or -1 when there are several or none.
+   */
+  dynSole(iface: i32): i32 {
+    const members = this.dynMembersOf(iface)
+    return members.length === 1 ? members[0] : -1
+  }
+
   /**
    * WP93 S4: the capture slots a reference of `type` carries after its tag,
    * looked through `| null`; 0 for a bare tag and for any other type.
@@ -1374,6 +1484,8 @@ export class TypeTable {
         return `hh.${this.names[type]}`
       case K_FNREF:
         return this.fnRefMangle(type)
+      case K_DYN:
+        return `dyn.${this.mangle(this.refs[type])}`
       default:
         return this.scalarName(type)
     }
@@ -1674,6 +1786,12 @@ export class TypeTable {
     return abi !== ABI_HOST && this.passesResultByValue(type, abi)
   }
 
+  /** The LLVM type of a `Dyn<iface>`: a set of one is its member's pointer, untagged (§2.3). */
+  dynLlvmType(iface: i32): string {
+    const sole = this.dynSole(iface)
+    return sole >= 0 ? this.llvmType(sole) : `{ i32, ${this.llvmType(iface)} }`
+  }
+
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */
   llvmType(type: i32): string {
     switch (this.kinds[type]) {
@@ -1742,6 +1860,8 @@ export class TypeTable {
         return this.fnRefWidths[this.refs[type]] > 0
           ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }`
           : "i32"
+      case K_DYN:
+        return this.dynLlvmType(this.refs[type])
       default:
         process.exit(internalErrorFor(`internal error: llvmType of kind ${this.kinds[type]}`, this.json))
     }
@@ -1828,6 +1948,8 @@ export class TypeTable {
         return `HostHandle<"${this.names[type]}">`
       case K_FNREF:
         return this.fnRefName(type)
+      case K_DYN:
+        return `Dyn<${this.typeName(this.refs[type])}>`
       default:
         return this.scalarName(type)
     }

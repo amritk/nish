@@ -27,7 +27,7 @@ builds under the default: it makes the router with `routerChecked`, which gives
 for a limit outside its range, or for a poll set the system would not create,
 where `new HttpServer` panics.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
@@ -287,9 +287,10 @@ it from:
   unknown length: chunked on HTTP/1.1, plain DATA frames on HTTP/2 and
   HTTP/3.
 
-Each returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the client has gone:
-its connection closed, or its HTTP/2 or HTTP/3 stream was reset. Either way
-the request goes back to the server's pool, so do not keep it after
+Each returns `HANDLER_SENT`, `HANDLER_REFUSED` when a field cannot be sent
+([below](#a-field-the-server-refuses)), or `HANDLER_DROPPED` when the client
+has gone: its connection closed, or its HTTP/2 or HTTP/3 stream was reset.
+Each way the request goes back to the server's pool, so do not keep it after
 answering. `server.hungUp(r)` asks the same question before you answer, for
 a request you hold while another service works. On HTTP/1.1 and HTTP/2 it
 is true once the client's side of the connection has ended, which includes a
@@ -316,6 +317,22 @@ before it stops calling `wait`, a program should call `server.wait(0)` once
 (`server.waitSigned(0, key)` when it has a TLS or QUIC listener), or an answer,
 a streamed chunk or a WebSocket frame it made earlier in that turn can stay
 unsent until it does.
+
+### A field the server refuses
+
+A response field may hold bytes a client chose: a redirect that puts a query
+parameter in `location`, a download that names its file. A value holding a
+line break would let that client write fields of its own, so the server never
+sends one. The client is answered an empty 500 instead, the connection stays
+open, and the call returns `HANDLER_REFUSED`; `server.whyRefused()` says what
+is refused. After a `start` that returns it, `write` does nothing and `end` is
+still yours to call.
+
+The same goes for a field name that is not a token, a name the server writes
+itself, such as `connection`, and, on HTTP/1.1 and HTTP/2, a head too large
+for the connection's output buffer. Check a value yourself to answer something better
+than a 500, such as a 400, and check where a redirect leads: the server
+refuses a value that breaks the head, not a link to another site.
 
 ### Trailers on HTTP/2
 
@@ -456,7 +473,7 @@ once: one sent before `server.received(r)` can go with it, so that an echo of
 several messages is one write, and any other, such as a push no message asked
 for, leaves with the next `server.wait`.
 
-<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
@@ -594,8 +611,10 @@ With the pool full, an HTTP/1.1 connection stops being read until a request
 is free, an HTTP/2 stream is refused with `REFUSED_STREAM` and an HTTP/3 one
 with `H3_REQUEST_REJECTED`, both of which a client may retry. No one
 connection holds more than a quarter of the pool, and never fewer than
-one request (so at `requests` 1 to 3, one each), so one client cannot
-starve the rest. Each request keeps a head buffer of `maxHead` bytes, made
+one request (so at `requests` 1 to 3, one each), so one connection cannot
+starve the rest. A client with many connections can: the server does not
+count them by address, so cap connections per address in the proxy or
+firewall in front of it. Each request keeps a head buffer of `maxHead` bytes, made
 the first time it is used, and holds its body whole. A body grows in steps:
 up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay

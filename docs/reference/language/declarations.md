@@ -1484,7 +1484,7 @@ and on, in load order (`tests/nish/cli.ts`).
 the running compiler rather than relative to the importing file, so the same
 specifier works at any depth. A module the library does not have is
 `` Module `nish/toml` is not part of the standard library (it has:
-collections, compress/checksum, compress/deflate, compress/gzip, compress/zlib, crypto/aes, crypto/base64url, crypto/chacha20poly1305,
+collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, crypto/aes, crypto/base64url, crypto/chacha20poly1305,
 crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/p256,
 crypto/pki, crypto/pki-roots, crypto/rsa, crypto/sha256, crypto/sha512, crypto/x25519, crypto/x509, json, map, pair,
 testing, text, threads) ``
@@ -2003,8 +2003,9 @@ operands must have the same declared type.
 `super(...)`, `super.m()`, a bare `super` — is
 `` `super` is not supported: Nish has no inheritance ``
 (`reject_cls_super`). A class is never a subtype of another class, so
-every method call in a program names exactly one symbol and there is
-nothing for a vtable to decide. The widening `extends` used to provide is
+a method call names exactly one symbol unless its receiver is a
+[`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
+the classes that reach it, never a vtable. For the widening of `extends`, use
 `implements`, below: repeat the fields you were going to inherit as the
 class's first fields and name an interface that declares them. Shared
 behaviour is a free function over that interface.
@@ -3090,8 +3091,8 @@ export const main = (): void => {
   (NL2891, `closure_reject_this`).
 - **Four slots of 8 bytes.** More than four captures is NL2886
   (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
-  array or an object; anything else, a function reference among them, is
-  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  array or an object; anything else, a function reference or a `Dyn<I>` among
+  them, is NL2888 (`closure_reject_slot`, `reject_dyn_closure_capture`), and a scope, lock, guard or channel is
   NL2892 (`closure_reject_guard`).
 - **It is not compared.** `===` and `!==` on a function type some closure is
   stored as are NL2887 (`closure_reject_compare`); a test against `null` is
@@ -6152,9 +6153,10 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
   class at each instantiation, so `s.area()` is a direct call of
   `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
   has no class to run and is refused:
-  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them ``
   (NL2907; `tests/cases/reject_iface_method_on_plain`,
-  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+  `tests/link/iface_method_call`; `Dyn<Shape>` is
+  [below](#dynamic-dispatch-dyni)). Its fields still read on a plain `Shape`.
 - **A `Shape` with methods is made only by `new` of a class.** An object
   literal typed `Shape` would be a plain object under Node, with none of the
   methods:
@@ -6169,6 +6171,140 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
 - **`nish --emit-ts` prints a signature unchanged.** It is already
   TypeScript, so Node and `tsc` hold the implementing classes to it the same
   way.
+
+## Dynamic dispatch: `Dyn<I>`
+
+`Dyn<I>`, from `nish:dyn`, holds an instance of any class that implements the
+interface `I`, chosen at run time, and calls `I`'s methods on it. It is what
+a plain `I` cannot do (NL2907, above): the value carries which class it is.
+
+```ts
+import { Dyn } from "nish:dyn";
+
+const areaOf = (s: Dyn<Shape>): i32 => s.area();
+
+let s: Dyn<Shape> = new Square(3);
+if (wide) {
+  s = new Rect(2, 5);
+}
+areaOf(s);
+```
+
+**A class instance converts where it is made or held.** A `Square` that
+`implements Shape` is assignable to `Dyn<Shape>`; the value is the pair
+`{ i32 tag, %struct.Shape* object }`, the tag being the class's place
+among the classes the program converts to `Dyn<Shape>`, numbered from 1 in
+the order they are declared, generic instances last
+(`tests/cases/dyn_declared_order`). A class that does
+not declare `implements Shape` is
+`` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
+(NL2933; `tests/cases/reject_dyn_not_implemented`,
+`tests/link/dyn_not_implemented`).
+
+**A call is one switch on the tag.** `s.area()` calls
+`$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
+direct call of each class's `area` and the last class as its `default`
+arm, so LLVM can inline each arm as it does a direct call
+(`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
+A module may hold and call a `Dyn<Shape>` whose classes it neither imports
+nor could, private ones included, and use a class its methods take or
+return that it does not import either (`tests/link/dyn_unnamed_class`,
+`dyn_unnamed_signature`, `dyn_unnamed_in_template`).
+A method call on a class instance is still a direct call, `Dyn` elsewhere or
+not (`dyn_member_direct`).
+
+**The set is the place's.** The classes a dispatcher switches over are the
+ones the program puts in the value it is called on, not every class that
+implements the interface: a local holds what its initialiser and its
+assignments give it, a parameter what the calls pass, a return what the body
+returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
+One function body that serves two function arguments takes the classes of
+both (`dyn_shared_instance`).
+
+**A place it cannot follow has every class.** Where the value came by a way
+the compiler does not follow (an `await`, a parameter of a function also used
+as a value), the set is every class the program converts to `Dyn<Shape>`
+(`dyn_unfollowed`, `dyn_async`), and so it is where no class is stored into
+the place at all (`dyn_no_store`).
+
+**A program that converts one class pays nothing.** When `Square` is the only
+class converted to `Dyn<Shape>`, `Dyn<Shape>` is `%struct.Square*` with no
+tag, and the call is the direct call of `@Square.area`, byte for byte the IR
+of the program that names `Square` (`dyn_set_of_one`,
+`dyn_set_of_one_direct`, `dyn_eq_one`). A place with one class in a program
+that converts several has a dispatcher with one arm and no `switch`.
+
+**A program that converts no class still compiles.** No value of
+`Dyn<Shape>` exists, so a call on one cannot run, and its dispatcher is a
+trap (`dyn_no_conversion`).
+
+**More than eight classes at one call is warning NL9031**, a choice at run
+time where a direct call makes none (`tests/wordings/nl9031_dyn_wide_set`).
+
+**The debug profile checks the tag.** Under `--profile debug` each dispatcher
+first checks that the tag is one of its set's and panics with
+`` a `Dyn<Shape>` holds a class outside its place's set `` otherwise. No
+program should reach it; the speed profile emits no check (`tests/run.js`,
+"dyn_debug").
+
+**`===` is identity**: two `Dyn<Shape>` values are equal when they hold
+the same object (`dyn_eq`). The objects and their classes are both compared,
+so two values of different classes are never equal, even when neither class
+has a field and the two objects share an address (`dyn_eq_no_fields`).
+
+**The arena sees every member.** An argument the dispatcher hands on is
+kept wherever one member keeps it, so a loop that passes a fresh object to
+a `Dyn` call stays on the stack only when no member of the set keeps it
+(`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When every
+member keeps it, the call compiles and the object is in the arena, as for a
+direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
+
+**Members that disagree on keeping an argument are refused.** When one
+member keeps it and another does not, the call would allocate for both:
+`` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
+(NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`).
+
+**A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
+any object of the spawner's region (`reject_dyn_spawn`).
+
+**`Dyn<I>` takes one interface that declares a method.** Any other
+argument count is
+`` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
+(NL2931, `tests/link/dyn_arity`), and an interface with no method is
+`` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
+(NL2932; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
+
+**Only a class instance becomes a `Dyn`.** A plain `Shape` names no class to
+tag, and the tag of a `Dyn<Shape>` means nothing to another interface's `Dyn`:
+`` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
+(NL2934; `reject_dyn_from_plain`, `reject_dyn_widen`,
+`tests/link/dyn_from_plain`).
+
+**A `Dyn` lives in locals, parameters and returns.** A field, an array
+element, a `Map` type argument or a `Result` arm of type `Dyn<I>` is
+`` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
+(NL2935; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
+`reject_dyn_stored_map`, `reject_dyn_stored_result`,
+`tests/link/dyn_stored_field`). An arrow stored as a value cannot read one
+either, however few classes the program converts (NL2888,
+`reject_dyn_closure_capture`; [Closures](#closures)).
+
+**A `Dyn` does not cross C or the host.** Its tag is an index this
+program's dispatchers read, so a host-visible function that takes or
+returns one is
+`` Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name ``
+(NL2936; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
+`declare function` parameter refuses it as it does any other struct
+(`reject_dyn_ffi`).
+
+**Only methods are read through a `Dyn`.** A field, even one the
+interface declares, is
+`` a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead ``
+(NL2937; `reject_dyn_field_declared`, `tests/link/dyn_field`).
+
+**`nish --emit-ts` writes the import as `type Dyn<I> = I;`**, so under Node
+a `Dyn<Shape>` is the object itself and the call is JavaScript's own
+(`tests/emit-ts/imports/dyn`).
 
 ## Calling C
 
@@ -7038,6 +7174,49 @@ module constant is never assigned (`_use_after_close_keep_module`,
 built, and is neither lent, called, stored nor aliased (`_ctor_this_lend`,
 `_ctor_this_receiver`, `_ctor_this_store`, `_ctor_this_alias`).
 
+**Not after the handle it was opened from.** A handle opened by a `new` or
+a factory call that was lent a handle, or lent a pointer read from one, is
+**tied** to each handle that call was lent: a library may read the parent
+as it frees the child, so the child closes first
+(`tests/link/ffi_handle_tie`). The tie passes through each opening, so a
+buffer is tied to its device and to the device's instance. It is read from
+what the call is lent and nothing else, so a call whose child in fact keeps
+nothing of a handle it was lent is tied to it all the same.
+
+**Where a tied handle may go.** A lent parameter outlives the call, so a
+factory may return a handle tied only to its own parameters, and the
+caller's `using` is then tied to what the caller lent. These are refused
+(NL2939): returning a handle whose lender this function's `using` closes
+(`reject_handle_tie_return`, `_transitive`), and moving it into a field of
+an owner that does not close it first (`_field`): fields close in the
+reverse of their declaration order, so the lender's field is declared
+before the child's. `reject_handle_tie_routes` holds the other spellings.
+
+**A tied handle's other routes were closed already.** An array of handles
+(`reject_handle_tie_array`), a closure over one (`_capture`) and a `using`
+bound to a handle another block opened (`_wider`) are refused by the rules
+above, whatever the handle is tied to.
+
+**A pointer or a C struct carries the tie.** A handle opened from a local that
+holds a lender's pointer is tied to that lender (`_pointer`), and so is one
+opened from an object the lender was lent beside, such as a struct it filled
+in (`_struct`), or the struct another handle keeps in a field. A class of
+numbers, booleans and strings, or an array of them, can hold no pointer and
+carries no tie. An interface, a union or a function counts as able to hold
+one, even an interface of plain numbers.
+
+**What a closed handle left behind opens nothing.** Opening a `using` from it
+is refused: after the closed handle's block, or on a later
+pass of the loop that opened it (`reject_handle_tie_using`). So declare the
+struct in the block, or the loop body, that opens the handle filling it.
+
+**Two safe shapes are refused with them**, and opening both handles in one
+block is the way out of each. A function's object parameters and `this` count
+as one object, since any of them may be another, so a handle opened from one
+is tied to a handle that was lent beside the other. And a parent that keeps
+an object in a field may keep what it is lent, so once a child lent to it has
+closed, no second child opens from it.
+
 **Two things stay C contracts, as a buffer's count does.** The class's methods
 pass the field only to functions that use it and return, and that neither close
 what it owns nor hand it back: `freopen`, a close through a C wrapper with
@@ -7045,6 +7224,14 @@ another name, `close(fileno(p))`, or a C function returning its argument are
 not seen by the rules above. And the constructor's foreign call returns a
 pointer the object owns: two objects built from one shared pointer would both
 close it.
+
+**The tie follows pointers, not numbers or C's own memory.** A parent's pointer
+that C hands back as an integer is not followed, and neither is a C function
+that stores one open handle inside another: attach a child only to a parent
+that closes after it. A pointer or a struct is followed inside one function and
+not across a call: a helper that returns, or fills in for its caller, a struct
+holding the pointer of a handle its own `using` closes is not refused, and
+neither is a constructor that leaves its own pointer in an object it is given.
 
 ### A `declare class`: a C struct, lent by pointer
 
@@ -7858,16 +8045,22 @@ the TypeScript reading calls the same functions.
 `std/` module imports `nish/gfx/page`, a host module with no file whose
 text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
 supplies it: its functions are wasm imports from module `nish/page/gfx`,
-beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
-`nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
-is a buffer window as below, so `gfxPresentPixels` lends the caller's array
+beside `host`, which `runtime/page-gfx.mjs` passes to the loader. It has three:
+`nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`
+shows a frame's pixels,
+`nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32`
+makes an image, and
+`nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32`
+writes a rectangle of one of its layers (WP113 S1). A module imports only the
+ones it calls. The first and the last are
+buffer windows as below, so `gfxPresentPixels` and `gfxImageWrite` lend the caller's array
 to the page as any window is lent: a copy with two memories, the array itself
 with `--memories 1`. In a build no page instantiates, a native one or
-`--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
+`--target wasm32-wasi`, each is a weak definition that answers 0, and a unit
 linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
-does. A call to it is no `ffi` call: it only takes the caller's pixels for
-the frame, so `--deny ffi` and `--deterministic` let a program that presents
-a buffer build (`tests/gfx/checks/present.js`). A program outside `std/`
+defines all three. A call to one is no `ffi` call: it only takes the caller's pixels for
+the GPU, so `--deny ffi` and `--deterministic` let a program that presents
+a buffer or makes an image build (`tests/gfx/checks/present.js`, `tests/gfx/checks/image.js`). A program outside `std/`
 that imports it is refused (NL3064,
 `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
 `tests/link/reject_page_module_user`).

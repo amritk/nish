@@ -10,21 +10,21 @@ stages:
     title: WP69 S1 — nish/json-schema for draft 2020-12
     goal: std/json-schema.ts compiles a schema held in a JsonDocument and validates any value of any JsonDocument under 2020-12, with in-memory references, the first error or all with ajv's fields, formats when asked, a valid/invalid/unusable result and bounded work.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2023
     todos:
       - id: s1-walk
         content: Add std/json-schema.ts with the explicit-stack walk, every 2020-12 applicator and assertion keyword, in-memory references and the error record — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-suite
         content: Pack the 2020-12 JSON-Schema-Test-Suite files into tests/json-schema-suite and run them from tests/link/std_json_schema, skips listed with reasons — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-limits
         content: Add the depth cap, the compile-time ref-cycle check, the work budget counted in steps (a multipleOf, pattern, uniqueItems or format check charged by its own work, not as one evaluation) and the compile caps, each with a case that reaches it and fails when the limit is removed, as rows in docs/security/json.md citing that case — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-docs
         content: Write doc comments with every param and returns, the std/README.md row, the guide page with its route, and regenerate docs/reference — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
   - id: s2-dialects
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.
@@ -92,7 +92,7 @@ stages:
 
 ## Context
 
-Design only so far (`std/json-schema.ts` does not exist; issues #2023, #2026, #2029, #2032 and #2033 are open): [the design note](../../docs/wp69-json-schema-runtime.md) is the spec, and its [§7](../../docs/wp69-json-schema-runtime.md#7-stages) lists the stages. A linter written in Nish validates nodes of a document against JSON Schemas it only meets at run time: a ruleset's `functionOptions.schema`, the document's own schemas, and the OpenAPI and AsyncAPI meta-schemas. [WP61](https://github.com/amritk/nish/issues/1869) (typed decode with constraints) and [WP62](https://github.com/amritk/nish/issues/1860) (classes generated from a schema at compile time) both list a run-time schema interpreter as not planned, and [§1](../../docs/wp69-json-schema-runtime.md#1-the-problem) says why neither can be stretched to it. Nothing here changes or waits on either of them ([§4.10](../../docs/wp69-json-schema-runtime.md#410-wp61-and-wp62-are-unchanged)).
+S1 (#2023) adds `std/json-schema.ts`; the rest is design only (issues #2026, #2029, #2032 and #2033 are open): [the design note](../../docs/wp69-json-schema-runtime.md) is the spec, and its [§7](../../docs/wp69-json-schema-runtime.md#7-stages) lists the stages. A linter written in Nish validates nodes of a document against JSON Schemas it only meets at run time: a ruleset's `functionOptions.schema`, the document's own schemas, and the OpenAPI and AsyncAPI meta-schemas. [WP61](https://github.com/amritk/nish/issues/1869) (typed decode with constraints) and [WP62](https://github.com/amritk/nish/issues/1860) (classes generated from a schema at compile time) both list a run-time schema interpreter as not planned, and [§1](../../docs/wp69-json-schema-runtime.md#1-the-problem) says why neither can be stretched to it. Nothing here changes or waits on either of them ([§4.10](../../docs/wp69-json-schema-runtime.md#410-wp61-and-wp62-are-unchanged)).
 
 Order: S1, S2, S3, S4, S5, one at a time. S2 and S3 both edit `std/json-schema.ts`, S5's guide and `std/README.md` rows describe all three modules, and a difference S5 finds is fixed in `std/json-schema.ts`, so no two stages can run side by side. Every stage is `std/` only and needs no new construct. The one `src/` edit is a name: `src/checker/std-modules.ts` lists every `std/` module as a literal and `tests/suite/selfhost.js` compares it with the directory, so S1, S3 and S4 each add their module's name there (the rolling freeze does not apply to a string) and regenerate the goldens. A stage that adds one also runs `node tests/run.js selfhost` (the performance ratchet is in it) and `WASI_SYSROOT=/usr node tests/run.js wasi`.
 

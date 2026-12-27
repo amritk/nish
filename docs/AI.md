@@ -234,7 +234,7 @@ rejects. This table is the highest-value part of the page.
 | `const { a, b } = config` at module level | `Destructured constants are not supported` | one module `const` per name (a module constant is a compile-time value folded into each use, with nothing at run time for a pattern to read), or destructure inside a function |
 | `function f(): void;` (an overload), `export default function ()` | `Functions must have a body` / `Functions must be named` | one named function, with its body (overload signatures compile under [the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md)'s `overloads` feature) |
 | `get x(): i32;`, `area?(): i32;`, `static` or a generic method in an `interface` | `` Interface `I` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, … `` | a plain signature, `area(): i32;` |
-| `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time `` | `<T extends Shape>(s: T) => s.area()` |
+| `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them `` | `<T extends Shape>(s: T) => s.area()`, or `(s: Dyn<Shape>) => s.area()` with `Dyn` from `nish:dyn` |
 | `abstract class`, a `declare class` with methods, `constructor(public x: i32)`, `interface B extends A`, `[k: string]: T` | `Abstract classes are not supported` / `` `declare class Point` cannot have a method or accessor `` (a `declare class` is a C struct: fields only) / `Parameter properties … are not supported; declare the field and assign it` / ``Interface inheritance (`extends`) is not supported; list every field`` / `Index signatures are not supported …` | a plain class with its fields declared and assigned in the constructor; every field listed; a `Map` for a keyed table |
 | `{ m() { … } }`, `{ "a": 1 }`, `const C = class { }` | ``Unsupported object literal member: MethodDeclaration (only `key: value`)`` / `Object literal keys must be plain identifiers` / `Classes must be named` | fields with identifier keys, a top-level function over the interface, a named top-level class |
 | `const o = { ...base }` with no annotation; `{ ...maybe }` for a `T \| null`; `{ ...base }` copying a field the target lacks | ``An object literal with a spread needs a contextual class or interface type…`` / ``Spread of `T \| null` into `T` may spread `null`…`` / ``Spread of `Point3` into `Point` copies field `z`, which `Point` does not declare…`` | annotate the literal's type (`const p: Point = { ...base, x: 1 }`); narrow the source first; spread a value whose fields the target declares, or set the fields by name |
@@ -1560,6 +1560,10 @@ export const main = (): i32 => {
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
   Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+- **A handle opened from a lent handle closes before it** (NL2939): never
+  return a child from the function whose `using` opened its parent, and in a
+  class that owns both declare the parent's field first. A factory borrows the
+  parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
 - **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
   function from the page's module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
@@ -2525,7 +2529,9 @@ Readiness: `pollCreate()`, `pollAdd(loop, fd, events, token)`, `pollModify`
 (the same), `pollRemove(loop, fd)`, `pollWait(loop, ready, timeoutMs)` (0 is a
 timeout **or a signal**), `pollWaitBatch`, `pollWaitBatchUs`; or
 `await readable(fd)` / `await writable(fd)` from `nish:async`. Above them:
-`fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts)),
+`fetch` / `fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts);
+https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false;
+async https fetches with one `RequestInit.pool` share an HTTP/2 connection),
 `DnsClient` / `resolveHost` ([`nish/net/dns`](../std/net/dns.ts)),
 `PreforkConfig` / `preforkListener` ([`nish/net/prefork`](../std/net/prefork.ts)).
 Worked loops:
@@ -2924,9 +2930,10 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/regex`](../std/regex.ts): `regexCompile(pattern, flags)` is a `Result`; no backreferences or lookaround; compile outside the loop. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishregex)
 - [`nish/net/url`](../std/net/url.ts): `urlDecode(s, flags)`, `urlQueryGet(target, name)`, both `null` on failure. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishneturl)
 - [`nish/compress/gzip`](../std/compress/gzip.ts): `GzipCompressor`, `GzipDecompressor` (pass a `limit`); a negative answer is an error; `conn.respondEncoded` for HTTP. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md)
+- [`nish/compress/inflate-reader`](../std/compress/inflate-reader.ts): `InflateReader(limit)` for a gzip, zlib or bare DEFLATE body in pieces, with no panic: `startGzip` / `startZlib`, then `read`, `feed` and `endInput`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md#a-reader-that-never-panics)
 - [`nish/net/postgres`](../std/net/postgres.ts): a list is one parameter, `= any($1::int8[])`, bound with `paramIntArray`, never spliced SQL; `PgBatcher` batches keyed reads. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#array-parameters)
 - [`nish/net/serve`](../std/net/serve.ts): `await serve(port, router, limits, handle)`, an `async` server. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/async-server.md)
-- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
+- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
 

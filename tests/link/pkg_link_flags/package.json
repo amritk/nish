@@ -1,0 +1,47 @@
+{
+  "name": "pkg-link-flags",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_mul": [
+          "ffi"
+        ]
+      }
+    },
+    "link": {
+      "sources": [
+        "c/add.c"
+      ],
+      "includeDirs": [
+        "inc"
+      ],
+      "defines": [
+        "SCALE=10",
+        "NOTE=\"a b\""
+      ],
+      "libraries": [
+        "m"
+      ],
+      "libraryDirs": [
+        "lib"
+      ],
+      "rpath": [
+        "$ORIGIN/lib"
+      ],
+      "dependencies": {
+        "pkg_mul": {
+          "sources": [
+            "c/mul.c"
+          ],
+          "includeDirs": [
+            "inc"
+          ],
+          "defines": [
+            "SCALE=2"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "pkg-link-pkg-config-case-refused",
+  "private": true,
+  "nish": { "link": { "pkgConfig": ["evil.PC"] } }
+}

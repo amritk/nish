@@ -722,15 +722,27 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   // `runtime.c` compiled with `-DNISH_THREADS=1` defines (WP20 T0). Reading it
   // out of the same `.args` the compile reads is what keeps the two in step.
   let threaded = false;
+  let wasmCase = false;
+  let countsMemories = false;
   const argsRead = readFileSync(`${CASES}/${name}.args`);
   const args: string | null = argsRead.isErr() ? null : argsRead.value;
   if (args !== null) {
     for (const flag of splitWhitespace(args)) {
       if (flag === "--threads") {
         threaded = true;
+      } else if (flag === "--memories") {
+        countsMemories = true;
+      } else if (flag.startsWith("wasm32")) {
+        wasmCase = true;
       }
       argv.push(flag);
     }
+  }
+  // `caseCompileArgs` in tests/suite/harness.js: a wasm32 golden pins the
+  // one-memory lowering unless its `.args` name a count.
+  if (wasmCase && !threaded && !countsMemories) {
+    argv.push("--memories");
+    argv.push("1");
   }
   // The compiler's stdout goes to a file rather than being inherited, for two
   // reasons at once: a dump flag's golden *is* that stream, and every other

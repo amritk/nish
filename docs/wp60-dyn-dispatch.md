@@ -1,9 +1,13 @@
 # WP60: Dynamic dispatch over interfaces — designed and measured
 
-**Status: designed and measured; nothing built.** This note recommends a
-construct in four stages: stage 1 ships now, and stages 2 and 3 are each
-gated on their own build's timing (§8, §9). Every program it measured lives
-in §12 and was not committed. [LANGUAGE.md](LANGUAGE.md) stays normative. The
+**Status: stages 1 and 2 have shipped. One of stage 2's 15 gate cases,
+periodic K=2, is slower than the hand program, and a repeat run put another,
+strategy K=16, 0.6% over it; the owner accepted both
+([§8](#the-stage-2-gate-measured)). Stage 3 is not built.** This note
+recommends a construct in four stages; stages 2 and 3 are each gated on their
+own build's timing (§8, §9). The programs it measured before the build live
+in §12 and were not committed; stage 2's gate programs are in
+`bench/wp60-dyn/`. [LANGUAGE.md](LANGUAGE.md) stays normative. The
 anchors are at `e0a1661e`. Part of #1583.
 
 **The number.** This package was first proposed as WP54. WP54 is
@@ -31,6 +35,16 @@ since WP51, an array of function references indexed by `kind`.
 > a plain `I` is NL2907, and an object literal typed as such an interface is
 > NL2908, a code of its own rather than a widened NL2556. Where this note says
 > NL2048, NL2774, NL2778, NL2780 or NL2556 for a stage 1 refusal, read those.
+
+> **As built, stage 2.** The codes are the next free ones when it landed:
+> the escape join is NL2938 (for NL2771), a `Dyn<I>` across C or a host
+> signature NL2936 (NL2772), a class that does not declare `implements I`
+> NL2933 (NL2773), `Dyn` of an interface with no method NL2932 and of anything
+> but one type argument NL2931 (both NL2775), a conversion from a plain `I` or
+> to another interface's `Dyn` NL2934 (NL2776), a stored `Dyn<I>` NL2935
+> (NL2779) and the wide set NL9031 (NL9020). A field read through a `Dyn<I>` is
+> NL2937, which this note did not propose. Where this note says one of the
+> bracketed numbers, read the other. What else differs is in §9, stage 2.
 
 This note asks whether Nish can admit the thing those programs are spelling —
 a value whose static type is an interface with methods, and a call that runs
@@ -145,7 +159,7 @@ lands it (§9).
 | # | Invariant | The check |
 | --- | --- | --- |
 | I1 | **Zero cost unused.** A program with no `Dyn` emits the IR it emits today, and the same sidecars. | `node tests/nish-cmp.js` over the corpus (its IR and its sidecars), in every stage's PR: no corpus program that compiles today moves. A stage's only `DECLARED` entries are `file: "exit"` entries for its own new positive programs, which the 0.39.0 seed refuses ("a program the reference refuses and the candidate accepts is a language change", `tests/nish-cmp.js:41`–`44`; WP51's entries are the form). Each is named in its stage's list in §9; a new `tests/cases` program among them that exports `main` (the programs `discoverPrograms`, `tests/differential/lib.js:89`–`122`, collects; never a cookbook program) also takes the `tests/differential/goldens/unfrozen.txt` line `node tests/differential/goldens.js --update` writes for it (`.claude/selfhost.md`, "The goldens"). Stage 4 does not touch `std/`; adopting `Dyn` there would move `std/` IR and add `DECLARED` entries, so it is left to later work (§11), outside this work package's I1. |
-| I2 | **Never slower than the hand program.** A call through a `Dyn<I>` costs what the hand `kind` + `switch` costs over the same set, within the noise band. Not yet met in every case by either form. Stage 2's register form is 0.72x in geomean and 2.21x on one case (§3.6); the stored form is 1.11x, 1.18x on arrays (§3.4). Both stages are gated. | Stage 2: the §3.6 programs (`s2/`: strategy, periodic and aperiodic at K = 2, 4, 8, 13, 16, and `reg2`, all of which stage 2 can build) rebuilt with K real classes, `class C0 implements Base` to `C{K-1}`, each with its own `m` (§12.11's `gen.mjs` changed to emit them in place of its functions `g0`..), and `Dyn<Base>` for the `surface` variant, rerun against the hand programs with `python3 bench.py groups.json 7` (§12.7: best of 7, interleaved), which must print `checksums ok` (a mismatch fails the run), and **the stage 2 gate** (§8): the geomean of the 15 cases inside the band or below it, and no case above 1.25x, or stage 2 does not land; §3.3 and §3.5 hold the tag in a side array, a stored place stage 2 refuses, so they are not stage 2's check. A `tests/run.js` IR check that the dispatcher of a set of one is the direct call. Stage 3: the §3.4 rows rerun against its build and **the stage 3 gate** (§8): the geomean of the ten array rows inside the ±2.6% band and no array row above 1.25x, or stage 3 does not land. |
+| I2 | **Never slower than the hand program, with two accepted exceptions.** A call through a `Dyn<I>` costs what the hand `kind` + `switch` costs over the same set, within the noise band, except where a loop picks one of **two** classes for each call from a stored, repeating sequence (the gate's periodic K=2), where the hand `switch` is faster ([§8](#the-stage-2-gate-measured)). The owner accepted that shape and no other on 2026-12-24, and one reading of strategy K=16 at 1.006x against a ±0.5% band on 2026-12-26; stage 3 gets no exception. As modelled before the build, stage 2's register form is 0.72x in geomean and 2.21x on one case (§3.6); the stored form is 1.11x, 1.18x on arrays (§3.4). Both stages are gated. | Stage 2: the §3.6 programs (`s2/`: strategy, periodic and aperiodic at K = 2, 4, 8, 13, 16, and `reg2`, all of which stage 2 can build) rebuilt with K real classes, `class C0 implements Base` to `C{K-1}`, each with its own `m` (§12.11's `gen.mjs` changed to emit them in place of its functions `g0`..), and `Dyn<Base>` for the `surface` variant, rerun against the hand programs with `python3 bench.py groups.json 7` (§12.7: best of 7, interleaved), which must print `checksums ok` (a mismatch fails the run), and **the stage 2 gate** (§8): the geomean of the 15 cases inside the band or below it, and no case above 1.25x, or stage 2 does not land; §3.3 and §3.5 hold the tag in a side array, a stored place stage 2 refuses, so they are not stage 2's check. A `tests/run.js` IR check that the dispatcher of a set of one is the direct call. Stage 3: the §3.4 rows rerun against its build and **the stage 3 gate** (§8): the geomean of the ten array rows inside the ±2.6% band and no array row above 1.25x, or stage 3 does not land. |
 | I3 | **The escape proof survives.** A `Dyn` call whose set agrees on keeping places its arguments as the hand call does; one whose set disagrees is refused. | `.memory` goldens for case A (stack) and case C (stack, the keeper outside the set), and a negative test for case B (§4, §9). |
 | I4 | **No leak, no growth.** Peak RSS is flat at 1x, 10x and 100x a loop's length, and valgrind finds 0 bytes lost. | The §4 programs rerun by stage 2's PR; valgrind over every variant, case A, B and C and the registry forms, as this note ran it (`v/run.sh`, §12.10: 183 binaries, 0 bytes in use at exit, 0 errors); stage 3 adds a 1M-slot array at 1x/10x/100x and an `NISH_ASAN` run (LeakSanitizer and the tagged word, §10). |
 | I5 | **No layout surprise.** In the brief's words: "A field or element of the dynamic type is no larger than the hand program's tag plus reference; padding reported by the existing layout warning is the same or better." No class, plain interface or union changes size. Met on x86_64, aarch64 and wasm32 by the tagged word (§2.3), wasm32's for an interface with at most 7 classes converted to `Dyn` (more is NL2777). | A `tests/run.js` probe, "WP60: Dyn layout", added by stage 3: it compiles a class with one `Dyn` field, one with two, and their hand twins (a `kind` field's place taken by nothing, the reference by the class) with `nish --target` for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` and `wasm32-unknown-wasi`, reads each class's size from the `.ll` as LLVM computes it (`opt -O2 -mtriple=<t>` folding a gep-from-null size function, `l2/probe.ll`'s idiom, §12.8), checks every `Dyn` class equals its hand twin on every target, and checks NL9010's words for the pair are the same. `tests/layout/` cannot serve: it compares a class with its C twin on the host only, and a `Dyn` has no C spelling (NL2772). |
@@ -223,10 +237,10 @@ compiles of it is a `Dyn<Shape>` local, parameter or return, for example
   implicitly, as a `C` converts to `I` today.
 - **A method call on a `Dyn<I>` runs the method of the class it holds.**
 - **`===` and `!==`** compare the objects, by identity: two `Dyn<I>` holding
-  the same object are equal. Tags are dealt per interface, so one object always
-  carries the same tag in a `Dyn<I>`; comparing the tagged words (§2.3) is
-  therefore comparing the pointers, and `=== null` is a compare with the
-  all-zero word.
+  the same object are equal. Both halves of the tagged word (§2.3) are
+  compared: the pointer alone does not decide, because two objects of classes
+  without fields may share an address and only the tag tells them apart.
+  `=== null` is a compare with the all-zero word.
 - **The conversions**, each decided:
 
   | From → to | Rule | Lowering |
@@ -1361,6 +1375,77 @@ neither lands yet.**
 - **Stage 4**: the agents' idiom and the NL2079 decision, after stage 2.
   `std/` does not adopt `Dyn` in this work package (§11).
 
+### The stage 2 gate, measured
+
+The gate was run on the stage's own compiler: K real classes `C{i} implements
+Base` and `Dyn<Base>`, against the hand program built by `main`'s compiler
+(ba916c2e), with `bench/wp60-dyn/run.sh`. The owner then asked for a stricter
+gate than the one above: **every** one of the 15 cases inside the A-vs-A band
+or below it. Nine interleaved rounds, an Intel Xeon (family 6, model 167),
+nothing else running; medians in milliseconds, `checksums ok`:
+
+| case | hand | hand's copy | `Dyn` | A-vs-A | `Dyn` / hand |
+| --- | --- | --- | --- | --- | --- |
+| strategy K=2 | 106 | 106 | 106 | ±0.1% | 1.000x |
+| strategy K=4 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| strategy K=8 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| strategy K=13 | 220 | 220 | 220 | ±0.1% | 1.000x |
+| strategy K=16 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| **periodic K=2** | 212 | 212 | 238 | ±0.6% | **1.119x** |
+| periodic K=4 | 245 | 244 | 210 | ±0.6% | 0.856x |
+| periodic K=8 | 985 | 987 | 277 | ±0.6% | 0.281x |
+| periodic K=13 | 1505 | 1500 | 605 | ±0.6% | 0.402x |
+| periodic K=16 | 1410 | 1402 | 268 | ±0.6% | 0.190x |
+| aperiodic K=2 | 392 | 392 | 391 | ±0.2% | 0.998x |
+| aperiodic K=4 | 1340 | 1339 | 1240 | ±0.2% | 0.926x |
+| aperiodic K=8 | 1980 | 1980 | 1606 | ±0.2% | 0.811x |
+| aperiodic K=13 | 2460 | 2464 | 2144 | ±0.2% | 0.871x |
+| aperiodic K=16 | 2428 | 2424 | 1791 | ±0.2% | 0.738x |
+| reg2 (beside them) | 103 | 103 | 50 | ±0.5% | 0.482x |
+
+The geomean of the 15 is 0.735x and the worst case is 1.119x. So the gate as
+§8 words it passes, and the stricter one misses by one case.
+
+The build before it dealt tags in the order the checker met the conversions,
+and missed two: periodic K=2 at 1.258x and aperiodic K=2 at 1.011x. Dealing
+them in the order the classes are declared, as a hand-written `kind` numbers
+them, is what moved both (`TypeTable.addDynMember`).
+
+Both of §11's forms for a set of two were tried on that case, in IR:
+
+- **A `select`** changes nothing. LLVM already compiles the two-arm `switch`
+  to a `cmov`; a branch, a `select`, an `!unpredictable` branch and the arms
+  swapped all measured 267 ms on the periodic case, before the tag order
+  changed. A branch weighted 1000:1 brought it to 171 ms and the aperiodic
+  case from 396 to 930.
+- **The tag in the object** meets the band, at 1.000x on both K=2 cases, given
+  tags in declaration order. It costs a hidden field in every class converted
+  to a `Dyn`, which D3 rejects and I5 forbids.
+
+So the last 12% on periodic K=2 is the price of carrying the tag beside the
+pointer, and closing it means giving up I5. The owner chose to keep I5
+(2026-12-24): I2 excepts this one shape, the guide says a hand `switch` is
+faster there, and the other 14 cases and stage 3's gate stay as strict as they
+were.
+
+The gate was then rerun twice on a second machine (Xeon family 6, model 167,
+2.30 GHz, four cores), nine rounds each, with the stage's compiler building both
+sides; `checksums ok` both times. `Dyn` / hand, with the shape's A-vs-A band:
+
+| case | busy machine | pinned to one idle core |
+| --- | --- | --- |
+| strategy K=16 | 1.014x (±1.2%) | **1.006x** (±0.5%) |
+| periodic K=2 | 1.115x (±12.7%) | **1.112x** (±6.7%) |
+| the other 13 | in the band (0.209x to 1.002x) | in the band (0.203x to 1.000x) |
+| reg2 (beside them) | 0.503x | 0.495x |
+
+Strategy K=16 missed its band by 0.1 of a point where the first machine had it
+at 1.000x. Its hot loop is the same 67 instructions in the same order in both
+programs, and only registers and addresses differ, so the difference is
+read as code placement, not as the cost of the dispatch. The owner accepted the
+figure as measured (2026-12-26). The remaining 13 cases and stage 3's gate stay
+strict.
+
 Two conditions go with the gated stages:
 
 1. **A gate is run on the build, not on this note.** §3.6's surface and
@@ -1623,6 +1708,33 @@ widening); NL2048 is retired.
 **Stage 2: `Dyn<I>` in locals, parameters, returns and calls. Gated on the
 stage 2 gate (§8).**
 
+As built, the codes are those the head of this note lists, and seven things
+differ from the design or settle what it left open:
+
+- **A set of one in a program that converts several classes keeps the pair.**
+  A tag is a class's number among all the classes the program converts to that
+  interface, and the set a dispatcher switches over is its place's own. When
+  the program converts one class to `Dyn<I>`, there is no tag, no dispatcher,
+  and the call is direct, as §2.3 says. When it converts several and one class
+  reaches a place, the value there is still the pair and the call goes to a
+  dispatcher with one arm, which holds the direct call.
+- **Tags follow the order the classes are declared**, generic instances after
+  them, whatever order the conversions are written in (`dyn_declared_order`):
+  §2.4 does not say, and the gate depends on it (§8).
+- **A store the pass does not follow widens the place** to every class the
+  program converts to that interface. It never narrows it, so the cost is a
+  longer `switch`, and the debug tag check is the backstop.
+- **The escape join has its own last clause**, the question §2.5 left open: the
+  remedy names the keeping method called on its own class, or that class kept
+  out of the `Dyn` the call reads.
+- **The dispatcher is recorded as a method of its interface**, with the `Dyn`
+  as `this`, so every pass that numbers a method's receiver and arguments
+  numbers a dispatcher's the same way.
+- **A parameter is one `{ i32, %struct.I* }`**, as a return is, where §2.3's
+  table has two parameters.
+- **`Dyn<I> | null` is refused** until stage 3, which lists it, so tag 0 names
+  nothing yet.
+
 - Rule: `nish:dyn`, the conversion, the call, `===`; per-place sets, one
   dispatcher per (module, set, method); the escape-join refusal; the debug tag
   check; NL2771, NL2772, NL2773, NL2775, NL2776, NL2779, NL9020; NL2774 gains
@@ -1804,12 +1916,14 @@ on the stage 3 gate (§8), after stage 2.**
   with two `cmove`s; the surface loop branches. Whether the dispatcher for a
   set of two should be a `select` the backend can make branchless, and
   whether the compiler's own dispatcher already is one, is stage 2's first
-  question.
+  question. Answered: it already is one, and a `select` changes nothing
+  ([§8](#the-stage-2-gate-measured)).
 - **Thin `Dyn` over tagged classes.** When every class in a set already
   begins with a discriminated union's tag field, the tag is in the object and
   the reference could be the union's thin pointer: the hand program's own
   form, which §3.4 measured at 1.00x. It is the next stored form to try if
-  stage 3's gate fails.
+  stage 3's gate fails. In a register it measured 1.000x on both K=2 cases
+  (§8).
 - **Firing the escape-join refusal only where it changes a placement.** The
   refusal could read the escape facts at the call and fire only when the
   argument could otherwise be on the stack. WP51 did not; this note keeps its

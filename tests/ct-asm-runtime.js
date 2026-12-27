@@ -405,6 +405,13 @@ const MODULE_UNITS = [
         entry: { name: "x25519LadderLoop" },
         kind: "branch",
       },
+      {
+        what: "a five-limb swap skipped when the scalar's bit is clear",
+        from: "  const mask: u64 = zero - bit\n",
+        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = zero - bit\n",
+        entry: { name: "f25519LadderLoop51" },
+        kind: "branch",
+      },
     ],
   },
   {

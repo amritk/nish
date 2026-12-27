@@ -89,7 +89,9 @@ time as it does its video clients, and on macOS through CoreAudio, so
 `build.sh` adds the `CoreAudio` and `AudioToolbox` frameworks there. An
 install made before audio was built in has an older stamp, and
 `fetch-gfx.sh` rebuilds it. A machine with no audio device still links and
-runs: every play is counted silent (`std/gfx/audio.ts`). `tests/gfx.js` ("gfx") draws
+runs: every play is counted silent (`std/gfx/audio.ts`). The live stream
+(`std/gfx/stream.ts`) is one more `SDL_AudioStream` on the same device, so the
+volume and the limit reach it too. `tests/gfx.js` ("gfx") draws
 `tests/gfx/triangle.c` offscreen and checks its pixels.
 
 ## Updating

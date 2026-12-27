@@ -4,30 +4,37 @@ The record of `nish.link` (WP66 S7,
 [wp66-c-headers.md](https://github.com/amritk/nish/blob/main/docs/wp66-c-headers.md)):
 a `package.json` names C `libraries`, each passed to the linker as `-l<name>`,
 and C `sources`, each compiled with clang beside the runtime, for `nish run`
-and `--link`. A dependency's link takes effect only once the root package's
-`nish.link.dependencies` grants it that library or source, as WP40 grants a
-capability.
+and `--link`. WP99 S11 added the rest of what a C library's own build says:
+`pkgConfig`, `includeDirs`, `defines`, `libraryDirs`, `staticLibraries`,
+`objects`, `frameworks` and `rpath`. A dependency's link takes effect only once
+the root package's `nish.link.dependencies` grants it that entry, as WP40
+grants a capability.
 
 It says what the check covers, what it cannot reach, and the test that pins
 each property. It is written with the code rather than after an audit.
 
 Anchors are function names in the files below at the squash merge of the pull
-request that adds `nish.link` (part of #1793).
+request that adds `nish.link` (part of #1793), and at that of #2802 for the
+keys WP99 S11 adds.
 
 **Result.** What a `package.json` puts on the clang command line is a name
-from an allowlist of characters, or the real path of an entry ending in `.c`
-inside that package (`scripts/build.sh` refuses one that is not a file). Nothing it writes becomes a flag. A dependency adds nothing the root
+from an allowlist of characters, the real path of a `.c`, `.a` or `.o` file
+inside that package, the real path of a directory, a define whose name is a C
+name, or a run path. Each is one argument behind a flag Nish wrote, so nothing
+the manifest writes becomes a flag. What `pkg-config` prints is held to the
+same rules, word by word (PL-11). A dependency adds nothing the root
 does not name, entry by entry, for the one directory the root resolves the package's
 name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
-changed source, or anything it `#include`s, links again. Each property PL-1
-to PL-6 names the tests that pin it; a claim with no test beside it is stated
+changed source, or anything it `#include`s, links again. Each property, PL-1
+to PL-6 and PL-11 and PL-12, names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
-Low), and one after it (PL-F3, Medium). Four limits are accepted: PL-7 (the C runs with every power the
-program has), PL-8 (`-l` takes whatever the system linker finds), PL-9 (a
-source's `#include`s are not confined) and PL-10 (a file `clang -M` does not
-list is not in the run cache key).
+Low), and one after it (PL-F3, Medium). Five limits are accepted: PL-7 (the C runs with every power the
+program has), PL-8 (`-l` takes whatever the linker finds), PL-9 (a
+source's `#include`s are not confined), PL-10 (a file `clang -M` does not
+list is not in the run cache key) and PL-13 (`pkg-config` is the one on the
+user's `PATH`, configured by the user's environment).
 
 `readLinkSet` runs on every compile that emits IR, so the link diagnostics
 (NL3059, NL3060, NL3061) are reported by a compile to IR and by `--json` as
@@ -38,11 +45,12 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 
 | File | Functions |
 | --- | --- |
-| `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem` (NL3059, NL3060) |
+| `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkProblem` and the check it picks for each list (`manifestLinkFileProblem`, `manifestLinkDirProblem`, `manifestLinkDefine`, `manifestLinkRpath`, `manifestLinkLibrary`), `manifestLinkPathProblem`, `manifestLinkOutside`, `manifestPrintableAscii` (NL3059, NL3060) |
+| `src/driver/link-inputs.ts` | `pkgConfigFlags`, `isStaticLibrary`, `isObjectFile` |
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
-| `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `readLinkIncludes`, `linkProgram` (the `--link-lib` and `--link-source` arguments) |
-| `src/driver/run-cache.ts` | `LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey` |
-| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends` |
+| `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
+| `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |
+| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath` |
 
 ## What the check covers
 
@@ -67,9 +75,28 @@ Tests: `link/pkg_link_flag_library` (expected.err `` `-Wl,-rpath,/tmp` is not a 
 The length cap and the refusal of a leading `.` or `+` are stated from the
 code; no test provokes them.
 
+A `frameworks` entry and a `pkgConfig` entry are names under the same
+allowlist. A `pkgConfig` name that ends in `.pc`, in any case, is refused as
+well, because `pkg-config` opens such a name as a file (pkgconf 1.8.1 opens
+`evil.PC`). A `defines` entry is a C name, alone
+or before `=` and a value of printable ASCII, so `-D` is always followed by a
+name; the value is one argument whatever it holds, so a blank, a quote or a
+`-` in it starts no flag. An `rpath` entry is `$ORIGIN`, a path under
+`$ORIGIN/` or an absolute path, with no other `$`, no `:` (which would start a
+second entry), no `,` and no backslash; it is passed by `-Xlinker`, which
+splits nothing, not `-Wl,`. An absolute run path, or one that climbs with
+`..`, is the root's own to write, and a dependency's is an ask the root must
+grant word for word (PL-3).
+
+Tests: `link/pkg_link_frameworks_refused`, `link/pkg_link_pkg_config_refused`,
+`link/pkg_link_pkg_config_case_refused`,
+`link/pkg_link_defines_refused`, `link/pkg_link_rpath_refused`;
+`link/pkg_link_flags` (a define whose value holds a blank and quotes reaches
+the C as written).
+
 ### PL-2: a source path stays in its package
 
-`manifestLinkSourceProblem` refuses a source that is empty, holds a
+`manifestLinkFileProblem` refuses a source that is empty, holds a
 character outside printable ASCII (PL-F1), is absolute, starts with `-`,
 holds a backslash, climbs out with `..`, or does not end in `.c` (NL3060). `addLinkRequest` then resolves each granted
 entry (every one of the root's) with `realpathSync` and
@@ -88,6 +115,31 @@ Tests: `link/pkg_link_source_escape` (`..`), `link/pkg_link_source_absolute`,
 `package-link: a granted source that is a symbolic link out of its package is refused, and nothing runs`.
 The empty path and the leading `-` are stated from the code; no test
 provokes them.
+
+A `staticLibraries` or `objects` entry is held to the same rules under `.a`
+and `.o`, by its real path (`addLinkFile`). Its first bytes are read too. A
+linker takes a file it does not recognise for a linker script, which can name
+any file or library, so an entry that is not an `ar` archive (or a macOS
+universal file), or not a relocatable object, is NL3060. A thin archive holds
+the paths of its members rather than the members, and is refused with them.
+
+An `includeDirs` or `libraryDirs` entry may be outside the package, because a
+library's build often is (`/opt/x/lib`). It then has to say so: one that is
+absolute or climbs out with `..` goes where it says, which the root wrote for
+itself or granted a dependency word for word. One that reads as inside the
+package must resolve inside it, so a symbolic link cannot make the grant mean
+another place (`linkDirectory`). `-I` and `-D` are given to that one package's
+sources and to no other source, the runtime included (`LinkSource.flags`).
+A source two packages name is compiled once, so one named again with other
+`-I` or `-D` is NL3060 (`LinkSet.addSource`): neither package's flags win.
+
+Tests: `link/pkg_link_static_libraries_refused`,
+`link/pkg_link_objects_refused`, `link/pkg_link_include_dirs_refused`,
+`link/pkg_link_library_dirs_refused`; `link/pkg_link_flags` (the root and a
+dependency each compile with their own `inc` and `SCALE`);
+`link/pkg_link_source_twice`; `package-link: a header and a shared library in a
+directory outside the package are found by the link, …`; the four
+`package-link: … a symbolic link out of the package, is refused` checks.
 
 ### PL-3: a dependency links only what the root grants
 
@@ -126,14 +178,26 @@ asks for not); `link/pkg_link_dep_granted` (the granted link runs);
 `link/link_same_name_path_key` (one the root grants by a path). That a
 dependency's own `dependencies` key is refused is stated from the code.
 
+`refuseUngranted` runs over every list `linkKeys` names, so each key of
+WP99 S11 is asked of the root in the same words. A grant matches an entry's
+text and nothing wider: a granted `libraryDirs` of `lib` does not cover
+`../lib`, and a granted `pkgConfig` name covers what that name prints and no
+other name. Tests, one for each key: `link/pkg_link_dep_pkg_config_ungranted`,
+`link/pkg_link_dep_include_dirs_ungranted`,
+`link/pkg_link_dep_defines_ungranted`,
+`link/pkg_link_dep_library_dirs_ungranted`,
+`link/pkg_link_dep_static_libraries_ungranted`,
+`link/pkg_link_dep_objects_ungranted`,
+`link/pkg_link_dep_frameworks_ungranted`,
+`link/pkg_link_dep_rpath_ungranted`; and `link/pkg_link_dep_outside_ungranted`
+(directories outside the dependency, with ones inside it granted).
+
 ### PL-4: the reader fails closed
 
-`manifestReadLinkObject` reads `libraries`, `sources` and, for the root
-only, `dependencies`. Any other key is NL3059, as is a value of the wrong
+`manifestReadLinkObject` reads the ten lists `LinkRequest.list` knows and, for
+the root only, `dependencies`. Any other key is NL3059, as is a value of the wrong
 type, a repeated key or a repeated package. A package name under
-`dependencies` that is not printable ASCII is NL3060 (PL-F1). There is no
-pkg-config, so a
-`pkgConfig` key is refused, not ignored. A dependency `nish` field the reader
+`dependencies` that is not printable ASCII is NL3060 (PL-F1). A dependency `nish` field the reader
 cannot parse at all is refused when its `package.json` mentions `link`
 anywhere. Read as "nothing linked", it could hide a request. No count or
 length cap drops a distinct entry: each refused entry is its own diagnostic,
@@ -151,7 +215,7 @@ latter only when its text also spells `link`. Each entry it reads is then
 checked on its own, so the leniency adds no entry the text does not spell. A
 new caller that reads a list without that check would inherit it.
 
-Tests: `link/pkg_link_unknown_key` (`pkgConfig`), `link/pkg_link_wrong_type`,
+Tests: `link/pkg_link_unknown_key` (`linkerFlags`), `link/pkg_link_wrong_type`,
 `link/pkg_link_repeated_key`, `link/pkg_link_repeated_package`,
 `link/pkg_link_dep_unreadable` (a dependency `nish` field that is an array
 and mentions `link`), `link/pkg_link_dep_list_not_json` (a dependency's list
@@ -209,6 +273,63 @@ With `addInclude` disabled, the second, third and fourth fail and the first
 and fifth pass.
 That a changed library list is a miss, and that an unlisted source links on
 every run, are stated from the code.
+
+The keys of WP99 S11 add a line each, with the length of every word so that no
+two lists read alike: the `-I` and `-D` of each source (`link-flag`), the path
+and hash of each archive and object (`link-prebuilt`), the frameworks and the
+run paths. For each library directory the key holds the hash of its list of
+names (`link-dir`) and the hash of every file there that a named library could
+be, `lib<name>.so`, `.a`, `.dylib` or `.tbd` (`link-dir-library`), so a library
+rebuilt in place is a miss, and so is one that appears and shadows another.
+`pkg-config` is asked again on every `nish run`, and what it prints is keyed as
+the entries it stands for.
+
+Tests: the six `package-link: a change to …, and nothing else, links again`
+checks on a static library, an object, a library in a `libraryDirs` directory,
+a header in an `includeDirs` directory, a define, and what `pkg-config` prints;
+`package-link: a program that needs an archive, … and an unchanged run is a hit`.
+That a changed run path or framework is a miss is stated from the code.
+
+### PL-11: `pkg-config` runs for a granted name, and its answer is checked
+
+`addPkgConfig` runs `pkg-config --cflags --libs <name>` with no shell, one name
+at a time, for a name the root wrote or granted. It runs only for `nish run`
+and `--link`: a compile to IR, `--json` in an editor, starts no process a
+manifest names. Its output goes to a scratch file in the run cache's private
+directory.
+
+`pkgConfigFlags` splits the answer as `pkg-config` quotes it and takes four
+kinds of word: `-I` and `-L` with an absolute directory of printable ASCII,
+`-D` with a define and `-l` with a library name, the last two under the rules
+of PL-1. Any other word refuses the whole answer (NL3060), so `-Wl,…`,
+`-pthread`, `-framework`, a bare file path or a flag a later `.pc` file adds is
+never passed on and never dropped. The one thing dropped is a checked `-I` or
+`-L` whose directory does not exist, which a C compiler ignores too. `nish run`
+asks and looks again every time, so one created later is used. A `pkg-config`
+that is missing or fails refuses the link.
+
+Tests: the ten `package-link: \`pkg-config\` answering … is refused, and nothing runs`
+checks; `package-link: a \`pkg-config\` that fails refuses the link, and nothing runs`;
+`package-link: a directory \`pkg-config\` names that does not exist is left out, and the program links and runs`;
+`package-link: a compile to IR does not run \`pkg-config\``. A missing
+`pkg-config` is stated from the code.
+
+### PL-12: a link refuses a key it cannot use
+
+A wasm link refuses every entry of every key; a link that is not for macOS
+refuses `frameworks`, and a Windows one refuses `rpath` (NL3060, `linkEntry`).
+Two things are left out of a link without a word: a directory `pkg-config`
+names that does not exist (PL-11), and the `includeDirs` and `defines`, its own
+or from `pkg-config`, of a package with no `sources`, which have nothing to
+apply to. A compile that does not link takes every key, so a macOS package can
+be checked on Linux.
+`scripts/build.sh` refuses the same again for another caller (exit 2).
+
+Tests: `link/pkg_link_wasm_refused` and the ten `package-link: a wasm link
+refuses …` checks; `package-link: a Windows link refuses \`rpath\``;
+`package-link: a link that is not macOS's refuses \`frameworks\`, and a compile to IR takes it`.
+What a macOS link is handed is checked with a stand-in compiler, not a Mac:
+`cross_link: scripts/build.sh on macOS hands the link a package's framework, …`.
 
 ## Findings fixed
 
@@ -279,6 +400,15 @@ the name, not that file: a rebuilt `lib<name>.a` or a changed `LIBRARY_PATH`
 reuses the binary already cached until the cache is cleared or a keyed input
 changes.
 
+A `libraryDirs` directory is searched for every `-l` of the link, not only for
+its own package's: it can supply `m`, `c` or a library another package named.
+A library found there is keyed (PL-6), but one the program did not name, such
+as the C library itself, is keyed only by the directory's list of names, so
+changing it in place reuses the cached binary. A `.so` there may be a linker script, which names further files; those are
+neither checked nor keyed. Granting a dependency a `libraryDirs` entry grants
+it the link's choice of library. A static library, an object or a source can
+also carry a note that asks the linker for a library by name.
+
 ### PL-9: a source's includes are not confined
 
 A granted source is compiled with clang's default include paths. Its
@@ -305,3 +435,11 @@ so the run links afresh every time (PL-6). After either change above
 binary until the source, a listed file or the IR changes, or the cache is
 cleared. A granted source is the root's own review point (PL-7), and a source
 that reads such a file is visible in it. Stated from the code.
+
+### PL-13: `pkg-config` is the user's
+
+The `pkg-config` that runs is the first on `PATH`, and `PKG_CONFIG_PATH` and
+the other variables it reads are the user's environment. A `.pc` file it finds
+there decides which directories and libraries the granted name stands for, and
+the diagnostics do not show them. For a cross target it answers as the user
+configured it, which by default is for the host.

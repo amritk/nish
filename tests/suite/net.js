@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
+import http2 from "node:http2"
 import https from "node:https"
 import dgram from "node:dgram"
 import net from "node:net"
@@ -2631,6 +2632,175 @@ export const netTlsTcpSections = async () => {
     }
   }
 
+  // ---- https fetches over HTTP/2 against Node's own server ------------------------------
+  // `net_http_fetch_tls` holds the fetches to this library's HTTP/2 server; this holds
+  // them to another implementation's. `node-h2.ts` fetches each path with one
+  // `FetchSyncClient`, then with the async `fetch`, from a `http2.createSecureServer`
+  // that has no HTTP/1.1 to fall back to, and prints what came back. Every answer names
+  // the connection it came on, so the lines also say which fetches shared one.
+  if (dealtHere("tlsClient")) {
+    const dir = path.join(buildDir, "net-fetch-node-h2")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "net_http_fetch_tls", "node-h2.ts"),
+        "-o",
+        dir + path.sep,
+        "--link",
+        exe,
+        "--profile",
+        "debug",
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
+    )
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
+    const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
+    // A CA and a leaf it signs for `localhost`, valid for two days.
+    const pki = [
+      [
+        ...["req", "-x509", ...p256, "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=nish test CA"],
+        ...["-days", "2", "-addext", "basicConstraints=critical,CA:TRUE"],
+        ...["-addext", "keyUsage=critical,keyCertSign"],
+      ],
+      ["req", "-new", ...p256, "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=localhost"],
+      [
+        ...["x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "2"],
+        ...["-days", "2", "-extfile", "leaf.ext", "-out", "leaf.pem"],
+      ],
+    ].map(openssl)
+    const ready = built.status === 0 && pki.every((r) => r.status === 0)
+    if (
+      check(
+        "fetch-node-h2: the program builds and openssl makes its certificates",
+        ready,
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
+      )
+    ) {
+      /** What `node-h2.ts` posts. */
+      const posted = Buffer.from(Array.from({ length: 200000 }, (_, i) => i % 251))
+      /** The ALPN choice of each connection, in the order they came. */
+      const protocols = []
+      const faults = []
+      const sessions = []
+      const server = http2.createSecureServer({
+        key: fs.readFileSync(path.join(dir, "leaf.key")),
+        cert: fs.readFileSync(path.join(dir, "leaf.pem")),
+        allowHTTP1: false,
+      })
+      server.on("sessionError", (error) => faults.push(`session: ${error.message}`))
+      server.on("session", (session) => {
+        protocols.push(session.alpnProtocol)
+        sessions.push(session)
+        const from = `c${protocols.length}`
+        session.on("stream", (stream, headers) => {
+          stream.on("error", (error) => faults.push(`${headers[":path"]}: ${error.message}`))
+          const head = { ":status": 200, "x-conn": from, "content-type": "text/plain" }
+          const target = headers[":path"]
+          if (target === "/get") {
+            const { ":method": method, ":scheme": scheme, ":authority": authority } = headers
+            stream.respond(head)
+            stream.end(`${method} ${scheme} ${authority.replace(/\d+$/, "PORT")} ${headers["x-asked"]}`)
+          } else if (target === "/post") {
+            const chunks = []
+            stream.on("data", (chunk) => chunks.push(chunk))
+            stream.on("end", () => {
+              const got = Buffer.concat(chunks)
+              stream.respond(head)
+              stream.end(
+                `${headers["content-length"]} said, ${got.length} came, ${got.equals(posted) ? "the same" : "changed"}`
+              )
+            })
+          } else if (target === "/stream") {
+            // No content-length, and more than the 65535 bytes a client gives out by default.
+            stream.respond(head)
+            const chunk = Buffer.alloc(50000, "s")
+            stream.write(chunk, () => stream.write(chunk, () => stream.end(chunk)))
+          } else if (target === "/trailers") {
+            stream.respond(head, { waitForTrailers: true })
+            stream.on("wantTrailers", () => stream.sendTrailers({ "x-conn": "from the trailers" }))
+            stream.end("before the trailers")
+          } else if (target === "/moved") {
+            stream.respond({ ":status": 302, location: "/landed" })
+            stream.end("not here")
+          } else {
+            stream.respond(head)
+            stream.end(`${target} for ${headers["x-asked"]}`)
+          }
+        })
+      })
+      /** Whether `start` called back within ten seconds. */
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      server.on("error", (error) => faults.push(`server: ${error.message}`))
+      const listening = await within((done) => server.listen(0, "localhost", done))
+      if (!listening) {
+        // One that listens after its deadline would keep this process alive.
+        server.once("listening", () => server.close())
+      }
+      check("fetch-node-h2: the server listens within ten seconds", listening, JSON.stringify(faults))
+      let out = ""
+      let err = ""
+      let status = null
+      if (listening) {
+        const child = spawn(exe, [String(server.address().port), path.join(dir, "ca.pem")], {
+          cwd: dir,
+          env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        child.stdout.on("data", (chunk) => (out += chunk))
+        child.stderr.on("data", (chunk) => (err += chunk))
+        const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+        status = await new Promise((resolve) => child.on("close", (code) => resolve(code)))
+        clearTimeout(killer)
+        // `close` waits for every open session, so it has a deadline of its own.
+        const closed = await within((done) => server.close(done))
+        check("fetch-node-h2: the server closes within ten seconds", closed)
+        for (const session of closed ? [] : sessions) {
+          session.destroy()
+        }
+      }
+      /** The five lines of `who`, whose fetches came on the connections `on`. */
+      const lines = (who, on) => [
+        `${who} /get 200 c${on[0]} GET https localhost:PORT by nish`,
+        `${who} /post 200 c${on[1]} 200000 said, 200000 came, the same`,
+        `${who} /stream 200 c${on[2]} 150000 bytes`,
+        `${who} /trailers 200 c${on[3]} before the trailers`,
+        `${who} /moved 200 c${on[4]} /landed for by nish`,
+      ]
+      const got = out.trimEnd().split("\n")
+      const said = `exit ${status}; ${JSON.stringify(faults)}\n${out}\n${err}`
+      const sync = lines("sync", [1, 1, 1, 1, 1])
+      check(
+        "fetch-node-h2: FetchSyncClient's five fetches come over one HTTP/2 connection",
+        status === 0 && JSON.stringify(got.slice(0, 5)) === JSON.stringify(sync),
+        said
+      )
+      // Each async fetch has a connection of its own, and the one that is
+      // redirected two: `/landed` is the seventh.
+      const async = lines("async", [2, 3, 4, 5, 7])
+      check(
+        "fetch-node-h2: the async fetch answers the same, each on a connection of its own",
+        status === 0 && JSON.stringify(got.slice(5)) === JSON.stringify(async),
+        said
+      )
+      check(
+        "fetch-node-h2: every connection chose h2 by ALPN, and Node reports no error",
+        protocols.length === 7 && protocols.every((p) => p === "h2") && faults.length === 0,
+        `${JSON.stringify(protocols)}; ${said}`
+      )
+    }
+  }
+
   // ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
   // A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
   // and `provesWindow` (src/analysis/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
@@ -2763,7 +2933,13 @@ export const netTlsTcpSections = async () => {
         "      if (false) {",
         0,
       ],
-      ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+      [
+        "postgres-async",
+        "pgAsyncStartup",
+        "while (sent >= 0 && sent < toI32(out.length)) {",
+        "while (sent >= 0) {",
+        0,
+      ],
       ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
       ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
       [
@@ -3873,6 +4049,99 @@ export const netStartupSections = () => {
           r.status === 0 && r.stdout === p.starved,
           shown(r)
         )
+      }
+    }
+
+    // A pool's handshakes compute in memory the pool keeps, so key material left
+    // behind would last as long as the pool. `roots` are the functions that wipe
+    // it and how many volatile stores each must reach after `opt -O2`, a callee
+    // counted once for each call: a wipe removed or weakened, here or by the
+    // optimiser, lowers a count, and one added raises it.
+    if (!only || "std_postgres_async".includes(only)) {
+      if (has("opt")) {
+        const dir = path.join(buildDir, "link", "std_postgres_async.wipes")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const program = path.join(linkDir, "std_postgres_async_reconnect", "main.ts")
+        const emitted = spawnNish(withAllowPanics(NISH, [program, "-o", dir + path.sep]), {
+          cwd: root,
+          encoding: "utf8",
+        })
+        const bodies = new Map()
+        let failure = emitted.status === 0 ? "" : shown(emitted)
+        for (const module of failure === "" ? ["postgres.ll", "postgres-async.ll"] : []) {
+          const optimised = spawnSync(
+            "opt",
+            ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(dir, module)],
+            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+          )
+          failure += optimised.status === 0 ? "" : optimised.stderr
+          for (const m of optimised.stdout.matchAll(/^define [^\n]*?@"?([\w.$]+)"?\([\s\S]*?\n\}/gm)) {
+            bodies.set(m[1], m[0])
+          }
+        }
+        // As `nish/crypto/hmac` does: every computation keyed by the password lies
+        // between the two halves of the pair, read before `opt` can inline it.
+        const proveBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.PgScramScratch\.prove\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const calls = [...proveBody.matchAll(/call [^\n]*?@"?(nish\.[\w.$]+)"?\(/g)].map((m) => m[1])
+        const keyed = [".pgScramKey", ".derive", ".sign"].map((end) =>
+          calls.findIndex((name) => name.endsWith(end))
+        )
+        check(
+          "std_postgres_async: PgScramScratch.prove computes between ditEnter and ditLeave",
+          calls[0] === "nish.ditEnter" && keyed.every((at) => at > 0 && at < calls.indexOf("nish.ditLeave")),
+          failure || `prove calls: ${calls.join(", ")}`
+        )
+        // The counts below cannot see a wipe that only one way out of the connect
+        // reaches: the wipes of the signature and the raw nonce belong to the block
+        // the awaited handshake returns to, before it branches on whether it worked.
+        const dialBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.pgAsyncDial\.resume\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres-async.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const settled =
+          /@nish\.pgAsyncStartup\.resume\([\s\S]*?\nawait\.ready[\w.]*:([\s\S]*?)\n\s*br /.exec(
+            dialBody
+          )?.[1] ?? ""
+        const settledWipes = (settled.match(/call void @"?nish\.wipe\$/g) ?? []).length
+        check(
+          "std_postgres_async: a connect wipes the signature and the raw nonce whether or not its handshake worked",
+          settledWipes === 2,
+          failure || `${settledWipes} wipes before the branch, want 2:\n${settled}`
+        )
+        // None of these functions recurses.
+        const wipesUnder = (symbol) => {
+          const body = bodies.get(symbol) ?? ""
+          let count = (body.match(/call void @llvm\.memset[^\n]*i1 true\)|call void @nish_wipe\(/g) ?? [])
+            .length
+          for (const m of body.matchAll(/call [^\n]*?@"?(nish\.(?:Pg|pg)[\w.$]+)"?\(/g)) {
+            count += wipesUnder(m[1])
+          }
+          return count
+        }
+        const roots = [
+          ["nish.PgScramScratch.prove", 17],
+          ["nish.PgHandshake.step", 20],
+          ["nish.pgAsyncConnect.resume", 24],
+        ]
+        const wrong = roots.filter(([symbol, want]) => wipesUnder(symbol) !== want)
+        check(
+          "std_postgres_async: the wipes survive opt -O2 (the hashers, the keys, the pads, the proof, the signature and the raw nonce)",
+          failure === "" && wrong.length === 0,
+          failure ||
+            wrong
+              .map(([symbol, want]) => `${symbol}: ${wipesUnder(symbol)} volatile wipes, want ${want}`)
+              .join("\n")
+        )
+      } else {
+        skip("std_postgres_async: no opt to show the wipes survive -O2")
       }
     }
   }

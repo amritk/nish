@@ -202,7 +202,7 @@ async function acceptOne(listen: i32): Promise<i32> {
 }
 
 /** The next message into `w` (its type, 0 for the untyped startup), or -1 when the peer left. */
-async function nextMessage(fd: i32, w: Wire, typed: boolean): Promise<i32> {
+export async function nextMessage(fd: i32, w: Wire, typed: boolean): Promise<i32> {
   w.start = w.stop
   while (true) {
     const total: i32 = w.whole(typed)
@@ -227,7 +227,7 @@ async function nextMessage(fd: i32, w: Wire, typed: boolean): Promise<i32> {
 }
 
 /** Writes `o`'s bytes to `fd` and empties it; false when the peer left. */
-async function flush(fd: i32, o: Out): Promise<boolean> {
+export async function flush(fd: i32, o: Out): Promise<boolean> {
   const sent: boolean = await flushRange(fd, o, 0, o.n)
   o.n = 0
   return sent

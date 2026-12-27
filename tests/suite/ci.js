@@ -987,7 +987,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       // An edit whose jobs it could not read fails closed.
       "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
       "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
-      "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", "all"],
+      "package.json and src/": [
+        on(["package.json", "src/compile.ts"]),
+        prLanes.join(),
+        "native",
+        "focus and related",
+      ],
       "package.json and a note the suite reads": [
         on(["package.json", "docs/LANGUAGE.md"]),
         "",
@@ -1125,6 +1130,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       gfxMacos: on(["runtime/gfx/nish-gfx.c"]),
       gfxWindows: on(["runtime/gfx/nish-gfx.c"]),
       windows: on(["tests/link/windows_paths/main.ts"]),
+      elision: on(["src/analysis/bounds.ts"]),
+      bootstrap: on(["scripts/bootstrap.sh"]),
     })
     // std/gfx and nish/page/gfx are the Metal row's own paths too: their
     // sprites example draws there.
@@ -1135,9 +1142,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-sprite.mjs",
+      "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
       "runtime/page-socket.mjs",
       "runtime/page-datagram.mjs",
@@ -1161,7 +1170,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     check(
       "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
       deferred.join() ===
-        "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
+        "elision,bootstrap,simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
         deferred.every((l) => srcByReads.lanes[l] === true) &&
         srcDecision.deferred.join() === deferred.join() &&
         ownPathWrong.length === 0 &&
@@ -1176,12 +1185,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         ciScope.LANES.filter((l) => l.pullRequests === false).every(
           (l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")
         ) &&
-        ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
+        ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp,nish-cmp-elision" &&
         ciScope.NATIVE_ASSET === "x86_64-linux" &&
         ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
         ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
+        ciScope.otherPlatformRow("nish-cmp (aarch64-linux)") &&
         !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
-        !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
+        !ciScope.otherPlatformRow("nish-cmp (x86_64-linux)"),
       JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, gfxWindowsOwn, simdOnly })
     )
 
@@ -1199,9 +1209,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify({ docsOnly, srcChange, inertRename })
     )
     // `rows=native` in ci.yml: the seeds job writes the x86_64-linux row of
-    // each list, bootstrap and nish-cmp-elision take it under `rows=native` and
-    // every row otherwise (and every row when it is empty), and nish-cmp,
-    // whose aarch64 row a pull request still needs, takes every row always.
+    // each list, and bootstrap, nish-cmp and nish-cmp-elision take it under
+    // `rows=native` and every row otherwise (and every row when it is empty).
     const seedsJob = ciJob(ciYmlText, "seeds")
     const matrixOf = (job) => /^ {8}seed: (.*)$/m.exec(ciJob(ciYmlText, job))?.[1] ?? ""
     const nativeMatrix = (list) =>
@@ -1213,10 +1222,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           `${from}")" >> "$GITHUB_OUTPUT"`
       )
     check(
-      "ci.yml: under rows=native bootstrap and nish-cmp-elision take the seeds job's x86_64-linux row, and nish-cmp takes every row",
+      "ci.yml: under rows=native bootstrap, nish-cmp and nish-cmp-elision take the seeds job's x86_64-linux row",
       matrixOf("bootstrap") === nativeMatrix("rows") &&
         matrixOf("nish-cmp-elision") === nativeMatrix("cmp") &&
-        matrixOf("nish-cmp") === "${{ fromJSON(needs.seeds.outputs.cmp) }}" &&
+        matrixOf("nish-cmp") === nativeMatrix("cmp") &&
         nativeSelect("rows", "ROWS") &&
         nativeSelect("cmp", "CMP") &&
         /^ {6}rows_native: \$\{\{ steps\.linux\.outputs\.rows_native \}\}$/m.test(seedsJob) &&
@@ -1520,7 +1529,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       return { cond, needs: needsText.match(/[a-z0-9-]+/g) ?? [] }
     }
     // The jobs that do not wait for `scope`, and `scope` itself.
-    const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
+    const unscoped = ["scope", "lint", "runtime-net", "ci-gate"]
     const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
     const skippedBy = (given) => {
       const off = []
@@ -1537,7 +1546,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
       return off.sort().join(" ")
     }
-    const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
+    const everyOutput = Object.fromEntries([...lanes, "examples", "runner"].map((l) => [l, "true"]))
     everyOutput.shards = "[1,2,3,4,5,6,7,8,9]"
     const offValue = (name) => (name === "shards" ? "[]" : "false")
     const outputSets = {
@@ -1556,11 +1565,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       .map(([name, out]) => [name, skippedBy(out), [...new Set(ciScope.unselected(out))].sort().join(" ")])
       .filter(([, got, want]) => got !== want)
     check(
-      "ci.yml: every job but lint, runner, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
+      "ci.yml: every job but lint, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
       ifMisses.length === 0 &&
         skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
         scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
-        ["lint", "runner"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
+        !ciJob(ciYmlText, "lint").includes("needs.scope"),
       ifMisses
         .map(
           ([name, got, want]) => `${name}: ci.yml skips ${got || "none"}; unselected says ${want || "none"}`
@@ -1745,23 +1754,24 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ).join("; ")}`.trim()
     const written = {
       plans: suiteOf(plan, "pull_request").said,
-      src: suiteOf(["src/compile.ts"], "pull_request").said,
+      harness: suiteOf(["tests/suite/harness.js"], "pull_request").said,
       ci: suiteOf(["package.json"], "pull_request").said,
     }
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
-      "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
+      "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
       written.plans === "0 [] false" &&
-        written.src === nine &&
+        written.harness === nine &&
         written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
     )
     // `--files` names no ci.yml job, so every lane is selected and the suite is
-    // still the FOCUS filters: no shard builds what windows-native runs.
+    // still the FOCUS filters: no shard builds what windows-native runs, and
+    // `runner` waits for a run of everything.
     const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
     check(
-      "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
-      ciYmlRun === "windows-native",
+      "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native or runner",
+      ciYmlRun === "runner windows-native",
       ciYmlRun
     )
     check(
@@ -1845,11 +1855,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest and examples, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples"].every((l) =>
-        outputs.includes(l)
+      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples", "runner"].every(
+        (l) => outputs.includes(l)
       ) &&
-        outputs.length === lanes.length + 7 &&
+        outputs.length === lanes.length + 8 &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -1938,7 +1948,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples)=/.test(l))
+      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples|runner)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -1950,7 +1960,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 8 &&
+        carriage.lines.length === lanes.length + 9 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
@@ -1965,6 +1975,27 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         carriage: carriage.lines,
         err: carriage.ran.stderr,
       })
+    )
+    // The `runner` job is the suite's corpus again, so only a run of everything
+    // takes it: not a pull request's, even one whose every lane is on.
+    const runnerRuns = {
+      "ci:full": ["docs/x.md", { PR_LABELS: '["ci:full"]' }],
+      "NISH_CI_SCOPE=full": ["docs/x.md", { PR_LABELS: "[]", NISH_CI_SCOPE: "full" }],
+      "the Release PR": ["docs/x.md", { PR_LABELS: "[]", GITHUB_HEAD_REF: "release/next" }],
+      "a dispatched run": ["docs/x.md", { PR_LABELS: "[]", GITHUB_EVENT_NAME: "workflow_dispatch" }],
+      "the tag's run": ["docs/x.md", { PR_LABELS: "[]", GITHUB_EVENT_NAME: "push" }],
+      "no label": ["docs/x.md", { PR_LABELS: "[]" }],
+      "another label": ["src/main.ts", { PR_LABELS: '["ci:interop"]' }],
+      "the runner itself": ["tests/nish/run.ts", { PR_LABELS: "[]" }],
+      "every lane on": ["somewhere/new.txt", { PR_LABELS: "[]" }],
+    }
+    const runnerOn = Object.entries(runnerRuns)
+      .filter(([, [file, env]]) => runScope([file], env).lines.includes("runner=true"))
+      .map(([name]) => name)
+    check(
+      "ci-scope: ci:full, NISH_CI_SCOPE=full, the Release PR, a dispatched run and the tag's run select the `runner` job, and no other pull request does",
+      runnerOn.join("; ") === Object.keys(runnerRuns).slice(0, 5).join("; "),
+      `selected by: ${runnerOn.join("; ") || "none"}`
     )
     // WP48 S4b: the one job that decodes a based ref32 link runs on a pull
     // request that changes the formatters, the case it walks or the code that
@@ -2061,8 +2092,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const allOn = runScope(["src/x.ts"], { PR_LABELS: "[]" })
     const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
     const unread = "no changed path is one they are for"
-    const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-    const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+    const rowsWhy = "the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"
+    const deferredWhy = `deferred: elision, bootstrap, simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
     check(
       "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
       someOff.ran.status === 0 &&
@@ -2077,14 +2108,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify(goodLabels.lines)
     )
     check(
-      "ci-scope: the why= output of a change every lane reads names only what is deferred, and a full-run reason replaces it",
+      "ci-scope: the why= output of a change every lane reads names only what is deferred, then the compiler's core, and a full-run reason replaces it",
       allOn.ran.status === 0 &&
         laneLines(allOn.lines).length === lanes.length &&
         laneLines(allOn.lines).every((l) =>
           l.endsWith(deferred.includes(l.split("=")[0]) ? "=false" : "=true")
         ) &&
         whyOf(allOn) ===
-          `why=${deferredWhy}; the test shards run the whole suite: src/x.ts is read by the whole suite` &&
+          `why=${deferredWhy}; the test shards run only what reads a changed path: ${ciScope.COMPILER_CORE.length} sections; ${tree.cases.size} golden cases` &&
         whyOf(badLabels) === "why=the pull request has the `ci:full` label",
       JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
     )
@@ -2473,13 +2504,32 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const suiteVoid = voidedWrongly([
       [
         "tests/run.js",
-        "the change touches tests/run.js, which holds the suite's harness beside its sections",
+        "the change touches tests/run.js, which runs the suite's sections, and no file of sections",
       ],
     ])
+    // With a file of sections the change is that file's; with the harness it is not.
+    const withRunJs = (area, status = "modified") =>
+      judged({
+        files: [
+          { path: "tests/run.js", status: "modified" },
+          { path: area, status },
+        ],
+      })
+    const withArea = withRunJs("tests/suite/link.js")
+    const withHarness = withRunJs("tests/suite/harness.js")
+    const withDeleted = withRunJs("tests/suite/gone.js", "removed")
     check(
-      "ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own",
-      suiteVoid.length === 0,
-      suiteVoid.join("\n")
+      "ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own, unless a file of sections changes with it",
+      suiteVoid.length === 0 &&
+        withArea.rest !== null &&
+        withHarness.rest === null &&
+        withDeleted.rest === null,
+      [
+        ...suiteVoid,
+        `with link.js: ${withArea.note}`,
+        `with harness.js: ${withHarness.note}`,
+        `with a deleted file: ${withDeleted.note}`,
+      ].join("\n")
     )
     const absent = ciScope.RECEIPT_VOIDS.filter(
       (p) => !p.includes("*") && !p.startsWith("tests/suite/") && !fs.existsSync(path.join(root, p))
@@ -2490,10 +2540,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [...covered, ...absent.map((p) => `RECEIPT_VOIDS names ${p}, which is not there`)].join("\n")
     )
     // A lane added for another platform has to join PLATFORM_LANES: the author's
-    // machine cannot run its job.
+    // machine cannot run its job. A lane with a Linux x64 row runs that row on
+    // the pull request, whatever a receipt says.
     const elsewhere = ciScope.LANES.filter(
       (l) =>
         l.pullRequestPaths &&
+        !l.jobs.some((job) => ciScope.NATIVE_ROW_JOBS.includes(job)) &&
         l.jobs.some((job) => /^ {4}runs-on: (?!ubuntu-latest$)/m.test(ciJob(workflow, job)))
     ).map((l) => l.name)
     check(
@@ -2532,11 +2584,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       takes.join("\n")
     )
 
+    // A path no rule knows, which selects the whole suite and voids no receipt.
+    const UNKNOWN = "no-such-area/x.txt"
     const many = Array.from({ length: 12 }, (_, i) => `n${i}`)
     const change = (...paths) =>
       ciScope.decide({ event: "pull_request", files: paths.map((p) => ({ path: p })), jobs: new Set() }).suite
-    const [compiler, focus, unread, guide] = [
-      change("src/x.ts"),
+    const [whole, focus, unread, guide] = [
+      change(UNKNOWN),
       change("package.json"),
       change(".claude/plans/x.plan.md"),
       change("docs/guide/index.md"),
@@ -2548,21 +2602,21 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       needs: needsOfShard(i + 1),
     }))
     const plans = [
-      ["a receipt", compiler, false, [], []],
-      ["a receipt and the Windows job", compiler, true, [], [wordy(["windows"], ["wine"])]],
+      ["a receipt", whole, false, [], []],
+      ["a receipt and the Windows job", whole, true, [], [wordy(["windows"], ["wine"])]],
       ["a receipt for ci.yml's words", focus, true, [], []],
-      ["simd left", compiler, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
-      ["windows left", compiler, true, ["windows"], [wordy(["windows"], ["wine"])]],
+      ["simd left", whole, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
+      ["windows left", whole, true, ["windows"], [wordy(["windows"], ["wine"])]],
       ["a guide's receipt with gdb left", guide, false, ["gdb"], [wordy(["gdb"])]],
       ["one of the words left", focus, false, ["wp12"], [wordy(["wp12"])]],
       [
         "more than a shard's words",
-        compiler,
+        whole,
         false,
         [...many, "sandbox", "playground"],
         [wordy(many.slice(0, 10)), wordy(["n10", "n11", "sandbox", "playground"], ["browser", "landlock"])],
       ],
-      ["no receipt", compiler, true, null, nineShards],
+      ["no receipt", whole, true, null, nineShards],
       ["no receipt for ci.yml's words", focus, false, null, [wordy(ciScope.FOCUS)]],
       ["nothing to run", unread, false, null, []],
       ["nothing to run, and a receipt", unread, false, ["gdb"], []],
@@ -2616,7 +2670,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
             TRIGGERING_ACTOR: "owner",
             NISH_RECEIPT_LOGINS: "owner",
             STUB_COMMIT: JSON.stringify({ sha, message, tree: { sha: tree } }),
-            STUB_FILES: JSON.stringify([{ filename: "src/checker/x.ts", status: "modified" }]),
+            STUB_FILES: JSON.stringify([{ filename: UNKNOWN, status: "modified" }]),
             ...changes,
             GITHUB_OUTPUT: output,
             GITHUB_STEP_SUMMARY: summary,
@@ -2723,6 +2777,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       `ci-receipt: each of the ${alone.length} steps only some shards have is answered for in SHARD_STEPS`,
       alone.length > 0 && stepProblems.length === 0,
       stepProblems.join("\n")
+    )
+    // A skip nothing is left to CI for has to be one CI's own run makes.
+    const suiteText = ciScope
+      .suiteFiles(root)
+      .map((f) => f.text)
+      .join("\n")
+    const skipProblems = [
+      ...ciLocal.CI_SKIPS.filter((start) => !suiteText.includes(`"${start}`)).map(
+        (start) => `no skip of the suite starts "${start}"`
+      ),
+      ...(/^\s*NISH_BOOTSTRAP:|NISH_BOOTSTRAP=/m.test(
+        [workflow.slice(0, workflow.indexOf("\njobs:")), ciJob(workflow, "test")].join("\n")
+      )
+        ? ["the `test` job sets NISH_BOOTSTRAP, so its suite makes no such skip"]
+        : []),
+    ]
+    check(
+      "ci-receipt: each skip in CI_SKIPS is one the suite makes and CI's `test` job makes too",
+      skipProblems.length === 0,
+      skipProblems.join("\n")
     )
     const flags = ciLocal.suiteArgs(steps).join(" ")
     let shapeless = ""
@@ -2895,6 +2969,10 @@ const debug = () => skip("gdb is not installed")
 if (selects("compact debugger")) { if (stub === "tools") debug() }
 if (selects("wine") && stub === "tools") skip("wine is not installed")
 if (stub === "nameless") skip("nobody's")
+if (stub === "released") {
+  if (process.env.NISH_BOOTSTRAP) throw new Error("NISH_BOOTSTRAP reached the suite")
+  skip(ciLocal.CI_SKIPS[0] + ", so it did not run")
+}
 ${lots.join("\n")}
 const root = process.cwd()
 const NISH = root
@@ -2989,7 +3067,7 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
     const local = (
       branch,
       {
-        file = "src/x.ts",
+        file = UNKNOWN,
         text = branch,
         message = subject,
         stub = "",
@@ -3063,6 +3141,13 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
           want: 0,
           says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here',
           rest: ["simd"],
+        }),
+        ...local("released", {
+          stub: "released",
+          env: { NISH_BOOTSTRAP: "/seed" },
+          want: 0,
+          says: "wrote to",
+          rest: [],
         }),
         ...local("focused", {
           file: ".github/dependabot.yml",
@@ -3217,11 +3302,11 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
         ...(fs.rmSync(exclude), fs.rmSync(path.join(repo, "loose.txt")), []),
         ...["assume-unchanged", "skip-worktree"].flatMap((flag) => {
           const before = () => {
-            git("update-index", `--${flag}`, "src/x.ts")
-            write("src/x.ts", "not what was committed")
+            git("update-index", `--${flag}`, UNKNOWN)
+            write(UNKNOWN, "not what was committed")
           }
-          const wrong = local(flag, { before, want: 2, says: "Commit or remove:\n  src/x.ts", runs: [] })
-          git("update-index", `--no-${flag}`, "src/x.ts")
+          const wrong = local(flag, { before, want: 2, says: `Commit or remove:\n  ${UNKNOWN}`, runs: [] })
+          git("update-index", `--no-${flag}`, UNKNOWN)
           return wrong
         }),
         ...[
@@ -4428,9 +4513,11 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-sprite.mjs",
+          "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
           // tests/gfx/checks/socket.js mutates the page around it.
           "tests/gfx/checks/socket.js",
@@ -4503,9 +4590,11 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-sprite.mjs",
+          "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
           // tests/gfx/checks/socket.js mutates the page around it.
           "tests/gfx/checks/socket.js",
@@ -4652,9 +4741,10 @@ export const workflowPermissionsSections = async () => {
     )
 
     // The compiler's own lanes are off for a change to a program, so the check
-    // above asks only half their decision. `decide` must still turn each on for
-    // every other file its commands open. A section run by tests/run.js is left
-    // out: a shard runs it when the lane is off.
+    // above asks only half their decision. `decide` must still turn each on, or
+    // defer it to the Release PR by name, for every other file its commands
+    // open. A section run by tests/run.js is left out: a shard runs it when the
+    // lane is off.
     const tree = ciScope.readTree(root)
     const PROGRAM = /^(std|tests\/cases|tests\/link|tests\/differential\/corpus)\//
     const harnessGaps = ciScope.LANES.filter((l) => l.harness).flatMap(({ name }) =>
@@ -4663,20 +4753,16 @@ export const workflowPermissionsSections = async () => {
         .flatMap(([command, files]) =>
           files
             .filter((f) => !PROGRAM.test(f))
-            .filter(
-              (f) =>
-                !ciScope.decide({
-                  event: "pull_request",
-                  files: [{ path: f, status: "modified" }],
-                  jobs: [],
-                  tree,
-                }).lanes[name]
-            )
+            .filter((f) => {
+              const changed = [{ path: f, status: "modified" }]
+              const r = ciScope.decide({ event: "pull_request", files: changed, jobs: [], tree })
+              return !r.lanes[name] && !r.deferred.includes(name)
+            })
             .map((f) => `${name}: ${command}: ${f} leaves it off`)
         )
     )
     check(
-      "ci-scope: a compiler lane comes on for every file its own commands open that is not a program",
+      "ci-scope: a compiler lane comes on, or is deferred by name, for every file its own commands open that is not a program",
       harnessGaps.length === 0,
       harnessGaps.join("\n")
     )
@@ -4848,11 +4934,12 @@ export const workflowPermissionsSections = async () => {
       }
       // The flag has to go with a run of everything, or runtime-net never saves the work.
       const plans = {
-        "a change to the compiler": [planOf("src/cli.ts"), true],
+        "a change to the suite's harness": [planOf("tests/suite/harness.js"), true],
+        "a change to the compiler": [planOf("src/cli.ts"), false],
         "a page of the guide": [planOf("docs/guide/index.md"), false],
         "one link program": [planOf(`tests/link/${net[0]}/main.ts`), false],
         "a library module": [planOf("std/net/http.ts"), false],
-        "a receipt": [planOf("src/cli.ts", "ci-receipt"), false],
+        "a receipt": [planOf("tests/suite/harness.js", "ci-receipt"), false],
       }
       const wrongPlans = Object.entries(plans).flatMap(([name, [planned, want]]) => {
         const flag = ciScope.delegateIr(planned)
@@ -5258,17 +5345,16 @@ export const workflowPermissionsSections = async () => {
     )
 
     // The `runner` job, the whole corpus through the golden runner written in
-    // Nish, runs per release rather than per push: on the Release PR, and in
-    // the run release.yml makes of this workflow at the tag, which its
-    // `release` job needs. On the Release PR that is the run release-lock.yml
-    // dispatches at `release/next` once it is approved.
+    // Nish, runs when a run asks for everything rather than per push: on the
+    // Release PR, in the run release.yml makes of this workflow at the tag,
+    // which its `release` job needs, and under `ci:full`. The ci-scope checks
+    // hold which runs those are; this holds the job to `scope`'s answer.
     // The per-push proof of the runner is the `nishRunner` section above.
     const runnerIf = /^ {4}if: (.*)$/m.exec(ciJob(ciYmlText, "runner"))?.[1] ?? ""
     const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
     check(
-      "ci.yml: the `runner` job runs on the release tag and the Release PR, and release.yml still calls ci.yml",
-      runnerIf ===
-        "github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'" &&
+      "ci.yml: the `runner` job runs unless scope left it out, and release.yml still calls ci.yml",
+      runnerIf === "needs.scope.outputs.runner != 'false'" &&
         /^ {4}uses: \.\/\.github\/workflows\/ci\.yml$/m.test(ciJob(releaseYml, "ci")),
       `runner job's if: ${runnerIf || "(none)"}`
     )
@@ -5324,26 +5410,26 @@ export const workflowPermissionsSections = async () => {
     )
 
     // playground.yml's build runs on a pull request that touches a file it
-    // reads. The reads come from the job's own text: each script its steps name
-    // and what that script runs, build.mjs's imports, and each path build.mjs
-    // joins to the root (a directory counts whole). The compiler's two config
-    // files and the lock are named here, because it finds them by itself.
+    // reads. The job runs playground/cloudflare.sh, the command Cloudflare
+    // deploys the site with, so the reads come from that script's text: each
+    // script it runs, build.mjs's imports, and each path build.mjs joins to the
+    // root (a directory counts whole). The compiler's two config files and the
+    // lock are named here, because it finds them by itself.
     const playgroundYml = fs.readFileSync(path.join(root, ".github", "workflows", "playground.yml"), "utf8")
     const playgroundPaths = ciScope.workflowPaths(playgroundYml)
     const siteJob = ciJob(playgroundYml, "build")
-    const siteScripts = [
-      ...siteJob.matchAll(/^ {8,}(?:run: )?(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm),
-    ].map((m) => m[1])
-    const siteActions = [...siteJob.matchAll(/uses: \.\/(\.github\/actions\/[\w-]+)$/gm)].map((m) => m[1])
+    const siteCommand = fs.readFileSync(path.join(root, "playground", "cloudflare.sh"), "utf8")
+    const siteScripts = [...siteCommand.matchAll(/^(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm)].map(
+      (m) => m[1]
+    )
     const siteBuild = fs.readFileSync(path.join(root, "playground", "build.mjs"), "utf8")
     const siteJoins = [...siteBuild.matchAll(/join\(root, ((?:"[^"]+"(?:, )?)+)/g)]
       .map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((part) => part[1]).join("/"))
       .filter((f) => f !== "build" && !f.startsWith("build/"))
     const siteReads = [
       ".github/workflows/playground.yml",
+      "playground/cloudflare.sh",
       ...siteScripts,
-      ...siteActions.flatMap((dir) => filesUnder(dir)),
-      ".github/apt-mirror.sh",
       "install.sh",
       ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
         ...importsOf(`playground/${f}`),
@@ -5360,7 +5446,6 @@ export const workflowPermissionsSections = async () => {
       ["scripts/fetch-seed.sh", "scripts/nish-compiler.sh", "playground/build.mjs"].every((f) =>
         siteScripts.includes(f)
       ) &&
-        siteActions.length > 0 &&
         ["scripts/build.sh", "src/compile.ts", "std"].every((f) => siteJoins.includes(f)) &&
         ["web/wasi.mjs", "examples/gfx/demos/headers.mjs"].every((f) => siteReads.includes(f)) &&
         siteMisses.length === 0,
@@ -5369,136 +5454,50 @@ export const workflowPermissionsSections = async () => {
         : `missing: ${siteMisses.join(", ") || "none"}; scripts ${siteScripts.join(", ")}; joins ${siteJoins.join(", ")}`
     )
 
-    // The Cloudflare token (SC-36 in docs/security/supply-chain.md) reaches one
-    // step: the deploy job's last, after wrangler is installed without scripts.
-    // `deploy` is an input no pull request can set, and the job's `if:` refuses
-    // a pull request besides.
+    // Cloudflare builds and deploys the site itself (SC-36 in
+    // docs/security/supply-chain.md), so the pull request's build is the proof
+    // that its command works: the job runs that script and nothing else, on the
+    // Ubuntu release the script unpacks packages for.
     const uncommented = (text) => text.replace(/^\s*#.*$/gm, "")
-    const siteYml = uncommented(playgroundYml)
-    const siteDeploy = ciJob(playgroundYml, "deploy")
-    const deploySteps = stepsOf(siteDeploy)
-    const lastStep = deploySteps.at(-1) ?? ""
-    const tokenUses = (siteYml.match(/\bsecrets\b(?!:)/g) ?? []).length
-    /** A step's `run: |` script, its YAML indent off. A step without one reads as `exit 0`, which fails its check. */
-    const runScriptOf = (step) =>
-      /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+    const siteRuns = [...uncommented(siteJob).matchAll(/^ {6,8}(?:- )?run: (.*)$/gm)].map((m) => m[1])
     check(
-      "playground.yml: only the last step of `deploy` sees the Cloudflare secrets, and no pull request runs it",
-      /^ {4}if: \$\{\{ inputs\.deploy && github\.event_name != 'pull_request' \}\}$/m.test(siteDeploy) &&
-        tokenUses === 2 &&
-        /^ {10}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(lastStep) &&
-        /^ {10}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(lastStep) &&
-        /wrangler\.js pages deploy /.test(lastStep) &&
-        !/wrangler(?:\.js)? pages deploy /.test(siteYml.replace(lastStep, "")) &&
-        deploySteps.some((s) => /^ {8}run: npm ci --ignore-scripts --prefix playground\/deploy$/m.test(s)) &&
-        !/npx|npm (?:i|install|exec)\b/.test(siteYml),
-      `secrets named ${tokenUses} times; the last deploy step:\n${lastStep}`
+      "playground.yml: the build runs Cloudflare's own command, and only that, on Ubuntu 24.04",
+      siteRuns.join("\n") === "bash playground/cloudflare.sh" &&
+        /^ {4}runs-on: ubuntu-24\.04$/m.test(siteJob) &&
+        !/continue-on-error/.test(uncommented(playgroundYml)),
+      `runs: ${siteRuns.join(" | ") || "(none)"}`
     )
 
-    // What the token's job runs is wrangler and nothing of the checkout: it
-    // fetches playground/deploy/ alone, uses GitHub's own actions, and its two
-    // commands are the install and the deploy.
-    const deployCheckout = deploySteps.filter((s) => /uses: actions\/checkout@/.test(s))
-    const deployUses = [...siteDeploy.matchAll(/\buses: (\S+)/g)].map((m) => m[1])
+    // The repository holds no secret a workflow reads: npm trusts release.yml's
+    // identity, and Cloudflare reads the repository rather than being sent to.
+    const workflowsDir = path.join(root, ".github", "workflows")
+    const secretReads = fs
+      .readdirSync(workflowsDir)
+      .filter((file) =>
+        /\bsecrets\b/.test(uncommented(fs.readFileSync(path.join(workflowsDir, file), "utf8")))
+      )
     check(
-      "playground.yml: `deploy` checks out playground/deploy/ alone and runs none of the checkout's code",
-      deployCheckout.length === 1 &&
-        /^ {10}sparse-checkout: \/playground\/deploy\/$/m.test(deployCheckout[0]) &&
-        /^ {10}sparse-checkout-cone-mode: false$/m.test(deployCheckout[0]) &&
-        /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
-        deployUses.length > 0 &&
-        deployUses.every((u) =>
-          /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)
-        ) &&
-        (siteDeploy.match(/\brun:/g) ?? []).length === 2 &&
-        (runScriptOf(lastStep).match(/\b(?:node|npm|bash|sh|source) .*/g) ?? []).join("\n") ===
-          'node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \\',
-      `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
+      "no workflow reads a repository secret or passes one on",
+      secretReads.length === 0,
+      `these name \`secrets\`: ${secretReads.join(", ")}`
     )
 
-    // What is deployed comes from main or a release's tag, and from no cache
-    // another run saved (SC-30 in docs/security/supply-chain.md).
-    const siteSteps = stepsOf(siteJob)
-    const refStep = siteSteps[0] ?? ""
-    const refScript = runScriptOf(refStep)
-    const refused = spawnSync("bash", ["-e", "-c", refScript], {
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
-    })
-    const aptSteps = siteSteps.filter((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s))
-    check(
-      "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
-      refStep.includes(
-        "if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}"
-      ) &&
-        refused.status === 1 &&
-        /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
-        /^ {4}needs: build$/m.test(siteDeploy) &&
-        !/continue-on-error/.test(siteYml) &&
-        aptSteps.length > 0 &&
-        aptSteps.every((s) => /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(s)) &&
-        !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(siteYml),
-      `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptSteps.join("\n")}`
-    )
-
-    // The step names each missing secret and fails before wrangler starts. Run
-    // here with a `wrangler` that records that it was reached.
-    const deployScript = runScriptOf(lastStep)
-    const deployDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-playground-deploy-"))
-    const wranglerBin = path.join(deployDir, "node_modules", "wrangler", "bin")
-    fs.mkdirSync(wranglerBin, { recursive: true })
-    fs.writeFileSync(
-      path.join(wranglerBin, "wrangler.js"),
-      'console.log("wrangler", ...process.argv.slice(2))\n'
-    )
-    const runDeploy = (secrets) =>
-      spawnSync("bash", ["-e", "-c", deployScript], {
-        cwd: deployDir,
-        encoding: "utf8",
-        env: {
-          PATH: process.env.PATH,
-          RUNNER_TEMP: "/tmp/r",
-          GITHUB_SHA: "abc",
-          GITHUB_REF_NAME: "v1",
-          ...secrets,
-        },
-      })
-    const without = runDeploy({ CLOUDFLARE_API_TOKEN: "", CLOUDFLARE_ACCOUNT_ID: "" })
-    const half = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "" })
-    const both = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a" })
-    fs.rmSync(deployDir, { recursive: true, force: true })
-    check(
-      "playground.yml: the deploy step fails naming each secret that is not set, before wrangler runs",
-      without.status === 1 &&
-        /::error::.*CLOUDFLARE_API_TOKEN is not set/.test(without.stdout) &&
-        /::error::.*CLOUDFLARE_ACCOUNT_ID is not set/.test(without.stdout) &&
-        !/^wrangler /m.test(without.stdout) &&
-        half.status === 1 &&
-        !/CLOUDFLARE_API_TOKEN is not set/.test(half.stdout) &&
-        !/^wrangler /m.test(half.stdout) &&
-        both.status === 0 &&
-        /^wrangler pages deploy \/tmp\/r\/dist --project-name \S+ --branch main /m.test(both.stdout),
-      [without, half, both].map((r) => `exit ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
-    )
-
-    // release.yml deploys beside `npm`: once `release` has published, with both
-    // secrets passed by name, and with no job waiting on the deploy.
-    const sitePublish = ciJob(releaseYml, "playground")
-    const waiters = [...uncommented(releaseYml).matchAll(/^ {4}needs: (.*)$/gm)].filter((m) =>
-      /\bplayground\b/.test(m[1])
+    // The Worker serves the directory build.mjs writes, runs no code, and
+    // answers a missing path with 404.html and not with the page.
+    const siteWorker = JSON.parse(
+      fs
+        .readFileSync(path.join(root, "playground", "wrangler.jsonc"), "utf8")
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/,(\s*[}\]])/g, "$1")
     )
     check(
-      "release.yml: `playground` deploys after `release`, passes its two secrets by name, and nothing waits on it",
-      /^ {4}needs: \[release\]$/m.test(sitePublish) &&
-        /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m.test(sitePublish) &&
-        /^ {4}uses: \.\/\.github\/workflows\/playground\.yml$/m.test(sitePublish) &&
-        /^ {6}deploy: true$/m.test(sitePublish) &&
-        (sitePublish.match(/\$\{\{ secrets\./g) ?? []).length === 2 &&
-        /^ {6}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(sitePublish) &&
-        /^ {6}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(sitePublish) &&
-        !/secrets: inherit/.test(uncommented(releaseYml)) &&
-        waiters.length === 0,
-      `${waiters.length} jobs need it; the job:\n${sitePublish}`
+      "playground/wrangler.jsonc: the Worker serves playground/dist, runs no script and answers a missing path with 404",
+      siteWorker.name === "nish-playground" &&
+        siteWorker.main === undefined &&
+        siteWorker.assets.directory === "./dist" &&
+        siteWorker.assets.not_found_handling === "404-page" &&
+        /^let dist = join\(here, "dist"\)$/m.test(siteBuild),
+      JSON.stringify(siteWorker)
     )
   }
   if (selects("nish-cmp-main", "release.yml", "ci.yml")) {
@@ -5513,9 +5512,8 @@ export const workflowPermissionsSections = async () => {
   // to publishing only behind a `ci` that passed or a verdict that named a run.
   if (selects("ci.yml", "ci-verdict", "release.yml")) {
     // The verdict trusts a dispatched `release/next` run to have run what the
-    // tag's run would: every lane (the ci-scope checks) and `runner` (its `if:`,
-    // pinned above). That holds only while nothing else in ci.yml reads the ref
-    // or the event, so a new read has to be weighed here before it lands.
+    // tag's run would: every lane and `runner` (the ci-scope checks). That holds
+    // only while nothing else in ci.yml reads the ref or the event, so a new read has to be weighed here before it lands.
     const refReadRe = /github\.(?:ref|head_ref|ref_type|ref_name|base_ref|event_name|event\.)/
     const refReads = fs
       .readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8")
@@ -5527,10 +5525,6 @@ export const workflowPermissionsSections = async () => {
       (l) =>
         l ===
         "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}",
-      (l) =>
-        l ===
-        "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
-      (l) => l.startsWith("[\"runtime-net\"${{ !(github.ref_type == 'tag'"), // the gate's expected skips
       // the gate's name, which a pull request's run on release/next does not get
       (l) =>
         l ===
@@ -5562,7 +5556,7 @@ export const workflowPermissionsSections = async () => {
     ]
     const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
     check(
-      "ci.yml: only the concurrency group, the `runner` job, the gate, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
+      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
       unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
       `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
     )

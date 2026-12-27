@@ -60,8 +60,6 @@ permissions:
   # Dispatch release.yml at the tag this job pushes, and delete the Release
   # PR's waiting runs.
   actions: write
-  # gh attestation verify, for the seed the break-web rebuild fetches.
-  attestations: read
 
 concurrency:
   group: release-pr
@@ -219,47 +217,14 @@ jobs:
             fs.writeFileSync(b, fs.readFileSync(b,"utf8").replace(
               /export const VERSION: string = "[^"]*"/,
               `export const VERSION: string = "${v}"`));
+            // The docs site has the version in a file of its own, which the
+            // break-web section compares with the compiler. v0.40.0 left it
+            // behind, and its release stopped at the CI run of its tag.
+            const s="docs/site/break/version.mjs";
+            fs.writeFileSync(s, fs.readFileSync(s,"utf8").replace(
+              /export const version = "[^"]*"/,
+              `export const version = "${v}"`));
           ' "$next"
-
-      # The docs site's break game is committed with the compiler's --help and
-      # --version written into it: docs/site/break/shell.mjs and manifest.json,
-      # and examples/break-web/help.ts, which game.wasm is compiled from.
-      # tests/run.js's break-web section fails when they are not what the
-      # compiler says, so the bump above has to rebuild them in the same pull
-      # request. v0.40.0 is what happens otherwise: tagged with the game still
-      # saying 0.39.0, its release stopped at the tag's own CI and published
-      # nothing. The compiler is built from the bumped src/ by the last
-      # release's seed, as ci.yml builds it; --ignore-scripts because this job
-      # holds a token that pushes.
-      - name: Install LLVM 18 + lld
-        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
-        timeout-minutes: 5
-        uses: ./.github/actions/apt-install
-        with:
-          packages: clang-18 lld-18 llvm-18
-
-      - name: Link the LLVM 18 tools by their plain names
-        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
-        run: |
-          bin="$RUNNER_TEMP/llvm-bin"
-          mkdir -p "$bin"
-          for tool in clang clang++ llc llvm-as llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld; do
-            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
-          done
-          echo "$bin" >> "$GITHUB_PATH"
-
-      - name: Rebuild the break game at the new version
-        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NISH_REQUIRE_ATTESTATION: "1"
-        run: |
-          npm ci --ignore-scripts
-          bash scripts/fetch-seed.sh
-          npm run build
-          build/nish --version
-          node examples/break-web/build.mjs
-          node examples/break-web/build.mjs --check
 
       - name: Open or refresh the Release pull request
         id: push
@@ -279,15 +244,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add -A
+          # By name, and nothing else may have changed. An approved Release PR
+          # stays at one commit while main moves on, so a file both of them
+          # write is a merge conflict on the release: these are the files, and
+          # the lines in them, that no other pull request writes. A build, or
+          # anything else generated from main, does not belong here: put its
+          # version in a file of its own, as docs/site/break/version.mjs is.
+          git add CHANGELOG.md changelog package.json package-lock.json src/driver/branding.ts docs/site/break/version.mjs
+          stray="$(git status --porcelain | grep -v '^[AM]  ' || true)"
+          if [ -n "$stray" ]; then
+            echo "::error title=Release PR not refreshed::the release changed a file that main changes too, and the two would conflict: $(printf '%s' "$stray" | tr '\n' ' ')"
+            exit 1
+          fi
           if git diff --cached --quiet; then
             echo "::notice::nothing to release"
             exit 0
           fi
           git commit -m "$title"
 
-          # The rebuild above takes minutes, and an approval in them wins: the
-          # lock is read again here.
+          # An approval since the lock was read wins, so it is read again here.
           lock="$RUNNER_TEMP/lock"
           GITHUB_OUTPUT="$lock" node scripts/release-lock.mjs state
           if grep -qx 'locked=true' "$lock"; then

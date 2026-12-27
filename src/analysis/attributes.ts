@@ -2557,13 +2557,29 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // construction; if it named exclusions instead, the next pointer-shaped type
   // would be admitted by a case nobody remembered to write, and a wrong
   // attribute is undefined behaviour rather than a missed optimisation.
-  const inner = table.stripNull(type)
+  const inner = pointerTarget(table, table.stripNull(type))
   if (table.isResult(inner)) {
     // An all-scalar `Result` travels by value everywhere but a host boundary,
     // so no pointer fact is claimed for it on either side.
     return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
-  return table.isStruct(inner) || table.isArray(inner)
+  // A `Dyn<I>` of several classes is `{ i32, I* }`: its facts are for the
+  // escape proof, which follows it into its dispatcher's arms (§2.5), and the
+  // emitter claims no pointer attribute for an aggregate.
+  return table.isStruct(inner) || table.isArray(inner) || table.isDyn(inner)
+}
+
+/**
+ * The type a param's pointer points at: itself, except a `Dyn<I>` whose set
+ * is one class, which lowers to that class's own pointer
+ * (docs/wp60-dyn-dispatch.md §2.3) and so has its facts.
+ */
+const pointerTarget = (table: TypeTable, type: i32): i32 => {
+  if (table.hasDyn && table.isDyn(type)) {
+    const sole = table.dynSole(table.dynInterface(type))
+    return sole >= 0 ? sole : type
+  }
+  return type
 }
 
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
@@ -5693,8 +5709,8 @@ const collectStatedFacts = (
       facts.pointerParams.push(
         new PointerParamFacts(
           sig.paramNames[i],
-          structSize(program, table, opts, table.stripNull(type)),
-          pointerAlign(program, table, type)
+          structSize(program, table, opts, pointerTarget(table, table.stripNull(type))),
+          pointerAlign(program, table, pointerTarget(table, type))
         )
       )
     }
@@ -5848,12 +5864,12 @@ const collectStatedFacts = (
   // tail (`emitParamRangeChecks`). Its callers keep the tail they recorded for
   // the entry they no longer check, which is sound and costs nothing: they call
   // this function, and it calls the same two.
-  // WP51: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
+  // WP51, WP60: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
   // a debug build checks a dispatcher's tag on entry, which may panic
   // (`emitTagCheck`). Its body, a `switch` of direct calls, says neither.
-  if (sig.dispatcher && sig.refMembers.length === 0) {
+  if (sig.isDispatcher() && sig.refMembers.length === 0) {
     facts.hasTrap = true
-  } else if (sig.dispatcher && opts.profile === "debug") {
+  } else if (sig.isDispatcher() && opts.profile === "debug") {
     const tail: string[] = []
     panicTailCallees(tail)
     collector.addCallees(tail)
@@ -6740,10 +6756,11 @@ export const analyzeFunctions = (
  * free no block, so every call would leak one. An exported function a host is
  * described therefore frees them itself, where it is `contained`: nothing it
  * allocated is reachable once it returns except through its answer. A function
- * whose answer may keep a builder, a closure that captured one included, is
- * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
- * but `described` is set on a module's private functions too, and one of those
- * may give its caller the builder it made.
+ * whose answer may keep a builder, a closure that captured one or a `Dyn<I>`
+ * over a class that holds one included, is left out: `refuseBuilders` in
+ * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
+ * module's private functions too, and one of those may give its caller the
+ * builder it made.
  */
 const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
   let made = false
@@ -6764,6 +6781,7 @@ const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: Fac
         f.contained &&
         sig.described &&
         !sig.suspends() &&
+        !table.isDyn(sig.returnType) &&
         !mayKeepBuilder(programs, table, sig.returnType)
       ) {
         f.builderScope = true
@@ -9470,7 +9488,7 @@ export const paramAttributes = (
   // See the header comment: every pointer fact here is proved by `collectFacts`
   // plus the `pointerParams` fixpoint in `analyzeFunctions`.
   const pointer = f.pointerParam(name)
-  const kind = table.kindOf(type)
+  const kind = table.kindOf(pointerTarget(table, type))
   if (type === T_BOOL) {
     attrs.push("zeroext") // `boolean` is i1; the C ABI wants it zero-extended
     return attrs

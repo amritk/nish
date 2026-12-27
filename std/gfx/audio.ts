@@ -1,11 +1,12 @@
 /**
  * `nish/gfx/audio` — the sounds a `nish/gfx` game plays: made once with
- * `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and
- * played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with
- * its own volume and pan. `gfxPlaySoundWith` also sets how fast the sound runs
- * and a low-pass filter, for a pitch or a sound behind a wall. The voices'
- * sum is held within -1 to 1 by a soft limit that leaves one up to 0.8 as it
- * is, and `gfxMasterVolume` scales it before that limit.
+ * `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound` or
+ * `gfxAddSound32`, and played by id with `gfxPlaySound` on one of
+ * `GFX_VOICES` voices, each with its own volume and pan. `gfxPlaySoundWith`
+ * also sets how fast the sound runs and a low-pass filter, for a pitch or a
+ * sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit
+ * that leaves one up to 0.8 as it is, and `gfxMasterVolume` scales it before
+ * that limit.
  *
  * The module only writes requests into storage; the runner plays them after
  * each window turn, as it plays `gfxPadRumble`'s: natively through an SDL
@@ -126,6 +127,50 @@ export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
     const to: i32 = start + i
     if (to >= 0 && to < GFX_SOUND_SAMPLES_MAX && i < toI32(samples.length)) {
       GFX_SOUND_POOL[to] = toF32(gfxSample(samples[i]))
+    }
+  }
+  GFX_SOUND_TABLE[at] = toF64(start)
+  GFX_SOUND_TABLE[at + 1] = toF64(length)
+  GFX_SOUND_TABLE[at + 2] = toF64(rate)
+  GFX_AUDIO[0] = toF64(id + 1)
+  GFX_AUDIO[1] = toF64(start + length)
+  return id
+}
+
+/**
+ * `gfxAddSound` for samples held as `f32[]`: the same sound stores the same
+ * samples and is refused for the same reasons.
+ *
+ * @param samples the sound, one channel
+ * @param rate its sample rate in Hz, `GFX_SOUND_RATE_MIN` to `GFX_SOUND_RATE_MAX`
+ * @returns the sound's id from 0, or `GFX_NO_SOUND` for no samples, a rate out
+ *   of range, a `GFX_SOUND_MAX + 1`th sound or one past `GFX_SOUND_SAMPLES_MAX`
+ */
+export const gfxAddSound32 = (samples: readonly f32[], rate: i32): i32 => {
+  const id: i32 = toI32(GFX_AUDIO[0])
+  const start: i32 = toI32(GFX_AUDIO[1])
+  const length: i32 = toI32(samples.length)
+  if (length < 1 || rate < GFX_SOUND_RATE_MIN || rate > GFX_SOUND_RATE_MAX) {
+    return GFX_NO_SOUND
+  }
+  if (
+    id < 0 ||
+    id >= GFX_SOUND_MAX ||
+    start < 0 ||
+    start > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX - start
+  ) {
+    return GFX_NO_SOUND
+  }
+  const at: i32 = id * GFX_SOUND_WORDS
+  if (at + 2 >= toI32(GFX_SOUND_TABLE.length) || length > toI32(GFX_SOUND_POOL.length) - start) {
+    return GFX_NO_SOUND
+  }
+  for (let i: i32 = 0; i < length; i++) {
+    const to: i32 = start + i
+    if (to >= 0 && to < GFX_SOUND_SAMPLES_MAX && i < toI32(samples.length)) {
+      GFX_SOUND_POOL[to] = toF32(gfxSample(toF64(samples[i])))
     }
   }
   GFX_SOUND_TABLE[at] = toF64(start)

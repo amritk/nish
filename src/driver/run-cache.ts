@@ -25,7 +25,7 @@
 // terms. It is a cache of what a link reads, so this key does not mention it.
 
 import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
-import { EmittedModule } from "./compilation"
+import { addOnce, EmittedModule } from "./compilation"
 import { dirname } from "../support/paths"
 import { hexDigitLower, StringBuilder } from "../support/strings"
 import { WINDOWS_TRIPLE } from "../codegen/target"
@@ -226,18 +226,40 @@ const anyCallsGfx = (modules: EmittedModule[]): boolean => {
   return false
 }
 
+/** One C file a link compiles beside the runtime, by its real path. */
+export class LinkSource {
+  path: string
+  /**
+   * What `scripts/build.sh` is told after the source, `--link-include <dir>`
+   * and `--link-define <define>`: its own package's, and no other source's.
+   */
+  flags: string[]
+
+  constructor(path: string, flags: string[]) {
+    this.path = path
+    this.flags = flags
+  }
+}
+
 /**
- * What a link adds beyond the program and the runtime (WP66 S7): the C
- * libraries it passes to `-l`, the C files it compiles beside the runtime
- * (absolute paths, each inside the package that named it), and the standard
+ * What a link adds beyond the program and the runtime (WP66 S7, WP99 S11): the
+ * C libraries it passes to `-l`, the C files it compiles beside the runtime
+ * (absolute paths, each inside the package that named it), the prebuilt files
+ * it links as they are, where it looks for a library, and the standard
  * library's own entry, SQLite, which is linked when the IR calls it
- * (`anyCallsSqlite`) rather than because a manifest asks. The libraries and
- * sources are the root's own plus what it granted its dependencies, each once,
- * in the order they were first named.
+ * (`anyCallsSqlite`) rather than because a manifest asks. Everything else is
+ * the root's own plus what it granted its dependencies, each once, in the
+ * order it was first named.
  */
 export class LinkSet {
   libraries: string[]
-  sources: string[]
+  /** The directories `-L` names, absolute. */
+  libraryDirs: string[]
+  /** The static libraries and objects, by their real paths. */
+  prebuilt: string[]
+  frameworks: string[]
+  rpaths: string[]
+  sources: LinkSource[]
   /** Every file other than a source that a source's compile reads, by `--link-depends`. */
   includes: string[]
   /** Whether some source's reads could not be listed, so no cached binary is trusted. */
@@ -246,31 +268,38 @@ export class LinkSet {
 
   constructor() {
     this.libraries = []
+    this.libraryDirs = []
+    this.prebuilt = []
+    this.frameworks = []
+    this.rpaths = []
     this.sources = []
     this.includes = []
     this.includesUnlisted = false
     this.sqlite = false
   }
 
-  /** Add `name` unless it is there already. */
-  addLibrary(name: string): void {
-    if (this.libraries.indexOf(name) < 0) {
-      this.libraries.push(name)
+  /**
+   * Add the source at `path`, compiled with `flags`, once. False when it is
+   * there with other flags: two compiles of it would define each symbol twice.
+   */
+  addSource(path: string, flags: string[]): boolean {
+    for (const source of this.sources) {
+      if (source.path === path) {
+        return source.flags.join("\n") === flags.join("\n")
+      }
     }
-  }
-
-  /** Add the source at `path` unless it is there already. */
-  addSource(path: string): void {
-    if (this.sources.indexOf(path) < 0) {
-      this.sources.push(path)
-    }
+    this.sources.push(new LinkSource(path, flags))
+    return true
   }
 
   /** Add the file at `path`, one a source's compile reads, unless it is there already. */
   addInclude(path: string): void {
-    if (this.sources.indexOf(path) < 0 && this.includes.indexOf(path) < 0) {
-      this.includes.push(path)
+    for (const source of this.sources) {
+      if (source.path === path) {
+        return
+      }
     }
+    addOnce(this.includes, path)
   }
 }
 
@@ -358,20 +387,68 @@ export const makeRulePaths = (text: string): string[] | null => {
  * them is one too. When some source's reads could not be listed, a line
  * that says so, and the run links afresh whatever the cache holds rather
  * than trust a key that may miss a read (docs/security/package-link.md,
- * PL-6). Empty for a
- * link that names none, so every key from before WP66 S7 is the bytes it was.
+ * PL-6). Then what WP99 S11 added, each line only when the link has one: the
+ * flags of each source, the prebuilt files with their bytes' hash, the
+ * frameworks and run paths, and for each library directory the names in it and
+ * the hash of every file a named library could be there, so a library
+ * rebuilt in place, or one that now shadows another, is a different binary.
+ * Empty for a link that names none, so every key from before WP66 S7 is the
+ * bytes it was.
  */
 export const linkSetLines = (links: LinkSet): string => {
   const key = new StringBuilder()
   for (const name of links.libraries) {
     key.add(`link-library ${name}\n`)
   }
-  addFileLines(key, "link-source", links.sources, 0)
+  const sources = links.sources.map((source) => source.path)
+  addFileLines(key, "link-source", sources, 0)
   addFileLines(key, "link-include", links.includes, 0)
   if (links.includesUnlisted) {
     key.add("link-include-unlisted\n")
   }
+  for (const source of links.sources) {
+    if (source.flags.length > 0) {
+      key.add(`link-flags ${source.flags.length} ${source.path.length} ${source.path}\n`)
+      addWordLines(key, "link-flag", source.flags)
+    }
+  }
+  addFileLines(key, "link-prebuilt", links.prebuilt, 0)
+  addWordLines(key, "link-framework", links.frameworks)
+  addWordLines(key, "link-rpath", links.rpaths)
+  addDirectoryLines(key, links, 0)
   return key.toText()
+}
+
+/** A `<tag> <length> <word>` line for each of `words`; the length ends a word that holds a newline. */
+const addWordLines = (key: StringBuilder, tag: string, words: string[]): void => {
+  for (const word of words) {
+    key.add(`${tag} ${word.length} ${word}\n`)
+  }
+}
+
+/**
+ * The lines of each library directory of `links` from `at` on. Every library
+ * the link names is asked for in every directory, by each name a linker gives
+ * it, and one that is not there says so (`-`). Recursive for the reason
+ * `addFileLines` is.
+ */
+const addDirectoryLines = (key: StringBuilder, links: LinkSet, at: i32): void => {
+  if (at < 0 || at >= links.libraryDirs.length) {
+    return
+  }
+  const dir = links.libraryDirs[at]
+  const read = readdirSync(dir)
+  const names: string[] | null = read.isOk() ? read.value : null
+  key.add(`link-dir ${dir.length} ${dir} ${names === null ? "-" : sha256Hex(names.join("\n"))}\n`)
+  const files: string[] = []
+  for (const name of links.libraries) {
+    files.push(`${dir}/lib${name}.so`)
+    files.push(`${dir}/lib${name}.a`)
+    files.push(`${dir}/lib${name}.dylib`)
+    files.push(`${dir}/lib${name}.tbd`)
+  }
+  addFileLines(key, "link-dir-library", files, 0)
+  addDirectoryLines(key, links, at + 1)
 }
 
 /**

@@ -377,7 +377,7 @@ const addRawBounds = (c: SchemaConstraints, b: NumberBounds, step: string): void
 }
 
 /** The first integer type that holds everything from `low` to `high`, either of which may be "", or "". */
-const narrowed = (low: string, high: string): string => {
+export const narrowed = (low: string, high: string): string => {
   if (low.length > 0 && high.length > 0) {
     for (const type of INT_TYPES()) {
       if (integerHolds(type, low) && integerHolds(type, high)) {

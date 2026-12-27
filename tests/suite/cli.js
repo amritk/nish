@@ -824,7 +824,7 @@ export const termSections = async () => {
       // draw in ascii, whose frames are small enough to keep both openings. The stage
       // run pauses before F4 so the reopened stage can be held to the one it left;
       // 120 frames is past the title's outro at any rate the relay draws. The play and
-      // stage runs skip the opening (the help falling apart) with a space at frame 2,
+      // stage runs skip the opening (the wall being carved) with a space at frame 2,
       // so the title is up by frame 5. Each run keeps its settings in a config
       // directory of its own, never the real `~/.config/nish/break`.
       const configs = [0, 1, 2].map(() => fs.mkdtempSync(path.join(os.tmpdir(), "nish-break-config-")))
@@ -6410,7 +6410,7 @@ export const main = (): i32 => {
           "zlib-each":
             "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
           "request-slot":
-            "std/net/http-server.ts:292:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+            "std/net/http-server.ts:301:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
         }
         for (const [base, want] of Object.entries(holderWant)) {
           const file = `tests/layout/compact-bench/${base}.ts`
@@ -7561,6 +7561,391 @@ export const main = (): i32 => {
             escaped.stdout === "" &&
             escaped.stderr.includes("`c/mul.c` is no file inside the package"),
           escaped.stdout + escaped.stderr
+        )
+
+        // ---- WP99 S11: the other keys of `nish.link` --------------------------------
+        // One program that needs every key a native link takes: an archive, an object,
+        // a source with a define and a header directory, a library found in a
+        // `libraryDirs` directory, and one whose flags `pkg-config` prints. The
+        // `pkg-config` is a script on PATH that prints a file, so an answer is exactly
+        // what a check wrote. Each input is then changed alone: the IR is the same, so
+        // a run that answered the old number would be a key that misses that input.
+        const keysDir = path.join(pkgDir, "keys")
+        const keysBin = path.join(pkgDir, "keys-bin")
+        const keysCache = path.join(pkgDir, "keys-cache")
+        const pcAnswer = path.join(pkgDir, "pc-answer")
+        const pcAsked = path.join(pkgDir, "pc-asked")
+        for (const dir of ["src", "inc", "built", "libs"]) {
+          fs.mkdirSync(path.join(keysDir, dir), { recursive: true })
+        }
+        fs.mkdirSync(keysBin, { recursive: true })
+        fs.writeFileSync(
+          path.join(keysBin, "pkg-config"),
+          `#!/bin/sh\necho "$*" >> "$PC_ASKED"\nif [ ! -f "$PC_ANSWER" ]; then echo "no such package" >&2; exit 1; fi\ncat "$PC_ANSWER"\n`,
+          { mode: 0o755 }
+        )
+        const keysWrite = (rel, text) => fs.writeFileSync(path.join(keysDir, rel), text)
+        const keysTool = (tool, args) => {
+          const ran = spawnSync(tool, args, { encoding: "utf8", cwd: keysDir })
+          if (ran.status !== 0) {
+            throw new Error(`package-link: ${tool} ${args.join(" ")} failed: ${ran.stderr}`)
+          }
+        }
+        const keysObject = (rel, name, answer) => {
+          keysWrite("src/built.c", `int ${name}(void) { return ${answer}; }\n`)
+          keysTool("clang", ["-c", "src/built.c", "-o", rel])
+        }
+        const keysArchive = (rel, name, answer) => {
+          keysObject("built/member.o", name, answer)
+          fs.rmSync(path.join(keysDir, rel), { force: true })
+          keysTool("ar", ["rcs", rel, "built/member.o"])
+        }
+        keysArchive("built/libarchive.a", "pkg_link_archive", 1)
+        keysObject("built/object.o", "pkg_link_object", 2)
+        keysArchive("libs/libnishpkgdir.a", "pkg_link_dir", 3)
+        keysWrite("inc/bias.h", "#define PKG_LINK_BIAS 4\n")
+        keysWrite(
+          "src/flags.c",
+          '#include "bias.h"\nint pkg_link_header(void) { return PKG_LINK_BIAS; }\nint pkg_link_define(void) { return PKG_LINK_DEFINE; }\nint pkg_link_config(void) { return PKG_LINK_CONFIG; }\n'
+        )
+        fs.writeFileSync(pcAnswer, "-DPKG_LINK_CONFIG=6\n")
+        const keysNames = ["archive", "object", "dir", "header", "define", "config"]
+        keysWrite(
+          "lib.ts",
+          keysNames
+            .map(
+              (name) =>
+                `declare function pkg_link_${name}(): i32\n\nexport const ${name}Answer = (): i32 => {\n  return pkg_link_${name}()\n}\n`
+            )
+            .join("\n")
+        )
+        keysWrite(
+          "main.ts",
+          `import { ${keysNames.map((name) => `${name}Answer`).join(", ")} } from "./lib"\n\nexport const main = (): i32 => {\n  console.log(\`${keysNames.map((name) => `\${${name}Answer()}`).join(" ")}\`)\n  return 0\n}\n`
+        )
+        const keysLink = {
+          staticLibraries: ["built/libarchive.a"],
+          objects: ["built/object.o"],
+          libraryDirs: ["libs"],
+          libraries: ["nishpkgdir"],
+          includeDirs: ["inc"],
+          defines: ["PKG_LINK_DEFINE=5"],
+          pkgConfig: ["nish-keys"],
+          sources: ["src/flags.c"],
+        }
+        const keysManifest = (link) =>
+          keysWrite("package.json", JSON.stringify({ name: "pkg-link-keys", private: true, nish: { link } }))
+        const keysNish = (args, env = {}) =>
+          spawnNish(args, {
+            cwd: keysDir,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              PATH: `${keysBin}${path.delimiter}${process.env.PATH}`,
+              PC_ANSWER: pcAnswer,
+              PC_ASKED: pcAsked,
+              XDG_CACHE_HOME: keysCache,
+              ...env,
+            },
+          })
+        const keysShown = (ran) => `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+        const keysCached = () =>
+          fs
+            .readdirSync(keysCache, { recursive: true })
+            .map((f) => path.join(keysCache, String(f)))
+            .filter((f) => fs.statSync(f).isFile())
+            .map((f) => `${f} ${fs.statSync(f).mtimeMs}`)
+            .sort()
+            .join("\n")
+        keysManifest(keysLink)
+        const keysFirst = keysNish(["run", "main.ts"])
+        const keysFiles = keysCached()
+        const keysAgain = keysNish(["run", "main.ts"])
+        check(
+          "package-link: a program that needs an archive, an object, a library directory, a header directory, a define and pkg-config's answer links and runs, and an unchanged run is a hit",
+          keysFirst.status === 0 &&
+            keysFirst.stdout === "1 2 3 4 5 6\n" &&
+            keysAgain.status === 0 &&
+            keysAgain.stdout === "1 2 3 4 5 6\n" &&
+            keysFiles.length > 0 &&
+            keysCached() === keysFiles &&
+            fs.readFileSync(pcAsked, "utf8") === "--cflags --libs nish-keys\n".repeat(2),
+          `${keysShown(keysFirst)}${keysShown(keysAgain)}--- cache\n${keysFiles}\n--- then\n${keysCached()}`
+        )
+        for (const [what, change, want] of [
+          [
+            "a static library",
+            () => keysArchive("built/libarchive.a", "pkg_link_archive", 10),
+            "10 2 3 4 5 6\n",
+          ],
+          ["an object", () => keysObject("built/object.o", "pkg_link_object", 20), "10 20 3 4 5 6\n"],
+          [
+            "a library in a `libraryDirs` directory",
+            () => keysArchive("libs/libnishpkgdir.a", "pkg_link_dir", 30),
+            "10 20 30 4 5 6\n",
+          ],
+          [
+            "a header in an `includeDirs` directory",
+            () => keysWrite("inc/bias.h", "#define PKG_LINK_BIAS 40\n"),
+            "10 20 30 40 5 6\n",
+          ],
+          [
+            "a define",
+            () => keysManifest({ ...keysLink, defines: ["PKG_LINK_DEFINE=50"] }),
+            "10 20 30 40 50 6\n",
+          ],
+          [
+            "what `pkg-config` prints",
+            () => fs.writeFileSync(pcAnswer, "-DPKG_LINK_CONFIG=60\n"),
+            "10 20 30 40 50 60\n",
+          ],
+        ]) {
+          change()
+          const changed = keysNish(["run", "main.ts"])
+          check(
+            `package-link: a change to ${what}, and nothing else, links again`,
+            changed.status === 0 && changed.stdout === want,
+            keysShown(changed)
+          )
+        }
+
+        // Every word `pkg-config` prints is checked as a manifest's entry is, and one
+        // that is not a plain `-I`, `-D`, `-L` or `-l` refuses the whole answer.
+        for (const [answer, problem] of [
+          ["-DPKG_LINK_CONFIG=6 -Wl,-rpath,/tmp", "`-Wl,-rpath,/tmp`"],
+          ["-DPKG_LINK_CONFIG=6 -pthread", "`-pthread`"],
+          ["-DPKG_LINK_CONFIG=6 -framework Cocoa", "`-framework`"],
+          ["-DPKG_LINK_CONFIG=6 /usr/lib/libz.a", "`/usr/lib/libz.a`"],
+          ["-DPKG_LINK_CONFIG=6 -Iinc", "`-Iinc`"],
+          ["-DPKG_LINK_CONFIG=6 -L", "`-L`"],
+          ["-DPKG_LINK_CONFIG=6 -l:libz.a", "`-l:libz.a`"],
+          ["-DPKG_LINK_CONFIG=6 -DF(x)=x", "`-DF(x)=x`"],
+          ["-DPKG_LINK_CONFIG=6 -I/a\\", "a backslash with nothing after it"],
+          ["-DPKG_LINK_CONFIG=6 -I/caf\u00e9", "a word that is not printable ASCII"],
+        ]) {
+          fs.writeFileSync(pcAnswer, answer)
+          const refused = keysNish(["run", "main.ts"])
+          check(
+            `package-link: \`pkg-config\` answering ${JSON.stringify(answer)} is refused, and nothing runs`,
+            refused.status === 1 &&
+              refused.stdout === "" &&
+              refused.stderr.includes(`pkg-config answers \`nish-keys\` with ${problem}`),
+            keysShown(refused)
+          )
+        }
+        fs.rmSync(pcAnswer)
+        const pcFailed = keysNish(["run", "main.ts"])
+        check(
+          "package-link: a `pkg-config` that fails refuses the link, and nothing runs",
+          pcFailed.status === 1 &&
+            pcFailed.stdout === "" &&
+            pcFailed.stderr.includes("`pkg-config --cflags --libs nish-keys` failed (exit 1)"),
+          keysShown(pcFailed)
+        )
+        // A compile that does not link asks nothing of `pkg-config`, so `--json` in an
+        // editor starts no process a manifest names.
+        fs.rmSync(pcAsked, { force: true })
+        const pcUnasked = keysNish(["main.ts", "-o", path.join(pkgDir, "keys-ir") + path.sep])
+        check(
+          "package-link: a compile to IR does not run `pkg-config`",
+          pcUnasked.status === 0 && !fs.existsSync(pcAsked),
+          keysShown(pcUnasked)
+        )
+
+        // A file or directory that reads as the package's own has to be: a symbolic
+        // link out of it is refused, where the same place named as outside is taken.
+        const outDir = path.join(pkgDir, "keys-outside")
+        fs.mkdirSync(outDir, { recursive: true })
+        for (const name of ["libarchive.a", "object.o"]) {
+          fs.copyFileSync(path.join(keysDir, "built", name), path.join(outDir, name))
+          fs.symlinkSync(path.join(outDir, name), path.join(keysDir, "built", `out-${name}`))
+        }
+        for (const name of ["out-libs", "out-inc"]) {
+          fs.symlinkSync(outDir, path.join(keysDir, name))
+        }
+        const escapes = {
+          staticLibraries: ["built/out-libarchive.a"],
+          objects: ["built/out-object.o"],
+          libraryDirs: ["out-libs"],
+          includeDirs: ["out-inc"],
+        }
+        keysManifest(escapes)
+        const escapedKey = keysNish(["run", "main.ts"])
+        for (const [key, [entry]] of Object.entries(escapes)) {
+          const problem = key.endsWith("Dirs")
+            ? `\`${entry}\` is no directory, or a symbolic link carries it out`
+            : `\`${entry}\` is no file inside`
+          check(
+            `package-link: \`${entry}\` in \`${key}\`, a symbolic link out of the package, is refused`,
+            escapedKey.status === 1 && escapedKey.stdout === "" && escapedKey.stderr.includes(problem),
+            keysShown(escapedKey)
+          )
+        }
+        // `--profile wasi`, a Windows target and a link that is not macOS's each refuse
+        // the keys they cannot use; a compile to IR takes them, so a macOS package can
+        // be checked anywhere.
+        // The Windows root is an empty one: the refusal is before any tool reads it.
+        const windowsRoot = path.join(pkgDir, "keys-windows-root")
+        fs.mkdirSync(path.join(windowsRoot, "x86_64-w64-mingw32", "include"), { recursive: true })
+        const keysLinked = ["main.ts", "--link", path.join(pkgDir, "keys-out")]
+        if (process.platform === "linux") {
+          keysManifest({ rpath: ["$ORIGIN/lib"] })
+          const windowsRpath = keysNish([...keysLinked, "--target", "x86_64-w64-windows-gnu"], {
+            NISH_SYSROOT: windowsRoot,
+          })
+          check(
+            "package-link: a Windows link refuses `rpath`",
+            windowsRpath.status === 1 &&
+              windowsRpath.stderr.includes(
+                "`$ORIGIN/lib` is a run path, which a Windows binary does not have"
+              ),
+            keysShown(windowsRpath)
+          )
+          keysManifest({ frameworks: ["Cocoa"] })
+          const framework = keysNish(keysLinked)
+          const frameworkIr = keysNish(["main.ts", "-o", path.join(pkgDir, "keys-ir") + path.sep])
+          check(
+            "package-link: a link that is not macOS's refuses `frameworks`, and a compile to IR takes it",
+            framework.status === 1 &&
+              framework.stderr.includes("`Cocoa` is a framework, which only a macOS link takes") &&
+              frameworkIr.status === 0,
+            keysShown(framework) + keysShown(frameworkIr)
+          )
+        }
+        const everyKey = { ...keysLink, frameworks: ["Cocoa"], rpath: ["$ORIGIN"] }
+        keysManifest(everyKey)
+        const wasm = keysNish(["main.ts", "--profile", "wasi", "--link", path.join(pkgDir, "keys.wasm")])
+        for (const [key, entry] of Object.entries(everyKey)) {
+          check(
+            `package-link: a wasm link refuses \`${key}\``,
+            wasm.status === 1 &&
+              wasm.stderr.includes(
+                `\`${entry[0]}\` in \`${key}\` is native code's, and this link is a wasm module`
+              ),
+            keysShown(wasm)
+          )
+        }
+
+        // `--lib`: a static library takes the package's archive, object and source in,
+        // so a C program links it with nothing but the libraries it is told of.
+        fs.writeFileSync(pcAnswer, "-DPKG_LINK_CONFIG=6\n")
+        keysManifest(keysLink)
+        keysWrite(
+          "c-lib.ts",
+          'import { archiveAnswer, objectAnswer, headerAnswer } from "./lib"\n\nexport const pkgLinkSum = (): i32 => archiveAnswer() + objectAnswer() + headerAnswer()\n'
+        )
+        keysWrite(
+          "host.c",
+          '#include <stdio.h>\n#include "keys.h"\nint main(void) { printf("%d\\n", pkgLinkSum()); return 0; }\n'
+        )
+        for (const kind of ["static", "shared"]) {
+          const file =
+            kind === "static" ? "libkeys.a" : `libkeys.${process.platform === "darwin" ? "dylib" : "so"}`
+          const built = keysNish([
+            "c-lib.ts",
+            "--emit-header",
+            path.join(keysDir, "keys.h"),
+            "--lib",
+            kind,
+            "--link",
+            path.join(keysDir, file),
+          ])
+          const host = spawnSync(
+            "clang",
+            [
+              "host.c",
+              `-I${path.join(root, "runtime")}`,
+              file,
+              "-Llibs",
+              "-lnishpkgdir",
+              "-lm",
+              "-lpthread",
+              `-Wl,-rpath,${keysDir}`,
+              "-o",
+              "host",
+            ],
+            { cwd: keysDir, encoding: "utf8" }
+          )
+          const hosted = spawnSync(path.join(keysDir, "host"), [], { encoding: "utf8" })
+          fs.rmSync(path.join(keysDir, "host"), { force: true })
+          check(
+            `package-link: \`--lib ${kind}\` holds the package's static library, object and source`,
+            built.status === 0 && host.status === 0 && hosted.stdout === "70\n",
+            `${keysShown(built)}${host.stderr}${hosted.stdout}`
+          )
+        }
+
+        // A `.pc` file often names a directory its library never made. A C compiler
+        // ignores one, so the link does.
+        const noDir = path.join(pkgDir, "keys-no-such-dir")
+        fs.writeFileSync(pcAnswer, `-DPKG_LINK_CONFIG=6 -I${noDir} -L${noDir} -lm\n`)
+        const pcNoDir = keysNish(["run", "main.ts"])
+        check(
+          "package-link: a directory `pkg-config` names that does not exist is left out, and the program links and runs",
+          pcNoDir.status === 0 && pcNoDir.stdout === "10 20 30 40 5 6\n",
+          keysShown(pcNoDir)
+        )
+
+        // GNU ld takes from an archive only what an input before it asked for, and here
+        // only the object asks. lld takes them in any order, so the compiler is one
+        // that leaves the choice of linker to the system.
+        const systemLd = path.join(pkgDir, "keys-system-ld")
+        fs.writeFileSync(
+          systemLd,
+          `#!/usr/bin/env bash\nargs=()\nfor a in "$@"; do [ "$a" = -fuse-ld=lld ] || args+=("$a"); done\nexec clang "\${args[@]}"\n`,
+          { mode: 0o755 }
+        )
+        keysWrite(
+          "src/caller.c",
+          "int pkg_link_archive(void);\nint pkg_link_caller(void) { return pkg_link_archive() + 1; }\n"
+        )
+        keysTool("clang", ["-c", "src/caller.c", "-o", "built/caller.o"])
+        keysWrite(
+          "caller.ts",
+          "declare function pkg_link_caller(): i32\n\nexport const main = (): i32 => {\n  console.log(pkg_link_caller())\n  return 0\n}\n"
+        )
+        keysManifest({ staticLibraries: ["built/libarchive.a"], objects: ["built/caller.o"] })
+        const caller = keysNish(["run", "caller.ts"], { CC: systemLd })
+        check(
+          "package-link: an object that calls what only a static library defines links, whichever key is written first",
+          caller.status === 0 && caller.stdout === "11\n",
+          keysShown(caller)
+        )
+
+        // A shared library in a directory outside the package: `libraryDirs` finds it
+        // for the link, and only `rpath` finds it when the binary starts.
+        const farName = process.platform === "darwin" ? "libnishpkgfar.dylib" : "libnishpkgfar.so"
+        keysWrite("src/far.c", "int pkg_link_far(void) { return 7; }\n")
+        keysTool("clang", [
+          ...(process.platform === "darwin"
+            ? ["-dynamiclib", "-install_name", `@rpath/${farName}`]
+            : ["-shared", "-fPIC"]),
+          "src/far.c",
+          "-o",
+          path.join(outDir, farName),
+        ])
+        fs.writeFileSync(path.join(outDir, "far.h"), "#define PKG_LINK_FAR 8\n")
+        keysWrite("src/near.c", '#include "far.h"\nint pkg_link_near(void) { return PKG_LINK_FAR; }\n')
+        keysWrite(
+          "far.ts",
+          "declare function pkg_link_far(): i32\ndeclare function pkg_link_near(): i32\n\nexport const main = (): i32 => {\n  console.log(`${pkg_link_far()} ${pkg_link_near()}`)\n  return 0\n}\n"
+        )
+        const far = path.relative(keysDir, outDir)
+        keysManifest({
+          sources: ["src/near.c"],
+          includeDirs: [far],
+          libraryDirs: [far],
+          libraries: ["nishpkgfar"],
+          rpath: [`$ORIGIN/../${path.basename(outDir)}`],
+        })
+        const farBin = path.join(pkgDir, "keys-far-bin", "far")
+        fs.mkdirSync(path.dirname(farBin), { recursive: true })
+        const farBuilt = keysNish(["far.ts", "--link", farBin])
+        const farRan = spawnSync(farBin, [], { encoding: "utf8" })
+        check(
+          "package-link: a header and a shared library in a directory outside the package are found by the link, and the library by `rpath` when the binary starts",
+          far.startsWith("..") && farBuilt.status === 0 && farRan.status === 0 && farRan.stdout === "7 8\n",
+          `${keysShown(farBuilt)}${keysShown(farRan)}`
         )
       }
     }
@@ -9458,6 +9843,45 @@ export const runCacheSections = async () => {
               e: "AQAB",
               n: b64(Buffer.concat([Buffer.from([1]), Buffer.alloc(1024, 0xff)])),
             }),
+            ...(() => {
+              // A 2048-bit modulus that is 1 modulo every prime the ROCA
+              // fingerprint reads, so it has the fingerprint.
+              const primes = [
+                2n,
+                11n,
+                13n,
+                17n,
+                19n,
+                37n,
+                53n,
+                61n,
+                71n,
+                73n,
+                79n,
+                97n,
+                103n,
+                107n,
+                109n,
+                127n,
+                151n,
+                157n,
+              ]
+              const product = primes.reduce((a, p) => a * p, 1n)
+              const n = ((3n << 2046n) / product) * product + 1n
+              const weak = (extra) => ({
+                kty: "RSA",
+                e: "AQAB",
+                n: b64(Buffer.from(n.toString(16), "hex")),
+                ...extra,
+              })
+              return {
+                roca: set(pub(rsa, { kid: "rsa" }), weak({ kid: "weak" })),
+                rocaTwo: set(weak({ kid: "weak" }), weak({ kid: "other" })),
+                rocaNoKid: set(weak({})),
+                rocaRefused: set(weak({ kid: "refused" }), weak({ kid: "refused" })),
+                rocaSkipped: set(pub(rsa, { kid: "rsa" }), weak({ kid: "skipped", use: "enc" })),
+              }
+            })(),
             none: set(),
             tooMany: set(...Array.from({ length: 65 }, (_, i) => pub(ed, { kid: `k${i}`, use: "enc" }))),
             maxKeys: set(...Array.from({ length: 64 }, (_, i) => pub(ed, { kid: `k${i}` }))),
@@ -9920,6 +10344,27 @@ export const runCacheSections = async () => {
           t.ok("not usable at the hard expiry", !r.usable(hard))
           t.ok("no key at the hard expiry", r.key("rsa", hard) === null)
           t.eqI32("stale past the hard expiry", oidcVerify(r, tok_rs256, "api", hard), OIDC_ERR_STALE)
+          // A key with the ROCA weakness (CVE-2017-15361) is taken and named. The
+          // lines the refreshes write to standard error are checked by the caller.
+          const weakIn = (doc: string): string => {
+            const set: OidcKeySet = oidcParseJwks(bytes(doc))
+            return \`\${set.error}/\${set.count()}: \${set.weakKids.join(",")}\`
+          }
+          t.eqStr("a weak RSA key beside an ordinary one", weakIn(doc_roca), \`\${OIDC_OK}/2: weak\`)
+          t.eqStr("two weak RSA keys", weakIn(doc_rocaTwo), \`\${OIDC_OK}/2: weak,other\`)
+          t.eqStr("a weak RSA key that is not taken", weakIn(doc_rocaSkipped), \`\${OIDC_OK}/1: \`)
+          t.eqI32("no weak key among ordinary ones", toI32(oidcParseJwks(bytes(doc_all)).weakKids.length), 0)
+          t.eqI32("a weak RSA key without a kid", toI32(oidcParseJwks(bytes(doc_rocaNoKid)).weakKids.length), 1)
+          const LATER: i64 = OIDC_DEFAULT_LIFETIME + OIDC_MIN_REFRESH_INTERVAL
+          const w: OidcKeys = keysWith(doc_roca, NOW)
+          t.ok("a weak RSA key is used", w.key("weak", NOW) !== null)
+          t.eqI32("the weak key again", w.refreshWith(bytes(doc_roca), null, NOW + LATER), OIDC_OK)
+          t.eqI32("a refused set of weak keys", w.refreshWith(bytes(doc_rocaRefused), null, NOW + LATER * toI64(2)), OIDC_ERR_DUPLICATE_KID)
+          t.eqI32("the weak key after a refused set", w.refreshWith(bytes(doc_roca), null, NOW + LATER * toI64(3)), OIDC_OK)
+          t.eqI32("the weak key gone", w.refreshWith(bytes(doc_rsaOnly), null, NOW + LATER * toI64(4)), OIDC_OK)
+          t.eqI32("the weak key back", w.refreshWith(bytes(doc_roca), null, NOW + LATER * toI64(5)), OIDC_OK)
+          t.eqI32("another weak key beside it", w.refreshWith(bytes(doc_rocaTwo), null, NOW + LATER * toI64(6)), OIDC_OK)
+          t.ok("a weak RSA key without a kid is used", keysWith(doc_rocaNoKid, NOW).usable(NOW))
           const m: OidcKeys = new OidcKeys(new OidcMetadata(OIDC_OK, ISSUER, "https://keys.example/jwks"), o)
           m.refreshWith(bytes(doc_rsaOnly), "max-age=600", NOW)
           t.ok("max-age sets the lifetime", !m.due(NOW + toI64(599)))
@@ -9952,6 +10397,15 @@ export const runCacheSections = async () => {
           "std/net/oidc: discovery, the key set, rotation and verification, in memory",
           mem.status === 0 && mem.stdout.includes(" 0 failed"),
           failureLines(mem)
+        )
+        // One line when a weak key first comes, or comes back; none for a repeat,
+        // a refused set, a key not taken, an ordinary key, or a parse alone.
+        const weakLine = (which) =>
+          `nish/net/oidc: https://idp.example/tenant: the RSA key ${which} has the ROCA weakness (CVE-2017-15361) and can be factored far faster than its size suggests; it is still accepted, so ask the issuer to replace it\n`
+        check(
+          "std/net/oidc: a refresh warns once of an RSA key with the ROCA weakness",
+          mem.stderr === ['"weak"', '"weak"', '"other"', "without a kid"].map(weakLine).join(""),
+          mem.stderr
         )
         // The loopback round trip: discovery, refresh and verify over real HTTP.
         const served = path.join(oidcDir, "served")

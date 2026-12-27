@@ -60,4 +60,20 @@ PASS  HEADER_TABLE_SIZE takes any value, and an unknown setting is not an error
 PASS  the error codes of §7 are 0x0 to 0xd, in the RFC's order
 PASS  the settings are §6.5.2's identifiers and RFC 8441's 0x8, each six bytes
 PASS  a window starts at 65,535 and may reach 2^31 - 1; a header is nine bytes; PRIORITY is 0x2 and CONTINUATION 0x9
-http2 frames: 62 passed, 0 failed, 0 skipped
+PASS  a header is read where it is all there
+PASS  a header is not read short, before the buffer, past it, or past an i32
+PASS  the last nine bytes hold a header
+PASS  a frame that is all there parses
+PASS  its content is its payload
+PASS  a frame before the buffer
+PASS  a frame past the buffer
+PASS  a frame one byte short of its payload
+PASS  a frame of a length below zero
+PASS  a header is written, answering where its payload goes
+PASS  and nothing beside it
+PASS  a header is not written outside the buffer, without room for its payload, or with a field out of range
+PASS  32 bits are not written outside the buffer
+PASS  and a refusal writes nothing
+PASS  32 bits go in the last four bytes
+PASS  most significant first
+http2 frames: 78 passed, 0 failed, 0 skipped

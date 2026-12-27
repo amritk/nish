@@ -3,7 +3,7 @@
 Nish has no 64×64→128 product. Before this package, std built the high half
 of a `u64` product from four 32×32 products in two places:
 `p256FiatMulxU64Hi` in `std/crypto/p256.ts` and `jsonTokMulHigh` in
-`std/json-tokenizer.ts`. `docs/crypto-performance.md` names the missing
+`std/json-tokenizer.ts`. `docs/crypto-performance.md` named the missing
 product as the larger lever for X25519 (ten 26/25-bit limbs and 100 products
 per multiply, against fe51's 25) and for Poly1305.
 
@@ -54,7 +54,8 @@ of the base shows on the same run.
 
    A missed bar keeps the builtin and drops the drop-in that missed, with the
    measurement recorded.
-2. **S2 X25519 fe51.**
+2. **S2 X25519 fe51.** Built; see
+   [below](#s2-x25519-on-five-51-bit-limbs).
    - x25519 op/s natively at least 1.4x the base at the minimum, beyond the
      band, in two runs.
    - wasm32 x25519 not slower outside its band.
@@ -71,6 +72,74 @@ of the base shows on the same run.
 
 For S2 and S3, a missed bar lands no std change, and for S4 no `src/` change:
 the measurement is recorded and the stage is marked "measured, not built".
+
+## S2: X25519 on five 51-bit limbs
+
+`std/crypto/x25519.ts` keeps its ten-limb field unchanged and gains a second
+one: five limbs of 51 bits in `u64`, which the ladder uses when
+`mulHighIsNative()`. That is a build constant, so x86-64 and AArch64 carry the
+five-limb ladder, wasm32 keeps the ten-limb one, and Node, which has no wide
+multiply either, takes the ten-limb path too. A multiply is 25 wide products
+instead of 100 narrow ones, and a square is 15.
+
+A wide product has to be split at bit 51, and splitting it after the multiply
+would need a 128-bit sum with a carry out of the low word. Each operand is
+shifted up before the multiply instead, `f << 7` and `g << 6`, 13 bits
+together. Bit 51 of the product is then bit 64, so `mulHigh` answers the part
+above bit 51 and the low word shifted down by 13 answers the rest. Every column
+is a sum of plain `u64` halves that cannot wrap, and no carry is found by a
+comparison. That also keeps the field free of the compare-and-select a
+constant-time reading would have to follow.
+
+The ladder allocates its fifteen field elements once and wipes them all, and no
+field operation allocates. Ed25519 stays on the ten-limb field, whose exported
+functions keep their names and answers.
+
+Times are microseconds per operation on an
+`Intel(R) Xeon(R) Processor @ 2.30GHz` (4 CPUs, clang 18.1.3, Node 22.24.0): 12
+rounds, interleaved in rotated order with a byte-identical copy of the base
+(`e669202c`). A native run is 4,000 operations pinned to one CPU, built with
+`--profile speed`; a wasm32 run is 1,000 operations under Node's WASI, built
+with `--profile wasi`. Each cell is the median and the spread; a ratio above 1
+is faster than the base, and a ratio column divides medians unless it says
+otherwise.
+
+| Run | Workload | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | x25519 | 83.32 µs (79.77 µs–89.62 µs) | 81.35 µs (79.78 µs–102.11 µs) | 34.38 µs (33.83 µs–36.36 µs) | 1.024x | 2.424x | 2.358x |
+| 1 | x25519-base | 80.78 µs (80.12 µs–92.06 µs) | 80.98 µs (79.73 µs–156.70 µs) | 34.37 µs (33.99 µs–69.83 µs) | 0.998x | 2.350x | 2.357x |
+| 2 | x25519 | 81.27 µs (80.26 µs–140.37 µs) | 82.08 µs (80.13 µs–130.03 µs) | 34.27 µs (33.95 µs–38.82 µs) | 0.990x | 2.371x | 2.364x |
+| 2 | x25519-base | 81.32 µs (79.71 µs–82.40 µs) | 80.69 µs (79.60 µs–97.13 µs) | 34.47 µs (33.89 µs–37.78 µs) | 1.008x | 2.359x | 2.352x |
+
+| Workload, wasm32 | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 333.94 µs (328.91 µs–600.09 µs) | 336.51 µs (328.71 µs–610.46 µs) | 358.10 µs (328.50 µs–630.82 µs) | 0.992x | 0.933x | 1.001x |
+| x25519-base | 406.94 µs (333.30 µs–627.52 µs) | 364.17 µs (331.48 µs–631.15 µs) | 366.18 µs (339.63 µs–641.76 µs) | 1.117x | 1.111x | 0.981x |
+
+The wasm32 module of this bench is the same bytes on both sides (176,734), so
+the whole of the wasm32 table is noise: it shows what this machine does to one
+program run twice.
+
+| An x25519 caller | Base | S2 |
+| --- | ---: | ---: |
+| native `.text`, `--profile speed` | 20,850 B | 13,186 B |
+| native `.text`, `--profile size` | 10,261 B | 9,594 B |
+| wasm32 module, `--profile wasi` | 20,027 B | 20,027 B, the same bytes |
+
+Every bar holds: the smallest native ratio is 2.352x at the minimum, over a bar
+of 1.4x and a copy that moved by at most 2.4% at the median, and no caller is
+larger.
+
+Each side builds these from its own tree with its own `build/nish`, and the
+answers are checked to match:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/crypto/curves/main.ts -o curves/ --link curves.app --profile speed --allow-panics
+build/nish bench/crypto/curves/main.ts -o curvesw/ --link curves.wasm --profile wasi --allow-panics
+taskset -c 2 ./curves.app x25519 32 4000                      # then x25519-base
+node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
+```
 
 ## S4: one cross product left unmasked
 

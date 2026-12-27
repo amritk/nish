@@ -2917,6 +2917,8 @@ const scramModule = () => [
 const COMPAT_SIGNATURES = "optional parameters, non-constant defaults and overload signatures under --compat"
 
 const PACKAGE_LINK = "A package links a C library or its own C sources"
+/** The changelog words of WP99 S11, which gives `nish.link` its other keys. */
+const PACKAGE_LINK_FLAGS = "A package links archives, objects, frameworks and what pkg-config answers"
 
 /** The changelog words of WP80 S1, which makes std's json-typed and cli modules panic-free. */
 const S1_PANIC_FREE = "json-typed, cli-args, cli-flags and cli panic-free"
@@ -3208,6 +3210,7 @@ const S2_REST_TESTING = [
   "tests/link/std_json_format/main.ts",
   "tests/link/std_json_number/main.ts",
   "tests/link/std_json_pointer/main.ts",
+  "tests/link/std_json_schema/main.ts",
   "tests/link/std_json_typed/main.ts",
   "tests/link/std_json_value/main.ts",
   "tests/link/std_json_value_ranges/main.ts",
@@ -3261,6 +3264,7 @@ const EQLINES_TESTING = [
   "tests/link/crypto_pki_public_suffix/main.ts",
   "tests/link/crypto_sha3/main.ts",
   "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/crypto_x25519_ten_limbs/main.ts",
   "tests/link/json_coerce/main.ts",
   "tests/link/json_coerce_differential/main.ts",
   "tests/link/json_coerce_stops/main.ts",
@@ -16342,6 +16346,121 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
   })),
 ]
 
+const FETCH_H2_ALPN = "h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch"
+
+/**
+ * WP76 S2: `nish/net/fetch` offers h2 and speaks it, so every program that
+ * fetches reaches `nish/net/http2-client`, and the client, the frame module and
+ * HPACK answer a `Result` where they had panicked.
+ */
+const FETCH_H2_ALPN_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "examples/http-get-json.ts",
+    "tests/link/crypto_jwt_wycheproof/main.ts",
+    "tests/link/crypto_jwt_wycheproof_f64/main.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http2-client.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "nish/net/fetch speaks HTTP/2 when the server picks it, so the program reaches this module, which the reference's fetch does not import",
+  })),
+  ...[
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+  ].flatMap((program) =>
+    ["fetch.ll", "main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
+    }))
+  ),
+  // The two programs hold no fetch struct, so only the module itself moves.
+  ...["tests/link/crypto_jwt_wycheproof/main.ts", "tests/link/crypto_jwt_wycheproof_f64/main.ts"].map((program) => ({
+    program,
+    file: "fetch.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so the module's structs and the functions over them grow",
+  })),
+  ...["http2-client.ll", "std-net-http2-client.ll", "std-net-http2-client.h"].map((file) => ({
+    program: "bench/std-net-http2-client.ts",
+    file,
+    changelog: FETCH_H2_ALPN,
+    why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+  })),
+  ...[
+    ["tests/link/net_http2_client/main.ts", "peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
+  ].flatMap(([program, peer]) => [
+    ...["checks.ll", peer, "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "Http2ClientConnection gains the fields a fetch reads, so its struct grows where the checks hold one and in the header that declares it",
+    })),
+    {
+      program,
+      file: "http2-client.ll",
+      changelog: FETCH_H2_ALPN,
+      why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+    },
+  ]),
+  ...["tests/link/net_http2_frame/main.ts", "tests/link/net_http2_frame_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FETCH_H2_ALPN,
+    why: "the checks call the http2Try functions, which the reference's nish/net/http2-frame does not have",
+  })),
+  {
+    program: "tests/link/net_http_fetch/main.ts",
+    file: "coding.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and FetchSyncClient keeps an HTTP/2 connection, so both structs grow where the checks hold one",
+  },
+  ...["tests/link/net_hpack/main.ts", "tests/link/net_hpack_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FETCH_H2_ALPN,
+    why: "the checks call hpackEncodeStaticField, which the reference's nish/net/hpack does not have",
+  })),
+  ...[
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["h2-site.ll", "http2-tls.ll"]],
+    ["tests/link/net_hpack_negative_decoder_limit/main.ts", ["main.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat_f64/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_http2_client/main.ts", ["net_http2_peer.ll"]],
+    ["tests/link/net_http2_client_f64/main.ts", ["net_http2_peer.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HpackDecoder gains copyFloor, so its struct grows by eight bytes where a module holds one and in the header that declares it",
+    }))
+  ),
+]
+
 const DECLARED = [
   // CRYPTO S10 first: `declaredFor` takes the first match, and older entries
   // name sha256.ll for every program. The programs are the 564 that write
@@ -20361,6 +20480,12 @@ const DECLARED = [
     why: "the reference knows no `nish.link` key and refuses the package; the candidate reads it and refuses the entry only when it links",
   },
   {
+    program: "tests/link/pkg_link_flags/main.ts",
+    file: "exit",
+    changelog: PACKAGE_LINK_FLAGS,
+    why: "the reference knows only `libraries` and `sources` in `nish.link` and refuses the package; the candidate reads the directories, defines, archive and object it names",
+  },
+  {
     program: "tests/cases/compat_optional_params.ts",
     file: "exit",
     changelog: COMPAT_SIGNATURES,
@@ -22573,6 +22698,14 @@ const DECLARED = [
     file,
     changelog: "the X25519 ladder",
     why: "std/crypto/x25519.ts's decode, encode, ladder and multiply are split into helpers the disassembly check reads, so the module every importer of nish/crypto/x25519 writes, and ed25519.ll, which compiles that field arithmetic, gain functions and renumber; no importer's own module moves",
+  })),
+  // WP41 S2: std/crypto/x25519.ts wipes a `u64[]` for its five-limb field, so a
+  // program that reaches it before nish/crypto/sha3 makes that copy of `wipe` first.
+  ...["tests/link/net_tls_rfc8448/main.ts", "tests/link/net_tls_rfc8448_f64/main.ts"].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "on five 51-bit limbs where the wide multiply is native",
+    why: "std/crypto/x25519.ts now wipes u64[] storage, so this program makes nish:secret's u64[] copy of wipe before its u8[] one, and sha3.ll defines the same two functions in the other order; neither body changes",
   })),
   // std/text.ts gains split, asciiUpper, asciiLower, padStart and padEnd.
   {
@@ -36199,6 +36332,7 @@ const DECLARED = [
     {
       "tests/link/net_fetch_async_coding/main.ts": ["tls.ll"],
       "tests/link/net_fetch_gzip_split_header/main.ts": ["tls.ll"],
+      "tests/link/net_http_fetch_no_panic/main.ts": ["tls.ll"],
       "tests/link/net_hpack_repeat/main.ts": ["tls.ll"],
       "tests/link/net_hpack_repeat_f64/main.ts": ["tls.ll"],
       "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
@@ -36339,6 +36473,223 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // std/net/buffer-pool.ts: a misused give answers false, where the reference's panics.
+  ...[
+    "tests/link/net_buffer_pool/main.ts",
+    "tests/link/net_buffer_pool_bad_give/main.ts",
+    "tests/link/net_buffer_pool_bad_length/main.ts",
+    "tests/link/net_buffer_pool_bad_used/main.ts",
+    "tests/link/net_buffer_pool_bad_used_negative/main.ts",
+    "tests/link/net_buffer_pool_misgiven/main.ts",
+    "tests/link/net_buffer_pool_spent/main.ts",
+    "tests/link/net_tls_wipes/main.ts",
+    "tests/link/net_tls_wipes_f64/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "it reads the boolean a give answers, where the reference's `give` and `giveSecret` answer nothing, so only the candidate compiles it",
+  })),
+  ...[
+    "bench/serve-plain/main.ts",
+    "bench/std-net-quic-streams.ts",
+    "bench/std-net-static.ts",
+    "bench/std-release.ts",
+    "tests/link/crypto_jwt_wycheproof/main.ts",
+    "tests/link/crypto_jwt_wycheproof_f64/main.ts",
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_grpc_buffer/main.ts",
+    "tests/link/net_hpack_repeat/main.ts",
+    "tests/link/net_hpack_repeat_f64/main.ts",
+    "tests/link/net_http1_commit_window/main.ts",
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "tests/link/net_http2_end_stream/main.ts",
+    "tests/link/net_http2_end_stream_f64/main.ts",
+    "tests/link/net_http2_end_stream_h2c/main.ts",
+    "tests/link/net_http2_end_stream_held/main.ts",
+    "tests/link/net_http3_file_date/main.ts",
+    "tests/link/net_http3_file_date_f64/main.ts",
+    "tests/link/net_http_server_flush/main.ts",
+    "tests/link/net_http_server_h2_stall/main.ts",
+    "tests/link/net_http_server_h2c_lazy_cost/main.ts",
+    "tests/link/net_http_server_h2c_lazy_mixed/main.ts",
+    "tests/link/net_http_server_h2c_lazy_refused/main.ts",
+    "tests/link/net_http_server_h2c_lazy_reuse/main.ts",
+    "tests/link/net_http_server_lazy_pool/main.ts",
+    "tests/link/net_http_server_lazy_slots/main.ts",
+    "tests/link/net_http_server_stream_freed/main.ts",
+    "tests/link/net_prefork_spread/main.ts",
+    "tests/link/net_proto_getsum/main.ts",
+    "tests/link/net_quic_stream_ready/main.ts",
+    "tests/link/net_quic_stream_ready_f64/main.ts",
+    "tests/link/net_serve_deadline_default/main.ts",
+    "tests/link/net_serve_many_bursts/main.ts",
+    "tests/link/net_serve_slow_handlers/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+    "tests/link/net_static_slow_reader/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
+    "tests/link/net_websocket_batch/main.ts",
+    "tests/link/std_postgres_async_reconnect/main.ts",
+    "tests/link/std_postgres_async_tls_panic/main.ts",
+    "tests/link/net_handler_lifo/main.ts",
+    "tests/link/net_handler_shed/main.ts",
+    "tests/link/std_postgres_async_handshake/main.ts",
+    "tests/link/std_postgres_sslmode/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+  ].map((program) => ({
+    program,
+    file: "buffer-pool.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`give` and `giveSecret` return a boolean and lose their panics and the messages those built, so the module loses strings and renumbers",
+  })),
+  ...[
+    ["tests/link/crypto_jwt_wycheproof/main.ts", "fetch.ll"],
+    ["tests/link/crypto_jwt_wycheproof/main.ts", "record.ll"],
+    ["tests/link/crypto_jwt_wycheproof_f64/main.ts", "fetch.ll"],
+    ["tests/link/crypto_jwt_wycheproof_f64/main.ts", "record.ll"],
+    ["tests/link/net_buffer_pool_size_zero/main.ts", "main.ll"],
+    ["tests/link/net_buffer_pool_try_take/main.ts", "main.ll"],
+    ["tests/link/net_fetch_async_coding/main.ts", "fetch.ll"],
+    ["tests/link/net_fetch_async_coding/main.ts", "record.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "fetch.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "main.ll"],
+    ["tests/link/net_fetch_gzip_split_header/main.ts", "record.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "checks.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "peer.ll"],
+    ["tests/link/net_hpack_repeat/main.ts", "record.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "checks.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "peer.ll"],
+    ["tests/link/net_hpack_repeat_f64/main.ts", "record.ll"],
+    ["tests/link/net_http2_client/main.ts", "checks.ll"],
+    ["tests/link/net_http2_client/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client/main.ts", "peer.ll"],
+    ["tests/link/net_http2_client_errors/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_errors/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "checks.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_http3_file_date/main.ts", "record.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "record.ll"],
+    ["tests/link/net_http_fetch/main.ts", "coding.ll"],
+    ["tests/link/net_serve_slow_handlers/main.ts", "record.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "fetch.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "main.ll"],
+    ["tests/link/net_sse_fetch/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "client.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "http2-tls.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "main.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http2_peer.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h1_tls_client.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h1_tls_rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_http_server_h2c_preface_rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "peers.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "rig.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "static.ll"],
+    ["tests/link/net_fetch_async_https_flat/main.ts", "limits.ll"],
+    ["tests/link/net_http_fetch_no_panic/main.ts", "record.ll"],
+    ["tests/link/net_static_slow_reader/main.ts", "taken.ll"],
+    ["tests/link/std_postgres_async_reconnect/main.ts", "record.ll"],
+    ["tests/link/std_postgres_async_tls_panic/main.ts", "record.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "h2-site.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "http2-tls.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "limits.ll"],
+    ["tests/link/net_handler_lifo/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_handler_lifo/main.ts", "record.ll"],
+    ["tests/link/net_handler_shed/main.ts", "net_tls_record_common_bytes.ll"],
+    ["tests/link/net_handler_shed/main.ts", "record.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2-limits.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2-site.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "h2.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "http2-tls.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "limits.ll"],
+    ["tests/link/std_postgres_async_handshake/main.ts", "record.ll"],
+    ["tests/link/std_postgres_sslmode/main.ts", "main.ll"],
+    ["tests/link/std_postgres_sslmode/main.ts", "record.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "the methods that give a borrowed buffer back (`Http2Connection.giveInput`, `TlsRecordReader.reset` and their siblings) return a boolean, and `QuicStreams` gains a field that records a refused give, so each module that declares them, lays that class out or prints it in a header moves and renumbers",
+  })),
+  // Two causes at once, and neither alone is the whole difference: this change's
+  // `QuicStreams` field, and #3949's `Http3Server` batch fields, which the
+  // 0.75.0 seed's std/ lacks.
+  ...[
+    ["tests/link/net_http3_file_date/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date/main.ts", "peer.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "peer.ll"],
+    ["tests/link/net_http3_server_bad_config/main.ts", "loopback.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "loopback.ll"],
+    ["tests/link/net_relay/main.ts", "open.ll"],
+    ["tests/link/net_relay_f64/main.ts", "open.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`QuicStreams` gains a field that records a refused give, and `Http3Server` gains the fields that hold a batch of sends (#3949), so each module that lays the two out or prints them in a header moves and renumbers",
+  })),
+  // A case new in this change. The reference builds it against its own std/, so
+  // each file differs as `tests/link/net_relay`'s file of that name does.
+  ...[
+    "buffer-pool.ll",
+    "main.h",
+    "main.ll",
+    "net_webtransport_peer.ll",
+    "record.ll",
+    "relay.ll",
+    "rig.ll",
+    "webtransport.ll",
+  ].map((file) => ({
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a relay case new in this change: the reference's std/ has a give that panics, no `QuicStreams` field for a refused give and no batch fields in `Http3Server` (#3949), so the pool, the modules that give and the modules that lay those classes out all differ",
+  })),
+  {
+    program: "examples/relay/main.ts",
+    file: "exit",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "the relay drops its --allow-panics opt-out, and the reference's `openHttp3Server`, `Http3Server.receive` and `Http3Server.flush` can panic, so its strict build refuses the program",
+  },
+  // The case's own copy of nish/testing, and `selectTicket`'s second condition (#3963).
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "testing.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64` (#3747)",
+  },
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "tls.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that links nish/net/tls, whose `selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities (#3963), so its loop has a second condition and the labels and values after it renumber",
+  },
+  // `main`'s own omission, not this change's: tests/nish-cmp/mldsa-certificate-chains.js lists the sibling programs.
+  {
+    program: "tests/link/std_postgres_async_reconnect/main.ts",
+    file: "mldsa.ll",
+    changelog: "ML-DSA-65 certificate chains in x509 and pki",
+    why: "std/crypto/x509.ts checks an ML-DSA-65 certificate signature through nish/crypto/mldsa, and this program links it, so it now writes that module",
+  },
+  ...["buffer-pool.ll", "bytes.ll", "main.ll", "net_tls_resume_client.ll", "record.ll"].map((file) => ({
+    program: "tests/link/net_tls_psk_many/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`give` and `giveSecret` return a boolean and lose their panics, and the TLS record methods that give a buffer back return one too, so the pool, the record layer and the modules that declare their methods move and renumber",
+  })),
   // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
   ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
     (program) =>
@@ -36380,6 +36731,8 @@ const DECLARED = [
     json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
     json_coerce_differential: ["json-typed.ll", "main.ll"],
     json_coerce_stops: ["json-typed.ll"],
+    net_static_slow_reader: ["handler.ll"],
+    schema_coerce: ["main.ll"],
     schema_presence: ["main.ll"],
     std_json_writer_arena: ["main.ll"],
     std_json_writer_plain: ["main.ll"],
@@ -36512,6 +36865,7 @@ const DECLARED = [
     changelog: "a faster JSON writer",
     why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
   })),
+  ...FETCH_H2_ALPN_DECLARED,
 ]
 
 /**

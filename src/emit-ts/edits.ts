@@ -62,6 +62,7 @@ import { recordsRow } from "./records"
 import { stringsRow } from "./strings"
 import { StringSet } from "../support/map"
 import {
+  DYN_SPECIFIER,
   isBuiltinSpecifier,
   isExecutorCall,
   isNetExport,
@@ -1724,6 +1725,19 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
 }
 
 /**
+ * What an import from `nish:dyn` is written as: `Dyn<I>` is `I` to
+ * TypeScript, so each imported name becomes a local alias, and no
+ * `nish/runtime` declaration has to carry it.
+ */
+const dynAliases = (stmt: Node): string => {
+  if (stmt.children.length === 0 || stmt.children[0].kind !== NodeKind.List) {
+    return ""
+  }
+  const specs = stmt.children[0].children.filter((spec) => spec.kind === NodeKind.ImportSpec)
+  return specs.map((spec): string => `type ${spec.text}<I> = I;`).join("\n")
+}
+
+/**
  * Walk the module's top-level statements and collect their edits, front to
  * back: `type` before an imported name that is only a type (`typeNames`), a
  * rewritten import specifier (from `specifierFrom`), and each statement that
@@ -1738,6 +1752,10 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
   // (`src/checker/script.ts`), so the `main` built around it is not written at all.
   for (const stmt of sourceOrder(file)) {
     if (walk.defaultWrappers.indexOf(stmt) >= 0) {
+      continue
+    }
+    if (stmt.kind === NodeKind.Import && stmt.text === DYN_SPECIFIER) {
+      edits.push(new Edit(stmt.start, stmt.end, dynAliases(stmt)))
       continue
     }
     if (stmt.kind === NodeKind.Import) {

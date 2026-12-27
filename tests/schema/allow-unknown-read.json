@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "string",
+      "minLength": 1,
+      "title": "A name",
+      "description": "What it is.",
+      "deprecated": true,
+      "readOnly": true,
+      "writeOnly": true,
+      "examples": [
+        "b",
+        "c"
+      ],
+      "$comment": "From the old form.",
+      "externalDocs": {
+        "url": "https://example.com/a"
+      },
+      "contentEncoding": "base64"
+    },
+    "b": {
+      "type": "string",
+      "flavour": "mint"
+    }
+  },
+  "required": [
+    "a"
+  ]
+}

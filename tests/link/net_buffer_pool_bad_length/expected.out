@@ -1,1 +1,5 @@
-took 1
+give false, giveSecret with nothing used false
+the stray buffer is as it was: 1, 8
+lent 1, made 1
+the next take has 16 bytes
+the lent buffer still goes back: true

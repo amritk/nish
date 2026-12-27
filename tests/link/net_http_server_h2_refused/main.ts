@@ -1,5 +1,6 @@
-// A field the HTTP/2 carrier refuses panics: here `connection`, which HTTP/2
-// forbids, on a request taken over h2c.
+// A field the HTTP/2 carrier refuses answers `HANDLER_REFUSED`, not a panic:
+// here `connection`, which HTTP/2 forbids, on a request taken over h2c.
+import { HANDLER_REFUSED } from "nish/net/handler"
 import { secret, wipe } from "nish:secret"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { n32 } from "../net_quic_frame/typed"
@@ -26,8 +27,10 @@ export const main = (): i32 => {
   for (let turn: i32 = 0; turn < 1000; turn++) {
     rig.h.wait(5)
     if (rig.h.ready()) {
-      rig.h.start(rig.h.take(), 200, names, values, ZERO)
-      console.log("FAIL  the call returned")
+      const r = rig.h.take()
+      console.log(`refused: ${rig.h.start(r, 200, names, values, ZERO) === HANDLER_REFUSED}`)
+      rig.h.end(r)
+      console.log(rig.h.whyRefused())
       wipe(key)
       return 0
     }
