@@ -45,6 +45,7 @@ const calling = [
   "tests/link/std_postgres_nul_panic/main.ts",
   "tests/link/std_postgres_receive_panic/main.ts",
   "tests/link/std_postgres_replay/main.ts",
+  "tests/link/std_postgres_tls_connection_panic/main.ts",
   "tests/link/std_postgres_user_panic/main.ts",
 ]
 

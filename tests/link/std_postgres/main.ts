@@ -279,6 +279,12 @@ const framing = (t: Suite): void => {
 
 const unexpected = (t: Suite): void => {
   t.eqStr("a row before authentication", feed(open(config()), row(["1"], [])), `failed:${PG_ERR_UNEXPECTED}`);
+  // Early is the first thing wrong with these: a malformed body does not make either a framing error.
+  const early = open(config());
+  t.eqStr("ReadyForQuery before authentication", feed(early, msg("Z", z("I"))), `failed:${PG_ERR_UNEXPECTED}`);
+  t.eqI32("whose transaction status is not taken", early.txStatus, 0);
+  t.eqStr("a malformed one", feed(open(config()), msg("Z", [])), `failed:${PG_ERR_UNEXPECTED}`);
+  t.eqStr("a malformed BackendKeyData before it", feed(open(config()), msg("K", [])), `failed:${PG_ERR_UNEXPECTED}`);
   t.eqStr("authentication once started", feed(ready(config()), auth(0, [])), `failed:${PG_ERR_UNEXPECTED}`);
   const key: u8[] = [];
   pushI32(key, 1);

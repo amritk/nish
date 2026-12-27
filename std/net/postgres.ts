@@ -4,7 +4,7 @@
  * messages into an output buffer and reads the backend's from an input
  * buffer, for a program that owns its socket (`nish:net`) and its loop.
  *
- *     import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+ *     import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
  *     import { secret, wipe } from "nish:secret";
  *
  *     const config = new PgConfig();
@@ -12,9 +12,9 @@
  *     config.database = "app";
  *     const nonce = new Array<u8>(18);
  *     if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
- *     const password = secret(passwordBytes); // a u8[] the program read from its secret store
  *     const lifecycle = pgLifecycle(); // once per program: every connection can share it
  *     if (!lifecycle.ok) { return; }
+ *     const password = secret(passwordBytes); // a u8[] the program read from its secret store
  *     const conn = new PgConnection(config, password, nonce, lifecycle.value);
  *     wipe(password); // the connection keeps its own copy
  *     // write conn.outputBuffer()[conn.outputStart() .. conn.outputEnd()), then conn.sent(n)
@@ -2419,7 +2419,8 @@ export class PgConnection {
    * @param lifecycle The value of `pgLifecycle()`, which every connection of a
    *   program can share. A machine built from other rules is not refused, and
    *   its rules then decide the order, which can skip the check of the
-   *   server's signature or start the connection ready: pass no other.
+   *   server's signature, start the connection ready or leave it open after a
+   *   failure: pass no other.
    */
   constructor(
     config: PgConfig,
@@ -2777,9 +2778,6 @@ export class PgConnection {
       // 'A': a notification, for a LISTEN this client never sends.
       return PG_NEED_MORE
     }
-    if (pgAuthenticating(state)) {
-      return this.fail(PG_ERR_UNEXPECTED)
-    }
     if (type === 75) {
       // 'K': BackendKeyData, the process id and the cancel key.
       if (state !== PgState.Starting || size !== 8 || body < 0 || body > toI32(b.length) - 4) {
@@ -2789,7 +2787,11 @@ export class PgConnection {
       return PG_NEED_MORE
     }
     if (type === 90) {
-      // 'Z': ReadyForQuery, and the transaction status.
+      // 'Z': ReadyForQuery, and the transaction status. Tested here, not before every message, for
+      // speed: 'K' and the messages after this one name the state they need themselves.
+      if (pgAuthenticating(state)) {
+        return this.fail(PG_ERR_UNEXPECTED)
+      }
       if (size !== 1 || body >= toI32(b.length)) {
         return this.fail(PG_ERR_FRAME)
       }

@@ -19,6 +19,10 @@ PASS  doubles it
 PASS  and is read whole after it
 PASS  a byte at a time
 PASS  a row before authentication
+PASS  ReadyForQuery before authentication
+PASS  whose transaction status is not taken
+PASS  a malformed one
+PASS  a malformed BackendKeyData before it
 PASS  authentication once started
 PASS  BackendKeyData once ready
 PASS  ReadyForQuery with no group in flight
@@ -505,4 +509,4 @@ PASS  it is failed
 PASS  a window before it
 PASS  it is failed too
 PASS  int on a refused walk fails
-postgres: 507 passed, 0 failed, 0 skipped
+postgres: 511 passed, 0 failed, 0 skipped
