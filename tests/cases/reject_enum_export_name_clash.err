@@ -1,0 +1,1 @@
+`Kind_Square` and `Kind.Square` are both `Kind_Square` in C, so a header that declared both would not compile: rename one of them

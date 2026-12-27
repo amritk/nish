@@ -44,6 +44,7 @@
     "tests/differential/corpus/**",
     "tests/differential/arrow-parity/**",
     "tests/host-window/**",
+    "tests/interop/header-*/**",
     "tests/module-storage/**",
     "tests/page/**",
     "tests/panic/**",

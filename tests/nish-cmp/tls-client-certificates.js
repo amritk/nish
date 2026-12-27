@@ -53,6 +53,7 @@ export const declared = [
       "net_handler_lifo",
       "net_handler_shed",
       "net_http_fetch_no_panic",
+      "net_http_server_trailers_h1_short",
       "net_sse_fetch",
       "std_postgres_async_handshake",
       "std_postgres_async_reconnect",

@@ -1,4 +1,4 @@
-// WP27 S4.1: An exported class cannot hold a C struct layout, which no header or binding describes.
+// WP99 S15: A C header describes an exported class holding a C struct layout; an N-API binding cannot.
 declare class Point {
   x: i32
 }
