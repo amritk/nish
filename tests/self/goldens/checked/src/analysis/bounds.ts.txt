@@ -7734,19 +7734,19 @@ function walkBoundsStatement(walk: BoundsWalk, state: State, stmt: Node): boolea
   local +169:11 label: string (const)
   callee +169:19 takeLabel -> @takeLabel
   callee +170:5 walkExpression -> @walkExpression
-  callee +174:5 forgetAcross -> @forgetAcross
-  local +178:11 outerBreaks: State[] (const)
-  callee +180:5 openLabel -> @openLabel
-  local +181:16 clause: Node (const)
-  local +182:13 clauseState: State (const)
-  callee +182:27 cloneState -> @cloneState
-  local +183:13 body: Node (const)
-  local +184:18 inner: Node (const)
-  callee +185:13 walkBoundsStatement -> @walkBoundsStatement
-  callee +190:5 closeLabel -> @closeLabel
-  callee +196:3 forgetAcross -> @forgetAcross
-  local +197:14 child: Node (const)
-  callee +198:5 walkExpression -> @walkExpression
+  callee +175:5 forgetAcross -> @forgetAcross
+  local +179:11 outerBreaks: State[] (const)
+  callee +181:5 openLabel -> @openLabel
+  local +182:16 clause: Node (const)
+  local +183:13 clauseState: State (const)
+  callee +183:27 cloneState -> @cloneState
+  local +184:13 body: Node (const)
+  local +185:18 inner: Node (const)
+  callee +186:13 walkBoundsStatement -> @walkBoundsStatement
+  callee +191:5 closeLabel -> @closeLabel
+  callee +197:3 forgetAcross -> @forgetAcross
+  local +198:14 child: Node (const)
+  callee +199:5 walkExpression -> @walkExpression
 function walkDeclaration(walk: BoundsWalk, state: State, decl: Node): void -> @walkDeclaration
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

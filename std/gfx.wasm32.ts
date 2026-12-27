@@ -22,6 +22,7 @@ import {
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_STARTED,
+  GFX_APP_STEP_AT,
   GFX_APP_STEPS_PER_SECOND,
   GFX_APP_WIDTH,
   GFX_APP_WINDOW_DEPTH,
@@ -339,7 +340,7 @@ const gfxFramesInFlight = (app: App): i32 => {
  *
  * @param app the game
  * @param sched the loop's scheduler, which the frame begins on
- * @param nowMs the frame's time in milliseconds
+ * @param nowMs the frame's time in milliseconds since the app opened, which `input.at` counts from
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
@@ -350,6 +351,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
   GFX_APP[GFX_APP_FRAME_TIME] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
+    GFX_APP[GFX_APP_STEP_AT] = clock.stepAt(i, steps)
     if (step !== null) {
       step()
     }
@@ -358,6 +360,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
       app.stepsRun = ran + 1
     }
   }
+  GFX_APP[GFX_APP_STEP_AT] = nowMs
   const update = app.update
   if (update !== null) {
     update(sched.clock.frameMs / 1000.0)

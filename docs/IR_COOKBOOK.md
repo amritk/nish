@@ -21903,8 +21903,8 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 One `switch` instruction: a constant-to-label table and a default edge, which
 the backend turns into a jump table once the labels are dense enough. Empty
 clauses have no block of their own — `case 1:` points at the body of `case 2:`.
-A clause with statements that falls through is in the next section. A label that names a module
-constant is folded before the table is written, so `KIND_CALL` is a `4` here.
+A label that names a module constant is folded before the table is written, so
+`KIND_CALL` is a `4` here.
 
 <!-- cookbook:begin stmt-switch -->
 ```ts
@@ -21958,81 +21958,6 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end stmt-switch -->
-
-### `switch` fallthrough
-
-A clause that does not end in `break`, `return` or `continue` ends in a `br`
-to the next clause's block, the edge a hand-written `goto` would be: no flag,
-no copy of the body. `sw.case` runs on into `sw.case.1` and that into
-`sw.case.2`, whose `break` is the only edge to `sw.end`.
-
-<!-- cookbook:begin stmt-switch-fallthrough -->
-```ts
-const points = (stars: number): number => {
-  let total = 0
-  switch (stars) {
-    // biome-ignore lint/suspicious/noFallthroughSwitchClause: the fallthrough is the point
-    case 3:
-      total = 100
-    // biome-ignore lint/suspicious/noFallthroughSwitchClause: the fallthrough is the point
-    case 2:
-      total |= 10
-    case 1:
-      total |= 1
-      break
-    default:
-      total = -1
-  }
-  return total
-}
-```
-
-```llvm
-define internal noundef i32 @points(i32 noundef %stars) #0 {
-entry:
-  %total.addr = alloca i32, align 4
-  store i32 0, i32* %total.addr, align 4
-  switch i32 %stars, label %sw.default [
-    i32 3, label %sw.case
-    i32 2, label %sw.case.1
-    i32 1, label %sw.case.2
-  ]
-
-sw.case:
-  store i32 100, i32* %total.addr, align 4
-  br label %sw.case.1
-
-sw.case.1:
-  %0 = load i32, i32* %total.addr, align 4
-  %1 = or i32 %0, 10
-  store i32 %1, i32* %total.addr, align 4
-  br label %sw.case.2
-
-sw.case.2:
-  %2 = load i32, i32* %total.addr, align 4
-  %3 = or i32 %2, 1
-  store i32 %3, i32* %total.addr, align 4
-  br label %sw.end
-
-sw.default:
-  store i32 -1, i32* %total.addr, align 4
-  br label %sw.end
-
-sw.end:
-  %4 = load i32, i32* %total.addr, align 4
-  ret i32 %4
-}
-
-attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-
-!llvm.module.flags = !{!0, !1, !2, !3, !4}
-!0 = !{i32 8, !"cf-protection-branch", i32 1}
-!1 = !{i32 8, !"cf-protection-return", i32 1}
-!2 = !{i32 8, !"branch-target-enforcement", i32 1}
-!3 = !{i32 8, !"sign-return-address", i32 1}
-!4 = !{i32 4, !"probe-stack", !"inline-asm"}
-```
-<!-- cookbook:end stmt-switch-fallthrough -->
 
 ### `break` / `continue`
 
