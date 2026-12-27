@@ -2888,8 +2888,8 @@ export class QuicStreams {
       const low: i64 = offset < stream.sendBase ? stream.sendBase : offset
       const base: i64 = stream.sendBase
       const next: i64 = stream.sendNext
-      // Stream offsets are never negative, so the first two tests always hold.
-      if (low >= 0 && base >= 0 && low < top) {
+      // Stream offsets are never negative, so the first three tests always hold.
+      if (low >= 0 && top >= 0 && base >= 0 && low < top) {
         if (low > base) {
           // Bytes before it are still owed: remembered until the base reaches it.
           const count: i32 = toI32(quicStreamMin(top - low, toI64(size)))
