@@ -8,11 +8,11 @@ target triple = "wasm32-unknown-unknown"
 @nish_storage_0_cells.data = global [3 x i32] zeroinitializer, align 16
 @nish_storage_0_cells = global %struct.nish_array { i64 3, i64 3, i8* bitcast ([3 x i32]* @nish_storage_0_cells.data to i8*) }, align 8
 
-declare i32 @mode(i8 zeroext) #3
+declare i32 @hNext(i32) #3
 
-define noundef i32 @fromHost(i8 noundef %level) #0 {
+define noundef i32 @fromHost(i32 noundef %m) #0 {
 entry:
-  %0 = call i32 @mode(i8 zeroext %level)
+  %0 = call i32 @hNext(i32 %m)
   %1 = icmp ult i32 %0, 3
   %2 = select i1 %1, i32 %0, i32 0
   %3 = sext i32 %2 to i64
@@ -69,7 +69,7 @@ entry:
 attributes #0 = { nounwind }
 attributes #1 = { nounwind willreturn readonly }
 attributes #2 = { nounwind willreturn readnone }
-attributes #3 = { "wasm-import-module"="host" "wasm-import-name"="mode" }
+attributes #3 = { "wasm-import-module"="host" "wasm-import-name"="hNext" }
 
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
