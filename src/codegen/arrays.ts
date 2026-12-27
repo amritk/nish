@@ -19,8 +19,8 @@
 // The lowerings are those of stage0's `src/codegen/emit/arrays.ts`: literals
 // and `new Array` allocate a header and a block (or two entry-block allocas
 // when the escape analysis proved the array does not outlive the function),
-// `a[i]` bounds-checks and indexes, and `indexOf` and `join` are emitted
-// inline rather than added to `runtime.c`, which has a budget.
+// `a[i]` bounds-checks and indexes, and `indexOf`, `includes` and `join` are
+// emitted inline rather than added to `runtime.c`, which has a budget.
 //
 // The bounds check is `icmp ult i64 %idx, %len` and a branch to a cold block
 // that calls `nish_panic_index` and never returns. Comparing *unsigned* makes a

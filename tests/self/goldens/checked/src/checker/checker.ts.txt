@@ -4022,6 +4022,7 @@ import collectStructTypeParamNames from "./generics" -> function @collectStructT
 import collectTypeParamNames from "./generics" -> function @collectTypeParamNames
 import declareMethodTypeParameters from "./generics" -> function @declareMethodTypeParameters
 import instantiateStruct from "./generics" -> function @instantiateStruct
+import isCollectionKey from "./generics" -> function @isCollectionKey
 import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isGenericStruct from "./generics" -> function @isGenericStruct
 import isMapOwner from "./generics" -> function @isMapOwner
@@ -5706,9 +5707,9 @@ function walkPerformance(walk: PerfWalk, node: Node): void -> @walkPerformance
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: node
-  calls: checkArrayChain checkBuiltKey checkConstantOverflow checkCountByFilter checkHasThenGet checkLoopAllocation checkLoopCollection checkLoopCopy checkLoopSort checkNotInlinable checkPassDrop checkShiftCount checkSimdHints checkStringAccumulation checkSurvivingBoundsCheck checkSurvivingRangeCheck checkUnfoldedClamp checkWideningConversion isArenaReassignment isUnprovenIndex isUnprovenRange nish_array_grow nish_panic_index nish_str_eq perfAllocatesVisibly reportArenaReassignment unwrapPerfParens walkLoopBody walkPerformance
-  pointer walk: size=80 writesThrough=true captured=false passedTo=walkPerformance#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkLoopBody#0 walkLoopBody#0 walkPerformance#0 checkLoopAllocation#0 checkLoopCollection#0 checkLoopCopy#0 checkStringAccumulation#0 isArenaReassignment#0 reportArenaReassignment#0 checkPassDrop#0 checkConstantOverflow#0 checkShiftCount#0 checkWideningConversion#0 checkUnfoldedClamp#0 checkNotInlinable#0 checkArrayChain#0 checkLoopSort#0 checkBuiltKey#0 checkCountByFilter#0 checkHasThenGet#0 isUnprovenIndex#0 checkSurvivingBoundsCheck#0 isUnprovenRange#0 checkSurvivingRangeCheck#0 walkPerformance#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=checkSimdHints#1 checkLoopAllocation#1 checkLoopCollection#1 checkLoopCopy#1 checkStringAccumulation#1 isArenaReassignment#1 reportArenaReassignment#1 checkPassDrop#1 checkConstantOverflow#1 checkShiftCount#1 checkWideningConversion#1 checkUnfoldedClamp#1 checkNotInlinable#1 checkArrayChain#1 checkLoopSort#1 checkBuiltKey#1 checkCountByFilter#1 checkHasThenGet#1 isUnprovenIndex#1 checkSurvivingBoundsCheck#1 isUnprovenRange#1 checkSurvivingRangeCheck#1
+  calls: checkArrayChain checkBuiltKey checkConstantOverflow checkCountByFilter checkHasThenGet checkLoopAllocation checkLoopCollection checkLoopCopy checkLoopIncludes checkLoopSort checkNotInlinable checkPassDrop checkShiftCount checkSimdHints checkStringAccumulation checkSurvivingBoundsCheck checkSurvivingRangeCheck checkUnfoldedClamp checkWideningConversion isArenaReassignment isUnprovenIndex isUnprovenRange nish_array_grow nish_panic_index nish_str_eq perfAllocatesVisibly reportArenaReassignment unwrapPerfParens walkLoopBody walkPerformance
+  pointer walk: size=80 writesThrough=true captured=false passedTo=walkPerformance#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkPerformance#0 walkLoopBody#0 walkPerformance#0 walkLoopBody#0 walkLoopBody#0 walkPerformance#0 checkLoopAllocation#0 checkLoopCollection#0 checkLoopCopy#0 checkStringAccumulation#0 isArenaReassignment#0 reportArenaReassignment#0 checkPassDrop#0 checkConstantOverflow#0 checkShiftCount#0 checkWideningConversion#0 checkUnfoldedClamp#0 checkNotInlinable#0 checkArrayChain#0 checkLoopSort#0 checkLoopIncludes#0 checkBuiltKey#0 checkCountByFilter#0 checkHasThenGet#0 isUnprovenIndex#0 checkSurvivingBoundsCheck#0 isUnprovenRange#0 checkSurvivingRangeCheck#0 walkPerformance#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=checkSimdHints#1 checkLoopAllocation#1 checkLoopCollection#1 checkLoopCopy#1 checkStringAccumulation#1 isArenaReassignment#1 reportArenaReassignment#1 checkPassDrop#1 checkConstantOverflow#1 checkShiftCount#1 checkWideningConversion#1 checkUnfoldedClamp#1 checkNotInlinable#1 checkArrayChain#1 checkLoopSort#1 checkLoopIncludes#1 checkBuiltKey#1 checkCountByFilter#1 checkHasThenGet#1 isUnprovenIndex#1 checkSurvivingBoundsCheck#1 isUnprovenRange#1 checkSurvivingRangeCheck#1
   stackSites=0 stackLocals=0
   callee -3:3 checkSimdHints -> @checkSimdHints
   callee -1:5 walkPerformance -> @walkPerformance
@@ -5739,15 +5740,16 @@ function walkPerformance(walk: PerfWalk, node: Node): void -> @walkPerformance
   callee +58:5 checkNotInlinable -> @checkNotInlinable
   callee +59:5 checkArrayChain -> @checkArrayChain
   callee +60:5 checkLoopSort -> @checkLoopSort
-  callee +61:5 checkBuiltKey -> @checkBuiltKey
-  callee +63:5 checkCountByFilter -> @checkCountByFilter
-  callee +65:5 checkHasThenGet -> @checkHasThenGet
-  callee +67:7 isUnprovenIndex -> @isUnprovenIndex
-  callee +68:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
-  callee +70:7 isUnprovenRange -> @isUnprovenRange
-  callee +71:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
-  local +73:14 child: Node (const)
-  callee +74:5 walkPerformance -> @walkPerformance
+  callee +61:5 checkLoopIncludes -> @checkLoopIncludes
+  callee +62:5 checkBuiltKey -> @checkBuiltKey
+  callee +64:5 checkCountByFilter -> @checkCountByFilter
+  callee +66:5 checkHasThenGet -> @checkHasThenGet
+  callee +68:7 isUnprovenIndex -> @isUnprovenIndex
+  callee +69:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
+  callee +71:7 isUnprovenRange -> @isUnprovenRange
+  callee +72:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
+  local +74:14 child: Node (const)
+  callee +75:5 walkPerformance -> @walkPerformance
 function isUnprovenIndex(walk: PerfWalk, node: Node): boolean -> @isUnprovenIndex
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=80 writesThrough=false captured=false
@@ -5867,6 +5869,52 @@ function checkLoopSort(walk: PerfWalk, call: Node): void -> @checkLoopSort
   local +4:9 name: string (const)
   callee +4:16 CheckedProgram.localText -> @CheckedProgram.localText
   callee +5:3 CheckContext.performance -> @CheckContext.performance
+function checkLoopIncludes(walk: PerfWalk, call: Node): void -> @checkLoopIncludes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.performance
+  calls: CheckContext.performance CheckedProgram.localText TypeTable.refOf isCollectionKey nish_panic_index nish_str_concat onlyReadOrPushed outerArrayLocal perfReceiverOf
+  pointer walk: size=80 writesThrough=false captured=false passedTo=outerArrayLocal#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=outerArrayLocal#1 perfReceiverOf#0 CheckContext.performance#1
+  stackSites=0 stackLocals=0
+  local +0:9 ctx: CheckContext (const)
+  local +1:9 local: Local | null (const)
+  callee +1:17 outerArrayLocal -> @outerArrayLocal
+  callee +2:26 onlyReadOrPushed -> @onlyReadOrPushed
+  callee +5:8 isCollectionKey -> @isCollectionKey
+  callee +5:29 TypeTable.refOf -> @TypeTable.refOf
+  callee +5:67 perfReceiverOf -> @perfReceiverOf
+  local +8:9 name: string (const)
+  callee +8:16 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +9:3 CheckContext.performance -> @CheckContext.performance
+function namesArray(ctx: CheckContext, expr: Node, local: Local): boolean -> @namesArray
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index sourceLocal unwrapPerfParens
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapPerfParens#0
+  pointer local: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 target: Node (const)
+  callee +0:18 unwrapPerfParens -> @unwrapPerfParens
+  local +4:9 bound: Local | null (const)
+  callee +4:31 sourceLocal -> @sourceLocal
+function onlyReadOrPushed(ctx: CheckContext, root: Node, local: Local): boolean -> @onlyReadOrPushed
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isAssignmentOperator namesArray nish_panic_index nish_str_eq onlyReadOrPushed unwrapPerfParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=namesArray#0 namesArray#0 namesArray#0 onlyReadOrPushed#0 namesArray#0 onlyReadOrPushed#0
+  pointer root: size=40 writesThrough=true captured=true passedTo=namesArray#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=namesArray#2 namesArray#2 namesArray#2 onlyReadOrPushed#2 namesArray#2 onlyReadOrPushed#2
+  stackSites=0 stackLocals=0
+  local +0:9 assigns: boolean (const)
+  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
+  local +4:11 target: Node (const)
+  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
+  callee +5:43 namesArray -> @namesArray
+  callee +9:40 namesArray -> @namesArray
+  callee +12:39 namesArray -> @namesArray
+  callee +13:12 onlyReadOrPushed -> @onlyReadOrPushed
+  callee +15:39 namesArray -> @namesArray
+  local +18:14 child: Node (const)
+  callee +19:10 onlyReadOrPushed -> @onlyReadOrPushed
 function checkArrayChain(walk: PerfWalk, call: Node): void -> @checkArrayChain
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance

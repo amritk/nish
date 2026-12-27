@@ -480,8 +480,9 @@ that stores into an `xs` declared before it is refused.
 them as the call itself, as it follows the listing `readdirSync` returns. That
 covers an element read out of the array, a `for...of` variable over it, and a
 function that returns the array on. Passing the array to a function, `pop`, and
-every method but `join`, `indexOf` and `push` count as storing it, because each
-could hand an element back where the analysis does not follow. Reading `length`
+every method but `join`, `indexOf`, `includes` and `push` count as storing it,
+because each could hand an element back where the analysis does not follow. Reading
+`length`
 does not.
 
 *Tests:* `mem_return_array_scope`, where 1000 calls leave `Arena.used()` where

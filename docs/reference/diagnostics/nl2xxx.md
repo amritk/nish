@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 942 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 945 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17640,4 +17640,28 @@ The message of an error contains:
 
 ```log
 ` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers
+```
+
+## NL2952
+
+The message of an error contains:
+
+```log
+`includes` takes what to look for and no index to start from: …
+```
+
+## NL2953
+
+The message of an error contains:
+
+```log
+`concat` would build a new array out of two on every call, and no array method of Nish does: push each element, `for (const y of ys) { xs.push(y) }`
+```
+
+## NL2954
+
+The message of an error contains:
+
+```log
+` would build a new array out of nested ones, and no array method of Nish does: push each element, `for (const row of rows) { for (const x of row) { out.push(x) } }`
 ```

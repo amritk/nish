@@ -27432,6 +27432,74 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end arr-join -->
 
+### `includes`
+
+An array's `includes` is the scan `indexOf` emits, answering an `i1`. Only a
+float element compares differently, because a `NaN` must find a `NaN`: `%0`
+tests the value looked for once, before the loop, and each element matches on
+`fcmp oeq` or on both being `NaN`. (`fcmp ueq` would not do: it also holds when
+only one side is `NaN`.)
+
+```ts
+export const has = (xs: f64[], v: f64): boolean => xs.includes(v)
+```
+
+```llvm
+define noundef zeroext i1 @has(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, double noundef %v) #0 {
+entry:
+  %idx.at = alloca i64, align 8
+  %0 = fcmp uno double %v, %v
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 0
+  %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  store i64 0, i64* %idx.at, align 8
+  br label %idx.scan
+
+idx.scan:
+  %3 = load i64, i64* %idx.at, align 8
+  %4 = icmp ult i64 %3, %2
+  br i1 %4, label %idx.test, label %idx.miss
+
+idx.test:
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 2
+  %6 = load i8*, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %7 = bitcast i8* %6 to double*
+  %8 = getelementptr inbounds double, double* %7, i64 %3
+  %9 = load double, double* %8, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  %10 = fcmp oeq double %9, %v
+  %11 = fcmp uno double %9, %9
+  %12 = and i1 %11, %0
+  %13 = or i1 %10, %12
+  br i1 %13, label %idx.found, label %idx.next
+
+idx.next:
+  %14 = add i64 %3, 1
+  store i64 %14, i64* %idx.at, align 8
+  br label %idx.scan
+
+idx.miss:
+  br label %idx.found
+
+idx.found:
+  %15 = phi i1 [ true, %idx.test ], [ false, %idx.miss ]
+  ret i1 %15
+}
+```
+
+A string's `includes` is the search of `indexOf` and one comparison:
+
+```ts
+export const holds = (s: string, sub: string): boolean => s.includes(sub)
+```
+
+```llvm
+define noundef zeroext i1 @holds(i8* noundef nonnull noalias readonly align 8 nocapture %s, i8* noundef nonnull noalias readonly align 8 nocapture %sub) #0 {
+entry:
+  %0 = call i64 @nish_str_index_of(i8* %s, i8* %sub)
+  %1 = icmp sge i64 %0, 0
+  ret i1 %1
+}
+```
+
 ### `sort` with a comparator
 
 `xs.sort(cmp)` is written in Nish: the checker rewrites

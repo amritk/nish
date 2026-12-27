@@ -1014,7 +1014,7 @@ const checkArraySlice = (ctx: CheckContext, call: Node, access: Node, args: Node
   )
 }
 
-/** `a.push(v)`, `a.pop()`, `a.indexOf(v)`, `a.join(sep)`, `a.set(b, at)`, `a.fill(v, from, to)`. */
+/** `a.push(v)`, `a.pop()`, `a.indexOf(v)`, `a.includes(v)`, `a.join(sep)`, `a.set(b, at)`, `a.fill(v, from, to)`. */
 export const checkArrayMethod = (
   ctx: CheckContext,
   call: Node,
@@ -1083,8 +1083,8 @@ export const checkArrayMethod = (
   }
   const elem = ctx.table.refOf(receiver)
   const spelled = ctx.table.typeName(receiver)
-  // `xs.push(3)` and `xs.indexOf(3)` give a bare literal the element type — but
-  // only when the receiver is a plain identifier. stage0 reaches that rule
+  // `xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` give a bare literal the
+  // element type — but only when the receiver is a plain identifier. stage0 reaches that rule
   // through `calleeName`, which names `xs.push` and gives up on `b.xs.push`
   // (its receiver is not an identifier), so `b.xs.push(0)` in f64 mode is an
   // f64 pushed onto an `i32[]` there and was accepted here

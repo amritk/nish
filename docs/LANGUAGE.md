@@ -550,8 +550,8 @@ literal that does not fit the parameter is refused with the words a function's
 call gives, `` Non-integer literal `1.5` where i32 is expected ``
 (`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
 (`reject_method_arg_u8_range`).
-`xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
-is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
+`xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` are on the list only through
+a receiver that is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
 `toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
@@ -2472,7 +2472,7 @@ export const step = (): void => {
   storage is never lent. A lending to a function of the same module holds
   only while that function keeps the parameter in place: it may index it,
   read `.length` (never assign it or `++` it), loop over it with `for of`,
-  call a method that reads it (`at`, `indexOf`, `slice`, `map`, …), call
+  call a method that reads it (`at`, `indexOf`, `includes`, `slice`, `map`, …), call
   `fill`, `sort`, `reverse` or `copyWithin` as a statement, copy it with
   `String.fromBytes`, and lend it on to another such parameter or a buffer
   window. Anything else (binding it under another name, returning it,
@@ -7524,7 +7524,8 @@ export const main = (): i32 => {
   few one at a time, in Nish: the loop tests prove every lane in range, so
   there is no runtime kernel and no `memcmp` call to reach.
 - **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
-  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  one argument (`tests/cases/reject_bytes_index_of_from`), and so does its
+  `includes`; a search from an
   offset is `indexOfByte(b, byte, from, to)`.
 - **They are variable-time.** A mismatch returns at its block, so how long a
   call takes says where the first difference is. Compare a secret with
@@ -8120,7 +8121,9 @@ declare i8* @strdup(i8*)
   the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
   < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
   the branch it fails, so `if (s.indexOf("\u0000") >= 0) { return … }` before
-  the call leaves no check (`tests/link/ffi_nul_guarded`). Every other string
+  the call leaves no check (`tests/link/ffi_nul_guarded`).
+  `s.includes("\u0000")` proves it where it is false
+  (`tests/link/ffi_nul_includes`). Every other string
   is checked with one scan of the bytes C is about to read anyway.
 - **`string | null` passes `NULL` for `null`**, and checks only a string.
 - **The declaration carries no attribute** for a string parameter: `nocapture`
@@ -12110,7 +12113,7 @@ vector: `v` is unchanged.
   mask are refused with the usual operand-type diagnostics
   (`reject_simd_operators`); the lane-wise forms are the functions of the next
   section. `===`, `!==`, `<` and the rest, and the `===` inside an array's
-  `indexOf`, are
+  `indexOf` or `includes`, are
   `` `===` does not compare `nish:simd` vectors or masks (got i32x4): compare lane by lane with `eq`, `lt` and the rest, which answer a mask, and ask it `all` or `any` ``
   (NL2581, `reject_simd_compare`): a lane-wise compare answers a mask, not a
   boolean, and under Node a vector is a typed array whose `===` is identity. A
@@ -15319,11 +15322,11 @@ What each member takes and answers is on the globals page ([`Array`](reference/b
 These are all of them; any other name is refused
 ([Readonly arrays](#readonly-arrays)):
 
-- on an array: `length`, `push`, `pop`, `indexOf`, `join`, `set`, `fill`,
-  `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`,
-  `reduce`, `slice`;
+- on an array: `length`, `push`, `pop`, `indexOf`, `includes`, `join`, `set`,
+  `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
+  `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -15351,6 +15354,27 @@ is never found.
 
 - *Lowering:* a scan in the emitted code.
 - *Tests:* `arr_pop_index`; `reject_arr_index_of_type`.
+
+**`a.includes(v)`** answers whether an element is `v`, comparing as `indexOf`
+does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
+`0` are one value). It takes one argument: JavaScript's second, the index to
+start from, is refused
+(`` `includes` takes what to look for and no index to start from: … ``,
+NL2952). An array of an interface holds its records inline, so after
+`ps.push(p)` the element is a copy, and `ps.includes(p)` is `false` where Node
+answers `true`, as `ps.indexOf(p)` is `-1`; an array of a class holds the object
+itself.
+
+- *Lowering:* the scan `indexOf` emits, answering an `i1`. A float element
+  matches on `fcmp oeq`, or on `fcmp uno` of both it and `v`. No allocation.
+- *Warning:* a search of an array the innermost loop did not make, on every
+  pass of that loop, is NL9033, when a `Set` could key on the element and the
+  loop does nothing to the array but read it and push to it
+  (`perf_includes_loop`).
+- *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_callback`,
+  `arr_includes_fnref`, `arr_includes_lend`, `arr_includes_scope`;
+  `reject_arr_includes_from`, `reject_arr_includes_type`,
+  `reject_arr_includes_arity`, `reject_arr_includes_simd`.
 
 **`a.join(sep)`** is for **`string[]` only**
 (`` `join` requires string[], got i32[] ``, `reject_arr_join_elem`). Element
@@ -15434,6 +15458,12 @@ is required. See [`reduce`](#reduce).
 `reject_arr_reduce_right`, `reject_arr_find_last`,
 `reject_arr_find_last_index`): write the loop that counts down.
 
+**`concat`, `flat` and `flatMap`** are refused, because each would build a new
+array: `` `concat` would build a new array out of two on every call … `` is
+NL2953 (`reject_arr_concat`), and `` `flat` would build a new array out of
+nested ones … `` is NL2954 (`reject_arr_flat`, `reject_arr_flat_map`). Push each
+element in a loop.
+
 **`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
 `slice out of range: [start, end) of length len` and exits 1. It
@@ -15509,6 +15539,17 @@ not ASCII (NL8001, under "Portability warnings").
   `reject_str_index_of_type`, `reject_str_index_of_arity`,
   `reject_str_index_of_from_type`.
 
+**`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
+includes `""`. The answer is no offset, so on text that is not ASCII it is still
+Node's. It takes one argument: JavaScript's second, the offset to start from, is
+refused under NL2952, whose message gives the same test as
+`indexOf(sub, from) >= 0`.
+
+- *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
+  `icmp sge i64 …, 0`. No allocation.
+- *Tests:* `str_includes`; `reject_str_includes_from`,
+  `reject_str_includes_type`, `reject_str_includes_arity`.
+
 **`s.startsWith(sub)`, `s.endsWith(sub)`** compare bytes.
 
 - *Lowering:* `nish_str_at`.
@@ -15552,8 +15593,8 @@ until the release that ships it (the rolling freeze).
   `reject_str_from_bytes_arity`, `reject_str_from_bytes_arena`,
   `reject_deny_panics_from_bytes`.
 
-A numeric literal argument to `push`, `indexOf` or `fill` takes the element
-type ([Numeric literals](#numeric-literals)).
+A numeric literal argument to `push`, `indexOf`, `includes` or `fill` takes the
+element type ([Numeric literals](#numeric-literals)).
 
 #### Sorting with a comparator
 
@@ -15745,8 +15786,9 @@ read:
   name, or one the enclosing function was handed (`reject_arr_find_inline_named`,
   `_inline_forwarded`, `reject_arr_find_forwarded_import`). Write
   `(p) => isFirst(p)` for `isFirst`;
-- a store to an element of a `P[]`, and any method of one but `indexOf` and
-  those whose callback rule already keeps it `readonly`, such as `some`
+- a store to an element of a `P[]`, and any method of one but `indexOf`,
+  `includes` and those whose callback rule already keeps it `readonly`, such as
+  `some`
   (`_inline_store`, `_inline_alias`, `_inline_nested`, `_inline_push`,
   `_inline_pop`, `_inline_sort`);
 - a call of a function value or of a closure, which may have captured the array
@@ -15956,7 +15998,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `process.argv` is read-only under a rule of its own rather than this type:
 `` `process.argv` is read-only ``.
 
-There are no other array or string methods (`shift`, `concat`,
+There are no other array or string methods (`shift`, `unshift`,
 `toUpperCase`, `charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare
@@ -18464,8 +18506,9 @@ that stores into an `xs` declared before it is refused.
 them as the call itself, as it follows the listing `readdirSync` returns. That
 covers an element read out of the array, a `for...of` variable over it, and a
 function that returns the array on. Passing the array to a function, `pop`, and
-every method but `join`, `indexOf` and `push` count as storing it, because each
-could hand an element back where the analysis does not follow. Reading `length`
+every method but `join`, `indexOf`, `includes` and `push` count as storing it,
+because each could hand an element back where the analysis does not follow. Reading
+`length`
 does not.
 
 *Tests:* `mem_return_array_scope`, where 1000 calls leave `Arena.used()` where
@@ -20762,8 +20805,10 @@ holds a NUL byte, which C would read as the end of the string:
 
 - *What proves it away:* a literal with no NUL in it, which is not checked and
   not a site; a local searched with `indexOf("\u0000")` against `0` on the
-  branch where it found none, and not assigned since
-  (`tests/link/ffi_nul_guarded`; the search for another string, against
+  branch where it found none, or with `includes("\u0000")` on the branch where
+  that is false, and not assigned since (`tests/link/ffi_nul_guarded`,
+  `ffi_nul_includes`; `ffi_nul_includes_branch` for the other branch; the
+  search for another string, against
   another bound, on the other branch or before an assignment proves nothing:
   `ffi_nul_wrong_needle`, `_wrong_bound`, `_wrong_direction`, `_reassigned`);
   every other string is checked, and `string | null` checks only the string

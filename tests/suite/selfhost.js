@@ -1000,6 +1000,41 @@ export const diagnosticsSections = async () => {
       collOff.stderr
     )
 
+    // A search of the same array on every pass (NL9033). The quiet functions of
+    // the program are the shapes a `Set` could not stand in for.
+    const incl = compile("perf_includes_loop", "perf_includes.ll")
+    const inclLines = summaries(incl.stderr)
+    check(
+      "performance: an array `includes` on every pass of a loop warns, and only where a `Set` could answer",
+      incl.status === 0 && positions(inclLines) === "8:9,18:10",
+      incl.stderr
+    )
+    check(
+      "performance: the `includes` warning names the array and the `Set` to build",
+      inclLines.length === 2 &&
+        /`xs\.includes` searches `xs` from its first element on every pass of this loop: build a `Set`/.test(
+          inclLines[0]
+        ) &&
+        /`seen\.includes` searches `seen` .*with an `add` beside each `push`/.test(inclLines[1]),
+      incl.stderr
+    )
+    const inclJson = compile("perf_includes_loop", "perf_includes_json.ll", ["--json"])
+    const inclCodes = inclJson.stdout
+      .split("\n")
+      .filter((l) => l.startsWith("{"))
+      .map((l) => JSON.parse(l).code)
+    check(
+      "performance: --json gives NL9033 for both searches",
+      inclJson.status === 0 && inclCodes.join(",") === "NL9033,NL9033",
+      inclJson.stdout + inclJson.stderr
+    )
+    const inclOff = compile("perf_includes_loop", "perf_includes_off.ll", ["--no-warn-performance"])
+    check(
+      "performance: --no-warn-performance silences the `includes` warning",
+      inclOff.status === 0 && summaries(inclOff.stderr).length === 0,
+      inclOff.stderr
+    )
+
     // Memory that is allocated and then dropped. The function loses its arena
     // scope as well, so both the dropped value and everything else the body
     // allocated live until the program exits.

@@ -4157,7 +4157,7 @@ function collectionArgumentRefusal(ctx: CheckContext, template: StructTemplateIn
   local +12:9 value: i32 (const)
   callee +13:27 isInterfaceType -> @isInterfaceType
   callee +15:12 TypeTable.typeName -> @TypeTable.typeName
-function isCollectionKey(ctx: CheckContext, type: i32): boolean -> @isCollectionKey
+function isCollectionKey(ctx: CheckContext, type: i32): boolean -> @isCollectionKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.enumBase TypeTable.isStruct intBits

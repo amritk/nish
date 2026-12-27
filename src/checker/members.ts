@@ -465,7 +465,10 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   }
   if (ctx.table.isArray(receiver)) {
     // Both compare each element with `===`, which a vector does not have.
-    if ((access.text === "indexOf" || access.text === "includes") && ctx.table.isVector(ctx.table.refOf(receiver))) {
+    if (
+      (access.text === "indexOf" || access.text === "includes") &&
+      ctx.table.isVector(ctx.table.refOf(receiver))
+    ) {
       ctx.errorAtProperty(
         access,
         simdCompareMessage(access.text, ctx.table.typeName(ctx.table.refOf(receiver)))
@@ -1838,7 +1841,11 @@ const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: No
     return ctx.numberType()
   }
   if (name === "includes" && count === 2) {
-    return refuseIncludesFrom(ctx, args.children[1], "`indexOf(sub, from) >= 0` answers the same for a string")
+    return refuseIncludesFrom(
+      ctx,
+      args.children[1],
+      "`indexOf(sub, from) >= 0` answers the same for a string"
+    )
   }
   if (name === "includes" || name === "startsWith" || name === "endsWith") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
