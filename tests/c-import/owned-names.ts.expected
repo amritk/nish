@@ -147,5 +147,5 @@ export declare function SIX_macro_(arg0: i32): i32
  *   cafe_new: returns a pointer to a type the generator cannot read
  *   cafe_free: parameter `c` is a pointer to a type the generator cannot read
  *   box_destroy: its text names `p`, which takes the pointer the handle class `box` frees
- *   box_copy: parameter `with` is a function pointer
+ *   box_copy: parameter `with` is a callback that returns a pointer
  */

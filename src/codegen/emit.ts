@@ -80,6 +80,7 @@ import {
   hostFunction,
 } from "../analysis/attributes"
 import { capabilityIndex } from "../capabilities/capabilities"
+import { CheckedString, closeCheckedStrings, openCheckedStrings } from "./checked-strings"
 import { DebugInfo } from "./debug"
 import { marksTailCall, reclaimsReturnedString } from "../analysis/escape"
 import {
@@ -454,6 +455,8 @@ export class Emitter {
   openScopeBuilders: string[]
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
+  /** The strings the enclosing loops test for a NUL once (`src/codegen/checked-strings.ts`), innermost last. */
+  checkedStrings: CheckedString[]
   /**
    * The source spans of the current function's loops, as start and end byte
    * pairs, condition and header included (`inLoopSource`).
@@ -598,6 +601,7 @@ export class Emitter {
     this.accumulator = null
     this.uncopied = -1
     this.loops = []
+    this.checkedStrings = []
     this.loopSpans = []
     this.addGuardNodes = []
     this.addGuardFlags = []
@@ -875,6 +879,7 @@ export class Emitter {
     this.chainTests = []
     this.fusedProbes = []
     this.loops = []
+    this.checkedStrings = []
     this.addGuardNodes = []
     this.addGuardFlags = []
     this.addGuardFns = []
@@ -1411,7 +1416,7 @@ export class Emitter {
       // WP66 S6: a callback is a C function pointer (`callbackEntry`).
       const type = sig.paramTypes[i]
       params.push(
-        isForeignBuffer(this.table, type) || this.table.isFnRef(type)
+        isForeignBuffer(this.table, type) || this.table.isCallback(type)
           ? "i8*"
           : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
       )
@@ -1894,6 +1899,25 @@ export class Emitter {
     return null
   }
 
+  /** A loop, with the NUL test of each string it hands to C on every pass made once. */
+  emitLoop(stmt: Node): void {
+    const open = openCheckedStrings(this, stmt)
+    switch (stmt.kind) {
+      case NodeKind.While:
+        emitWhile(this, stmt)
+        break
+      case NodeKind.Do:
+        emitDo(this, stmt)
+        break
+      case NodeKind.For:
+        emitFor(this, stmt)
+        break
+      default:
+        emitForOf(this, stmt)
+    }
+    closeCheckedStrings(this, open)
+  }
+
   emitStatementKind(stmt: Node): void {
     switch (stmt.kind) {
       case NodeKind.Return:
@@ -1924,16 +1948,10 @@ export class Emitter {
         emitIf(this, stmt)
         return
       case NodeKind.While:
-        emitWhile(this, stmt)
-        return
       case NodeKind.Do:
-        emitDo(this, stmt)
-        return
       case NodeKind.For:
-        emitFor(this, stmt)
-        return
       case NodeKind.ForOf:
-        emitForOf(this, stmt)
+        this.emitLoop(stmt)
         return
       case NodeKind.Switch:
         emitSwitch(this, stmt)
@@ -2541,11 +2559,14 @@ export class Emitter {
       const want = sig.paramTypes[i]
       // Only a function-typed parameter of a foreign callee takes a callback,
       // so every other argument skips the scan of `callbackArgs`.
-      const callback: FunctionSig | null =
-        sig.foreign() && this.table.isFnRef(want) ? callbackOf(this, args.children[i]) : null
-      if (callback !== null) {
-        const entry = callbackEntry(this, callback)
-        callbacks.push(callback)
+      if (sig.foreign() && this.table.isCallback(want)) {
+        // WP99 S25: the checker lets only the literal `null` name no function.
+        const callback = callbackOf(this, args.children[i])
+        let entry = "null"
+        if (callback !== null) {
+          entry = callbackEntry(this, callback)
+          callbacks.push(callback)
+        }
         operands.push(`i8* ${entry}`)
         operandTypes.push("i8*")
         operandValues.push(entry)

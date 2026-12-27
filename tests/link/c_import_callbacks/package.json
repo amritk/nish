@@ -1,0 +1,5 @@
+{
+  "name": "c-import-callbacks",
+  "private": true,
+  "nish": { "link": { "sources": ["c/visits.c"] } }
+}
