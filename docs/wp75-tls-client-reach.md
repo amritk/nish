@@ -33,7 +33,7 @@ the older protocol on purpose, and it narrows that finding without closing it:
 | Server signatures (ServerKeyExchange, chain) | ECDSA with P-256 (or P-384, on the chain only), RSA-PSS, and RSA PKCS#1 v1.5, each with SHA-256 or stronger | SHA-1, MD5, DSA |
 | Master secret | the extended master secret only (RFC 7627) | the RFC 5246 §8.1 master secret |
 | Extensions the server must send | `extended_master_secret`; `renegotiation_info` with an empty `renegotiated_connection` (RFC 5746 §3.4) | a ServerHello without either; an extension the client did not offer |
-| Renegotiation | none | a HelloRequest is ignored, and any other handshake message after Finished is a fatal alert |
+| Renegotiation | none | a HelloRequest is ignored while the server's flight is read and once the handshake is over, and refused between the ServerHelloDone and the server's Finished; any other handshake message after Finished is a fatal alert |
 | Resumption | none: the client keeps no session and sends no `session_ticket`. Its session id is the made-up one of RFC 8446 §D.4, which the TLS 1.3 offer sends for middleboxes | a TLS 1.2 ServerHello that echoes the session id, which would be a resumption (RFC 5246 §7.4.1.3): `illegal_parameter` |
 | Compression | the null method only | any other method |
 | Record protection | AEAD, §4 | MAC-then-encrypt and encrypt-then-MAC |

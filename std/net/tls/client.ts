@@ -299,15 +299,15 @@ export class TlsClientConfig {
   suites: i32[]
   /** The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. */
   groups: i32[]
-  /** The group of the one key share the first ClientHello carries; one of `groups`. */
-  shareGroup: i32
   /**
    * What a server that asks for a client certificate is answered with; `null`,
-   * the default, sends an empty Certificate. It is borrowed: a `TlsClient`
+   * the default, sends an empty Certificate, as TLS 1.2 always does. It is borrowed: a `TlsClient`
    * never wipes it, so its owner does, once no handshake under this
    * configuration is running.
    */
   clientCertificate: TlsClientCertificate | null
+  /** The group of the one key share the first ClientHello carries; one of `groups`. */
+  shareGroup: i32
   /**
    * Whether a server may pick TLS 1.2; false by default. When true the
    * ClientHello also offers TLS 1.2 with six ECDHE suites, and `groups` must
@@ -1679,7 +1679,8 @@ export class TlsClient {
   }
 
   /**
-   * The CertificateVerify scheme (`TLS_SIGNATURE_*`); 0 before it is read.
+   * The CertificateVerify scheme (`TLS_SIGNATURE_*`), or the ServerKeyExchange's under TLS 1.2; 0
+   * before it is read.
    *
    * @returns The signature scheme code point the server signed with, or 0.
    */
@@ -1689,18 +1690,21 @@ export class TlsClient {
 
   /**
    * What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a
-   * zero byte and the transcript hash.
+   * zero byte and the transcript hash. Under TLS 1.2, what the ServerKeyExchange signature is over
+   * (RFC 5246 §7.4.3): the two randoms and the server's key exchange parameters.
    *
-   * @returns The client's own bytes, not a copy; empty before the server's Certificate is read.
+   * @returns The client's own bytes, not a copy; empty before the server's Certificate is read, or
+   *   under TLS 1.2 before its ServerKeyExchange is.
    */
   verifyContent(): u8[] {
     return this.content
   }
 
   /**
-   * The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS.
+   * The CertificateVerify signature as sent, or the ServerKeyExchange's under TLS 1.2: DER for ECDSA,
+   * raw for RSA-PSS and for the RSA PKCS#1 v1.5 only TLS 1.2 allows.
    *
-   * @returns The client's own bytes, not a copy; empty before the CertificateVerify is read.
+   * @returns The client's own bytes, not a copy; empty before the message that carries it is read.
    */
   verifySignature(): u8[] {
     return this.signature

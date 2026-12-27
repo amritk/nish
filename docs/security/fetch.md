@@ -322,8 +322,8 @@ unless another case is given.
 
 **Which fetches share.** `HttpClientOrigin.matches` asks for the same origin and
 route, proxy (its credentials included), roots file, distrusted keys,
-`OutboundPolicy` object, response header cap and client certificate. Anything else opens a
-connection of its own: `origin: another port opens its own connection`, and
+`OutboundPolicy` object, response header cap, client certificate
+and whether TLS 1.2 is allowed. Anything else opens a connection of its own: `origin: another port opens its own connection`, and
 `trust roots:`, `distrusted keys:`, `no policy and a policy:`, `two policies:`,
 `response header limit:` and `proxy: another setting opens its own connection`;
 for the certificate, "Client certificates" under
@@ -842,6 +842,11 @@ in `tests/suite/net.js`.
   -Verify refuses both clients with no certificate configured`), and under
   `-verify` answers them (`… -verify answers both clients with no certificate
   configured`).
+- **It is for TLS 1.3 only.** A TLS 1.2 server that asks is told there is none
+  (`fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate,
+  though one is configured`), so one that requires it refuses the client
+  (`fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses
+  both clients`).
 - **A redirect to another origin drops it**, and a later hop back does not
   bring it back (`fetch-client-cert: Node sees the certificate on every hop but
   one a redirect took to another origin`).

@@ -4242,6 +4242,7 @@ client: the key schedule (`tls12Prf`, `tls12ExtendedMasterSecret`,
 (`Tls12RecordProtection`), for the ECDHE suites with AES-GCM or
 ChaCha20-Poly1305. They are not a handshake, and the TLS client does not use
 them: it speaks TLS 1.3 only.
+That is its default: with `allowTls12` set, its TLS 1.2 handshake uses both.
 
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
 server accepts with `Http1Connection.acceptWebSocket`, and a client makes its

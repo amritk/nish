@@ -213,24 +213,24 @@ export class Tls12ClientHandshake {
   private serverRandom: u8[]
   /** What the ClientHello's `supported_groups` listed. */
   private groups: i32[]
+  /** The ALPN protocol the server picked, or empty. */
+  alpnChosen: string = ""
+  /** The server's DER certificates, leaf first, once its Certificate is read. */
+  certificates: u8[][]
+  private serverShare: u8[]
+  /** What that signature covers (RFC 8422 §5.4): the client's random, the server's, then the curve and the point. */
+  content: u8[]
+  /** The signature, as it came on the wire. */
+  signature: u8[]
   /** One of the `TLS12_STEP_*` values: which message comes next. */
   private step: i32 = 0
   /** The suite the server picked, one of the six of `nish/net/tls/prf12`; 0 before its ServerHello is accepted. */
   suite: i32 = 0
   private hashLength: i32 = 0
-  /** The ALPN protocol the server picked, or empty. */
-  alpnChosen: string = ""
-  /** The server's DER certificates, leaf first, once its Certificate is read. */
-  certificates: u8[][]
   /** The group the server picked, `TLS_GROUP_X25519` or `TLS_GROUP_SECP256R1`, once its ServerKeyExchange is read. */
   group: i32 = 0
-  private serverShare: u8[]
   /** The scheme the ServerKeyExchange is signed with, one of `TLS_SIGNATURE_*`. */
   scheme: i32 = 0
-  /** What that signature covers (RFC 8422 §5.4): the client's random, the server's, then the curve and the point. */
-  content: u8[]
-  /** The signature, as it came on the wire. */
-  signature: u8[]
   /** Whether the server asked for a certificate, which an empty one answers. */
   private requested: boolean = false
 

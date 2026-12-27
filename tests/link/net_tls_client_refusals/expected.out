@@ -277,6 +277,15 @@ PASS  a CertificateVerify cut short: keeps its alert
 PASS  a CertificateVerify with a scheme not offered
 PASS  a CertificateVerify with a scheme not offered: failed
 PASS  a CertificateVerify with a scheme not offered: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0401: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0501: keeps its alert
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601: failed
+PASS  an opted-in client: a CertificateVerify with the PKCS#1 scheme 0601: keeps its alert
 PASS  a CertificateVerify with bytes after it
 PASS  a CertificateVerify with bytes after it: failed
 PASS  a CertificateVerify with bytes after it: keeps its alert
@@ -348,10 +357,12 @@ PASS  by default the hello offers TLS 1.3 alone
 PASS  no extended_master_secret
 PASS  no renegotiation_info
 PASS  and the TLS 1.3 suites
+PASS  and no PKCS#1 v1.5 signature
 PASS  allowed, it offers TLS 1.3 and then TLS 1.2
 PASS  an empty extended_master_secret
 PASS  an empty renegotiated_connection
 PASS  the six suites after the TLS 1.3 ones, and no SCSV
+PASS  PKCS#1 v1.5 signatures after the others
 PASS  no ec_point_formats
 PASS  groups with none TLS 1.2 can use
 PASS  are enough for TLS 1.3
@@ -419,6 +430,8 @@ PASS  a signature that does not verify
 PASS  a signature that does not verify: nothing more is taken
 PASS  an RSA certificate under an ECDSA suite
 PASS  an RSA certificate under an ECDSA suite: nothing more is taken
+PASS  a P-384 certificate under an ECDSA suite
+PASS  a P-384 certificate under an ECDSA suite: nothing more is taken
 PASS  an ECDSA certificate under an RSA suite
 PASS  an ECDSA certificate under an RSA suite: nothing more is taken
 PASS  an RSA signature under an ECDSA key
@@ -453,4 +466,4 @@ PASS  a Finished of 13 bytes
 PASS  a Finished of 32 bytes
 PASS  a Finished of other bytes
 PASS  the client's own Finished sent back
-tls client refusals: 455 passed, 0 failed, 0 skipped
+tls client refusals: 468 passed, 0 failed, 0 skipped

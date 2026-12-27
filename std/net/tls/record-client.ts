@@ -204,14 +204,15 @@ const tlsClientAdvanceHeld = (protection: TlsRecordProtection, held: Secret<u8[]
  * The fields are readable: `state`, `alert` (the alert this client sent, or
  * 0), `peerAlert` (the error alert the server sent, or -1), `peerClosed`
  * (the server's `close_notify` arrived), `tls` (the handshake: suite, ALPN,
- * the server's certificates, exporter secret), and the two protections with
+ * the server's certificates, and the exporter secret, which a TLS 1.2
+ * connection does not derive), and the two protections with
  * their sequence numbers (`readProtection12` and `writeProtection12` on a TLS
  * 1.2 connection, `tls.version()` 0x0303). `padding` is how many zero bytes each protected
  * record the client writes carries after its content type (§5.4); a TLS 1.2
  * record carries none.
  */
 export class TlsRecordClient {
-  /** The handshake underneath: read it for the suite, ALPN, the server's certificates and the exporter secret. */
+  /** The handshake underneath: read it for the suite, ALPN, the server's certificates and, under TLS 1.3, the exporter secret. */
   tls: TlsClient
   /** @internal Read by `net/fetch.ts`. */
   reader: TlsRecordReader

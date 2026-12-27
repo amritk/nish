@@ -97,6 +97,8 @@ export class Server12 {
   scheme: i32 = TLS_SIGNATURE_ECDSA_SECP256R1_SHA256;
   /** Whether the Certificate message carries the RSA leaf instead of the P-256 one. */
   rsaLeaf: boolean = false;
+  /** The certificate the Certificate message carries instead of either leaf, when it is not empty. */
+  otherLeaf: u8[] = [];
   random: u8[] = serverRandom();
   legacyVersion: i32 = 0x0303;
   sessionId: u8[] = [];
@@ -145,7 +147,8 @@ export class Server12 {
         hasExtensions ? vec16(cat(this.extensions)) : none,
       ])
     );
-    const certificate: u8[] = message(CERTIFICATE, vec24(vec24(this.rsaLeaf ? rsaCertificate() : leafCertificate())));
+    const ownLeaf: u8[] = this.rsaLeaf ? rsaCertificate() : leafCertificate();
+    const certificate: u8[] = message(CERTIFICATE, vec24(vec24(toI32(this.otherLeaf.length) > 0 ? this.otherLeaf : ownLeaf)));
     const params: u8[] = cat([[toU8(this.curveType)], u16(this.group), vec8(this.publicShare())]);
     const signature: u8[] = signWith(this.scheme, cat([this.clientRandom, this.random, params]));
     if (this.spoilsSignature && toI32(signature.length) > 40) {

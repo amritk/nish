@@ -260,7 +260,7 @@ whoever answered, so never skip it.
 ## Client certificates
 
 Some servers ask the client to prove who it is as well, which is often called
-mutual TLS. Give the client a certificate chain and its key, and it answers
+mutual TLS. It works over TLS 1.3 only. Give the client a certificate chain and its key, and it answers
 such a server with them:
 
 <!-- nish:ok -->
@@ -406,12 +406,13 @@ the version the server picked: 0x0303 is TLS 1.2 and 0x0304 is TLS 1.3.
 - **Key exchange:** ECDHE over X25519 or P-256. A server with only RSA key
   exchange, finite-field DHE or P-384 is refused.
 - **Cipher suites:** AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305, under an
-  ECDSA or an RSA certificate. A server with only CBC suites is refused.
+  ECDSA P-256 or an RSA certificate. A server with only CBC suites is refused.
 - **Extensions:** the extended master secret (RFC 7627) and secure
   renegotiation (RFC 5746). A server that answers without either is refused.
 
-There is no compression and no resumption, and a server that asks to
-renegotiate ends the connection. The certificate is checked as it is under TLS
+There is no compression, no resumption and no renegotiation: a server's request
+to renegotiate is ignored. A client certificate is never sent under TLS 1.2: a
+server that asks is told there is none. The certificate is checked as it is under TLS
 1.3: the chain, the name, the dates and the keys you distrust.
 
 **Checking a TLS 1.2 server yourself.** The exchange differs in one way. The

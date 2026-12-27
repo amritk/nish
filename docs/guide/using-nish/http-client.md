@@ -278,7 +278,7 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
-| `clientCertPemPath`, `clientKeyPemPath` | null | The PEM files of a [client certificate](tls-client.md#client-certificates) and its key, for an https server that asks for one |
+| `clientCertPemPath`, `clientKeyPemPath` | null | The PEM files of a [client certificate](tls-client.md#client-certificates) and its key, for an https server that asks for one over TLS 1.3 |
 | `minTlsVersion` | `TLS_VERSION_1_3` | The oldest TLS version an https server may pick; `TLS_VERSION_1_2` [allows TLS 1.2](tls-client.md#tls-12) |
 | `http2` | true | Whether an https server is [offered HTTP/2](#http2) beside HTTP/1.1 |
 | `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |

@@ -29,6 +29,7 @@ import { cat, extension, u16, vec16, vec8 } from "../net_tls_common/client";
 import { serverRandom } from "../net_tls_common/server";
 import { ZERO, ascii, filled } from "../net_tls_record_common/bytes";
 import { fromHex, toHex } from "../crypto_x509/hex";
+import { INT } from "../crypto_pki/fixtures";
 import { Session, counted, newClient, optedIn } from "../net_tls12_client/session";
 import {
   CERTIFICATE,
@@ -150,11 +151,13 @@ const checkOffer = (t: Suite): void => {
   t.eqStr("no extended_master_secret", helloExtension(plain.hello, 23), "absent");
   t.eqStr("no renegotiation_info", helloExtension(plain.hello, 0xff01), "absent");
   t.eqStr("and the TLS 1.3 suites", helloSuites(plain.hello), "130113021303");
+  t.eqStr("and no PKCS#1 v1.5 signature", helloExtension(plain.hello, 13), "000a04030503080408050806");
   const allowed: Session = new Session(optedIn(), new Server12());
   t.eqStr("allowed, it offers TLS 1.3 and then TLS 1.2", helloExtension(allowed.hello, SUPPORTED_VERSIONS), "0403040303");
   t.eqStr("an empty extended_master_secret", helloExtension(allowed.hello, 23), "");
   t.eqStr("an empty renegotiated_connection", helloExtension(allowed.hello, 0xff01), "00");
   t.eqStr("the six suites after the TLS 1.3 ones, and no SCSV", helloSuites(allowed.hello), "130113021303c02bc02fc02cc030cca9cca8");
+  t.eqStr("PKCS#1 v1.5 signatures after the others", helloExtension(allowed.hello, 13), "001004030503080408050806040105010601");
   t.eqStr("no ec_point_formats", helloExtension(allowed.hello, 11), "absent");
 
   const only: TlsClientConfig = optedIn();
@@ -277,6 +280,9 @@ const checkKeyExchange = (t: Suite): void => {
   rsa.rsaLeaf = true;
   rsa.scheme = TLS_SIGNATURE_RSA_PSS_RSAE_SHA256;
   refuses(t, "an RSA certificate under an ECDSA suite", rsa, TLS_ALERT_BAD_CERTIFICATE);
+  const p384Leaf: Server12 = new Server12();
+  p384Leaf.otherLeaf = fromHex(INT);
+  refuses(t, "a P-384 certificate under an ECDSA suite", p384Leaf, TLS_ALERT_BAD_CERTIFICATE);
   const ecdsa: Server12 = new Server12();
   ecdsa.suite = TLS12_ECDHE_RSA_AES_128_GCM_SHA256;
   refuses(t, "an ECDSA certificate under an RSA suite", ecdsa, TLS_ALERT_BAD_CERTIFICATE);

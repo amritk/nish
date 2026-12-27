@@ -7,7 +7,8 @@
 // and the third fetches from both. Every answer has `X-Conn`, the number of
 // the connection it came on. `nish/net/tls-tcp`'s client is held to the same
 // sites. As `ask <roots> <1.2|1.3> <url>...` the program fetches from a server
-// of someone else's: tests/suite/net.js points it at openssl and Node.
+// of someone else's: tests/suite/net.js points it at openssl and Node. A
+// version written `1.2+<cert>+<key>` also configures that client certificate.
 import { writeFileSync } from "nish:fs";
 import { netAddress } from "nish:net";
 import { spawn } from "nish:process";
@@ -16,9 +17,9 @@ import { FetchPool, FetchResponse, FetchSyncClient, HTTP_E_CERTIFICATE, HTTP_E_T
 import { TlsClientConfig } from "nish/net/tls/client";
 import { TLS_ALERT_BAD_CERTIFICATE, TLS_ALERT_DECRYPT_ERROR, TLS_ALERT_PROTOCOL_VERSION, TLS_LEGACY_VERSION } from "nish/net/tls/codec";
 import { TlsTcpClient, tlsConnectWith } from "nish/net/tls-tcp";
-import { TLS_ALERT_CERTIFICATE_EXPIRED, TLS_ALERT_UNKNOWN_CA, tlsClientTrust } from "nish/net/tls/verify";
-import { trustedRootPem } from "../net_http_fetch_tls/certs";
-import { bodyOf, conn, fails, get, trusting } from "../net_http_fetch_tls/client";
+import { TLS_ALERT_CERTIFICATE_EXPIRED, TLS_ALERT_UNKNOWN_CA, TlsClientTrust, tlsClientDistrustSpki, tlsClientTrust } from "nish/net/tls/verify";
+import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs";
+import { bodyOf, conn, fails, get, rootKey, trusting } from "../net_http_fetch_tls/client";
 import { Servers, Tally, asciiBytes, parsePort, selfPath } from "../net_http_fetch_tls/servers";
 import { rsaRootPem } from "./certs";
 import { SITE_BAD_SIGNATURE, SITE_DOWNGRADED, SITE_EXPIRED, SITE_GOOD, SITE_RSA_PKCS1, SITE_STRANGER, SITE_WRONG_HOST, SITES, Sites12 } from "./sites";
@@ -103,14 +104,18 @@ async function runPooled(t: Tally, url: string, roots: string, first: i32, secon
   pool.close();
 }
 
-/** `tlsConnectWith` to 127.0.0.1:`port`, trusting the PEM file `roots`, under TLS 1.2 or later when `allow`. */
-const dial = (port: i32, roots: string, allow: boolean): TlsTcpClient => {
+/** `tlsConnectWith` to 127.0.0.1:`port` with `trust`, under TLS 1.2 or later when `allow`. */
+const dialWith = (port: i32, trust: TlsClientTrust, allow: boolean): TlsTcpClient => {
   const addr: u8[] = new Array<u8>(18);
   netAddress(addr, "127.0.0.1", port);
   const config: TlsClientConfig = new TlsClientConfig("localhost", []);
   config.allowTls12 = allow;
-  return tlsConnectWith(addr, config, tlsClientTrust(pkiLoadRoots(roots, [], [])), 5000);
+  return tlsConnectWith(addr, config, trust, 5000);
 };
+
+/** `dialWith` trusting the PEM file `roots`. */
+const dial = (port: i32, roots: string, allow: boolean): TlsTcpClient =>
+  dialWith(port, tlsClientTrust(pkiLoadRoots(roots, [], [])), allow);
 
 const runTcp = (t: Tally, ports: i32[], roots: string): void => {
   const none: TlsTcpClient = dial(ports[SITE_GOOD], roots, false);
@@ -139,6 +144,11 @@ const runTcp = (t: Tally, ports: i32[], roots: string): void => {
   const spoiled: TlsTcpClient = dial(ports[SITE_BAD_SIGNATURE], roots, true);
   t.check(!spoiled.open() && spoiled.failure() === TLS_ALERT_DECRYPT_ERROR, "tls-tcp: and a key exchange its key did not sign");
   spoiled.close();
+  const wary: TlsClientTrust = tlsClientTrust(pkiLoadRoots(roots, [], []));
+  t.check(tlsClientDistrustSpki(wary, rootKey(roots)), "tls-tcp: a trust takes a key to distrust");
+  const shunned: TlsTcpClient = dialWith(ports[SITE_GOOD], wary, true);
+  t.check(!shunned.open() && shunned.failure() === TLS_ALERT_BAD_CERTIFICATE, "tls-tcp: and a chain that holds it is refused");
+  shunned.close();
 };
 
 async function runClient(port13: i32, portH2: i32, ports: i32[], roots: string): Promise<i32> {
@@ -164,6 +174,17 @@ async function runClient(port13: i32, portH2: i32, ports: i32[], roots: string):
   await refused(t, site(SITE_WRONG_HOST), either, HTTP_E_CERTIFICATE, "TLS 1.2, a certificate for another name");
   await refused(t, site(SITE_STRANGER), either, HTTP_E_CERTIFICATE, "TLS 1.2, a root the client does not trust");
   await refused(t, site(SITE_BAD_SIGNATURE), either, HTTP_E_CERTIFICATE, "TLS 1.2, a key exchange its key did not sign");
+
+  const shunning: HttpOptions = allowing(roots, TLS_VERSION_1_2);
+  shunning.distrustSpkiSha256 = [rootKey(roots)];
+  await refused(t, site(SITE_GOOD), shunning, HTTP_E_CERTIFICATE, "TLS 1.2, a chain that holds a distrusted key");
+  const strangers: string = `${roots}.stranger`;
+  if (writeFileSync(strangers, strangerRootPem).isErr()) {
+    return 1;
+  }
+  const sparing: HttpOptions = allowing(roots, TLS_VERSION_1_2);
+  sparing.distrustSpkiSha256 = [rootKey(strangers)];
+  await answered(t, site(SITE_GOOD), sparing, "TLS 1.2, a distrusted key the chain does not hold");
 
   // A connection made under one setting is not handed to a request with the
   // other: the TLS 1.3 sites answer either, so only `X-Conn` tells them apart.
@@ -214,7 +235,15 @@ async function ask(options: HttpOptions, urls: string[]): Promise<i32> {
 export async function main(): Promise<i32> {
   const argv: string[] = process.argv;
   if (toI32(argv.length) >= 5 && argv[1] === "ask") {
-    return await ask(allowing(argv[2], argv[3] === "1.2" ? TLS_VERSION_1_2 : TLS_VERSION_1_3), argv.slice(4));
+    const options: HttpOptions = allowing(argv[2], argv[3].startsWith("1.2") ? TLS_VERSION_1_2 : TLS_VERSION_1_3);
+    const cert: i32 = argv[3].indexOf("+");
+    if (cert > 0) {
+      const files: string = argv[3].slice(cert + 1);
+      const key: i32 = files.indexOf("+");
+      options.clientCertPemPath = files.slice(0, key);
+      options.clientKeyPemPath = files.slice(key + 1);
+    }
+    return await ask(options, argv.slice(4));
   }
   if (toI32(argv.length) === 5 + SITES && argv[1] === "client") {
     return await runClient(parsePort(argv[3]), parsePort(argv[4]), argv.slice(5).map((port) => parsePort(port)), argv[2]);

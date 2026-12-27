@@ -419,7 +419,7 @@ export class HttpOptions {
    * A PEM file of the certificate an https server that asks for one is
    * answered with, the client's own first and each issuer after it; null, the
    * default, for none. It goes with `clientKeyPemPath`. A redirect to another
-   * origin is not given it.
+   * origin is not given it, and neither is a server that picks TLS 1.2.
    */
   clientCertPemPath: string | null = null
   /**

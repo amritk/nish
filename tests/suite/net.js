@@ -3357,6 +3357,8 @@ export const netTlsTcpSections = async () => {
         ...[
           { what: "a P-256 key exchange", leaf: "ecdsa", flags: ["-groups", "P-256"] },
           { what: "an RSA PKCS#1 v1.5 signature", leaf: "rsa", flags: ["-sigalgs", "RSA+SHA256"] },
+          { what: "an RSA-PSS SHA-384 signature", leaf: "rsa", flags: ["-sigalgs", "rsa_pss_rsae_sha384"] },
+          { what: "an RSA-PSS SHA-512 signature", leaf: "rsa", flags: ["-sigalgs", "rsa_pss_rsae_sha512"] },
         ].map(async ({ what, leaf, flags }) => {
           const suite = `ECDHE-${leaf.toUpperCase()}-AES128-GCM-SHA256`
           const got = await askOpenssl(leaf, ["-tls1_2", "-cipher", suite, ...flags], ["1.2"])
@@ -3366,6 +3368,8 @@ export const netTlsTcpSections = async () => {
             got.said
           )
         }),
+        // A client with no TLS 1.2 at all refuses these four as well: they say
+        // something only beside the cases above, which it fails.
         ...[
           { what: "CBC suites only", leaf: "ecdsa", flags: ["-cipher", "ECDHE-ECDSA-AES128-SHA256"] },
           { what: "RSA key exchange only", leaf: "rsa", flags: ["-cipher", "AES128-GCM-SHA256"] },
@@ -3384,6 +3388,26 @@ export const netTlsTcpSections = async () => {
             got.said
           )
         }),
+        // Client certificates are for TLS 1.3 only: a TLS 1.2 server is told there is none.
+        askOpenssl("ecdsa", ["-tls1_2", "-CAfile", "ca.pem", "-verify", "1"], ["1.2+ecdsa.pem+ecdsa.key"]).then(
+          ({ answers: [got], said }) =>
+            check(
+              "fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate, though one is configured",
+              got.status === 0 &&
+                /^sync 200 /m.test(got.out) &&
+                /^async 200 /m.test(got.out) &&
+                [...got.out.matchAll(/^no client certificate available$/gm)].length === 2,
+              said
+            )
+        ),
+        askOpenssl("ecdsa", ["-tls1_2", "-CAfile", "ca.pem", "-Verify", "1"], ["1.2+ecdsa.pem+ecdsa.key"]).then(
+          ({ answers: [got], said }) =>
+            check(
+              "fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses both clients",
+              refused(got),
+              said
+            )
+        ),
         askOpenssl("ecdsa", ["-ciphersuites", "TLS_AES_128_GCM_SHA256"], ["1.2", "1.3"]).then((got) =>
           check(
             "fetch-tls12: openssl s_server with both versions is spoken to over TLS 1.3 whatever minTlsVersion says",
