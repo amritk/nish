@@ -45533,16 +45533,14 @@ function pgAuthEvent(code: i32): PgEvent -> @nish.pgAuthEvent
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
   stackSites=0 stackLocals=0
-function pgCheckAuth(lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState, code: i32, unproven: boolean, size: i32): i32 -> @nish.pgCheckAuth
+function pgCheckAuth(lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState, event: PgEvent, unproven: boolean, size: i32): i32 -> @nish.pgCheckAuth
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: code state
-  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can nish.pgAuthEvent
+  escaping: event state
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
   pointer lifecycle: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can#0
   stackSites=0 stackLocals=0
-  local +0:9 event: PgEvent (const)
-  callee +0:26 pgAuthEvent -> @nish.pgAuthEvent
-  local +4:9 allowed: boolean (const)
-  callee +4:28 Machine<PgState, PgEvent, PgEffect>.can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
+  local +0:9 allowed: boolean (const)
+  callee +0:28 Machine<PgState, PgEvent, PgEffect>.can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
 function pgScramOffered(b: u8[], body: i32, end: i32): i32 -> @nish.pgScramOffered
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: body end
@@ -45874,15 +45872,15 @@ function PgHandshake.step(this: PgHandshake, config: PgConfig, scratch: PgScramS
   callee +16:44 pgSpan -> @nish.pgSpan
   callee +17:16 PgHandshake.fail -> @nish.PgHandshake.fail
   callee +20:16 PgHandshake.fail -> @nish.PgHandshake.fail
-  local +22:13 code: i32 (const)
-  callee +22:25 getI32BE -> @nish.getI32BE
+  local +22:13 event: PgEvent (const)
+  callee +22:30 pgAuthEvent -> @nish.pgAuthEvent
+  callee +22:42 getI32BE -> @nish.getI32BE
   local +23:13 data: i32 (const)
   callee +24:11 pgCheckAuth -> @nish.pgCheckAuth
-  callee +24:71 pgSpan -> @nish.pgSpan
+  callee +24:72 pgSpan -> @nish.pgSpan
   callee +25:16 PgHandshake.fail -> @nish.PgHandshake.fail
   local +27:13 moved: Result<u32, FsmStepError> (const)
   callee +27:21 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
-  callee +27:53 pgAuthEvent -> @nish.pgAuthEvent
   callee +29:16 PgHandshake.fail -> @nish.PgHandshake.fail
   callee +32:20 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
   callee +33:15 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
@@ -46444,15 +46442,16 @@ function PgConnection.authenticate(this: PgConnection, code: i32, body: i32, end
   calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step nish.PgConnection.dispose nish.PgConnection.fail nish.PgConnection.scramContinue nish.PgConnection.scramFinal nish.PgConnection.scramStart nish.pgAuthEvent nish.pgCheckAuth nish.pgSpan
   pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.dispose#0 nish.PgConnection.scramStart#0 nish.PgConnection.scramContinue#0 nish.PgConnection.scramFinal#0 nish.PgConnection.fail#0
   stackSites=1 stackLocals=1
-  local -17:11 lifecycle: Machine<PgState, PgEvent, PgEffect> (const)
-  local -16:11 state: PgState (const)
+  local -18:11 lifecycle: Machine<PgState, PgEvent, PgEffect> (const)
+  local -17:11 state: PgState (const)
+  local -16:11 event: PgEvent (const)
+  callee -16:28 pgAuthEvent -> @nish.pgAuthEvent
   local -15:11 refused: i32 (const)
   callee -15:26 pgCheckAuth -> @nish.pgCheckAuth
   callee -10:7 pgSpan -> @nish.pgSpan
   callee -7:14 PgConnection.fail -> @nish.PgConnection.fail
   local -5:11 moved: Result<u32, FsmStepError> (const)
   callee -5:19 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
-  callee -5:41 pgAuthEvent -> @nish.pgAuthEvent
   callee -3:14 PgConnection.fail -> @nish.PgConnection.fail
   callee +0:18 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
   callee +1:13 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
