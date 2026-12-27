@@ -62,9 +62,6 @@ import {
 import { indented, isHandleMember, unusedLocal } from "./handles"
 import { CHAR_SIGN_LINE, charSignOf } from "./model"
 
-/** What one declaration of a C++ header may take: `<string>` alone holds a `namespace std` of 14 MiB. */
-const ITEM_BYTES: i64 = 67108864
-
 /** How far an alias may lead to another: past any header, and short of the stack. */
 const MAX_ALIASES: i32 = 64
 
@@ -269,6 +266,8 @@ const isTakenName = (name: string): boolean =>
   isClassReserved(name) ||
   builtinTypeName(name) ||
   isCReservedSymbol(name) ||
+  name.startsWith("nish_") ||
+  name === "Error" ||
   name === "Ok" ||
   name === "Err" ||
   name === "Function" ||
@@ -329,10 +328,13 @@ const overloadSuffix = (params: CppType[], from: i32): string => {
   return out.isEmpty() ? "_void" : out.toText()
 }
 
-/** The name and parameter types of `f`, by which C++ tells it from its overloads. */
-const signatureKey = (f: CppFunc, signature: CppSignature): string => {
+/**
+ * The name and parameter types of `f`, by which C++ tells it from its overloads
+ * in `scope`: a friend's own scope is the class that names it, not where it is.
+ */
+const signatureKey = (f: CppFunc, signature: CppSignature, scope: string): string => {
   const out = new StringBuilder()
-  out.add(scoped(f.scope, f.name))
+  out.add(scoped(scope, f.name))
   for (let i = 0; i < signature.params.length && i < f.paramTypes.length; i++) {
     const type = signature.params[i]
     out.add(i === 0 ? "(" : ", ")
@@ -469,7 +471,7 @@ export class CppImporter {
       c.fail(`clang refused ${c.headerAbs}:\n${clangText(run.err)}`, 1)
       return
     }
-    const cap = c.maxAstBytes > ITEM_BYTES ? c.maxAstBytes : ITEM_BYTES
+    const cap = c.maxAstBytes
     const ast = new AstStream()
     if (!c.openDump(ast, c.headerAbs, cap)) {
       return
@@ -746,11 +748,20 @@ export class CppImporter {
     }
     this.typeIds.set(c.text(node, "id"), at)
     const index = at >= 0 && at < this.types.length ? this.types[at].index : -1
-    if (index < 0 || index >= this.classes.length || !c.flag(node, "completeDefinition")) {
+    if (index < 0 || index >= this.classes.length) {
       c.trackRest(node)
       return
     }
     const owner = this.classes[index]
+    if (!c.flag(node, "completeDefinition")) {
+      if (!owner.isComplete && c.file >= 0 && isPublic) {
+        // Bound, so that the report names it when no definition follows.
+        owner.isBound = true
+        owner.line = c.here()
+      }
+      c.trackRest(node)
+      return
+    }
     owner.isComplete = true
     owner.isBound = c.file >= 0 && isPublic
     owner.line = c.here()
@@ -939,7 +950,8 @@ export class CppImporter {
         if (isCppComparison(f.name) && f.paramTypes.length === 2) {
           f.isFreeOperator = true
           this.operators.push(f)
-        } else {
+        } else if (c.member(child, "previousDecl") < 0) {
+          // One with an earlier declaration is read, or left out, there.
           this.friends.push(f)
         }
       } else if (owner.isBound && c.kindIs(child, "FunctionTemplateDecl")) {
@@ -951,14 +963,11 @@ export class CppImporter {
   readFunction(node: i32, scope: string): void {
     const c = this.c
     const name = c.text(node, "name")
-    if (
-      c.file >= 0 &&
-      !c.flag(node, "isImplicit") &&
-      !c.flag(node, "explicitlyDeleted") &&
-      c.member(node, "parentDeclContextId") < 0
-    ) {
+    if (c.file >= 0 && !c.flag(node, "isImplicit") && c.member(node, "parentDeclContextId") < 0) {
       const f = this.functionOf(node, scope)
-      if (!isOperator(name)) {
+      if (c.flag(node, "explicitlyDeleted")) {
+        this.note(scoped(scope, name), "a deleted function")
+      } else if (!isOperator(name)) {
         this.funcs.push(f)
       } else if (isCppComparison(name) && f.paramTypes.length === 2) {
         f.isFreeOperator = true
@@ -1077,6 +1086,19 @@ export class CppImporter {
       return at
     }
     const colons = name.indexOf("::")
+    const own = scope.length > 0 ? this.typeNames.get(scope, -1) : -1
+    if (
+      own >= 0 &&
+      this.classAt(scope) >= 0 &&
+      lastName(scope) === (colons > 0 ? name.slice(0, colons) : name)
+    ) {
+      // A class's own name is a member of it, which a derived class inherits.
+      if (colons < 0) {
+        return own < before ? own : UNTOLD
+      }
+      const member = this.lookupIn(name.slice(colons + 2), scope, before, new StringSet())
+      return member === NOT_HERE ? UNTOLD : member
+    }
     if (colons > 0) {
       const first = scoped(scope, name.slice(0, colons))
       if (this.scopes.has(first) || this.typeNames.get(first, -1) >= 0) {
@@ -1333,7 +1355,12 @@ export class CppImporter {
     return type.kind === CPP_VOID || crossing(type.scalar).length > 0 ? "" : "a type with no Nish scalar"
   }
 
-  /** Whether `type` is how a method lets calls be chained: a reference to its own class. */
+  /**
+   * Whether `type` is how a method lets calls be chained: a reference to its
+   * own class that the caller may write through. The wrapper checks that it is
+   * the object itself. A `const` method, or a `const` reference, gives an
+   * object to read, which is as often another one (`larger(a, b)`).
+   */
   givesItself(f: CppFunc, type: CppType, self: i32): boolean {
     return (
       self >= 0 &&
@@ -1341,6 +1368,8 @@ export class CppImporter {
       type.kind === CPP_CLASS &&
       type.pointers.length === 0 &&
       type.reference === REF_LVALUE &&
+      !type.isConst &&
+      !this.signatureOf(f).isConst &&
       (type.name === this.classes[self].qualified || type.name === f.scope)
     )
   }
@@ -1428,9 +1457,11 @@ export class CppImporter {
     let why = "its name is not an ASCII identifier"
     if (isIdent(short)) {
       // A `_` at the end does not take a name out of C's reserved prefixes.
-      why = isTakenName(short)
-        ? "a name C reserves for itself"
-        : c.claimName(short, this.names, this.owners, claimant)
+      why = short.startsWith("nish_")
+        ? "a name Nish reserves for its runtime"
+        : isTakenName(short)
+          ? "a name C reserves for itself"
+          : c.claimName(short, this.names, this.owners, claimant)
     }
     if (why.length === 0) {
       return short
@@ -1526,14 +1557,21 @@ export class CppImporter {
   /** Lists the operators and friends that no class took. */
   planUnheld(): void {
     for (const f of this.operators) {
-      const params = this.signatureOf(f).params
-      if (params.length === 0 || params[0].kind !== CPP_CLASS || !this.hasHandle(params[0].name)) {
-        this.list(scoped(f.scope, f.name), "an operator whose left side is no bound class", f.line)
+      const signature = this.signatureOf(f)
+      const params = signature.params
+      const isHeld = params.length > 0 && params[0].kind === CPP_CLASS && this.hasHandle(params[0].name)
+      if (isHeld && this.compares(f, this.classAt(params[0].name))) {
+        continue
       }
+      // A left side that is a bound class is still no handle's when it is
+      // copied, moved from or a pointer.
+      const why = isHeld ? this.whyNot(f, signature, "", 0, -1, false) : ""
+      const shown = why.length > 0 ? why : "an operator whose left side is no bound class"
+      this.list(scoped(f.scope, f.name), shown, f.line)
     }
     const declared = new StringSet()
     for (const f of this.funcs) {
-      declared.add(scoped(f.scope, f.name))
+      declared.add(signatureKey(f, this.signatureOf(f), f.scope))
     }
     for (const f of this.friends) {
       this.planFriend(f, declared)
@@ -1542,9 +1580,12 @@ export class CppImporter {
 
   /** Lists the friend `f` when it is none of the functions `declared`. */
   planFriend(f: CppFunc, declared: StringSet): void {
-    const name = scoped(scopeOf(f.scope), f.name)
-    if (!declared.has(name)) {
-      this.list(name, "a friend function its namespace does not declare", f.line)
+    let scope = scopeOf(f.scope)
+    while (this.classAt(scope) >= 0) {
+      scope = scopeOf(scope)
+    }
+    if (!declared.has(signatureKey(f, this.signatureOf(f), scope))) {
+      this.list(scoped(scope, f.name), "a friend function its namespace does not declare", f.line)
     }
   }
 
@@ -1641,7 +1682,7 @@ export class CppImporter {
     for (let i = 0; i < funcs.length && i < signatures.length; i++) {
       const f = funcs[i]
       const signature = signatures[i]
-      const key = signatureKey(f, signature)
+      const key = signatureKey(f, signature, f.isFreeOperator ? "" : f.scope)
       const name = scoped(f.isFreeOperator || self >= 0 ? "" : f.scope, f.name)
       keys.push(key)
       names.push(name)
@@ -1678,7 +1719,10 @@ export class CppImporter {
       call.owner = owner
       const why = this.whyNot(f, signature, call.key, from, self, false)
       if (why.length > 0) {
-        this.list(scoped(f.isFreeOperator ? "" : f.scope, f.name), why, f.line)
+        // clang refuses an inherited method for the class that inherits it.
+        const isOwn = !this.dropped.has(call.key) || self < 0 || self >= this.classes.length
+        const scope = isOwn ? f.scope : this.classes[self].qualified
+        this.list(scoped(f.isFreeOperator ? "" : scope, f.name), why, f.line)
         continue
       }
       const suffix = lists.get(names[i], 0) > 1 ? overloadSuffix(signature.params, from) : ""
@@ -1784,11 +1828,18 @@ export class CppImporter {
           `if (${name}.indexOf("\\u0000") >= 0) {\n  return Err("${call.label}: \`${name}\` holds a NUL, where C++ would end it")\n}\n`
         )
         shimParams.push(`const char *${argument}`)
-        shimArgs.push(argument)
+        // The argument is a name C++ may write through, which an overload that
+        // takes a `const char *&` would be chosen for.
+        shimArgs.push(
+          type.reference === REF_NONE ? argument : `static_cast<${spellCpp(type, true)}>(${argument})`
+        )
       } else {
         this.plainChar = this.plainChar || type.kind === CPP_CHAR
         shimParams.push(`${crossing(type.scalar)} ${argument}`)
-        shimArgs.push(`static_cast<${type.spelled}>(${argument})`)
+        const cast = `static_cast<${type.spelled}>(${argument})`
+        // A cast to the type alone is a temporary, which an overload that takes
+        // a `T &&` is chosen for before the one that takes a `const T &`.
+        shimArgs.push(type.reference === REF_LVALUE ? `static_cast<${spellCpp(type, true)}>(${cast})` : cast)
       }
       nishParams.push(`${name}: ${nishType}`)
       rawParams.push(`${name}: ${rawType}`)
@@ -1803,7 +1854,11 @@ export class CppImporter {
     let closes = ""
     let missing = ""
     let rawResult = "void"
-    if (isText) {
+    if (isChained) {
+      opens = "if (__builtin_addressof("
+      const self = call.self < this.classes.length ? this.classes[call.self].qualified : ""
+      closes = `) != static_cast<::${self} *>(nish_self)) { nish_keep("${call.label}: it gave another object, which c-import does not bind"); }`
+    } else if (isText) {
       abi = "const char *"
       opens = "return "
       missing = "nullptr"
@@ -1816,7 +1871,7 @@ export class CppImporter {
       missing = result.scalar === "boolean" ? "false" : "0"
       rawResult = result.scalar
     }
-    const returned = `${opens}${expression}${closes};`
+    const returned = `${opens}${expression}${closes}${isChained ? "" : ";"}`
     this.wrapTexts.push(shimWrapper(`${abi}${symbol}(${shimParams.join(", ")})`, returned, missing))
     this.wrapKeys.push(call.key)
 
@@ -1833,7 +1888,7 @@ export class CppImporter {
     )
     const doc = this.c.docComment(
       isChained
-        ? `${f.doc.length > 0 ? `${f.doc}\n\n` : ""}In C++ it returns the object it is called on.`
+        ? `${f.doc.length > 0 ? `${f.doc}\n\n` : ""}In C++ it returns the object it is called on. Another object is an \`Err\`.`
         : f.doc
     )
     const parameters = nishParams.join(", ")

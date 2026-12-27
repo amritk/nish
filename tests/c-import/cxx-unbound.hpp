@@ -64,3 +64,40 @@ struct Leveled { Leveled(); using enum detail::Shade; };
 static union { int first; float second; };
 Whole operator+(const Whole &a, const Whole &b);
 }
+
+// A reference to an object that is not the one the call was made on.
+struct Tree {
+  Tree();
+  const Tree &larger(const Tree &other) const;
+  Tree &root() const;
+  const Tree &frozen();
+  Tree &grow(int by);
+};
+
+// Comparisons whose left side is copied, moved from or no class.
+struct ByValue { ByValue(); };
+bool operator==(ByValue a, ByValue b);
+bool operator<(ByValue *a, const ByValue &b);
+struct Moved { Moved(); };
+bool operator==(Moved &&a, const Moved &b);
+struct FriendByValue { FriendByValue(); friend bool operator==(FriendByValue a, FriendByValue b); };
+struct Twice { Twice(); friend bool operator==(const Twice &a, const Twice &b); };
+bool operator==(const Twice &a, const Twice &b);
+
+// A friend that only shares its name with a function of the namespace.
+struct Friendly { Friendly(); friend int dist(const Friendly &a); friend int early(int x); };
+int dist(int x);
+int early(int x);
+
+// Inside a class and those that inherit it, its own name is the class.
+using Count = signed char;
+namespace lib {
+struct Count { Count(long value); enum Kind { One }; };
+}
+struct Counted : lib::Count {
+  static long take(Count count);
+  static long kind(Count::Kind kind);
+};
+long count(Count count);
+
+int gone(int x) = delete;

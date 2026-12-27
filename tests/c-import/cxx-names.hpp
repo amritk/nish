@@ -31,3 +31,14 @@ class Function {
 public:
   Function();
 };
+// Names the runtime keeps to itself, and one the language has.
+inline int nish_made_(int x) { return x; }
+struct nish_kept {
+  nish_kept();
+  int nish_get(int nish_x);
+};
+enum { nish_red = 1, red = 2 };
+namespace n {
+int nish_free(int a);
+}
+int Error(int a);

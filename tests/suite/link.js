@@ -5613,6 +5613,37 @@ int main(void) { return run(); }
         cxxTooBig.status === 1 && cxxTooBig.stderr.includes("more than 64 MiB") && !fs.existsSync(out),
         shown(cxxTooBig)
       )
+      // The flag's value is the cap itself, not a floor under the default.
+      const cxxCapped = cImport(["cxx.hpp", "--lang", "c++", "--max-ast-bytes", "100", "-o", out])
+      const cxxCappedFirst = cImport(["cxx.hpp", "--max-ast-bytes", "100", "--lang", "c++", "-o", out])
+      check(
+        "c-import: a C++ header is held to a small --max-ast-bytes",
+        [cxxCapped, cxxCappedFirst].every(
+          (run) => run.status === 1 && run.stderr.includes("--max-ast-bytes raises the limit")
+        ) && !fs.existsSync(out),
+        `${shown(cxxCapped)}\n${shown(cxxCappedFirst)}`
+      )
+      // A C++ standard's name holds `+`, which no C one does.
+      const cxxStd = path.join(cImportDir, "std.hpp")
+      fs.writeFileSync(
+        cxxStd,
+        "#if __cplusplus == 201703L\nint seventeen(int a);\n#else\nint other(int a);\n#endif\n"
+      )
+      const cxxStdOut = path.join(cImportDir, "std-out.ts")
+      const cxxStds = [
+        ["c++17", "seventeen"],
+        ["gnu++17", "seventeen"],
+        ["c++20", "other"],
+      ].map(([std, name]) => {
+        const run = cImport([cxxStd, "--lang", "c++", "--std", std, "-o", cxxStdOut])
+        const text = run.status === 0 ? fs.readFileSync(cxxStdOut, "utf8") : ""
+        return { ok: text.includes(`export const ${name} = `) && text.includes(` --std ${std} `), run }
+      })
+      check(
+        "c-import: --std takes the name of a C++ standard",
+        cxxStds.every((std) => std.ok),
+        cxxStds.map((std) => shown(std.run)).join("\n")
+      )
       const noClang = cImport(["basic.h", "-o", out], { CC: path.join(cImportDir, "no-such-clang") })
       check(
         "c-import: a CC that cannot run exits 3, the toolchain status",

@@ -2611,12 +2611,14 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
 }
 
 /** What a dependency does with an entry of its list `kind`, as NL3061 says it. */
-const linkVerb = (kind: string): string => {
+const linkVerb = (kind: string, entry: string): string => {
   if (kind === "libraries") {
     return "links the C library"
   }
   if (kind === "sources") {
-    return "compiles the C source"
+    return entry.endsWith(".cpp") || entry.endsWith(".cc")
+      ? "compiles the C++ source"
+      : "compiles the C source"
   }
   if (kind === "libraryDirs") {
     return "looks for libraries in"
@@ -2664,7 +2666,7 @@ const refuseUngranted = (
         source,
         list.offsets[i],
         list.ends[i],
-        `the dependency ${label} ${linkVerb(kind)} \`${entry}\`${LINK_UNGRANTED}`
+        `the dependency ${label} ${linkVerb(kind, entry)} \`${entry}\`${LINK_UNGRANTED}`
       )
     }
     i = i + 1

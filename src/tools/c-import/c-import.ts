@@ -615,11 +615,11 @@ const importCompiler = (): string => {
   return cc === null || cc.length === 0 ? "clang" : cc
 }
 
-/** `--max-ast-bytes` when it is not given: 16 MiB. */
+/** `--max-ast-bytes` for a C header when it is not given: 16 MiB. */
 const AST_BYTES_DEFAULT: i64 = 16777216
 
 /**
- * The least limit on one declaration of a C++ dump. A library header there
+ * `--max-ast-bytes` for a C++ header when it is not given: 64 MiB. One there
  * holds all of `std` in a few namespace blocks: with clang 18, one block of
  * `<functional>` is 19 MB, which a header that binds one function includes.
  */
@@ -1250,7 +1250,6 @@ export class CImportArgs {
   cxx: boolean = false
 
   constructor() {
-    this.maxAstBytes = AST_BYTES_DEFAULT
     this.includeDirs = []
     this.defines = []
     this.bindPaths = []
@@ -1670,7 +1669,8 @@ export class Importer {
     }
     this.defines = args.defines
     this.std = args.std
-    this.maxAstBytes = args.maxAstBytes
+    // Which default it is waits for `--lang`, which may come after the flag.
+    this.maxAstBytes = args.maxAstBytes > 0 ? args.maxAstBytes : args.cxx ? AST_BYTES_CXX : AST_BYTES_DEFAULT
     this.cxx = args.cxx
     return ""
   }

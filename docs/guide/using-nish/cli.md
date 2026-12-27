@@ -837,8 +837,8 @@ the header, `--include <path>` also binds the headers it includes from there,
 and `--max-ast-bytes <n>` raises the limit on what `clang` may write.
 For a header with `static` functions, or macros the overrides file gives a
 signature, it also writes a C file beside the module, for you to compile with
-the program. `--lang c++` reads a C++ header instead, and always writes a C++
-file beside the module
+the program. `--lang c++` reads a C++ header instead, and writes a C++
+file beside the module when it binds anything
 ([Binding a C++ header](c-import.md#binding-a-c-header)).
 [Binding a C library](c-import.md) is the whole story.
 

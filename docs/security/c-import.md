@@ -17,7 +17,7 @@ and neither is the module: the command writes it, and the companion C file
 or C++ shim when the module needs one, and exits. What the command keeps of clang's
 output is capped (16 MiB, or 64 MiB for a C++ header, unless
 `--max-ast-bytes` says otherwise, at most 1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
-times that or 256 MiB, whichever is more, and each declaration's JSON at 64
+times that or 256 MiB (1 GiB for a C++ header), whichever is more, and each declaration's JSON at 64
 levels deep and 4,194,304 values; past any of them the import is refused with
 exit 1 and nothing is written. Every path the
 command is given is refused when it holds a double or single quote, a
@@ -145,11 +145,11 @@ and `c-import: a C file c-import did not write is kept, and the import refused`.
 
 ### A header too large or too deep to read
 
-The cap is 16 MiB, 64 MiB with `--lang c++` (`AST_BYTES_CXX`), or what
-`--max-ast-bytes` says, from 1 byte to 1 GiB
-(`byteLimit`). The preprocessed text, clang's errors and the
+The cap is what `--max-ast-bytes` says, from 1 byte to 1 GiB (`byteLimit`), for
+a C and a C++ header alike. Without the flag it is 16 MiB, or 64 MiB with
+`--lang c++` (`AST_BYTES_CXX`). The preprocessed text, clang's errors and the
 text of the bound headers together (`bindFile`) are refused past it, or past
-16 MiB when it is less (`textCap`), which `readCapped` checks from the file's
+that default when it is less (`textCap`), which `readCapped` checks from the file's
 size before it reads the file. An AST is not read whole: `AstStream`
 reads it 64 KiB at a time and holds one top-level declaration, bound or not,
 which is refused past the cap;
@@ -158,8 +158,9 @@ the cap (`readHeader`); and a dump of more than 16 times the cap is refused
 from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
 included header cannot make the command read without end. Each macro probe's
 AST (`readProbe`) is read the same way with `textCap` in the cap's place: a
-declaration of it is refused past the cap or 16 MiB, whichever is more, and
-the whole dump past 16 times that, so 256 MiB unless the flag raises it.
+declaration of it is refused past the cap or 16 MiB (64 MiB for a C++ header),
+whichever is more, and the whole dump past 16 times that, so 256 MiB (1 GiB)
+unless the flag raises it.
 `parseItem` refuses
 a declaration whose JSON is more than 64 levels deep or of more than
 4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`), and
@@ -173,7 +174,8 @@ always ends: a typedef declared again is the type it already names, so
 before it (CI-1).
 
 Tests: `c-import: a header whose AST is more than 16 MiB is refused` (sixty
-thousand enumerators), `c-import: a C++ header with an item of more than 64 MiB of AST is refused`, `c-import: a header whose AST is deeper than 64 levels is refused`
+thousand enumerators), `c-import: a C++ header with an item of more than 64 MiB of AST is refused`,
+`c-import: a C++ header is held to a small --max-ast-bytes`, `c-import: a header whose AST is deeper than 64 levels is refused`
 (forty nested parentheses), `c-import: a large header that is included and not bound does not count against --max-ast-bytes`,
 `c-import: the declarations --include binds are held to --max-ast-bytes together`,
 `c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
@@ -639,9 +641,9 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   clang as `nish build` waits for its toolchain; the user stops it.
 - **CI-A3 (Low). The cap applies after clang has written.** `readCapped` and
   `openDump` check the size of each stream's file before reading it, so the
-  command never reads more than the cap (or 16 MiB when that is more) of a
+  command never reads more than the cap (or 16 MiB, 64 MiB for a C++ header, when that is more) of a
   stream it reads whole, 16 times the cap of the header's AST, or 16 times the
-  cap (or 256 MiB when that is more) of a macro probe's,
+  cap (or 256 MiB, 1 GiB for a C++ header, when that is more) of a macro probe's,
   but clang has already written the whole stream to the
   scratch directory, which `scratchBeside` removes afterwards. A header that
   expands to gigabytes fills the disk beside `-o` for the length of the run.

@@ -797,6 +797,9 @@ overload and one that is not, the `const` one is bound. The namespace is left
 out, except where another function has the name already: then `ns::same` is
 `ns_same`. A name Nish or the C library has, such as `printf`, gets a `_` at its
 end.
+A function or class whose name starts with `nish_`, which the runtime keeps to
+itself, is not bound under that name: it takes its namespace's name in front, or
+is listed as not bound when it has none.
 
 ### Types
 
@@ -806,7 +809,7 @@ end.
 | an enum | the scalar of its underlying type |
 | `const char *` | `string`; as a result, `string \| null` |
 | `const X &`, `X &` or `const X *` parameter, for a class `X` the module binds | the handle, which must not be empty |
-| a result `X &` from a method of `X`, as in `box.reset().grow(1)` | nothing: call the next method on the same handle |
+| a result `X &` from a method of `X` that is not `const`, as in `box.reset().grow(1)` | nothing: call the next method on the same handle. If the method gives another object, the call returns an `Err` after it has run |
 
 ### What a C++ import leaves out
 
@@ -814,7 +817,8 @@ Each of these is listed at the end of the module with its reason:
 
 - templates, and any function whose types name one, so `std::string` and
   `std::vector` too;
-- a class passed or returned by value, a pointer or reference the function may
+- a class passed or returned by value, or returned by reference in any other
+  way than the one above, such as `const X &larger(const X &)`; a pointer or reference the function may
   write through or keep, a pointer to a pointer, and a function pointer;
 - a class with virtual inheritance, one whose destructor is not public, is
   deleted or may throw, an abstract class, and one with no constructor
@@ -909,7 +913,8 @@ The limit counts the declarations the module binds, so a small header that
 includes a large system header is not refused for it, until everything clang
 wrote passes 16 times the limit; the message then says so. Any one declaration
 past the limit is refused as well, bound or not, and so are bound headers whose
-text together is larger than the limit and than 16 MiB. Raise it with
+text together is larger than the limit and than 16 MiB (64 MiB with
+`--lang c++`). Raise it with
 `--max-ast-bytes`, up to 1073741824 (1 GiB).
 
 ## Targets and the data model
