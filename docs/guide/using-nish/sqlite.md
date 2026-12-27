@@ -356,6 +356,7 @@ of stored JSON. Without one, a program reads every row and filters in Nish.
 no function of yours. `stepWith` lends it one, the dispatcher, for that step
 only, and the dispatcher looks at `id` to tell which function SQL called.
 
+<!-- allow-panics: `stepWith` in `std/sqlite.ts` hands C a callback, a panic site no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -376,7 +377,7 @@ const dispatch = (call: i32): void => {
   if (f.id() === DOMAIN) {
     const email = f.argText(0) ?? "";
     const at = email.indexOf("@");
-    if (at >= 0) {
+    if (at >= 0 && at < email.length) {
       f.resultText(email.slice(at + 1));
     }
   }
