@@ -1,4 +1,4 @@
-// WP27 S4.1: An exported function cannot give a host a C struct layout.
+// WP99 S15: A C header describes a layout an exported function gives; an N-API binding cannot.
 declare class Point {
   x: i32
 }
