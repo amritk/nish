@@ -754,19 +754,19 @@ export const isMaybeAnnotation = (annotation: Node): boolean => {
 
 /**
  * A declaration annotated with the maybe type whose initialiser is a call of
- * a member named `get` (docs/wp32-map.md §3.2: the maybe type is spelled only
- * as the annotation of a `const` initialised directly from `get`). Whether the
- * receiver is a `Map`, the annotation its value type and the declaration a
- * `const` is the checker's to say. Every other `T | undefined` is refused
+ * a member named `get` or `find` (docs/wp32-map.md §3.2: the maybe type is
+ * spelled only as the annotation of a `const` initialised directly from the
+ * call that answers it). Whether the receiver is a `Map` or an array, the
+ * annotation its value type and the declaration a `const` is the checker's to say. Every other `T | undefined` is refused
  * below as the union it is.
  */
 const isMaybeDeclaration = (decl: Node): boolean => {
   const init = unwrapParens(decl.children[2])
-  const callsGet =
+  const answersMaybe =
     init.kind === NodeKind.Call &&
     init.children[0].kind === NodeKind.Member &&
-    init.children[0].text === "get"
-  return callsGet && isMaybeAnnotation(decl.children[1])
+    (init.children[0].text === "get" || init.children[0].text === "find")
+  return answersMaybe && isMaybeAnnotation(decl.children[1])
 }
 
 /**

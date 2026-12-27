@@ -56,8 +56,8 @@ import {
   qcReceive,
   qcShort,
 } from "../net_quic_conn/client";
-import { QcFound, qcConnected, qcData, qcDefaultConfig, qcFind, qcServer } from "../net_quic_conn/common";
-import { qcStream } from "../net_quic_conn/data";
+import { QcFound, qcConfig, qcConnected, qcData, qcDefaultConfig, qcFind, qcServer } from "../net_quic_conn/common";
+import { qcReadAll, qcStream } from "../net_quic_conn/data";
 import { fixedEntropy } from "../net_quic_conn_replay/server";
 
 /** An ACK frame from the client for `[low, high]`, with an ACK Delay field of `delay` (scaled by the default exponent, 3). */
@@ -134,15 +134,17 @@ export const rcCount = (payload: u8[], type: i32): i32 => {
   return n;
 };
 
-/** The client's last 1-RTT payload from the server, or an empty one. */
-const rcLastPayload = (c: QcClient): u8[] => {
-  const k: i32 = toI32(c.appPayloads.length) - 1;
+/** The client's 1-RTT payload `k` from the server, or an empty one. */
+const rcPayloadAt = (c: QcClient, k: i32): u8[] => {
   if (k >= 0 && k < toI32(c.appPayloads.length)) {
     return c.appPayloads[k];
   }
   const none: u8[] = [];
   return none;
 };
+
+/** The client's last 1-RTT payload from the server, or an empty one. */
+const rcLastPayload = (c: QcClient): u8[] => rcPayloadAt(c, toI32(c.appPayloads.length) - 1);
 
 /** A connected pair whose client opened stream 0 and acknowledged everything it received. */
 const rcOpened = (conn: QuicConnection): QcClient => {
@@ -218,6 +220,77 @@ const rcPacketThreshold = (t: Suite): void => {
     "once every one is acknowledged it lets them go, and their room in the buffer",
     stream !== null && stream.sendBase === n64(24) && stream.room() === toI64(16384)
   );
+};
+
+/** Every STREAM frame of a payload, as `id:offset text` with ` fin` after a last one, joined by commas. */
+const rcStreamsIn = (payload: u8[]): string => {
+  const parts: string[] = [];
+  const frame = new QuicFrame();
+  let at: i32 = 0;
+  while (at < toI32(payload.length)) {
+    if (quicParseFrame(frame, payload, at, toI32(payload.length)) !== n64(0) || frame.end <= at) {
+      return "unreadable";
+    }
+    if (frame.type === QUIC_FRAME_STREAM) {
+      const text: u8[] = [];
+      for (let k: i32 = 0; k < frame.dataLength; k++) {
+        text.push(payload[frame.dataStart + k]);
+      }
+      parts.push(`${frame.streamId}:${frame.offset} ${textOf(text)}${frame.fin ? " fin" : ""}`);
+    }
+    at = frame.end;
+  }
+  return parts.join(",");
+};
+
+/**
+ * Forty small responses at once: the first packet carries the thirty-two its
+ * record has room for and the second the rest, and when the first is lost
+ * every one of its streams is sent again, FIN and all.
+ */
+const rcManyStreams = (t: Suite): void => {
+  const conn: QuicConnection = qcServer(qcConfig(n64(65536), n64(4096), n64(64), n64(4)));
+  const c: QcClient = qcConnected(conn, n64(4096));
+  const opened: u8[] = [];
+  const first: string[] = [];
+  const second: string[] = [];
+  for (let k: i32 = 0; k < 40; k++) {
+    const id: i64 = toI64(k) * n64(4);
+    const frame: u8[] = qcStream(id, n64(0), "q", true);
+    for (const b of frame) {
+      opened.push(b);
+    }
+    const sent: string = `${id}:0 r${k} fin`;
+    if (k < 32) {
+      first.push(sent);
+    } else {
+      second.push(sent);
+    }
+  }
+  qcExchange(conn, c, qcShort(c, opened));
+  // Read to its end, so that a stream is done with once its response is acknowledged.
+  qcReadAll(conn);
+  qcExchange(conn, c, qcShort(c, rcAckReceived(c)));
+  const before: i32 = toI32(c.appPayloads.length);
+  const acked: i64 = c.largestApp;
+  for (let k: i32 = 0; k < 40; k++) {
+    conn.writeStream(toI64(k) * n64(4), bytesOf(`r${k}`), true);
+  }
+  qcDrain(conn, c);
+  t.eqI32("forty small responses go in two packets", toI32(c.appPayloads.length) - before, n32(2));
+  t.eqStr("the first carries thirty-two streams", rcStreamsIn(rcPayloadAt(c, before)), first.join(","));
+  t.eqStr("the second carries the other eight", rcStreamsIn(rcPayloadAt(c, before + n32(1))), second.join(","));
+  c.now = c.now + n64(40);
+  qcExchange(conn, c, qcShort(c, rcAckTwo(acked + n64(2), acked + n64(2), n64(0), acked)));
+  t.ok("an ACK of the second alone waits out the loss delay", conn.deadline() > c.now);
+  c.now = conn.deadline();
+  conn.handleTimer(c.now);
+  t.eqI32("after it the first is lost", conn.recovery.congestionEvents, n32(1));
+  qcDrain(conn, c);
+  t.eqStr("and each of its thirty-two streams goes again", rcStreamsIn(rcLastPayload(c)), first.join(","));
+  t.ok("the streams of the second are done with", conn.streams.find(n64(156)) === null);
+  qcExchange(conn, c, qcShort(c, rcAckReceived(c)));
+  t.ok("and once the resend is acknowledged, so are those of the first", conn.streams.find(n64(0)) === null && conn.streams.find(n64(124)) === null);
 };
 
 /** Reordering inside the time threshold is not loss; past it, it is (§6.1.2). */
@@ -515,6 +588,7 @@ const rcEcn = (t: Suite): void => {
 export const recoveryConnChecks = (t: Suite): void => {
   rcLostFlight(t);
   rcPacketThreshold(t);
+  rcManyStreams(t);
   rcTimeThreshold(t);
   rcRttFromAcks(t);
   rcBlackHole(t);
