@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 129194,
-      "gzip": 53629,
-      "gzipSha256": "1bfa960dc915f9d911e862066047a68bb21bec8c3803bc745cb8010c1be8d927"
+      "raw": 129994,
+      "gzip": 54061,
+      "gzipSha256": "36346cbdf7f15077e76a358a0001fc91ba44a873daa4c6e24a700622fb9e46ad"
     }
   ],
   "inputs": {
@@ -43,14 +43,14 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "97c74c9cdd09781671495d4862dcf6e79d125349672ee78daf8e89f3c2748a42",
     "examples/gfx/demos/build.mjs": "2a6a30a348f7a18b7bbe29a03aed8dd551a78f6a38501772a5a47ddae099eb1f",
-    "examples/gfx/demos/courtyard-camera.ts": "8d6d49e6dbfd015655503c10f5879ede4cc67de6cd4e9ee4804a37d2f8726a71",
+    "examples/gfx/demos/courtyard-camera.ts": "e77a6e5798a6eebdee21356a70b48f87138fb4821209e5bef02e2d3e2d656a80",
     "examples/gfx/demos/courtyard-images.ts": "23b0005d693a7d2f3bef57427ff6999b8143020ec534527f023cad3e913b426c",
     "examples/gfx/demos/courtyard-place.ts": "62e8cbe4b4ca1ad4f236d68cccd0f9d0aaa8c7b4d14027f1267be0cf406a20d0",
-    "examples/gfx/demos/courtyard-run.ts": "31910dc67d85585b7c9a6380c8db465ccb009cd98f8fad277667ebc1febc0cd5",
-    "examples/gfx/demos/courtyard-scene.ts": "e5a4663d73195fad15dff3b1cbad706184971be7e802d8d7aa82ddd2e7263139",
+    "examples/gfx/demos/courtyard-run.ts": "e2d1767e089e98828b3e848a51d4e211fbec73601d250dee1d8df434f85f6dae",
+    "examples/gfx/demos/courtyard-scene.ts": "89a2e6474b6fd85dd7aa154cce1fb45be7d7a3237ca56990aa4c783e6a3b1cb7",
     "examples/gfx/demos/fluid-kernel.ts": "69e5c79236e77ef333ef2f290fd9ac4fd8352a74d32928f0f9e9d8f7266b977d",
     "examples/gfx/demos/fluid-run.ts": "ba0acc68f24f65a6a6cac3dccc2d354f4375be0d576560142c043ac38afd4066",
-    "examples/gfx/demos/gallery-list.mjs": "9f25075b3161b6dc2754311744349008e1b1c6d2b9b41fffa2bff86a8fb172d0",
+    "examples/gfx/demos/gallery-list.mjs": "024bc4ffcaaeaf8cf283edb456f0edd212041e46a11c9653ff1cc1431da5abe4",
     "examples/gfx/demos/harness.ts": "38c34373fdfffc216ec3382be4df7518d7d212e3e58cf7e5a483697af5393fa8",
     "examples/gfx/demos/hud.ts": "e32cccee765138cca87e37b25e777bd74f05054c9148270adab31e0b9efbab68",
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
@@ -134,13 +134,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "ee10e77cdd73d9b3eb103db42034169725b2c75aa8ecdc2ab2cc7becd33783f2",
-    "fluid.html": "189f9bc0ebbfbf7f894fd3d11f087b465ba35ae58909a297ddd3db6c415e019c",
-    "raytrace.html": "60bab458a907ac5e0822ee9bd062d846194f7621b85a3f90b5d8095f0b2b2758",
-    "nave.html": "97a8b3ebe2fe49838596059c7345b81bfa1c88cdf893ec0bc16535be1def1fd0",
-    "arena.html": "59efcc94e3a0e6974d7bc122a6f01793911b0cc62746c227571780c1acbb3610",
-    "trails.html": "f74ed1bfdffd645dc333bb16a8d71433413f9085b0ed9dd396f7d66fba90588e",
-    "courtyard.html": "50e897caed9ab5daf535a896c897639984362cc024beea937d484e38b57b85da",
+    "index.html": "6e5ad10ed3e33638217872f6cd70ef02b7cbb2c99323f5eea6b1a7a2a1dcf89f",
+    "fluid.html": "a50ae95b47ebf2e8cf6cd24565d1580ec11e0fe0ff7080c3e4ce39397f682239",
+    "raytrace.html": "6504a1d30365ba1203e7bef7bc9688e357b2fdaf0c67a9b801eff07c84f103c1",
+    "nave.html": "74868201b0b461700411a1d03d77768858f51a5ece233b6c068ab0124a7f922d",
+    "arena.html": "3ebaca2aa5407bfa3c1b43166064272858a34edc70e78f652d396fea381fe460",
+    "trails.html": "51bc839f5cf0737b14510ea2ecdfcbabb30a50d5df371ba6751c78c3cae98fa8",
+    "courtyard.html": "f835032f12849f3024ac01658226249c60c510d2a37e8f5c43e7d53c6ed17ba0",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5ba9c0bf36e7b7dcd36321a7eaef6238fa78d811da1146d24dccc2c5e19f93c8",
@@ -174,7 +174,7 @@
     "arena.mjs": "e8b1d013706d5d6d55d449e5436227f4ee56e1c7b32c3e68a53b422ca83631a2",
     "trails.wasm": "03e6f7972677f9b69d412e001b86d916c7aba99920941fa63efedcab32e2f0b4",
     "trails.mjs": "6da097cf5a3a72fb75731377f454790e45b880fad91a8750f0bc13d231d707c3",
-    "courtyard.wasm": "ff08ce6b00a01929ef17fc79d8d023ec92bdba2d7726c5485ef60007c28fcd59",
-    "courtyard.mjs": "5883b49bbc4ef69e1cb825a4213657f67bf6b49292980a652dd5be4a3b1d47cb"
+    "courtyard.wasm": "2777017a442be24fa36735f328d092db424c0f98cc3113db287f07f67743a057",
+    "courtyard.mjs": "3cbd09d97184347ca6ff158a160338b0bf770d767d55dd3004ccc11ebc950f34"
   }
 }

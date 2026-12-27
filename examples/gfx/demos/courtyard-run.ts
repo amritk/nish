@@ -5,20 +5,24 @@
 //
 // A press that moves is a drag and turns the view; one that stays put and is
 // let go is a click, and a sphere under it glows, or stops. One finger does
-// the same, and two move in and out. A finger is followed by its slot in
-// `input.touches`; a slot that is up and has changed since the last frame held
-// a tap shorter than a frame, which is a tap too.
+// the same, and two move in and out. The fingers are followed by the touch
+// records waiting in `GFX_INPUT`, in the order they came: `input.touches`
+// holds only how a frame ended, which cannot tell a finger that moved from one
+// lifted and another put down, nor show a tap shorter than the frame.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
 import { dampTo } from "nish/gfx/ease"
 import {
   GFX_EVENT_TOUCH,
   GFX_EVENT_WHEEL,
+  GFX_EVENT_WORDS,
+  GFX_INPUT,
   GFX_TOUCHES,
   GFX_WHEEL_FIXED,
   GfxInput,
   gfxPushInput,
   gfxReadInput,
 } from "nish/gfx/input"
+import { ringSize } from "nish/host/ring"
 import { mat4Invert } from "nish/gfx/mat4"
 import { rayBox, rayFromScreen, raySphere } from "nish/gfx/ray"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
@@ -78,7 +82,7 @@ const TAP_ROOM: f64 = 0.03
 const BRIGHT: f64 = 2.0
 const GLOW_RATE: f64 = 6.0
 
-const STATE = new Float64Array(16)
+const STATE = new Float64Array(17)
 const READY: i32 = 0
 /** The mouse's press: whether it is down, where it is, and where it began. */
 const MOUSE_DOWN: i32 = 1
@@ -102,8 +106,10 @@ const FRAME_TIME: i32 = 13
 const CHOSEN: i32 = 14
 /** The frames updated. */
 const STEPS: i32 = 15
+/** Whether the window is not in front, by the last focus record read. */
+const AWAY: i32 = 16
 
-/** Each touch slot: UP, DOWN or IDLE, the finger it last held, and where that was. */
+/** Each finger followed: UP, DOWN or IDLE, its touch id, and where it was last. */
 const FINGER = new Int32Array(GFX_TOUCHES)
 const FINGER_ID = new Int32Array(GFX_TOUCHES)
 const FINGER_X = new Float64Array(GFX_TOUCHES)
@@ -126,6 +132,9 @@ const BACK = new Float32Array(16)
 const RAY = new Float32Array(6)
 const TURNED = new Float32Array(6)
 
+/** The words of GFX_INPUT that hold records, after its two counts. */
+const RING_SLOTS: i32 = 1792
+
 /** How many numbers an event of --play has, and the most events it takes. */
 const PLAY_SIZE: i32 = 5
 const PLAY_MOST: i32 = 80
@@ -134,19 +143,13 @@ const PLAY = new Float64Array(400)
 /** [0] how many of PLAY's numbers were given. */
 const PLAYED = new Int32Array(1)
 
-/** Forgets every press, so what is still down moves nothing until it is pressed again. */
-const letGo = (input: GfxInput): void => {
+/** Lets go of the button and of every finger, without a click, a tap or a drag. */
+const letGo = (): void => {
   STATE[MOUSE_DOWN] = 0.0
   STATE[MOUSE_CLICK] = 0.0
   STATE[TAPPING] = 0.0
-  for (let i: i32 = 0; i < input.touches.length && i < FINGER.length; i = i + 1) {
-    if (i < FINGER_ID.length && i < FINGER_X.length && i < FINGER_Y.length) {
-      const t = input.touches[i]
-      FINGER[i] = t.down ? IDLE : UP
-      FINGER_ID[i] = t.id
-      FINGER_X[i] = toF64(t.x)
-      FINGER_Y[i] = toF64(t.y)
-    }
+  for (let i: i32 = 0; i < FINGER.length; i = i + 1) {
+    FINGER[i] = FINGER[i] === UP ? UP : IDLE
   }
 }
 
@@ -155,6 +158,11 @@ export const courtyardRunSetup = (): void => {
   STATE[READY] = courtyardSetup() ? 1.0 : 0.0
   STATE[STEPS] = 0.0
   STATE[CHOSEN] = 0.0
+  STATE[AWAY] = 0.0
+  STATE[MOUSE_DOWN] = 0.0
+  for (let i: i32 = 0; i < FINGER.length; i = i + 1) {
+    FINGER[i] = UP
+  }
   for (let i: i32 = 0; i < WANTED.length && i < GLOWS.length; i = i + 1) {
     WANTED[i] = 0.0
     GLOWS[i] = 0.0
@@ -388,52 +396,75 @@ const finger = (at: i32, action: i32, x: f64, y: f64): void => {
   }
 }
 
-/** An idle finger in slot `at` is still down, or has been lifted at a pixel. */
-const idle = (at: i32, down: boolean, x: f64, y: f64): void => {
-  if (at >= 0 && at < FINGER.length && at < FINGER_X.length && at < FINGER_Y.length) {
-    FINGER[at] = down ? IDLE : UP
-    FINGER_X[at] = x
-    FINGER_Y[at] = y
+/** The slot of FINGER that follows the touch `id`, or the first free one when none does; -1 when all are taken. */
+const slotOf = (id: i32): i32 => {
+  let free: i32 = -1
+  for (let i: i32 = 0; i < FINGER.length && i < FINGER_ID.length; i = i + 1) {
+    if (FINGER[i] !== UP && FINGER_ID[i] === id) {
+      return i
+    }
+    if (FINGER[i] === UP && free < 0) {
+      free = i
+    }
+  }
+  return free
+}
+
+/** A touch record: the finger `id` went down, moved or was lifted. */
+const touch = (id: i32, action: i32, x: f64, y: f64): void => {
+  const at: i32 = slotOf(id)
+  if (at < 0 || at >= FINGER.length || at >= FINGER_ID.length) {
+    return
+  }
+  if (action === ACTION_PRESS) {
+    FINGER_ID[at] = id
+    // What was pressed before the first frame was not pressed on this picture.
+    if (STATE[AWAY] !== 0.0 || STATE[STEPS] === 1.0) {
+      FINGER[at] = IDLE
+    } else {
+      finger(at, action, x, y)
+    }
+  } else if (FINGER[at] === DOWN) {
+    finger(at, action, x, y)
+  } else if (action === ACTION_RELEASE) {
+    FINGER[at] = UP
   }
 }
 
 /**
- * Follows the touches the input holds, which come as slots and not as events.
+ * Follows the touches waiting in the ring. `gfxReadInput` empties it, so this
+ * comes first; it takes nothing out, and the records are read there too.
  *
  * @returns whether a finger was down at any time in the frame
  */
-const fingers = (input: GfxInput): boolean => {
+const fingers = (): boolean => {
   let any: boolean = fingersDown() > 0
-  for (let i: i32 = 0; i < input.touches.length && i < FINGER_ID.length && i < FINGER.length; i = i + 1) {
-    const t = input.touches[i]
-    const x: f64 = toF64(t.x)
-    const y: f64 = toF64(t.y)
-    const same: boolean = FINGER_ID[i] === t.id
-    if (FINGER[i] !== UP && !same) {
-      // One finger was lifted and another put down between two frames.
-      if (FINGER[i] === DOWN && i < FINGER_X.length && i < FINGER_Y.length) {
-        finger(i, ACTION_RELEASE, FINGER_X[i], FINGER_Y[i])
+  const waiting: i32 = ringSize(GFX_INPUT)
+  // The head's slot, found as `gfxLateLook` finds it: the ring is a whole
+  // number of records, so none wraps round its end.
+  const count: i32 = GFX_INPUT[0] % RING_SLOTS
+  let slot: i32 = count < 0 ? count + RING_SLOTS : count
+  for (let i: i32 = 0; i < RING_SLOTS && i + 6 < waiting; i = i + GFX_EVENT_WORDS) {
+    if (slot < 0 || slot >= RING_SLOTS) {
+      slot = 0
+    }
+    if (slot + 8 < GFX_INPUT.length) {
+      const type: i32 = GFX_INPUT[slot + 2]
+      const what: i32 = GFX_INPUT[slot + 3]
+      const action: i32 = GFX_INPUT[slot + 6]
+      const x: f64 = toF64(GFX_INPUT[slot + 7])
+      const y: f64 = toF64(GFX_INPUT[slot + 8])
+      if (type === EVENT_FOCUS) {
+        STATE[AWAY] = what === 0 ? 1.0 : 0.0
+        if (what === 0) {
+          letGo()
+        }
+      } else if (type === GFX_EVENT_TOUCH) {
+        touch(what, action, x, y)
+        any = any || fingersDown() > 0
       }
-      FINGER[i] = UP
     }
-    if (FINGER[i] === IDLE) {
-      idle(i, t.down, x, y)
-    } else if (FINGER[i] === DOWN) {
-      finger(i, t.down ? ACTION_MOVE : ACTION_RELEASE, x, y)
-    } else if (t.down) {
-      finger(i, ACTION_PRESS, x, y)
-      any = true
-    } else if (
-      i < FINGER_X.length &&
-      i < FINGER_Y.length &&
-      (!same || x !== FINGER_X[i] || y !== FINGER_Y[i])
-    ) {
-      // A slot that is up and has changed held a tap shorter than the frame.
-      finger(i, ACTION_PRESS, x, y)
-      finger(i, ACTION_RELEASE, x, y)
-      any = true
-    }
-    FINGER_ID[i] = t.id
+    slot = slot + GFX_EVENT_WORDS
   }
   return any
 }
@@ -469,16 +500,14 @@ const mouse = (action: i32, x: f64, y: f64): void => {
   }
 }
 
-/** Reads the frame's input into STATE's drag and zoom, choosing the spheres clicked or tapped. */
-const follow = (input: GfxInput): void => {
-  STATE[DRAG_X] = 0.0
-  STATE[DRAG_Y] = 0.0
-  STATE[ZOOM] = Math.exp(input.wheelY * WHEEL)
+/** Adds the wheel and the mouse to STATE's drag and zoom, choosing the sphere clicked. */
+const follow = (input: GfxInput, touched: boolean): void => {
+  STATE[ZOOM] = STATE[ZOOM] * Math.exp(input.wheelY * WHEEL)
   if (!input.focused || STATE[STEPS] === 1.0) {
-    letGo(input)
+    letGo()
     return
   }
-  if (fingers(input)) {
+  if (touched) {
     // A window gives a touch screen's first finger as the mouse too.
     STATE[MOUSE_DOWN] = 0.0
     return
@@ -504,10 +533,14 @@ export const courtyardRunUpdate = (seconds: f64): void => {
     play()
   }
   STATE[STEPS] = STATE[STEPS] + 1.0
+  STATE[DRAG_X] = 0.0
+  STATE[DRAG_Y] = 0.0
+  STATE[ZOOM] = 1.0
+  const touched: boolean = fingers()
   const input = gfxReadInput()
   demoInput(input)
   hudInput(input)
-  follow(input)
+  follow(input, touched)
   const dt: f64 = stepNow(seconds)
   const zoom: f64 = STATE[ZOOM]
   const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || fingersDown() > 0 || zoom !== 1.0

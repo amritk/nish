@@ -330,6 +330,40 @@ const INPUTS = [
     1,
   ],
   [
+    "two fingers' taps on one pixel of a sphere, each shorter than a frame, choose it twice",
+    [
+      [1, 4, 0, ...BALL],
+      [1, 6, 0, ...BALL],
+      [4, 4, 0, ...BALL],
+      [4, 6, 0, ...BALL],
+    ],
+    STILL,
+    2,
+  ],
+  [
+    // A page gives the new finger the id the old one had.
+    "a tap still counts when another finger goes down before the frame ends",
+    [
+      [1, 4, 0, ...BALL],
+      [2, 6, 0, ...BALL],
+      [2, 4, 0, ...WALL],
+      [3, 6, 0, ...WALL],
+    ],
+    STILL,
+    1,
+  ],
+  [
+    "a finger lifted and another put down across the picture in one frame turn nothing",
+    [
+      [1, 4, 0, 20, 91],
+      [3, 6, 0, 20, 91],
+      [3, 4, 0, 300, 91],
+      [5, 6, 0, 300, 91],
+    ],
+    STILL,
+    0,
+  ],
+  [
     "a finger's tap beside every sphere chooses none",
     [
       [1, 4, 7, ...WALL],

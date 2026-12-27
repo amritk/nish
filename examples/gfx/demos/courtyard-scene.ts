@@ -3,11 +3,11 @@
 // to the screen. courtyard-place.ts says where everything stands and
 // courtyard-images.ts makes the pictures.
 //
-// A frame is up to twelve draws before the glow's own: four of what casts a
+// A frame is up to eleven draws and the glow's own: four of what casts a
 // shadow into the map, seen from the sun; five of the shapes, holding only the
 // objects the camera can see, and the sky behind them, into a picture that
-// holds light brighter than a screen; then the last pass, which adds the glow
-// and maps it all to what a screen shows.
+// holds light brighter than a screen; then the glow's; then the last pass,
+// which adds the glow and maps it all to what a screen shows.
 //
 // Everything here is made in `courtyardSetup`: a frame writes to arrays that
 // exist and makes none.
@@ -626,8 +626,9 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
   gfxBindImage(1, IDS[BUMPS])
   shapes()
   gfxDraw(IDS[SKY], 3)
-  // A glow that could not be made is left out: the scene stands in its place
-  // and none of it is added.
+  // `gfxBloom` answers -1 when it could not draw, and -1 names no picture. The
+  // scene is bound in its place with a share of nothing, so what the last pass
+  // reads is always a picture that exists.
   const glow: i32 = gfxBloom(IDS[HDR], BLOOM_FROM)
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   gfxBind(1, IDS[HDR])

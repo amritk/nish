@@ -49,7 +49,7 @@ export const DEMOS = [
     name: "courtyard",
     title: "Courtyard",
     hue: "#2a2440",
-    line: "A stone courtyard at dusk: brick, tile and stone made from noise as it starts, each with its own bumps, lit by a low sun with one soft shadow map and by lamps that glow through bloom. Only the objects the camera can see are drawn, and the numbers on screen count them. It turns by itself; drag or touch to turn it, use the wheel or a pinch to move in, and click or tap a metal sphere to make it glow.",
+    line: "A stone courtyard at dusk: brick, tile and stone made from noise as it starts, each with its own bumps, lit by a low sun with one soft shadow map and by lamps that glow through bloom. Objects the camera cannot see are left out of its picture. It turns by itself; drag or touch to turn it, use the wheel or a pinch to move in, and click or tap a metal sphere to make it glow.",
   },
 ]
 

@@ -1,8 +1,9 @@
 // examples/gfx/demos/courtyard-camera.ts: the courtyard's camera (WP113 S7),
 // with no graphics in it. It looks at one point from a yaw, a pitch and a
 // distance. A drag, the wheel or a pinch moves where the camera is wanted,
-// and `dampTo` brings the camera there, by the same path however long the
-// frames are. Left alone for a moment, it goes slowly round by itself.
+// and `dampTo` brings the camera there, by the same path at 30 frames a second
+// as at 60. A frame longer than LONGEST moves it as LONGEST would. Left alone
+// for a moment, it goes slowly round by itself.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
 import { dampTo } from "nish/gfx/ease"
 
@@ -126,7 +127,7 @@ export const courtyardCameraEye = (eye: Float64Array, at: Float64Array): void =>
  *
  * @param width the picture's width in pixels
  * @param height its height
- * @returns the angle in radians: wider in a tall window, so the spheres stay in it
+ * @returns the angle in radians: wider in a window taller than it is wide, up to 1.9
  */
 export const courtyardLens = (width: f64, height: f64): f64 => {
   const tall: f64 = height / Math.max(width, 1.0)
