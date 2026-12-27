@@ -23,6 +23,7 @@ const SHARES_REDUCE = [
   ["tests/link/crypto_jwt/main.ts", "mldsa.ll"],
   ["tests/link/crypto_jwt_f64/main.ts", "mldsa.ll"],
   ["tests/link/crypto_jwt_refusals/main.ts", "mldsa.ll"],
+  ["tests/link/net_fetch_async_h2_pool_flat/main.ts", "mldsa.ll"],
   ["tests/link/net_handler_lifo/main.ts", "mldsa.ll"],
   ["tests/link/net_handler_shed/main.ts", "mldsa.ll"],
   ["tests/link/net_tls_client_tcp/main.ts", "std_crypto_mldsa.ll"],
