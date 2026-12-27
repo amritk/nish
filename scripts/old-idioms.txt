@@ -163,7 +163,6 @@ consecutive-loads std/term-rate.ts 8
 consecutive-loads std/term.ts 4
 consecutive-loads std/yaml-json.ts 12
 consecutive-loads std/yaml.ts 7
-hand-builtin std/compress/deflate.ts 1
 hand-builtin std/json-tokenizer.ts 1
 hand-builtin std/math.ts 1
 hand-builtin std/temporal.ts 1
@@ -340,7 +339,7 @@ nullish src/checker/generics.ts 4
 nullish src/checker/program.ts 1
 stem-prefix std/bytes.ts 8
 stem-prefix std/compress/checksum.ts 2
-stem-prefix std/compress/deflate.ts 18
+stem-prefix std/compress/deflate.ts 17
 stem-prefix std/compress/gzip.ts 9
 stem-prefix std/compress/zlib.ts 1
 stem-prefix std/crypto/aes.ts 29
@@ -401,7 +400,7 @@ stem-prefix std/net/handler.ts 22
 stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
 stem-prefix std/net/http-fields.ts 19
-stem-prefix std/net/http-server.ts 20
+stem-prefix std/net/http-server.ts 19
 stem-prefix std/net/http1-client-codec.ts 39
 stem-prefix std/net/http1-codec.ts 51
 stem-prefix std/net/http1-server.ts 20

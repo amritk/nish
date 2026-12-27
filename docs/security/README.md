@@ -55,7 +55,7 @@ the record that found it. The notes below the table name each such finding.
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
-| Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
+| Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 4 ³² |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | Glob patterns | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `std/glob.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | TrueType fonts | [font.md](https://github.com/amritk/nish/blob/main/docs/security/font.md) | `std/font/ttf.ts`, `std/font/raster.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
@@ -102,7 +102,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
-| **Total** ⁸ | | | **3 / 27 / 145 / 305** | **0 / 1 / 8 / 140** |
+| **Total** ⁸ | | | **3 / 27 / 146 / 305** | **0 / 1 / 7 / 140** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -620,9 +620,9 @@ the record that found it. The notes below the table name each such finding.
     way.
 32. STATIC-1 to STATIC-8 are the shapes an attacker's request can take,
     checked and found to hold, and are not findings. STATIC-13 to STATIC-15
-    (Low) were fixed in the stage that wrote the record, STATIC-16 (Medium)
-    later, which left STATIC-17 (Medium) open. The Total moves by this row:
-    fixed +1 Medium and +3 Low, open +1 Medium and +4 Low.
+    (Low) were fixed in the stage that wrote the record, STATIC-16 and
+    STATIC-17 (Medium) later. The Total moves by this row: fixed +2 Medium
+    and +3 Low, open +4 Low.
 33. GR-5 (Medium) was fixed in the stage that added streaming calls: a
     stream slot every Trailers-Only answer kept until its connection closed,
     on `main` before it. GR-7 (Medium) was fixed after it: a message buffer
@@ -848,7 +848,6 @@ only.
 | REGEX-9 | Medium | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; the time goes to iterating every match (REGEX-4), not to one search | — |
 | SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | The expression depth limit is checked on each expression as written; one SQLite builds out of several is not bounded and can overflow the stack, which ends a native process and can corrupt a wasi module's memory | — |
 | HTTPSRV-38 | Medium | `std/net/http-server.ts` (`h3Expire`) | An HTTP/3 response waiting for its client's window has no deadline but QUIC's `maxIdleTimeout`, so it holds its request until the connection ends | — |
-| STATIC-17 | Medium | `std/net/static.ts` (`serve`, `serveHandler`, `tryServeHandler`) | A pooled request keeps the largest body buffer it has had, so memory after many large files can approach the pool times the largest of them | — |
 | HC-1 | Low | `std/net/http1-client-codec.ts` (`http1ClientFieldLine`) | In the default strings mode each response's fields and reason are kept as strings, about 59 bytes a response of three fields, until the program resets its arena; bounded for each response by `maxHeaderBytes`. Spans mode (`fieldsAsSpans`) allocates nothing per response | Move `fetch.ts` and `websocket.ts` to spans mode |
 | H2C-1 | Low | `std/net/http2-cleartext.ts` | Cleartext by design: no confidentiality or integrity on the path. Serve h2c only behind a TLS-terminating proxy, on loopback or a private network | — |
 | H2CL-1 | Low | `std/net/http2-client.ts` (`expired`) | A response that keeps moving without finishing (a byte of body, an interim head or a PING now and then) passes neither of the connection's deadlines and holds its stream; a deadline on the whole request is the program's or the carrier's. Memory does not grow | — |

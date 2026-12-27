@@ -36875,6 +36875,7 @@ const DECLARED = [
   })),
   ...[
     "src/analysis/fill-dead.ts",
+    "src/codegen/checked-strings.ts",
     "src/features/builder/check.ts",
     "src/features/builder/emit.ts",
     "src/features/builder/report.ts",

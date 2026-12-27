@@ -39,7 +39,9 @@ gated capabilities are WP40's grants (§6), checked beside this policy.
 (§4), so `--deny unsafe` refuses a program that reaches a `nish:unsafe` export
 anywhere in its closure, the standard library included. The import is the
 opt-in, so an allowlist never refuses `unsafe`, and allowing it is refused as
-a contradiction rather than accepted as a no-op.
+a contradiction rather than accepted as a no-op. Since WP110 the import also
+warns (NL9032) where a module of the root package names a function that can
+break memory; the warning refuses nothing, so the denial is still what does.
 
 ## 2. The flags
 
