@@ -2156,7 +2156,7 @@ export const planTests = (suite, lanes, tree = checkout) => {
     dealRelated(suite, tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
-      needs: needsOf(lists.sections, lists.words),
+      needs: needsOf(lists.sections),
     }))
   )
   return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : dealt
