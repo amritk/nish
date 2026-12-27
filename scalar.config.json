@@ -4049,6 +4049,21 @@
                               ]
                             }
                           },
+                          "/prf12": {
+                            "type": "page",
+                            "title": "prf12",
+                            "filepath": "docs/reference/net/tls/prf12.md",
+                            "head": {
+                              "title": "prf12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "prf12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/prf12"
+                                }
+                              ]
+                            }
+                          },
                           "/record": {
                             "type": "page",
                             "title": "record",
@@ -4090,6 +4105,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/net/tls/record-server"
+                                }
+                              ]
+                            }
+                          },
+                          "/record12": {
+                            "type": "page",
+                            "title": "record12",
+                            "filepath": "docs/reference/net/tls/record12.md",
+                            "head": {
+                              "title": "record12 · Nish",
+                              "meta": [{ "property": "og:title", "content": "record12" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/record12"
                                 }
                               ]
                             }
@@ -5286,6 +5316,16 @@
                       "title": "TLS 1.3 · Nish",
                       "meta": [{ "property": "og:title", "content": "TLS 1.3" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/tls" }]
+                    }
+                  },
+                  "/tls12": {
+                    "type": "page",
+                    "title": "TLS 1.2 client primitives",
+                    "filepath": "docs/security/tls12.md",
+                    "head": {
+                      "title": "TLS 1.2 client primitives · Nish",
+                      "meta": [{ "property": "og:title", "content": "TLS 1.2 client primitives" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/tls12" }]
                     }
                   },
                   "/quic": {
