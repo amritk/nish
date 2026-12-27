@@ -53111,6 +53111,16 @@
         "tests/link/thread_mutex_counter/main.ts"
       ]
     },
+    "tiers": {
+      "files": [
+        "biome-plugins/no-function-declaration.grit",
+        "biome.json",
+        "tests/fixtures/tiers/**"
+      ],
+      "lists": [
+        "biome-plugins"
+      ]
+    },
     "tlsClient": {
       "files": [
         "docs/AI.md",
