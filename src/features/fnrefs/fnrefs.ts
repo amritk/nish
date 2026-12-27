@@ -352,7 +352,7 @@ const callbackNamedMessage = (shown: string, callee: string): string =>
  * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
  * passed on to the C function `callee`. The mistake is the caller's, who may
  * be in another module than the call of `callee`, so it is reported where the
- * arrow is written.
+ * arrow is written, once however many C calls the parameter is passed on to.
  */
 const refuseForwardedArrow = (ctx: CheckContext, arrow: FunctionSig, callee: string): i32 => {
   const message =
@@ -361,7 +361,11 @@ const refuseForwardedArrow = (ctx: CheckContext, arrow: FunctionSig, callee: str
       : callbackArrowMessage(callee)
   const origin = arrow.origin
   if (origin !== null && !ctx.errored) {
-    ctx.sink.report(origin, arrow.decl.start, arrow.decl.end, message)
+    const key = `forwarded ${origin.path} ${arrow.decl.id}`
+    if (!ctx.reportedOnce.has(key)) {
+      ctx.reportedOnce.add(key)
+      ctx.sink.report(origin, arrow.decl.start, arrow.decl.end, message)
+    }
     ctx.errored = true
   }
   return T_ERROR

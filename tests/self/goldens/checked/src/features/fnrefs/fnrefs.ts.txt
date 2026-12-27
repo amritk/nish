@@ -4190,15 +4190,18 @@ function refuseForwardedArrow(ctx: CheckContext, arrow: FunctionSig, callee: str
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: callee
-  calls: DiagnosticSink.report callbackArrowMessage callbackCaptureMessage
+  calls: DiagnosticSink.report StringSet.add StringSet.has callbackArrowMessage callbackCaptureMessage nish_str_concat nish_str_from_i32
   pointer ctx: size=464 writesThrough=true captured=false
   pointer arrow: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -7:9 message: string (const)
-  callee -5:9 callbackCaptureMessage -> @callbackCaptureMessage
-  callee -4:9 callbackArrowMessage -> @callbackArrowMessage
-  local -3:9 origin: SourceFile | null (const)
-  callee -1:5 DiagnosticSink.report -> @DiagnosticSink.report
+  local -11:9 message: string (const)
+  callee -9:9 callbackCaptureMessage -> @callbackCaptureMessage
+  callee -8:9 callbackArrowMessage -> @callbackArrowMessage
+  local -7:9 origin: SourceFile | null (const)
+  local -5:11 key: string (const)
+  callee -4:10 StringSet.has -> @StringSet.has
+  callee -3:7 StringSet.add -> @StringSet.add
+  callee -2:7 DiagnosticSink.report -> @DiagnosticSink.report
 function checkCallbackArgument(ctx: CheckContext, arg: Node, scope: Scope, want: i32, callee: string): i32 -> @checkCallbackArgument [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
