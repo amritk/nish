@@ -357,7 +357,7 @@ const callbackNullMessage = (callee: string): string =>
 /**
  * Whether an error is reported where `arrow` starts, from any module's body.
  * The start is enough: two arrows of one module never share one, since an
- * arrow inside another begins after its `=>`.
+ * arrow inside another, in its body or in a parameter's default, begins later.
  */
 const arrowRefused = (sink: DiagnosticSink, origin: SourceFile, arrow: Node): boolean =>
   sink.items.some((item) => item.source === origin && item.start === arrow.start)
