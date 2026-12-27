@@ -14,9 +14,11 @@ const FIELDS = "Deflater holds other scratch arrays, so the C header lists other
 
 const GZIP_CALLERS = [
   "net_fetch_async_h2_pool_flat",
+  "net_grpc_memory",
   "net_grpc_window",
   "net_handler_lifo",
   "net_handler_shed",
+  "net_static_memory_rounds",
   "std_inflate_reader",
   "std_inflate_reader_no_panic",
   "std_postgres_async_handshake",
@@ -34,6 +36,7 @@ export const declared = [
       "net_fetch_async_coding",
       "net_fetch_async_h2_pool_flat",
       "net_fetch_gzip_split_header",
+      "net_grpc_memory",
       "net_grpc_window",
       "net_handler_lifo",
       "net_handler_shed",
@@ -45,7 +48,10 @@ export const declared = [
       "net_relay_no_poll",
       "net_serve_slow_handlers",
       "net_sse_fetch",
+      "net_static_memory_rounds",
+      "net_static_slow_reader",
       "std_postgres_async_handshake",
+      "std_postgres_async_reconnect",
       "std_postgres_async_tls_panic",
       "std_postgres_sslmode",
     ])
