@@ -186,6 +186,10 @@ PASS  across: "$id":"http://a/b","definitions":{"x":{"$id":"c","type":"null"}},"
 PASS  across: "definitions":{"x":{"id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
 PASS  across: "definitions":{"x":{"$id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
 PASS  across: "$id":"http://a/r","definitions":{"x":{"$id":"http://a/r#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"},"b":{"$id":"http://a/x","type":"string"}},"allOf":[{"$ref":"http://a/x"}] on "s"
+PASS  across: "definitions":{"b":{"$id":"http://a/x","type":"string"},"a":{"$id":"http://a/x#foo","type":"null"}},"allOf":[{"$ref":"http://a/x"}] on "s"
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"},"b":{"$id":"http://a/x","type":"string"}},"allOf":[{"$ref":"http://a/x#foo"}] on "s"
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"}},"allOf":[{"$ref":"http://a/x#foo"}] on "s"
 PASS  across: "const":1 on 2
 PASS  across: "contains":true on []
 PASS  across: "propertyNames":false on {"a":1}
@@ -236,6 +240,9 @@ PASS  says: 2019 {"$recursiveRef":"#"} on 1
 PASS  says: 2019 {"$recursiveRef":"#/a"} on 1
 PASS  says: 2019 {"$id":"http://a/b#c"} on 1
 PASS  says: 7 {"$id":"#/c"} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a"}},"$ref":"http://a/x"} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a","definitions":{"t":{}}},"b":{"$id":"http://a/x#b","not":{"$ref":"#/definitions/t"}}}} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a"},"b":{"$id":"http://a/x"},"c":{"$id":"http://a/x"}}} on 1
 PASS  says: 7 {"dependencies":{"a":1}} on 1
 PASS  says: 7 {"dependencies":5} on 1
 PASS  says: 4 {"$schema":"http://json-schema.org/draft-07/schema#","const":1} on 2
@@ -706,4 +713,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 708 passed, 0 failed, 0 skipped
+std/json-schema: 715 passed, 0 failed, 0 skipped

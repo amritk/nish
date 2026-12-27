@@ -212,15 +212,20 @@ and `idn-hostname` are two it does not know, so any string passes them.
 `hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
 `xn--` label, so they pass some names that IDNA refuses.
 
+**`contentEncoding`, `contentMediaType` and `contentSchema` are annotations** in
+every draft: a string that is not the base64 or the JSON they promise is valid.
+
 **`pattern` is [`nish/regex`](standard-library.md#nishregex)'s dialect**, which
 has no lookaround and no backreference. A schema that uses one does not
 compile. [Rewriting the patterns](#rewriting-the-patterns) shows a way round it.
 
 **A keyword that cannot be used does not compile.** `{"type": "text"}` or
 `{"minItems": -1}` is refused with its place, as in
-`#/properties/a/type: …`, rather than ignored. This is not a full check of the
-schema: a repeated name in `required`, say, or a `title` that is not a string
-is let through.
+`#/properties/a/type: …`, rather than ignored. What the draft itself ignores is
+not looked at: a keyword it does not have, and before 2019-09 one beside a
+`$ref`, other than `definitions`. This is not a full check of the schema: a
+repeated name in `required`, say, or a `title` that is not a string is let
+through.
 
 ## Choosing the draft
 
@@ -280,8 +285,8 @@ What changes from one draft to the next:
 | `dependentRequired`, `dependentSchemas`, `minContains`, `maxContains`, `unevaluatedItems`, `unevaluatedProperties` | | | | yes | yes |
 | A reference that depends on the caller | | | | `$recursiveRef` | `$dynamicRef` |
 
-`dependencies` is read in all five, and so is a schema that is only `true` or
-`false`.
+`dependencies` and `definitions` are read in all five, and so is a schema that is
+only `true` or `false`.
 
 ## Rewriting the patterns
 

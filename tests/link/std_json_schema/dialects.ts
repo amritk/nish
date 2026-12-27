@@ -60,6 +60,14 @@ const jsuDifferences = (t: Suite): void => {
   jsuAcross(t, '"definitions":{"x":{"id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}}', '{"k":1}', "irrrr");
   jsuAcross(t, '"definitions":{"x":{"$id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}}', '{"k":1}', "riirr");
   jsuAcross(t, '"$id":"http://a/r","definitions":{"x":{"$id":"http://a/r#x","type":"null"}},"properties":{"k":{"$ref":"#x"}}', '{"k":1}', "riirr");
+  // An `$id` with a fragment names a node inside its resource, not the root,
+  // whichever of the two comes first.
+  const inside: string = '"a":{"$id":"http://a/x#foo","type":"null"}';
+  const whole: string = '"b":{"$id":"http://a/x","type":"string"}';
+  jsuAcross(t, `"definitions":{${inside},${whole}},"allOf":[{"$ref":"http://a/x"}]`, '"s"', "rvvrr");
+  jsuAcross(t, `"definitions":{${whole},${inside}},"allOf":[{"$ref":"http://a/x"}]`, '"s"', "rvvrr");
+  jsuAcross(t, `"definitions":{${inside},${whole}},"allOf":[{"$ref":"http://a/x#foo"}]`, '"s"', "riirr");
+  jsuAcross(t, `"definitions":{${inside}},"allOf":[{"$ref":"http://a/x#foo"}]`, '"s"', "riirr");
   jsuAcross(t, '"const":1', "2", "viiii");
   jsuAcross(t, '"contains":true', "[]", "viiii");
   jsuAcross(t, '"propertyNames":false', '{"a":1}', "viiii");
@@ -134,6 +142,22 @@ const jsuOldErrors = (t: Suite): void => {
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$recursiveRef":"#/a"}', "1", 'refused: #/$recursiveRef: must be "#"');
   jsuSays(t, SCHEMA_DRAFT_2019_09, '{"$id":"http://a/b#c"}', "1", "refused: #/$id: must not have a fragment");
   jsuSays(t, SCHEMA_DRAFT_07, '{"$id":"#/c"}', "1", "refused: #/$id: must be a letter or _, then letters, digits, -, _, : and .");
+  // A resource whose root is not in the document has nothing a pointer could start from.
+  jsuSays(t, SCHEMA_DRAFT_07, '{"definitions":{"a":{"$id":"http://a/x#a"}},"$ref":"http://a/x"}', "1", 'refused: #/$ref: "http://a/x" leads nowhere in this document');
+  jsuSays(
+    t,
+    SCHEMA_DRAFT_07,
+    '{"definitions":{"a":{"$id":"http://a/x#a","definitions":{"t":{}}},"b":{"$id":"http://a/x#b","not":{"$ref":"#/definitions/t"}}}}',
+    "1",
+    'refused: #/definitions/b/not/$ref: "#/definitions/t" leads nowhere in this document',
+  );
+  jsuSays(
+    t,
+    SCHEMA_DRAFT_07,
+    '{"definitions":{"a":{"$id":"http://a/x#a"},"b":{"$id":"http://a/x"},"c":{"$id":"http://a/x"}}}',
+    "1",
+    'refused: #/definitions/c/$id: "http://a/x" is already the $id of #/definitions/b',
+  );
   jsuSays(t, SCHEMA_DRAFT_07, '{"dependencies":{"a":1}}', "1", "refused: #/dependencies/a: a schema must be an object, true or false");
   jsuSays(t, SCHEMA_DRAFT_07, '{"dependencies":5}', "1", "refused: #/dependencies: must be an object");
 };

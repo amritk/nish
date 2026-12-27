@@ -35,8 +35,9 @@
  * before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
  * `items` may be an array, with `additionalItems` behind it; and draft-04 has
  * `id` for `$id`, a boolean `exclusiveMaximum` and `exclusiveMinimum`, and an
- * `integer` that `1.0` is not. Two things are read in every dialect, the drafts
- * without them included: a schema that is `true` or `false`, and `dependencies`.
+ * `integer` that `1.0` is not. Three things are read in every dialect, the
+ * drafts without them included: a schema that is `true` or `false`,
+ * `dependencies` and `definitions`.
  *
  * **What is read.** Every applicator and assertion keyword of the dialect,
  * with references and the names they lead to resolved inside the schema
@@ -769,8 +770,9 @@ export class SchemaError {
   /**
    * The keyword that failed: `"required"`. A subschema that is `false` reports
    * `"false schema"`, except where its keyword allows no more members or items
-   * at all: `additionalProperties`, `unevaluatedProperties`, `items` after
-   * `prefixItems` and `unevaluatedItems` report themselves, as in ajv.
+   * at all: `additionalProperties`, `unevaluatedProperties`, `additionalItems`,
+   * `items` after `prefixItems` and `unevaluatedItems` report themselves, as in
+   * ajv.
    */
   keyword: string
   /** The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. */
@@ -1110,7 +1112,8 @@ class JsonSchemaBuilder {
   /**
    * Read `$id` (`id` in draft-04) and the anchors, which come before the
    * subschemas that inherit them. Before 2019-09 a fragment of `$id` is the
-   * node's anchor, and one that adds nothing else leaves the resource as it is.
+   * node's anchor in the resource the rest names, whose root is then another
+   * node, before this one, after it or nowhere.
    */
   identify(n: i32): void {
     const t: JsonSchemaTables = this.t
@@ -1136,19 +1139,23 @@ class JsonSchemaBuilder {
       } else {
         const known: i32 = this.resourceOf.get(uri) ?? -1
         const r: i32 = toI32(this.resourceNode.length)
-        if (known >= 0 && name !== "") {
+        const root: i32 = known < 0 ? -1 : cell(this.resourceNode, known)
+        if (known >= 0 && (name !== "" || root < 0)) {
           putCell(t.nodeResource, n, known)
+          if (name === "") {
+            putCell(this.resourceNode, known, n)
+          }
         } else if (known >= 0) {
           this.fail(
             n,
             kind,
-            `${jsonStringifyString(id)} is already the ${textAt(t.keywords, kind)} of ${t.nodePath(cell(this.resourceNode, known))}`
+            `${jsonStringifyString(id)} is already the ${textAt(t.keywords, kind)} of ${t.nodePath(root)}`
           )
         } else if (r >= JSON_SCHEMA_MAX_RESOURCES) {
           this.fail(n, kind, `more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`)
         } else {
           this.resourceBase.push(uri)
-          this.resourceNode.push(n)
+          this.resourceNode.push(name === "" ? n : -1)
           this.resourceOf.set(uri, r)
           putCell(t.nodeResource, n, r)
         }
@@ -1727,6 +1734,9 @@ class JsonSchemaBuilder {
     }
     const t: JsonSchemaTables = this.t
     let near: i32 = cell(this.resourceNode, r)
+    if (near < 0) {
+      return -1
+    }
     let at: i32 = cell(t.nodeValue, near)
     // The first token past `near`.
     let past: i32 = 0
