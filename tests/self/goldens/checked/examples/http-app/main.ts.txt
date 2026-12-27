@@ -30102,8 +30102,10 @@ import TLS_RECORD_AUTH from "nish/net/tls/record-client" -> const TLS_RECORD_AUT
 import TlsRecordClient from "nish/net/tls/record-client" -> struct TlsRecordClient
 import TlsClientTrust from "nish/net/tls/verify" -> struct TlsClientTrust
 import tlsClientAuthenticate from "nish/net/tls/verify" -> function @nish.tlsClientAuthenticate
+import tlsClientChain from "nish/net/tls/verify" -> function @nish.tlsClientChain
 import tlsClientSystemTrust from "nish/net/tls/verify" -> function @nish.tlsClientSystemTrust
 import TLS_ALERT_INTERNAL_ERROR from "nish/net/tls/codec" -> const TLS_ALERT_INTERNAL_ERROR
+import TLS_LEGACY_VERSION from "nish/net/tls/codec" -> const TLS_LEGACY_VERSION
 import TLS_MAX_RECORD from "nish/net/tls/record" -> const TLS_MAX_RECORD
 import TlsTicketKeyInfo from "nish/net/tls/ticket" -> struct TlsTicketKeyInfo
 import TlsTicketStrikes from "nish/net/tls/ticket" -> struct TlsTicketStrikes
@@ -30205,6 +30207,7 @@ struct TlsTcpClient (class) size=40 align=8 exported
   method connected -> @nish.TlsTcpClient.connected
   method readable -> @nish.TlsTcpClient.readable
   method writable -> @nish.TlsTcpClient.writable
+  method judge -> @nish.TlsTcpClient.judge
   method flush -> @nish.TlsTcpClient.flush
   method read -> @nish.TlsTcpClient.read
   method ended -> @nish.TlsTcpClient.ended
@@ -30700,14 +30703,29 @@ function TlsTcpClient.writable(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.wr
   stackSites=0 stackLocals=0
   callee +0:29 TlsTcpClient.connected -> @nish.TlsTcpClient.connected
   callee +3:12 TlsTcpClient.flush -> @nish.TlsTcpClient.flush
-function TlsTcpClient.flush(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.flush [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function TlsTcpClient.judge(this: TlsTcpClient, nowMs: i64): void -> @nish.TlsTcpClient.judge [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsClientAuthenticate
-  calls: nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.TlsRecordClient.interest nish.tlsClientAuthenticate nish_net_write nish_panic_slice nish_wall_clock_nanos
+  escaping: nowMs
+  calls: nish.TlsClient.peerCertificates nish.TlsClient.version nish.TlsRecordClient.authenticate nish.TlsRecordClient.reject nish.tlsClientAuthenticate nish.tlsClientChain
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local +0:11 conn: TlsRecordClient (const)
+  callee +1:9 TlsClient.version -> @nish.TlsClient.version
+  callee +2:7 tlsClientAuthenticate -> @nish.tlsClientAuthenticate
+  local +8:11 alert: i32 (const)
+  callee +8:24 tlsClientChain -> @nish.tlsClientChain
+  callee +9:7 TlsClient.peerCertificates -> @nish.TlsClient.peerCertificates
+  callee +15:7 TlsRecordClient.authenticate -> @nish.TlsRecordClient.authenticate
+  callee +17:7 TlsRecordClient.reject -> @nish.TlsRecordClient.reject
+function TlsTcpClient.flush(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.flush [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TlsTcpClient.judge
+  calls: nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.TlsRecordClient.interest nish.TlsTcpClient.judge nish_net_write nish_panic_slice nish_wall_clock_nanos
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.TlsTcpClient.judge#0
+  stackSites=0 stackLocals=0
   callee +0:10 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
-  callee +1:7 tlsClientAuthenticate -> @nish.tlsClientAuthenticate
+  callee +1:7 TlsTcpClient.judge -> @nish.TlsTcpClient.judge
   local +3:11 conn: TlsRecordClient (const)
   local +5:13 start: i32 (const)
   local +6:13 end: i32 (const)

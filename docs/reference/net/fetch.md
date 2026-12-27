@@ -38,6 +38,8 @@ import {
   HttpRequest,
   HttpResponse,
   RequestInit,
+  TLS_VERSION_1_2,
+  TLS_VERSION_1_3,
   fetch,
   fetchSync,
   httpChooseProxy,
@@ -245,10 +247,10 @@ head check first.
 fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
 error. "The same place" is the origin, the proxy with its credentials, and
-for https the trust roots and distrusted keys the server was checked against
-and the client certificate it was offered: a fetch that differs in any of
-them, in its outbound policy or in `maxHeaderBytes` or `maxBodyBytes`, opens
-its own.
+for https the trust roots and distrusted keys the server was checked against,
+the client certificate it was offered and the oldest TLS version it was
+allowed: a fetch that differs in any of them, in its outbound policy or in
+`maxHeaderBytes` or `maxBodyBytes`, opens its own.
 
 </scalar-detail>
 
@@ -574,8 +576,8 @@ connection takes no more fetches. With `readTimeoutMs` 0 that is half its
 seconds when neither sets one.
 
 Fetches share a connection only when their origin, proxy, trust roots,
-distrusted keys, outbound policy, response header limit and client
-certificate are all the same. A certificate is compared by the paths of its
+distrusted keys, outbound policy, response header limit, client certificate
+and oldest TLS version are all the same. A certificate is compared by the paths of its
 two files, which are read as each connection starts to open. A pair put
 under the same names is offered on connections opened after that, not on one
 the pool already shares; `close()` stops later fetches from sharing that one.
@@ -704,6 +706,7 @@ class HttpOptions
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
 | `maxHeaderBytes: i32` | The status line and the header section, each at most this, counted as HTTP/1.1 writes them. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
+| `minTlsVersion: i32` | The oldest TLS version an https fetch accepts. `TLS_VERSION_1_3`, the default, fails with `HTTP_E_TLS` on a server that has only an older one. `TLS_VERSION_1_2` offers TLS 1.2 beside TLS 1.3, for a server that has not moved: only its ECDHE key exchanges and AEAD ciphers, and only a server with the extended master secret and secure renegotiation. A server that has TLS 1.3 still picks it. Any other value means TLS 1.3 only. |
 | `outbound: OutboundPolicy \| null` | For a URL the program did not choose: only the addresses and hosts the policy allows are reached, no proxy is used, and its caps apply (see `nish/net/outbound`). Null for none. |
 | `readTimeoutMs: i32` | The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. |
 | `rootsPemPath: string \| null` | A PEM file of the roots an https server's chain must end at; null for the system's. |
@@ -962,6 +965,22 @@ The fetch ran past `totalTimeoutMs`.
 `HTTP_E_URL: i32`
 
 The request's URL is not an absolute http or https URL.
+
+</scalar-card>
+
+<scalar-card title="0x0303" icon="phosphor/regular/hash">
+
+`TLS_VERSION_1_2: i32`
+
+TLS 1.2, as `HttpOptions.minTlsVersion` takes it: the oldest version an https fetch can be told to accept.
+
+</scalar-card>
+
+<scalar-card title="0x0304" icon="phosphor/regular/hash">
+
+`TLS_VERSION_1_3: i32`
+
+TLS 1.3, `HttpOptions.minTlsVersion`'s default: an older server is refused.
 
 </scalar-card>
 

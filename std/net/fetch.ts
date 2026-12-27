@@ -75,10 +75,10 @@
  * fetch to the same place reuses it once the last body has been read to its
  * end; a fetch while a body is unread closes it, and the old reader answers an
  * error. "The same place" is the origin, the proxy with its credentials, and
- * for https the trust roots and distrusted keys the server was checked against
- * and the client certificate it was offered: a fetch that differs in any of
- * them, in its outbound policy or in `maxHeaderBytes` or `maxBodyBytes`, opens
- * its own.
+ * for https the trust roots and distrusted keys the server was checked against,
+ * the client certificate it was offered and the oldest TLS version it was
+ * allowed: a fetch that differs in any of them, in its outbound policy or in
+ * `maxHeaderBytes` or `maxBodyBytes`, opens its own.
  *
  * A reused connection the server closed while it sat idle is the one failure a
  * client cannot avoid, so a request with an idempotent method that fails on it
@@ -200,9 +200,21 @@ import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { PkiRoots, pkiLoadRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots"
 import { TlsClient, TlsClientCertificate, TlsClientConfig, tlsClientIsIpLiteral } from "nish/net/tls/client"
 import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth"
+import { TLS_ALERT_BAD_CERTIFICATE, TLS_ALERT_DECRYPT_ERROR, TLS_LEGACY_VERSION } from "nish/net/tls/codec"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
 import { TLS_RECORD_AGAIN, TLS_RECORD_STATE_FAILED, TLS_RECORD_STATE_OPEN } from "nish/net/tls/record-server"
-import { TlsClientTrust, tlsClientDistrustSpki, tlsClientTrust, tlsClientVerdict } from "nish/net/tls/verify"
+import {
+  TlsClientTrust,
+  tlsClientChain,
+  tlsClientDistrustSpki,
+  tlsClientTrust,
+  tlsClientVerdict,
+} from "nish/net/tls/verify"
+
+/** TLS 1.2, as `HttpOptions.minTlsVersion` takes it: the oldest version an https fetch can be told to accept. */
+export const TLS_VERSION_1_2: i32 = 0x0303
+/** TLS 1.3, `HttpOptions.minTlsVersion`'s default: an older server is refused. */
+export const TLS_VERSION_1_3: i32 = 0x0304
 
 /** No error. */
 export const HTTP_E_NONE: i32 = 0
@@ -438,6 +450,15 @@ export class HttpOptions {
   maxRedirects: i32 = 5
   /** The status line and the header section, each at most this, counted as HTTP/1.1 writes them. */
   maxHeaderBytes: i32 = 65536
+  /**
+   * The oldest TLS version an https fetch accepts. `TLS_VERSION_1_3`, the
+   * default, fails with `HTTP_E_TLS` on a server that has only an older one.
+   * `TLS_VERSION_1_2` offers TLS 1.2 beside TLS 1.3, for a server that has not
+   * moved: only its ECDHE key exchanges and AEAD ciphers, and only a server
+   * with the extended master secret and secure renegotiation. A server that
+   * has TLS 1.3 still picks it. Any other value means TLS 1.3 only.
+   */
+  minTlsVersion: i32 = TLS_VERSION_1_3
   /** Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. */
   followRedirects: boolean = false
   /** Let a followed redirect go to another origin (see the module comment). */
@@ -644,6 +665,8 @@ export class FetchSyncClient {
   private coded: boolean = false
   /** Whether the open connection was made for a hop that offered it. */
   private offered: boolean = false
+  /** Whether the open connection was allowed TLS 1.2 when it opened. */
+  private openTls12: boolean = false
   /** Whether this is `fetchSync`'s client, closed whole once its one body is done with. @internal */
   once: boolean = false
 
@@ -804,7 +827,8 @@ export class FetchSyncClient {
       httpClientSamePolicy(this.routePolicy, this.options.outbound) &&
       this.sameLimits() &&
       (this.h2 === null || this.options.http2) &&
-      (this.tls === null || (this.trusted() && this.sameOwn())) &&
+      (this.tls === null ||
+        (this.trusted() && this.sameOwn() && this.openTls12 === httpClientTls12(this.options))) &&
       this.quiet()
     ) {
       this.reused = true
@@ -825,6 +849,7 @@ export class FetchSyncClient {
     this.routePolicy = this.options.outbound
     this.openHeaderBytes = this.options.maxHeaderBytes
     this.openBodyBytes = httpClientBodyCap(this.options)
+    this.openTls12 = httpClientTls12(this.options)
     this.parser = httpClientParser(this.options)
     if (url.scheme === "https") {
       let early: u8[] = []
@@ -907,10 +932,10 @@ export class FetchSyncClient {
   }
 
   /**
-   * Runs a TLS 1.3 handshake for `host` over the fresh `fd`, `early` being
-   * what the proxy sent past its CONNECT answer. The server's chain and
-   * CertificateVerify are checked under the client's roots at the wall
-   * clock's time before its Finished is read. True once the connection is
+   * Runs a TLS handshake for `host` over the fresh `fd`, `early` being what
+   * the proxy sent past its CONNECT answer. The server's chain and its
+   * signature over the handshake are checked under the client's roots at the
+   * wall clock's time before its Finished is read. True once the connection is
    * open and the client's last flight sent; false with the error set.
    */
   private secure(host: string, early: u8[]): boolean {
@@ -923,7 +948,7 @@ export class FetchSyncClient {
     const conn: TlsRecordClient | null = httpClientTlsStart(
       host,
       early,
-      this.options.http2,
+      this.options,
       this.own.offer(),
       fault
     )
@@ -2075,6 +2100,7 @@ const httpClientOptionsCopy = (options: HttpOptions): HttpOptions => {
   copy.totalTimeoutMs = options.totalTimeoutMs
   copy.maxRedirects = options.maxRedirects
   copy.maxHeaderBytes = options.maxHeaderBytes
+  copy.minTlsVersion = options.minTlsVersion
   copy.followRedirects = options.followRedirects
   copy.crossOriginRedirects = options.crossOriginRedirects
   copy.useEnvProxy = options.useEnvProxy
@@ -2082,6 +2108,9 @@ const httpClientOptionsCopy = (options: HttpOptions): HttpOptions => {
   copy.http2 = options.http2
   return copy
 }
+
+/** Whether an https connection under `options` may be TLS 1.2; a `minTlsVersion` that names no version says no. */
+const httpClientTls12 = (options: HttpOptions): boolean => options.minTlsVersion === TLS_VERSION_1_2
 
 /** `maxRedirects`, or the outbound policy's limit when it is lower. */
 const httpClientMaxRedirects = (options: HttpOptions): i32 => {
@@ -2615,8 +2644,8 @@ const httpClientSameHashes = (a: u8[][], b: u8[][]): boolean => {
 }
 
 /**
- * A fresh TLS client for `host`, offering http/1.1 and, with `http2`, h2
- * before it, its random and key shares drawn from
+ * A fresh TLS client for `host`, offering http/1.1, h2 before it when
+ * `options` say so, and TLS 1.2 beside 1.3 when they allow it, its random and key shares drawn from
  * `crypto.getRandomValues`; `early`, bytes read past a proxy's CONNECT answer,
  * are fed to it first, and `own`, lent until the connection closes, answers a
  * server that asks for a certificate. Null with `fault` set to
@@ -2626,7 +2655,7 @@ const httpClientSameHashes = (a: u8[][], b: u8[][]): boolean => {
 const httpClientTlsStart = (
   host: string,
   early: u8[],
-  http2: boolean,
+  options: HttpOptions,
   own: TlsClientCertificate | null,
   fault: HttpClientFault
 ): TlsRecordClient | null => {
@@ -2647,9 +2676,10 @@ const httpClientTlsStart = (
     return null
   }
   // `TlsClient` copies the keys and the seed and zeroes these arrays.
-  const alpn: string[] = http2 ? ["h2", "http/1.1"] : ["http/1.1"]
+  const alpn: string[] = options.http2 ? ["h2", "http/1.1"] : ["http/1.1"]
   const config: TlsClientConfig = new TlsClientConfig(host, alpn)
   config.clientCertificate = own
+  config.allowTls12 = httpClientTls12(options)
   const conn: TlsRecordClient = new TlsRecordClient(new TlsClient(config, random, x25519, p256, mlkem))
   if (toI32(early.length) > 0) {
     conn.receive(early, HTTP_CLIENT_ZERO, toI32(early.length))
@@ -2675,8 +2705,9 @@ const httpClientTlsFault = (conn: TlsRecordClient, fault: HttpClientFault): void
 /**
  * One verification step of a handshake: when `conn` waits on the server's
  * chain, checks it against `trust`, the name `host` and the wall clock, and
- * refuses it with its alert or accepts it. False with `fault` set when the
- * chain was refused or `conn` has failed. There is no setting that skips it.
+ * the server's signature over the handshake, and refuses it with its alert or
+ * accepts it. False with `fault` set when either was refused or `conn` has
+ * failed. There is no setting that skips it.
  */
 const httpClientTlsVerify = (
   conn: TlsRecordClient,
@@ -2685,13 +2716,30 @@ const httpClientTlsVerify = (
   fault: HttpClientFault
 ): boolean => {
   if ((conn.interest() & TLS_RECORD_AUTH) !== 0) {
-    const verdict: i32 = tlsClientVerdict(conn.tls, trust, wallClockNanos() / HTTP_CLIENT_NS_PER_MS)
+    const nowMs: i64 = wallClockNanos() / HTTP_CLIENT_NS_PER_MS
+    // TLS 1.2 has no CertificateVerify: the server signed its key exchange, and
+    // `authenticate(true)` checks that. It takes RSA PKCS#1 v1.5, which
+    // `tlsClientVerdict`, holding to TLS 1.3's schemes, refuses.
+    const tls12: boolean = conn.tls.version() === TLS_LEGACY_VERSION
+    let verdict: i32 = tls12
+      ? tlsClientChain(conn.tls.peerCertificates(), conn.tls.config.serverName, nowMs, trust)
+      : tlsClientVerdict(conn.tls, trust, nowMs)
     if (verdict !== 0) {
       conn.reject(verdict)
+    } else {
+      const alert: i32 = conn.authenticate(true)
+      if (
+        tls12 &&
+        conn.peerAlert <= 0 &&
+        (alert === TLS_ALERT_BAD_CERTIFICATE || alert === TLS_ALERT_DECRYPT_ERROR)
+      ) {
+        verdict = alert
+      }
+    }
+    if (verdict !== 0) {
       fault.fail(HTTP_E_CERTIFICATE, `the certificate ${host} presented was refused (TLS alert ${verdict})`)
       return false
     }
-    conn.authenticate(true)
   }
   if (conn.state === TLS_RECORD_STATE_FAILED) {
     httpClientTlsFault(conn, fault)
@@ -4413,6 +4461,8 @@ class HttpClientOrigin {
   opening: boolean = false
   /** Whether the server last chose HTTP/1.1, whose connections are not shared. */
   plain: boolean = false
+  /** Whether the connection may be TLS 1.2. */
+  private tls12: boolean
   /** Whether the pool keeps the connection while no fetch uses it. */
   keeps: boolean = true
   /** Why a fetch last failed to open the connection, and when; 0 while none has. */
@@ -4428,6 +4478,7 @@ class HttpClientOrigin {
     this.headerCap = httpClientHeaderCap(options)
     this.certPath = offers ? options.clientCertPemPath : null
     this.keyPath = offers ? options.clientKeyPemPath : null
+    this.tls12 = httpClientTls12(options)
     this.gate = new HttpClientBell()
     this.tickets = []
     this.failure = new HttpClientFault()
@@ -4459,7 +4510,8 @@ class HttpClientOrigin {
       httpClientSamePolicy(this.policy, options.outbound) &&
       this.headerCap === httpClientHeaderCap(options) &&
       httpClientSameText(this.certPath, offers ? options.clientCertPemPath : null) &&
-      httpClientSameText(this.keyPath, offers ? options.clientKeyPemPath : null)
+      httpClientSameText(this.keyPath, offers ? options.clientKeyPemPath : null) &&
+      this.tls12 === httpClientTls12(options)
     )
   }
 
@@ -4569,8 +4621,8 @@ class HttpClientOrigin {
  * seconds when neither sets one.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
- * distrusted keys, outbound policy, response header limit and client
- * certificate are all the same. A certificate is compared by the paths of its
+ * distrusted keys, outbound policy, response header limit, client certificate
+ * and oldest TLS version are all the same. A certificate is compared by the paths of its
  * two files, which are read as each connection starts to open. A pair put
  * under the same names is offered on connections opened after that, not on one
  * the pool already shares; `close()` stops later fetches from sharing that one.
@@ -5209,7 +5261,7 @@ const httpClientSecureAsync = async (conn: HttpClientConn, host: string, early: 
   const tls: TlsRecordClient | null = httpClientTlsStart(
     host,
     early,
-    conn.options.http2,
+    conn.options,
     conn.own.offer(),
     conn.fault
   )
