@@ -43038,9 +43038,15 @@
     },
     "pageC": {
       "files": [
+        "docs/guide/using-nish/c-in-a-page.md",
+        "package.json",
         "runtime/nish.h",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx.mjs",
         "runtime/page-libc.c",
         "runtime/page-libc/**",
+        "runtime/page-parts.mjs",
+        "runtime/page.mjs",
         "runtime/runtime-aes.c",
         "runtime/runtime-bytes.c",
         "runtime/runtime-chacha20.c",
@@ -43060,7 +43066,11 @@
         "runtime/runtime-uring.c",
         "runtime/runtime-wasm.c",
         "runtime/runtime.c",
+        "runtime/vite.mjs",
+        "runtime/wasm-memories.mjs",
         "scripts/build.sh",
+        "tests/link/pkg_link_dep_granted/node_modules/**",
+        "tests/link/pkg_link_dep_granted/package.json",
         "tests/page-c/**"
       ]
     },
