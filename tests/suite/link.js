@@ -9551,7 +9551,25 @@ export const stdJsonRecoverSections = async () => {
       delete env.SSL_CERT_FILE
       delete env.SSL_CERT_DIR
       const options = { cwd: home, env, encoding: "utf8", timeout: 60000 }
-      const sudo = (args) => spawnSync("sudo", ["-n", "/usr/bin/security", ...args], options)
+      const timedOut = (r) => r.error?.code === "ETIMEDOUT"
+      const pidFile = file("security.pid")
+      /**
+       * Runs `security` as root. The timeout reaches `sudo`, and a `security` it
+       * left running could hold up the next one, so the shell records the process
+       * id that `exec` keeps, and a call that times out is killed by that id.
+       */
+      const sudo = (args) => {
+        fs.rmSync(pidFile, { force: true })
+        const run = 'echo $$ > "$0" && exec /usr/bin/security "$@"'
+        const r = spawnSync("sudo", ["-n", "/bin/sh", "-c", run, pidFile, ...args], options)
+        if (timedOut(r) && fs.existsSync(pidFile)) {
+          const pid = fs.readFileSync(pidFile, "utf8").trim()
+          if (/^[1-9]\d*$/.test(pid)) {
+            spawnSync("sudo", ["-n", "/bin/kill", "-KILL", pid], options)
+          }
+        }
+        return r
+      }
       const failed = (runs) =>
         runs
           .filter((r) => r.status !== 0)
@@ -9624,9 +9642,10 @@ export const stdJsonRecoverSections = async () => {
       ]
       // `over` only signs `under`: it gets no setting and no server.
       const authorities = ["good", "bad", ...narrowed.map(({ ca }) => ca)]
-      // What the machine has been given, for the end of the check to take back.
+      // What the machine has been given, for the end of the check to take back:
+      // the certificates, and the result each one's setting has now.
       const installed = new Set()
-      const settled = new Set()
+      const settled = new Map()
       const trust = (ca, result, by = []) => {
         installed.add(ca)
         const r = sudo([
@@ -9640,7 +9659,7 @@ export const stdJsonRecoverSections = async () => {
           file(`${ca}.pem`),
         ])
         if (r.status === 0) {
-          settled.add(ca)
+          settled.set(ca, result)
         }
         return r
       }
@@ -9823,20 +9842,14 @@ export const stdJsonRecoverSections = async () => {
           server.kill("SIGKILL")
         }
         // The machine's own lists decide, before and after: a removal killed by
-        // its timeout passes only if what it was to remove is gone, and any
-        // other failure still fails.
+        // its timeout passes only if what it was to remove is gone, with the one
+        // exception below, and any other failure still fails.
         options.timeout = 20000
-        const timedOut = (r) => r.error?.code === "ETIMEDOUT"
         const calls = []
         const timed = (what, run) => {
           const start = Date.now()
           const r = run()
           calls.push({ what, ms: Date.now() - start, r })
-          if (timedOut(r)) {
-            // The timeout reaches `sudo`, and a `security` it left running could
-            // hold up the next one. Only this section's calls name `home`.
-            spawnSync("sudo", ["-n", "/usr/bin/pkill", "-KILL", "-f", home], options)
-          }
           return r
         }
         /** A command that only lists, asked once more when it times out. */
@@ -9867,58 +9880,37 @@ export const stdJsonRecoverSections = async () => {
         // The settings first: the admin domain lists only certificates it finds
         // in a keychain, so a setting left behind would not show afterwards.
         const added = [...installed]
-        // The last setting made goes first, so that the one which empties the
-        // domain is not the one that did so before.
-        const withSetting = [...settled].reverse()
+        // The denies go last, so that what the exception below can leave behind
+        // is never a trusted root.
+        const denies = (ca) => settled.get(ca) === "deny"
+        const newest = [...settled.keys()].reverse()
+        const withSetting = [...newest.filter((ca) => !denies(ca)), ...newest.filter(denies)]
+        const subject = (ca) => `nish trust test ${ca} ${process.pid}`
         const heldNow = () => holds(list("dump-trust-settings", "-d"))
-        // On CI's runners the `remove-trusted-cert` that would leave the admin
-        // domain empty hangs, whichever root it is for, and no other has. Why is
-        // not known. So where the domain was empty before, the last setting goes
-        // another way, and `security`'s own removal is the last resort. The list
-        // decides which way worked, so one that fails is only reported.
-        const empty = file("empty.plist")
-        fs.writeFileSync(
-          empty,
-          [
-            '<?xml version="1.0" encoding="UTF-8"?>',
-            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
-            '<plist version="1.0"><dict><key>trustList</key><dict/>',
-            "<key>trustVersion</key><integer>1</integer></dict></plist>",
-            "",
-          ].join("\n")
-        )
-        const adminSettings = "/Library/Security/Trust Settings/Admin.plist"
-        const emptyDomain = (ca) => {
-          const ways = [
-            ["trust-settings-import", () => sudo(["trust-settings-import", "-d", empty])],
-            ["rm Admin.plist", () => spawnSync("sudo", ["-n", "/bin/rm", adminSettings], options)],
-            [`remove-trusted-cert ${ca}`, () => distrust(ca)],
-          ]
-          for (const [what, way] of ways) {
-            timed(what, way)
-            if (heldNow()?.length === 0) {
-              console.log(`NOTE  keychain-roots: the admin domain was emptied by ${what}`)
-              return
-            }
-          }
-        }
         const settings = takeBack(
           withSetting,
-          (ca) => {
-            const held = heldBefore?.length === 0 ? heldNow() : null
-            if (held?.length === 1 && held[0] === `nish trust test ${ca} ${process.pid}`) {
-              emptyDomain(ca)
-            } else {
-              timed(`remove-trusted-cert ${ca}`, () => distrust(ca))
-            }
-          },
+          (ca) => timed(`remove-trusted-cert ${ca}`, () => distrust(ca)),
           () => {
             const held = heldNow()
-            return held && withSetting.filter((ca) => held.includes(`nish trust test ${ca} ${process.pid}`))
+            return held && withSetting.filter((ca) => held.includes(subject(ca)))
           }
         )
         const heldAfter = heldNow()
-        const asBefore = heldBefore !== null && JSON.stringify(heldAfter) === JSON.stringify(heldBefore)
+        // The exception: on CI's runners the removal that would leave the admin
+        // domain empty hangs, whichever root it is for, and so does importing an
+        // empty domain over it. Why is not known. So where the domain was empty
+        // before, its last setting may stay, if it is a deny for a root made here
+        // and every removal of it was killed by its timeout.
+        const last = withSetting.at(-1)
+        const stuck =
+          heldBefore?.length === 0 &&
+          settings.before?.length === withSetting.length &&
+          settings.left?.length === 1 &&
+          settings.left[0] === last &&
+          denies(last) &&
+          calls.filter(({ what }) => what === `remove-trusted-cert ${last}`).every(({ r }) => timedOut(r))
+        const expected = stuck ? [subject(last)] : heldBefore
+        const asBefore = expected !== null && JSON.stringify(heldAfter) === JSON.stringify(expected)
         const sha1 = (ca) =>
           new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint.replaceAll(":", "")
         const certificates = takeBack(
@@ -9936,10 +9928,15 @@ export const stdJsonRecoverSections = async () => {
         for (const { what, ms } of calls.filter(({ r }) => timedOut(r))) {
           console.log(`NOTE  keychain-roots: security ${what} was killed by its timeout after ${ms} ms`)
         }
+        if (stuck) {
+          console.log(
+            `NOTE  keychain-roots: the deny for "${subject(last)}" is still in the admin trust settings, since the removal that would empty them hangs`
+          )
+        }
         const removals = calls.filter(({ what }) => /^(remove|delete)-/.test(what))
         check(
-          "keychain-roots: every setting and certificate is taken back",
-          settings.clean &&
+          "keychain-roots: every setting and certificate is taken back, but for a last deny whose removal hangs",
+          (settings.clean || stuck) &&
             asBefore &&
             certificates.clean &&
             removals.every(({ r }) => r.status === 0 || timedOut(r)),

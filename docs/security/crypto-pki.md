@@ -504,6 +504,18 @@ One authority each, and one setting, for what narrows it:
 - "keychain-roots: a certificate another one signed counts when it is trusted as
   a root": it fails if every certificate is taken for a self-issued one.
 
+The section takes back every setting and certificate it added, and checks that
+the admin settings then list what they did before.
+
+**One setting can stay.** On CI's Macs the removal that would leave the admin
+settings empty never returns, nor does importing an empty list over them, and
+the cause is not known. So where they were empty before, the check passes with
+one deny left behind, for a root the section made itself, if every removal of it
+was killed by its 20-second timeout. The run prints a NOTE that names it. Any
+other setting left, a certificate left, or a removal that fails in another way
+still fails the check. Those Macs are thrown away after the job, and the section
+runs only with `NISH_TRUST_SETTINGS_TEST=1`.
+
 `tests/link/crypto_pki_roots_denied` runs on every host. It holds the merge
 and the record reader to made-up stores: "a denied root in a file: roots", "a
 root both trusted and denied: roots", "a store that could not be read:
