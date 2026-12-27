@@ -2156,8 +2156,13 @@ export const arrayChecksSections = async () => {
         // join of the condition's exit and every `break`.
         ["arr_bounds_break_for", "a move before `break`, after a `for` condition", "", "1000 >= 3"],
         ["arr_bounds_break_while", "a rebind before `break`, after a `while` condition", "", "5 >= 1"],
-        ["arr_bounds_break_for_string", "a bound moved before a guarded `break`, on a string", "", "3 >= 3"],
-        ["arr_bounds_break_while_string", "a bound moved before `break`, on a string", "", "50 >= 3"],
+        [
+          "arr_bounds_break_for_string",
+          "an index moved before a guarded `break`, on a string",
+          "",
+          "100 >= 3",
+        ],
+        ["arr_bounds_break_while_string", "a rebind before `break`, on a string", "", "2 >= 1"],
         // #182: an argument evaluated on the `Err` path alone proves nothing after the call.
         ["arr_bounds_lazy_unwrap_or", "an `unwrapOr` fallback that did not run", "", "50 >= 3"],
         ["arr_bounds_lazy_expect", "an `expect` message that did not run", "", "50 >= 3"],
