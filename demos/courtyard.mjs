@@ -489,6 +489,8 @@ function exportsOf(instance, state) {
     courtyardPlace: () => guarded(() => raw.courtyardPlace()),
     /** examples/gfx/demos/courtyard-place.ts: courtyardTotal(): number */
     courtyardTotal: () => guarded(() => raw.courtyardTotal()),
+    /** examples/gfx/demos/courtyard-place.ts: courtyardSphere(i: number): number */
+    courtyardSphere: (i) => guarded(() => raw.courtyardSphere(typedIn(i, "number", "courtyardSphere: argument 1 (i)"))),
     /** examples/gfx/demos/courtyard-images.ts: courtyardImages(ids: number[]): boolean */
     courtyardImages: (ids) => guarded(() => {
       const ids$ = arrayIn(ids, Int32Array, 4, "courtyardImages: argument 1 (ids)");

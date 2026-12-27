@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 130819,
-      "gzip": 54329,
-      "gzipSha256": "9c4ad5742dc52d536d7ea79d17ade34c6143f1c4748bbc7638d17498f108adec"
+      "raw": 130842,
+      "gzip": 54109,
+      "gzipSha256": "b1e1f24acca69994aceeee19f4eba86963e7a6bffbbac3ed39c6e3c12f158c4e"
     }
   ],
   "inputs": {
@@ -43,11 +43,11 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "97c74c9cdd09781671495d4862dcf6e79d125349672ee78daf8e89f3c2748a42",
     "examples/gfx/demos/build.mjs": "2a6a30a348f7a18b7bbe29a03aed8dd551a78f6a38501772a5a47ddae099eb1f",
-    "examples/gfx/demos/courtyard-camera.ts": "c00ab68160d17bbcba7b80df0cb8567f39890ff65c29b9249a8683035ce99a40",
-    "examples/gfx/demos/courtyard-images.ts": "23b0005d693a7d2f3bef57427ff6999b8143020ec534527f023cad3e913b426c",
-    "examples/gfx/demos/courtyard-place.ts": "8a2b85f9b4857b67f96f154a2cdd15255746bb1b644ba4c18c3fdceabdf40dad",
-    "examples/gfx/demos/courtyard-run.ts": "d1f1d332e5b03edcad145efb4e7392fcaf8a0b79a422c917732858d2d4926c08",
-    "examples/gfx/demos/courtyard-scene.ts": "174c67e7a23304b2e59c63db57b97bbf4a817c6f1866a6c90ac731c5fa0362dc",
+    "examples/gfx/demos/courtyard-camera.ts": "35f1abdfc5430415e1daa51ee10a0a0721cc8e46289179211eb0640ab58b5bc1",
+    "examples/gfx/demos/courtyard-images.ts": "8156641c59ac8f78b932e77889f27007f716baefa66efb298d7d35509342e879",
+    "examples/gfx/demos/courtyard-place.ts": "b140de6708acc970473c631fb0e6483017308f407320b379294d65589524e0c5",
+    "examples/gfx/demos/courtyard-run.ts": "f85e60844cb2abb471b889c77c3f247ff74053f4361ae7f3c754f4ab7919e3f6",
+    "examples/gfx/demos/courtyard-scene.ts": "b959f6836fac2118578b5a52bc717fb3a528db926ba1dfe0951d84928a06a603",
     "examples/gfx/demos/fluid-kernel.ts": "69e5c79236e77ef333ef2f290fd9ac4fd8352a74d32928f0f9e9d8f7266b977d",
     "examples/gfx/demos/fluid-run.ts": "ba0acc68f24f65a6a6cac3dccc2d354f4375be0d576560142c043ac38afd4066",
     "examples/gfx/demos/gallery-list.mjs": "024bc4ffcaaeaf8cf283edb456f0edd212041e46a11c9653ff1cc1431da5abe4",
@@ -71,7 +71,7 @@
     "examples/gfx/demos/web/nave.ts": "ae958051b4c5b6c6c90dd4552ff39d086487f78cb04b593bcf5c45445fa79696",
     "examples/gfx/demos/web/raytrace.ts": "fc794b409f71f74f04d3b8cd93d04b2ef8e3e7a4b69ca0b67dc958e01743a9b5",
     "examples/gfx/demos/web/shots/arena.jpg": "fc3fa9bca94aaa47663e79cc8606f760f57b604e46af26b7366f439d1d645d4c",
-    "examples/gfx/demos/web/shots/courtyard.jpg": "0ec1521d582f218c27fe624aa1c430dc2869dec58bd4bb1f4242baceaf25fe80",
+    "examples/gfx/demos/web/shots/courtyard.jpg": "556784b9b93ded69b3a5147283545a671dde4c4d7dbab2462327339895ad861b",
     "examples/gfx/demos/web/shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "examples/gfx/demos/web/shots/nave.jpg": "c4949b3addf2be48e651892f7008fd475bf92bc727f31da2529a47e316e1f117",
     "examples/gfx/demos/web/shots/raytrace.jpg": "2438c52be1b0d42ff438a72593514e2643672347767f64da859f1c9b9a5490fa",
@@ -134,13 +134,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "a9f016588e9cedc9adfb2726b2c3e36cb6cb0efa7a2c310e6562e48baa11ea03",
-    "fluid.html": "b9e4b7b3c232c7a196b81a64570ff541de48edaca95e1e58048bf62cd427ad18",
-    "raytrace.html": "2590aa445d803788184f7dbe94d0f34933981d1ad58b97f9979b0dbb9a395d44",
-    "nave.html": "4b29e2f6eb9316bdc2a3f0bdc7962405e7221c24951887a2b143846fcdd84675",
-    "arena.html": "bdecc9bdbfa3f4931614392a8d0681f3a3899d230a5d41893a734fc3a7ad3adc",
-    "trails.html": "c360b75e3187163255dd08dfe37aae41ad358248971712c152d7fb4075a86792",
-    "courtyard.html": "4f4c6421480b5d29dc732a092da21704e1a08f94586bc799280ba60690aca3aa",
+    "index.html": "6b638273dca67a244643f9668d9e6bbe034d1f7f5fcca9f6025ead0cad4423fd",
+    "fluid.html": "8328eeeb6f5af049bfb4fbc1a4ae713942e349e2ca7861db428dfd4ca86bbf90",
+    "raytrace.html": "a4ae1ad948a8b2252887e3be4df714c228614a6907998ca598e3004c162e7af4",
+    "nave.html": "0e6be541cc9bb22b3cc3d5171fdb80557ca4a7dd0c9ad29bd3f5af0850cff90a",
+    "arena.html": "6a33f7b1d329d47463b65a99d0a5eca4edd40cf0ce8b5f74c594e0f8ee290663",
+    "trails.html": "5beae53d1678f5ff1c431346216af0aedd8fa8f663a636412ebda78c62b0df39",
+    "courtyard.html": "edb05be13b3ecadb465e8acb6e19e72cafc35dc5517763c8321b46aa3399db1e",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5ba9c0bf36e7b7dcd36321a7eaef6238fa78d811da1146d24dccc2c5e19f93c8",
@@ -150,7 +150,7 @@
     "shots/nave.jpg": "c4949b3addf2be48e651892f7008fd475bf92bc727f31da2529a47e316e1f117",
     "shots/arena.jpg": "fc3fa9bca94aaa47663e79cc8606f760f57b604e46af26b7366f439d1d645d4c",
     "shots/trails.jpg": "83b98e6079cf950e6e95a4fed7bd02eb92385bf875c0fa685fd6b6e22f8facc4",
-    "shots/courtyard.jpg": "0ec1521d582f218c27fe624aa1c430dc2869dec58bd4bb1f4242baceaf25fe80",
+    "shots/courtyard.jpg": "556784b9b93ded69b3a5147283545a671dde4c4d7dbab2462327339895ad861b",
     "nish/page-gfx.mjs": "3329f1b0356688c83b7cc962054998f28e0b9be017520d24edd99c268fb7cfbb",
     "nish/page-gfx-advice.mjs": "c7042e4c3b2f541fc167004e6749e1776da5c142223116bcecb597c96c4b2daf",
     "nish/page-gfx-audio.mjs": "88704244d2881de0e9c0003bfd3eeba03269c564bdd43f2a0b970abd4fb445bc",
@@ -174,7 +174,7 @@
     "arena.mjs": "e8b1d013706d5d6d55d449e5436227f4ee56e1c7b32c3e68a53b422ca83631a2",
     "trails.wasm": "03e6f7972677f9b69d412e001b86d916c7aba99920941fa63efedcab32e2f0b4",
     "trails.mjs": "6da097cf5a3a72fb75731377f454790e45b880fad91a8750f0bc13d231d707c3",
-    "courtyard.wasm": "0b90c4b5c89a90b0052d56ee67d51d12ad4ba1efaa30a9d6f3c4b1e6d097014a",
-    "courtyard.mjs": "064430aca135eb25dd13f8b8750ce7d32b499015c5c69ceffc8527fb08383ac4"
+    "courtyard.wasm": "d201960c39172eb5697834c4ee4dc729a7731b3e52fb9425c6b6973d9429d2fe",
+    "courtyard.mjs": "dac40af80990e4e113655916d3ab3fd311a022285b7d2a5a3d1d29756bc669ca"
   }
 }
