@@ -90,6 +90,7 @@ import {
   runCacheSections,
   buildIdSections,
   stdTermSections,
+  pageCSections,
 } from "./suite/cli.js"
 import {
   releaseChecksSections,
@@ -337,5 +338,6 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+pageCSections()
 
 summarise()
