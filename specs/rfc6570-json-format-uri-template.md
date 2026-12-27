@@ -59,6 +59,12 @@ The `ucschar` and `iprivate` ranges are RFC 3987's; a character past ASCII of
 neither MUST be answered false.
 {: #R-RANGES}
 
+The published rule, and the comment under it, leave out U+0027, the apostrophe.
+Erratum 6937 (Technical, Verified) corrects them, and its
+`%x26-3B` replaces `%x26 / %x28-3B`: an apostrophe in a literal MUST be
+accepted. Every rule of an expression still leaves it out.
+{: #R-APOSTROPHE}
+
 # Expressions
 
 > expression = "{" [ operator ] variable-list "}"
@@ -115,13 +121,13 @@ neither MUST be answered false.
 
 
 ~~~ ts-property
-// P-LITERALS covers R-LITERALS, R-TEMPLATE — any run of the ASCII literals
-forall (a: string /* 0..40 "!#$&()*+,-./0189:;=?@AZ[]_az~" */) => isUriTemplate(a) && isUriTemplate(a + "{x}" + a)
+// P-LITERALS covers R-LITERALS, R-APOSTROPHE, R-TEMPLATE — any run of the ASCII literals
+forall (a: string /* 0..40 "!#$&'()*+,-./0189:;=?@AZ[]_az~" */) => isUriTemplate(a) && isUriTemplate(a + "{x}" + a)
 ~~~
 
 ~~~ ts-property
 // P-EXCLUDED covers R-LITERALS, R-ANSWER — a character of no rule, between literals and in an expression
-forall (a: string /* 0..3 alpha */, c: string /* 1..1 " \"'<>\\^`|}\t\n\r" */) => !isUriTemplate(a + c + a) && !isUriTemplate("{x}" + c) && !isUriTemplate("{a" + c + "a}")
+forall (a: string /* 0..3 alpha */, c: string /* 1..1 " \"<>\\^`|}\t\n\r" */) => !isUriTemplate(a + c + a) && !isUriTemplate("{x}" + c) && !isUriTemplate("{a" + c + "a}")
 ~~~
 
 ~~~ ts-property
@@ -236,7 +242,7 @@ row holds U+007F to U+009F: a contract cannot write a control character.
 | CHAR-24 | `isUriTemplate("a$b")` | `true` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a$b"'` | character 0x24 as a literal |
 | CHAR-25 | `isUriTemplate("a%")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a%"'` | character 0x25 as a literal |
 | CHAR-26 | `isUriTemplate("a&b")` | `true` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a&b"'` | character 0x26 as a literal |
-| CHAR-27 | `isUriTemplate("a\u0027b")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a\u0027b"'` | character 0x27 as a literal, which §2.1 leaves out |
+| CHAR-27 | `isUriTemplate("a\u0027b")` | `true` | R-APOSTROPHE | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a\u0027b"'` | character 0x27 as a literal, which erratum 6937 adds to §2.1 |
 | CHAR-28 | `isUriTemplate("a(b")` | `true` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a(b"'` | character 0x28 as a literal |
 | CHAR-29 | `isUriTemplate("a)b")` | `true` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a)b"'` | character 0x29 as a literal |
 | CHAR-2A | `isUriTemplate("a*b")` | `true` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a*b"'` | character 0x2a as a literal |
@@ -275,7 +281,7 @@ row holds U+007F to U+009F: a contract cannot write a control character.
 | PCT-G-FIRST | `isUriTemplate("%G2")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%G2"'` | a percent sign without two hexadecimal digits after it |
 | PCT-BRACE | `isUriTemplate("%{a}")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%{a}"'` | a percent sign without two hexadecimal digits after it |
 | PCT-BRACE-ONE | `isUriTemplate("%2{a}")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%2{a}"'` | a percent sign without two hexadecimal digits after it |
-| PCT-THEN-QUOTE | `isUriTemplate("%41\u0027")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41\u0027"'` | a character no literal has, right after a percent-encoding |
+| PCT-THEN-CARET | `isUriTemplate("%41^")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41^"'` | a character no literal has, right after a percent-encoding |
 | PCT-THEN-SPACE | `isUriTemplate("%41 b")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41 b"'` | a character no literal has, right after a percent-encoding |
 | PCT-THEN-PCT | `isUriTemplate("%41%")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41%"'` | a character no literal has, right after a percent-encoding |
 | PCT-THEN-OPEN | `isUriTemplate("%41{")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41{"'` | a character no literal has, right after a percent-encoding |

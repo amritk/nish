@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 6570 URI Templates for nish/json-format",
     "main": "rfc6570-json-format-uri-template",
-    "sha256": "6ef244f2d47ba29d4517bfb38f63657382f246cc7ef0acd3117a5ab564c88a1b"
+    "sha256": "e81c7c58bc7b2948f0b943aaa23efb123656c014ef336bf8c197748fc0f4c963"
   },
   "sources": [
     {
@@ -48,6 +48,12 @@
       "section": "4",
       "level": "MUST",
       "quote": "The ucschar and iprivate ranges are RFC 3987's; a character past ASCII of neither MUST be answered false."
+    },
+    {
+      "id": "R-APOSTROPHE",
+      "section": "4",
+      "level": "MUST",
+      "quote": "Erratum 6937 (Technical, Verified) corrects them, and its %x26-3B replaces %x26 / %x28-3B: an apostrophe in a literal MUST be accepted."
     },
     {
       "id": "R-EXPRESSION",
@@ -1742,8 +1748,8 @@
     {
       "kind": "vector",
       "id": "CHAR-27",
-      "title": "character 0x27 as a literal, which §2.1 leaves out",
-      "covers": ["R-LITERALS"],
+      "title": "character 0x27 as a literal, which erratum 6937 adds to §2.1",
+      "covers": ["R-APOSTROPHE"],
       "source": {
         "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\u0027b\"'"
       },
@@ -1755,7 +1761,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -2482,17 +2488,17 @@
     },
     {
       "kind": "vector",
-      "id": "PCT-THEN-QUOTE",
+      "id": "PCT-THEN-CARET",
       "title": "a character no literal has, right after a percent-encoding",
       "covers": ["R-LITERALS"],
       "source": {
-        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41\\u0027\"'"
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41^\"'"
       },
       "section": "6",
       "call": "isUriTemplate",
       "args": [
         {
-          "str": "%41'"
+          "str": "%41^"
         }
       ],
       "expect": {
@@ -5353,7 +5359,7 @@
       "kind": "property",
       "id": "P-LITERALS",
       "title": "any run of the ASCII literals",
-      "covers": ["R-LITERALS", "R-TEMPLATE"],
+      "covers": ["R-LITERALS", "R-APOSTROPHE", "R-TEMPLATE"],
       "forall": [
         {
           "name": "a",
@@ -5365,6 +5371,7 @@
             "#",
             "$",
             "&",
+            "'",
             "(",
             ")",
             "*",
@@ -5452,7 +5459,6 @@
           "alphabet": [
             " ",
             "\"",
-            "'",
             "<",
             ">",
             "\\",

@@ -25,6 +25,32 @@ stages:
       - id: s1-docs
         content: Write doc comments with every param and returns, the std/README.md row, the guide page with its route, and regenerate docs/reference — see WP69 S1 — nish/json-schema for draft 2020-12
         status: done
+  - id: s6-format-suite
+    title: WP69 S6 — every format test of the suite run or listed
+    goal: Every optional/format test of the pinned JSON-Schema-Test-Suite commit runs; the hostname and uri-template cases that disagree are fixed, and each idn-hostname and idn-email case that still disagrees is listed by name with its reason, with a check that fails on an unlisted one.
+    verification: node tests/run.js std_json_format && node tests/run.js std_json_schema && npm run check && npm run lint && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
+    status: done
+    issue: 4235
+    todos:
+      - id: s6-pack
+        content: Repack tests/json-schema-suite-format at the main suite's pinned commit and run every case — see WP69 S6 — every format test of the suite run or listed
+        status: done
+      - id: s6-fix
+        content: Fix the 23 hostname cases and the uri-template apostrophe in std/json-format.ts — see WP69 S6 — every format test of the suite run or listed
+        status: done
+      - id: s6-list
+        content: List each idn-* case that still disagrees with its reason, fail on an unlisted or a stale entry, and correct docs/security/json.md — see WP69 S6 — every format test of the suite run or listed
+        status: done
+  - id: s7-name-limit
+    title: WP69 S7 — the name-length limit, documented and tested
+    goal: The guide page names the "a member's name is too long to check" reason, and a test fails when that limit is removed.
+    verification: node tests/run.js std_json_schema && npm run check && npm run lint && node docs/check-links.mjs
+    status: pending
+    issue: 4236
+    todos:
+      - id: s7-limit
+        content: Add the sentence to the guide page, the test that reaches the limit, and take the limit off "Untested guards" in docs/security/json.md — see WP69 S7 — the name-length limit, documented and tested
+        status: pending
   - id: s2-dialects
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.
@@ -94,11 +120,11 @@ stages:
 
 S1 (#2023) adds `std/json-schema.ts`; the rest is design only (issues #2026, #2029, #2032 and #2033 are open): [the design note](../../docs/wp69-json-schema-runtime.md) is the spec, and its [§7](../../docs/wp69-json-schema-runtime.md#7-stages) lists the stages. A linter written in Nish validates nodes of a document against JSON Schemas it only meets at run time: a ruleset's `functionOptions.schema`, the document's own schemas, and the OpenAPI and AsyncAPI meta-schemas. [WP61](https://github.com/amritk/nish/issues/1869) (typed decode with constraints) and [WP62](https://github.com/amritk/nish/issues/1860) (classes generated from a schema at compile time) both list a run-time schema interpreter as not planned, and [§1](../../docs/wp69-json-schema-runtime.md#1-the-problem) says why neither can be stretched to it. Nothing here changes or waits on either of them ([§4.10](../../docs/wp69-json-schema-runtime.md#410-wp61-and-wp62-are-unchanged)).
 
-Order: S1, S2, S3, S4, S5, one at a time. S2 and S3 both edit `std/json-schema.ts`, S5's guide and `std/README.md` rows describe all three modules, and a difference S5 finds is fixed in `std/json-schema.ts`, so no two stages can run side by side. Every stage is `std/` only and needs no new construct. The one `src/` edit is a name: `src/checker/std-modules.ts` lists every `std/` module as a literal and `tests/suite/selfhost.js` compares it with the directory, so S1, S3 and S4 each add their module's name there (the rolling freeze does not apply to a string) and regenerate the goldens. A stage that adds one also runs `node tests/run.js selfhost` (the performance ratchet is in it) and `WASI_SYSROOT=/usr node tests/run.js wasi`.
+Order: S1, S6, S7, S2, S3, S4, S5, one at a time. S6 and S7 were added after S1 merged, to settle what its acceptance found (#4235, #4236); they come before S2 because all three edit the suite's harness or `docs/security/json.md`, and S2 packs `optional/format` for four more drafts. S2 and S3 both edit `std/json-schema.ts`, S5's guide and `std/README.md` rows describe all three modules, and a difference S5 finds is fixed in `std/json-schema.ts`, so no two stages can run side by side. Every stage is `std/` only and needs no new construct. The one `src/` edit is a name: `src/checker/std-modules.ts` lists every `std/` module as a literal and `tests/suite/selfhost.js` compares it with the directory, so S1, S3 and S4 each add their module's name there (the rolling freeze does not apply to a string) and regenerate the goldens. A stage that adds one also runs `node tests/run.js selfhost` (the performance ratchet is in it) and `WASI_SYSROOT=/usr node tests/run.js wasi`.
 
 ## Files every stage registers in
 
-**Shared:** `src/checker/std-modules.ts` (the module list), `docs/reference/**` with its routes in `scalar.config.json` (generated), `tests/self/goldens/checked/**` (generated), `tests/suite/link.js`, `tests/section-reads.json` (refreshed with `npm run section-reads -- <key>`), `tests/nish-cmp.js` (its program lists; a declared difference goes in a new file `tests/nish-cmp/json-schema*.js`), `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `examples/break-web/help.ts` and `docs/site/break/**` (generated). A stage adds its own rows to these and changes nobody else's, and takes in `main` before it merges.
+**Shared:** `src/checker/std-modules.ts` (the module list), `docs/reference/**` with its routes in `scalar.config.json` (generated), `tests/self/goldens/checked/**` (generated), `tests/suite/link.js`, `tests/section-reads.json` (refreshed with `npm run section-reads -- <key>`), `tests/nish-cmp.js` (its program lists; a declared difference goes in a new file `tests/nish-cmp/json-schema*.js`), `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `examples/break-web/help.ts` and `docs/site/break/**` (generated), `bench/instructions.json`, `bench/run.mjs` and `bench/README.md` (a row's count is the CI runner's, never a local one). A stage adds its own rows to these and changes nobody else's, and takes in `main` before it merges.
 
 ## WP69 S1 — nish/json-schema for draft 2020-12
 
@@ -123,13 +149,36 @@ Tests: pack the draft 2020-12 files of JSON-Schema-Test-Suite, `optional/format`
 
 Docs in this PR (CLAUDE.md): a doc comment with a `@param` per parameter and `@returns` on every public declaration, the `std/README.md` row, a guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) with its route in `scalar.config.json`, and `docs/reference/` regenerated with `node scripts/gen-reference.mjs`.
 
+## WP69 S6 — every format test of the suite run or listed
+
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-format.ts`, `std/README.md`, `tests/json-schema-suite-format/**`, `tests/json-schema-suite/README.md`, `tests/link/std_json_format*/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `THIRD_PARTY_NOTICES.md` (the suite's row), `contracts/*json-format*`, `specs/*json-format*`, `test/spec/*json-format*`, `tests/nish-cmp/json-format*.js`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/typed-json.md`, `docs/guide/using-nish/standard-library.md`
+
+**Model:** opus
+
+**Spec:** [#4235](https://github.com/amritk/nish/issues/4235), whose decision is option 1. The main suite is pinned at commit `89e83a74`, and the format pack is older (tag 23.2.0), so 62 of the 90 tests that disagree are not run at all, and the other 28 pass only because `jsuFormats` in `tests/link/std_json_schema/suite.ts` expects them to be valid.
+
+- Repack the format tests at the main suite's pinned commit, so one commit answers for both, and run every case with the suite's own verdict.
+- Fix in `std/json-format.ts`: the 23 `hostname` cases (`"xn--X"` and `"ab--cd"` are accepted today) and the `uri-template` one (`"a'b"` is refused). If a `hostname` case can only be decided by decoding Punycode or by IDNA tables, it is not fixed here: list it with that reason, and say so in the PR body.
+- `idn-hostname` and `idn-email` are not implemented (option 2 was not chosen). Each of their cases that disagrees is listed by the test's name with its reason. A check fails on a case that disagrees and is not listed, and on a listed case that no longer disagrees.
+- Correct what the docs say: `docs/security/json.md` ("each verdict is the suite's"), the suite's README, and the guide page where it speaks of `idn-*`. `nish/json-format`'s other callers (typed decode) get the stricter `hostname` too, so its reference and guide text say so.
+
+## WP69 S7 — the name-length limit, documented and tested
+
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `std/json-schema.ts`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `docs/guide/using-nish/json-schema.md`
+
+**Model:** opus
+
+**Spec:** [#4236](https://github.com/amritk/nish/issues/4236), whose decision is option 1: one sentence on the guide page for a schema refused with "a member's name is too long to check", and a test that fails when the limit is removed, shown failing once with the limit reverted. The limit then comes off "Untested guards" in `docs/security/json.md`. `std/json-schema.ts` changes only if the limit cannot be reached from a test as it stands.
+
 ## WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `THIRD_PARTY_NOTICES.md` (the suite's row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/README.md`, `tests/json-schema-suite/**`, `tests/json-schema-suite-format/**`, `tests/link/std_json_schema*/**`, `bench/std-json-schema*`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `docs/README.md` (the WP69 row), `THIRD_PARTY_NOTICES.md` (the suite's row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
 
 **Model:** opus
 
 **Spec:** [design note §4.2](../../docs/wp69-json-schema-runtime.md#42-dialects-as-ajv-has-them) and [§4.6](../../docs/wp69-json-schema-runtime.md#46-patterns-through-a-callers-translation). Depends on S1.
+
+Two things S1's suite left for this stage: the six `optional/dependencies-compatibility` groups declare 2020-12 and need `dependencies` honoured (ignoring it also changes where `type` is reported), and the `vocabulary` tests need `$vocabulary` or an outside meta-schema. Pass each or list it with its reason. The limits S1 shipped stay: 128 distinct patterns in one schema, and `JSON_SCHEMA_MAX_PATTERN_BYTES` at 475,000,000.
 
 **Dialects.** Each schema is validated under one dialect: draft-04, draft-06, draft-07, 2019-09 or 2020-12. The caller names it, or the root's `$schema` does, and it is draft-07 when neither says, as Spectral does. One interpreter holds every keyword; the dialect is a table of which keywords are live and what a few of them mean: `$ref` beside other keywords (ignored before 2019-09), array `items` and `additionalItems` (before 2020-12), boolean `exclusiveMinimum`/`exclusiveMaximum`, `id` against `$id` and `dependencies` (draft-04), and `$recursiveRef` (2019-09) against `$dynamicRef` (2020-12). A dialect the module does not know makes the schema unusable.
 
@@ -139,7 +188,7 @@ Tests: JSON-Schema-Test-Suite for draft-04, draft-06, draft-07 and 2019-09 packe
 
 ## WP69 S3 — external references and the nish/json-schema-file loader
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/json-schema-file.ts` (new), `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/json-schema-file.ts` (new), `bench/std-json-schema-file*` (new: the loader's counted bench), `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
 
 **Model:** opus
 
@@ -153,7 +202,7 @@ Tests, on a local file tree: relative and absolute references, `$id` bases, a ch
 
 ## WP69 S4 — the nish/json-schema-http loader and its security record
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema-http.ts` (new), `std/README.md`, `tests/link/std_json_schema_http*/**` (new), `docs/security/json-schema-http.md` (new), `docs/security/README.md` (its row), `scripts/security-scope.mjs` (the surface list), `scalar.config.json`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`. `std/net/fetch.ts` and `std/net/outbound.ts` are used as they are, never edited
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema-http.ts` (new), `std/README.md`, `tests/link/std_json_schema_http*/**` (new), `docs/security/json-schema-http.md` (new), `docs/security/README.md` (its row), `scripts/security-scope.mjs` (the surface list), `bench/instructions-exempt.txt` and `tests/suite/bench.js` (the loader's line and `EXEMPT_LINES`), `scalar.config.json`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`. `std/net/fetch.ts` and `std/net/outbound.ts` are used as they are, never edited
 
 **Model:** opus
 
@@ -202,6 +251,13 @@ Decided (the open question of [§7](../../docs/wp69-json-schema-runtime.md#7-sta
 8. A program that only validates in memory reports no capability, one with the file loader reports `fs.read`, and one with the HTTP loader reports `net`.
 9. Over the vendored meta-schemas and corpus, verdicts and ordered errors (`keyword`, `instancePath`, `schemaPath`) equal ajv's committed answers, except differences listed with the suite test that decides them; the answers' `--check` fails when a corpus file changes.
 10. The guide page is reachable from the guide's navigation, covers every option, the three modules and the unusable reasons, and each program on it prints what the page shows.
+
+## Decisions
+
+- **Sign-off:** the parent (#2018) is `ready`, and the owner asked on 2026-12-27 for S2 to S5 to be built one at a time in that order.
+- **Format tests that disagree (#4235, owner, 2026-12-27):** run all of them, fix `hostname` and `uri-template`, list each remaining `idn-*` case with its reason. One small PR, which is S6.
+- **The name-length limit (#4236, owner, 2026-12-27):** a sentence on the guide page and a test that fails when the limit is removed. One small PR, which is S7.
+- **The HTTP loader is not counted** in `bench/instructions.json`: it takes a line in `bench/instructions-exempt.txt`, and `EXEMPT_LINES` in `tests/suite/bench.js` moves with it, although that check's message says it only shrinks. The file loader gets a counted bench.
 
 ## Out of scope
 

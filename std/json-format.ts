@@ -25,9 +25,11 @@
  *   most 64 octets, then a domain of at most 255 that is a `hostname` or an
  *   address literal (`[127.0.0.1]`, `[IPv6:::1]`, or a tag and its content).
  * - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
- *   with no hyphen at either end, 253 octets in all, and no trailing dot. An
- *   A-label (`xn--`) is checked as letters and digits; its Punycode is not
- *   decoded.
+ *   with no hyphen at either end, 253 octets in all, and no trailing dot. A
+ *   label with `--` third and fourth is one IDNA reserves, so it must be an
+ *   A-label: `xn--`, in either case, then at least two characters after its
+ *   last hyphen (`ab--cd` and `xn--x` are invalid). The Punycode is not
+ *   decoded, so an A-label whose decoded form IDNA refuses is answered valid.
  * - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
  *   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
  *   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -474,16 +476,20 @@ export const isIpv6 = (s: string): boolean => jfIpv6Range(s, 0, toI32(s.length))
 
 const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || jfIsDigit(c) || c === 45
 
-/** Whether `s[from, to)` is an RFC 1123 host name. */
+/** Whether `s[from, to)` is an RFC 1123 host name whose reserved labels are A-labels. */
 const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
   // `from < to`, so the `u32` difference is exact.
   if (to <= from || toU32(to) - toU32(from) > 253) {
     return false
   }
-  // The label being read: its length, its first unit and its last.
+  // The label being read: its length, its first two units and its last two, and
+  // whether its third and fourth are both hyphens.
   let n: i32 = 0
   let first: i32 = -1
+  let second: i32 = -1
+  let beforeLast: i32 = -1
   let last: i32 = -1
+  let reserved = false
   let i = from
   while (i <= to) {
     const c: i32 = i < to ? jfUnitAt(s, i) : 46
@@ -491,7 +497,13 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
       if (n === 0 || first === 45 || last === 45) {
         return false
       }
+      // One Punycode digit after the last hyphen is either cut short or spells
+      // U+0080, a control IDNA refuses.
+      if (reserved && ((first | 32) !== 120 || (second | 32) !== 110 || beforeLast === 45)) {
+        return false
+      }
       n = 0
+      reserved = false
     } else if (!jfIsLdh(c)) {
       return false
     } else {
@@ -501,7 +513,12 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
       }
       if (n === 0) {
         first = c
+      } else if (n === 1) {
+        second = c
+      } else if (n === 3) {
+        reserved = c === 45 && last === 45
       }
+      beforeLast = last
       last = c
       n += 1
     }
@@ -515,6 +532,10 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
 
 /**
  * Whether `s` is a host name, `www.example.com`.
+ *
+ * A label with `--` third and fourth must be an A-label (`xn--9n2bp8q`).
+ * Its Punycode is not decoded, so one that spells a name IDNA refuses is still
+ * answered true.
  *
  * @param s - the text to check, whole: nothing before or after the host name is
  *   allowed.
@@ -1100,14 +1121,13 @@ const jfExpressionEnd = (s: string, open: i32): i32 => {
 
 /**
  * Whether the ASCII `c` is RFC 6570's `literals`: anything but a control,
- * space and ``"'%<>\^`{|}``.
+ * space and ``"%<>\^`{|}`` (§2.1, with the `'` that erratum 6937 adds).
  */
 const jfIsTemplateLiteral = (c: i32): boolean =>
   c === 33 ||
   c === 35 ||
   c === 36 ||
-  c === 38 ||
-  (c >= 40 && c <= 59) ||
+  (c >= 38 && c <= 59) ||
   c === 61 ||
   (c >= 63 && c <= 91) ||
   c === 93 ||

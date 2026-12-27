@@ -2,27 +2,31 @@
 
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)'s
 draft 2020-12 `optional/format` cases, in [`cases.txt`](cases.txt), for the
-`std/json-format` link test (`tests/link/std_json_format`). Upstream is MIT
+link tests of `nish/json-format` (`tests/link/std_json_format`) and
+`nish/json-schema` (`tests/link/std_json_schema`). Upstream is MIT
 (Copyright (c) 2012 Julian Berman); the licence text is
 [`LICENSE-json-schema-test-suite`](LICENSE-json-schema-test-suite), and
 `THIRD_PARTY_NOTICES.md` lists the file.
 
 ## The pin
 
-The data is the 20 files of `tests/draft2020-12/optional/format/` at the tag
-`23.2.0`, one per format, each fetched from
+The data is 20 files of `tests/draft2020-12/optional/format/`, one per format,
+at commit `89e83a74014617ffbe79a56d83d14d054cd11417`, the one
+[`tests/json-schema-suite/`](../json-schema-suite/) packs. The
+directory's one other file, `ecmascript-regex.json`, is in that pack, and
+`tests/link/std_json_schema` runs it from there. Each file is fetched from
 
 ```
-https://raw.githubusercontent.com/json-schema-org/JSON-Schema-Test-Suite/23.2.0/tests/draft2020-12/optional/format/<name>.json
+https://raw.githubusercontent.com/json-schema-org/JSON-Schema-Test-Suite/89e83a74014617ffbe79a56d83d14d054cd11417/tests/draft2020-12/optional/format/<name>.json
 ```
 
 and pinned by its own sha256 in `pack.js`. The files are fetched one by one
-because GitHub's archive hosts, where a tarball of the tag lives, are not
+because GitHub's archive hosts, where a tarball of the commit lives, are not
 reachable from every build machine, and the suite has no current npm release.
 The header of `cases.txt` carries one sha256 over the whole pin: each file's
 name and sha256, `<name> <sha256>\n`, in name order.
 
-They hold **478 cases**: 358 whose instance is a string and 120 that are not
+They hold **884 cases**: 764 whose instance is a string and 120 that are not
 (a number, an object, an array, a boolean or null, which every format
 accepts, since a format applies to strings alone).
 
@@ -37,8 +41,8 @@ of five fields separated by single spaces:
 <key> <valid> <kind> <data> <description>
 ```
 
-- `key` is the format's name, a `/` and the case's 0-based position in its file
-  (`date-time/3`). Keys are unique, sorted by name and then by position.
+- `key` is the format's name, a `/` and the case's 0-based position in its file,
+  counted across the file's groups (`date-time/3`). Keys are unique, sorted by name and then by position.
 - `valid` is `1` when a validator that checks the format must accept the
   instance, else `0`.
 - `kind` is `s` when the instance is a string, and `data` is then the string
@@ -52,6 +56,14 @@ of five fields separated by single spaces:
 To read a record, split the line on the space into exactly five fields and
 decode the `%XX` escapes in `data` and `description`. No field holds a raw
 space, newline or `%` that is not an escape.
+
+## What disagrees
+
+Both link tests run every case and hold it to `valid`. The cases Nish answers
+otherwise are listed by key, with a reason each, in
+[`tests/link/std_json_format/disagree.ts`](../link/std_json_format/disagree.ts).
+A case that disagrees and is not listed fails the test, and so does a listed
+case that agrees.
 
 ## Repacking and checking
 

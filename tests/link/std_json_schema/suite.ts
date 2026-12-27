@@ -10,6 +10,7 @@ import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { splitLines } from "nish/text";
 import { jftLoadCases } from "../std_json_format/cases";
+import { jftIsListed, jftListed, jftVerdict } from "../std_json_format/disagree";
 
 const JSU_CASES_PATH: string = "tests/json-schema-suite/cases.txt";
 
@@ -262,13 +263,13 @@ const jsuRecords = (lines: string[]): i32 => {
   return count;
 };
 
-/** The format corpus with formats asserted: a format nish/json-format does not know, and the validator has none of, passes everything. */
+/** The format corpus with formats asserted: each case gets the suite's answer or is listed in ../std_json_format/disagree.ts. */
 export const jsuFormats = (t: Suite): void => {
   const compiler = new SchemaCompiler();
   compiler.setAssertFormats(true);
   const wrong: string[] = [];
   let ran: i32 = 0;
-  let ignored: i32 = 0;
+  let listed: i32 = 0;
   for (const c of jftLoadCases()) {
     const schema = new JsonDocument(new JsonLimits());
     const compiled = compiler.compile(schema, schema.parseText(`{"format":"${c.format}"}`));
@@ -278,19 +279,21 @@ export const jsuFormats = (t: Suite): void => {
       wrong.push(`${c.key}: ${compiled.error}`);
       continue;
     }
-    const unknown: boolean = c.format === "idn-email" || c.format === "idn-hostname" || c.format === "unknown";
-    const want: i32 = unknown || c.valid ? SCHEMA_VALID : SCHEMA_INVALID;
-    if (compiled.value.validate(value, data).state !== want) {
-      wrong.push(`${c.key}: ${c.description}`);
+    const want: i32 = c.valid ? SCHEMA_VALID : SCHEMA_INVALID;
+    const verdict: string = jftVerdict(c, compiled.value.validate(value, data).state === want);
+    if (verdict !== "") {
+      wrong.push(verdict);
     }
     ran += 1;
-    ignored += unknown ? 1 : 0;
+    listed += jftIsListed(c) ? 1 : 0;
   }
   if (wrong.length > 0) {
-    t.fail("formats: every case agrees with upstream", wrong.join("; "));
+    t.fail("formats: every case agrees with upstream or is listed", wrong.join("; "));
   } else {
-    t.pass("formats: every case agrees with upstream");
+    t.pass("formats: every case agrees with upstream or is listed");
   }
-  t.eqI32("formats: the cases that ran", ran, 478);
-  t.eqI32("formats: the cases of an unknown format, which pass", ignored, 73);
+  t.eqI32("formats: the cases that ran", ran, 884);
+  const entries: i32 = toI32(jftListed("hostname").length + jftListed("idn-email").length + jftListed("idn-hostname").length);
+  t.eqI32("formats: every listed case is in the pack", listed, entries);
+  t.eqI32("formats: the listed cases", entries, 88);
 };

@@ -206,8 +206,10 @@ like any unknown keyword.
 **`format` is an annotation**, as the draft says, so it fails nothing until you
 call `setAssertFormats(true)`. Then it checks the formats of
 [`nish/json-format`](standard-library.md#nishjson-format) and `json-pointer`
-and `relative-json-pointer`, and passes a format it does not know, such as
-`idn-email`.
+and `relative-json-pointer`, and passes a format it does not know. `idn-email`
+and `idn-hostname` are two it does not know, so any string passes them.
+`hostname` refuses `ab--cd` but does not decode an `xn--` label, so it passes
+some names that IDNA refuses.
 
 **`pattern` is [`nish/regex`](standard-library.md#nishregex)'s dialect**, which
 has no lookaround and no backreference. A schema that uses one does not

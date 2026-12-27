@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c882ae84e62744927462aaf5edde9f6fc8258985e468def3bbfa65f1b8177134
+// vector-contract-sha256: 923d9d29e0f76b63c9c018a88fc11d09b78c333cc86c0a1e8a5c3e5005a08c06
 
 import { Suite } from "nish/testing";
 import { isUriTemplate } from "nish/json-format";
@@ -1332,13 +1332,13 @@ const clause_CHAR_25 = (t: Suite): boolean => t.eqBool("[CHAR-25] character 0x25
 const clause_CHAR_26 = (t: Suite): boolean => t.eqBool("[CHAR-26] character 0x26 as a literal (R-LITERALS)", isUriTemplate("a&b"), true);
 
 /**
- * character 0x27 as a literal, which §2.1 leaves out
+ * character 0x27 as a literal, which erratum 6937 adds to §2.1
  *
- * R-LITERALS — RFC 6570 §2.1, DEFINITION:
- *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
- *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ * R-APOSTROPHE — rfc6570-json-format-uri-template §4, MUST:
+ *   Erratum 6937 (Technical, Verified) corrects them, and its %x26-3B
+ *   replaces %x26 / %x28-3B: an apostrophe in a literal MUST be accepted.
  */
-const clause_CHAR_27 = (t: Suite): boolean => t.eqBool("[CHAR-27] character 0x27 as a literal, which §2.1 leaves out (R-LITERALS)", isUriTemplate("a'b"), false);
+const clause_CHAR_27 = (t: Suite): boolean => t.eqBool("[CHAR-27] character 0x27 as a literal, which erratum 6937 adds to §2.1 (R-APOSTROPHE)", isUriTemplate("a'b"), true);
 
 /**
  * character 0x28 as a literal
@@ -1692,7 +1692,7 @@ const clause_PCT_BRACE_ONE = (t: Suite): boolean => t.eqBool("[PCT-BRACE-ONE] a 
  *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
  *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
  */
-const clause_PCT_THEN_QUOTE = (t: Suite): boolean => t.eqBool("[PCT-THEN-QUOTE] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41'"), false);
+const clause_PCT_THEN_CARET = (t: Suite): boolean => t.eqBool("[PCT-THEN-CARET] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41^"), false);
 
 /**
  * a character no literal has, right after a percent-encoding
@@ -3315,39 +3315,43 @@ const clause_UCS_IN_NAME = (t: Suite): boolean => t.eqBool("[UCS-IN-NAME] a char
  *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
  *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
  *
+ * R-APOSTROPHE — rfc6570-json-format-uri-template §4, MUST:
+ *   Erratum 6937 (Technical, Verified) corrects them, and its %x26-3B
+ *   replaces %x26 / %x28-3B: an apostrophe in a literal MUST be accepted.
+ *
  * R-TEMPLATE — RFC 6570 §2, DEFINITION:
  *   URI-Template = *( literals / expression )
  */
 const clause_P_LITERALS = (t: Suite): boolean => {
   const table_a: string[] = [
-    "A#+-8",
+    "A#*,1",
     "",
     "_",
-    "*a1:_+]8*?z-]-?11z$,]/[:=(8[.,Z!)=&:1z!",
-    "!8:9a+/@($Z:,.[A/9$@)0+#8z[/A[!:a(?&]aa/",
-    "a!A]_:=[;;(",
-    "z,=/A=A/$[z1&80=/,A.*)]-",
-    "Z],:9.,8[A99.;*/=;a11**z+.?",
-    "?&=8/$8?,-/z_",
-    "@+a)!)/]@;.90!-)*0.:0+z,",
-    "$,",
-    "8#+=#+_8:z/-?_&;_@0,),0,_*?_;#&A",
-    "?@)/[:(?(0:_**_#???a/z~-=?].*.",
-    "#1/z0.=@8)(+~]8.]))_a[?(/@",
-    "9+(-[,~,a=Zz-z[#",
-    "/Z_[]#8@]!,(8a*]/][@.?9)*A",
-    "a)?#,a&=_/9~z9+",
-    "[-?)&0+@=__.))a0,)(08&.?/9+==!!!#/,",
-    "-/1=:*z*19(*+)9),)$@)?(~#=-/)",
-    "!)=9?_*9[+)a(&1Z+Za#]:-_??![_]99",
-    ")0_(@&1,-#&[#]?*0=#[0]1",
-    "8z19*:8",
-    ")-.A;z(A",
-    "Z*)az0",
-    "A./]=/@~~_!+-/[/",
-    ";#:)([-(,$=,!A?@*zz,)19&)Z*?[",
-    "&A[+@Z?[+z:#(_!#[0a~[,0-_9[_#z(&?,~+~/",
-    "9azz&_",
+    ")a0:_*]1)?z,],?11z$,].[:;'8[.,Z!(=&:1z!",
+    "!899a+/@'$Z:+-ZA/8$@(/*#1z[.A[!:a'?&]aa.",
+    "a!@]]:;Z;;'",
+    "z+;/A=@.$[z1&10=/+@-))[,",
+    "Z]+:8.+1[A99.:).=;a00)*z*.?",
+    "?&;8.$1?+-.z_",
+    "@*a)!(.]@;-90!,(*/-:0*z+",
+    "&+",
+    "1#*=#*_19a/,=_&;_?/+(+0+_)=_;#&A",
+    "??(/[:'=(0:_*)_#???a.z~,;?[.)-",
+    "#0.z/-=?1)(*~]1-[((]aZ?'.@",
+    "9+'-Z+z,a;Az,z[#",
+    ".Z_Z]#1@]!,'1a)]/][?.?9()A",
+    "a(?#+a&;_.9~z9+",
+    "[,?(&0*@=__-((a/+)'/8&-?.9+;;!!!#.,",
+    "-.0=9)a)08')*)8(+)$?)='~#=-/(",
+    "!(;8?_)9[+(a'&0Z*Aa#[:-_=?![_]98",
+    "(0_'@&1+-#&[#]?)/=#[/[0",
+    "8a19):1",
+    "(,-A:z'A",
+    "Z)(az0",
+    "A./[=.@~~_!+-/[.",
+    ";#9('[-'+$=,!A??*zz,(18&(Z)?[",
+    "&@[*?Z?[*z:#'_!#[/a~Z,0-_9[_#z'&?+~*~.",
+    "9aaz'_",
     "]($a?+9!&",
   ];
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
@@ -3355,10 +3359,10 @@ const clause_P_LITERALS = (t: Suite): boolean => {
     const v_a: string = r_a;
     const holds: boolean = (isUriTemplate(v_a) && isUriTemplate(`${`${v_a}${"{x}"}`}${v_a}`));
     if (!holds) {
-      return t.fail("[P-LITERALS] any run of the ASCII literals (R-LITERALS, R-TEMPLATE)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+      return t.fail("[P-LITERALS] any run of the ASCII literals (R-LITERALS, R-APOSTROPHE, R-TEMPLATE)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-LITERALS] any run of the ASCII literals (R-LITERALS, R-TEMPLATE) — 29 samples");
+  return t.pass("[P-LITERALS] any run of the ASCII literals (R-LITERALS, R-APOSTROPHE, R-TEMPLATE) — 29 samples");
 };
 
 /**
@@ -3400,42 +3404,42 @@ const clause_P_EXCLUDED = (t: Suite): boolean => {
     "",
     "Ia",
     "",
+    "",
     "IW",
     "bOl",
     "DkU",
-    "zfr",
   ];
   const table_c: string[] = [
     "\t",
-    "^",
-    "}",
-    "\"",
-    ">",
-    "^",
-    "|",
-    ">",
-    "'",
-    "^",
-    "\"",
-    "|",
-    "^",
-    "'",
-    "\n",
-    "'",
-    ">",
-    "|",
-    "|",
-    "\\",
-    "\r",
-    "\n",
-    "\r",
-    "}",
-    "}",
-    "<",
-    "<",
-    "'",
-    " ",
     "`",
+    "\t",
+    "\"",
+    ">",
+    "^",
+    "}",
+    "\\",
+    "<",
+    "`",
+    "\"",
+    "|",
+    "^",
+    "<",
+    "\n",
+    "<",
+    "\\",
+    "|",
+    "|",
+    "^",
+    "\r",
+    "\n",
+    "\r",
+    "}",
+    "}",
+    "<",
+    ">",
+    "<",
+    "<",
+    " ",
   ];
   for (let i: i32 = 0; i < 30 && i < table_a.length && i < table_c.length; i += 1) {
     const r_a: string = table_a[i];
@@ -3892,7 +3896,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_PCT_G_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_BRACE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_BRACE_ONE(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_PCT_THEN_QUOTE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PCT_THEN_CARET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_THEN_SPACE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_THEN_PCT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_THEN_OPEN(t) ? "1" : "0"}`;

@@ -722,7 +722,9 @@ string or an integer; `minItems` and `maxItems` on an array, and
 `uniqueItems` on an array of integers, strings or booleans; and `minProperties` and `maxProperties` on a `Map`. The compiler refuses a
 keyword a field's type cannot take, a value of the wrong kind, a `minimum`
 above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
-`nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
+`nish/json-format` does not know. `format` gives
+[`nish/json-format`](standard-library.md#nishjson-format)'s answers, so
+`hostname` refuses `ab--cd` and does not decode an `xn--` label. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
 one reported. A decoder compiles a pattern the first time it checks
 it and keeps it, so for many inputs keep one decoder and `reset` it. A match
