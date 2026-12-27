@@ -1459,11 +1459,21 @@ nothing is queued when `tlsConnect` returns, not that path.
   The handshake branches only on public values: lengths, types, the offered
   lists and the state. The record layer branches on record lengths, header
   types and the result of authentication, all public; the one secret-dependent
-  value it computes, the length of a record's padding, is found by reading
-  every byte and keeping each non-zero one by mask, with no branch or address
-  depending on it; the copy of the content that follows takes as long as the
-  content, whose length the caller learns anyway. No `tests/ct-asm.js`
-  fixture reads that loop: it rests on review.
+  value it computes is the length of a record's padding, next.
+- The length of a record's padding. `innerEnd` finds it: it reads every byte, eight at a time since #4096,
+  keeps the last word that is not zero by mask, then reads that word's eight
+  bytes the same way. No branch or address depends on them. The copy of the
+  content that follows takes as long as the content, whose length the caller
+  learns anyway.
+- The checks of that scan. `tests/ct-asm.js` reads it in the fixture
+  `ct_asm_tls_record` on
+  x86-64, x86-64-v3 and aarch64 ("ct_asm: ct_asm_tls_record innerEnd on …"),
+  beside a scan that stops at the last byte that is not zero, which it must
+  refuse. "ct_asm: ct_asm_tls_record's innerEnd matches
+  std/net/tls/record.ts" holds the fixture to the module's text. That
+  the scan finds the right byte is `net_tls_record_refusals`: "open: the
+  content ends where its padding starts, at every length of both" and "open:
+  nothing but padding is unexpected_message at every length".
 - The peer's `record_size_limit` (RFC 8449): the server writes records of up
   to 2^14 bytes whatever the client asks for.
 

@@ -1,5 +1,5 @@
 // A `store` whose second argument would rebind the index `j` its first one
-// reads: the assignment is refused where it is written (NL2945), so no later
+// reads: the assignment is refused where it is written (NL2952), so no later
 // argument of an atomic call can move the index the call checks.
 import { AtomicI32Array } from "nish/threads"
 import { poke } from "./use"

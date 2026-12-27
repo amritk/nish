@@ -1,5 +1,5 @@
 // A `store` whose second argument would move its own index: `(i = k)` is
-// refused where it is written (NL2945). The `store`'s check of `i` is therefore
+// refused where it is written (NL2952). The `store`'s check of `i` is therefore
 // a fact about the `i` that `x[i]` below it reads.
 import { AtomicI32Array } from "nish/threads"
 import { move } from "./use"

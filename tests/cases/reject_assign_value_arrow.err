@@ -1,3 +1,5 @@
 reject_assign_value_arrow.ts:12:35: error: `item.n++` is a statement, not a value: give the arrow a block body, `{ item.n++; }`, and `return` from it what the arrow should answer
-reject_assign_value_arrow.ts:16:16: error: `x.done = ...` is a statement, not a value: give the arrow a block body, `{ x.done = ...; }`, and `return` from it what the arrow should answer
-reject_assign_value_arrow.ts:17:15: error: `x.n++` is a statement, not a value: give the arrow a block body, `{ x.n++; }`, and `return` from it what the arrow should answer
+reject_assign_value_arrow.ts:15:36: error: `item.n++` is a statement, not a value: give the arrow a block body; there, read `item.n` first, and write `item.n++` on the next line
+reject_assign_value_arrow.ts:17:52: error: `item.n++` is a statement, not a value: give the arrow a block body; there, nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_arrow.ts:21:16: error: `x.done = ...` is a statement, not a value: give the arrow a block body, `{ x.done = ...; }`, and `return` from it what the arrow should answer
+reject_assign_value_arrow.ts:22:15: error: `x.n++` is a statement, not a value: give the arrow a block body, `{ x.n++; }`, and `return` from it what the arrow should answer

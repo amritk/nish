@@ -1,7 +1,7 @@
 // WP28 C1, `optional-chaining`: an enum assignment among a skipped call's
 // arguments may not have run, so `k` after the call would be `Kind.A | Kind.B`.
 // The compatibility dialect refuses the assignment as the strict one does
-// (NL2945), so a skipped call leaves every local as it was.
+// (NL2952), so a skipped call leaves every local as it was.
 
 import { Cell, Kind } from "./cell";
 

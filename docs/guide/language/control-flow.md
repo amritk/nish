@@ -40,7 +40,7 @@ An assignment, a compound assignment, `++` and `--` are statements, never
 values, so `=` typed for `===` does not compile, and neither does a store
 tucked into a test:
 
-<!-- nish:err NL2945 -->
+<!-- nish:err NL2952 -->
 ```ts
 export const main = (): i32 => {
   let left = 3;

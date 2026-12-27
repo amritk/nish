@@ -11,6 +11,11 @@ const each = (f: (x: Item) => void, item: Item): void => {
 
 const step = (item: Item): i32 => item.n++
 
+// Deeper in a concise body, the line above would be outside the arrow.
+const twice = (item: Item): i32 => item.n++ * 2
+
+const both = (item: Item): boolean => item.done && item.n++ > 0
+
 export const main = (): void => {
   const item: Item = { done: false, n: 0 }
   each((x) => (x.done = true), item)
@@ -18,5 +23,5 @@ export const main = (): void => {
   each((x) => {
     x.done = false
   }, item)
-  console.log(`${step(item)} ${item.done}`)
+  console.log(`${step(item)} ${item.done} ${twice(item)} ${both(item)}`)
 }

@@ -166,7 +166,7 @@ the `GzipCompressor` at the level given; `encoder` forces any one.
 `HTTP_ENCODER_SMALL` picks a third, `GzipCompressor.compressSmall`, for a
 server whose client pays for each byte: dynamic Huffman codes over a short
 search, about 0.75 times the fixed encoder's output on 3.5 to 8 KB of JSON
-for 2 to 2.8 times its time.
+for about twice its time.
 
 </scalar-detail>
 

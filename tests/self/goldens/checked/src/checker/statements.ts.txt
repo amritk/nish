@@ -54,6 +54,22 @@ function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
+function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.20.leadsToInline$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (variant) => ... -> @leadsToInline$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @leadsToInline$arrow1
 function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsClassOf$arrow0
@@ -4000,6 +4016,7 @@ import declaredOrigin from "./generics" -> function @declaredOrigin
 import elementOrigin from "./generics" -> function @elementOrigin
 import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isMapOwner from "./generics" -> function @isMapOwner
+import reduceStartHint from "./generics" -> function @reduceStartHint
 import structOf from "./members" -> function @structOf
 import walkReaderOf from "./members" -> function @walkReaderOf
 import plainSignature from "./structs" -> function @plainSignature
@@ -4203,8 +4220,8 @@ function checkReturn(ctx: CheckContext, stmt: Node, scope: Scope): boolean -> @c
 function checkReturnValue(ctx: CheckContext, value: Node, scope: Scope): void -> @checkReturnValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause handsOkThrough nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 handsOkThrough#0 CheckContext.error#0 checkKeptCause#0
+  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause handsOkThrough nish_str_concat reduceStartHint
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 handsOkThrough#0 CheckContext.error#0 reduceStartHint#0 checkKeptCause#0
   pointer value: size=40 writesThrough=true captured=true passedTo=checkExpression#1 handsOkThrough#1 CheckContext.error#1 checkKeptCause#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkKeptCause#3
   stackSites=0 stackLocals=0
@@ -4217,6 +4234,7 @@ function checkReturnValue(ctx: CheckContext, value: Node, scope: Scope): void ->
   callee +9:5 CheckContext.error -> @CheckContext.error
   callee +11:49 TypeTable.typeName -> @TypeTable.typeName
   callee +11:95 TypeTable.typeName -> @TypeTable.typeName
+  callee +11:121 reduceStartHint -> @reduceStartHint
   callee +16:5 checkKeptCause -> @checkKeptCause
 function checkVoidConciseBody(ctx: CheckContext, body: Node, scope: Scope, written: boolean): void -> @checkVoidConciseBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

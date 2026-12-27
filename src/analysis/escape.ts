@@ -46,6 +46,7 @@ import {
   yieldsInteriorPointer,
 } from "./attributes"
 import {
+  answersMaybe,
   arrayMethodName,
   builtinNameOf,
   coalescesMaybe,
@@ -84,6 +85,7 @@ import {
   ROLE_FUNCTION,
   StructInfo,
 } from "../checker/program"
+import { isFindCall } from "../checker/arrays"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
 import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
@@ -706,7 +708,7 @@ class EscapeAnalysis {
           site.callee = callee.name
         }
         this.sites.push(site)
-      } else if (byValue) {
+      } else if (byValue && !answersMaybe(program, this.table, call)) {
         // WP17: a `Result` returned in a register is materialised by the
         // *caller*, so the call is an allocation site of this function like
         // `new C(...)` is: an entry-block alloca unless the pointer is handed
@@ -2373,7 +2375,10 @@ class PassWalk {
   scope: LoopScope
   /** The locals the body declares, nested loops' included: a fresh binding every pass. */
   locals: Local[]
-  /** The `const` variables of the `for...of` loops nested in the body, and the arrays they walk. */
+  /**
+   * The `const` variables of the `for...of` loops nested in the body, and the
+   * arrays they walk; then each `const` bound to a `find`, and that call.
+   */
   elementLocals: Local[]
   elementSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
@@ -2519,7 +2524,7 @@ class PassWalk {
       if (!coalescesMaybe(program, this.table, e)) {
         return this.isOld(e.children[0]) && this.isOld(e.children[1])
       }
-      return this.isOld(e.children[1])
+      return this.isOldMaybe(e.children[0]) && this.isOld(e.children[1])
     }
     // A call that answers a `Result` in a register (WP17) is boxed by this
     // function, in the pass, however little its callee allocates (#899).
@@ -2529,6 +2534,28 @@ class PassWalk {
       return callee !== null && g !== null && !g.allocates && !this.answersNewArgument(e, callee, g)
     }
     return false
+  }
+
+  /**
+   * The value a maybe holds is older than the pass. A `get` reads it out of
+   * the map. A `find` (WP105) reads it out of an array the pass may have built,
+   * so it is as old as that call's answer (`isOld`).
+   */
+  isOldMaybe(maybe: Node): boolean {
+    const e = unwrapParens(maybe)
+    if (isFindCall(e)) {
+      return this.isOld(e)
+    }
+    const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
+    let i = 0
+    while (local !== null && i < this.elementLocals.length) {
+      const source = unwrapParens(this.elementSources[i])
+      if (this.elementLocals[i] === local && isFindCall(source)) {
+        return this.isOld(source)
+      }
+      i = i + 1
+    }
+    return true
   }
 
   /**
@@ -2651,6 +2678,10 @@ class PassWalk {
         this.locals.push(local)
         if (this.isPassListing(node.children[2])) {
           this.listingLocals.push(local)
+        }
+        if (isFindCall(unwrapParens(node.children[2]))) {
+          this.elementLocals.push(local)
+          this.elementSources.push(node.children[2])
         }
       }
     } else if (node.kind === NodeKind.ForOf) {
