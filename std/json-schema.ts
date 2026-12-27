@@ -2162,24 +2162,26 @@ class JsonSchemaRun {
     this.node = popCell(s)
     this.end = cell(this.t.nodeEnd, this.node)
     this.ret = passed ? 1 : 0
-    // What a branch evaluated counts for this value only when the branch
-    // passed. A failed conjunct keeps its marks: the value is invalid either
-    // way, and `unevaluated*` then reports only what nothing looked at. Under
-    // `not`, a pass is the failure.
-    const kind: i32 = cell(this.t.opKind, this.op)
-    const conjunct: boolean =
-      kind === JSON_SCHEMA_ALL_OF ||
-      kind === JSON_SCHEMA_REF ||
-      kind === JSON_SCHEMA_DYNAMIC_REF ||
-      kind === JSON_SCHEMA_RECURSIVE_REF ||
-      kind === JSON_SCHEMA_DEPENDENT_SCHEMAS
-    if (
-      reached !== JSON_SCHEMA_IN_PLACE ||
-      !this.has(JSON_SCHEMA_TRACK) ||
-      !(passed ? kind !== JSON_SCHEMA_NOT : conjunct)
-    ) {
+    if (reached !== JSON_SCHEMA_IN_PLACE || !this.has(JSON_SCHEMA_TRACK) || !this.keeps(passed)) {
       cutTo(this.marks, start)
     }
+  }
+
+  /**
+   * Whether what a branch of the operation at work evaluated counts for this
+   * value, which it does only when the branch passed. A failed conjunct keeps
+   * its marks: the value is invalid either way, and `unevaluated*` then reports
+   * only what nothing looked at. Under `not`, a pass is the failure.
+   */
+  keeps(passed: boolean): boolean {
+    const kind: i32 = cell(this.t.opKind, this.op)
+    return passed
+      ? kind !== JSON_SCHEMA_NOT
+      : kind === JSON_SCHEMA_ALL_OF ||
+          kind === JSON_SCHEMA_REF ||
+          kind === JSON_SCHEMA_DYNAMIC_REF ||
+          kind === JSON_SCHEMA_RECURSIVE_REF ||
+          kind === JSON_SCHEMA_DEPENDENT_SCHEMAS
   }
 
   /** The JSON Pointer of the value at work. */
@@ -2352,8 +2354,8 @@ class JsonSchemaRun {
     const most: boolean = kind === JSON_SCHEMA_MAXIMUM || kind === JSON_SCHEMA_EXCLUSIVE_MAXIMUM
     const open: boolean = strict === 1
     const passed: boolean = c === 0 ? !open : c < 0 === most
-    const sign: string = `${most ? "<" : ">"}${open ? "" : "="}`
     if (this.explains(passed)) {
+      const sign: string = `${most ? "<" : ">"}${open ? "" : "="}`
       this.settle(false, `{"comparison":"${sign}","limit":${limit}}`)
     }
   }
