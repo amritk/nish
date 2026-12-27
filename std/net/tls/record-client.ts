@@ -1,5 +1,6 @@
 /**
- * `nish/net/tls/record-client` — a TLS 1.3 client over a byte stream: the
+ * `nish/net/tls/record-client` — a TLS client over a byte stream, TLS 1.3 and,
+ * when `TlsClientConfig.allowTls12` lets the server pick it, TLS 1.2: the
  * record layer of `nish/net/tls/record` wrapped around
  * `nish/net/tls/client`'s `TlsClient`, sans-IO. Bytes the server sent go in,
  * bytes to send come out, and once the handshake is done application data
@@ -34,12 +35,26 @@
  *  not offer `post_handshake_auth`, so a CertificateRequest too). A stream that ends without
  *  `close_notify` is truncation.
  *
+ * **TLS 1.2.** Once `TlsClient` holds a TLS 1.2 handshake the records are
+ * `nish/net/tls/record12`'s. The client's `change_cipher_spec` goes in the
+ * clear right before its Finished, and the keys of both directions are
+ * installed there. The server's is no longer compatibility but the key change
+ * itself: exactly one, after the client's Finished and right before the
+ * server's, and `unexpected_message` anywhere else. There is no KeyUpdate, so
+ * a direction ends at its record limit: `write` closes the connection with
+ * the last sequence number the client may use. A HelloRequest after the
+ * handshake is dropped and counts against `TLS_RECORD_IDLE_LIMIT`, so no
+ * second handshake starts; any other handshake message is
+ * `unexpected_message`.
+ *
  * **Authentication is the caller's.** At `TlsClient`'s `WAIT_AUTH` the
  * records after the server's CertificateVerify stay in the reader and
  * `interest` says `TLS_RECORD_AUTH`: nothing more is read until the caller
  * has checked the chain and the signature and called `authenticate(true)` —
  * or `authenticate(false)` / `reject(alert)`, which fail the connection with
- * the alert sent. Nothing here proves who the server is.
+ * the alert sent. Nothing here proves who the server is. Under TLS 1.2 the
+ * signature is the ServerKeyExchange's, which `authenticate(true)` checks
+ * itself; the chain is still the caller's.
  *
  * **Buffers.** One connection, one object: `output`, `plain` and `scratch`
  * are allocated with it, and `wipe` zeroes the two that hold plaintext. The
@@ -58,7 +73,7 @@
  * `docs/security/tls.md`).
  *
  * Refusals are alerts, never panics. Written from RFC 8446 §4.6.3, §5, §6
- * and §D.4, not ported from another implementation.
+ * and §D.4, and for TLS 1.2 from RFC 5246 §6.2, §7.1 and §7.4.1.1, not ported from another implementation.
  */
 import { tryCopyBytes } from "nish/bytes"
 import {
@@ -81,8 +96,11 @@ import {
   TLS_CLIENT_STATE_FAILED,
   TLS_CLIENT_STATE_START,
   TLS_CLIENT_STATE_WAIT_AUTH,
+  TLS_CLIENT_STATE_WAIT_FINISHED,
   TlsClient,
 } from "nish/net/tls/client"
+import { Tls12ClientHandshake } from "nish/net/tls/client12"
+import { TLS12_RECORD_OVERHEAD, Tls12RecordProtection } from "nish/net/tls/record12"
 import {
   TLS_RECORD_AGAIN,
   TLS_RECORD_DATA,
@@ -179,7 +197,7 @@ const tlsClientAdvanceHeld = (protection: TlsRecordProtection, held: Secret<u8[]
 }
 
 /**
- * One TLS 1.3 client connection over a stream. Make one per connection
+ * One TLS client connection over a stream. Make one per connection
  * around a fresh `TlsClient`, which it starts, and drive it with `receive`,
  * `consume`, `read`, `write` and `authenticate` as `interest` says.
  *
@@ -187,8 +205,10 @@ const tlsClientAdvanceHeld = (protection: TlsRecordProtection, held: Secret<u8[]
  * 0), `peerAlert` (the error alert the server sent, or -1), `peerClosed`
  * (the server's `close_notify` arrived), `tls` (the handshake: suite, ALPN,
  * the server's certificates, exporter secret), and the two protections with
- * their sequence numbers. `padding` is how many zero bytes each protected
- * record the client writes carries after its content type (§5.4).
+ * their sequence numbers (`readProtection12` and `writeProtection12` on a TLS
+ * 1.2 connection, `tls.version()` 0x0303). `padding` is how many zero bytes each protected
+ * record the client writes carries after its content type (§5.4); a TLS 1.2
+ * record carries none.
  */
 export class TlsRecordClient {
   /** The handshake underneath: read it for the suite, ALPN, the server's certificates and the exporter secret. */
@@ -201,6 +221,12 @@ export class TlsRecordClient {
   writeProtection: TlsRecordProtection
   /** Never installed: seals the compatibility record in the clear once the write side is protected. */
   private clearProtection: TlsRecordProtection
+  /** Opens the server's records after its `change_cipher_spec` on a TLS 1.2 connection; no keys on any other. */
+  readProtection12: Tls12RecordProtection
+  /** Seals the client's records from its Finished on, on a TLS 1.2 connection; no keys on any other. */
+  writeProtection12: Tls12RecordProtection
+  /** The content type of the record last opened into `scratch`. */
+  private contentType: i32 = 0
   /** Bytes to send are `output[outputStart .. outputEnd)`. */
   output: u8[]
   /** Application data the caller has not read is `plain[plainStart .. plainEnd)`. */
@@ -277,6 +303,8 @@ export class TlsRecordClient {
     this.readProtection = new TlsRecordProtection()
     this.writeProtection = new TlsRecordProtection()
     this.clearProtection = new TlsRecordProtection()
+    this.readProtection12 = new Tls12RecordProtection()
+    this.writeProtection12 = new Tls12RecordProtection()
     this.output = new Array<u8>(TLS_RECORD_CLIENT_OUTPUT_SIZE)
     this.plain = new Array<u8>(TLS_RECORD_CLIENT_PLAIN_SIZE)
     this.scratch = new Array<u8>(TLS_MAX_PLAINTEXT)
@@ -311,7 +339,9 @@ export class TlsRecordClient {
     this.readHash = 0
     this.writeHash = 0
     this.readProtection.clear()
+    this.readProtection12.clear()
     this.writeProtection.clear()
+    this.writeProtection12.clear()
     secureZero(this.plain)
     this.plainStart = 0
     this.plainEnd = 0
@@ -326,6 +356,7 @@ export class TlsRecordClient {
     exposeWith(this.readTraffic384, TLS_RECORD_CLIENT_FROM, tlsZeroHeld)
     this.readHash = 0
     this.readProtection.clear()
+    this.readProtection12.clear()
   }
 
   /** Wipes the client's application traffic secret and its write keys. */
@@ -334,6 +365,7 @@ export class TlsRecordClient {
     exposeWith(this.writeTraffic384, TLS_RECORD_CLIENT_FROM, tlsZeroHeld)
     this.writeHash = 0
     this.writeProtection.clear()
+    this.writeProtection12.clear()
   }
 
   /**
@@ -545,14 +577,14 @@ export class TlsRecordClient {
     if (off >= 0 && off < toI32(buf.length) && toI32(buf[off]) === TLS_CONTENT_CHANGE_CIPHER_SPEC) {
       return this.handleChangeCipherSpec(buf, off, n)
     }
-    const length: i32 = this.readProtection.open(buf, off, n, this.scratch, TLS_RECORD_CLIENT_FROM)
+    const length: i32 = this.openRecord(buf, off, n)
     if (length < 0) {
       return tlsClientAlertOf(length)
     }
     if (this.readLevel === TLS_LEVEL_APPLICATION) {
       return this.handleApplicationRecord(length)
     }
-    switch (this.readProtection.contentType) {
+    switch (this.contentType) {
       case TLS_CONTENT_HANDSHAKE:
         return this.handleHandshake(length)
       case TLS_CONTENT_ALERT:
@@ -566,10 +598,28 @@ export class TlsRecordClient {
   }
 
   /**
+   * Opens one record into `scratch` and keeps its content type: under the TLS
+   * 1.2 read keys once the server's `change_cipher_spec` has put them in use,
+   * else under the read protection. Answers the length, or minus the alert.
+   */
+  private openRecord(buf: u8[], off: i32, n: i32): i32 {
+    if (this.tls.tls12 !== null && this.readLevel !== TLS_LEVEL_INITIAL) {
+      const opened: i32 = this.readProtection12.open(buf, off, n, this.scratch, TLS_RECORD_CLIENT_FROM)
+      this.contentType = this.readProtection12.contentType
+      return opened
+    }
+    const length: i32 = this.readProtection.open(buf, off, n, this.scratch, TLS_RECORD_CLIENT_FROM)
+    this.contentType = this.readProtection.contentType
+    return length
+  }
+
+  /**
    * The server's compatibility record (§5, §D.4): one byte of 1, in the
    * clear, after its first handshake record and before its Finished, and not
    * between the records of one handshake message. Dropped; anything else is
    * `unexpected_message`. The record, header and all, is `buf[off .. off + n)`.
+   * On a TLS 1.2 connection it is the key change (RFC 5246 §7.1): taken once,
+   * when the client's Finished is sealed and nothing of the server's is held.
    */
   private handleChangeCipherSpec(buf: u8[], off: i32, n: i32): i32 {
     // A record starts inside the reader's buffer of fewer than 2^15 bytes: the bound refuses none it hands over.
@@ -579,6 +629,19 @@ export class TlsRecordClient {
     const at: i32 = off + TLS_RECORD_HEADER_SIZE
     if (at >= toI32(buf.length) || toI32(buf[at]) !== 1) {
       return TLS_ALERT_UNEXPECTED_MESSAGE
+    }
+    if (this.tls.tls12 !== null) {
+      if (
+        this.readLevel !== TLS_LEVEL_INITIAL ||
+        this.writeLevel !== TLS_LEVEL_HANDSHAKE ||
+        this.tls.state !== TLS_CLIENT_STATE_WAIT_FINISHED ||
+        this.tls.outputHandshakeLength > 0 ||
+        this.tls.inputLength > 0
+      ) {
+        return TLS_ALERT_UNEXPECTED_MESSAGE
+      }
+      this.readLevel = TLS_LEVEL_HANDSHAKE
+      return 0
     }
     if (!this.started || this.readLevel === TLS_LEVEL_APPLICATION || this.tls.inputLength > 0) {
       return TLS_ALERT_UNEXPECTED_MESSAGE
@@ -607,8 +670,12 @@ export class TlsRecordClient {
    * post-handshake handshake bytes, which nothing else may interrupt (§5.1).
    */
   private handleApplicationRecord(length: i32): i32 {
-    const type: i32 = this.readProtection.contentType
-    if ((this.postHandshakeLength > 0 || this.ticketLeft > 0) && type !== TLS_CONTENT_HANDSHAKE) {
+    const type: i32 = this.contentType
+    const tls: TlsClient = this.tls
+    // A TLS 1.2 message sent in part is held by `TlsClient`, a TLS 1.3 one here.
+    const partial: boolean =
+      this.postHandshakeLength > 0 || this.ticketLeft > 0 || (tls.tls12 !== null && tls.inputLength > 0)
+    if (partial && type !== TLS_CONTENT_HANDSHAKE) {
       return TLS_ALERT_UNEXPECTED_MESSAGE
     }
     switch (type) {
@@ -643,7 +710,10 @@ export class TlsRecordClient {
       case TLS_CONTENT_ALERT:
         return this.handleAlert(length)
       case TLS_CONTENT_HANDSHAKE:
-        return length === 0 ? TLS_ALERT_UNEXPECTED_MESSAGE : this.handlePostHandshake(length)
+        if (length === 0) {
+          return TLS_ALERT_UNEXPECTED_MESSAGE
+        }
+        return tls.tls12 !== null ? this.handleHelloRequests(length) : this.handlePostHandshake(length)
       default:
         return TLS_ALERT_UNEXPECTED_MESSAGE
     }
@@ -677,6 +747,32 @@ export class TlsRecordClient {
     this.outputEnd = 0
     this.dropPending()
     this.wipe()
+    return 0
+  }
+
+  /**
+   * Handshake bytes after a TLS 1.2 handshake, `scratch[0 .. length)`. Only a
+   * HelloRequest may come, which the client may ignore (RFC 5246 §7.4.1.1)
+   * and always does. It is exactly four bytes, so `TlsClient` gets four at a
+   * time and each counts against the idle limit; a message of any other type
+   * is refused there, or by the limit when its body is long.
+   */
+  private handleHelloRequests(length: i32): i32 {
+    let k: i32 = 0
+    // `open` writes at most 2^14 bytes into `scratch`, so the last bound never ends the walk early.
+    while (k >= 0 && k < length && k < 16384) {
+      const left: i32 = length - k
+      const take: i32 = left > 0 && left < TLS_MESSAGE_HEADER_SIZE ? left : TLS_MESSAGE_HEADER_SIZE
+      const idle: i32 = this.idle()
+      if (idle !== 0) {
+        return idle
+      }
+      const alert: i32 = this.tls.receive(TLS_LEVEL_APPLICATION, this.scratch, k, take)
+      if (alert !== 0) {
+        return alert
+      }
+      k = k + take
+    }
     return 0
   }
 
@@ -825,13 +921,16 @@ export class TlsRecordClient {
       this.readLevel = TLS_LEVEL_HANDSHAKE
     }
     if (tls.state === TLS_CLIENT_STATE_CONNECTED && this.readLevel === TLS_LEVEL_HANDSHAKE) {
-      // The server's Finished is verified: the handshake secret and the
-      // server's handshake secret are done with.
-      tls.wipeSecret(TLS_SECRET_HANDSHAKE)
-      tls.wipeSecret(TLS_SECRET_SERVER_HANDSHAKE)
-      if (!this.keepRead()) {
-        this.fail(TLS_ALERT_INTERNAL_ERROR)
-        return
+      // TLS 1.2 has one set of keys, in place since the change_cipher_spec.
+      if (tls.tls12 === null) {
+        // The server's Finished is verified: the handshake secret and the
+        // server's handshake secret are done with.
+        tls.wipeSecret(TLS_SECRET_HANDSHAKE)
+        tls.wipeSecret(TLS_SECRET_SERVER_HANDSHAKE)
+        if (!this.keepRead()) {
+          this.fail(TLS_ALERT_INTERNAL_ERROR)
+          return
+        }
       }
       this.readLevel = TLS_LEVEL_APPLICATION
       if (this.state === TLS_RECORD_STATE_HANDSHAKE) {
@@ -908,6 +1007,9 @@ export class TlsRecordClient {
    * for a `padding` `seal` refuses.
    */
   private recordOverhead(): i32 {
+    if (this.writeProtection12.isProtected()) {
+      return TLS12_RECORD_OVERHEAD
+    }
     if (!this.writeProtection.isProtected()) {
       return TLS_RECORD_HEADER_SIZE
     }
@@ -952,8 +1054,35 @@ export class TlsRecordClient {
     return true
   }
 
-  /** `sealWith` under the write protection. */
+  /** `sealWith` under the TLS 1.2 write keys, whose records carry no padding. */
+  private sealWith12(type: i32, data: u8[], off: i32, len: i32): boolean {
+    if (len < 0 || len > 16384) {
+      this.fail(TLS_ALERT_INTERNAL_ERROR)
+      return false
+    }
+    if (!this.outputHasRoom(TLS12_RECORD_OVERHEAD + len)) {
+      return false
+    }
+    const end: i32 = this.outputEnd
+    const n: i32 = this.writeProtection12.seal(type, data, off, len, this.output, end)
+    if (n < 0) {
+      this.fail(tlsClientAlertOf(n))
+      return false
+    }
+    // `seal` writes inside `output`, whose ends `outputHasRoom` keeps below 2^30.
+    if (end < 0 || end > 1073741823 || n > 1073741823) {
+      this.fail(TLS_ALERT_INTERNAL_ERROR)
+      return false
+    }
+    this.outputEnd = end + n
+    return true
+  }
+
+  /** `sealWith` under the write protection, TLS 1.2's once its keys are in. */
   private sealRecord(type: i32, data: u8[], off: i32, len: i32): boolean {
+    if (this.writeProtection12.isProtected()) {
+      return this.sealWith12(type, data, off, len)
+    }
     return this.sealWith(this.writeProtection, type, data, off, len)
   }
 
@@ -1053,6 +1182,18 @@ export class TlsRecordClient {
       }
       this.writeLevel = TLS_LEVEL_HANDSHAKE
     }
+    const tls12: Tls12ClientHandshake | null = tls.tls12
+    // RFC 5246 §7.1: the client's change_cipher_spec, then its Finished under the new keys.
+    if (tls12 !== null && this.writeLevel === TLS_LEVEL_INITIAL && tls.outputHandshakeLength > 0) {
+      if (!this.sealChangeCipherSpec()) {
+        return
+      }
+      if (!tls12.installKeys(this.writeProtection12, this.readProtection12)) {
+        this.fail(TLS_ALERT_INTERNAL_ERROR)
+        return
+      }
+      this.writeLevel = TLS_LEVEL_HANDSHAKE
+    }
     if (this.writeLevel === TLS_LEVEL_HANDSHAKE && tls.outputHandshakeLength > 0) {
       this.pendingHandshakeAt = this.sealQueue(
         tls.outputHandshake,
@@ -1066,11 +1207,13 @@ export class TlsRecordClient {
       this.pendingHandshakeAt = 0
     }
     if (this.writeLevel === TLS_LEVEL_HANDSHAKE && tls.state === TLS_CLIENT_STATE_CONNECTED) {
-      // The client's Finished is sealed: its handshake secret is done with.
-      tls.wipeSecret(TLS_SECRET_CLIENT_HANDSHAKE)
-      if (!this.keepWrite()) {
-        this.fail(TLS_ALERT_INTERNAL_ERROR)
-        return
+      if (tls12 === null) {
+        // The client's Finished is sealed: its handshake secret is done with.
+        tls.wipeSecret(TLS_SECRET_CLIENT_HANDSHAKE)
+        if (!this.keepWrite()) {
+          this.fail(TLS_ALERT_INTERNAL_ERROR)
+          return
+        }
       }
       this.writeLevel = TLS_LEVEL_APPLICATION
     }
@@ -1104,8 +1247,9 @@ export class TlsRecordClient {
    * Sends a KeyUpdate now, asking the server to update too when
    * `requestPeer` (§4.6.3). Answers 0, `TLS_RECORD_AGAIN` while the handshake
    * is under way or `output` is full, `TLS_RECORD_PIPE` once the client has
-   * closed or the connection failed, or `TLS_RECORD_RESET` when the next keys
-   * do not install.
+   * closed or the connection failed, `TLS_RECORD_INVALID` on an open TLS 1.2
+   * connection, which has no KeyUpdate, or `TLS_RECORD_RESET` when the next
+   * keys do not install.
    *
    * @param requestPeer True to ask the server to update its sending keys as well.
    * @returns 0 once the KeyUpdate is sealed and the new write keys installed, or one of the negative
@@ -1118,6 +1262,9 @@ export class TlsRecordClient {
     this.pump()
     if (this.state !== TLS_RECORD_STATE_OPEN || this.writeLevel !== TLS_LEVEL_APPLICATION) {
       return this.state === TLS_RECORD_STATE_FAILED ? TLS_RECORD_RESET : TLS_RECORD_AGAIN
+    }
+    if (this.tls.tls12 !== null) {
+      return TLS_RECORD_INVALID
     }
     if (this.keyUpdateDue || !this.sendKeyUpdate(requestPeer)) {
       return this.state === TLS_RECORD_STATE_FAILED ? TLS_RECORD_RESET : TLS_RECORD_AGAIN
@@ -1186,7 +1333,9 @@ export class TlsRecordClient {
    * Application data for the server, `data[off .. off + len)`: seals as much
    * as fits, in records of at most 2^14 bytes, and answers how much that
    * was. A KeyUpdate goes first when the key has protected `recordLimit`
-   * records, or the server asked for one. `TLS_RECORD_AGAIN` while the
+   * records, or the server asked for one; TLS 1.2 has none, so there the
+   * client closes instead, one record short of the limit, which the
+   * `close_notify` takes. `TLS_RECORD_AGAIN` while the
    * handshake is under way or nothing fits, `TLS_RECORD_PIPE` once the client
    * has closed or the connection failed, `TLS_RECORD_INVALID` for a window
    * outside `data`.
@@ -1216,6 +1365,11 @@ export class TlsRecordClient {
     let done: i32 = 0
     // `tlsRecordWindowFits` refused a negative `off` or `len`, so `done` never leaves 0 .. len.
     while (done >= 0 && done < len && len >= 0 && this.state === TLS_RECORD_STATE_OPEN) {
+      const protection12: Tls12RecordProtection = this.writeProtection12
+      if (this.tls.tls12 !== null && protection12.sequence >= protection12.recordLimit - 1) {
+        this.close()
+        break
+      }
       if (this.writeProtection.sequence >= this.writeProtection.recordLimit && !this.sendKeyUpdate(false)) {
         break
       }
@@ -1253,6 +1407,9 @@ export class TlsRecordClient {
       done = toI32(toI64(done) + toI64(chunk))
     }
     if (done === 0 && len > 0) {
+      if (this.state === TLS_RECORD_STATE_CLOSED) {
+        return TLS_RECORD_PIPE
+      }
       return this.state === TLS_RECORD_STATE_FAILED ? TLS_RECORD_RESET : TLS_RECORD_AGAIN
     }
     return done
