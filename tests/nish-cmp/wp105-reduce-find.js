@@ -39,6 +39,7 @@ const LOADS_ARRAY_MODULE = {
   "tests/cases/ui_app_measure/main.ts": ["dirty.ll", "layout.ll", "node.ll"],
   "tests/cases/ui_app_present/main.ts": ["dirty.ll", "layout.ll", "node.ll"],
   "tests/cases/ui_paint_list/main.ts": ["dirty.ll", "layout.ll", "node.ll", "signals.ll"],
+  "tests/cases/ui_text_tree/main.ts": ["spell.ll"],
 }
 
 export const declared = [
