@@ -49,6 +49,7 @@ export const declared = [
       "crypto_jwt_wycheproof_f64",
       "net_fetch_async_coding",
       "net_fetch_gzip_split_header",
+      "net_grpc_window",
       "net_handler_lifo",
       "net_handler_shed",
       "net_http_fetch_no_panic",
