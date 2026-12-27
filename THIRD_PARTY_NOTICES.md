@@ -1000,6 +1000,12 @@ against, so a modified copy is caught.
 `rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
 
+`rfcs/rfc5246.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5246.txt>, notices intact.
+
+`rfcs/rfc7627.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7627.txt>, notices intact.
+
 `rfcs/rfc3987.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3987.txt>, notices intact.
 
@@ -1036,6 +1042,8 @@ against, so a modified copy is caught.
 | 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
 | 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
 | 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
+| 5246 | The Transport Layer Security (TLS) Protocol Version 1.2 | IETF | © The IETF Trust (2008) |
+| 7627 | Transport Layer Security (TLS) Session Hash and Extended Master Secret Extension | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
@@ -1085,6 +1093,11 @@ from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
 and 4648, it was published before the IETF Trust's Legal Provisions and carries
 The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
 
+Portions of the TLS 1.2 PRF contract, spec and test are likewise derived from
+IETF RFC 5246 and 7627; please reproduce this note if possible. RFC 5246 was
+published in August 2008, before the IETF Trust's Legal Provisions, so its
+excerpts rely on §3.c.iii alone.
+
 Portions of the json-format contracts, specs and tests are likewise derived from
 IETF RFC 3339, 3986, 3987, 4122 and 6570; please reproduce this note if
 possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
@@ -1103,6 +1116,9 @@ RFC 9000 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
 RFC 3629 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.{5246,7627}.xml` are the same: the `<reference>`
+elements for RFC 5246 and RFC 7627 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.3987.xml` is the same: the `<reference>` element for
 RFC 3987 from the IETF BibXML Service, kept unedited.
