@@ -2964,7 +2964,8 @@ and their `.ll` goldens are byte-identical files.
   spelling for one of its types.`), and one whose signature holds a string
   enum is refused (NL4019, [String enums](#string-enums)). An enum is a type
   inside one module, as it is across a module boundary: give a host an `i32`
-  or a `string` and keep the enum behind it.
+  or a `string` and keep the enum behind it. A field that holds an enum, in a
+  struct the header lays out, is an `int32_t` there.
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 

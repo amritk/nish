@@ -671,7 +671,7 @@ export const cResultWord = (table: TypeTable, t: i32): string => `${cResultName(
  * C spelling of a struct field. Everything a field can hold has one: the
  * scalars, `nish_str *`, a pointer to another struct, `nish_array *` for
  * `T[]` (the header type from nish.h; the element type is a comment), and
- * `int32_t` for a function reference's tag.
+ * `int32_t` for an enum's value or a function reference's tag.
  */
 export const cFieldType = (table: TypeTable, t: i32): string => {
   if (table.kindOf(t) === K_ARRAY) {
@@ -688,6 +688,11 @@ export const cFieldType = (table: TypeTable, t: i32): string => {
     // WP93 S4: a closure type is its tag and its 8-byte capture slots.
     const width = table.fnRefWidth(t)
     return width > 0 ? `struct { int32_t tag; int64_t slots[${width}]; }` : "int32_t"
+  }
+  // An enum crosses in no signature, so `cType` has no spelling for one, but a
+  // field of a struct the header lays out is still its `i32`.
+  if (table.enumBase(t) >= 0) {
+    return "int32_t"
   }
   const c = cType(table, t, AbiPosition.Return, false)
   return c.length > 0 ? c : "void *"

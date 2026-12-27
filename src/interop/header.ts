@@ -94,6 +94,9 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
     const opaque = holdsLink(inline) ? ", opaque: each holds a compact link" : ""
     return `struct ${cStructName(inline.symbol)} elements, inline${opaque}`
   }
+  if (table.enumBase(elem) >= 0) {
+    return "int32_t elements"
+  }
   const c = cType(table, elem, AbiPosition.Return, false)
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
 }
