@@ -108,6 +108,11 @@ const droppedCode = (rig: Rig, key: Secret<u8[]>, client: QuicClient | null): i3
   return written === HANDLER_DROPPED ? rig.h.trailers(r, [ascii("grpc-status")], [ascii("0")]) : 0
 }
 
+/** `c` still serves a request after the one `label` names. */
+const h1Next = (t: Suite, c: H1Client, rig: Rig, key: Secret<u8[]>, label: string): void => {
+  t.ok(`${label}: the connection serves the next request`, c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+}
+
 const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   const c = new H1Client(rig.h2.h1Port)
   for (let k: i32 = 0; k <= POOL; k++) {
@@ -120,11 +125,12 @@ const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   for (const status of [200, 204, 304]) {
     rig.trailerStatus = status
     const label: string = status === 200 ? "HTTP/1.1, HEAD" : `HTTP/1.1, ${status}`
-    const got: string = c.ask(rig, key, status === 200 ? "HEAD" : "GET", "/trailers-status", "\r\n\r\n")
+    const got: string = c.ask(rig, key, status === 200 ? "HEAD" : "GET", "/trailers", "\r\n\r\n")
     t.ok(`${label}: the head alone`, got.indexOf(`HTTP/1.1 ${status} `) === 0 && got.endsWith("\r\n\r\n") && got.indexOf("hello") < 0)
     t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
-    t.ok(`${label}: the connection serves the next request`, c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+    h1Next(t, c, rig, key, label)
   }
+  rig.trailerStatus = 200
   for (const d of declaredCases()) {
     declare(rig, d)
     const label: string = `HTTP/1.1, ${d.name}`
@@ -132,13 +138,13 @@ const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     const got: string = c.ask(rig, key, d.method, "/trailers", end)
     t.ok(`${label}: 200 and that body`, got.indexOf("HTTP/1.1 200 ") === 0 && got.indexOf(`Content-Length: ${d.length}\r\n`) > 0 && got.endsWith(end))
     t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
-    t.ok(`${label}: the connection serves the next request`, c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+    h1Next(t, c, rig, key, label)
   }
   undeclare(rig)
   aimSplit(rig)
   const split: string = c.ask(rig, key, "GET", "/reflect", "\r\n\r\n")
   t.ok("HTTP/1.1, a refused head, then trailers: a bare 500", split.indexOf("HTTP/1.1 500 ") === 0 && split.indexOf("set-cookie") < 0 && split.indexOf("hello") < 0)
-  t.ok("HTTP/1.1, a refused head, then trailers: the connection serves the next request", c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+  h1Next(t, c, rig, key, "HTTP/1.1, a refused head, then trailers")
   t.ok("HTTP/1.1: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
   netClose(c.fd)
 }
@@ -164,7 +170,7 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     const label: string = status === 200 ? "h2c, HEAD" : `h2c, ${status}`
     const method: string = status === 200 ? "HEAD" : "GET"
     const head: string = `HEADERS ${id} end :status=${status} `
-    c.wire.headers(id, [":method", method, ":scheme", "https", ":path", "/trailers-status", ":authority", "example.com"], H2_FLAG_END_STREAM)
+    c.wire.headers(id, [":method", method, ":scheme", "https", ":path", "/trailers", ":authority", "example.com"], H2_FLAG_END_STREAM)
     const got: string = h2cUntil(c, key, head)
     t.ok(`${label}: the head alone`, got.indexOf(head) >= 0 && got.indexOf("DATA ") < 0)
     t.eqI32(`${label}: HANDLER_SENT`, lastCode(rig), HANDLER_SENT)
@@ -172,6 +178,7 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     t.ok(`${label}: the connection serves the next request`, h2cUntil(c, key, `DATA ${id + 2} 6 "hello\n" end`).indexOf(`HEADERS ${id + 2} :status=200 `) >= 0)
     id = id + 4
   }
+  rig.trailerStatus = 200
   for (const d of declaredCases()) {
     if (d.length === 0) {
       continue // a head that declares 0 has ended an HTTP/2 stream, and `trailers` panics
@@ -205,6 +212,11 @@ const h3Ask = (c: QuicClient, key: Secret<u8[]>, id: i64, method: string, path: 
   return c.stream(id).fin && got.status === status && got.body === body && got.fields.indexOf("grpc-status") < 0 && got.fields.indexOf("set-cookie") < 0
 }
 
+/** `c` still serves a request, on stream `id`, after the one `label` names. */
+const h3Next = (t: Suite, c: QuicClient, key: Secret<u8[]>, id: i64, label: string): void => {
+  t.ok(`${label}: the connection serves the next request`, h3Ask(c, key, id, "GET", "/hello", "200", "hello\n"))
+}
+
 const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   const c = h3Open(rig, key, h3ClientParams(new H3Limits()))
   let id: i64 = 0
@@ -217,30 +229,31 @@ const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   for (const status of [200, 204, 304]) {
     rig.trailerStatus = status
     const label: string = status === 200 ? "HTTP/3, HEAD" : `HTTP/3, ${status}`
-    t.ok(`${label}: the head alone`, h3Ask(c, key, id, status === 200 ? "HEAD" : "GET", "/trailers-status", `${status}`, ""))
+    t.ok(`${label}: the head alone`, h3Ask(c, key, id, status === 200 ? "HEAD" : "GET", "/trailers", `${status}`, ""))
     t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
-    t.ok(`${label}: the connection serves the next request`, h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+    h3Next(t, c, key, id + 4, label)
     id = id + 8
   }
+  rig.trailerStatus = 200
   for (const d of declaredCases()) {
     declare(rig, d)
     const label: string = `HTTP/3, ${d.name}`
     t.ok(`${label}: 200 and that body`, h3Ask(c, key, id, d.method, "/trailers", "200", d.body))
     t.ok(`${label}: that length`, h3Answer(c.stream(id)).fields.endsWith(` content-length=${d.length}`) === (d.method !== "HEAD"))
     t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
-    t.ok(`${label}: the connection serves the next request`, h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+    h3Next(t, c, key, id + 4, label)
     id = id + 8
   }
   const long: string = declareLong(rig)
   t.ok("HTTP/3, a body still waiting: the client gets all of it", h3Ask(c, key, id, "GET", "/trailers", "200", long))
   t.ok("HTTP/3, a body still waiting: it was, when trailers was called", rig.trailersPending > 0)
   t.eqI32("HTTP/3, a body still waiting: HANDLER_REFUSED", lastCode(rig), HANDLER_REFUSED)
-  t.ok("HTTP/3, a body still waiting: the connection serves the next request", h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+  h3Next(t, c, key, id + 4, "HTTP/3, a body still waiting")
   id = id + 8
   undeclare(rig)
   aimSplit(rig)
   t.ok("HTTP/3, a refused head, then trailers: a bare 500", h3Ask(c, key, id, "GET", "/reflect", "500", ""))
-  t.ok("HTTP/3, a refused head, then trailers: the connection serves the next request", h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+  h3Next(t, c, key, id + 4, "HTTP/3, a refused head, then trailers")
   t.ok("HTTP/3: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
 }
 

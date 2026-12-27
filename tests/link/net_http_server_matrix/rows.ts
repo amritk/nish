@@ -130,16 +130,19 @@ export class H1Client {
     this.fd = tcpConnect(addr)
   }
 
+  /** Writes what is left of `out` after `sent` bytes, as far as the socket takes it; how many are sent now. */
+  private push(out: u8[], sent: i32): i32 {
+    const size: i32 = toI32(out.length)
+    const w: i32 = sent < size ? netWrite(this.fd, out, sent, size - sent) : 0
+    return w > 0 ? sent + w : sent
+  }
+
   /** Sends a GET of `/slow` and turns until the rig holds it. */
   hold(rig: Rig, key: Secret<u8[]>): boolean {
     const out: u8[] = ascii("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
-    const size: i32 = toI32(out.length)
     let sent: i32 = 0
     for (let turn: i32 = 0; turn < TURNS && toI32(rig.held.length) < 1; turn++) {
-      if (sent < size) {
-        const w: i32 = netWrite(this.fd, out, sent, size - sent)
-        sent = w > 0 ? sent + w : sent
-      }
+      sent = this.push(out, sent)
       rig.step(n32(1), key, null, null)
     }
     return toI32(rig.held.length) === 1
@@ -148,15 +151,11 @@ export class H1Client {
   /** What one `method path` is answered: everything read until `needle` came, or the server closed. */
   ask(rig: Rig, key: Secret<u8[]>, method: string, path: string, needle: string): string {
     const out: u8[] = ascii(`${method} ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`)
-    const size: i32 = toI32(out.length)
     const buf: u8[] = new Array<u8>(16384)
     let sent: i32 = 0
     let got: string = ""
     for (let turn: i32 = 0; turn < TURNS && got.indexOf(needle) < 0; turn++) {
-      if (sent < size) {
-        const w: i32 = netWrite(this.fd, out, sent, size - sent)
-        sent = w > 0 ? sent + w : sent
-      }
+      sent = this.push(out, sent)
       rig.step(n32(1), key, null, null)
       const n: i32 = netRead(this.fd, buf, ZERO, toI32(buf.length))
       if (n === 0) {

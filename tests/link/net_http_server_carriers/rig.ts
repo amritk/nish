@@ -37,7 +37,6 @@ const GUARDED: i32 = 15
 const SIZED: i32 = 16
 const LATE: i32 = 17
 const REFLECT: i32 = 18
-const TRAILERS_STATUS: i32 = 19
 
 // How `/reflect` puts `Rig.reflected` in its answer.
 /** `sendFields`, as a `location` value. */
@@ -115,13 +114,13 @@ export class Rig {
   hugeValues: u8[][]
   /** What `trailers` answered for each trailer route, in the order they came. */
   trailerResults: i32[]
-  /** Arena bytes the `trailers` calls of `/trailers` and `/trailers-status` left allocated, summed. */
+  /** Arena bytes the `trailers` calls of `/trailers` left allocated, summed. */
   trailersKept: i64 = 0
-  /** The status `/trailers-status` starts its response with, in front of `/trailers`' body and trailers. */
+  /** The status `/trailers` starts its response with. */
   trailerStatus: i32 = 200
-  /** The body length `/trailers` and `/trailers-status` declare, or `HTTP1_CHUNKED`. */
+  /** The body length `/trailers` declares, or `HTTP1_CHUNKED`. */
   trailerLength: i32 = HTTP1_CHUNKED
-  /** The body `/trailers` and `/trailers-status` write, `/hello`'s at first; an empty one is not written. */
+  /** The body `/trailers` writes, `/hello`'s at first; an empty one is not written. */
   trailerBody: u8[]
   /** How many bytes of it waited for the carrier when `trailers` was last called there. */
   trailersPending: i32 = 0
@@ -184,7 +183,6 @@ export class Rig {
     const sized: RouteHandle = router.addRoute("GET", "/sized")
     const late: RouteHandle = router.addRoute("GET", "/late")
     router.add("GET", "/reflect")
-    router.add("GET", "/trailers-status")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
@@ -335,10 +333,10 @@ export class Rig {
     }
   }
 
-  /** `/trailers`' answer under `status`: `trailerBody`, then the trailers. */
-  private trailed(r: HttpServerRequest, status: i32): void {
+  /** `/trailers`' answer: `trailerStatus`, `trailerBody`, then the trailers. */
+  private trailed(r: HttpServerRequest): void {
     const h: HttpServer = this.h
-    h.start(r, status, this.altNames, this.altValues, this.trailerLength)
+    h.start(r, this.trailerStatus, this.altNames, this.altValues, this.trailerLength)
     if (this.trailerBody.length > 0) {
       h.write(r, this.trailerBody, ZERO, toI32(this.trailerBody.length))
     }
@@ -431,7 +429,7 @@ export class Rig {
         }
         break
       case TRAILERS:
-        this.trailed(r, 200)
+        this.trailed(r)
         break
       case TRAILERS_BARE:
         h.start(r, 200, this.altNames, this.altValues, HTTP1_CHUNKED)
@@ -462,9 +460,6 @@ export class Rig {
         break
       case REFLECT:
         this.reflect(r)
-        break
-      case TRAILERS_STATUS:
-        this.trailed(r, this.trailerStatus)
         break
       default:
         h.refuse(r)
