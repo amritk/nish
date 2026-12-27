@@ -2325,6 +2325,11 @@ class Importer {
     return t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))
   }
 
+  /** The record that the struct or union `node` declares when it has no name, else `before`. */
+  namelessRecord(node: i32, before: i32): i32 {
+    return this.text(node, "name").length > 0 ? before : this.recordIds.get(this.text(node, "id"), -1)
+  }
+
   readRecord(node: i32, inHeader: boolean): void {
     const name = this.text(node, "name")
     const isUnion = this.textIs(node, "tagUsed", "union")
@@ -2400,9 +2405,7 @@ class Importer {
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
-        if (this.text(child, "name").length === 0) {
-          nameless = this.recordIds.get(this.text(child, "id"), -1)
-        }
+        nameless = this.namelessRecord(child, nameless)
       } else if (this.kindIs(child, "EnumDecl")) {
         this.noteCharConsts(child)
       } else if (
