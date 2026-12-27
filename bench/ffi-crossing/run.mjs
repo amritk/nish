@@ -58,6 +58,8 @@ const SHAPES = [
   { name: "str-proven", what: "string argument, a proven NUL-free local", check: "ceiling" },
   { name: "str-16", what: "string argument, 16 bytes unproven", check: "ceiling" },
   { name: "str-1024", what: "string argument, 1,024 bytes unproven", check: "ceiling" },
+  { name: "str-16-each", what: "another 16-byte string each call", check: "ceiling" },
+  { name: "str-1024-each", what: "another 1,024-byte string each call", check: "ceiling" },
   { name: "result", what: "string result (16 bytes)", check: "ceiling" },
   { name: "result-or-null", what: "string | null result (16 bytes)", check: "ceiling" },
   { name: "buffer", what: "buffer pair (readonly u8[], u64)", check: "ceiling" },
@@ -72,10 +74,12 @@ const SHAPES = [
 const CEILINGS = {
   "str-literal": 0,
   "str-proven": 0,
-  "str-16": 20,
-  "str-1024": 203,
-  result: 49,
-  "result-or-null": 49,
+  "str-16": 0,
+  "str-1024": 0,
+  "str-16-each": 12,
+  "str-1024-each": 205,
+  result: 27,
+  "result-or-null": 40,
   buffer: 0,
 }
 
