@@ -1,6 +1,8 @@
 // WP105 S1: which refusals of a `reduce` carry the advice to pass a typed first
 // value, and which do not. `expected.json` holds every message whole, so advice
 // added where it would mislead fails here, which a `.err` fragment cannot see.
+import { reduce } from "nish/array"
+
 interface Row {
   w: f32
   n: i64
@@ -39,6 +41,9 @@ export const main = (): i32 => {
   const element = reals.reduce(addWrong, zero)
   // A start value already refused is not refused again for its type.
   const unknown = xs.reduce((a, x) => a + x, missing)
+  const direct = reduce(xs, (a, x) => a + x, missing)
+  const nested = xs.reduce((a, x) => a + x, 1 + missing)
+  const looked = xs.reduce((a, x) => a + x, xs[missing])
   // The three-parameter form refuses the same accumulators.
   const text = xs.reduce((s, x, i) => s, start)
   return 0

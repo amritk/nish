@@ -4004,6 +4004,7 @@ import checkLiteralInitializer from "./structs" -> function @checkLiteralInitial
 import foreignCountWidth from "./structs" -> function @foreignCountWidth
 import layoutClass from "./structs" -> function @layoutClass
 import rejectOpaque from "./structs" -> function @rejectOpaque
+import CADDRESS_NAME from "./types" -> const CADDRESS_NAME
 import isForeignBuffer from "./types" -> function @isForeignBuffer
 import isHostWindow from "./types" -> function @isHostWindow
 import isForeignType from "./types" -> function @isForeignType
@@ -4357,7 +4358,7 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   calls: CGlobalInfo.constructor CheckContext.error TypeTable.isOpaque TypeTable.isRanged TypeTable.stripNull TypeTable.typeName isExported isForeignType layoutClass nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq resolveType
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=isExported#0
-  pointer decl: size=40 writesThrough=true captured=true passedTo=CGlobalInfo.constructor#4
+  pointer decl: size=40 writesThrough=true captured=true passedTo=CGlobalInfo.constructor#4 CGlobalInfo.constructor#4
   stackSites=0 stackLocals=0
   local +0:9 nameNode: Node (const)
   local +1:9 name: string (const)
@@ -4371,33 +4372,35 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   local +26:9 first: Node (const)
   callee +28:5 CheckContext.error -> @CheckContext.error
   callee +32:5 CheckContext.error -> @CheckContext.error
-  local +38:9 type: i32 (const)
-  callee +38:16 resolveType -> @resolveType
-  local +39:9 info: CGlobalInfo (const)
-  callee +39:16 new CGlobalInfo -> @CGlobalInfo.constructor
-  local +40:9 bare: i32 (const)
-  callee +40:16 TypeTable.stripNull -> @TypeTable.stripNull
-  local +41:9 layout: StructInfo | null (const)
-  callee +41:18 layoutClass -> @layoutClass
-  local +43:9 opaque: boolean (const)
-  callee +43:18 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +45:5 CheckContext.error -> @CheckContext.error
-  local +55:11 struct: boolean (const)
-  callee +56:53 resolveType -> @resolveType
-  callee +58:7 CheckContext.error -> @CheckContext.error
-  callee +60:45 TypeTable.typeName -> @TypeTable.typeName
-  callee +60:165 TypeTable.typeName -> @TypeTable.typeName
-  callee +64:9 isExported -> @isExported
-  callee +65:7 CheckContext.error -> @CheckContext.error
-  callee +67:68 TypeTable.typeName -> @TypeTable.typeName
-  callee +76:5 CheckContext.error -> @CheckContext.error
-  callee +78:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +82:7 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +83:5 CheckContext.error -> @CheckContext.error
-  callee +85:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +89:27 isForeignType -> @isForeignType
-  callee +90:5 CheckContext.error -> @CheckContext.error
-  callee +92:28 TypeTable.typeName -> @TypeTable.typeName
+  local +47:11 array: CGlobalInfo (const)
+  callee +47:19 new CGlobalInfo -> @CGlobalInfo.constructor
+  local +51:9 type: i32 (const)
+  callee +51:16 resolveType -> @resolveType
+  local +52:9 info: CGlobalInfo (const)
+  callee +52:16 new CGlobalInfo -> @CGlobalInfo.constructor
+  local +53:9 bare: i32 (const)
+  callee +53:16 TypeTable.stripNull -> @TypeTable.stripNull
+  local +54:9 layout: StructInfo | null (const)
+  callee +54:18 layoutClass -> @layoutClass
+  local +56:9 opaque: boolean (const)
+  callee +56:18 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +58:5 CheckContext.error -> @CheckContext.error
+  local +68:11 struct: boolean (const)
+  callee +69:53 resolveType -> @resolveType
+  callee +71:7 CheckContext.error -> @CheckContext.error
+  callee +73:45 TypeTable.typeName -> @TypeTable.typeName
+  callee +73:165 TypeTable.typeName -> @TypeTable.typeName
+  callee +77:9 isExported -> @isExported
+  callee +78:7 CheckContext.error -> @CheckContext.error
+  callee +80:68 TypeTable.typeName -> @TypeTable.typeName
+  callee +89:5 CheckContext.error -> @CheckContext.error
+  callee +91:28 TypeTable.typeName -> @TypeTable.typeName
+  callee +95:7 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +96:5 CheckContext.error -> @CheckContext.error
+  callee +98:28 TypeTable.typeName -> @TypeTable.typeName
+  callee +102:27 isForeignType -> @isForeignType
+  callee +103:5 CheckContext.error -> @CheckContext.error
+  callee +105:28 TypeTable.typeName -> @TypeTable.typeName
 function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void -> @checkForeignSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4429,27 +4432,27 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   callee +65:7 refuseForeignRange -> @refuseForeignRange
   callee +66:29 TypeTable.kindOf -> @TypeTable.kindOf
   callee +69:29 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee +75:42 isCallbackSignature -> @isCallbackSignature
-  callee +79:17 isForeignType -> @isForeignType
-  callee +88:7 CheckContext.error -> @CheckContext.error
-  callee +90:82 TypeTable.typeName -> @TypeTable.typeName
-  callee +96:5 CheckContext.error -> @CheckContext.error
-  callee +101:3 checkCountedBuffers -> @checkCountedBuffers
-  callee +102:7 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +109:7 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +109:26 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +114:7 layoutClass -> @layoutClass
-  callee +114:43 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +117:5 CheckContext.error -> @CheckContext.error
-  callee +119:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +119:162 TypeTable.typeName -> @TypeTable.typeName
-  callee +119:181 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +121:14 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +122:5 refuseForeignRange -> @refuseForeignRange
-  callee +123:15 isForeignType -> @isForeignType
-  local +124:11 spelled: string (const)
-  callee +124:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +125:5 CheckContext.error -> @CheckContext.error
+  callee +76:12 isCallbackSignature -> @isCallbackSignature
+  callee +80:17 isForeignType -> @isForeignType
+  callee +89:7 CheckContext.error -> @CheckContext.error
+  callee +91:82 TypeTable.typeName -> @TypeTable.typeName
+  callee +97:5 CheckContext.error -> @CheckContext.error
+  callee +102:3 checkCountedBuffers -> @checkCountedBuffers
+  callee +103:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +110:7 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +110:26 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +115:7 layoutClass -> @layoutClass
+  callee +115:43 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +118:5 CheckContext.error -> @CheckContext.error
+  callee +120:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +120:162 TypeTable.typeName -> @TypeTable.typeName
+  callee +120:181 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +122:14 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +123:5 refuseForeignRange -> @refuseForeignRange
+  callee +124:15 isForeignType -> @isForeignType
+  local +125:11 spelled: string (const)
+  callee +125:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +126:5 CheckContext.error -> @CheckContext.error
 function refuseMixedRun(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string, i: i32, first: string, elem: i32): void -> @refuseMixedRun
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

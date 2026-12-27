@@ -1,0 +1,5 @@
+{
+  "name": "c-callback-only-null",
+  "private": true,
+  "nish": { "link": { "sources": ["c/visit.c"] } }
+}

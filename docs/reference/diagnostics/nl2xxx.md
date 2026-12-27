@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 937 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 941 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16663,7 +16663,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+…, and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
 ```
 
 ## NL2883
@@ -17133,7 +17133,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a C variable is a scalar, a `CPtr` or a `declare class`
+…, and a C variable is a scalar, a `CPtr`, a `CAddress` or a `declare class`
 ```
 
 ## NL2928
@@ -17559,7 +17559,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
+… takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`
 ```
 
 ## NL2942
@@ -17567,7 +17567,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
+` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `
 ```
 
 ## NL2943
@@ -17575,7 +17575,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
+` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable
 ```
 
 ## NL2944
@@ -17583,7 +17583,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`find` is not supported over an array of `
+…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
 ```
 
 ## NL2945
@@ -17591,7 +17591,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…and the array holds its records inline: `find` answers a reference to the element
+` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
 ```
 
 ## NL2946
@@ -17599,5 +17599,37 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
+… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
+```
+
+## NL2947
+
+The message of an error contains:
+
+```log
+`find` is not supported over an array of `
+```
+
+## NL2948
+
+The message of an error contains:
+
+```log
+…and the array holds its records inline: `find` answers a reference to the element
+```
+
+## NL2949
+
+The message of an error contains:
+
+```log
 `reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`
+```
+
+## NL2950
+
+The message of an error contains:
+
+```log
+` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers
 ```

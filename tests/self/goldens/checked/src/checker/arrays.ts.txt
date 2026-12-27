@@ -4522,34 +4522,32 @@ function leadsToInline(ctx: CheckContext, type: i32, elem: string, seen: i32[]):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: elem type
-  calls: CheckedProgram.structByType TypeTable.isArray TypeTable.isEnum TypeTable.isMask TypeTable.isNullable TypeTable.isRanged TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.scalarPayload TypeTable.stripNull TypeTable.variantsOf inlineElementStruct leadsToInline nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 nish.some$i32$fn.20.leadsToInline$arrow0 nish_array_grow nish_str_eq
+  calls: CheckedProgram.structByType TypeTable.isArray TypeTable.isMask TypeTable.isNullable TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.scalarPayload TypeTable.stripNull TypeTable.variantsOf inlineElementStruct leadsToInline nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 nish.some$i32$fn.20.leadsToInline$arrow0 nish_array_grow nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=leadsToInline#0 leadsToInline#0 leadsToInline$arrow0#1 leadsToInline$arrow1#1
   pointer seen: size=0 writesThrough=true captured=false passedTo=leadsToInline#3 leadsToInline#3 leadsToInline$arrow0#3 leadsToInline$arrow1#3
   stackSites=0 stackLocals=0
   local -7:9 table: TypeTable (const)
-  callee +4:5 TypeTable.scalarPayload -> @TypeTable.scalarPayload
-  callee +5:5 TypeTable.isEnum -> @TypeTable.isEnum
-  callee +6:5 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +7:5 TypeTable.isVector -> @TypeTable.isVector
-  callee +8:5 TypeTable.isMask -> @TypeTable.isMask
-  callee +12:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +13:12 leadsToInline -> @leadsToInline
-  callee +13:31 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +15:7 TypeTable.isArray -> @TypeTable.isArray
-  local +16:11 held: StructInfo | null (const)
-  callee +16:18 inlineElementStruct -> @inlineElementStruct
-  callee +16:58 TypeTable.refOf -> @TypeTable.refOf
-  callee +17:55 leadsToInline -> @leadsToInline
-  callee +17:74 TypeTable.refOf -> @TypeTable.refOf
-  callee +19:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee +20:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.20.leadsToInline$arrow0
-  callee +20:12 TypeTable.variantsOf -> @TypeTable.variantsOf
-  callee +20:53 leadsToInline -> @leadsToInline
-  local +22:9 info: StructInfo | null (const)
-  callee +22:35 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +22:58 CheckedProgram.structByType -> @CheckedProgram.structByType
-  callee +26:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1
-  callee +26:38 leadsToInline -> @leadsToInline
+  callee +3:5 TypeTable.scalarPayload -> @TypeTable.scalarPayload
+  callee +4:5 TypeTable.isVector -> @TypeTable.isVector
+  callee +5:5 TypeTable.isMask -> @TypeTable.isMask
+  callee +9:7 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +10:12 leadsToInline -> @leadsToInline
+  callee +10:31 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +12:7 TypeTable.isArray -> @TypeTable.isArray
+  local +13:11 held: StructInfo | null (const)
+  callee +13:18 inlineElementStruct -> @inlineElementStruct
+  callee +13:58 TypeTable.refOf -> @TypeTable.refOf
+  callee +14:55 leadsToInline -> @leadsToInline
+  callee +14:74 TypeTable.refOf -> @TypeTable.refOf
+  callee +16:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee +17:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.20.leadsToInline$arrow0
+  callee +17:12 TypeTable.variantsOf -> @TypeTable.variantsOf
+  callee +17:53 leadsToInline -> @leadsToInline
+  local +19:9 info: StructInfo | null (const)
+  callee +19:35 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +19:58 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +23:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1
+  callee +23:38 leadsToInline -> @leadsToInline
 function holdsInline(ctx: CheckContext, node: Node, elem: string): boolean -> @holdsInline
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
@@ -4590,16 +4588,15 @@ function inlineCallWrite(ctx: CheckContext, call: Node, elem: string): string ->
   local +14:13 receiver: Node (const)
   callee +15:11 inlineArrayElement -> @inlineArrayElement
   local +20:13 receiver: Node (const)
-  local +21:13 value: boolean (const)
-  callee +22:20 holdsInline -> @holdsInline
-  callee +23:47 CheckContext.textOf -> @CheckContext.textOf
-  local +27:9 offset: i32 (const)
-  local +28:7 i: i32 (let)
-  local +30:11 arg: Node (const)
-  local +31:11 at: i32 (const)
-  local +32:11 param: i32 (const)
-  callee +33:9 handsInline -> @handsInline
-  callee +36:42 CheckContext.textOf -> @CheckContext.textOf
+  callee +21:50 holdsInline -> @holdsInline
+  callee +22:47 CheckContext.textOf -> @CheckContext.textOf
+  local +26:9 offset: i32 (const)
+  local +27:7 i: i32 (let)
+  local +29:11 arg: Node (const)
+  local +30:11 at: i32 (const)
+  local +31:11 param: i32 (const)
+  callee +32:9 handsInline -> @handsInline
+  callee +35:42 CheckContext.textOf -> @CheckContext.textOf
 function inlineArrayWrite(ctx: CheckContext, node: Node, elem: string): string -> @inlineArrayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem

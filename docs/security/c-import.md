@@ -59,7 +59,7 @@ accepted limit (CI-A8) and one property no test reaches.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `volatileElements`, `variableDecl`, `functionPointer`, `isFunctionPointer`, `typedefTarget`, `namelessRecord`, `isVolatile`, `callbackType`, `callbackValue`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `functionType`, `withoutConst`, `splitParams`, `firstDeclarator`, `typedefWord`, `elementSpelling`, `isUnnamed`, `isUnnamedEnum`, `nameGroup`, `isArrayGroup`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
@@ -67,7 +67,7 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/companion.ts` | `companionHead`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
-| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
+| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882, NL2941); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
 | `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
 | `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_say_escaped`, `nish_die_with`, `nish_fatal_exit`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
@@ -275,11 +275,25 @@ that is `static`, thread-local, weak or declared with an `asm` label is listed.
 So is one whose name the runtime, the C library's functions or the start-up code
 defines, and one a plain load would misread: `volatile`, a struct with a `volatile`
 field at any depth or an array field of `volatile` elements, however typedefs name
-them (`isVolatile`), an array, a union, a type with its own alignment
+them (`isVolatile`), a union, a type with its own alignment
 (`globals.h`). A name no declaration can take (`Error`, `Function`,
 `globalThis`) is listed too (`globals-names.h`). A `char *` variable is a `CPtr`, never a `string`,
 so no read of one copies text C may have freed (`globals.h`). On wasm32 every
 variable is listed (`globals-wasm32.h`).
+
+An array is written `declare const name: CAddress`, the address of its first
+element and no length, so how far it reads is the program's to know:
+`readCBytes(name, n)` past the array's end reads what follows it, as C would.
+The binding cannot be assigned (NL2943), so no program moves C's array. One
+whose elements are `volatile`, or structs with a `volatile` field at any depth,
+nameless members and typedefs of arrays included, is listed (`address.h`). So is
+one of a struct whose name a tag and a typedef share, as clang spells both the
+same and either may be the `volatile` one.
+
+An element type the generator cannot read (a `typeof`, an attribute, `_Atomic`) is
+taken as `volatile`, so its array is listed too (`volatileElements`). A pointer to an array, or to a function with an
+array parameter, is not an array, however many brackets clang spells: only the
+group that holds the name decides (`nameGroup`).
 
 Three spellings carry more of the header into the module, each through the
 same `word` check. A struct the header only names becomes `declare class X {}`
@@ -320,7 +334,7 @@ copied; `hostile.h`'s `get$value`, `pаss`, `wіdget`, `box.$bad`, `MODE_$B`,
 `SNEAKY` and `CAFE` are listed, and only `use_box`, `MODE_A` and `GREETING`
 are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
 the goldens `names.h` (reserved names and collisions), `globals.h`,
-`globals-clash.h`, `globals-wasm32.h` and `globals-allow.h` (variables), `nullability.h`
+`globals-clash.h`, `globals-wasm32.h`, `globals-allow.h` and `address.h` (variables), `callbacks.h` (callbacks, bound and listed), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
 listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
 `c-import: an umbrella header binds only its own function without --include`,
@@ -508,11 +522,21 @@ called. What holds:
   the call).
 - **Only one function, one address.** An arrow, a capture, a method, a
   generic function and a reference held in a variable are refused at
-  compile time (NL2877 to NL2881), and a callback type that is nullable,
+  compile time (NL2877 to NL2881), and a callback type that
   names a type C does not pass, or returns a `CPtr` (which no function the
   program defines may return) is NL2882. Tests:
   `tests/link/c_callback_reject_arrow`, `_capture`, `_method`, `_generic`,
-  `_variable` and `_signature`.
+  `_variable`, `_nullable_variable` and `_signature`.
+- **`null` only where the declaration takes it.** A `null` at a callback
+  parameter not declared `| null` is refused (NL2941), so C is not handed a
+  function pointer it would call without testing. `nish c-import` declares one
+  `| null` only for `_Nullable` or an override (`callbackType`). Tests:
+  `tests/link/c_callback_reject_null`, `tests/cases/c_callback_null` (C gets
+  `NULL`), and `callbacks.h` in `tests/c-import`.
+- **A callback the module cannot describe is not bound.** One that takes or
+  returns a struct by value, is variadic, takes a function pointer or returns a
+  pointer leaves its function out, with the reason in the module. Test:
+  `callbacks.h` in `tests/c-import`.
 
 Accepted limits:
 

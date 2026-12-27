@@ -4940,7 +4940,7 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   callee +45:7 isReduceTemplate -> @isReduceTemplate
   local +46:11 accumulator: i32 (const)
   callee +46:25 StringMap.get -> @StringMap.get
-  callee +47:63 isNumeric -> @isNumeric
+  callee +47:36 isNumeric -> @isNumeric
   callee +50:7 CheckContext.error -> @CheckContext.error
   callee +52:9 reduceAccumulatorText -> @reduceAccumulatorText
   callee +52:36 TypeTable.typeName -> @TypeTable.typeName

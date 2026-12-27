@@ -1807,7 +1807,7 @@ export const checkGenericCallBound = (
   argTypes = settled
   if (isReduceTemplate(template)) {
     const accumulator = bindings.get(REDUCE_ACCUMULATOR, T_ERROR)
-    if (accumulator !== T_ERROR && accumulator !== T_BOOL && !isNumeric(accumulator)) {
+    if (accumulator !== T_BOOL && !isNumeric(accumulator)) {
       // The first value is the last argument, whether the call was written
       // `xs.reduce(f, init)` or `reduce(xs, f, init)`.
       ctx.error(
