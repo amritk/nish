@@ -6818,6 +6818,162 @@ export const main = (): void => {}
       )
     }
 
+    // --- nish/host/device and the page half that vibrates and shares for it (WP115 S5) ---
+    // tests/link/std_host_device_wasm32/page-game.ts is a wasm game that only forwards the module's
+    // functions. tests/host-device/check.mjs loads it, attaches runtime/page-device.mjs over a
+    // stand-in navigator whose share refuses outside a tap, and prints a line per check; mutants.mjs
+    // runs that once per guard taken out.
+    if (!only || "host-device".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`host-device: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "host-device")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const at = (name) => path.join(dir, name)
+        // relayDatagram resolves a script from tests/host-datagram.
+        const script = (name) => ["..", "host-device", name]
+        const compiled = spawnNish(
+          [
+            "tests/link/std_host_device_wasm32/page-game.ts",
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            at("game.d.ts"),
+            "-o",
+            `${at("ll")}/`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        check(
+          "host-device: a game over nish/host/device compiles for wasm32",
+          compiled.status === 0,
+          shown(compiled)
+        )
+        const linked =
+          compiled.status === 0
+            ? wasmHostLink(
+                [
+                  at("ll/page-game.ll"),
+                  at("ll/device.wasm32.ll"),
+                  at("ll/text.ll"),
+                  "runtime/runtime-wasm.c",
+                ],
+                ["-o", at("game.wasm"), "--profile", "wasm-host"]
+              )
+            : null
+        if (
+          linked !== null &&
+          check("host-device: it links as a wasm-host module", linked.status === 0, shown(linked))
+        ) {
+          relayDatagram("host-device", script("check.mjs"), [dir], "the checks ran to the end", 58)
+          relayDatagram("host-device", script("mutants.mjs"), [dir], "every mutant was run", 35)
+        }
+      }
+    }
+
+    // --- what nish/host/device costs a program that does not import it (WP115 S5) ---
+    // Two wasm32 builds that differ by one import: the loader of the one without it lays out no
+    // DEVICE_ storage, so the page loads no part for it, and there is no device unit to link.
+    if (!only || "host-device-size".includes(only)) {
+      const dir = path.join(buildDir, "host-device-size")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const at = (name) => path.join(dir, name)
+      const body = (extra) =>
+        `export const add = (a: i32): i32 => a + 1${extra}\n\nexport const main = (): void => {}\n`
+      fs.writeFileSync(at("plain.ts"), body(""))
+      fs.writeFileSync(
+        at("wired.ts"),
+        `import { deviceShareState } from "nish/host/device"\n\n${body(" + deviceShareState()")}`
+      )
+      /** Compiles `dir/<name>.ts`: its units and the `DEVICE_` names in its loader. */
+      const built = (name) => {
+        const compiled = spawnNish(
+          [
+            at(`${name}.ts`),
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            at(`${name}/${name}.d.ts`),
+            "-o",
+            `${at(`${name}-ll`)}/`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        if (compiled.status !== 0) {
+          return shown(compiled)
+        }
+        const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+        const loader = fs.readFileSync(at(`${name}/${name}.mjs`), "utf8")
+        const names = [...new Set(loader.match(/DEVICE_(?:CTRL|TITLE|TEXT)\b/g))]
+        return `${units.sort().join(" ")}: ${names.sort().join(" ")}`
+      }
+      const wired = built("wired")
+      check(
+        "host-device-size: a module that imports nish/host/device lays out its three arrays",
+        wired === "device.wasm32.ll text.ll wired.ll: DEVICE_CTRL DEVICE_TEXT DEVICE_TITLE",
+        wired
+      )
+      const plain = built("plain")
+      check(
+        "host-device-size: one without the import has none of them, and no device unit",
+        plain === "plain.ll: ",
+        plain
+      )
+    }
+
+    // --- the security scope sees the device's files, and only a record's scope covers one (WP115 S5) ---
+    if (!only || "host-device-scope".includes(only)) {
+      const files = ["std/host/device.ts", "std/host/device.wasm32.ts", "runtime/page-device.mjs"]
+      /** Runs the scope check over a tree holding the device's files and a record whose scope has `rows`. */
+      const scoped = (rows) => {
+        const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-device-scope-"))
+        const put = (rel, text) => {
+          fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+          fs.writeFileSync(path.join(tree, rel), text)
+        }
+        for (const file of files) {
+          put(file, "")
+        }
+        // The directories the script walks without asking whether they are there.
+        for (const walked of ["std/net", "std/crypto"]) {
+          fs.mkdirSync(path.join(tree, walked), { recursive: true })
+        }
+        put(
+          "docs/security/r.md",
+          `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`
+        )
+        put(
+          "docs/security/README.md",
+          "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n"
+        )
+        const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], {
+          encoding: "utf8",
+          timeout: 60000,
+        })
+        fs.rmSync(tree, { recursive: true, force: true })
+        return res
+      }
+      for (const missing of files) {
+        const res = scoped(files.filter((file) => file !== missing))
+        check(
+          `host-device-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+          res.status === 1 &&
+            res.stderr.includes(`${missing}: in no record's scope`) &&
+            files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+          shown(res)
+        )
+      }
+      const full = scoped(files)
+      check(
+        "host-device-scope: and passes once a record's scope names all three",
+        full.status === 0,
+        shown(full)
+      )
+    }
+
     // --- examples/game-net-chat: two players over one server (WP102 S5) ---
     // examples/game-net-chat/build.mjs links the game and its server;
     // examples/game-net-chat/check.mjs starts the server and runs two players

@@ -1,0 +1,6 @@
+{
+  "header": "callbacks.h",
+  "functions": {
+    "cb_overridden": { "f": { "nullable": true } }
+  }
+}

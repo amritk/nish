@@ -1590,15 +1590,20 @@ const writeFileSyncRuntime = (program: CheckedProgram, args: Node): string => {
   return second === T_STRING ? "nish_write_file" : "nish_write_file_bytes"
 }
 
-export const identifierBuiltinCallees = (program: CheckedProgram, table: TypeTable, call: Node): string[] =>
-  identifierBuiltinCalleesNamed(program, table, call, call.children[0].text)
+export const identifierBuiltinCallees = (
+  program: CheckedProgram,
+  table: TypeTable,
+  call: Node,
+  wasm: boolean
+): string[] => identifierBuiltinCalleesNamed(program, table, call, call.children[0].text, wasm)
 
 /** The same, under the name a `nish:` import bound — see `builtinCalleesNamed`. */
 export const identifierBuiltinCalleesNamed = (
   program: CheckedProgram,
   table: TypeTable,
   call: Node,
-  name: string
+  name: string,
+  wasm: boolean
 ): string[] => {
   const out: string[] = []
   // The `nish:simd` names `isBuiltinFunction` lists each get a branch of their
@@ -1867,11 +1872,14 @@ export const identifierBuiltinCalleesNamed = (
     }
     return out
   }
-  // WP27 S3.3: a null test that panics, then `@nish.ffi.str`, the copy,
-  // which calls `nish_str_new`.
+  // WP27 S3.3: a null test that panics, then `@nish.ffi.str`, the copy.
   if (name === "readCString") {
     panicTailCallees(out)
-    out.push("nish_str_new")
+    if (wasm) {
+      out.push("nish_str_new")
+    } else {
+      out.push("nish_alloc_struct")
+    }
     return out
   }
   // WP27 S4.2 and WP99 S3: a null test or a length check that panics, then
