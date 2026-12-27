@@ -310,6 +310,37 @@ const INPUTS = [
     STILL,
     1,
   ],
+  // A click may slip by 0.012 of the shorter side, 2.2 pixels here.
+  [
+    "a click that slips 2 pixels still chooses",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 1, 0, 161, 91],
+      [3, 2, 0, 161, 91],
+    ],
+    null,
+    1,
+  ],
+  [
+    "a mouse that moves 4 pixels on a sphere drags, and chooses none",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 1, 0, 163, 91],
+      [3, 2, 0, 163, 91],
+    ],
+    null,
+    0,
+  ],
+  [
+    "a finger that moves 8 pixels on a sphere drags, and chooses none",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 5, 7, 167, 91],
+      [3, 6, 7, 167, 91],
+    ],
+    null,
+    0,
+  ],
   [
     "a finger's tap that slips 3 pixels still chooses",
     [
@@ -668,6 +699,22 @@ const cameraChecks = (helpers, kit, exe) => {
       turned(before, after) > 0.1,
     JSON.stringify({ alone, soon, before, after })
   )
+  // Pressed and let go in frame 60, on the wall: no frame ends with it down.
+  const quiet = playedFor(exe, kit, 61, 50, [])
+  for (const [name, press, release] of [
+    ["click", 0, 2],
+    ["tap", 4, 6],
+  ]) {
+    const h = playedFor(exe, kit, 100, 50, [
+      [60, press, 0, ...WALL],
+      [60, release, 0, ...WALL],
+    ])
+    check(
+      `gfx: a ${name} shorter than a frame stops the courtyard's camera turning by itself for three seconds`,
+      Math.abs(turned(quiet, h)) < 0.02 && turned(h, alone) > 0.1,
+      JSON.stringify({ quiet, h, alone })
+    )
+  }
 }
 
 /** The copies: each breaks what it lost, and keeps every other part. */
@@ -792,6 +839,20 @@ const inputChecks = ({ check }, kit, exe) => {
       apart(pinch.goal, [POSE[0], POSE[1], (POSE[2] * 120) / 160]) < 0.001 &&
       pinch.chosen === 0,
     JSON.stringify(pinch)
+  )
+  // The glow eases toward 2 by 6 a second: 0.35 after 2 frames of 16 ms, where
+  // a glow set at once would be 2. The bounds leave a frame either way.
+  const early = play(
+    [
+      [1, 0, 0, ...BALL],
+      [1, 2, 0, ...BALL],
+    ],
+    2
+  )
+  check(
+    "gfx: a sphere chosen in the courtyard brightens over some frames, not at once",
+    early !== null && early.chosen === 1 && early.glows[0] > 0.1 && early.glows[0] < 0.6,
+    JSON.stringify(early)
   )
   // Frame 40 is 0.6 s after the first click, and 80 as long after the second.
   const lit = play(
@@ -936,14 +997,47 @@ const demoChecks = (helpers, kit, env) => {
     JSON.stringify(bench)
   )
   for (const size of SIZES) {
-    const odd = kit.run(exe, ["--offscreen", "--size", size, "--time", "0", "--frames", "2", "--held"])
+    const odd = kit.run(exe, [
+      "--offscreen",
+      "--size",
+      size,
+      "--time",
+      "0",
+      "--frames",
+      "2",
+      "--held",
+      "--rgba",
+    ])
     const o = held(odd)
+    // The sky and the ground differ by more than this from the top to the
+    // bottom of any picture with room for both. One pixel has only to be lit.
+    const colors = rgbaOf(odd).filter((_, i) => i % 4 !== 3)
+    const least = colors.reduce((low, c) => Math.min(low, c), 255)
+    const most = colors.reduce((high, c) => Math.max(high, c), 0)
     check(
       `gfx: the courtyard draws at ${size}`,
-      odd.status === 0 && o !== null && o.ready === 1 && o.scenes === 2 && o.pose.every(Number.isFinite),
-      shown(odd)
+      odd.status === 0 &&
+        o !== null &&
+        o.ready === 1 &&
+        o.scenes === 2 &&
+        o.pose.every(Number.isFinite) &&
+        most - (size === "1x1" ? 0 : least) > 20,
+      `${JSON.stringify(o)} colors from ${least} to ${most}`
     )
   }
+  // A window taller than it is wide sees more above and below, and as much
+  // from side to side as a square one: each sphere is as far across it.
+  const [square, tall] = ["120x120", "120x200"].map((size) =>
+    held(kit.run(exe, ["--offscreen", "--size", size, "--time", "0", "--frames", "1", "--held"]))
+  )
+  check(
+    "gfx: a tall window sees as much of the courtyard from side to side as a square one",
+    square !== null &&
+      tall !== null &&
+      square.spheres.every(([x], i) => Math.abs(x - tall.spheres[i][0]) <= 1) &&
+      square.spheres.some(([x]) => x > 0 && x < 40),
+    JSON.stringify([square?.spheres, tall?.spheres])
+  )
 
   const pixels = browserFrame(helpers)
   if (pixels === null) {

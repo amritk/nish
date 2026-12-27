@@ -454,8 +454,8 @@ the bumps on them, are made from noise at start.
    where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`
    hides the steps between two dark shades.
 
-`gfxBloom` can answer -1. The last pass then binds the scene in the place of the
-glow and adds none of it, so the courtyard is drawn without its glow.
+`gfxBloom` answers -1 when it cannot draw, and -1 names no target to read. The
+last pass then binds the scene in the place of the glow and adds none of it.
 
 Drag with the mouse or one finger to go round, and use the wheel or two fingers
 to come closer. Click or tap a metal sphere to light it, and again to put it

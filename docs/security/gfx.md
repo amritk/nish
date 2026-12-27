@@ -1609,10 +1609,10 @@ to the strings of `nish/gfx/wgsl`, and the
 [bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
 metal from noise at the start, so it decodes no picture.
 
-The only input it
+The input it
 reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
-`--held`, `--grid` and `--rgba`, and the window's pointer, wheel, touches and
-focus. Its own bounds are below. Each row's check failed against the mutant it
+`--held`, `--grid` and `--rgba`, and the window's pointer, wheel, touches,
+focus and two keys (F1 and Escape). Its own bounds are below. Each row's check failed against the mutant it
 names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
@@ -1642,7 +1642,7 @@ else"): the copy fails the probe of its own part and passes the others.
 
 Culling has no picture of its own to lose, so its checks compare the drawn
 count with the total, and the culled picture with the picture of every object,
-byte for byte. "gfx: the browser's courtyard is the native one within its
+on the r, g and b bytes. "gfx: the browser's courtyard is the native one within its
 device's rounding" holds the browser's frame to the native one: no pixel more
 than 160 apart, a mean of at most 2 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. On lavapipe the mean was 1.40 and the share

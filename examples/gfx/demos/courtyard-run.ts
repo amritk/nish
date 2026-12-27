@@ -82,7 +82,7 @@ const TAP_ROOM: f64 = 0.03
 const BRIGHT: f64 = 2.0
 const GLOW_RATE: f64 = 6.0
 
-const STATE = new Float64Array(17)
+const STATE = new Float64Array(18)
 const READY: i32 = 0
 /** The mouse's press: whether it is down, where it is, and where it began. */
 const MOUSE_DOWN: i32 = 1
@@ -108,6 +108,8 @@ const CHOSEN: i32 = 14
 const STEPS: i32 = 15
 /** Whether the window is not in front, by the last focus record read. */
 const AWAY: i32 = 16
+/** Whether the mouse was pressed this frame, let go again or not. */
+const MOUSE_PRESSED: i32 = 17
 
 /** Each finger followed: UP, DOWN or IDLE, its touch id, and where it was last. */
 const FINGER = new Int32Array(GFX_TOUCHES)
@@ -484,6 +486,7 @@ const mouseTo = (x: f64, y: f64): void => {
 const mouse = (action: i32, x: f64, y: f64): void => {
   if (action === ACTION_PRESS) {
     STATE[MOUSE_DOWN] = 1.0
+    STATE[MOUSE_PRESSED] = 1.0
     STATE[MOUSE_CLICK] = 1.0
     STATE[MOUSE_X] = x
     STATE[MOUSE_Y] = y
@@ -536,6 +539,7 @@ export const courtyardRunUpdate = (seconds: f64): void => {
   STATE[DRAG_X] = 0.0
   STATE[DRAG_Y] = 0.0
   STATE[ZOOM] = 1.0
+  STATE[MOUSE_PRESSED] = 0.0
   const touched: boolean = fingers()
   const input = gfxReadInput()
   demoInput(input)
@@ -543,7 +547,8 @@ export const courtyardRunUpdate = (seconds: f64): void => {
   follow(input, touched)
   const dt: f64 = stepNow(seconds)
   const zoom: f64 = STATE[ZOOM]
-  const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || fingersDown() > 0 || zoom !== 1.0
+  // A click or a tap may begin and end within one frame, and stops the orbit too.
+  const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || STATE[MOUSE_PRESSED] !== 0.0 || touched || zoom !== 1.0
   const share: f64 = SIDE / side()
   courtyardCameraStep(dt, held, STATE[DRAG_X] * share, STATE[DRAG_Y] * share, zoom)
   for (let i: i32 = 0; i < WANTED.length && i < GLOWS.length; i = i + 1) {
