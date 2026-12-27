@@ -905,8 +905,10 @@ if (adapter) {
     yardRan && yarded.turned > 0.3,
     yardDetail
   )
-  // Two fingers moved evenly apart and back again without lifting: a drag by
-  // either would leave the view turned.
+  // Closing the fingers undoes the spread, so the camera went nearer by the
+  // ratio of the distances and not by a step a move. That two fingers turn
+  // nothing is tests/gfx/checks/courtyard.js's to check: here any turn would
+  // be undone too.
   check(
     "gfx-demos: two fingers spread on the page's courtyard move the view, and closing them again puts it back",
     yardRan && yarded.spread > 0.3 && yarded.back < 0.05,
