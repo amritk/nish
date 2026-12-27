@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_forward_reject_first/main.ts","line":5,"column":62,"endLine":5,"endColumn":63,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 1 of `cb_each`: expected i32, got string"}

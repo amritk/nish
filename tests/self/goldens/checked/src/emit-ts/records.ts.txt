@@ -241,6 +241,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.27.emitJsonCheckPattern$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: emitJsonCheckPattern$arrow0
@@ -4306,12 +4314,12 @@ const COPY_SPREAD: i32 = 1
 const COPY_AT_RUN: i32 = 2
 function inlineRecord(program: CheckedProgram, type: i32): boolean -> @inlineRecord
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 info: StructInfo (const)
 function hasInlineRecords(program: CheckedProgram): boolean -> @hasInlineRecords
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 info: StructInfo (const)
 function recordReference(walk: Walk, type: i32): boolean -> @recordReference

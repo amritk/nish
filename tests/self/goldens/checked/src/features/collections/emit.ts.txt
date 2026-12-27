@@ -231,6 +231,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -4735,7 +4743,7 @@ function libraryReach(emitter: Emitter, library: CheckedProgram): FunctionSig[] 
   sharedWrite: via noteCallees
   calls: FunctionSig.definedIn StringSet.add StringSet.constructor StringSet.has mapIntrinsicOf nish_array_grow noteCallees
   pointer emitter: size=488 writesThrough=false captured=false
-  pointer library: size=1136 writesThrough=false captured=false
+  pointer library: size=1144 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 facts: FactsTable (const)
   local +1:9 bySymbol: StringSet (const)
@@ -4781,7 +4789,7 @@ function emitLibraryCopies(emitter: Emitter, library: CheckedProgram, sigs: Func
   escaping: library
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance DebugInfo.fileOf Emitter.emitFunction IRModule.addFunction
   pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.emitFunction#0
-  pointer library: size=1136 writesThrough=true captured=true passedTo=CheckedProgram.enterInstance#0 CheckedProgram.leaveInstance#0
+  pointer library: size=1144 writesThrough=true captured=true passedTo=CheckedProgram.enterInstance#0 CheckedProgram.leaveInstance#0
   pointer sigs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:9 own: CheckedProgram (const)
@@ -5549,7 +5557,7 @@ function routeOwnerOf(table: TypeTable, sig: FunctionSig): StructInfo | null -> 
 function fusedCalleesOf(program: CheckedProgram, table: TypeTable, call: Node): FunctionSig[] | null -> @fusedCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FusionTable.roleOf TypeTable.isMaybe isMapRoute methodsNamed nish_array_grow nish_panic_index routeCalleesOf valueReaderOf
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   pointer table: size=248 writesThrough=false captured=false passedTo=routeCalleesOf#0 TypeTable.isMaybe#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=3 stackLocals=0
