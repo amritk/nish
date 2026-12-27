@@ -1,13 +1,19 @@
 // WP115 S4's checks: the screen a game asks to keep on and to turn, and how
 // much of each edge the phone covers. tests/gfx/screen-page.mjs plays a game in
 // a page whose navigator, screen and layout it steers, and
-// tests/gfx/screen-files.mjs says which games fetch page-gfx-screen.mjs. Each
-// guard has a mutant that drops it: PAGE_MUTANTS runs the page over an edited
-// copy of one page file. docs/security/gfx.md cites each check by its exact
-// name.
+// tests/gfx/screen-files.mjs says which games fetch page-gfx-screen.mjs.
+// tests/gfx/screen.c calls the native half with SDL's own insets, and
+// tests/gfx/screen-app.ts is played in a window (screen-native.ts) and in a
+// browser (screen-chromium.mjs). Each guard has a mutant that drops it:
+// PAGE_MUTANTS runs the page over an edited copy of one page file, and
+// C_MUTANTS runs screen.c over one edited copy of nish-gfx.c.
+// docs/security/gfx.md cites each check by its exact name.
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { runScript, writePages } from "./audio.js"
+import { gfxPrefix } from "./game.js"
+import { pageBuild } from "./passes.js"
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -455,8 +461,317 @@ const fileChecks = ({ check, buildDir }) => {
   )
 }
 
+/** The lines screen.c prints, in its order, and the rule each one is. */
+const C_RULES = [
+  ["saver", "keepAwake natively turns SDL's screen saver off"],
+  ["null", "a call with no window or no words to write answers -1"],
+  ["short", "a call with fewer than four words answers -1 and writes none"],
+  ["none", "a window nothing covers has four edges of 0"],
+  ["event", "a changed safe area is an event of the display"],
+  ["points", "SDL's insets are read left, top, right, bottom"],
+  ["double", "the native edges are device pixels at two pixels to a point"],
+  ["rounded", "a native edge is the nearest whole device pixel"],
+  ["nan", "a pixel density that is no number is read as 1"],
+  ["huge", "a pixel density past 16 is read as 1"],
+  ["past", "a native edge is at least 0 and at most the window's length"],
+]
+
+/** Expressions of nish-gfx.c that C_MUTANTS edits, each there once. */
+const C_AWAKE = "w != NULL && SDL_DisableScreenSaver()"
+const C_EVENT = "e.kind = NISHGFX_EVENT_DISPLAY_CHANGED"
+const C_REFUSED = "w == NULL || out == NULL || n < 4"
+const C_RIGHT = "(int64_t)width - r.x - r.w"
+const C_BOTTOM = "(int64_t)height - r.y - r.h"
+const C_COVERED = "points < 0 ? 0 : points < length ? points : length"
+const C_PIXELS = "round_i32((float)covered * density)"
+const C_DENSITY = "density > 0.0f && density <= 16.0f"
+
+/** A guard, the first line of screen.c that fails without it, the expression, and what it becomes. */
+const C_MUTANTS = [
+  ["the call that turns the screen saver off", "saver", C_AWAKE, "w != NULL"],
+  ["keepAwake's test for no window", "saver", C_AWAKE, "SDL_DisableScreenSaver()"],
+  ["the edges' test for no window", "null", C_REFUSED, "out == NULL || n < 4"],
+  ["the edges' test for no words", "null", C_REFUSED, "w == NULL || n < 4"],
+  ["the edges' count of words", "short", C_REFUSED, "w == NULL || out == NULL"],
+  [
+    "the safe area's event",
+    "event",
+    C_EVENT,
+    "e.kind = ev.type == SDL_EVENT_WINDOW_SAFE_AREA_CHANGED ? 0 : NISHGFX_EVENT_DISPLAY_CHANGED",
+  ],
+  ["the left inset from the right edge", "points", C_RIGHT, "(int64_t)width - r.w"],
+  ["the top inset from the bottom edge", "points", C_BOTTOM, "(int64_t)height - r.h"],
+  ["the pixel density", "double", C_PIXELS, "round_i32((float)covered)"],
+  ["the rounding", "rounded", C_PIXELS, "(int32_t)((float)covered * density)"],
+  ["the test for a density that is no number", "nan", C_DENSITY, "!(density <= 0.0f) && !(density > 16.0f)"],
+  ["the largest density", "huge", C_DENSITY, "density > 0.0f"],
+  ["the least edge", "past", C_COVERED, "points < length ? points : length"],
+  ["the most an edge covers", "past", C_COVERED, "points < 0 ? 0 : points"],
+]
+
+/** scripts/build.sh's list of what the two archives need. */
+const SYSTEM_LIBS =
+  process.platform === "darwin"
+    ? [
+        ..."Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore CoreAudio AudioToolbox"
+          .split(" ")
+          .flatMap((f) => ["-framework", f]),
+        "-weak_framework",
+        "UniformTypeIdentifiers",
+      ]
+    : ["-pthread", "-ldl", "-lm"]
+
+/** nish-gfx.c with each mutant picked by its number in NISH_GFX_MUTANT, or why not. */
+const editedShim = (source) => {
+  const missing = C_MUTANTS.map(([, , was]) => was).filter((was) => source.split(was).length !== 2)
+  const pick = `#include <stdlib.h>
+#include <string.h>
+static int mutant_is(const char *n) { const char *v = getenv("NISH_GFX_MUTANT"); return v && !strcmp(v, n); }
+`
+  // Two edits of one expression nest: no edit writes the expression back, so it stays there once.
+  return missing.length > 0
+    ? { text: null, why: `not in nish-gfx.c once: ${missing.join("; ")}` }
+    : {
+        text: C_MUTANTS.reduce(
+          (text, [, , was, to], i) => text.replace(was, () => `(mutant_is("${i}") ? (${to}) : (${was}))`),
+          `${pick}${source}`
+        ),
+        why: "",
+      }
+}
+
+/** tests/gfx/screen.c over nish-gfx.c as it is, and over each mutant. */
+const cChecks = ({ check, root, buildDir }, prefix) => {
+  const dir = path.join(buildDir, "gfx-screen-c")
+  fs.rmSync(dir, { recursive: true, force: true })
+  const shim = path.join(root, "runtime", "gfx")
+  const source = fs.readFileSync(path.join(shim, "nish-gfx.c"), "utf8")
+  const build = (name, { text, why }) => {
+    if (text === null) {
+      return { exe: null, why }
+    }
+    const at = path.join(dir, name)
+    fs.mkdirSync(at, { recursive: true })
+    fs.writeFileSync(path.join(at, "nish-gfx.c"), text)
+    const exe = path.join(at, "screen")
+    const built = spawnSync(
+      "clang",
+      [
+        "-O1",
+        ...["-I", at, "-I", shim, "-I", path.join(prefix, "include")],
+        path.join(root, "tests", "gfx", "screen.c"),
+        ...["-L", path.join(prefix, "lib"), "-lSDL3", "-lwgpu_native", ...SYSTEM_LIBS, "-o", exe],
+      ],
+      { encoding: "utf8", timeout: 120000 }
+    )
+    return built.status === 0 ? { exe, why: "" } : { exe: null, why: built.stderr }
+  }
+  /** The rules screen.c keeps over a build, in its order, and all it printed. */
+  const kept = ({ exe, why }, mutant) => {
+    if (exe === null) {
+      return { lines: [], said: why }
+    }
+    const env = { ...process.env, NISH_GFX_MUTANT: mutant }
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 60000, env })
+    const lines = C_RULES.map(([line]) => line).filter((line) =>
+      ran.stdout.split("\n").includes(`ok ${line}`)
+    )
+    return { lines, said: `status ${ran.status}: ${ran.stdout}${ran.stderr}` }
+  }
+  const shimmed = kept(build("shim", { text: source, why: "" }), "")
+  for (const [line, rule] of C_RULES) {
+    check(`gfx screen: ${rule}`, shimmed.lines.includes(line), shimmed.said)
+  }
+  const mutants = build("mutants", editedShim(source))
+  const none = kept(mutants, "none")
+  check(
+    "gfx screen: the edited shim with no edit picked keeps every rule",
+    none.lines.length === C_RULES.length,
+    none.said
+  )
+  for (const [i, [guard, fails]] of C_MUTANTS.entries()) {
+    const { lines, said } = kept(mutants, String(i))
+    const first = C_RULES.find(([line]) => !lines.includes(line))?.[0]
+    check(
+      `gfx screen: a shim that drops ${guard} fails "${fails}" first`,
+      none.lines.length === C_RULES.length && first === fails,
+      said
+    )
+  }
+}
+
+const NATIVE_EDGES = ["edges 0 0 0 0", "edges 47 5 11 21", "edges 0 0 0 0"]
+
+/** tests/gfx/screen-native.ts in a window under Xvfb, with keepAwake and without. */
+const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }, prefix) => {
+  if (!has("xvfb-run")) {
+    skip("gfx screen: xvfb-run is not on PATH, so tests/gfx/screen-native.ts is not run in a window")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-screen-window")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, "screen-native")
+  const built = spawnSync(nish, [path.join("tests", "gfx", "screen-native.ts"), "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check("gfx screen: tests/gfx/screen-native.ts links natively", built.status === 0, shown(built))
+  if (built.status !== 0) {
+    return
+  }
+  const run = (asked) => {
+    // SDL stops the screen saver for any window unless it is told not to.
+    const env = { ...process.env, NISH_GFX_AWAKE: asked, SDL_VIDEO_ALLOW_SCREENSAVER: "1" }
+    const ran = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 320x200x24", exe], {
+      encoding: "utf8",
+      timeout: 90000,
+      env,
+    })
+    return { ran, lines: ran.stdout.split("\n").filter((line) => /^(saver|edges) /.test(line)) }
+  }
+  const asleep = run("0")
+  if (asleep.ran.status === 77) {
+    skip(
+      `gfx screen: no GPU adapter answered (${asleep.ran.stdout.trim()}), so tests/gfx/screen-native.ts is not run`
+    )
+    return
+  }
+  const awake = run("1")
+  check(
+    "gfx screen: in a window, a game reads each edge SDL says is covered, and 0 once it is not",
+    awake.ran.status === 0 && same(awake.lines.slice(1), NATIVE_EDGES),
+    shown(awake.ran)
+  )
+  check(
+    "gfx screen: in a window, keepAwake stops the screen saver",
+    awake.ran.status === 0 && awake.lines[0] === "saver 0",
+    shown(awake.ran)
+  )
+  check(
+    "gfx screen: in a window, a game that does not set keepAwake leaves the screen saver as it was",
+    asleep.ran.status === 0 && asleep.lines[0] === "saver 1",
+    shown(asleep.ran)
+  )
+}
+
+/** What the covered page says is covered, in CSS pixels. */
+const COVERED = { top: 5, right: 11, bottom: 21, left: 47 }
+
+/** tests/gfx/screen-app.ts in Chromium, over a page whose insets are lengths and the page as it is. */
+const browserChecks = (helpers) => {
+  const { check, skip, buildDir } = helpers
+  const app = pageBuild(helpers, "screen-app.ts", "gfx-screen-app")
+  if (app === null) {
+    return
+  }
+  const dir = path.join(buildDir, "gfx-screen-browser")
+  fs.rmSync(dir, { recursive: true, force: true })
+  const inset = "env(safe-area-inset-${side},0px)"
+  const covered = writePages(
+    dir,
+    "covered",
+    [[inset, `env(nish-test-\${side},\${${JSON.stringify(COVERED)}[side]}px)`]],
+    HALF
+  )
+  const bare = writePages(dir, "bare", [], HALF)
+  const { got, why } =
+    covered.file === null || bare.file === null
+      ? { got: null, why: `${covered.why} ${bare.why}` }
+      : runScript(path.join(import.meta.dirname, "..", "screen-chromium.mjs"), [
+          app,
+          path.join(dir, "covered"),
+          path.join(dir, "bare"),
+        ])
+  if (got?.skip !== undefined) {
+    skip(`gfx screen: ${got.skip}, so tests/gfx/screen-app.ts is not played in a browser`)
+    return
+  }
+  const read = got === null ? why : JSON.stringify(got)
+  for (const [ratio, run, rows] of [
+    [
+      "one pixel ratio",
+      got?.one,
+      [
+        [47, 5, 11, 21],
+        [37, 0, 11, 21],
+      ],
+    ],
+    [
+      "two pixels to one",
+      got?.two,
+      [
+        [94, 10, 22, 42],
+        [74, 0, 22, 42],
+      ],
+    ],
+  ]) {
+    check(
+      `gfx screen: in a browser, a game reads its page's insets in canvas pixels at ${ratio}, and again when its canvas moves`,
+      run?.size?.join() === (run === got?.one ? "1,1" : "2,2") && same(run.rows, rows),
+      read
+    )
+  }
+  check(
+    "gfx screen: in a browser, a page the device covers nothing of has edges of 0",
+    same(got?.bare?.rows, [[0, 0, 0, 0]]),
+    read
+  )
+  check(
+    "gfx screen: in a browser, a game asks for one wake lock, which a lock given is held until the game stops",
+    same(got?.one?.asked, ["screen"]) && (got.one.lock === null || same(got.one.lock, [false, true])),
+    read
+  )
+  check(
+    "gfx screen: in a browser, the element that measures the insets goes when the game stops",
+    got?.one?.added === 1 && got.one.left === 0,
+    read
+  )
+}
+
+/** The slots std/gfx and runtime/page-gfx.mjs each spell. */
+const numberChecks = ({ check, root }) => {
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8")
+  const clock = read("std/gfx/clock.ts")
+  const page = read("runtime/page-gfx.mjs")
+  const number = (text, before) => Number(text.match(new RegExp(`^${before}\\s*(\\d+)`, "m"))?.[1])
+  for (const [what, name] of [
+    ["keepAwake", "APP_KEEP_AWAKE"],
+    ["landscape", "APP_LANDSCAPE"],
+  ]) {
+    const a = number(clock, `export const GFX_${name}: i32 =`)
+    const b = number(page, `const ${name} =`)
+    check(
+      `gfx screen: ${what}'s slot is one number in std/gfx and in the page`,
+      a > 0 && a === b,
+      `${a} and ${b}`
+    )
+  }
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
+  const { has, skip, root } = helpers
+  numberChecks(helpers)
   pageChecks(helpers)
   fileChecks(helpers)
+  if (!has("clang")) {
+    skip("gfx screen: clang not on PATH, so tests/gfx/screen.c and the games are not built")
+    return
+  }
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      "gfx screen: SDL3 and wgpu-native are not installed, so tests/gfx/screen.c and screen-native.ts are not run: run scripts/fetch-gfx.sh"
+    )
+  } else {
+    cChecks(helpers, prefix)
+    windowChecks(helpers, prefix)
+  }
+  if (!(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx screen: wasm-ld not on PATH, so tests/gfx/screen-app.ts is not built for a page")
+    return
+  }
+  browserChecks(helpers)
 }

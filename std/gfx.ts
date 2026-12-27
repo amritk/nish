@@ -1004,7 +1004,6 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   if (app.keepAwake) {
     native.keepAwake(gpu)
   }
-  native.safeEdges(gpu)
   return gfxLoop(gpu, native, app)
 }
 

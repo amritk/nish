@@ -395,14 +395,19 @@ static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
   w->count++;
 }
 
+/* Device pixels to one of the window's points; 1 for an answer no display has. */
+static float window_density(NishGfxWindow *w) {
+  float density = SDL_GetWindowPixelDensity(w->window);
+  return density > 0.0f && density <= 16.0f ? density : 1.0f;
+}
+
 /* Copies one SDL event into the ring as a NishGfxEvent, when it is one the
  * shim reports; answers whether it was queued. */
 static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
   const SDL_Event ev = *evp;
   /* SDL gives the mouse in the window's points; the game draws and reads
    * its size in device pixels, so the mouse is scaled to them. */
-  float density = SDL_GetWindowPixelDensity(w->window);
-  if (!(density > 0.0f) || density > 16.0f) density = 1.0f;
+  float density = window_density(w);
   {
     NishGfxEvent e;
     memset(&e, 0, sizeof e);
@@ -588,14 +593,13 @@ int32_t nishgfx_window_set_fullscreen(NishGfxWindow *w, int32_t on) {
 }
 
 int32_t nishgfx_window_keep_awake(NishGfxWindow *w) {
-  if (w == NULL) return -1;
-  return SDL_DisableScreenSaver() ? 0 : -1;
+  return w != NULL && SDL_DisableScreenSaver() ? 0 : -1;
 }
 
 /* `points` covered of an edge `length` points long, in device pixels. */
 static int32_t edge_pixels(int64_t points, int length, float density) {
-  if (points <= 0 || length <= 0) return 0;
-  return round_i32((float)(points < length ? points : length) * density);
+  int64_t covered = points < 0 ? 0 : points < length ? points : length;
+  return round_i32((float)covered * density);
 }
 
 int32_t nishgfx_window_safe_area(NishGfxWindow *w, int32_t *out, size_t n) {
@@ -603,8 +607,7 @@ int32_t nishgfx_window_safe_area(NishGfxWindow *w, int32_t *out, size_t n) {
   SDL_Rect r;
   int width = 0, height = 0;
   if (!SDL_GetWindowSafeArea(w->window, &r) || !SDL_GetWindowSize(w->window, &width, &height)) return -1;
-  float density = SDL_GetWindowPixelDensity(w->window);
-  if (!(density > 0.0f) || density > 16.0f) density = 1.0f;
+  float density = window_density(w);
   out[0] = edge_pixels(r.x, width, density);
   out[1] = edge_pixels(r.y, height, density);
   out[2] = edge_pixels((int64_t)width - r.x - r.w, width, density);
