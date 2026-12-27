@@ -627,16 +627,19 @@ export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): 
       addEnumsIn(table, t, named)
     }
   }
-  for (const t of structFieldTypes(compilation)) {
-    addEnumsIn(table, t, named)
+  for (const info of describedStructs(compilation)) {
+    for (const f of info.fields) {
+      addEnumsIn(table, f.type, named)
+    }
   }
   const out: HeaderEnum[] = []
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.enumList) {
       // An importer's list holds the same record, so the origin keeps one.
-      if (info.origin === unit.source && !info.isString && named.has(info.symbol)) {
-        out.push(new HeaderEnum(info, unit))
+      if (info.origin !== unit.source || info.isString || !named.has(info.symbol)) {
+        continue
       }
+      out.push(new HeaderEnum(info, unit))
     }
   }
   return out
@@ -665,21 +668,11 @@ const addEnumsIn = (table: TypeTable, t: i32, named: StringSet): void => {
 }
 
 /** True for a compact class, or a record with a field laid out as a 32-bit link (WP48). */
-export const holdsLink = (info: StructInfo): boolean => {
-  if (info.compact) {
-    return true
-  }
-  for (const f of info.fields) {
-    if (f.link) {
-      return true
-    }
-  }
-  return false
-}
+export const holdsLink = (info: StructInfo): boolean => info.compact || info.fields.some((f) => f.link)
 
-/** Every field type of every class and interface, for the `Result` definitions above. */
-export const structFieldTypes = (compilation: Compilation): i32[] => {
-  const out: i32[] = []
+/** Every class and interface whose fields the header writes out, in module order. */
+export const describedStructs = (compilation: Compilation): StructInfo[] => {
+  const out: StructInfo[] = []
   const vectored = structsHoldingVectors(compilation)
   const layouts = structsHoldingLayouts(compilation)
   for (const unit of compilation.modules) {
@@ -696,9 +689,7 @@ export const structFieldTypes = (compilation: Compilation): i32[] => {
       ) {
         continue
       }
-      for (const f of info.fields) {
-        out.push(f.type)
-      }
+      out.push(info)
     }
   }
   return out
@@ -862,7 +853,7 @@ class ResultUse {
  * order a header can emit them (a payload before the `Result` that carries
  * it).
  */
-const resultTypesUsed = (table: TypeTable, fns: ExternalFunction[], fields: i32[]): ResultUse[] => {
+const resultTypesUsed = (table: TypeTable, fns: ExternalFunction[], structs: StructInfo[]): ResultUse[] => {
   const uses: ResultUse[] = []
   const index = new StringMap()
   for (const fn of fns) {
@@ -880,8 +871,10 @@ const resultTypesUsed = (table: TypeTable, fns: ExternalFunction[], fields: i32[
   // A class field holding a `Result` is the pointer too, and the header
   // declares its struct so a host can follow it rather than being left with an
   // incomplete type.
-  for (const t of fields) {
-    noteResultTypes(table, uses, index, t, false)
+  for (const info of structs) {
+    for (const f of info.fields) {
+      noteResultTypes(table, uses, index, f.type, false)
+    }
   }
   return uses
 }
@@ -1832,8 +1825,12 @@ export const banner = (compilation: Compilation, flag: string, comment: string):
  * The `sizeof` assertion is there so a compiler that disagreed would fail the
  * build rather than mis-read a register.
  */
-export const resultDefinitions = (table: TypeTable, fns: ExternalFunction[], fields: i32[]): string[] => {
-  const uses = resultTypesUsed(table, fns, fields)
+export const resultDefinitions = (
+  table: TypeTable,
+  fns: ExternalFunction[],
+  structs: StructInfo[]
+): string[] => {
+  const uses = resultTypesUsed(table, fns, structs)
   const lines: string[] = []
   if (uses.length === 0) {
     return lines

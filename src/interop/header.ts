@@ -29,6 +29,7 @@ import {
   cPrototype,
   cStructName,
   cType,
+  describedStructs,
   ExternalFunction,
   guardStem,
   headerEnums,
@@ -37,7 +38,6 @@ import {
   pushAll,
   resultDefinitions,
   spaceAfter,
-  structFieldTypes,
   structsHoldingLayouts,
   structsHoldingVectors,
   tsKeyword,
@@ -375,7 +375,7 @@ export const generateHeader = (
   pushAll(lines, enumDefinitions(compilation, fns))
   pushAll(lines, structDefinitions(compilation))
 
-  pushAll(lines, resultDefinitions(table, fns, structFieldTypes(compilation)))
+  pushAll(lines, resultDefinitions(table, fns, describedStructs(compilation)))
 
   // A module's path is its identity in this compilation (`src/driver/compilation.ts`),
   // so comparing paths is comparing the units, without a nullable to narrow.

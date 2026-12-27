@@ -290,7 +290,7 @@ loop-push src/features/secret/secret.ts 1
 loop-push src/features/temporal/tzdata.ts 4
 loop-push src/interop/abi.ts 4
 loop-push src/interop/dts.ts 5
-loop-push src/interop/header.ts 3
+loop-push src/interop/header.ts 1
 loop-push src/interop/napi.ts 5
 loop-push src/interop/wasm.ts 16
 loop-push src/portability/numbers.ts 2

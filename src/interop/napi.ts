@@ -74,6 +74,7 @@ import {
   TypedView,
   typedView,
 } from "./abi"
+import { StructInfo } from "../checker/program"
 import {
   K_RESULT,
   T_BOOL,
@@ -1222,8 +1223,8 @@ export const generateNapiShim = (
   lines.push(`#include "${RUNTIME_HEADER}" /* runtime/; the napi profile adds it to the include path */`)
   // WP17: the `Result` types the bridged signatures mention, spelled exactly
   // as --emit-header spells them, since this file declares its own prototypes.
-  const noFields: i32[] = []
-  pushAll(lines, resultDefinitions(table, planned, noFields))
+  const noStructs: StructInfo[] = []
+  pushAll(lines, resultDefinitions(table, planned, noStructs))
   lines.push("")
   lines.push(`/* C ABI of the bridged ${LANGUAGE} functions (identical to --emit-header). */`)
   for (const p of plans) {
