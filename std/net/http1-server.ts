@@ -3279,7 +3279,22 @@ export class Http1Server {
    * @returns the new connection's slot, or a negative code as above
    */
   accept(): i32 {
-    const fd: i32 = tcpAccept(this.listener, this.peer)
+    return this.acceptFrom(this.peer)
+  }
+
+  /**
+   * As `accept`, with the client's address written into `peer` in
+   * `nish:net`'s 18-byte form: 16 address bytes, an IPv4 one mapped into
+   * IPv6, then the port, high byte first. It is written for a connection
+   * closed because every slot is busy (`H1_POOL_FULL`) too. Behind a proxy it
+   * is the proxy's address. A `NET_LISTEN_RING` listener does not learn it
+   * and writes zeros.
+   *
+   * @param peer at least 18 bytes, receiving the address; the server does not keep it. A shorter one is -22 before anything is accepted
+   * @returns the new connection's slot, or a negative code as `accept` answers
+   */
+  acceptFrom(peer: u8[]): i32 {
+    const fd: i32 = tcpAccept(this.listener, peer)
     if (fd < 0) {
       return fd
     }

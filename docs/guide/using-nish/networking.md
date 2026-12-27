@@ -100,6 +100,11 @@ until `netRead` does, and holds on to what `netWrite` could not send yet. The
 loop is level-triggered: anything you leave unread is reported again on the
 next `pollWait`.
 
+To log a client or limit how many connections it holds, accept with
+`Http1Server`'s `acceptFrom(peer)` instead of `accept()`. It writes the
+client's address into `peer`, an array of at least 18 bytes, in the form
+`netAddress` writes. Behind a proxy that is the proxy's address.
+
 The protocol servers in `nish/net` keep no timer of their own: your loop owns
 the clock. Call their `expire(monotonicNanos())` once a turn, with a
 `pollWait` timeout no longer than the shortest deadline, and they close what
