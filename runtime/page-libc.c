@@ -114,6 +114,7 @@ static struct block *list_find(uint32_t size) {
 static void block_free(struct block *b) {
     uint32_t size = size_of(b);
     struct block *next = block_at(b, size);
+    b->size = size; /* said here too, for a second free once `before` has taken it in */
     if (!(next->size & USED)) {
         list_remove(next);
         size += next->size;
@@ -146,8 +147,7 @@ static void block_trim(struct block *b, uint32_t size) {
 /* The bytes a block needs for `bytes` of payload, or 0 when no heap holds it. */
 static uint32_t block_size(size_t bytes) {
     if (bytes > NISH_C_HEAP_BYTES - 2 * HEADER) return 0;
-    uint32_t size = ((uint32_t)bytes + HEADER + 15u) & ~15u;
-    return size;
+    return ((uint32_t)bytes + HEADER + 15u) & ~15u;
 }
 
 static struct block *block_of(void *payload) {

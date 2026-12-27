@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { spawnSeed } from "../self/seed.js"
 import { standsAlone, typeCheckDeclarations } from "../typecheck.js"
+import { PAGE_LIBC_CODE_BUDGET } from "../runtime-budgets.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import {
   HAS_CLANG,
@@ -42,6 +43,7 @@ import {
   spawnNish,
   stripHeader,
   picks,
+  wasmHostLink,
 } from "./harness.js"
 
 export const termSections = async () => {
@@ -11503,6 +11505,307 @@ export const stdTermSections = () => {
       placed.status !== 0
         ? `exit ${placed.status}\n${placed.stderr}`
         : JSON.stringify(main === undefined ? null : piling)
+    )
+  }
+}
+
+export const pageCSections = () => {
+  if (!picks("pageC")) {
+    return
+  }
+  // ---- page-c: a page that links C sources ------------------------------------
+  //
+  // scripts/build.sh compiles a package's C into a wasm page (WP115 S1), against
+  // runtime/page-libc.c and a WASI sysroot's libc.a. The IR is written by hand,
+  // so nothing here waits on what the compiler makes of a `nish.link`, and Node
+  // is the page.
+  if (!selects("page-c")) {
+    return
+  }
+  if (!HAS_CLANG || !WASI_SYSROOT || !has("wasm-ld")) {
+    skip("skipped: page-c needs clang, wasm-ld and a WASI sysroot (set WASI_SYSROOT) to link C into a page")
+    return
+  }
+  const dir = path.join(root, "tests/page-c")
+  const at = (name) => path.join(dir, name)
+  const out = path.join(buildDir, "page-c")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  const runtime = (name) => path.join(root, "runtime", name)
+  const env = { ...process.env, WASI_SYSROOT }
+  const build = (inputs, output, flags) => wasmHostLink(inputs, ["-o", output, ...flags], env)
+  const page = (ll, name, flags, profile = "wasm-host") => {
+    const wasm = path.join(out, `${name}.wasm`)
+    return { wasm, run: build([at(ll), runtime("runtime-wasm.c")], wasm, ["--profile", profile, ...flags]) }
+  }
+  /** The module a build wrote, or undefined; `Module.imports` says what it asks for. */
+  const moduleOf = ({ wasm, run }) =>
+    run.status === 0 ? new WebAssembly.Module(fs.readFileSync(wasm)) : undefined
+  const instantiate = (module) => new WebAssembly.Instance(module, {}).exports
+  /** What a page answers, or what stopped it: a trap is an answer here. */
+  const answer = (call) => {
+    try {
+      return call()
+    } catch (error) {
+      return String(error)
+    }
+  }
+  const linkFile = (name, args) => {
+    const file = path.join(out, name)
+    fs.writeFileSync(file, args.map((arg) => `${arg}\n`).join(""))
+    return file
+  }
+
+  // Two C files, one of them with a header and a define of its own.
+  const twoFiles = [
+    ...["--link-source", at("twice.c"), "--link-include", at("include"), "--link-define", "WANTED=2"],
+    ...["--link-source", at("report.c"), "--link-lib", "m"],
+  ]
+  // What a page exports of the runtime, whether it links C or not.
+  const arena = [
+    "nish_arena_mark",
+    "nish_arena_release",
+    "nish_alloc_array",
+    "nish_reset_arena",
+    "nish_free_arena",
+  ]
+  const viaFile = linkFile("two.link", twoFiles)
+  for (const [profile, how, flags] of [
+    ["wasm", "the flags themselves", twoFiles],
+    ["wasm-host", "the flags themselves", twoFiles],
+    ["wasm-host", "a --link-file", ["--link-file", viaFile]],
+    ["wasm-host", "--opt speed --cpu simd128", [...twoFiles, "--opt", "speed", "--cpu", "simd128"]],
+  ]) {
+    const built = page("main.ll", `two-${profile}`, flags, profile)
+    const module = moduleOf(built)
+    const answered = module && answer(() => instantiate(module).run(20))
+    check(
+      `page-c: IR that calls two C files runs under --profile ${profile}, given ${how}`,
+      answered === 41,
+      `run(20) = ${answered}\n${shown(built.run)}`
+    )
+    const names = module ? WebAssembly.Module.exports(module).map((each) => each.name) : []
+    check(
+      `page-c: that page (${profile}, ${how}) exports what its IR defines and imports nothing`,
+      module !== undefined &&
+        names.filter((name) => !arena.includes(name)).join(" ") === "memory run" &&
+        WebAssembly.Module.imports(module).length === 0,
+      `exports: ${names.join(" ")}\n${shown(built.run)}`
+    )
+  }
+
+  // --link-file is a native link's too, and an empty one is a program with no C.
+  const native = path.join(out, "native")
+  const nativeFile = linkFile("native.link", twoFiles.slice(0, 6))
+  const nativeBuild = build([at("native.ll"), runtime("runtime.c")], native, [
+    ...["--profile", "debug", "--link-file", nativeFile],
+  ])
+  const nativeRun = nativeBuild.status === 0 ? spawnSync(native, { encoding: "utf8" }) : nativeBuild
+  check(
+    "page-c: a native link reads the same --link-file",
+    nativeRun.status === 42,
+    `${shown(nativeBuild)}\n${shown(nativeRun)}`
+  )
+  const empty = linkFile("empty.link", [])
+  const bare = fs.mkdtempSync(path.join(out, "bare-"))
+  const bareLl = path.join(bare, "bare.ll")
+  fs.writeFileSync(bareLl, "define i32 @run() {\n  ret i32 7\n}\n")
+  const bareBuild = (name, flags) => {
+    const wasm = path.join(bare, name)
+    const run = build([bareLl, runtime("runtime-wasm.c")], wasm, ["--profile", "wasm-host", ...flags])
+    return { run, bytes: run.status === 0 ? fs.readFileSync(wasm) : Buffer.alloc(0) }
+  }
+  const without = bareBuild("without.wasm", [])
+  const withEmpty = bareBuild("with.wasm", ["--link-file", empty])
+  check(
+    "page-c: an empty --link-file leaves a page with the bytes it has without one",
+    without.bytes.length > 0 && without.bytes.equals(withEmpty.bytes),
+    `${without.bytes.length} and ${withEmpty.bytes.length} bytes\n${shown(withEmpty.run)}`
+  )
+
+  const llvmSize = ["llvm-size", "llvm-size-18"].find(has)
+  if (llvmSize === undefined) {
+    skip("llvm-size not installed: runtime/page-libc.c's CODE budget is not measured")
+  } else {
+    // The flags are build.sh's own line, so the row measures what a page links.
+    const flags = (
+      /^\s*page_compile=\((.*)\)$/m.exec(fs.readFileSync(path.join(root, "scripts/build.sh"), "utf8"))?.[1] ??
+      ""
+    )
+      .replace('"$sysroot"', WASI_SYSROOT)
+      .replace('"$page_libc"', runtime("page-libc"))
+      .split(" ")
+    const object = path.join(out, "page-libc.o")
+    const compiled = spawnSync(
+      process.env.CC || "clang",
+      [...flags, "-Oz", "-c", runtime("page-libc.c"), "-o", object],
+      { encoding: "utf8" }
+    )
+    const size = compiled.status === 0 ? spawnSync(llvmSize, ["-A", object], { encoding: "utf8" }) : compiled
+    const bytes = Number(/^CODE\s+(\d+)/m.exec(size.stdout)?.[1] ?? Number.NaN)
+    check(
+      `page-c: runtime/page-libc.c's CODE at -Oz fits the ${PAGE_LIBC_CODE_BUDGET} byte budget`,
+      bytes <= PAGE_LIBC_CODE_BUDGET,
+      Number.isNaN(bytes)
+        ? shown(size)
+        : `CODE ${bytes}: shrink the addition, or raise PAGE_LIBC_CODE_BUDGET with its docs/wp7-runtime.md row`
+    )
+  }
+
+  // The heap, the host's stand-ins and the one-thread pthreads, asked from C.
+  // Each check answers the line that failed, so the line is what a failure shows.
+  const library = page("library.ll", "library", [
+    ...["--c-heap", "1"],
+    ...["heap.c", "host.c", "threads.c"].flatMap((name) => ["--link-source", at(name)]),
+  ])
+  const libraryModule = moduleOf(library)
+  check(
+    "page-c: C that allocates, prints, asks the time and locks links with no import left",
+    libraryModule !== undefined && WebAssembly.Module.imports(libraryModule).length === 0,
+    shown(library.run)
+  )
+  if (libraryModule !== undefined) {
+    const lib = instantiate(libraryModule)
+    for (const [name, file, what] of [
+      ["checkHeap", "heap.c", "malloc, calloc, realloc, free and aligned_alloc keep their contracts"],
+      ["checkHost", "host.c", "output is taken, and a clock, a file or a variable is not there"],
+      ["checkThreads", "threads.c", "pthreads and semaphores answer for one thread"],
+    ]) {
+      const line = answer(lib[name])
+      check(`page-c: ${what}`, line === 0, `tests/page-c/${file}:${line}`)
+    }
+    const before = lib.memory.buffer.byteLength
+    const blocks = lib.spend(1000)
+    const rounds = answer(() => lib.churn(20000))
+    check(
+      "page-c: 20,000 rounds of malloc, printf and free leave memory and the heap as they were",
+      rounds === 20000 &&
+        blocks > 1000 &&
+        lib.spend(1000) === blocks &&
+        lib.memory.buffer.byteLength === before,
+      `${rounds} rounds, ${blocks} then ${lib.spend(1000)} blocks, ${before} then ${lib.memory.buffer.byteLength} bytes`
+    )
+    for (const [which, what] of [
+      "locking a mutex twice",
+      "waiting on a condition nobody can signal",
+      "waiting on an empty semaphore",
+      "freeing a block twice",
+      "exit",
+      "freeing a block twice after it joined the one before",
+      "a stack that is spent",
+    ].entries()) {
+      const stopped = answer(() => instantiate(libraryModule).misuse(which))
+      check(`page-c: ${what} traps`, /RuntimeError/.test(String(stopped)), String(stopped))
+    }
+  }
+
+  // What a page has not, refused by the name of the call the C reaches.
+  const refusal = (define) =>
+    page("refused.ll", `refused-${define}`, ["--link-source", at("refused.c"), "--link-define", define])
+  const reachesNone = refusal("NONE")
+  check(
+    "page-c: a call that nothing reaches refuses no page",
+    answer(() => instantiate(moduleOf(reachesNone)).run()) === 7,
+    shown(reachesNone.run)
+  )
+  const noDefinition = (name) =>
+    `error: nothing in the page defines ${name}: the source that does belongs in the package's nish.link sources`
+  for (const [define, message] of [
+    ["OPENS_FILE", "error: path_open: the C opens or reads a file, which a page has none of"],
+    ["READS_INPUT", "error: fd_read: the C opens or reads a file, which a page has none of"],
+    ["USES_NETWORK", "error: sock_recv: the C uses the network; use `nish/host/fetch` or `nish/host/socket`"],
+    ["POLLS", "error: poll_oneoff: the C calls it, and a page has nothing that answers"],
+    ["ASKS_HOST", "error: page.ask: the C imports it, and only a page's Nish asks its host for anything"],
+    ["UNDEFINED", noDefinition("somewhere_else")],
+    ["JUMPS", noDefinition("setjmp")],
+  ]) {
+    const { wasm, run } = refusal(define)
+    check(
+      `page-c: C that reaches ${define} is refused by name, and leaves no page`,
+      run.status === 2 && run.stderr.includes(message) && !fs.existsSync(wasm),
+      shown(run)
+    )
+  }
+
+  // A module the check cannot read is refused, not taken for one that imports nothing.
+  const cut = path.join(out, "cut.wasm")
+  fs.writeFileSync(cut, Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 5, 1]))
+  const cutRun = spawnSync(process.execPath, [runtime("page-libc/check.mjs"), cut], { encoding: "utf8" })
+  check(
+    "page-c: a module cut short is no module without imports",
+    cutRun.status !== 0 && cutRun.stderr.includes("section 0 runs past the end of the module"),
+    shown(cutRun)
+  )
+
+  // Flags a page cannot take. None of these gets as far as a link, but the last two.
+  const oneSource = ["--link-source", at("report.c")]
+  const hostObject = path.join(out, "host.o")
+  spawnSync(process.env.CC || "clang", ["-c", at("count.c"), "-o", hostObject])
+  for (const [flags, message] of [
+    [["--link-lib", "z"], "--link-lib z: a page has no system libraries to link"],
+    [["--link-dir", "/opt"], "a page has none: name the library's sources with --link-source instead"],
+    [["--link-framework", "Metal"], "a page has none: name the library's sources"],
+    [["--link-rpath", "/opt"], "a page has none: name the library's sources"],
+    [["--threads", ...oneSource], "a --threads page cannot link C: its C library has one thread"],
+    [["--c-heap", "4"], "--c-heap is malloc's memory in a page that links C"],
+    ...["0", "1025", "x"].map((mib) => [
+      ["--c-heap", mib, ...oneSource],
+      `--c-heap takes a whole number of MiB from 1 to 1024, not '${mib}'`,
+    ]),
+    [["--link-file", path.join(out, "missing.link")], "missing.link' is not a file"],
+    [["--link-file", linkFile("other.link", ["--opt", "speed"])], "has '--opt' where a --link- flag belongs"],
+    [["--link-file", linkFile("short.link", ["--link-lib"])], "ends after --link-lib, which takes a value"],
+    [
+      ["--memory", "4", ...twoFiles],
+      "the page's C heap takes 16 MiB of its --memory 4: name a smaller --c-heap or a larger --memory",
+    ],
+    [
+      ["--link-prebuilt", hostObject],
+      "a page links wasm: build that --link-prebuilt with --target=wasm32-wasi",
+    ],
+  ]) {
+    const { run } = page("main.ll", "flags", flags)
+    check(
+      `page-c: ${flags
+        .slice(0, 2)
+        .map((flag) => path.basename(flag))
+        .join(" ")} is refused: ${message}`,
+      run.status === 2 && run.stderr.includes(message),
+      shown(run)
+    )
+  }
+
+  // Constructors: the loader calls `_initialize`, which runs them once. Where a
+  // page names no `__wasm_call_ctors` the linker runs them before every call.
+  const object = path.join(out, "count.o")
+  const archive = path.join(out, "libcount.a")
+  const compiled = spawnSync(
+    process.env.CC || "clang",
+    ["--target=wasm32-wasi", `--sysroot=${WASI_SYSROOT}`, "-O2", "-c", at("count.cpp"), "-o", object],
+    { encoding: "utf8" }
+  )
+  const archiver = ["llvm-ar", "llvm-ar-18"].find(has) ?? "ar"
+  const archived = spawnSync(archiver, ["rcs", archive, object], { encoding: "utf8" })
+  for (const [what, flags] of [
+    ["a C++ archive", ["--link-prebuilt", archive]],
+    ["a C source", ["--link-source", at("count.c")]],
+  ]) {
+    const built = page("count.ll", `count-${path.extname(flags[1]).slice(1)}`, flags)
+    const module = moduleOf(built)
+    const page1 = module && instantiate(module)
+    const first = page1 && answer(page1.run)
+    const counts = page1 && [first]
+    if (page1 !== undefined) {
+      answer(page1._initialize)
+      answer(page1._initialize)
+      for (let i = 0; i < 10; i++) {
+        counts.push(answer(page1.run))
+      }
+    }
+    check(
+      `page-c: the constructor of ${what} runs once, when the loader calls _initialize`,
+      counts?.join(" ") === `0${" 1".repeat(10)}`,
+      `counts: ${counts?.join(" ")}\n${shown(compiled)}\n${shown(archived)}\n${shown(built.run)}`
     )
   }
 }

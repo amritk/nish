@@ -1242,7 +1242,7 @@ find_wasi_sysroot() {                  # <who>: sets `sysroot`
     exit 2
   fi
 }
-find_wasi_builtins() {                 # <who>: sets `libs`, empty when clang finds the archive itself
+find_wasi_builtins() {                 # <who>: sets `builtins`, the archive, and `libs`, empty when clang finds it itself
   local f
   # clang links compiler-rt's wasm32 builtins from its resource dir (wasi-sdk and Debian's
   # libclang-rt-<ver>-dev-wasm32 put it there); wasi-libc's strtoll needs its __multi3.
@@ -1250,10 +1250,11 @@ find_wasi_builtins() {                 # <who>: sets `libs`, empty when clang fi
   # unpacked next to the sysroot, or WASI_BUILTINS=<file>, and name libc explicitly
   # (wasi-libc's libc.a includes libm) so clang stops looking for the archive itself.
   libs=()
-  if [ ! -f "$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a" ]; then
+  builtins="$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a"
+  if [ ! -f "$builtins" ]; then
     for f in "${WASI_BUILTINS:-}" "$sysroot/lib/wasm32-wasi/libclang_rt.builtins-wasm32.a" \
              "$sysroot/lib/libclang_rt.builtins-wasm32.a" "$sysroot"/../libclang_rt.builtins-wasm32*/libclang_rt.builtins-wasm32.a; do
-      if [ -n "$f" ] && [ -f "$f" ]; then libs=(-nodefaultlibs -lc "$f"); break; fi
+      if [ -n "$f" ] && [ -f "$f" ]; then builtins=$f; libs=(-nodefaultlibs -lc "$f"); break; fi
     done
     if [ ${#libs[@]} -eq 0 ]; then
       echo "error: $1 needs compiler-rt's wasm32 builtins (libclang_rt.builtins-wasm32.a) and clang has none." >&2
@@ -1624,13 +1625,14 @@ run_page_link() {
 # is a constructor for it to call, so a page with none exports nothing of C's. A
 # --link-prebuilt always has it, so what a library holds is not guessed at.
 link_page_c() {
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
   if [ ${#link_prebuilt[@]} = 0 ]; then
     run_page_link "-Wl,-Map=$work/page.map"
-    if ! grep -q '(__wasm_call_ctors)' "$work/page.map"; then check_page_c; return; fi
+    if ! grep -q '(__wasm_call_ctors)' "$work/page.map"; then return; fi
   fi
   run_page_link -Wl,--export=_initialize
-  check_page_c
 }
+# Refuses a page that still imports what its C asked for.
 check_page_c() {
   local i lls=()
   for i in "${inputs[@]}"; do
@@ -2013,16 +2015,8 @@ case "$profile${lib:+ library}" in
     # bitcode, so the code generator's own calls find its malloc.
     page_objects=()
     if [ "$page_c" = 1 ]; then
-      page_libs=()
       find_wasi_builtins "a page that links C"
-      if [ ${#libs[@]} = 0 ]; then
-        page_libs=("$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a")
-      else
-        page_libs=("${libs[${#libs[@]}-1]}")
-      fi
-      page_libs=("$("$CC" --target=wasm32-wasi --sysroot="$sysroot" -print-file-name=libc.a)" "${page_libs[@]}")
-      page_own=("${page_compile[@]}" "${wasm_sqlite_level[@]}" "-DNISH_C_HEAP_BYTES=$((${c_heap_mib:-16} * 1048576))")
-      "$CC" "${page_own[@]}" -c "$page_libc.c" -o "$work/page-libc.o" &
+      "$CC" "${source_compile[@]}" "-DNISH_C_HEAP_BYTES=$((${c_heap_mib:-16} * 1048576))" -c "$page_libc.c" -o "$work/page-libc.o" &
       pids+=("$!")
       page_objects=("$work/page-libc.o")
       for ((n = 0; n < ${#link_sources[@]}; n++)); do
@@ -2031,22 +2025,11 @@ case "$profile${lib:+ library}" in
         pids+=("$!")
         page_objects+=("$work/link$n.o")
       done
-      join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
-      page_objects+=(${link_prebuilt[@]+"${link_prebuilt[@]}"} "${page_libs[@]}")
+      # link_page_c waits for them, while the Nish side compiles.
+      page_objects+=(${link_prebuilt[@]+"${link_prebuilt[@]}"}
+        "$("$CC" --target=wasm32-wasi --sysroot="$sysroot" -print-file-name=libc.a)" "$builtins")
     fi
-    if [ "$page_c" = 1 ]; then
-      :                                # exports what the .ll defines, as wasm-host does, below
-    elif [ "$profile" = wasm ] && [ "$debug" = 1 ]; then
-      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
-      "$CC" --target=wasm32-unknown-unknown -nostdlib \
-        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
-    elif [ "$profile" = wasm ]; then
-      "$CC" "${wasm_compile[@]}" \
-        ${tls[@]+"${tls[@]}"} \
-        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
-    fi
+    # A page with C exports what the .ll defines under either profile.
     if [ "$profile" = wasm-host ] || [ "$page_c" = 1 ]; then
       # Panic sites (WP50 stage 3). For a program whose loader guards panics
       # the compiler tags each call of a runtime panic `!nish.site !{i32 N}`
@@ -2295,7 +2278,7 @@ case "$profile${lib:+ library}" in
         page_link=("$CC" --target=wasm32-unknown-unknown -nostdlib
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"}
           ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")
-        if [ "$page_c" = 1 ]; then link_page_c; else "${page_link[@]}"; fi
+        if [ "$page_c" = 1 ]; then link_page_c; check_page_c; else "${page_link[@]}"; fi
         if [ "$wasm_memories" = 2 ]; then
           # A --memory build's memory 1 is fixed as memory 0 is: it never
           # grows, so the page's views of it are never detached.
@@ -2344,6 +2327,16 @@ case "$profile${lib:+ library}" in
           printf ']);\n'
         } > "$inline_to"
       fi
+    elif [ "$debug" = 1 ]; then
+      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
+      "$CC" --target=wasm32-unknown-unknown -nostdlib \
+        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+    else
+      "$CC" "${wasm_compile[@]}" \
+        ${tls[@]+"${tls[@]}"} \
+        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
     fi ;;
   wasi)
     find_wasi_sysroot "the wasi profile"

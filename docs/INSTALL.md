@@ -101,6 +101,14 @@ Node's built-in `node:wasi` runs the module (argv, stdout, exit code and the
 working directory behave as natively); `npm test` prints
 `skipped: no WASI sysroot` and moves on when none is installed.
 
+#### C in a page
+
+A `wasm` or `wasm-host` page that links C sources (`scripts/build.sh
+--link-source`, `--link-prebuilt` or `--link-file`) needs the same sysroot and
+builtins, found the same way: the C is compiled with the sysroot's headers and
+linked with its `libc.a`. The page itself needs no WASI host, and a page with
+no C needs neither.
+
 ### Windows
 
 Windows is not supported natively yet: `scripts/build.sh` is a bash script
@@ -571,6 +579,6 @@ is always safe.
   IR is target-neutral and clang fills in the host triple.
 - `the wasm profile needs wasm-ld` -- install `lld` (`lld-18` on Debian,
   bundled with Homebrew `llvm@18`).
-- `the wasi profile needs a WASI sysroot` / `needs compiler-rt's wasm32
-  builtins` -- install them as in the WASI section above, or point
+- `the wasi profile needs a WASI sysroot`, `a page that links C needs a WASI
+  sysroot` / `needs compiler-rt's wasm32 builtins` -- install them as in the WASI section above, or point
   `WASI_SYSROOT` (a directory) and `WASI_BUILTINS` (the `.a` file) at them.

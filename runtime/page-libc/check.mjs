@@ -61,6 +61,7 @@ const imports = (wasm) => {
   while (at < wasm.length) {
     const section = number();
     const end = number() + at;
+    if (end > wasm.length) throw new Error(`section ${section} runs past the end of the module`);
     if (section === 2) {
       for (let left = number(); left > 0; left--) {
         const module = text();
