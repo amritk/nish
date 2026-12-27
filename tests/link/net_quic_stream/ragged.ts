@@ -234,8 +234,43 @@ const sendChecks = (t: Suite): void => {
   );
 };
 
+/** Puts what stream data is waiting in packets that nothing reads. */
+const putAll = (s: QuicStreams, packet: u8[]): void => {
+  s.beginPacket();
+  while (s.putNextChunk(packet, n32(0), n32(400)) > 0) {
+    s.beginPacket();
+  }
+};
+
+/** A mark set by an out-of-order acknowledgement stands for its own lap of the ring only. */
+const lapChecks = (t: Suite): void => {
+  const s = raggedTable();
+  const id: i64 = n64(4);
+  const data: u8[] = pattern(n32(2000));
+  const packet: u8[] = new Array<u8>(n32(400));
+  s.prime(n32(1200));
+  s.onStream(id, n64(0), data, n32(0), n32(0), false);
+  const first: i32 = s.write(id, data, n32(0), n32(1000), false);
+  putAll(s, packet);
+  s.chunkAcked(id, n64(500), n32(500), false);
+  s.chunkAcked(id, n64(0), n32(500), false);
+  const stream: QuicStream | null = raggedStream(s, id);
+  t.ok(
+    "the far half then the near half of a flight are acknowledged",
+    first === n32(1000) && stream !== null && stream.sendBase === n64(1000)
+  );
+  const second: i32 = s.write(id, data, n32(1000), n32(1000), false);
+  putAll(s, packet);
+  s.chunkAcked(id, n64(1000), n32(600), false);
+  t.ok(
+    "the next lap of the ring owes the bytes that lie where the far half was",
+    second === n32(1000) && stream !== null && stream.sendBase === n64(1600)
+  );
+};
+
 /** Every check of this file. */
 export const raggedChecks = (t: Suite): void => {
   receiveChecks(t);
   sendChecks(t);
+  lapChecks(t);
 };

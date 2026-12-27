@@ -1741,8 +1741,11 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  * were 4 (#4095, `QUIC_CONN_PACKET_STREAMS`): the application space keeps 21
  * bytes a frame for each of its 129 rows, so that a lost packet's streams go
  * again.
+ *
+ * Moved to **189,088 bytes** (+8) by the count of walks `bufferBlocked` makes
+ * (#4098), which `link/net_quic_recovery` reads to pin that a packet costs none.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 189080
+export const HTTP3_SERVER_SLOT_BYTES = 189088
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
