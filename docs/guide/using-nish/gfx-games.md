@@ -1648,17 +1648,13 @@ A bot rides your runner until you first turn, and again after ten seconds
 with no turn.
 
 The frame is fifteen draws. `setup` declares everything they use: a scene
-target of [float colour with depth](#bright-colours-and-depth), five bloom
-targets that halve from a half to a thirty-second of the window, and two
-storage buffers.
+target of [float colour with depth](#bright-colours-and-depth), a
+[bloom](gfx-shaders.md#a-glow-around-bright-parts) of five levels, which halve
+from a half to a thirty-second of the window, and two storage buffers.
 
 ```ts
 keep(ID_HDR, gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM, gfxTargetScaled(2, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 1, gfxTargetScaled(4, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 2, gfxTargetScaled(8, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 3, gfxTargetScaled(16, GFX_FORMAT_RGBA16F))
-keep(ID_BLOOM + 4, gfxTargetScaled(32, GFX_FORMAT_RGBA16F))
+gfxBloomSetup(LEVELS)
 keep(ID_INSTANCES, gfxStorage(INSTANCE_ROWS * ROW_BYTES))
 keep(ID_SEGMENTS, gfxStorage(TRAIL_ROWS * ROW_BYTES))
 ```
@@ -1685,38 +1681,22 @@ gfxStorageBind(id(ID_SEGMENTS))
 gfxDrawInstanced(id(ID_TRAILS), 36, TRAIL_ROWS)
 ```
 
-The bloom goes down five levels and back up four. Each level down is a
-13-tap filter of the level above. The first reads the scene and keeps only
-what is brighter than the threshold in uniform float 23; the rest keep
-everything. Each level up adds a 3 by 3 tent of the level below onto the one
-above it, with `GFX_LOAD_KEEP` and `GFX_BLEND_ADD`.
+The bloom is one call. It draws nine times, down five levels and back up four,
+and answers the target that holds the glow of what is brighter than the
+threshold:
 
 ```ts
-let from: i32 = hdr
-for (let i: i32 = 0; i < LEVELS; i++) {
-  const level: i32 = id(ID_BLOOM + i)
-  gfxPass(level, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
-  gfxBind(1, from)
-  gfxDraw(id(ID_DOWN), 3)
-  gfxUniform(23, 0.0)
-  from = level
-}
-for (let i: i32 = LEVELS - 1; i > 0; i--) {
-  gfxPass(id(ID_BLOOM + i - 1), GFX_LOAD_KEEP, 0.0, 0.0, 0.0, 1.0)
-  gfxBind(1, id(ID_BLOOM + i))
-  gfxDraw(id(ID_UP), 3)
-}
+const glow: i32 = gfxBloom(hdr, THRESHOLD)
 ```
 
-The final pass is one full-screen triangle into the scene. It adds the
-bloom's top level to the float scene, maps the sum through the ACES curve
-and encodes sRGB once: in the shader, or by the scene target when its
-format already does.
+The final pass is one full-screen triangle into the scene. It adds the glow to
+the float scene, maps the sum through the ACES curve and encodes sRGB once: in
+the shader, or by the scene target when its format already does.
 
 ```ts
 gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
 gfxBind(1, hdr)
-gfxBind(2, id(ID_BLOOM))
+gfxBind(2, glow)
 gfxUniform(28, toF64(gfxPassWidth()))
 gfxUniform(29, toF64(gfxPassHeight()))
 gfxDraw(id(ID_FINAL), 3)
@@ -1735,7 +1715,7 @@ gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, floats)
 ```
 
 The page entry, `examples/gfx/demos/web/trails.ts`, sets
-`app.maxPixelRatio = 1.5`. Ten of the frame's draws fill a whole target, so
+`app.maxPixelRatio = 1.5`. Eleven of the frame's draws fill a whole target, so
 a phone's ratio of 3 would cost four times the pixels of 1.5.
 
 Besides the harness's flags, the demo takes these:

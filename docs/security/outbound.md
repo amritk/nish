@@ -33,7 +33,7 @@ four are open (OB-5 to OB-7 and OB-9, Low).
 | File | Functions |
 | --- | --- |
 | `std/net/outbound.ts` | `OutboundPolicy` (`allowHost`, `permit`), `outboundAddressPublic`, `outboundAddressAllowed`, `outboundFilter`, `outboundHostAllowed`, `outboundAddressText`; and the helpers (`outboundText`, `outboundSixteen`, `outboundPublic`, `outboundPermitted`, `outboundMapped`, `outboundCarriedV4`, `outboundV4Public`, `outboundZeros`, `outboundPrefixMatch`, `outboundDecimal`, `outboundIsLiteral`, `outboundLower`, `outboundTrimDot`) |
-| `std/net/fetch.ts` | The policy's hooks only: `HttpOptions.outbound`, `HTTP_E_BLOCKED`, `httpClientHostRefusal`, the policy branch of `FetchSyncClient.dial`, the proxy choice and the kept-connection reuse test in `FetchSyncClient.open` (`FetchSyncClient.routePolicy`, `httpClientSamePolicy`), the hop check in `FetchSyncClient.fetch`, and `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`. The rest of the client is [`fetch.md`](fetch.md)'s |
+| `std/net/fetch.ts` | The policy's hooks only: `HttpOptions.outbound`, `HTTP_E_BLOCKED`, `httpClientHostRefusal`, the policy branch of `FetchSyncClient.dial`, the proxy choice and the kept-connection reuse test in `FetchSyncClient.open` (`FetchSyncClient.routePolicy`, `httpClientSamePolicy`), the same test for the HTTP/2 connection a `FetchPool` shares (`HttpClientOrigin.matches`), the hop check in `FetchSyncClient.fetch`, and `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`. The rest of the client is [`fetch.md`](fetch.md)'s |
 
 Out of scope: the stub resolver of `std/net/dns-resolver.ts` and the address
 parser `dnsParseAddress` ([`dns.md`](dns.md)), whose answer the policy

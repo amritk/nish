@@ -259,6 +259,12 @@ export class Servers {
         end = toI32(site.got[slot].indexOf("\r\n\r\n"));
         continue;
       }
+      if (line.startsWith("GET /to-h2 ")) {
+        const moved: u8[] = asciiBytes(`HTTP/1.1 302 Found\r\nLocation: https://localhost:${this.h2.port}/a\r\nContent-Length: 0\r\n\r\n`);
+        site.server.write(slot, moved, 0, toI32(moved.length));
+        end = toI32(site.got[slot].indexOf("\r\n\r\n"));
+        continue;
+      }
       this.reply(site, slot, line);
       end = toI32(site.got[slot].indexOf("\r\n\r\n"));
     }
