@@ -447,14 +447,18 @@ the bumps on them, are made from noise at start.
    camera may see, and one draw a shape draws those of its kind into an
    `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
    the sun and the lamps within ten metres, and `gfxShadowSoft` for the sun's
-   shadow. The shader reads each picture four times along the view, at a level it
-   works out itself, because devices filter a slanted picture differently. A slow
+   shadow. On the stone and metal themselves it reads each picture one to four times,
+   more the steeper the slant, at a level it works out itself, because devices
+   filter a slanted picture differently. A slow
    change of tone hides that the pictures repeat. The sky is one
    triangle behind it all, with clouds from `gfxFbm2`.
 3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
 4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,
    where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`
-   hides the steps between two dark shades.
+   hides the steps between two dark shades. The scene's target has one sample a
+   pixel, so this pass also smooths edges: where the pixels around one differ in
+   brightness, it mixes in two reads along the edge. In a browser that draws on
+   the processor that is cheaper than a target of four samples.
 
 `gfxBloom` answers -1 when it cannot draw, and -1 names no target to read. The
 last pass then binds the scene in the place of the glow and adds none of it.

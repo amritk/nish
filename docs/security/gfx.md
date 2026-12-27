@@ -874,10 +874,6 @@ Two guards are read from the code and are untested:
   the four rows of its tables. No check counts the writes, and no run
   reaches the clamp, because `naveRunQuality` refuses such a value first.
 
-A tap or a click that a person ends in the very frame the window loses focus
-also chooses nothing: its records are the same as those the host sends for a
-finger or a button that was held.
-
 The frame itself is checked, not trusted. "gfx: nave.ts's frame at 320x180
 from the camera's first pose matches tests/gfx/grids/nave.txt on a 64x36
 grid" holds it, and both mutants of "gfx: a nave.ts with X draws a frame
@@ -1627,10 +1623,17 @@ below. Each row's check failed against the mutant it names, which was run in a s
 | The camera's goal stays from 0.1 to 0.95 of a radian up and from 6 to 12 units out, whatever a drag, a pinch or the wheel asks | the two clamps in `courtyardCameraStep` (`examples/gfx/demos/courtyard-camera.ts`) | "gfx: in the courtyard a long drag down and the wheel up stop at the highest, nearest view" and its twin for the lowest and farthest; both fail with either clamp removed |
 | A press on a sphere that a block hides chooses nothing | `hidden` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: a click on a courtyard sphere past a block chooses it, and one on the block before it does not", which fails with `hidden` answering false |
 | A button or a finger that is down when the window loses focus turns nothing after and chooses nothing. The hosts send its release first and the focus record second, in the same frame, so a finger's tap waits until the frame's records are read, and a mouse click of such a frame is not read at all | `tapEnded`, `letGo` and `follow` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: in the courtyard X chooses none", played in the hosts' order. For X "a finger held on a sphere while the window loses focus" and the same "and has it back in one frame", it fails when a release chooses at once and when `letGo` keeps the tap. For "a button pressed on a sphere in the frame the window loses focus and has it back", it fails when `follow` does not look at the loss. For a button held through the loss, and a finger whose release is never read, it fails with the call of `letGo` removed |
-| A button or a finger pressed while the window is not in front chooses nothing | `follow` and `touch` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: in the courtyard a button pressed on a sphere while the window is not in front chooses none" and its twin for a finger; each fails with its own test of the focus removed |
+| A finger pressed while the window is not in front chooses nothing, and neither does a button pressed in a frame that ends with the window still not in front | `follow` and `touch` (`examples/gfx/demos/courtyard-run.ts`) | "gfx: in the courtyard a button pressed on a sphere while the window is not in front chooses none" and its twin for a finger; each fails with its own test of the focus removed |
 
 These are read from the code and have no mutant that fails a check:
 
+- What the last frame before a loss of focus can still choose. A person's own tap
+  or click that ends in that frame has the records of a held one, so the demo
+  drops it, except a tap that a second finger's press follows before the focus
+  record: the press settles the tap, and it chooses.
+- A button pressed while the window is not in front, when the focus comes back
+  later in that same frame. The demo reads the mouse once a frame, after the
+  focus, so the press counts and its click can choose.
 - The bounds on each index into the demo's tables. The compiler needs them to
   prove the index, and no input reaches them.
 - The picture when `gfxBloom` answers -1: the last pass then adds no glow and
@@ -1647,9 +1650,9 @@ Culling has no picture of its own to lose, so its checks compare the drawn
 count with the total, and the culled picture with the picture of every object,
 on the r, g and b bytes. "gfx: the browser's courtyard is the native one within its
 device's rounding" holds the browser's frame to the native one: no pixel more
-than 160 apart, a mean of at most 1.5 over the r, g and b bytes, and at most 2%
-of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 1.06
-and the share 0.69% with Mesa 25.2.8, and 0.81 and 0.77% with Mesa 26.2.4.
+than 160 apart, a mean of at most 1.3 over the r, g and b bytes, and at most 2%
+of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 0.98
+and the share 0.31% with Mesa 25.2.8, and 0.74 and 0.45% with Mesa 26.2.4.
 
 ## Findings
 

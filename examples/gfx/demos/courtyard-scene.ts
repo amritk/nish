@@ -171,6 +171,9 @@ fn skyColour(way: vec3<f32>) -> vec3<f32> {
 }
 fn hazed(colour: vec3<f32>, way: vec3<f32>, far: f32) -> vec3<f32> {
   let thick = max(far - 24.0, 0.0) / 42.0;
+  if (thick <= 0.0) {
+    return colour;
+  }
   return mix(skyColour(vec3<f32>(way.x, 0.0, way.z)), colour, exp(-thick * thick));
 }
 fn dusk(normal: vec3<f32>) -> vec3<f32> {
@@ -257,21 +260,24 @@ fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
 }
 @fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
   let layer = i32(in.matter.x + 0.5);
-  // Four reads along the way the picture is squeezed the most, at a level this
-  // works out: what a sampler does at a steep angle differs between drivers.
+  // Up to four reads along the way the picture is squeezed the most, as many as
+  // the slant asks for, at a level this works out: what a sampler does at a
+  // steep angle differs between drivers.
   let dx = dpdx(in.uv);
   let dy = dpdy(in.uv);
   let long = select(dy, dx, dot(dx, dx) > dot(dy, dy));
   let size = max(length(long), 1e-7);
   let wide = max(abs(dx.x * dy.y - dx.y * dy.x) / size, size * 0.25);
   let level = log2(max(512.0 * wide, 1.0));
-  let apart = long * ((1.0 - wide / size) / 3.0);
+  let reads = i32(clamp(ceil(size / wide - 0.05), 1.0, 4.0));
+  let part = 1.0 / f32(reads);
+  let apart = long * ((1.0 - wide / size) / f32(max(reads - 1, 1)));
   var picture = vec4<f32>(0.0);
   var bump = vec4<f32>(0.0);
-  for (var i = 0; i < 4; i++) {
-    let uv = in.uv + apart * (f32(i) - 1.5);
-    picture += textureSampleLevel(colours, repeating, uv, layer, level) * 0.25;
-    bump += textureSampleLevel(bumps, repeating, uv, layer, level) * 0.25;
+  for (var i = 0; i < reads; i++) {
+    let uv = in.uv + apart * (f32(i) - 0.5 * f32(reads - 1));
+    picture += textureSampleLevel(colours, repeating, uv, layer, level) * part;
+    bump += textureSampleLevel(bumps, repeating, uv, layer, level) * part;
   }
   let flat = normalize(in.normal);
   let normal = gfxBump(flat, in.place, in.uv, bump.xyz);
@@ -292,11 +298,14 @@ fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
   let worn = 1.0 + 0.055 * (across + along + sin(p.y * 1.1 + p.x * 0.31));
   let colour = picture.rgb * in.paint.rgb * mix(worn, 1.0, metal);
   let sun = frame[9];
-  let shade = gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w);
   let warm = vec3<f32>(1.0, 0.66, 0.4) * sun.w;
   // A side turned from the sun is dark whatever its bumps say.
   let facing = smoothstep(0.0, 0.12, dot(flat, sun.xyz));
-  var light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm * (shade * facing);
+  var light = vec3<f32>(0.0);
+  if (facing > 0.0) {
+    let shade = gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w);
+    light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm * (shade * facing);
+  }
   // The lamps that reach this object, a bit each.
   for (var left = in.lamps; left != 0; left &= left - 1) {
     let lamp = frame[10 + firstTrailingBit(left)];
@@ -357,7 +366,12 @@ struct Seen {
 }
 `
 
-/** The last pass: the scene and its glow, mapped to what a screen shows. */
+/**
+ * The last pass: the scene and its glow, mapped to what a screen shows, with
+ * its edges smoothed. Where the four corners round a pixel differ in brightness,
+ * two reads to its sides along the edge are mixed in, after Lottes ("FXAA",
+ * 2009). It costs a software renderer far less than a target of four samples.
+ */
 const FINAL_WGSL: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 8>;
 @group(0) @binding(0) var linear: sampler;
@@ -368,11 +382,33 @@ const FINAL_WGSL: string = `
   let y = f32(i & 2u);
   return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
 }
+fn seen(uv: vec2<f32>) -> vec3<f32> {
+  return textureSampleLevel(scene, linear, uv, 0.0).rgb;
+}
+// How bright a pixel of the scene looks, 0 to 1.
+fn bright(at: vec2<i32>) -> f32 {
+  let c = textureLoad(scene, clamp(at, vec2<i32>(0), vec2<i32>(u[0].xy) - 1), 0).rgb;
+  let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+  return sqrt(luma / (1.0 + luma));
+}
 @fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let uv = p.xy / u[0].xy;
-  let light = textureSampleLevel(scene, linear, uv, 0.0).rgb + textureSampleLevel(glow, linear, uv, 0.0).rgb * u[0].z;
   let off = uv - 0.5;
-  let shown = gfxToneAces(light * (1.0 - 0.45 * dot(off, off)));
+  let dim = 1.0 - 0.45 * dot(off, off);
+  let more = textureSampleLevel(glow, linear, uv, 0.0).rgb * u[0].z;
+  var shown = gfxToneAces((seen(uv) + more) * dim);
+  let at = vec2<i32>(p.xy);
+  let a = bright(at + vec2<i32>(-1, -1));
+  let b = bright(at + vec2<i32>(1, -1));
+  let c = bright(at + vec2<i32>(-1, 1));
+  let d = bright(at + vec2<i32>(1, 1));
+  let step = max(max(a, b), max(c, d)) - min(min(a, b), min(c, d));
+  if (step > 0.06) {
+    let run = vec2<f32>(c + d - a - b, a + c - b - d);
+    let way = clamp(run / (min(abs(run.x), abs(run.y)) + 0.02), vec2<f32>(-4.0), vec2<f32>(4.0)) / u[0].xy;
+    let sides = gfxToneAces((seen(uv - way * 0.17) + more) * dim) + gfxToneAces((seen(uv + way * 0.17) + more) * dim);
+    shown = mix(shown, sides * 0.5, smoothstep(0.06, 0.12, step));
+  }
   // A step of a screen's 255 shows in a smooth sky, so half of one is mixed in.
   let grain = (gfxHash2(p.xy) - 0.5) / 255.0;
   return vec4<f32>(encode(shown) + grain, 1.0);
@@ -413,7 +449,6 @@ const targets = (): boolean => {
   const hdr = new GfxTargetDesc()
   hdr.format = GFX_FORMAT_RGBA16F
   hdr.depthFormat = GFX_FORMAT_DEPTH24
-  hdr.samples = 4
   const mapped = keep(MAP, gfxTargetWith(map))
   return keep(HDR, gfxTargetWith(hdr)) && mapped
 }
@@ -431,7 +466,6 @@ const shaders = (): boolean => {
   )
   lit.format = GFX_FORMAT_RGBA16F
   lit.depthFormat = GFX_FORMAT_DEPTH24
-  lit.samples = 4
   objectAttributes(lit)
   good = keep(LIT, gfxShaderFrom(lit)) && good
   const sky = new GfxShaderDesc(
@@ -439,7 +473,6 @@ const shaders = (): boolean => {
   )
   sky.format = GFX_FORMAT_RGBA16F
   sky.depthFormat = GFX_FORMAT_DEPTH24
-  sky.samples = 4
   sky.depthCompare = GFX_COMPARE_LESS
   good = keep(SKY, gfxShaderFrom(sky)) && good
   const encode: string = gfxSceneEncodes() ? ENCODE_BY_TARGET : WGSL_SRGB + ENCODE_HERE

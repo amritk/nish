@@ -59,14 +59,14 @@ const GRID_TOLERANCE = 8
 // How far the browser's frame may sit from the native one's. An edge between
 // two shapes, a joint between two tiles or a point of the reflection in a
 // sphere falls to one side on one device and to the other on the next: the
-// worst of them is 108 apart between SwiftShader and lavapipe. So the bound on
+// worst of them is 105 apart between SwiftShader and lavapipe. So the bound on
 // one pixel only catches a frame drawn wrong as a whole. The mean distance and
-// the share of pixels more than NEAR apart hold the frame close: 1.06 and 0.007
-// between SwiftShader and Mesa 25.2.8's lavapipe, 0.81 and 0.008 with 26.2.4's.
+// the share of pixels more than NEAR apart hold the frame close: 0.98 and 0.003
+// between SwiftShader and Mesa 25.2.8's lavapipe, 0.74 and 0.004 with 26.2.4's.
 // A copy without one part of the picture is past both; the nearest, without its
-// bumps, is at 2.01 and 0.050 on the older Mesa, 1.85 and 0.050 on the newer.
+// bumps, is at 1.75 and 0.039 on the older Mesa, 1.57 and 0.038 on the newer.
 const COMPARE_TOLERANCE = 160
-const MEAN_MOST = 1.5
+const MEAN_MOST = 1.3
 const NEAR = 12
 const FAR_SHARE = 0.02
 
@@ -110,21 +110,21 @@ const roughIn = (frame, box, of) => {
 // the nearest any other copy came, and the copy without that part. A bound
 // sits about half way, so a device's rounding does not reach it.
 const PROBES = {
-  // The bricks' colours on the lit left wall: 1.08, 1.07, 0.16.
+  // The bricks' colours on the lit left wall: 1.07, 1.06, 0.16.
   images: { of: (f) => roughIn(f, [22, 42, 50, 53], redness), keeps: (v) => v > 0.5 },
-  // The tiles' joints at the front of the floor: 13.9, 11.3, 8.6.
-  bumps: { of: (f) => roughIn(f, [78, 136, 102, 152], brightness), keeps: (v) => v > 10 },
-  // The sun's shine on the middle sphere over its shaded side: 139, 136, 50.
+  // The tiles' joints at the front of the floor: 12.2, 10.6, 8.4.
+  bumps: { of: (f) => roughIn(f, [78, 136, 102, 152], brightness), keeps: (v) => v > 9.5 },
+  // The sun's shine on the middle sphere over its shaded side: 139, 137, 49.
   light: {
     of: (f) => mostIn(f, [164, 80, 180, 96]) - meanIn(f, [144, 72, 158, 84]),
     keeps: (v) => v > 90,
   },
-  // The left wall in a shadow over the same wall lit: 0.57, 0.59, 1.06.
+  // The left wall in a shadow over the same wall lit: 0.56, 0.57, 1.05.
   shadow: {
     of: (f) => meanIn(f, [28, 57, 50, 59]) / meanIn(f, [28, 46, 50, 52]),
     keeps: (v) => v < 0.75,
   },
-  // The wall by a lamp's globe over the wall farther from it: 22.2, 21.3, 4.0.
+  // The wall by a lamp's globe over the wall farther from it: 23.1, 22.1, 4.0.
   bloom: {
     of: (f) => meanIn(f, [287, 60, 291, 65]) - meanIn(f, [299, 60, 304, 65]),
     keeps: (v) => v > 13,
@@ -148,8 +148,8 @@ const COPIES = [
     target: SCENE,
     edits: [
       [
-        "picture += textureSampleLevel(colours, repeating, uv, layer, level) * 0.25;",
-        "picture += textureSampleLevel(colours, repeating, uv, layer, 9.0) * 0.25;",
+        "picture += textureSampleLevel(colours, repeating, uv, layer, level) * part;",
+        "picture += textureSampleLevel(colours, repeating, uv, layer, 9.0) * part;",
       ],
     ],
   },
@@ -165,8 +165,8 @@ const COPIES = [
     target: SCENE,
     edits: [
       [
-        "var light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm",
-        "var light = 0.3 * colour * warm",
+        "light = gfxLight(normal, toEye, sun.xyz, colour, blunt, metal) * warm",
+        "light = 0.3 * colour * warm",
       ],
     ],
   },
@@ -548,6 +548,18 @@ const INPUTS = [
     ],
     STILL,
     0,
+  ],
+  [
+    // The loss is of one frame: the mouse works again once focus is back.
+    "a button pressed after the window has focus back chooses once",
+    [
+      [1, 7, 0, 0, 0],
+      [2, 7, 1, 0, 0],
+      [4, 0, 0, ...BALL],
+      [5, 2, 0, ...BALL],
+    ],
+    STILL,
+    1,
   ],
   [
     "a tap the system also sends as a mouse click chooses once",

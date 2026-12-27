@@ -146,7 +146,7 @@ export const main = (): i32 => {
   app.setup = courtyardRunSetup
   app.scene = courtyardRunScene
   app.title = "courtyard"
-  // The scale stays 1: the scene is antialiased and its HUD is read at full size.
+  // The scale stays 1: the last pass smooths the scene's edges and its HUD is read at full size.
   app.dynamicResolution = true
   app.minScale = 1.0
   app.maxScale = 1.0
