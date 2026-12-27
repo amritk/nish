@@ -1438,17 +1438,15 @@ export class PgHandshake {
       if (!moved.ok) {
         return this.fail()
       }
-      // The state moves once the effect is done, so a failed one never leaves it ahead.
-      const next: PgState = this.lifecycle.next(moved.value)
+      // The effect runs in the new state: one that fails calls `fail`, which every live state allows.
+      this.state = this.lifecycle.next(moved.value)
       switch (this.lifecycle.effect(moved.value)) {
         case PgEffect.Authenticated:
-          this.state = next
           break
         case PgEffect.SendFirst:
           if (pgScramOffered(input, data, end) !== PG_ERR_NONE) {
             return this.fail()
           }
-          this.state = next
           return pgScramFirstMessage(clientNonce)
         case PgEffect.SendProof: {
           const answer: u8[] | null = pgScramFinalMessage(
@@ -1464,7 +1462,6 @@ export class PgHandshake {
           if (answer === null) {
             return this.fail()
           }
-          this.state = next
           return answer
         }
         case PgEffect.VerifyServer:
@@ -1474,7 +1471,6 @@ export class PgHandshake {
           }
           wipe(signature)
           this.proven = true
-          this.state = next
           break
         default:
           return this.fail()
@@ -3039,37 +3035,35 @@ export class PgConnection {
     if (!moved.ok) {
       return this.fail(PG_ERR_UNEXPECTED)
     }
-    // The state moves once the effect is done, so a failed one never leaves it ahead.
-    const next: PgState = lifecycle.next(moved.value)
+    // The effect runs in the new state: one that fails calls `fail`, which every live state allows.
+    this.state = lifecycle.next(moved.value)
     switch (lifecycle.effect(moved.value)) {
       case PgEffect.Authenticated:
         this.dispose()
-        this.state = next
         return PG_NEED_MORE
       case PgEffect.SendFirst:
-        return this.scramStart(body, end, next)
+        return this.scramStart(body, end)
       case PgEffect.SendProof:
-        return this.scramContinue(body, end, next)
+        return this.scramContinue(body, end)
       case PgEffect.VerifyServer:
-        return this.scramFinal(body, end, next)
+        return this.scramFinal(body, end)
       default:
         return this.fail(PG_ERR_UNEXPECTED)
     }
   }
 
   /** AuthenticationSASL: answers with SASLInitialResponse when SCRAM-SHA-256 is offered. */
-  private scramStart(body: i32, end: i32, next: PgState): i32 {
+  private scramStart(body: i32, end: i32): i32 {
     const refused: i32 = pgScramOffered(this.input, body, end)
     if (refused !== PG_ERR_NONE) {
       return this.fail(refused)
     }
     this.putBytes(pgScramFirstMessage(this.clientNonce))
-    this.state = next
     return PG_NEED_MORE
   }
 
   /** AuthenticationSASLContinue: answers with client-final-message, and wipes the password. */
-  private scramContinue(body: i32, end: i32, next: PgState): i32 {
+  private scramContinue(body: i32, end: i32): i32 {
     const b: u8[] = this.input
     const iterations: i32 = pgScramIterations(this.config, this.clientNonce, b, body, end)
     const salt: u8[] | null = iterations < 0 ? null : pgScramSalt(b, body, end)
@@ -3088,19 +3082,17 @@ export class PgConnection {
     this.dispose()
     this.putBytes(pgScramProofMessage(proof, b, body, end))
     wipe(proof)
-    this.state = next
     return PG_NEED_MORE
   }
 
   /** AuthenticationSASLFinal: checks the ServerSignature, and wipes the expected one. */
-  private scramFinal(body: i32, end: i32, next: PgState): i32 {
+  private scramFinal(body: i32, end: i32): i32 {
     const refused: i32 = pgScramVerify(this.input, body, end, this.serverSignature)
     if (refused !== PG_ERR_NONE) {
       return this.fail(refused)
     }
     wipe(this.serverSignature)
     this.serverSignature = []
-    this.state = next
     return PG_NEED_MORE
   }
 
@@ -4919,13 +4911,11 @@ export class PgPool {
    * @returns The lowest wanted slot, or `PG_POOL_NONE` when no slot is wanted.
    */
   wanted(): i32 {
-    if (this.lifecycle === null) {
-      return PG_POOL_NONE
-    }
     const slots: PgPoolSlot[] = this.slots
     for (let s: i32 = 0; s < toI32(slots.length); s++) {
       if (slots[s].state === PG_SLOT_WANTED) {
-        return s
+        // Without a lifecycle no connection can be made, so no slot is offered.
+        return this.lifecycle === null ? PG_POOL_NONE : s
       }
     }
     return PG_POOL_NONE
