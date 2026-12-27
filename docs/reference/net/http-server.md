@@ -235,7 +235,7 @@ class HttpServerLimits
 | `idleTimeout: i32` | Milliseconds an HTTP/2 connection (over TLS or h2c) with no open stream is kept, and a response on one whose client takes nothing of it. |
 | `jsonBytes: i32` | Bytes in the JSON scratch buffer. At least 256. |
 | `maxBody: i32` | The largest request body, in bytes; past it a request is answered 413. 0 to 2^30. |
-| `maxEvents: i32` | The most readiness events one `wait` takes. |
+| `maxEvents: i32` | The most readiness events one `wait` takes. It takes fewer while each ready connection brings many requests, as HTTP/2 connections with many streams do; the rest stay ready for the next `wait`. |
 | `maxFields: i32` | The most fields a request may carry. 1 to 1024. |
 | `maxHead: i32` | The largest request head (method, target and fields), in bytes. 256 to 2^20. |
 | `maxResponseFields: i32` | The most fields a response may carry, Alt-Svc and content-length included. 2 to 256. |
