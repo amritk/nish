@@ -17730,24 +17730,25 @@ function GrpcServer.close(this: GrpcServer, r: HttpServerRequest, status: i32, m
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: message status
-  calls: nish.GrpcServer.at nish.GrpcServer.only nish.GrpcServer.over nish.GrpcServer.room nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish.grpcForStatus nish.grpcPercentEncode nish_array_grow nish_panic_index
+  calls: nish.GrpcServer.at nish.GrpcServer.only nish.GrpcServer.over nish.GrpcServer.room nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish.grpcForStatus nish.grpcPercentEncode nish_array_grow
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.over#0 nish.GrpcServer.only#0 nish.GrpcServer.room#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.at#1 nish.GrpcServer.over#1 nish.GrpcServer.only#1 nish.HttpServer.start#1 nish.HttpServer.end#1 nish.HttpServer.trailers#1 nish.HttpServer.trailers#1
   stackSites=0 stackLocals=0
-  local -21:11 c: GrpcCall | null (const)
-  callee -21:32 GrpcServer.at -> @nish.GrpcServer.at
-  local -20:11 begun: boolean (const)
-  callee -19:5 GrpcServer.over -> @nish.GrpcServer.over
-  callee -16:16 GrpcServer.only -> @nish.GrpcServer.only
-  local -14:13 sent: i32 (const)
-  callee -14:25 HttpServer.start -> @nish.HttpServer.start
-  callee -12:9 HttpServer.end -> @nish.HttpServer.end
-  local -8:11 bare: u8[][] (const)
-  callee -8:26 grpcForStatus -> @nish.grpcForStatus
-  local -7:11 kept: GrpcCall | null (const)
-  callee -7:65 GrpcServer.room -> @nish.GrpcServer.room
-  callee -5:14 HttpServer.trailers -> @nish.HttpServer.trailers
-  callee -2:5 grpcPercentEncode -> @nish.grpcPercentEncode
+  local -22:11 c: GrpcCall | null (const)
+  callee -22:32 GrpcServer.at -> @nish.GrpcServer.at
+  local -21:11 begun: boolean (const)
+  callee -20:5 GrpcServer.over -> @nish.GrpcServer.over
+  callee -17:16 GrpcServer.only -> @nish.GrpcServer.only
+  local -15:13 sent: i32 (const)
+  callee -15:25 HttpServer.start -> @nish.HttpServer.start
+  callee -13:9 HttpServer.end -> @nish.HttpServer.end
+  local -9:11 bare: u8[][] (const)
+  callee -9:26 grpcForStatus -> @nish.grpcForStatus
+  local -8:11 kept: GrpcCall | null (const)
+  callee -8:65 GrpcServer.room -> @nish.GrpcServer.room
+  callee -6:14 HttpServer.trailers -> @nish.HttpServer.trailers
+  callee -3:5 grpcPercentEncode -> @nish.grpcPercentEncode
+  local -2:11 values: u8[][] (const)
   callee +6:12 HttpServer.trailers -> @nish.HttpServer.trailers
 function GrpcServer.only(this: GrpcServer, r: HttpServerRequest, status: i32): i32 -> @nish.GrpcServer.only [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

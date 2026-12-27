@@ -865,14 +865,15 @@ export class GrpcServer {
     }
     // Only now, with the answer begun and not yet ended: nothing the server still reads is in them.
     grpcPercentEncode(message, kept.message)
-    while (kept.values.length > 0) {
-      kept.values.pop()
+    const values: u8[][] = kept.values
+    while (values.length > 0) {
+      values.pop()
     }
     if (bare.length > 0) {
-      kept.values.push(bare[0])
+      values.push(bare[0])
     }
-    kept.values.push(kept.message)
-    return this.server.trailers(r, this.failNames, kept.values)
+    values.push(kept.message)
+    return this.server.trailers(r, this.failNames, values)
   }
 
   /**
