@@ -465,7 +465,7 @@ a browser game draws and plays through, `sound-foley` for every kind of sound
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
-`nish/base64`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
+`nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
 `nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and
 `std-json-equal` for `nish/json-equal` over `nish/json-value`, `std-json-value-parse`,
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from

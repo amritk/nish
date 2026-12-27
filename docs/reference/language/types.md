@@ -736,7 +736,9 @@ one that ends the chain is
 element-read refusal above (`reject_optional_chain_element_last`), and one
 that ends in `get` is
 `` `h?.counts.get("a")` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers ``
-(`reject_optional_chain_map_get`). Each `?.` lowers to an `icmp eq` against
+(`reject_optional_chain_map_get`), or for `find`
+`` `h?.xs.find((x) => x === 2)` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers ``
+(`reject_arr_find_chain`). Each `?.` lowers to an `icmp eq` against
 `null` and a branch to `nullish.default`, which every link shares, and runs
 nothing after a `null` link, an argument included. What a chain proves about
 an index holds only where its links ran, so a read after the `??` keeps its

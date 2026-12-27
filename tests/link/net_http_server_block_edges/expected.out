@@ -1,0 +1,33 @@
+PASS  HTTP/1.1, content-length: 16383 bytes wait, and the body arrives whole
+PASS  HTTP/1.1, chunked: 16383 bytes wait, and the body arrives whole
+PASS  HttpHandler, chunked: 16383 bytes wait, and the body arrives whole
+PASS  h2c, END_STREAM, 997 bytes of window at a time: 16383 bytes wait, arrive whole, and end the stream once
+PASS  h2c, END_STREAM, 1048576 bytes of window at a time: 16383 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 997 bytes of window at a time: 16383 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 1048576 bytes of window at a time: 16383 bytes wait, arrive whole, and end the stream once
+PASS  HTTP/3, 997 bytes of window at a time: 16383 bytes wait, arrive whole, and end the stream
+PASS  HTTP/1.1, content-length: 16384 bytes wait, and the body arrives whole
+PASS  HTTP/1.1, chunked: 16384 bytes wait, and the body arrives whole
+PASS  HttpHandler, chunked: 16384 bytes wait, and the body arrives whole
+PASS  h2c, END_STREAM, 997 bytes of window at a time: 16384 bytes wait, arrive whole, and end the stream once
+PASS  h2c, END_STREAM, 1048576 bytes of window at a time: 16384 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 997 bytes of window at a time: 16384 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 1048576 bytes of window at a time: 16384 bytes wait, arrive whole, and end the stream once
+PASS  HTTP/3, 997 bytes of window at a time: 16384 bytes wait, arrive whole, and end the stream
+PASS  HTTP/1.1, content-length: 16385 bytes wait, and the body arrives whole
+PASS  HTTP/1.1, chunked: 16385 bytes wait, and the body arrives whole
+PASS  HttpHandler, chunked: 16385 bytes wait, and the body arrives whole
+PASS  h2c, END_STREAM, 997 bytes of window at a time: 16385 bytes wait, arrive whole, and end the stream once
+PASS  h2c, END_STREAM, 1048576 bytes of window at a time: 16385 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 997 bytes of window at a time: 16385 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 1048576 bytes of window at a time: 16385 bytes wait, arrive whole, and end the stream once
+PASS  HTTP/3, 997 bytes of window at a time: 16385 bytes wait, arrive whole, and end the stream
+PASS  HTTP/1.1, content-length: 65537 bytes wait, and the body arrives whole
+PASS  HTTP/1.1, chunked: 65537 bytes wait, and the body arrives whole
+PASS  HttpHandler, chunked: 65537 bytes wait, and the body arrives whole
+PASS  h2c, END_STREAM, 997 bytes of window at a time: 65537 bytes wait, arrive whole, and end the stream once
+PASS  h2c, END_STREAM, 1048576 bytes of window at a time: 65537 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 997 bytes of window at a time: 65537 bytes wait, arrive whole, and end the stream once
+PASS  h2c, trailers, 1048576 bytes of window at a time: 65537 bytes wait, arrive whole, and end the stream once
+PASS  HTTP/3, 997 bytes of window at a time: 65537 bytes wait, arrive whole, and end the stream
+net_http_server_block_edges: 32 passed, 0 failed, 0 skipped
