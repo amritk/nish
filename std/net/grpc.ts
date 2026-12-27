@@ -214,14 +214,18 @@ const grpcPrefixLength = (body: u8[], at: i32): i64 => {
   )
 }
 
-/** `len`'s uncompressed length prefix, fresh: the server may hold it until it is sent. */
-const grpcPrefix = (len: i32): u8[] => [
-  toU8(0),
-  toU8((len >> 24) & 255),
-  toU8((len >> 16) & 255),
-  toU8((len >> 8) & 255),
-  toU8(len & 255),
-]
+/** Writes `len`'s uncompressed length prefix over `out`, which is `GRPC_PREFIX` bytes long. */
+const grpcPutPrefix = (out: u8[], len: i32): void => {
+  // 5 is `GRPC_PREFIX`, written as the literal the bound proofs read.
+  if (toI32(out.length) < 5) {
+    return
+  }
+  out[0] = toU8(0)
+  out[1] = toU8((len >> 24) & 255)
+  out[2] = toU8((len >> 16) & 255)
+  out[3] = toU8((len >> 8) & 255)
+  out[4] = toU8(len & 255)
+}
 
 /** What a `GrpcServer` keeps for the call at one request index. */
 class GrpcCall {
@@ -245,9 +249,20 @@ class GrpcCall {
   since: i64 = 0
   /** The `stream` of the request the call was opened for. */
   stream: i64 = 0
+  /** The percent-encoded `grpc-message` of the last answer that had one. */
+  message: u8[]
+  /**
+   * The trailer values of that answer: its `grpc-status`, then `message`. The
+   * server reads both until the trailers are sent, and hands the request
+   * index out again only after that, so they are kept per index and written
+   * once per answer.
+   */
+  values: u8[][]
 
   constructor() {
     this.buf = []
+    this.message = []
+    this.values = []
   }
 }
 
@@ -263,8 +278,6 @@ export class GrpcServer {
   private maxTimeout: i64
   private contentType: u8[][]
   private grpcType: u8[][]
-  /** `application/grpc`, the `content-type` of every answer. */
-  private grpcTypeBytes: u8[]
   private okNames: u8[][]
   private okValues: u8[][]
   private onlyNames: u8[][]
@@ -272,6 +285,17 @@ export class GrpcServer {
   private messageName: u8[]
   /** `[grpc-status]`, the trailer names of a status with no message. */
   private statusNames: u8[][]
+  /** `[grpc-status, grpc-message]`, the trailer names of a status with a message. */
+  private failNames: u8[][]
+  /**
+   * Per status, 0 to 16: the trailer values of an answer with no message, and
+   * the field values of a Trailers-Only one. Built once and never written
+   * again, so any number of answers may be waiting on the same arrays.
+   */
+  private statusValues: u8[][][]
+  private onlyValues: u8[][][]
+  /** The length prefix `message` writes before each message: `HttpServer.write` copies what it cannot send, so the next message may write over it. */
+  private prefix: u8[]
   /** Per request index: the call there, idle until `call` or `open` reads one. */
   private calls: GrpcCall[]
 
@@ -294,13 +318,21 @@ export class GrpcServer {
     const contentType: u8[] = httpFieldBytes("content-type")
     this.contentType = [contentType]
     this.grpcType = [grpcType]
-    this.grpcTypeBytes = grpcType
     this.statusName = httpFieldBytes("grpc-status")
     this.messageName = httpFieldBytes("grpc-message")
     this.okNames = [this.statusName]
     this.okValues = [httpFieldBytes("0")]
     this.onlyNames = [contentType, this.statusName]
     this.statusNames = [this.statusName]
+    this.failNames = [this.statusName, this.messageName]
+    this.statusValues = []
+    this.onlyValues = []
+    for (let status: i32 = GRPC_OK; status <= GRPC_UNAUTHENTICATED; status++) {
+      const digits: u8[] = httpFieldBytes(`${status}`)
+      this.statusValues.push([digits])
+      this.onlyValues.push([grpcType, digits])
+    }
+    this.prefix = new Array<u8>(5)
     this.calls = []
   }
 
@@ -575,10 +607,7 @@ export class GrpcServer {
     if (this.begin(r) !== HANDLER_SENT) {
       return GRPC_ENDED
     }
-    if (
-      this.server.write(r, grpcPrefix(len), toI32(0), GRPC_PREFIX) !== HANDLER_SENT ||
-      this.server.write(r, buf, off, len) !== HANDLER_SENT
-    ) {
+    if (this.message(r, buf, off, len) !== HANDLER_SENT) {
       this.gone(r)
       return GRPC_ENDED
     }
@@ -643,10 +672,7 @@ export class GrpcServer {
       this.server.end(r)
       return sent
     }
-    if (
-      this.server.write(r, grpcPrefix(len), toI32(0), GRPC_PREFIX) !== HANDLER_SENT ||
-      this.server.write(r, buf, off, len) !== HANDLER_SENT
-    ) {
+    if (this.message(r, buf, off, len) !== HANDLER_SENT) {
       this.server.end(r)
       return HANDLER_DROPPED
     }
@@ -710,6 +736,13 @@ export class GrpcServer {
     return true
   }
 
+  /** Writes the message `buf[off .. off + len)` of `r`'s answer after its length prefix; `HANDLER_SENT` when the server took both. */
+  private message(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32 {
+    grpcPutPrefix(this.prefix, len)
+    const sent: i32 = this.server.write(r, this.prefix, toI32(0), GRPC_PREFIX)
+    return sent === HANDLER_SENT ? this.server.write(r, buf, off, len) : sent
+  }
+
   /** The version, `content-type`, `grpc-timeout` and deadline checks `call` and `open` share; false once it answered `r` itself. */
   private admit(r: HttpServerRequest): boolean {
     if (r.version !== 2) {
@@ -735,20 +768,24 @@ export class GrpcServer {
     return true
   }
 
+  /** What is kept for request index `i`, whichever call it is for, made on the index's first use; null below zero. */
+  private room(i: i32): GrpcCall | null {
+    const calls: GrpcCall[] = this.calls
+    while (i >= 0 && toI32(calls.length) <= i) {
+      calls.push(new GrpcCall())
+    }
+    return i >= 0 && i < toI32(calls.length) ? calls[i] : null
+  }
+
   /**
    * Makes room for `r`'s index in the per-call state and opens a call there;
    * null for a request with no index (below zero), which holds no call.
    */
   private slot(r: HttpServerRequest): GrpcCall | null {
-    const i: i32 = r.index
-    const calls: GrpcCall[] = this.calls
-    while (i >= 0 && toI32(calls.length) <= i) {
-      calls.push(new GrpcCall())
-    }
-    if (i < 0 || i >= toI32(calls.length)) {
+    const c: GrpcCall | null = this.room(r.index)
+    if (c === null) {
       return null
     }
-    const c: GrpcCall = calls[i]
     c.state = GRPC_OPEN
     c.readAt = 0
     c.want = -1
@@ -824,12 +861,21 @@ export class GrpcServer {
         return sent
       }
     }
-    // Fresh arrays, never written again: the server reads them until the trailers are sent.
-    if (message.length === 0) {
-      return this.server.trailers(r, this.statusNames, [grpcStatusValue(status)])
+    const bare: u8[][] = grpcForStatus(this.statusValues, status)
+    const kept: GrpcCall | null = message.length === 0 ? null : this.room(r.index)
+    if (kept === null) {
+      return this.server.trailers(r, this.statusNames, bare)
     }
-    const values: u8[][] = [grpcStatusValue(status), grpcPercentEncode(message)]
-    return this.server.trailers(r, [this.statusName, this.messageName], values)
+    // Only now, with the answer begun and not yet ended: nothing the server still reads is in them.
+    grpcPercentEncode(message, kept.message)
+    while (kept.values.length > 0) {
+      kept.values.pop()
+    }
+    if (bare.length > 0) {
+      kept.values.push(bare[0])
+    }
+    kept.values.push(kept.message)
+    return this.server.trailers(r, this.failNames, kept.values)
   }
 
   /**
@@ -839,7 +885,7 @@ export class GrpcServer {
    * the request the program's until `end`.
    */
   private only(r: HttpServerRequest, status: i32): i32 {
-    const values: u8[][] = [this.grpcTypeBytes, grpcStatusValue(status)]
+    const values: u8[][] = grpcForStatus(this.onlyValues, status)
     const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.onlyNames, values, toI32(0))
     const ended: i32 = this.server.end(r)
     return sent === HANDLER_SENT ? ended : sent
@@ -925,8 +971,9 @@ export class GrpcServer {
   }
 }
 
-/** The decimal bytes of `status`, as `grpc-status` carries it. */
-const grpcStatusValue = (status: i32): u8[] => httpFieldBytes(`${status}`)
+/** `table`'s entry for `status`, which every caller holds to 0 to 16, the statuses `table` has; none for another. */
+const grpcForStatus = (table: u8[][][], status: i32): u8[][] =>
+  status >= 0 && status < toI32(table.length) ? table[status] : []
 
 /** The uppercase hex digit of `v`, 0 to 15. */
 const grpcHex = (v: i32): u8 => {
@@ -934,9 +981,11 @@ const grpcHex = (v: i32): u8 => {
   return toU8(d < 10 ? 48 + d : 55 + d)
 }
 
-/** `message` as UTF-8, with every byte outside `0x20 .. 0x7e`, and `%`, written `%XX` (uppercase hex), as `grpc-message` carries it. */
-const grpcPercentEncode = (message: string): u8[] => {
-  const out: u8[] = []
+/** Makes `out` `message` as UTF-8, with every byte outside `0x20 .. 0x7e`, and `%`, written `%XX` (uppercase hex), as `grpc-message` carries it. */
+const grpcPercentEncode = (message: string, out: u8[]): void => {
+  while (out.length > 0) {
+    out.pop()
+  }
   for (let k: i32 = 0; k < toI32(message.length); k++) {
     const b: i32 = toI32(message.charCodeAt(k)) & toI32(255)
     if (b < 32 || b > 126 || b === 37) {
@@ -947,5 +996,4 @@ const grpcPercentEncode = (message: string): u8[] => {
       out.push(toU8(b))
     }
   }
-  return out
 }
