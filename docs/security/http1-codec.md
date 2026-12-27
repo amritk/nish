@@ -671,7 +671,7 @@ was changed:
   [http-server.md](http-server.md)): that meets the h2c part of #744, and
   leaves nothing for `Http2CleartextServer`, which held no table a slot.
 - `Http3Server` already builds a slot's QUIC and HTTP/3 connections on the
-  first Initial accepted into it (`HTTP3_SERVER_SLOT_BYTES`, 189,080 bytes a
+  first Initial accepted into it (`HTTP3_SERVER_SLOT_BYTES`, 189,088 bytes a
   built slot). What it builds up front is its per-slot tables, some 232
   bytes a slot (`HTTP3_SERVER_START_BYTES`): the connection ID index, the
   timer wheel and the state tables. At 1,024 slots they are about 237 KB,
