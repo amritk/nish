@@ -15,9 +15,8 @@
 // Last, the input: --play pushes mouse and finger events, and the --held line
 // says where the camera is going and which spheres were chosen.
 //
-// The kit's budget: one link, one for QUICK and one for each of COPIES, one browser
-// compare, and every run within its frame limit. One more copy, FAR_AWAY, is
-// linked only when the culled picture is not the whole one.
+// The kit's budget: one link, one for QUICK, one for FAR_AWAY and one for each
+// of COPIES, one browser compare, and every run within its frame limit.
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -152,6 +151,53 @@ const POSES = [
   ["PITCH", "pitch"],
   ["DIST", "dist"],
 ]
+
+/**
+ * How far the culled picture may be from the one of every object: a color
+ * channel of one pixel, and how many pixels differ. On lavapipe and WARP not
+ * one does. On CI's Metal device 54 pixels do at the first pose, by 5 at most,
+ * and 35 when turned, by 2. That is not the culling: each picture repeats
+ * itself there to the last bit, no part of the picture taken out stops it, and
+ * with the culled objects submitted out of sight (FAR_AWAY) it is the whole
+ * picture to the last bit. So it follows how many instances a draw has; why
+ * that device does so is not known. On lavapipe, each of the 183 objects that
+ * show at the first pose moves a pixel by 13 or more when it alone is dropped,
+ * so none of them can go missing within CULLED_MOST. The turned pose was not
+ * measured so; there the exact comparison with FAR_AWAY is what tells.
+ */
+const CULLED_MOST = 8
+const CULLED_PIXELS = 110
+
+/**
+ * The object the `culling-too-much` copy never draws. Of those in view at the
+ * first pose it shows in the fewest pixels: 8 on lavapipe, moved by up to 45.
+ */
+const HIDDEN = 425
+
+/**
+ * Edits of gather() that make --cull-off send every object, with those the
+ * culling drops a kilometer down, past the far plane: as many instances as
+ * the whole picture, and only what the culling keeps near the view. `dropped`
+ * is one more condition under which an object counts as dropped. Without
+ * --cull-off the same objects are dropped as ever.
+ */
+const farAway = (dropped = "false") => [
+  ["bits = all ? 15 : frustumSpheres4(", "bits = frustumSpheres4("],
+  [
+    "    if (((bits >>> (i & 3)) & 1) !== 0 && kept < COURTYARD_ROOM) {\n",
+    `    const gone: boolean = ((bits >>> (i & 3)) & 1) === 0 || ${dropped}
+    if ((all || !gone) && kept < COURTYARD_ROOM) {
+`,
+  ],
+  [
+    "GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[first + j]\n",
+    "GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[first + j] - toF32(gone && j === 1 ? 1000.0 : 0.0)\n",
+  ],
+]
+
+/** The demo itself, but for what farAway() does to --cull-off. */
+const FAR_AWAY = { from: DEMOS, program: "courtyard.ts", target: SCENE, edits: farAway() }
+
 const COPIES = [
   {
     name: "images",
@@ -232,10 +278,10 @@ const COPIES = [
   },
   {
     name: "culling-too-much",
-    what: "one object in four never drawn",
+    what: "one small object in view never drawn",
     target: SCENE,
-    edits: [["COURTYARD_REACH, i)", "COURTYARD_REACH, i) & 7"]],
-    also: ({ h, far }) => ["draws another picture", far > FAR_SHARE, `${h.drawn} drawn`],
+    edits: farAway(`i === ${HIDDEN}`),
+    also: ({ h, own }) => ["draws one object less", h.drawn === own.drawn - 1, `${h.drawn} of ${own.drawn}`],
   },
   {
     name: "whole-target",
@@ -680,72 +726,6 @@ const furthest = (a, b) => {
   return { pixels, most, x: at % 320, y: Math.floor(at / 320) }
 }
 
-/** The most pixels a detail line lists one by one. */
-const LISTED = 200
-
-/** Every pixel of two RGBA frames of SIZE that differs, as "x,y r,g,b r,g,b". */
-const differing = (a, b) => {
-  const found = []
-  for (let i = 0; i < Math.min(a.length, b.length); i += 4) {
-    if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) {
-      const at = i / 4
-      found.push(`${at % 320},${Math.floor(at / 320)} ${a.slice(i, i + 3)} ${b.slice(i, i + 3)}`)
-    }
-  }
-  return found.length > LISTED ? [...found.slice(0, LISTED), `and ${found.length - LISTED} more`] : found
-}
-
-/**
- * --cull-off with each object out of view moved a kilometer down, past the far
- * plane: as many instances as with culling off, and none of them near the view.
- */
-const FAR_AWAY = {
-  from: DEMOS,
-  program: "courtyard.ts",
-  target: SCENE,
-  edits: [
-    [
-      "          GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[first + j]\n",
-      `          const inView: i32 = frustumSpheres4(
-            PLANES, COURTYARD_X, COURTYARD_Y, COURTYARD_Z, COURTYARD_REACH, i - (i & 3)
-          )
-          const hidden: boolean = j === 1 && ((inView >>> (i & 3)) & 1) === 0
-          GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[first + j] - toF32(hidden ? 1000.0 : 0.0)
-`,
-    ],
-  ],
-}
-
-/**
- * What a failed comparison of the culled picture with the whole one needs for
- * its cause to be found on a device nobody here has: whether each repeats
- * itself, every pixel that differs, the same pair from each copy (so without
- * the bloom, or the shadow), and the whole picture with the hidden objects far
- * away. Nothing here is run while the two pictures are the same.
- */
-const whyApart = (kit, farAway, { exe, copies, args, some, every }) => {
-  const pair = (from) =>
-    [[], ["--cull-off"]].map((more) => rgbaOf(kit.run(from, [...SIZE, "--held", "--rgba", ...args, ...more])))
-  const [someAgain, everyAgain] = pair(exe)
-  const without = Object.fromEntries(
-    [...copies].map(([name, from]) => {
-      const [a, b] = pair(from)
-      return [name, name === "bloom" ? differing(a, b) : furthest(a, b)]
-    })
-  )
-  const { exe: farExe, why } = farAway()
-  const far = farExe === null ? null : pair(farExe)[1]
-  return {
-    pixels: differing(some, every),
-    again: { some: furthest(some, someAgain), every: furthest(every, everyAgain) },
-    hiddenFarAway:
-      far === null
-        ? why
-        : { size: far.length, fromCulled: furthest(some, far), fromWhole: furthest(every, far) },
-    without,
-  }
-}
-
 /**
  * How far the frame drawn at half the scale may be from a frame of half the
  * size: over the whole of it, and over its last column and row. Lavapipe
@@ -1006,11 +986,11 @@ const LAMPS_APART = 0.0003
 /**
  * The copies: each breaks what it lost, and keeps every other part.
  *
- * @returns the linked copies by name, but for those that change the culling
+ * @returns the copy with an object in view never drawn: its program and frame
  */
 const copyChecks = (helpers, kit, env, own) => {
   const { check, shown } = helpers
-  const linked = new Map()
+  let hides = { exe: null, frame: [] }
   for (const { name, what, target, edits, also } of COPIES) {
     const { exe, why } = kit.mutant(name, { from: DEMOS, program: "courtyard.ts", target, edits }, env)
     const ran = exe === null ? null : kit.run(exe, FRAME)
@@ -1034,8 +1014,8 @@ const copyChecks = (helpers, kit, env, own) => {
         Object.fromEntries(Object.entries(PROBES).map(([each, probe]) => [each, probe.of(frame)]))
       )
     )
-    if (!name.startsWith("culling")) {
-      linked.set(name, exe)
+    if (name === "culling-too-much") {
+      hides = { exe, frame }
     }
     if (part !== "") {
       const { mean, far } = apartFromOwn
@@ -1050,33 +1030,40 @@ const copyChecks = (helpers, kit, env, own) => {
       check(`${said} ${does}`, holds, detail)
     }
   }
-  return linked
+  return hides
+}
+
+/** Whether two frames are of one size and no color channel of them differs. */
+const alike = (a, b) => distance(a, b).mean === 0
+
+/** Whether a culled picture is within CULLED_MOST and CULLED_PIXELS of the whole one. */
+const nearlyAlike = (a, b) => {
+  const { pixels, most } = furthest(a, b)
+  return a.length > 0 && a.length === b.length && most <= CULLED_MOST && pixels <= CULLED_PIXELS
 }
 
 /**
- * The culled picture against the one of every object, from two poses. `ran` is
- * the first pose's run, and `copies` the linked copies by name.
+ * The culled picture against the one of every object, from two poses. What
+ * the culling drops is asked for exactly, with every object still submitted
+ * (FAR_AWAY); the demo's own culled picture has a bound (CULLED_MOST). `ran`
+ * is the first pose's run, and `hides` the copy that never draws HIDDEN.
  */
-const cullingChecks = ({ check }, kit, env, { exe, ran, copies }) => {
-  // One copy for both poses, linked only when one of them fails.
-  let linkedFar = null
-  const farAway = () => {
-    linkedFar ??= kit.mutant("far-away", FAR_AWAY, env)
-    return linkedFar
-  }
+const cullingChecks = ({ check }, kit, env, { exe, ran, hides }) => {
+  const { exe: farExe, why } = kit.mutant("far-away", FAR_AWAY, env)
   // Culling: from the first pose, inside the court with half of it behind,
   // and from the pose a drag leaves, which sees other objects.
+  const first = ["--frames", "1"]
   const turned = ["--frames", "20", "--frame-ms", "32", "--play", "1,0,0,60,91,2,1,0,150,111,3,2,0,150,111"]
+  const draw = (from, args) => (from === null ? null : kit.run(from, [...SIZE, "--held", "--rgba", ...args]))
   const whole = []
   for (const [name, args, some] of [
-    ["at its first pose", ["--frames", "1"], ran],
-    ["turned by a drag", turned, kit.run(exe, [...SIZE, "--held", "--rgba", ...turned])],
+    ["at its first pose", first, ran],
+    ["turned by a drag", turned, draw(exe, turned)],
   ]) {
-    const every = kit.run(exe, [...SIZE, "--held", "--rgba", ...args, "--cull-off"])
-    const [a, b] = [held(some), held(every)]
-    const [seen, pixels] = [rgbaOf(some), rgbaOf(every)]
-    const between = distance(seen, pixels)
-    const same = between.mean === 0
+    const every = draw(exe, [...args, "--cull-off"])
+    const far = draw(farExe, [...args, "--cull-off"])
+    const [a, b, c] = [some, every, far].map(held)
+    const [seen, pixels, moved] = [some, every, far].map(rgbaOf)
     whole.push({ pixels, drawn: a?.drawn })
     check(
       `gfx: the courtyard ${name} draws under half of its more than 500 objects, and the picture all of them make`,
@@ -1086,14 +1073,26 @@ const cullingChecks = ({ check }, kit, env, { exe, ran, copies }) => {
         a.drawn > 0 &&
         a.drawn < a.total / 2 &&
         b.drawn === b.total &&
-        pixels.length > 0 &&
-        same,
-      JSON.stringify({ apart: between, where: furthest(seen, pixels), some: a, every: b }) +
-        (same || pixels.length === 0
-          ? ""
-          : `\n${JSON.stringify(whyApart(kit, farAway, { exe, copies, args, some: seen, every: pixels }))}`)
+        nearlyAlike(seen, pixels),
+      JSON.stringify({ where: furthest(seen, pixels), some: a, every: b })
+    )
+    check(
+      `gfx: the courtyard ${name} is the same picture to the last bit with the objects it culls moved out of sight`,
+      c !== null && c.drawn === c.total && alike(moved, pixels),
+      why || JSON.stringify({ where: furthest(moved, pixels), far: c })
     )
   }
+  const culled = hides.frame
+  const moved = rgbaOf(draw(hides.exe, [...first, "--cull-off"]))
+  const { pixels } = whole[0]
+  check(
+    "gfx: a courtyard with one small object in view never drawn is neither picture of the whole",
+    culled.length === pixels.length &&
+      moved.length === pixels.length &&
+      furthest(culled, pixels).most > CULLED_MOST &&
+      !alike(moved, pixels),
+    JSON.stringify({ culled: furthest(culled, pixels), moved: furthest(moved, pixels) })
+  )
   check(
     "gfx: the courtyard's two poses are of different pictures, with different counts",
     whole[0].drawn !== whole[1].drawn && distance(whole[0].pixels, whole[1].pixels).far > 0.1,
@@ -1335,8 +1334,8 @@ const demoChecks = (helpers, kit, env) => {
   )
 
   cameraChecks(helpers, kit, quick.exe, sixth)
-  const copies = copyChecks(helpers, kit, env, { total: h.total, frame })
-  cullingChecks(helpers, kit, env, { exe, ran, copies })
+  const hides = copyChecks(helpers, kit, env, { total: h.total, drawn: h.drawn, frame })
+  cullingChecks(helpers, kit, env, { exe, ran, hides })
   inputChecks(helpers, kit, quick.exe)
 
   // A click and a finger's tap are in it, so the input's path is counted too.
