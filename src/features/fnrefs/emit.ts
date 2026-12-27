@@ -249,14 +249,16 @@ const withoutDbg = (instr: string): string => {
 /**
  * The function a `declare function`'s callback argument names (WP66 S6), as
  * the checker recorded it (`checkCallbackArgument`), or null for any other
- * argument.
+ * argument. An instantiation's body shares its nodes with every other
+ * instantiation of its template, so the record is the one made over the side
+ * tables this body is emitted from.
  */
 export const callbackOf = (emitter: Emitter, arg: Node): FunctionSig | null => {
   const bare = unwrapParens(arg)
-  const args = emitter.program.callbackArgs
-  for (let i = 0; i < args.length; i = i + 1) {
-    if (args[i].id === bare.id) {
-      return emitter.program.callbackFns[i]
+  const { callbackArgs: args, callbackFns: fns, callbackTables: tables } = emitter.program
+  for (let i = 0; i < args.length && i < fns.length && i < tables.length; i = i + 1) {
+    if (args[i].id === bare.id && tables[i] === emitter.program.nodeCallees) {
+      return fns[i]
     }
   }
   return null

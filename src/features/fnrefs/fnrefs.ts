@@ -349,14 +349,34 @@ const callbackNamedMessage = (shown: string, callee: string): string =>
   "callback; name the function itself"
 
 /**
+ * WP66 S6: refuses the arrow `arrow`, given to a function parameter that is
+ * passed on to the C function `callee`. The mistake is the caller's, who may
+ * be in another module than the call of `callee`, so it is reported where the
+ * arrow is written.
+ */
+const refuseForwardedArrow = (ctx: CheckContext, arrow: FunctionSig, callee: string): i32 => {
+  const message =
+    arrow.captures.length > 0
+      ? callbackCaptureMessage(arrow.captures[0].name, callee)
+      : callbackArrowMessage(callee)
+  const origin = arrow.origin
+  if (origin !== null && !ctx.errored) {
+    ctx.sink.report(origin, arrow.decl.start, arrow.decl.end, message)
+    ctx.errored = true
+  }
+  return T_ERROR
+}
+
+/**
  * WP66 S6: the argument `arg` of a call of the C function `callee` at a
  * parameter of the function type `want`, which C calls back while the call
  * runs (`docs/wp66-c-headers.md` D8). Only a top-level function named at the
- * call is one: the emitter passes the address of its C entry, which is known
- * at the call, where a reference held in a variable is a tag no C caller can
- * use. The function is recorded, and marked `callback` and `hidden`, since C
- * calls it with values no pass of this compiler sees. The type the argument
- * has, or `T_ERROR` after a refusal.
+ * call is one, or a function parameter passed on, which each instantiation
+ * binds to such a function: the emitter passes the address of its C entry,
+ * which is known at the call, where a reference held in a variable is a tag no
+ * C caller can use. The function is recorded, and marked `callback` and
+ * `hidden`, since C calls it with values no pass of this compiler sees. The
+ * type the argument has, or `T_ERROR` after a refusal.
  */
 export const checkCallbackArgument = (
   ctx: CheckContext,
@@ -382,11 +402,7 @@ export const checkCallbackArgument = (
     }
     return ctx.errorType(bare, callbackMethodMessage(ctx.textOf(bare), callee))
   }
-  if (
-    bare.kind !== NodeKind.Ident ||
-    scope.lookup(bare.text) !== null ||
-    ctx.functionBindings.get(bare.text) !== null
-  ) {
+  if (bare.kind !== NodeKind.Ident || scope.lookup(bare.text) !== null || ctx.capturesOuter(bare.text)) {
     const got = checkExpression(ctx, bare, scope, want)
     if (got === T_ERROR) {
       return T_ERROR
@@ -394,25 +410,32 @@ export const checkCallbackArgument = (
     return ctx.errorType(bare, callbackNamedMessage(ctx.textOf(bare), callee))
   }
   const name = bare.text
-  if (ctx.template(name) !== null) {
+  // A function parameter passed on: this body is compiled for the function its
+  // caller named, so that function is what C is given, under the same rules.
+  const bound = ctx.functionBindings.get(name)
+  if (bound !== null && bound.lifted) {
+    return refuseForwardedArrow(ctx, bound, callee)
+  }
+  if (bound === null && ctx.template(name) !== null) {
     return ctx.errorType(bare, callbackTemplateMessage(name, callee))
   }
-  const sig = ctx.signature(name)
+  const sig = bound ?? ctx.signature(name)
   if (sig === null) {
     return checkExpression(ctx, bare, scope, want)
   }
+  const shown = bound === null ? name : sig.sourceName
   if (sig.foreign()) {
-    return ctx.errorType(bare, foreignReferenceMessage(name))
+    return ctx.errorType(bare, foreignReferenceMessage(shown))
   }
   if (sig.isAsync()) {
-    return ctx.errorType(bare, asyncReferenceMessage(name))
+    return ctx.errorType(bare, asyncReferenceMessage(shown))
   }
   if (sig.restIndex >= 0 || sig.requiredArity() < sig.writtenArity()) {
-    return ctx.errorType(bare, partialReferenceMessage(name, sig.restIndex >= 0))
+    return ctx.errorType(bare, partialReferenceMessage(shown, sig.restIndex >= 0))
   }
   for (const param of sig.paramTypes) {
     if (isGuardType(ctx.program, ctx.table, param)) {
-      return ctx.errorType(bare, guardReferenceMessage(name))
+      return ctx.errorType(bare, guardReferenceMessage(shown))
     }
   }
   const type = referenceTypeOf(ctx.table, sig)
@@ -427,6 +450,7 @@ export const checkCallbackArgument = (
   }
   ctx.program.callbackArgs.push(bare)
   ctx.program.callbackFns.push(sig)
+  ctx.program.callbackTables.push(ctx.program.nodeCallees)
   return type
 }
 

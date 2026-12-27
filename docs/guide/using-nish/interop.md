@@ -2024,7 +2024,29 @@ that may take a `CPtr`: the pointers C hands it, a user-data argument
 included, are read with `readCString`, `readStruct` and `readCBytes` as
 above. Name the function at the call itself: an arrow, a method, a generic function, or a
 function reference kept in a variable is refused, since none of them is one
-function with one address. The rules are in
+function with one address. The exception is a function parameter of your own,
+which may be passed on, so a module can keep the C declaration private and
+take the callback from its caller:
+
+<!-- allow-panics: shows a callback, whose entry panics if C calls it on another thread or after `cb_each` returns, which nothing proves away -->
+<!-- nish:ok --allow-panics -->
+```ts
+declare function cb_each(n: i32, visit: (i: i32) => void): void;
+
+const each = (n: i32, visit: (i: i32) => void): void => cb_each(n, visit);
+
+const show = (i: i32): void => {
+  console.log(`visited ${i}`);
+};
+
+export const main = (): i32 => {
+  each(3, show);
+  return 0;
+};
+```
+
+The caller still has to give `each` a top-level function: an arrow is refused
+where it is written. The rules are in
 [A C callback](../../reference/language/declarations.md#a-c-callback-a-top-level-function-c-calls-back).
 
 Many C libraries hand out a pointer to a struct they never show you:

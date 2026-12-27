@@ -4362,7 +4362,7 @@ function spellAnnotation(ctx: CheckContext, home: CheckedProgram | null, node: N
   escaping: home node
   calls: CheckedProgram.alias StringMap.has annotationName indexOfName levelled nish_panic_index typedArrayElement
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer home: size=1120 writesThrough=true captured=true
+  pointer home: size=1128 writesThrough=true captured=true
   pointer node: size=40 writesThrough=true captured=true
   pointer names: size=0 writesThrough=false captured=false passedTo=indexOfName#0
   pointer spellings: size=0 writesThrough=true captured=false
@@ -4763,7 +4763,7 @@ function referenceRoot(expr: Node): string -> @referenceRoot [exported]
 function inlineArrayElement(program: CheckedProgram, table: TypeTable, expr: Node): string -> @inlineArrayElement [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray TypeTable.refOf inlineElementStruct nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isArray#0 inlineElementStruct#1 TypeTable.refOf#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4775,7 +4775,7 @@ function inlineArrayElement(program: CheckedProgram, table: TypeTable, expr: Nod
 function rootText(program: CheckedProgram, table: TypeTable, expr: Node): string -> @rootText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_panic_index nish_str_eq referenceRoot
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=referenceRoot#0
   stackSites=0 stackLocals=0
@@ -4786,7 +4786,7 @@ function rootText(program: CheckedProgram, table: TypeTable, expr: Node): string
 function elementSource(program: CheckedProgram, table: TypeTable, expr: Node): Node | null -> @elementSource
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: inlineArrayElement nish_panic_index nish_str_eq unwrapParens
-  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineArrayElement#0 inlineArrayElement#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineArrayElement#0 inlineArrayElement#0
   pointer table: size=248 writesThrough=false captured=false passedTo=inlineArrayElement#1 inlineArrayElement#1
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -4799,7 +4799,7 @@ function collectMutations(program: CheckedProgram, table: TypeTable, call: Node,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: ArraySource.constructor Mutation.constructor TypeTable.isReadonlyArray inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq rootText
-  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineArrayElement#0 rootText#0 inlineArrayElement#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineArrayElement#0 rootText#0 inlineArrayElement#0
   pointer table: size=248 writesThrough=true captured=true passedTo=inlineArrayElement#1 rootText#1 inlineArrayElement#1 TypeTable.isReadonlyArray#0
   pointer call: size=40 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
@@ -4833,7 +4833,7 @@ function ArrayPlace.constructor(this: ArrayPlace, local: Local | null, step: str
 function collectionOf(program: CheckedProgram, call: Node): StructInfo | null -> @collectionOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isCollectionStruct nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: FunctionSig | null (const)
@@ -4862,7 +4862,7 @@ function addsContext(call: Node): boolean -> @addsContext
 function makesResult(program: CheckedProgram, call: Node): boolean -> @makesResult
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isResultConstructor nish_panic_index src_checker_arrays$.calledName
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false passedTo=src_checker_arrays$.calledName#0
   stackSites=0 stackLocals=0
   callee +0:3 isResultConstructor -> @isResultConstructor
@@ -4877,7 +4877,7 @@ function causeArgument(call: Node): i32 -> @causeArgument
 function makesHolder(program: CheckedProgram, call: Node): boolean -> @makesHolder
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: addsContext arrayMethodOf causeArgument makesResult nish_arena_mark nish_arena_release nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false passedTo=makesResult#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=makesResult#0
   pointer call: size=40 writesThrough=false captured=false passedTo=arrayMethodOf#0 addsContext#0 causeArgument#0 makesResult#1
   stackSites=0 stackLocals=0
   local +0:9 method: string (const)
@@ -4931,7 +4931,7 @@ function ArrayNames.constructor(this: ArrayNames, program: CheckedProgram, table
   escaping: program table
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=48 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer table: size=248 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:19 new StringMap -> @StringMap.constructor
@@ -5354,7 +5354,7 @@ function orderedOperands(node: Node): Node[] -> @orderedOperands
 function slotStoreArray(program: CheckedProgram, table: TypeTable, node: Node): Node | null -> @slotStoreArray [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq storesInlineElements unwrapParens
-  pointer program: size=1120 writesThrough=false captured=false passedTo=storesInlineElements#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=storesInlineElements#0
   pointer table: size=248 writesThrough=false captured=false passedTo=storesInlineElements#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5365,7 +5365,7 @@ function RefWalk.constructor(this: RefWalk, program: CheckedProgram, table: Type
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: aliased body ctx overwrites program table
   pointer this: size=104 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer table: size=248 writesThrough=true captured=true
   pointer body: size=40 writesThrough=true captured=true
   pointer ctx: size=464 writesThrough=true captured=true
@@ -5787,7 +5787,7 @@ function namesUnder(node: Node, out: Node[]): void -> @namesUnder
 function declaresUsing(program: CheckedProgram, block: Node, scope: Local): boolean -> @declaresUsing
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer block: size=40 writesThrough=false captured=false
   pointer scope: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5809,7 +5809,7 @@ function slotOverwrites(program: CheckedProgram, table: TypeTable, body: Node, a
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visit
   calls: RefWalk.constructor RefWalk.visit
-  pointer program: size=1120 writesThrough=true captured=true passedTo=RefWalk.constructor#1
+  pointer program: size=1128 writesThrough=true captured=true passedTo=RefWalk.constructor#1
   pointer table: size=248 writesThrough=true captured=true passedTo=RefWalk.constructor#2
   pointer body: size=40 writesThrough=true captured=true passedTo=RefWalk.constructor#3 RefWalk.visit#1
   pointer aliased: size=8 writesThrough=true captured=true passedTo=RefWalk.constructor#6
@@ -5840,7 +5840,7 @@ function collectAliased(program: CheckedProgram, table: TypeTable, node: Node, p
   sharedWrite: via capturedReads
   escaping: node parent
   calls: StringSet.add capturedReads collectAliased inlineArrayElement isNewArrayValue keepsItsName nish_panic_index nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false passedTo=capturedReads#0 inlineArrayElement#0 inlineArrayElement#0 collectAliased#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=capturedReads#0 inlineArrayElement#0 inlineArrayElement#0 collectAliased#0
   pointer table: size=248 writesThrough=false captured=false passedTo=inlineArrayElement#1 inlineArrayElement#1 collectAliased#1
   pointer node: size=40 writesThrough=true captured=true passedTo=capturedReads#1 inlineArrayElement#2 keepsItsName#1
   pointer parent: size=40 writesThrough=true captured=true passedTo=keepsItsName#0
@@ -5865,7 +5865,7 @@ function aliasedRecordElements(program: CheckedProgram, table: TypeTable, body: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via collectAliased
   calls: StringSet.constructor collectAliased nish_alloc_struct
-  pointer program: size=1120 writesThrough=false captured=false passedTo=collectAliased#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=collectAliased#0
   pointer table: size=248 writesThrough=false captured=false passedTo=collectAliased#1
   pointer body: size=40 writesThrough=true captured=true passedTo=collectAliased#3
   stackSites=0 stackLocals=0

@@ -4812,6 +4812,6 @@ function resultField(table: TypeTable, t: i32, name: string): string -> @resultF
   callee +2:63 tsKeyword -> @tsKeyword
   callee +3:17 spaceAfter -> @spaceAfter
 function (unit) => ...(unit: ModuleUnit): CheckedProgram -> @refuseBuilders$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1120
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1128
   pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0

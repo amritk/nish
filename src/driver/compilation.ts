@@ -2397,6 +2397,10 @@ export class Compilation {
         }
       }
     }
+    for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
+      unit.checker.checkCPtrParams()
+    }
     this.table.viewer = ""
     // Once every instantiation is drained, so a generic function's or
     // class's instance, which `externalFunctions` lists like any function,

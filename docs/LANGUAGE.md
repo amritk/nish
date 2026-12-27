@@ -4441,8 +4441,9 @@ export const main = (): i32 => {
 - **A function parameter may be called and passed on, and nothing else.**
   Passing it to another function-typed parameter forwards the callee as part
   of the key, so the innermost call is still direct
-  (`tests/cases/fnarg_forward`). Storing, returning, comparing or putting it
-  in an array is
+  (`tests/cases/fnarg_forward`), and passing it to a `declare function`'s
+  [callback parameter](#a-c-callback-a-top-level-function-c-calls-back) gives C
+  that callee. Storing, returning, comparing or putting it in an array is
   `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``
   (`tests/cases/reject_fnarg_store`, `reject_fnarg_return`).
 - **An arrow may read the `const` locals and the parameters of the function
@@ -9466,6 +9467,26 @@ export const main = (): void => {
   (`c_callback_reject_variable`). The address is of the function named at
   the call, so none of these has one. A [function reference](#function-references)
   is still a tag this program's dispatchers read, never an address.
+- **Or a function parameter passed on.** A function whose own parameter is
+  written as an inline function type may hand that parameter to C, so a
+  library can take a program's function and keep the `declare function` to
+  itself (`tests/cases/c_callback_forward`, `tests/link/c_callback_forward`):
+
+  ```ts
+  declare function cb_each(n: i32, f: (i: i32) => i32): i32;
+
+  export const each = (n: i32, f: (i: i32) => i32): i32 => cb_each(n, f);
+  ```
+
+  [Each call of `each` is compiled for its callee](#function-parameters), so
+  C is given the function that call named, and may call it while the C call
+  runs, which is less than while `each` runs.
+- **A passed-on function keeps every rule here.** An arrow is still NL2877 and
+  one that captures NL2878, reported where the arrow is written
+  (`tests/link/c_callback_forward_reject_arrow`, `_capture`); a
+  `declare function` is NL2728 (`_foreign`), and a reference held in a
+  variable NL2881 (`_variable`). The parameter is still no value: storing it
+  is NL2334 (`_stored`).
 - **The cost.** Around the call: the counter's load, add and store and an
   atomic add before C, the same after. In the entry, over a C callback: the
   counter's load, a compare and a branch, then a tail call to the function.
