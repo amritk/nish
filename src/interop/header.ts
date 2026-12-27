@@ -8,6 +8,7 @@
 //   T[]      -> nish_array * (WP4 header; `const` when the function provably
 //               never stores through it, the same proof that gives the IR
 //               parameter `readonly`); the element type is in the comment
+//   enum     -> `typedef int32_t <Name>;`, its members `<Name>_<Member>`
 //   void     -> void
 //   Result<T,E> -> the one-word `nish_result_<T>_<E>_word` when it is returned
 //               by value (WP17), otherwise `struct nish_result_<T>_<E> *`; both
@@ -21,18 +22,22 @@ import { Compilation } from "../driver/compilation"
 import {
   banner,
   cAliasReason,
+  cEnumName,
   cFieldType,
   cFunctionName,
-  cParamName,
+  cNameBeside,
   cPrototype,
   cStructName,
   cType,
   ExternalFunction,
   guardStem,
+  headerEnums,
+  holdsLink,
   POS_RETURN,
   pushAll,
   resultDefinitions,
   spaceAfter,
+  structFieldTypes,
   structsHoldingLayouts,
   structsHoldingVectors,
   tsKeyword,
@@ -102,6 +107,39 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
 const implementsClause = (info: StructInfo): string => {
   const names = info.implementsInfos.map((iface) => iface.name)
   return names.length > 0 ? ` implements ${names.join(", ")}` : ""
+}
+
+/**
+ * `typedef int32_t <Name>;` and its members for every numeric enum the rest of
+ * the header names. The typedef is the parameter's own `i32`, where a C `enum`
+ * type would leave the width to the compiler.
+ */
+const enumDefinitions = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const lines: string[] = []
+  const enums = headerEnums(compilation, fns)
+  if (enums.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* Enums: an int32_t and its members. Pass only a member's value: nothing")
+  lines.push(" * checks it on the way in. */")
+  for (const e of enums) {
+    const info = e.info
+    const name = cEnumName(info.symbol)
+    lines.push(`/* ${e.unit.name}: enum ${info.name} */`)
+    lines.push(`typedef int32_t ${name};`)
+    if (info.memberNames.length === 0) {
+      continue
+    }
+    lines.push("enum {")
+    let i = 0
+    while (i < info.memberNames.length && i < info.memberValues.length) {
+      lines.push(`  ${name}_${info.memberNames[i]} = ${info.memberValues[i]},`)
+      i = i + 1
+    }
+    lines.push("};")
+  }
+  return lines
 }
 
 /**
@@ -225,16 +263,19 @@ const structDefinitions = (compilation: Compilation): string[] => {
       continue
     }
     lines.push(`struct ${cName} {`)
+    const types = info.fields.map((f) => cFieldType(table, f.type))
     for (const f of info.fields) {
       const t = cFieldType(table, f.type)
       // A C keyword as a field name gets the same `_` suffix as a parameter.
-      const name = cParamName(f.name)
-      // An array names its element type, a ranged field (WP31) its range, and
-      // a function reference (WP93 S3) the type its tag stands for.
+      const name = cNameBeside(f.name, types)
+      // An array names its element type, a ranged field (WP31) its range, a
+      // function reference (WP93 S3) the type its tag stands for, and a string
+      // enum itself, its integer being the member's place in the declaration.
       const note =
         table.kindOf(f.type) === K_ARRAY ||
         table.isRanged(f.type) ||
         table.isFnRef(table.stripNull(f.type)) ||
+        table.enumStrings(f.type) !== null ||
         name !== f.name
           ? ` /* ${f.name}: ${tsKeyword(table, f.type)} */`
           : ""
@@ -244,46 +285,6 @@ const structDefinitions = (compilation: Compilation): string[] => {
     i = i + 1
   }
   return lines
-}
-
-/** True for a compact class, or a record with a field laid out as a 32-bit link (WP48). */
-const holdsLink = (info: StructInfo): boolean => {
-  if (info.compact) {
-    return true
-  }
-  for (const f of info.fields) {
-    if (f.link) {
-      return true
-    }
-  }
-  return false
-}
-
-/** Every field type of every class and interface, for the `Result` definitions above. */
-const structFieldTypes = (compilation: Compilation): i32[] => {
-  const out: i32[] = []
-  const vectored = structsHoldingVectors(compilation)
-  const layouts = structsHoldingLayouts(compilation)
-  for (const unit of compilation.modules) {
-    for (const info of unit.checker.program.structList) {
-      // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
-      // nor does a `declare class`, which the header leaves out, or a record holding one.
-      if (
-        layouts.has(info.symbol) ||
-        isCollectionStruct(info) ||
-        isSecretStruct(info) ||
-        secretFieldOf(compilation.table, info) !== null ||
-        vectored.has(info.symbol) ||
-        holdsLink(info)
-      ) {
-        continue
-      }
-      for (const f of info.fields) {
-        out.push(f.type)
-      }
-    }
-  }
-  return out
 }
 
 /**
@@ -371,6 +372,7 @@ export const generateHeader = (
   lines.push("#ifdef __cplusplus")
   lines.push('extern "C" {')
   lines.push("#endif")
+  pushAll(lines, enumDefinitions(compilation, fns))
   pushAll(lines, structDefinitions(compilation))
 
   pushAll(lines, resultDefinitions(table, fns, structFieldTypes(compilation)))

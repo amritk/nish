@@ -29,12 +29,13 @@ import { Compilation, ModuleUnit } from "../driver/compilation"
 import { privateAbi } from "../codegen/result"
 import { firstHolder, holdsBuilder } from "../features/builder/check"
 import { signatureNamesHandle } from "../features/handles/handles"
+import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { StringMap, StringSet } from "../support/map"
 import { ROOT_PACKAGE } from "../driver/packages"
-import { hasFunctionParameter } from "../checker/generics"
+import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
+import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
 import { StringBuilder } from "../support/strings"
 import {
   K_ARRAY,
@@ -571,9 +572,136 @@ export const cType = (table: TypeTable, t: i32, position: i32, written: boolean)
         return ""
       }
       return table.resultByValue(t) ? cResultWord(table, t) : `struct ${cResultName(table, t)} *`
-    default:
-      return ""
+    default: {
+      // A numeric enum, or one of its members as a type, is the typedef the
+      // header writes for the enum. A string enum's integer is its member's
+      // place in the declaration, which means nothing to a host.
+      const base = table.enumBase(t)
+      return base >= 0 && table.enumStrings(base) === null ? cEnumName(table.symbolOf(base)) : ""
+    }
   }
+}
+
+/**
+ * The C typedef of a numeric enum, from its symbol. A second enum of one name
+ * has the symbol `Kind.2`, spelled `nish_enum_Kind_2`: `nish_` is reserved for
+ * every declared function and class, and the counter is digits, so no two
+ * symbols meet. `ok`, `value` and `error` are the members of a `Result`'s
+ * struct, where a typedef of the same name would not compile as C++.
+ */
+export const cEnumName = (symbol: string): string => {
+  if (symbol.indexOf("$") >= 0) {
+    return cStructName(symbol)
+  }
+  if (symbol.indexOf(".") >= 0) {
+    return `nish_enum_${collapseSeparators(symbol, false)}`
+  }
+  return symbol === "ok" || symbol === "value" || symbol === "error" ? `${symbol}_` : cParamName(symbol)
+}
+
+/** A numeric enum the header defines, and the module that declares it. */
+export class HeaderEnum {
+  info: EnumInfo
+  unit: ModuleUnit
+
+  constructor(info: EnumInfo, unit: ModuleUnit) {
+    this.info = info
+    this.unit = unit
+  }
+}
+
+/**
+ * The numeric enums a header has to define, in module and source order: the
+ * ones a prototype it declares or a struct it lays out names, in an array, a
+ * `Result` arm or alone. An enum nothing exported mentions stays out.
+ */
+export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): HeaderEnum[] => {
+  const table = compilation.table
+  const named = new StringSet()
+  for (const fn of fns) {
+    if (fn.sig.name === "main" || cPrototype(table, fn).length === 0) {
+      continue
+    }
+    addEnumsIn(table, fn.sig.returnType, named)
+    for (const t of fn.sig.paramTypes) {
+      addEnumsIn(table, t, named)
+    }
+  }
+  for (const t of structFieldTypes(compilation)) {
+    addEnumsIn(table, t, named)
+  }
+  const out: HeaderEnum[] = []
+  for (const unit of compilation.modules) {
+    for (const info of unit.checker.program.enumList) {
+      // An importer's list holds the same record, so the origin keeps one.
+      if (info.origin === unit.source && !info.isString && named.has(info.symbol)) {
+        out.push(new HeaderEnum(info, unit))
+      }
+    }
+  }
+  return out
+}
+
+/** Adds the symbol of every enum `t` names, as `holdsRecordIn` looks for a record. */
+const addEnumsIn = (table: TypeTable, t: i32, named: StringSet): void => {
+  switch (table.kindOf(t)) {
+    case K_ARRAY:
+      addEnumsIn(table, table.refOf(t), named)
+      return
+    case K_NULLABLE:
+      addEnumsIn(table, table.refOf(t), named)
+      return
+    case K_RESULT:
+      addEnumsIn(table, table.okOf(t), named)
+      addEnumsIn(table, table.errOf(t), named)
+      return
+    default: {
+      const base = table.enumBase(t)
+      if (base >= 0) {
+        named.add(table.symbolOf(base))
+      }
+    }
+  }
+}
+
+/** True for a compact class, or a record with a field laid out as a 32-bit link (WP48). */
+export const holdsLink = (info: StructInfo): boolean => {
+  if (info.compact) {
+    return true
+  }
+  for (const f of info.fields) {
+    if (f.link) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Every field type of every class and interface, for the `Result` definitions above. */
+export const structFieldTypes = (compilation: Compilation): i32[] => {
+  const out: i32[] = []
+  const vectored = structsHoldingVectors(compilation)
+  const layouts = structsHoldingLayouts(compilation)
+  for (const unit of compilation.modules) {
+    for (const info of unit.checker.program.structList) {
+      // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
+      // nor does a `declare class`, which the header leaves out, or a record holding one.
+      if (
+        layouts.has(info.symbol) ||
+        isCollectionStruct(info) ||
+        isSecretStruct(info) ||
+        secretFieldOf(compilation.table, info) !== null ||
+        vectored.has(info.symbol) ||
+        holdsLink(info)
+      ) {
+        continue
+      }
+      for (const f of info.fields) {
+        out.push(f.type)
+      }
+    }
+  }
+  return out
 }
 
 /**
@@ -686,6 +814,10 @@ export const cFieldType = (table: TypeTable, t: i32): string => {
     // WP93 S4: a closure type is its tag and its 8-byte capture slots.
     const width = table.fnRefWidth(t)
     return width > 0 ? `struct { int32_t tag; int64_t slots[${width}]; }` : "int32_t"
+  }
+  // A string enum's field is its member's ordinal; the note beside it says so.
+  if (table.enumStrings(t) !== null) {
+    return "int32_t"
   }
   const c = cType(table, t, POS_RETURN, false)
   return c.length > 0 ? c : "void *"
@@ -818,8 +950,8 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
   if (table.isRanged(t)) {
     return table.typeName(t)
   }
-  // An enum member type crosses exactly where its enum does, which is
-  // nowhere, and reads as written in the comment above a skipped declaration.
+  // An enum member type crosses exactly where its enum does, and the comment
+  // above the declaration keeps the member as written.
   if (table.isEnumMemberType(t)) {
     return table.typeName(t)
   }
@@ -846,9 +978,8 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
       return "boolean"
     case K_STRUCT:
       return table.sourceNameOf(t)
-    // WP23: an enum does not cross to C or JS — `cType` and `wasmType` have no
-    // entry for it — but it can still appear in the comment above a
-    // declaration that was skipped, and there it reads as its own name.
+    // WP23: a numeric enum crosses to C as its typedef and not to JS at all;
+    // in the comment above a declaration either reads as its own name.
     case K_ENUM:
       return table.sourceNameOf(t)
     case K_ARRAY:
@@ -962,6 +1093,16 @@ const isCReserved = (name: string): boolean =>
   name === "mark"
 
 export const cParamName = (name: string): string => (isCReserved(name) ? `${name}_` : name)
+
+/**
+ * `cParamName` for a name declared beside others whose C types are `types`: a
+ * parameter `kind` of an enum `kind` would hide the typedef from the next
+ * parameter, and a field so named is an error in C++.
+ */
+export const cNameBeside = (name: string, types: string[]): string => {
+  const c = cParamName(name)
+  return types.indexOf(c) >= 0 ? `${c}_` : c
+}
 
 /** A C identifier and the asm label that binds it to the real LLVM symbol. */
 export class CName {
@@ -1098,6 +1239,8 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
  *   - **Two functions with one C identifier** (`cNameClashes`), which a header
  *     would declare twice and which would not compile.
  *   - **A discriminated union** in a signature or a field (`refuseUnions`).
+ *
+ * A header's enums add names of their own (`refuseHeaderNameClashes`).
  */
 export const acceptsSidecars = (
   compilation: Compilation,
@@ -1182,6 +1325,9 @@ export const acceptsSidecars = (
   if (!refuseStringEnums(compilation, fns)) {
     ok = false
   }
+  if (opts.emitHeader.length > 0 && !refuseHeaderNameClashes(compilation, fns)) {
+    ok = false
+  }
   // The clashes come in pairs, and the test on the second of each is what
   // proves both reads.
   const clashes = cNameClashes(compilation.table, cDeclared)
@@ -1194,14 +1340,69 @@ export const acceptsSidecars = (
       second.unit.source,
       at.start,
       at.end,
-      `\`${first.sourceName}\` and \`${second.sig.sourceName}\` are both \`${cFunctionName(first.name).ident}\`` +
-        " in C, so a header that declared both would not compile: rename one of them"
+      clashMessage(first.sourceName, second.sig.sourceName, cFunctionName(first.name).ident)
     )
     ok = false
     i = i + 2
   }
   return ok
 }
+
+/**
+ * Refuses an enum whose typedef, or one of whose constants, is a C name the
+ * header already declares: a function's, a struct's or another enum's. C keeps
+ * all of them but struct tags in one namespace, and C++ keeps those there too.
+ */
+const refuseHeaderNameClashes = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+  const table = compilation.table
+  // C identifier -> the source name that has it.
+  const owners = new Map<string, string>()
+  for (const unit of compilation.modules) {
+    for (const info of unit.checker.program.structList) {
+      owners.set(cStructName(info.symbol), info.name)
+    }
+  }
+  for (const fn of fns) {
+    if (fn.sig.name !== "main" && cPrototype(table, fn).length > 0) {
+      owners.set(cFunctionName(fn.sig.name).ident, fn.sig.sourceName)
+    }
+  }
+  let ok = true
+  for (const e of headerEnums(compilation, fns)) {
+    const name = cEnumName(e.info.symbol)
+    if (!claimEnumName(compilation, e, owners, name, e.info.name)) {
+      ok = false
+    }
+    for (const member of e.info.memberNames) {
+      if (!claimEnumName(compilation, e, owners, `${name}_${member}`, `${e.info.name}.${member}`)) {
+        ok = false
+      }
+    }
+  }
+  return ok
+}
+
+/** Records that `shown`, a name of the enum `e`, is `ident` in C, or reports who has it. */
+const claimEnumName = (
+  compilation: Compilation,
+  e: HeaderEnum,
+  owners: Map<string, string>,
+  ident: string,
+  shown: string
+): boolean => {
+  const owner = owners.get(ident) ?? ""
+  if (owner.length === 0) {
+    owners.set(ident, shown)
+    return true
+  }
+  const at = e.info.decl.children[0]
+  compilation.sink.report(e.unit.source, at.start, at.end, clashMessage(owner, shown, ident))
+  return false
+}
+
+const clashMessage = (first: string, second: string, ident: string): string =>
+  `\`${first}\` and \`${second}\` are both \`${ident}\`` +
+  " in C, so a header that declared both would not compile: rename one of them"
 
 /**
  * Refuses a discriminated union in what a sidecar describes: a parameter or
@@ -1522,14 +1723,21 @@ export const cPrototype = (table: TypeTable, fn: ExternalFunction): string => {
   if (ret.length === 0) {
     return ""
   }
-  const params: string[] = []
+  const types: string[] = []
   let i = 0
-  while (i < sig.paramNames.length) {
+  while (i < sig.paramNames.length && i < sig.paramTypes.length) {
     const t = cType(table, sig.paramTypes[i], POS_PARAM, writtenParams.has(sig.paramNames[i]))
     if (t.length === 0) {
       return ""
     }
-    params.push(`${t}${spaceAfter(t)}${cParamName(sig.paramNames[i])}`)
+    types.push(t)
+    i = i + 1
+  }
+  const params: string[] = []
+  i = 0
+  while (i < sig.paramNames.length && i < types.length) {
+    const t = types[i]
+    params.push(`${t}${spaceAfter(t)}${cNameBeside(sig.paramNames[i], types)}`)
     i = i + 1
   }
   const name = cFunctionName(sig.name)
