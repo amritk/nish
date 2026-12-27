@@ -120,8 +120,8 @@ A `$ref` cycle that never reaches a smaller value is refused by `compile`.
 the work `setMaxWork` allows is spent: a step is one keyword, member or
 item, and text, numbers, patterns and comparisons are charged by their
 size. It also gives up where `propertyNames` meets a member name of more
-than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
-`JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
+than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past
+`JSON_SCHEMA_MAX_NODES`, `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
 `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`, `JSON_SCHEMA_MAX_ROUNDS` or
 `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
 
