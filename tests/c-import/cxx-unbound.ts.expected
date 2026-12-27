@@ -11,6 +11,9 @@ declare function cxx_cxx_unbound_newWhole(): void
 declare function cxx_cxx_unbound_Derived_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_Derived_extra(self: CPtr | null): i32
 declare function cxx_cxx_unbound_newDerived(): void
+declare function cxx_cxx_unbound_Known_delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_newKnown(): void
+declare function cxx_cxx_unbound_hidden(): i32
 
 export class Whole {
   readonly ptr: CPtr | null
@@ -59,6 +62,23 @@ export class Derived {
   }
 }
 
+export class Known {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newKnown` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_unbound_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_unbound_Known_delete(self)
+    }
+  }
+}
+
 export const newWhole = (): Result<Whole, string> => {
   cxx_cxx_unbound_newWhole()
   const error = cxx_cxx_unbound_error()
@@ -75,6 +95,24 @@ export const newDerived = (): Result<Derived, string> => {
     return Err(error)
   }
   return Ok(new Derived())
+}
+
+export const newKnown = (): Result<Known, string> => {
+  cxx_cxx_unbound_newKnown()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Known())
+}
+
+export const hidden = (): Result<i32, string> => {
+  const result = cxx_cxx_unbound_hidden()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(result)
 }
 
 /* Not bound:
@@ -102,6 +140,9 @@ export const newDerived = (): Result<Derived, string> => {
  *   n::Whole::moved: a method of an object about to go
  *   n::Whole::count: a variable
  *   n::Whole::field: a field
+ *   n::Whole::either: a field
+ *   n::Whole::other: a field
+ *   n::Whole::befriended: a template
  *   n::store: its parameter `whole` is a pointer the function may keep or free
  *   n::by_value: its parameter `whole` is a class passed by value
  *   n::Derived::Derived: a constructor or a member a `using` declaration inherits
@@ -112,5 +153,8 @@ export const newDerived = (): Result<Derived, string> => {
  *   n::PrivateDestructor: a class whose destructor is not public
  *   n::ThrowingDestructor: a class whose destructor is not public, is deleted or may throw
  *   n::NoConstructor: a class with no constructor c-import binds
+ *   n::detail::gauge: a variable
+ *   n::hidden: a name a `using` declaration brings in
+ *   n::gauge: a name a `using` declaration brings in
  *   n::operator+: an operator other than `==` and `<`
  */

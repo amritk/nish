@@ -159,5 +159,6 @@ export const trail = (x: i32): Result<i32, string> => {
  *   arr: its parameter `x` is an array
  *   x$: its name is not an ASCII identifier
  *   S::a: a field
+ *   S::b: a field
  *   dclr: its result is a type written with `decltype` or `typeof`
  */

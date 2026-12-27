@@ -7613,6 +7613,25 @@ export const main = (): i32 => {
             escaped.stderr.includes("`c/mul.c` is no file inside the package"),
           escaped.stdout + escaped.stderr
         )
+        // Nor may the name say C and the file it reaches be compiled as C++.
+        fs.rmSync(linked)
+        fs.writeFileSync(
+          path.join(path.dirname(linked), "real.cpp"),
+          'extern "C" int pkg_link_mul(int a, int b) { return a * b; }\n'
+        )
+        fs.symlinkSync("real.cpp", linked)
+        const renamed = spawnNish(["run", "main.ts"], {
+          cwd: depDir,
+          encoding: "utf8",
+          env: { ...process.env, XDG_CACHE_HOME: path.join(pkgDir, "cache") },
+        })
+        check(
+          "package-link: a granted `.c` source that is a symbolic link to a `.cpp` file is refused, and nothing runs",
+          renamed.status === 1 &&
+            renamed.stdout === "" &&
+            renamed.stderr.includes("`c/mul.c` is no file inside the package"),
+          renamed.stdout + renamed.stderr
+        )
 
         // ---- WP99 S11: the other keys of `nish.link` --------------------------------
         // One program that needs every key a native link takes: an archive, an object,

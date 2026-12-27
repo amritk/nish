@@ -96,7 +96,6 @@ import {
   linkKeys,
   manifestLink,
   manifestLinkOutside,
-  manifestLinkEndsIn,
   manifestLinkSuffixes,
   manifestNish,
 } from "./driver/manifest"
@@ -2843,7 +2842,7 @@ const addLinkFile = (
     base === null ||
     real === null ||
     !real.startsWith(`${base}/`) ||
-    !manifestLinkEndsIn(real, manifestLinkSuffixes(kind))
+    !manifestLinkSuffixes(kind).some((suffix) => entry.endsWith(suffix) && real.endsWith(suffix))
   ) {
     return `\`${entry}\` is no file inside the package`
   }

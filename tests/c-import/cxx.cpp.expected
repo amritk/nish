@@ -133,6 +133,24 @@ extern "C" int cxx_cxx_Counter_peek(const void *nish_self) noexcept {
   return 0;
 }
 
+extern "C" int cxx_cxx_Counter_turn(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::geo::Counter *>(nish_self)->turn());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_Counter_sure(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::geo::Counter *>(nish_self)->sure());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
 extern "C" bool cxx_cxx_Counter_lessThan(void *nish_self, const void *nish_arg0) noexcept {
   try {
     return static_cast<bool>((*static_cast<::geo::Counter *>(nish_self) < *static_cast<const ::geo::Counter *>(nish_arg0)));
@@ -173,6 +191,19 @@ extern "C" int cxx_cxx_Counter_live() noexcept {
     nish_caught();
   }
   return 0;
+}
+
+extern "C" void cxx_cxx_Early_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::geo::Early>::value, "the destructor may throw");
+  delete static_cast<::geo::Early *>(nish_self);
+}
+
+extern "C" void cxx_cxx_newEarly() noexcept {
+  try {
+    nish_made = new ::geo::Early();
+  } catch (...) {
+    nish_caught();
+  }
 }
 
 extern "C" void cxx_cxx_Derived_delete(void *nish_self) noexcept {
@@ -260,6 +291,24 @@ extern "C" bool cxx_cxx_Derived_equals(const void *nish_self, const void *nish_a
 extern "C" int cxx_cxx_Derived_peek(const void *nish_self) noexcept {
   try {
     return static_cast<int>(static_cast<const ::geo::Derived *>(nish_self)->peek());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_Derived_turn(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::geo::Derived *>(nish_self)->turn());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_Derived_sure(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::geo::Derived *>(nish_self)->sure());
   } catch (...) {
     nish_caught();
   }
@@ -377,4 +426,13 @@ extern "C" void cxx_cxx_merge(void *nish_arg0, const void *nish_arg1) noexcept {
   } catch (...) {
     nish_caught();
   }
+}
+
+extern "C" int cxx_cxx_early(const void *nish_arg0, const void *nish_arg1, const void *nish_arg2) noexcept {
+  try {
+    return static_cast<int>(::geo::early(*static_cast<const ::geo::Early *>(nish_arg0), *static_cast<const ::geo::Early *>(nish_arg1), *static_cast<const ::geo::Early *>(nish_arg2)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
 }

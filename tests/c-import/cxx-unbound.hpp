@@ -29,6 +29,8 @@ struct Whole {
   int moved() &&;
   static int count;
   int field;
+  union { int either; float other; };
+  template <class T> friend int befriended(const T &value);
 protected:
   void prot();
 private:
@@ -43,5 +45,9 @@ struct NoDestructor { NoDestructor(); ~NoDestructor() = delete; };
 struct PrivateDestructor { PrivateDestructor(); private: ~PrivateDestructor(); };
 struct ThrowingDestructor { ThrowingDestructor(); ~ThrowingDestructor() noexcept(false); };
 class NoConstructor { NoConstructor(); public: int z(); };
+namespace detail { int hidden(); extern int gauge; struct Known { Known(); }; }
+using detail::hidden;
+using detail::gauge;
+using detail::Known;
 Whole operator+(const Whole &a, const Whole &b);
 }

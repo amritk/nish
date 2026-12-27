@@ -13,6 +13,7 @@ struct Lent {
 struct Result {
   Result();
   void dispose();
+  int self(int self);
   int ptr();
   int class_(int function, int let);
 };

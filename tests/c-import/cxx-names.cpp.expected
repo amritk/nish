@@ -108,6 +108,15 @@ extern "C" void cxx_cxx_names_Result__dispose(void *nish_self) noexcept {
   }
 }
 
+extern "C" int cxx_cxx_names_Result__self(void *nish_self, int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(static_cast<::n::Result *>(nish_self)->self(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
 extern "C" int cxx_cxx_names_Result__ptr_(void *nish_self) noexcept {
   try {
     return static_cast<int>(static_cast<::n::Result *>(nish_self)->ptr());

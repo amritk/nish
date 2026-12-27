@@ -821,7 +821,10 @@ Each of these is listed at the end of the module with its reason:
   c-import can bind;
 - operators other than `==` and `<`, conversion operators, variadic functions
   and `volatile` types;
-- data members.
+- data members, and methods only an object about to go has (`f() &&`);
+- the version of a method that is not `const`, when there is one that is;
+- a function or variable that a `using` declaration brings into a namespace,
+  under the name it has there.
 
 To reach one of these, write a small C++ header of your own that wraps it in a
 function or class of the kinds above, and import that.
@@ -839,8 +842,11 @@ Default arguments are not carried over, so pass every argument.
 - Two headers with one file name, imported into one program, give their shims
   the same symbols, and the program does not link.
 - `--overrides` does not work with `--lang c++`.
-- A page (`--profile page` or `page-c`) has no C++ standard library, so a
-  program with a C++ source does not build for one.
+- A page (`scripts/build.sh --profile wasm` or `wasm-host`) has no C++ standard
+  library, so a program with a C++ source does not build for one.
+- The host of a `--lib static` library that holds the shim links the C++
+  standard library too: link it with `clang++`, or add `-lstdc++` (`-lc++` on
+  macOS).
 
 The shim is C++ that runs in your program with the header's own inline code in
 it, so trust it as you do the library.

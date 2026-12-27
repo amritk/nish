@@ -172,6 +172,8 @@ class CppSignature {
   params: CppType[]
   result: CppType
   isConst: boolean = false
+  /** Whether only an object about to go has it: `f() &&`, which overloads `f() &`. */
+  isMoved: boolean = false
   /** Why no wrapper calls it, or empty. */
   why: string = ""
 
@@ -371,12 +373,16 @@ const signatureKey = (f: CppFunc, signature: CppSignature): string => {
     out.add(i === 0 ? "(" : ", ")
     out.add(type.kind === CPP_REFUSED ? f.paramTypes[i] : spellCpp(type, true))
   }
+  if (signature.isMoved) {
+    out.add(" &&")
+  }
   return out.toText()
 }
 
 /** Why the member of a class that clang calls `kind` is not bound. */
 const unboundMember = (kind: string): string => {
-  if (kind === "FieldDecl") {
+  // A member of an anonymous union or struct is an `IndirectFieldDecl` of the class around it.
+  if (kind === "FieldDecl" || kind === "IndirectFieldDecl") {
     return "a field"
   }
   if (kind === "VarDecl") {
@@ -411,6 +417,8 @@ export class CppImporter {
   typeIds: StringMap
   /** Every namespace. */
   scopes: StringSet
+  /** The inline ones, whose members are recorded in the namespace around them. */
+  inlines: StringSet
   /** The scopes that hold names the walk does not know. */
   opaque: StringSet
   classes: CppClass[]
@@ -452,6 +460,7 @@ export class CppImporter {
     this.typeNames = new StringMap()
     this.typeIds = new StringMap()
     this.scopes = new StringSet()
+    this.inlines = new StringSet()
     this.opaque = new StringSet()
     this.classes = []
     this.funcs = []
@@ -542,8 +551,13 @@ export class CppImporter {
     if (kind === "NamespaceDecl") {
       // The members of an inline namespace and of an unnamed one are found in
       // the namespace around it.
-      const inside = name.length === 0 || c.flag(node, "isInline") ? scope : scoped(scope, name)
+      const isInline = name.length > 0 && c.flag(node, "isInline")
+      const inside = name.length === 0 || isInline ? scope : scoped(scope, name)
       this.scopes.add(inside)
+      if (isInline) {
+        this.scopes.add(scoped(scope, name))
+        this.inlines.add(scoped(scope, name))
+      }
       this.readChildren(node, inside)
     } else if (kind === "LinkageSpecDecl") {
       this.readChildren(node, scope)
@@ -557,6 +571,10 @@ export class CppImporter {
         }
       } else if (kind === "NamespaceAliasDecl") {
         this.scopes.add(scoped(scope, name))
+      } else if (kind === "UsingDecl") {
+        if (this.lookup(name, scope, this.types.length) < 0) {
+          this.note(scoped(scope, lastName(name)), "a name a `using` declaration brings in")
+        }
       } else if (
         kind === "VarDecl" &&
         !c.flag(node, "isImplicit") &&
@@ -820,7 +838,8 @@ export class CppImporter {
           owner.why = `a class whose destructor is ${isDeleted ? "deleted" : "not public"}`
         }
       } else {
-        this.readMember(child, kind, owner, isPublic && !isImplicit && !isDeleted)
+        const isWritten = !isImplicit || kind === "IndirectFieldDecl"
+        this.readMember(child, kind, owner, isPublic && isWritten && !isDeleted)
       }
       c.trackRest(child)
     }
@@ -857,6 +876,7 @@ export class CppImporter {
       this.readFriend(node, owner)
     } else if (
       kind === "FieldDecl" ||
+      kind === "IndirectFieldDecl" ||
       kind === "VarDecl" ||
       kind === "CXXConversionDecl" ||
       isTemplateKind(kind)
@@ -912,6 +932,8 @@ export class CppImporter {
         } else {
           this.friends.push(f)
         }
+      } else if (owner.isBound && c.kindIs(child, "FunctionTemplateDecl")) {
+        this.note(scoped(owner.qualified, c.text(child, "name")), "a template")
       }
     }
   }
@@ -998,13 +1020,29 @@ export class CppImporter {
     return at >= 0 && at < this.types.length && this.types[at].kind === NAME_CLASS ? this.types[at].index : -1
   }
 
+  /** `qualified` without the inline namespaces it names, as `typeNames` has it. */
+  withoutInlines(qualified: string): string {
+    let out = ""
+    let rest = qualified
+    let colons = rest.indexOf("::")
+    while (colons >= 0) {
+      const next = scoped(out, rest.slice(0, colons))
+      if (!this.inlines.has(next)) {
+        out = next
+      }
+      rest = rest.slice(colons + 2)
+      colons = rest.indexOf("::")
+    }
+    return scoped(out, rest)
+  }
+
   /**
    * The index in `types` of what `name` means in `scope`, among the `before`
    * names declared so far, or `UNTOLD`.
    */
   lookup(name: string, scope: string, before: i32): i32 {
     if (name.startsWith("::")) {
-      const at = this.typeNames.get(name.slice(2), -1)
+      const at = this.typeNames.get(this.withoutInlines(name.slice(2)), -1)
       return at >= 0 && at < before ? at : UNTOLD
     }
     let around = scope
@@ -1018,7 +1056,7 @@ export class CppImporter {
 
   /** `lookup` in `scope` and, when that is a class, its bases, and no further out. */
   lookupIn(name: string, scope: string, before: i32): i32 {
-    const at = this.typeNames.get(scoped(scope, name), -1)
+    const at = this.typeNames.get(this.withoutInlines(scoped(scope, name)), -1)
     if (at >= 0 && at < before) {
       return at
     }
@@ -1183,6 +1221,10 @@ export class CppImporter {
     const suffix = f.qualType.slice(close + 1)
     const arrow = suffix.indexOf(" -> ")
     out.isConst = suffix.startsWith(" const")
+    // Only here is `&&` the method's own: a `noexcept` or a result after it can hold one.
+    const unqualified = out.isConst ? suffix.slice(6) : suffix
+    const reference = unqualified.startsWith(" volatile") ? unqualified.slice(9) : unqualified
+    out.isMoved = reference.startsWith(" &&")
     if (next === "*" || next === "&") {
       out.result = refusedCpp("a function pointer")
     } else {
@@ -1195,7 +1237,7 @@ export class CppImporter {
     }
     if (f.qualType.slice(open, close + 1).endsWith("...)")) {
       out.why = "a variadic function"
-    } else if (suffix.indexOf("&&") >= 0) {
+    } else if (out.isMoved) {
       out.why = "a method of an object about to go"
     }
     return out
@@ -1560,7 +1602,7 @@ export class CppImporter {
       const f = funcs[i]
       const key = signatureKey(f, signatures[i])
       const before = seen.get(key, -1)
-      if (before < 0) {
+      if (before < 0 && !signatures[i].isMoved) {
         const name = scoped(f.isFreeOperator || self >= 0 ? "" : f.scope, f.name)
         lists.set(name, lists.get(name, 0) + 1)
       }
@@ -1586,7 +1628,7 @@ export class CppImporter {
           chosen < signatures.length &&
           signatures[chosen].isConst
         ) {
-          this.list(scoped(f.scope, f.name), "a method whose `const` overload is bound", f.line)
+          this.list(scoped(f.scope, f.name), "a method with a `const` overload", f.line)
         }
         continue
       }
@@ -1668,7 +1710,7 @@ export class CppImporter {
       guards.add(
         `const ${self} = this.ptr\nif (${self} === null) {\n  return Err("${call.label}: an empty handle")\n}\n`
       )
-      rawParams.push("self: CPtr | null")
+      rawParams.push(`${self}: CPtr | null`)
       passed.push(self)
       shimParams.push(`${signature.isConst ? "const " : ""}void *nish_self`)
     }

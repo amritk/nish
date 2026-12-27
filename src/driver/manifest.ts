@@ -968,7 +968,7 @@ const manifestLinkPathProblem = (path: string): string => {
 }
 
 /** Whether `path` ends in one of `suffixes`, in the case they are written in. */
-export const manifestLinkEndsIn = (path: string, suffixes: string[]): boolean =>
+const manifestLinkEndsIn = (path: string, suffixes: string[]): boolean =>
   suffixes.some((suffix) => path.endsWith(suffix))
 
 /** Why `path` is no file of the package whose name ends in one of `suffixes`, or `""` when it is one. */

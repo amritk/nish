@@ -390,7 +390,9 @@ the page has no import).
 A `.cpp` or `.cc` entry of `sources` reaches a link the way a `.c` one does:
 the same checks (PL-2), the same grant for a dependency's (PL-3), the same
 fingerprint in the run cache key (PL-6), and the same powers once it runs
-(PL-7, PL-9). What differs is in `scripts/build.sh`:
+(PL-7, PL-9). The real path has to end as the entry does, so an entry that
+says `.c` is not compiled as C++ through a symbolic link. What differs is in
+`scripts/build.sh`:
 
 - It is compiled by the program `CC` names, given `--driver-mode=g++`, which
   is what makes `clang` behave as `clang++`. The compiler the run cache key
@@ -415,7 +417,9 @@ shim `nish c-import --lang c++` writes does
 Tests: `link/pkg_link_cpp` (a `.cpp`, a `.cc` and a `.c`, with the package's
 own `defines`), `link/pkg_link_source_cxx`;
 `package-link: a C++ source catches what it throws under --profile speed` and
-the same of `size`; the `page-c` rows for `count.cpp` and `count.cxx`.
+the same of `size`;
+`` package-link: a granted `.c` source that is a symbolic link to a `.cpp` file is refused, and nothing runs ``;
+the `page-c` rows for `count.cpp` and `count.cxx`.
 
 ## Findings fixed
 

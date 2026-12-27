@@ -15,6 +15,7 @@ declare function cxx_cxx_names_n_Lent_with_(self: CPtr | null, other: CPtr | nul
 declare function cxx_cxx_names_newn_Lent(): void
 declare function cxx_cxx_names_Result__delete(self: CPtr | null): void
 declare function cxx_cxx_names_Result__dispose(self: CPtr | null): void
+declare function cxx_cxx_names_Result__self(self_: CPtr | null, self: i32): i32
 declare function cxx_cxx_names_Result__ptr_(self: CPtr | null): i32
 declare function cxx_cxx_names_Result__class_(self: CPtr | null, function_: i32, let_: i32): i32
 declare function cxx_cxx_names_newResult_(): void
@@ -122,6 +123,19 @@ export class Result_ {
       return Err(error)
     }
     return Ok()
+  }
+
+  self(self: i32): Result<i32, string> {
+    const self_ = this.ptr
+    if (self_ === null) {
+      return Err("Result_.self: an empty handle")
+    }
+    const result = cxx_cxx_names_Result__self(self_, self)
+    const error = cxx_cxx_names_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
   }
 
   ptr_(): Result<i32, string> {
@@ -275,6 +289,7 @@ export const Ok_ = (a: i32): Result<i32, string> => {
 }
 
 /* Not bound:
+ *   constructor: a name a `using` declaration brings in
  *   newLent: the module already gives `newLent` to a constructor
  *   _low: a name C reserves for itself
  */

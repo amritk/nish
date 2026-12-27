@@ -5539,7 +5539,8 @@ int main(void) { return run(); }
       const help = cImport(["--help"])
       check(
         "c-import: --help prints the usage on stdout and exits 0",
-        help.status === 0 && help.stdout.startsWith("usage: nish c-import <header> [--overrides <file>]"),
+        help.status === 0 &&
+          help.stdout.startsWith("usage: nish c-import <header> [--lang <c|c++>] [--overrides <file>]"),
         shown(help)
       )
       const refusals = [
@@ -6706,7 +6707,7 @@ export const main = (): i32 => {
           "c-import: -D A=\u00e9 holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII",
         ],
         [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
-        [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
+        [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C or C++ standard"],
         [["--std", ""], 2, "c-import: --std needs a value"],
         // The shape of a standard's name, but none clang knows.
         [["--std", "zzz"], 1, "c-import: clang refused "],

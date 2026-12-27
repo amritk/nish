@@ -25,11 +25,15 @@ declare function cxx_cxx_Counter_mode(self: CPtr | null): u8
 declare function cxx_cxx_Counter_setMode(self: CPtr | null, mode: u8): void
 declare function cxx_cxx_Counter_equals(self: CPtr | null, other: CPtr | null): boolean
 declare function cxx_cxx_Counter_peek(self: CPtr | null): i32
+declare function cxx_cxx_Counter_turn(self: CPtr | null): i32
+declare function cxx_cxx_Counter_sure(self: CPtr | null): i32
 declare function cxx_cxx_Counter_lessThan(self: CPtr | null, b: CPtr | null): boolean
 declare function cxx_cxx_newCounter_void(): void
 declare function cxx_cxx_newCounter_int_const_char_ptr(start: i32, label: string): void
 declare function cxx_cxx_newCounter_Counter_ref(other: CPtr | null): void
 declare function cxx_cxx_Counter_live(): i32
+declare function cxx_cxx_Early_delete(self: CPtr | null): void
+declare function cxx_cxx_newEarly(): void
 declare function cxx_cxx_Derived_delete(self: CPtr | null): void
 declare function cxx_cxx_Derived_count(self: CPtr | null): i32
 declare function cxx_cxx_Derived_extra(self: CPtr | null, wide: i64, wider: u64, small: i8, half: i16, f: f32): i32
@@ -41,6 +45,8 @@ declare function cxx_cxx_Derived_mode(self: CPtr | null): u8
 declare function cxx_cxx_Derived_setMode(self: CPtr | null, mode: u8): void
 declare function cxx_cxx_Derived_equals(self: CPtr | null, other: CPtr | null): boolean
 declare function cxx_cxx_Derived_peek(self: CPtr | null): i32
+declare function cxx_cxx_Derived_turn(self: CPtr | null): i32
+declare function cxx_cxx_Derived_sure(self: CPtr | null): i32
 declare function cxx_cxx_newDerived(): void
 declare function cxx_cxx_Outer_delete(self: CPtr | null): void
 declare function cxx_cxx_newOuter(): void
@@ -55,6 +61,7 @@ declare function cxx_cxx_near(a: f64, b: f64): boolean
 declare function cxx_cxx_reset(): void
 declare function cxx_cxx_total(a: CPtr | null, b: CPtr | null): i32
 declare function cxx_cxx_merge(into: CPtr | null, from: CPtr | null): void
+declare function cxx_cxx_early(one: CPtr | null, two: CPtr | null, three: CPtr | null): i32
 
 /** A named count. */
 export class Counter {
@@ -205,6 +212,32 @@ export class Counter {
     return Ok(result)
   }
 
+  turn(): Result<i32, string> {
+    const self = this.ptr
+    if (self === null) {
+      return Err("Counter.turn: an empty handle")
+    }
+    const result = cxx_cxx_Counter_turn(self)
+    const error = cxx_cxx_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
+
+  sure(): Result<i32, string> {
+    const self = this.ptr
+    if (self === null) {
+      return Err("Counter.sure: an empty handle")
+    }
+    const result = cxx_cxx_Counter_sure(self)
+    const error = cxx_cxx_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
+
   lessThan(b: Counter): Result<boolean, string> {
     const self = this.ptr
     if (self === null) {
@@ -220,6 +253,23 @@ export class Counter {
       return Err(error)
     }
     return Ok(result)
+  }
+}
+
+export class Early {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newEarly` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_Early_delete(self)
+    }
   }
 }
 
@@ -382,6 +432,32 @@ export class Derived {
     }
     return Ok(result)
   }
+
+  turn(): Result<i32, string> {
+    const self = this.ptr
+    if (self === null) {
+      return Err("Derived.turn: an empty handle")
+    }
+    const result = cxx_cxx_Derived_turn(self)
+    const error = cxx_cxx_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
+
+  sure(): Result<i32, string> {
+    const self = this.ptr
+    if (self === null) {
+      return Err("Derived.sure: an empty handle")
+    }
+    const result = cxx_cxx_Derived_sure(self)
+    const error = cxx_cxx_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
 }
 
 export class Outer {
@@ -479,6 +555,27 @@ class Lent {
     }
     return Ok()
   }
+
+  early(one: Early, two: Early, three: Early): Result<i32, string> {
+    const one_ptr = one.ptr
+    if (one_ptr === null) {
+      return Err("early: `one` is an empty handle")
+    }
+    const two_ptr = two.ptr
+    if (two_ptr === null) {
+      return Err("early: `two` is an empty handle")
+    }
+    const three_ptr = three.ptr
+    if (three_ptr === null) {
+      return Err("early: `three` is an empty handle")
+    }
+    const result = cxx_cxx_early(one_ptr, two_ptr, three_ptr)
+    const error = cxx_cxx_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
 }
 
 /** Counts from nothing. */
@@ -518,6 +615,15 @@ export const Counter_live = (): Result<i32, string> => {
     return Err(error)
   }
   return Ok(result)
+}
+
+export const newEarly = (): Result<Early, string> => {
+  cxx_cxx_newEarly()
+  const error = cxx_cxx_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Early())
 }
 
 export const newDerived = (): Result<Derived, string> => {
@@ -608,6 +714,10 @@ export const total = (a: Counter, b: Counter): Result<i32, string> =>
 export const merge = (into: Counter, from: Counter): Result<void, string> =>
   new Lent().merge(into, from)
 
+export const early = (one: Early, two: Early, three: Early): Result<i32, string> =>
+  new Lent().early(one, two, three)
+
 /* Not bound:
- *   geo::Counter::peek: a method whose `const` overload is bound
+ *   geo::Counter::peek: a method with a `const` overload
+ *   geo::Counter::turn: a method of an object about to go
  */

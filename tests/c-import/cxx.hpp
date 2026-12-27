@@ -40,6 +40,9 @@ public:
   /** Both forms read, so the `const` one binds. */
   int peek() const;
   int peek();
+  int turn() &&;
+  int turn() &;
+  int sure() noexcept(true && true);
 
 private:
   int count_;
@@ -49,12 +52,14 @@ int total(const Counter &a, const Counter *b);
 void merge(Counter &into, const Counter &from);
 
 inline namespace v1 {
+struct Early { Early(); };
 struct Derived : Counter {
   Derived();
   int count() const;
   int extra(long wide, unsigned long long wider, signed char small, short half, float f);
 };
 }
+int early(const v1::Early &one, const geo::v1::Early &two, const ::geo::v1::Early &three);
 struct Outer {
   Outer();
   struct Inner {

@@ -85,3 +85,25 @@ extern "C" void cxx_cxx_unbound_newDerived() noexcept {
     nish_caught();
   }
 }
+
+extern "C" void cxx_cxx_unbound_Known_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::n::detail::Known>::value, "the destructor may throw");
+  delete static_cast<::n::detail::Known *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newKnown() noexcept {
+  try {
+    nish_made = new ::n::detail::Known();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" int cxx_cxx_unbound_hidden() noexcept {
+  try {
+    return static_cast<int>(::n::detail::hidden());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
