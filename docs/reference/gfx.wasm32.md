@@ -273,7 +273,7 @@ the loop's scheduler, which the frame begins on
 
 <scalar-field name="nowMs" type="f64" required>
 
-the frame's time in milliseconds
+the frame's time in milliseconds since the app opened, which `input.at` counts from
 
 </scalar-field>
 
