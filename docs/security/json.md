@@ -1121,12 +1121,12 @@ take the schema from a peer too.
 `feature/wp69-json-schema-runtime/s1-core`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
-errors, or unusable with a reason. Depth, steps, subschemas, resources,
-patterns and the search for references each have a limit, and each limit has a
-case that fails without it. One finding is open: JSON-32 (Medium), the memory
-a call takes and does not give back. JSON-33, JSON-35, JSON-36, JSON-39,
-JSON-40 and JSON-41 (Medium) and JSON-34, JSON-37, JSON-38 and JSON-42 (Low) are
-fixed.
+errors, or unusable with a reason. Depth, steps, the length of a name under
+`propertyNames`, subschemas, resources, patterns and the search for references
+each have a limit, and each limit has a case that fails without it. One finding
+is open: JSON-32 (Medium), the memory a call takes and does not give back.
+JSON-33, JSON-35, JSON-36, JSON-39, JSON-40 and JSON-41 (Medium) and JSON-34,
+JSON-37, JSON-38 and JSON-42 (Low) are fixed.
 
 ### Scope
 
@@ -1173,11 +1173,9 @@ a file or a connection.
 | JSON-42 | Low | `std/json-schema.ts:2123` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
 
 **Untested guards.** These are read from the code only, since no input reaches
-them. The stop "a member's name is too long to check" (`:2453`)
-needs a name the scratch document cannot store. The helpers `cell`, `textAt`,
-`putCell`, `popCell` and `unitAt` (`:207` to `:289`) answer a
-fixed value for an index out of range, and `addSizes`, `timesSizes` and
-`reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
+them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:207`
+to `:289`) answer a fixed value for an index out of range, and `addSizes`,
+`timesSizes` and `reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
 setting `reach` change no answer.
 
 These are reached, but no case fails without them, because the call has given
@@ -1242,6 +1240,13 @@ charge has a line that fails without it:
   text it holds", so a list of errors is bounded by the budget too. An error
   under `not` or `if` has no text; one that `anyOf`, `oneOf` or `contains`
   drops later is charged like one it keeps (JSON-33).
+
+**A member's name has a longest length under `propertyNames`.** The keyword
+copies each name into a document of its own to check it, and gives up with
+`SCHEMA_UNUSABLE` ("a member's name is too long to check") on one of more than
+1,048,576 bytes (`JSON_SCHEMA_MAX_NAME_BYTES`, "name: the longest"), which is
+`JsonLimits.maxStringBytes`'s default ("name: at the cap", "name: past the
+cap"). With the check removed, "name: past the cap" fails.
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
 `:842`; "compile: 100001 subschemas"), 4,096 resources (`identify`,

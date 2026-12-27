@@ -45,7 +45,8 @@
  * `validate` gives up at `JSON_SCHEMA_MAX_DEPTH` nested subschemas, and when
  * the work `setMaxWork` allows is spent: a step is one keyword, member or
  * item, and text, numbers, patterns and comparisons are charged by their
- * size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
+ * size. It also gives up where `propertyNames` meets a member name of more
+ * than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
  * `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
  * `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`, `JSON_SCHEMA_MAX_ROUNDS` or
  * `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
@@ -88,6 +89,8 @@ export const SCHEMA_UNUSABLE: i32 = -1
 export const JSON_SCHEMA_MAX_DEPTH: i32 = 4096
 /** The steps one `validate` may take, unless `setMaxWork` says otherwise. */
 export const JSON_SCHEMA_MAX_WORK: i64 = 16777216
+/** The longest member name, in bytes, that `propertyNames` checks: the longest a parse with the default `JsonLimits` lets in. */
+export const JSON_SCHEMA_MAX_NAME_BYTES: i32 = 1048576
 /** The most subschemas one schema may hold. */
 export const JSON_SCHEMA_MAX_NODES: i32 = 100000
 /** The most schema resources (a root, or a subschema with an `$id`) in one schema. */
@@ -2448,7 +2451,7 @@ class JsonSchemaRun {
     }
     const key: string = this.key(i)
     this.scratch.clear()
-    const name: i32 = this.scratch.newString(key)
+    const name: i32 = toI32(key.length) > JSON_SCHEMA_MAX_NAME_BYTES ? -1 : this.scratch.newString(key)
     if (name < 0) {
       this.stop("a member's name is too long to check")
       return
