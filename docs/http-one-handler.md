@@ -254,7 +254,7 @@ return codes as `HttpHandler`, with `HttpServerRequest` in place of
   sendJson(r, status: i32): i32;          // sends what json() was filled with
   problem(r, status: i32, title: string, detail: string): i32;
   refuse(r): i32;
-  trailers(r, names: u8[][], values: u8[][]): i32;   // HTTP/2 only (WP72 S2)
+  trailers(r, names: u8[][], values: u8[][]): i32;   // sent on HTTP/2 only (WP72 S2)
 ```
 
 Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
@@ -264,7 +264,7 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
 - On h2 and h3, an unknown length means the response has no
   `content-length` field, and `end` closes the stream.
 - No chunked framing is written on h2 or h3.
-- `trailers` ends a started HTTP/2 answer (TLS or h2c) in place of `end`:
+- `trailers` ends a started answer in place of `end`. On HTTP/2 (TLS or h2c),
   after the body's last byte, `Http2Connection.writeTrailers` sends the
   section as one HEADERS frame with END_STREAM. The fields pass the same
   `httpFieldsCheckOutgoing` as a head. More than `maxResponseFields` resets
@@ -274,10 +274,12 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
   to send it. Otherwise a HEAD, 204 or 304 answer sends none. The server
   keeps `names` and `values` themselves until the section is sent, which can
   be after the call returns, so a handler gives each answer arrays it does
-  not change or reuse. On an HTTP/1.1 or HTTP/3 request it panics: the
-  HTTP/1.1 carrier's chunked trailers and HTTP/3's trailing HEADERS are not
-  wired through the façade. The client picks the version, so a handler
-  behind more than one kind of listener checks `r.version === 2` first.
+  not change or reuse.
+- On an HTTP/1.1 or HTTP/3 request `trailers` sends no trailers: the HTTP/1.1
+  carrier's chunked trailers and HTTP/3's trailing HEADERS are not wired
+  through the façade. The client picks the version, so this is no panic: the
+  answer ends as `end` ends it, and the call answers `HANDLER_REFUSED`
+  (HTTPSRV-41 in [the record](security/http-server.md)).
 
 ### 2.5 The request view
 
@@ -852,7 +854,7 @@ a warmed run. For HTTP/3 that pin is new. Today `net_http3_server` pins only
 | HTTP/2 over TLS | HTTP/1.1 fallback on the port (F2); server push; extended CONNECT; the ALTSVC frame; RFC 9218 priorities |
 | h2c | `Upgrade: h2c` and 101; HTTP/1.1 on an h2c port (`listenHttp1` with `h2c` serves both, §4.3); any response to a bad preface; confidentiality of any kind |
 | HTTP/3 | WebTransport, datagrams and extended CONNECT; any ALPN but `h3` |
-| all | response trailers on HTTP/1.1 and HTTP/3 (`trailers` panics there; HTTP/2 has them since WP72 S2); 1xx and 103 Early Hints; streaming request bodies on HTTP/1.1 and HTTP/3 (held whole up to `maxBody`, 413 above; HTTP/2 has them per route since WP72 S6a, §3.5); async `serve` over the façade (follow-up, §2.5) |
+| all | response trailers on HTTP/1.1 and HTTP/3 (`trailers` ends the answer without them there; HTTP/2 has them since WP72 S2); 1xx and 103 Early Hints; streaming request bodies on HTTP/1.1 and HTTP/3 (held whole up to `maxBody`, 413 above; HTTP/2 has them per route since WP72 S6a, §3.5); async `serve` over the façade (follow-up, §2.5) |
 
 ### 7.1 Cross-version equivalence
 

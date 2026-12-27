@@ -1,0 +1,177 @@
+// A program that ends every response with `HttpServer.trailers`, over every
+// version `nish/net/http-server` serves. Only HTTP/2 carries the trailers. On
+// HTTP/1.1 and HTTP/3 the client gets the whole response without them and the
+// call answers `HANDLER_REFUSED`: the client chose the version, so the call may
+// not end the program, and the same connection serves the next request.
+// docs/security/http-server.md, HTTPSRV-41.
+import { Secret, secret, wipe } from "nish:secret"
+import { Suite } from "nish/testing"
+import { netClose } from "nish:net"
+import { HANDLER_DROPPED, HANDLER_REFUSED, HANDLER_SENT } from "nish/net/handler"
+import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
+import { n32, n64 } from "../net_quic_frame/typed"
+import { leafPrivate } from "../net_tls_common/server"
+import { getOf } from "../net_http2/peer"
+import { H3Limits, h3ClientParams } from "../net_http3/peer"
+import { ascii, ZERO } from "../net_tls_record_common/bytes"
+import { QuicClient, TURNS, h3Answer } from "../net_http_server_carriers/client"
+import { H1Client, H3_NO_ERROR, h2cOpen, h2cUntil, h3Hold, h3Open, h3Request } from "../net_http_server_matrix/rows"
+import { REFLECT_BOTH, Rig, rigLimits } from "../net_http_server_carriers/rig"
+
+/** The pool: fewer requests than each version is answered, so one that was not handed back would run it dry. */
+const POOL: i32 = 4
+
+const UNSENT: string =
+  "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
+
+/** The code of the rig's last `trailers` call, or 0 when it has made none since the last look. */
+const lastCode = (rig: Rig): i32 => {
+  const n: i32 = toI32(rig.trailerResults.length)
+  const code: i32 = n > 0 ? rig.trailerResults[n - 1] : 0
+  rig.trailerResults = []
+  return code
+}
+
+/** Points the rig's `/reflect` at a head the carrier refuses, before its `trailers`. */
+const aimSplit = (rig: Rig): void => {
+  rig.reflectMode = REFLECT_BOTH
+  rig.reflected = ascii("/a\r\nset-cookie: taken=1")
+}
+
+/**
+ * Starts the held request with a length it does not reach, then writes until
+ * the server knows the client is gone. The body is still short then, which
+ * must not panic either: `trailers` answers `HANDLER_DROPPED`. `client`
+ * turns the rig when it is given.
+ */
+const droppedCode = (rig: Rig, key: Secret<u8[]>, client: QuicClient | null): i32 => {
+  const none: u8[][] = []
+  const body: u8[] = ascii("x")
+  const r = rig.held[0]
+  rig.held = []
+  rig.h.start(r, 200, none, none, 1048576)
+  let written: i32 = HANDLER_SENT
+  for (let k: i32 = 0; k < TURNS && written === HANDLER_SENT; k++) {
+    if (client !== null) {
+      client.pump(key)
+    } else {
+      rig.step(n32(1), key, null, null)
+    }
+    written = rig.h.write(r, body, ZERO, toI32(1))
+  }
+  return written === HANDLER_DROPPED ? rig.h.trailers(r, [ascii("grpc-status")], [ascii("0")]) : 0
+}
+
+const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const c = new H1Client(rig.h2.h1Port)
+  for (let k: i32 = 0; k <= POOL; k++) {
+    const got: string = c.ask(rig, key, "GET", "/trailers", "\r\n0\r\n\r\n")
+    t.ok(`HTTP/1.1, ${k}: 200 with the whole body`, got.indexOf("HTTP/1.1 200 ") === 0 && got.endsWith("\r\n\r\n6\r\nhello\n\r\n0\r\n\r\n"))
+    t.ok(`HTTP/1.1, ${k}: no trailers`, got.indexOf("grpc-status") < 0)
+    t.eqI32(`HTTP/1.1, ${k}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
+  }
+  t.eqStr("HTTP/1.1: whyRefused", rig.h.whyRefused(), UNSENT)
+  for (const status of [200, 204, 304]) {
+    rig.trailerStatus = status
+    const label: string = status === 200 ? "HTTP/1.1, HEAD" : `HTTP/1.1, ${status}`
+    const got: string = c.ask(rig, key, status === 200 ? "HEAD" : "GET", "/trailers-status", "\r\n\r\n")
+    t.ok(`${label}: the head alone`, got.indexOf(`HTTP/1.1 ${status} `) === 0 && got.endsWith("\r\n\r\n") && got.indexOf("hello") < 0)
+    t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
+    t.ok(`${label}: the connection serves the next request`, c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+  }
+  aimSplit(rig)
+  const split: string = c.ask(rig, key, "GET", "/reflect", "\r\n\r\n")
+  t.ok("HTTP/1.1, a refused head, then trailers: a bare 500", split.indexOf("HTTP/1.1 500 ") === 0 && split.indexOf("set-cookie") < 0 && split.indexOf("hello") < 0)
+  t.ok("HTTP/1.1, a refused head, then trailers: the connection serves the next request", c.ask(rig, key, "GET", "/hello", "hello\n").indexOf("HTTP/1.1 200 ") === 0)
+  t.ok("HTTP/1.1: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
+  netClose(c.fd)
+}
+
+const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const none: i32[] = []
+  const noValues: i64[] = []
+  const c = h2cOpen(rig, none, noValues)
+  let id: i32 = 1
+  for (let k: i32 = 0; k <= POOL; k++) {
+    c.wire.headers(id, getOf("/trailers"), H2_FLAG_END_STREAM)
+    const trailers: string = `HEADERS ${id} end grpc-status=0 grpc-message=ok`
+    const got: string = h2cUntil(c, key, trailers)
+    t.ok(`h2c, ${k}: the whole body, then the trailers`, got.indexOf(`DATA ${id} 6 "hello\n";`) >= 0 && got.indexOf(trailers) >= 0)
+    t.eqI32(`h2c, ${k}: HANDLER_SENT`, lastCode(rig), HANDLER_SENT)
+    if (k === 0) {
+      rig.trailersKept = 0 // the connection's first call keeps 144 bytes, and no later one does
+    }
+    id = id + 2
+  }
+  for (const status of [200, 204, 304]) {
+    rig.trailerStatus = status
+    const label: string = status === 200 ? "h2c, HEAD" : `h2c, ${status}`
+    const method: string = status === 200 ? "HEAD" : "GET"
+    const head: string = `HEADERS ${id} end :status=${status} `
+    c.wire.headers(id, [":method", method, ":scheme", "https", ":path", "/trailers-status", ":authority", "example.com"], H2_FLAG_END_STREAM)
+    const got: string = h2cUntil(c, key, head)
+    t.ok(`${label}: the head alone`, got.indexOf(head) >= 0 && got.indexOf("DATA ") < 0)
+    t.eqI32(`${label}: HANDLER_SENT`, lastCode(rig), HANDLER_SENT)
+    c.wire.headers(id + 2, getOf("/hello"), H2_FLAG_END_STREAM)
+    t.ok(`${label}: the connection serves the next request`, h2cUntil(c, key, `DATA ${id + 2} 6 "hello\n" end`).indexOf(`HEADERS ${id + 2} :status=200 `) >= 0)
+    id = id + 4
+  }
+  t.ok("h2c: a trailers call after the first leaves nothing in the arena", rig.trailersKept === n64(0))
+}
+
+/** One HTTP/3 request on stream `id`, and whether its answer has this status and body and ended the stream. */
+const h3Ask = (c: QuicClient, key: Secret<u8[]>, id: i64, method: string, path: string, status: string, body: string): boolean => {
+  c.send(id, h3Request(method, path, n32(0)), true)
+  const ended: boolean = c.turnUntil(key, id, false)
+  const got = h3Answer(c.stream(id))
+  return ended && got.status === status && got.body === body && got.fields.indexOf("grpc-status") < 0 && got.fields.indexOf("set-cookie") < 0
+}
+
+const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const c = h3Open(rig, key, h3ClientParams(new H3Limits()))
+  let id: i64 = 0
+  for (let k: i32 = 0; k <= POOL; k++) {
+    t.ok(`HTTP/3, ${k}: 200 with the whole body and no trailers`, h3Ask(c, key, id, "GET", "/trailers", "200", "hello\n"))
+    t.eqI32(`HTTP/3, ${k}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
+    id = id + 4
+  }
+  t.eqStr("HTTP/3: whyRefused", rig.h.whyRefused(), UNSENT)
+  for (const status of [200, 204, 304]) {
+    rig.trailerStatus = status
+    const label: string = status === 200 ? "HTTP/3, HEAD" : `HTTP/3, ${status}`
+    t.ok(`${label}: the head alone`, h3Ask(c, key, id, status === 200 ? "HEAD" : "GET", "/trailers-status", `${status}`, ""))
+    t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
+    t.ok(`${label}: the connection serves the next request`, h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+    id = id + 8
+  }
+  aimSplit(rig)
+  t.ok("HTTP/3, a refused head, then trailers: a bare 500", h3Ask(c, key, id, "GET", "/reflect", "500", ""))
+  t.ok("HTTP/3, a refused head, then trailers: the connection serves the next request", h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
+  t.ok("HTTP/3: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
+}
+
+/** The client leaves while its response is short of the length it declared. */
+const goneChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const h1 = new H1Client(rig.h2.h1Port)
+  t.ok("HTTP/1.1, client gone: the request is held", h1.hold(rig, key))
+  netClose(h1.fd)
+  t.eqI32("HTTP/1.1, client gone: HANDLER_DROPPED", droppedCode(rig, key, null), HANDLER_DROPPED)
+  const h3 = h3Open(rig, key, h3ClientParams(new H3Limits()))
+  h3.send(n64(0), h3Request("GET", "/slow", n32(0)), true)
+  t.ok("HTTP/3, client gone: the request is held", h3Hold(h3, key, rig, n32(1)))
+  h3.close(H3_NO_ERROR)
+  t.eqI32("HTTP/3, client gone: HANDLER_DROPPED", droppedCode(rig, key, h3), HANDLER_DROPPED)
+  t.eqStr("client gone: whyRefused is left alone", rig.h.whyRefused(), "")
+}
+
+export const main = (): i32 => {
+  const t = new Suite("http server trailers unsent")
+  const key: Secret<u8[]> = secret(leafPrivate())
+  const rig = new Rig(rigLimits(POOL), true, toI32(4))
+  goneChecks(t, rig, key)
+  h1Checks(t, rig, key)
+  h2cChecks(t, rig, key)
+  h3Checks(t, rig, key)
+  wipe(key)
+  return t.done()
+}

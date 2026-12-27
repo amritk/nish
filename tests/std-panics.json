@@ -283,7 +283,7 @@
     {
       "module": "std/net/http-server.ts",
       "function": "HttpServer.trailers",
-      "reason": "trailers follow a started HTTP/2 response declared HTTP1_CHUNKED whose body is fully written; a caller sequencing contract like end (fields the carrier refuses reset the stream, HTTPSRV-40)"
+      "reason": "trailers follow a started response whose body is as long as it declared, and on HTTP/2 not declared 0; a caller sequencing contract like end (a client's version ends the response without them, HTTPSRV-41; fields the carrier refuses reset the stream, HTTPSRV-40)"
     },
     {
       "module": "std/net/http2-frame.ts",

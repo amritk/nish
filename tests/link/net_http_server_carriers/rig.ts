@@ -37,6 +37,7 @@ const GUARDED: i32 = 15
 const SIZED: i32 = 16
 const LATE: i32 = 17
 const REFLECT: i32 = 18
+const TRAILERS_STATUS: i32 = 19
 
 // How `/reflect` puts `Rig.reflected` in its answer.
 /** `sendFields`, as a `location` value. */
@@ -114,6 +115,10 @@ export class Rig {
   hugeValues: u8[][]
   /** What `trailers` answered for each trailer route, in the order they came. */
   trailerResults: i32[]
+  /** Arena bytes the `trailers` calls of `/trailers` and `/trailers-status` left allocated, summed. */
+  trailersKept: i64 = 0
+  /** The status `/trailers-status` starts its response with, in front of `/trailers`' body and trailers. */
+  trailerStatus: i32 = 200
   /** `/trailers-hold`'s requests, started and held for the program to end with `trailers`. */
   streaming: HttpServerRequest[]
   /**
@@ -173,6 +178,7 @@ export class Rig {
     const sized: RouteHandle = router.addRoute("GET", "/sized")
     const late: RouteHandle = router.addRoute("GET", "/late")
     router.add("GET", "/reflect")
+    router.add("GET", "/trailers-status")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
@@ -312,7 +318,7 @@ export class Rig {
         break
       case REFLECT_BOTH:
         this.reflectResult = h.start(r, 200, names, values, HTTP1_CHUNKED)
-        h.trailers(r, this.trailerNames, this.trailerValues)
+        this.trailerResults.push(h.trailers(r, this.trailerNames, this.trailerValues))
         break
       default:
         if (h.start(r, 200, this.altNames, this.altValues, HTTP1_CHUNKED) === HANDLER_SENT) {
@@ -320,6 +326,18 @@ export class Rig {
         }
         this.reflectResult = h.trailers(r, names, values)
     }
+  }
+
+  /** `/trailers`' answer under `status`: `/hello`'s body, then the trailers. */
+  private trailed(r: HttpServerRequest, status: i32): void {
+    const h: HttpServer = this.h
+    h.start(r, status, this.altNames, this.altValues, HTTP1_CHUNKED)
+    h.write(r, this.hello, ZERO, toI32(this.hello.length))
+    const before: i64 = Arena.used()
+    const result: i32 = h.trailers(r, this.trailerNames, this.trailerValues)
+    const after: i64 = Arena.used()
+    this.trailersKept = this.trailersKept + (after < before ? after : after - before)
+    this.trailerResults.push(result)
   }
 
   /** The program: each route's answer, and the refusals for the rest. */
@@ -403,9 +421,7 @@ export class Rig {
         }
         break
       case TRAILERS:
-        h.start(r, 200, this.altNames, this.altValues, HTTP1_CHUNKED)
-        h.write(r, this.hello, ZERO, toI32(this.hello.length))
-        this.trailerResults.push(h.trailers(r, this.trailerNames, this.trailerValues))
+        this.trailed(r, 200)
         break
       case TRAILERS_BARE:
         h.start(r, 200, this.altNames, this.altValues, HTTP1_CHUNKED)
@@ -436,6 +452,9 @@ export class Rig {
         break
       case REFLECT:
         this.reflect(r)
+        break
+      case TRAILERS_STATUS:
+        this.trailed(r, this.trailerStatus)
         break
       default:
         h.refuse(r)
