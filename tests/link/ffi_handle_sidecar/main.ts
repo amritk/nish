@@ -1,6 +1,6 @@
 // WP89 S5a: imports the handle functions of `stack.ts` and uses them across
-// the module boundary, then calls the C probe, which calls `twice` through
-// the generated header.
+// the module boundary, then calls the C probe, which opens, reads
+// and frees a `Stack` of its own through the generated header.
 import { openStack, depth } from "./stack"
 import { probe } from "./sys"
 
