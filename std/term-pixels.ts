@@ -54,6 +54,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
+import { hexCodeValue } from "nish/atoms/hex"
 import { base64EncodeIfFits } from "nish/base64"
 import { COLOR_DEFAULT, ATTR_NONE, Canvas, Screen } from "nish/term"
 
@@ -147,8 +148,7 @@ const pixelsHex = (text: string, at: i32, count: i32): i32 => {
   const length: i32 = toI32(text.length)
   const end: i64 = toI64(at) + toI64(count)
   for (let i: i32 = at; toI64(i) < end && i >= 0 && i < length; i++) {
-    const c: i32 = toI32(text.charCodeAt(i))
-    v = (v << 4) | (c >= 97 ? c - 87 : c - 48)
+    v = (v << 4) | hexCodeValue(toI32(text.charCodeAt(i)))
   }
   return v
 }

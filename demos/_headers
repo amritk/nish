@@ -42,6 +42,9 @@
 /trails
   Cache-Control: no-cache
 
+/courtyard
+  Cache-Control: no-cache
+
 /manifest.json
   Cache-Control: no-cache
 

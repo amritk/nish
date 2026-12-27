@@ -3229,7 +3229,7 @@ function QuicConnection.buildProbe(this: QuicConnection, out: u8[], at: i32, siz
   callee +17:23 quicPutPathData -> @nish.quicPutPathData
   callee +28:12 QuicConnection.sealAt -> @nish.QuicConnection.sealAt
   callee +28:40 quicPutPadding -> @nish.quicPutPadding
-function QuicConnection.earlyProbeAt(this: QuicConnection): i64 -> @nish.QuicConnection.earlyProbeAt [exported method]
+function QuicConnection.earlyProbeAt(this: QuicConnection, by: i64): i64 -> @nish.QuicConnection.earlyProbeAt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicSentPackets.full
   calls: nish.QuicRecovery.space nish.QuicSentPackets.full nish.QuicStreams.bufferBlocked nish.quicConnSum
@@ -3238,17 +3238,17 @@ function QuicConnection.earlyProbeAt(this: QuicConnection): i64 -> @nish.QuicCon
   local +0:11 sent: QuicSentPackets | null (const)
   callee +0:42 QuicRecovery.space -> @nish.QuicRecovery.space
   callee +6:7 QuicSentPackets.full -> @nish.QuicSentPackets.full
-  callee +7:8 QuicStreams.bufferBlocked -> @nish.QuicStreams.bufferBlocked
-  local +11:11 half: i64 (const)
-  callee +12:12 quicConnSum -> @nish.quicConnSum
+  local +10:11 half: i64 (const)
+  local +11:11 at: i64 (const)
+  callee +11:21 quicConnSum -> @nish.quicConnSum
+  callee +16:24 QuicStreams.bufferBlocked -> @nish.QuicStreams.bufferBlocked
 function QuicConnection.runEarlyProbe(this: QuicConnection): void -> @nish.QuicConnection.runEarlyProbe [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.QuicConnection.earlyProbeAt nish.QuicRecovery.space
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.earlyProbeAt#0
   stackSites=0 stackLocals=0
-  local -6:11 at: i64 (const)
-  callee -6:21 QuicConnection.earlyProbeAt -> @nish.QuicConnection.earlyProbeAt
+  callee -5:9 QuicConnection.earlyProbeAt -> @nish.QuicConnection.earlyProbeAt
   local -2:11 sent: QuicSentPackets | null (const)
   callee -2:42 QuicRecovery.space -> @nish.QuicRecovery.space
 function QuicConnection.runRecoveryTimer(this: QuicConnection): void -> @nish.QuicConnection.runRecoveryTimer [exported method]
@@ -12052,7 +12052,7 @@ struct QuicSlotRing (class) size=16 align=8
   method push -> @nish.QuicSlotRing.push
   method front -> @nish.QuicSlotRing.front
   method pop -> @nish.QuicSlotRing.pop
-struct QuicStreams (class) size=360 align=8 exported
+struct QuicStreams (class) size=368 align=8 exported
   field slots: QuicStream[] index=0 offset=0
   field index: i32[] index=1 offset=8
   field events: i32[] index=2 offset=16
@@ -12101,15 +12101,16 @@ struct QuicStreams (class) size=360 align=8 exported
   field readyLeft: i32 index=45 offset=336 initialized
   field readyTurn: i32 index=46 offset=340 initialized
   field recvLent: i32 index=47 offset=344 initialized
-  field lastFin: boolean index=48 offset=348 initialized
-  field streamOwes: boolean index=49 offset=349 initialized
-  field misgiven: boolean index=50 offset=350 initialized
-  field maxDataOwed: boolean index=51 offset=351 initialized
-  field dataBlockedOwed: boolean index=52 offset=352 initialized
-  field maxStreamsBidiOwed: boolean index=53 offset=353 initialized
-  field maxStreamsUniOwed: boolean index=54 offset=354 initialized
-  field streamsBlockedBidiOwed: boolean index=55 offset=355 initialized
-  field streamsBlockedUniOwed: boolean index=56 offset=356 initialized
+  field blockedWalks: u32 index=48 offset=348 initialized
+  field lastFin: boolean index=49 offset=352 initialized
+  field streamOwes: boolean index=50 offset=353 initialized
+  field misgiven: boolean index=51 offset=354 initialized
+  field maxDataOwed: boolean index=52 offset=355 initialized
+  field dataBlockedOwed: boolean index=53 offset=356 initialized
+  field maxStreamsBidiOwed: boolean index=54 offset=357 initialized
+  field maxStreamsUniOwed: boolean index=55 offset=358 initialized
+  field streamsBlockedBidiOwed: boolean index=56 offset=359 initialized
+  field streamsBlockedUniOwed: boolean index=57 offset=360 initialized
   constructor -> @nish.QuicStreams.constructor
   method share -> @nish.QuicStreams.share
   method ownPools -> @nish.QuicStreams.ownPools
@@ -12562,7 +12563,7 @@ function QuicStreams.constructor(this: QuicStreams, maxBidi: i64, maxUni: i64, l
   sharedWrite: via nish.QuicStreams.reset
   escaping: bufferSize localStreams maxBidi maxUni windowData
   calls: nish.QuicSlotRing.constructor nish.QuicStream.constructor nish.QuicStreams.reset nish.quicStreamSum nish.quicStreamZeros nish_alloc_struct nish_array_grow
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.reset#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.reset#0
   stackSites=0 stackLocals=0
   local +0:11 count: i32 (const)
   callee +0:30 quicStreamSum -> @nish.quicStreamSum
@@ -12581,7 +12582,7 @@ function QuicStreams.share(this: QuicStreams, pools: QuicStreamPools): boolean -
   sharedWrite: +0:5
   escaping: pools
   calls: nish.QuicStreams.giveBack
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveBack#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.giveBack#0
   pointer pools: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 QuicStreams.giveBack -> @nish.QuicStreams.giveBack
@@ -12589,7 +12590,7 @@ function QuicStreams.ownPools(this: QuicStreams): QuicStreamPools | null -> @nis
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.QuicStreamPools.constructor nish.QuicStreamPools.drain nish.QuicStreamPools.prime nish.QuicStreams.noteGive nish_alloc_struct
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.noteGive#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local -11:11 pools: QuicStreamPools | null (const)
   local -7:11 count: i32 (const)
@@ -12603,7 +12604,7 @@ function QuicStreams.prime(this: QuicStreams, bytes: i32): void -> @nish.QuicStr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.ownPools
   calls: nish.QuicStreamPools.prime nish.QuicStreams.noteGive nish.QuicStreams.ownPools nish.quicStreamSub
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
   callee +0:43 QuicStreams.ownPools -> @nish.QuicStreams.ownPools
@@ -12615,13 +12616,13 @@ function QuicStreams.prime(this: QuicStreams, bytes: i32): void -> @nish.QuicStr
 function QuicStreams.noteGive(this: QuicStreams, taken: boolean): void -> @nish.QuicStreams.noteGive [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.giveBack(this: QuicStreams): void -> @nish.QuicStreams.giveBack [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.noteGive
   calls: nish.QuicStreamPools.drain nish.QuicStreams.giveRecv nish.QuicStreams.giveSend nish.QuicStreams.noteGive
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.noteGive#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
   callee +2:7 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
@@ -12635,7 +12636,7 @@ function QuicStreams.borrowRecv(this: QuicStreams, stream: QuicStream): boolean 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.QuicStreamPools.lend
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lend#1
   stackSites=0 stackLocals=0
   local -13:11 pools: QuicStreamPools | null (const)
@@ -12645,7 +12646,7 @@ function QuicStreams.giveRecv(this: QuicStreams, stream: QuicStream): void -> @n
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.QuicStreamPools.keep nish.quicStreamMin
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   pointer stream: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 pools: QuicStreamPools | null (const)
@@ -12657,7 +12658,7 @@ function QuicStreams.borrowSend(this: QuicStreams, stream: QuicStream): boolean 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.ownPools
   calls: nish.QuicStreamPools.lendSend nish.QuicStreams.noteGive nish.QuicStreams.ownPools
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
   pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lendSend#1
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
@@ -12668,7 +12669,7 @@ function QuicStreams.giveSend(this: QuicStreams, stream: QuicStream): void -> @n
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.QuicStreamPools.keep nish.quicStreamMin
-  pointer this: size=360 writesThrough=false captured=false
+  pointer this: size=368 writesThrough=false captured=false
   pointer stream: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 pools: QuicStreamPools | null (const)
@@ -12679,7 +12680,7 @@ function QuicStreams.reset(this: QuicStreams): void -> @nish.QuicStreams.reset [
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.QuicSlotRing.clear nish.QuicStreams.giveBack nish.QuicStreams.pushFree
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveBack#0 nish.QuicStreams.pushFree#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.giveBack#0 nish.QuicStreams.pushFree#0
   stackSites=0 stackLocals=0
   callee +1:5 QuicStreams.giveBack -> @nish.QuicStreams.giveBack
   local +2:16 stream: QuicStream (const)
@@ -12689,29 +12690,30 @@ function QuicStreams.reset(this: QuicStreams): void -> @nish.QuicStreams.reset [
   callee +40:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
   callee +41:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
 function QuicStreams.bufferBlocked(this: QuicStreams): boolean -> @nish.QuicStreams.bufferBlocked [exported method]
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.QuicStream.room nish.QuicStream.wantsToSend
-  pointer this: size=360 writesThrough=false captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +0:16 stream: QuicStream (const)
-  callee +1:50 QuicStream.room -> @nish.QuicStream.room
-  callee +1:73 QuicStream.wantsToSend -> @nish.QuicStream.wantsToSend
+  local +1:16 stream: QuicStream (const)
+  callee +2:50 QuicStream.room -> @nish.QuicStream.room
+  callee +2:73 QuicStream.wantsToSend -> @nish.QuicStream.wantsToSend
 function QuicStreams.setPeerLimits(this: QuicStreams, maxData: i64, bidiLocal: i64, bidiRemote: i64, uni: i64, maxStreamsBidi: i64, maxStreamsUni: i64): void -> @nish.QuicStreams.setPeerLimits [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: bidiLocal bidiRemote maxData maxStreamsBidi maxStreamsUni uni
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.bucket(this: QuicStreams, id: i64): i32 -> @nish.QuicStreams.bucket [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=360 writesThrough=false captured=false
+  pointer this: size=368 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 mixed: i64 (const)
 function QuicStreams.slotOf(this: QuicStreams, id: i64): i32 -> @nish.QuicStreams.slotOf [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
   calls: nish.QuicStreams.bucket
-  pointer this: size=360 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0
   stackSites=0 stackLocals=0
   local +0:11 size: i32 (const)
   local +1:9 h: i32 (let)
@@ -12723,7 +12725,7 @@ function QuicStreams.find(this: QuicStreams, id: i64): QuicStream | null -> @nis
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
   calls: nish.QuicStreams.slotOf
-  pointer this: size=360 writesThrough=false captured=false passedTo=nish.QuicStreams.slotOf#0
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.QuicStreams.slotOf#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
@@ -12732,7 +12734,7 @@ function QuicStreams.indexInsert(this: QuicStreams, k: i32, id: i64): void -> @n
   sharedWrite: +0:9
   escaping: id
   calls: nish.QuicStreams.bucket
-  pointer this: size=360 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0
   stackSites=0 stackLocals=0
   local -11:11 size: i32 (const)
   local -6:9 h: i32 (let)
@@ -12743,7 +12745,7 @@ function QuicStreams.indexRemove(this: QuicStreams, k: i32, id: i64): void -> @n
   sharedWrite: +0:9
   escaping: id
   calls: nish.QuicStreams.bucket nish.quicStreamSub
-  pointer this: size=360 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0 nish.QuicStreams.bucket#0
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.QuicStreams.bucket#0 nish.QuicStreams.bucket#0
   stackSites=0 stackLocals=0
   local -39:11 size: i32 (const)
   local -38:11 mask: i32 (const)
@@ -12767,7 +12769,7 @@ function QuicStreams.queue(this: QuicStreams, k: i32): void -> @nish.QuicStreams
   sharedWrite: +0:7
   escaping: k
   calls: nish.quicStreamAdd
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -12:11 size: i32 (const)
   local -8:11 head: i32 (const)
@@ -12777,7 +12779,7 @@ function QuicStreams.queue(this: QuicStreams, k: i32): void -> @nish.QuicStreams
 function QuicStreams.nextEvent(this: QuicStreams): i64 -> @nish.QuicStreams.nextEvent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -10:11 size: i32 (const)
   local -8:13 count: i32 (const)
@@ -12789,7 +12791,7 @@ function QuicStreams.queueSend(this: QuicStreams, k: i32): void -> @nish.QuicStr
   sharedWrite: +0:7
   escaping: k
   calls: nish.QuicSlotRing.push nish.QuicStream.hasUnsent nish.QuicStream.sendsFree
-  pointer this: size=360 writesThrough=false captured=false
+  pointer this: size=368 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 stream: QuicStream (const)
   callee -1:9 QuicStream.hasUnsent -> @nish.QuicStream.hasUnsent
@@ -12800,13 +12802,13 @@ function QuicStreams.pushFree(this: QuicStreams, k: i32): void -> @nish.QuicStre
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: k
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 at: i32 (const)
 function QuicStreams.takeFree(this: QuicStreams): i32 -> @nish.QuicStreams.takeFree [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 count: i32 (const)
   local -1:11 at: i32 (const)
@@ -12815,7 +12817,7 @@ function QuicStreams.openSlot(this: QuicStreams, id: i64): i32 -> @nish.QuicStre
   sharedWrite: via nish.QuicStreams.takeFree
   escaping: id
   calls: nish.QuicStream.open nish.QuicStreams.indexInsert nish.QuicStreams.takeFree nish.quicStreamIsLocal nish.quicStreamIsUni
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.takeFree#0 nish.QuicStreams.indexInsert#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.takeFree#0 nish.QuicStreams.indexInsert#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 QuicStreams.takeFree -> @nish.QuicStreams.takeFree
@@ -12833,7 +12835,7 @@ function QuicStreams.release(this: QuicStreams, k: i32): void -> @nish.QuicStrea
   sharedWrite: +0:5
   escaping: k
   calls: nish.QuicStream.finished nish.QuicStreams.giveRecv nish.QuicStreams.giveSend nish.QuicStreams.indexRemove nish.QuicStreams.pushFree nish.quicStreamIsLocal nish.quicStreamIsUni nish.quicStreamLess nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.indexRemove#0 nish.QuicStreams.pushFree#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.indexRemove#0 nish.QuicStreams.pushFree#0
   stackSites=0 stackLocals=0
   local -8:11 stream: QuicStream (const)
   callee -7:27 QuicStream.finished -> @nish.QuicStream.finished
@@ -12860,7 +12862,7 @@ function QuicStreams.locate(this: QuicStreams, id: i64, receiving: boolean): i32
   sharedWrite: +0:7
   escaping: id
   calls: nish.QuicStreams.openSlot nish.QuicStreams.queue nish.QuicStreams.slotOf nish.quicStreamIsLocal nish.quicStreamIsUni nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.slotOf#0 nish.QuicStreams.openSlot#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.slotOf#0 nish.QuicStreams.openSlot#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   callee +3:9 quicStreamIsUni -> @nish.quicStreamIsUni
   callee +3:32 quicStreamIsLocal -> @nish.quicStreamIsLocal
@@ -12884,7 +12886,7 @@ function QuicStreams.creditReceived(this: QuicStreams, stream: QuicStream, end: 
   sharedWrite: +0:7
   escaping: end
   calls: nish.quicStreamLess nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   pointer stream: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 highest: i64 (const)
@@ -12895,7 +12897,7 @@ function QuicStreams.onStream(this: QuicStreams, id: i64, offset: i64, buf: u8[]
   sharedWrite: +0:7
   escaping: from id length offset
   calls: nish.QuicStream.at nish.QuicStreams.borrowRecv nish.QuicStreams.creditReceived nish.QuicStreams.locate nish.QuicStreams.queue nish.quicStreamAdd nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingIn nish.quicStreamRingRun nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.creditReceived#0 nish.QuicStreams.borrowRecv#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.creditReceived#0 nish.QuicStreams.borrowRecv#0 nish.QuicStreams.queue#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicStreamRingIn#2
   stackSites=0 stackLocals=0
   local -24:11 k: i32 (const)
@@ -12931,7 +12933,7 @@ function QuicStreams.onReset(this: QuicStreams, id: i64, code: i64, finalSize: i
   sharedWrite: +0:5
   escaping: code finalSize id
   calls: nish.QuicStreams.consume nish.QuicStreams.creditReceived nish.QuicStreams.giveRecv nish.QuicStreams.locate nish.QuicStreams.queue
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.creditReceived#0 nish.QuicStreams.consume#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.creditReceived#0 nish.QuicStreams.consume#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   local -15:11 k: i32 (const)
   callee -15:20 QuicStreams.locate -> @nish.QuicStreams.locate
@@ -12947,7 +12949,7 @@ function QuicStreams.onStopSending(this: QuicStreams, id: i64, code: i64): i64 -
   sharedWrite: +0:7
   escaping: code id
   calls: nish.QuicStreams.locate nish.QuicStreams.queue nish.QuicStreams.resetSlot
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.resetSlot#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.resetSlot#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   local -9:11 k: i32 (const)
   callee -9:20 QuicStreams.locate -> @nish.QuicStreams.locate
@@ -12959,7 +12961,7 @@ function QuicStreams.onMaxStreamData(this: QuicStreams, id: i64, limit: i64): i6
   sharedWrite: +0:9
   escaping: id limit
   calls: nish.QuicStreams.locate nish.QuicStreams.queue
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
   local -7:11 k: i32 (const)
   callee -7:20 QuicStreams.locate -> @nish.QuicStreams.locate
@@ -12970,7 +12972,7 @@ function QuicStreams.onStreamDataBlocked(this: QuicStreams, id: i64): i64 -> @ni
   sharedWrite: via nish.QuicStreams.locate
   escaping: id
   calls: nish.QuicStreams.locate
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 QuicStreams.locate -> @nish.QuicStreams.locate
@@ -12978,20 +12980,20 @@ function QuicStreams.onMaxData(this: QuicStreams, limit: i64): void -> @nish.Qui
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: limit
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.onMaxStreams(this: QuicStreams, uni: boolean, limit: i64): void -> @nish.QuicStreams.onMaxStreams [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: limit
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.consume(this: QuicStreams, bytes: i64): void -> @nish.QuicStreams.consume [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: bytes
   calls: nish.quicStreamLess nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:25 quicStreamSum -> @nish.quicStreamSum
   callee +2:7 quicStreamLess -> @nish.quicStreamLess
@@ -13001,7 +13003,7 @@ function QuicStreams.open(this: QuicStreams, bidi: boolean): i64 -> @nish.QuicSt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.QuicStreams.openSlot nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.openSlot#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.openSlot#0
   stackSites=0 stackLocals=0
   local -4:11 opened: i64 (const)
   local -3:11 limit: i64 (const)
@@ -13015,7 +13017,7 @@ function QuicStreams.write(this: QuicStreams, id: i64, buf: u8[], from: i32, len
   sharedWrite: +0:5
   escaping: from id length
   calls: nish.QuicStream.at nish.QuicStream.room nish.QuicStreams.borrowSend nish.QuicStreams.queueSend nish.QuicStreams.slotOf nish.quicStreamRingIn nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.borrowSend#0 nish.QuicStreams.queueSend#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.borrowSend#0 nish.QuicStreams.queueSend#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicStreamRingIn#2
   stackSites=0 stackLocals=0
   local -32:11 k: i32 (const)
@@ -13035,7 +13037,7 @@ function QuicStreams.read(this: QuicStreams, id: i64, buf: u8[], at: i32, length
   sharedWrite: +0:7
   escaping: at id length
   calls: nish.QuicStream.at nish.QuicStream.readable nish.QuicStreamPools.drain nish.QuicStreams.consume nish.QuicStreams.giveRecv nish.QuicStreams.noteGive nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamLess nish.quicStreamMarkRing nish.quicStreamRingOut nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0 nish.QuicStreams.consume#0 nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.release#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0 nish.QuicStreams.consume#0 nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.release#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicStreamRingOut#0
   stackSites=0 stackLocals=0
   local -9:11 k: i32 (const)
@@ -13066,7 +13068,7 @@ function QuicStreams.resetSlot(this: QuicStreams, k: i32, code: i64): void -> @n
   sharedWrite: +0:5
   escaping: code k
   calls: nish.QuicStreams.giveSend nish.quicStreamLess
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveSend#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.giveSend#0
   stackSites=0 stackLocals=0
   local -7:11 stream: QuicStream (const)
   callee -1:5 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
@@ -13077,7 +13079,7 @@ function QuicStreams.resetStream(this: QuicStreams, id: i64, code: i64): i32 -> 
   sharedWrite: via nish.QuicStreams.resetSlot
   escaping: code id
   calls: nish.QuicStreams.resetSlot nish.QuicStreams.slotOf
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.resetSlot#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.resetSlot#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
@@ -13088,7 +13090,7 @@ function QuicStreams.stopSending(this: QuicStreams, id: i64, code: i64): i32 -> 
   sharedWrite: +0:7
   escaping: code id
   calls: nish.QuicStreams.slotOf
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0
   stackSites=0 stackLocals=0
   local -12:11 k: i32 (const)
   callee -12:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
@@ -13096,14 +13098,14 @@ function QuicStreams.stopSending(this: QuicStreams, id: i64, code: i64): i32 -> 
 function QuicStreams.beginPacket(this: QuicStreams): void -> @nish.QuicStreams.beginPacket [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.putNextChunk(this: QuicStreams, buf: u8[], at: i32, end: i32): i32 -> @nish.QuicStreams.putNextChunk [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at end
   calls: nish.QuicSlotRing.front nish.QuicSlotRing.pop nish.QuicStream.hasUnsent nish.QuicStream.sendsFree nish.QuicStreams.putNew nish.QuicStreams.putResend nish.QuicStreams.queueSend nish.quicStreamSub
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.putResend#0 nish.QuicStreams.putNew#0 nish.QuicStreams.putNew#0 nish.QuicStreams.queueSend#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.putResend#0 nish.QuicStreams.putNew#0 nish.QuicStreams.putNew#0 nish.QuicStreams.queueSend#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.QuicStreams.putResend#2 nish.QuicStreams.putNew#3 nish.QuicStreams.putNew#3
   stackSites=0 stackLocals=0
   local -18:13 k: i32 (const)
@@ -13132,7 +13134,7 @@ function QuicStreams.putResend(this: QuicStreams, stream: QuicStream, buf: u8[],
   sharedWrite: +0:9
   escaping: at end
   calls: nish.QuicStream.at nish.QuicStreams.noteChunk nish.quicPutStream nish.quicStreamMin nish.quicStreamOverhead nish.quicStreamRingRun nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.noteChunk#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.noteChunk#0
   pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.at#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStream#0 nish.quicPutStream#0
   stackSites=0 stackLocals=0
@@ -13164,14 +13166,14 @@ function QuicStreams.noteChunk(this: QuicStreams, id: i64, offset: i64, length: 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fin id length offset
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QuicStreams.putNew(this: QuicStreams, stream: QuicStream, k: i32, buf: u8[], at: i32, end: i32): i32 -> @nish.QuicStreams.putNew [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at end k
   calls: nish.QuicStream.at nish.QuicStream.room nish.QuicStreams.noteChunk nish.QuicStreams.queue nish.quicPutStream nish.quicStreamMin nish.quicStreamOverhead nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.queue#0
   pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.room#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStream#0
   stackSites=0 stackLocals=0
@@ -13207,7 +13209,7 @@ function QuicStreams.putNextControl(this: QuicStreams, buf: u8[], at: i32, end: 
   sharedWrite: +0:5
   escaping: at end
   calls: nish.QuicStreams.putStreamControl nish.quicPutValue
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.putStreamControl#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.putStreamControl#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutValue#0 nish.quicPutValue#0 nish.quicPutValue#0 nish.quicPutValue#0 nish.quicPutValue#0 nish.quicPutValue#0 nish.QuicStreams.putStreamControl#2
   stackSites=0 stackLocals=0
   local +2:13 next: i32 (const)
@@ -13231,7 +13233,7 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   sharedWrite: +0:9
   escaping: at end
   calls: nish.quicPutStreamError nish.quicPutStreamValue
-  pointer this: size=360 writesThrough=true captured=false
+  pointer this: size=368 writesThrough=true captured=false
   pointer stream: size=200 writesThrough=true captured=false
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStreamValue#0 nish.quicPutStreamValue#0 nish.quicPutStreamError#0 nish.quicPutStreamError#0
   stackSites=0 stackLocals=0
@@ -13245,42 +13247,47 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   callee +30:25 quicPutStreamError -> @nish.quicPutStreamError
 function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkAcked [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
+  sharedWrite: +0:11
   escaping: id offset
   calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.release#0 nish.QuicStreams.queue#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.release#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
-  local -34:11 k: i32 (const)
-  callee -34:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
-  local -30:11 stream: QuicStream (const)
-  local -25:11 before: i64 (const)
-  local -24:11 size: i32 (const)
-  local -22:13 reach: i64 (const)
-  callee -22:26 quicStreamSum -> @nish.quicStreamSum
-  local -21:13 top: i64 (const)
-  local -20:13 low: i64 (const)
-  callee -16:9 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  callee -13:11 QuicStream.at -> @nish.QuicStream.at
-  callee -12:17 quicStreamMin -> @nish.quicStreamMin
-  local -8:13 base: i64 (const)
-  local -7:13 next: i64 (const)
-  local -4:15 slot: i32 (const)
-  callee -4:27 QuicStream.at -> @nish.QuicStream.at
-  local -3:15 count: i32 (const)
-  callee -3:34 quicStreamMin -> @nish.quicStreamMin
-  local -2:15 done: i32 (const)
-  callee -2:27 quicStreamRingRun -> @nish.quicStreamRingRun
-  callee -1:9 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  callee +0:27 quicStreamSum -> @nish.quicStreamSum
-  callee +10:7 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
-  callee +11:7 QuicStreams.release -> @nish.QuicStreams.release
-  callee +15:7 QuicStreams.queue -> @nish.QuicStreams.queue
+  local -33:11 k: i32 (const)
+  callee -33:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
+  local -29:11 stream: QuicStream (const)
+  local -24:11 before: i64 (const)
+  local -23:11 size: i32 (const)
+  local -21:13 reach: i64 (const)
+  callee -21:26 quicStreamSum -> @nish.quicStreamSum
+  local -20:13 top: i64 (const)
+  local -19:13 low: i64 (const)
+  local -18:13 base: i64 (const)
+  local -17:13 next: i64 (const)
+  local -12:17 count: i32 (const)
+  callee -12:36 quicStreamMin -> @nish.quicStreamMin
+  callee -11:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
+  callee -11:54 QuicStream.at -> @nish.QuicStream.at
+  local -8:15 run: i32 (let)
+  local -6:19 count: i32 (const)
+  callee -6:38 quicStreamMin -> @nish.quicStreamMin
+  callee -5:19 quicStreamRingRun -> @nish.quicStreamRingRun
+  callee -5:61 QuicStream.at -> @nish.QuicStream.at
+  local -3:17 span: i64 (const)
+  callee -3:29 quicStreamSum -> @nish.quicStreamSum
+  local -2:17 done: i32 (const)
+  callee -2:35 quicStreamMin -> @nish.quicStreamMin
+  callee -1:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
+  callee -1:54 QuicStream.at -> @nish.QuicStream.at
+  callee +0:29 quicStreamSum -> @nish.quicStreamSum
+  callee +11:7 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
+  callee +12:7 QuicStreams.release -> @nish.QuicStreams.release
+  callee +16:7 QuicStreams.queue -> @nish.QuicStreams.queue
 function QuicStreams.chunkLost(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkLost [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStream.resend
   escaping: fin id length offset
   calls: nish.QuicStream.resend nish.QuicStreams.queueSend nish.QuicStreams.slotOf
-  pointer this: size=360 writesThrough=false captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.queueSend#0
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.queueSend#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
@@ -13292,7 +13299,7 @@ function QuicStreams.controlAcked(this: QuicStreams, kind: i32, value: i64): voi
   sharedWrite: +0:7
   escaping: value
   calls: nish.QuicStreams.release nish.QuicStreams.slotOf
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0
   stackSites=0 stackLocals=0
   local -2:11 k: i32 (const)
   callee -2:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
@@ -13302,7 +13309,7 @@ function QuicStreams.controlLost(this: QuicStreams, kind: i32, value: i64): void
   sharedWrite: +0:7
   escaping: kind value
   calls: nish.QuicStreams.streamControlLost
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.streamControlLost#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.streamControlLost#0
   stackSites=0 stackLocals=0
   callee +12:7 QuicStreams.streamControlLost -> @nish.QuicStreams.streamControlLost
 function QuicStreams.streamControlLost(this: QuicStreams, kind: i32, id: i64): void -> @nish.QuicStreams.streamControlLost [exported method]
@@ -13310,7 +13317,7 @@ function QuicStreams.streamControlLost(this: QuicStreams, kind: i32, id: i64): v
   sharedWrite: +0:5
   escaping: id
   calls: nish.QuicStreams.find
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.find#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.find#0
   stackSites=0 stackLocals=0
   local -4:11 stream: QuicStream | null (const)
   callee -4:39 QuicStreams.find -> @nish.QuicStreams.find
@@ -23087,7 +23094,7 @@ function tlsPutClientSchemes(out: u8[], at: i32): i32 -> @nish.tlsPutClientSchem
 function tlsClientOffersScheme(scheme: i32): boolean -> @nish.tlsClientOffersScheme [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function putClientHello(out: u8[], at: i32, random: u8[], sessionId: u8[], suites: i32[], groups: i32[], shareGroup: i32, sharePublic: u8[], serverName: string, alpn: string[], cookie: u8[], suites12: i32[]): i32 -> @nish.putClientHello
+function tls12WriteClientHello(out: u8[], at: i32, random: u8[], sessionId: u8[], suites: i32[], groups: i32[], shareGroup: i32, sharePublic: u8[], serverName: string, alpn: string[], cookie: u8[], suites12: i32[]): i32 -> @nish.tls12WriteClientHello [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsPutU16
   escaping: at serverName shareGroup
@@ -23200,36 +23207,20 @@ function putClientHello(out: u8[], at: i32, random: u8[], sessionId: u8[], suite
   callee +88:10 tlsPutHeader -> @nish.tlsPutHeader
 function tlsWriteClientHello(out: u8[], at: i32, random: u8[], sessionId: u8[], suites: i32[], groups: i32[], shareGroup: i32, sharePublic: u8[], serverName: string, alpn: string[], cookie: u8[]): i32 -> @nish.tlsWriteClientHello [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.putClientHello
+  sharedWrite: via nish.tls12WriteClientHello
   escaping: at serverName shareGroup
-  calls: nish.putClientHello
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.putClientHello#0
-  pointer random: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#2
-  pointer sessionId: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#3
-  pointer suites: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#4
-  pointer groups: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#5
-  pointer sharePublic: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#7
-  pointer alpn: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#9
-  pointer cookie: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#10
+  calls: nish.tls12WriteClientHello
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tls12WriteClientHello#0
+  pointer random: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#2
+  pointer sessionId: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#3
+  pointer suites: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#4
+  pointer groups: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#5
+  pointer sharePublic: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#7
+  pointer alpn: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#9
+  pointer cookie: size=0 writesThrough=false captured=false passedTo=nish.tls12WriteClientHello#10
   stackSites=1 stackLocals=1
   local +0:9 none: i32[] (const)
-  callee +1:10 putClientHello -> @nish.putClientHello
-function tls12WriteClientHello(out: u8[], at: i32, random: u8[], sessionId: u8[], suites: i32[], groups: i32[], shareGroup: i32, sharePublic: u8[], serverName: string, alpn: string[], cookie: u8[], suites12: i32[]): i32 -> @nish.tls12WriteClientHello [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.putClientHello
-  escaping: at serverName shareGroup
-  calls: nish.putClientHello
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.putClientHello#0
-  pointer random: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#2
-  pointer sessionId: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#3
-  pointer suites: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#4
-  pointer groups: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#5
-  pointer sharePublic: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#7
-  pointer alpn: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#9
-  pointer cookie: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#10
-  pointer suites12: size=0 writesThrough=false captured=false passedTo=nish.putClientHello#11
-  stackSites=0 stackLocals=0
-  callee +0:3 putClientHello -> @nish.putClientHello
+  callee +1:10 tls12WriteClientHello -> @nish.tls12WriteClientHello
 function tlsEncodeClientHello(random: u8[], sessionId: u8[], suites: i32[], groups: i32[], shareGroup: i32, sharePublic: u8[], serverName: string, alpn: string[], cookie: u8[]): u8[] -> @nish.tlsEncodeClientHello [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsWriteClientHello
@@ -26319,6 +26310,7 @@ function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
   callee +17:7 sha1Finish -> @nish.sha1Finish
   callee +20:5 sha1Compress -> @nish.sha1Compress
 module std/net/http1-codec.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort
@@ -27093,8 +27085,11 @@ function http1ContentLength(bytes: u8[], from: i32, to: i32, limit: i32): i32 ->
   local +4:11 c: i32 (const)
   local +10:13 digit: u32 (const)
 function http1HexValue(c: i32): i32 -> @nish.http1HexValue [exported]
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: c
+  calls: nish.hexCodeValue
   stackSites=0 stackLocals=0
+  callee +0:47 hexCodeValue -> @nish.hexCodeValue
 function http1QuotedStringEnd(bytes: u8[], from: i32, to: i32): i32 -> @nish.http1QuotedStringEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http1IsValueByte
@@ -27555,7 +27550,18 @@ function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string,
   callee +103:11 http1PutText -> @nish.http1PutText
   callee +104:11 http1PutCrlf -> @nish.http1PutCrlf
   callee +106:10 http1PutCrlf -> @nish.http1PutCrlf
+module std/atoms/hex.ts [package nish]
+const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: byte
+  stackSites=0 stackLocals=0
+function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
 module std/net/url.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 const URL_DECODE_FORM: i32 = 1 [exported]
 const URL_DECODE_LENIENT: i32 = 2 [exported]
 const URL_DECODE_ALLOW_NUL: i32 = 4 [exported]
@@ -27647,19 +27653,16 @@ function urlCheckWindow(bytes: u8[], off: i32, len: i32, who: string): i32 -> @n
   stackSites=0 stackLocals=0
   local +0:9 end: i32 (const)
   callee +0:20 urlWindowEnd -> @nish.urlWindowEnd
-function urlHexValue(b: i32): i32 -> @nish.urlHexValue
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function urlEscapeAt(bytes: u8[], i: i32, end: i32): i32 -> @nish.urlEscapeAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.urlHexValue
+  calls: nish.hexCodeValue
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +4:9 hi: i32 (const)
-  callee +4:19 urlHexValue -> @nish.urlHexValue
+  callee +4:19 hexCodeValue -> @nish.hexCodeValue
   local +5:9 lo: i32 (const)
-  callee +5:19 urlHexValue -> @nish.urlHexValue
+  callee +5:19 hexCodeValue -> @nish.hexCodeValue
 function urlDecodeChecked(result: i32, who: string): i32 -> @nish.urlDecodeChecked
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: result
@@ -27673,19 +27676,19 @@ function urlDecodeRun(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: 
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.urlWindowEnd#0 nish.urlEscapeAt#0
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -34:9 n: i32 (const)
-  local -33:9 size: i32 (const)
-  local -32:9 end: i32 (const)
-  callee -32:20 urlWindowEnd -> @nish.urlWindowEnd
-  local -25:9 form: boolean (const)
-  local -24:9 lenient: boolean (const)
-  local -23:9 allowNul: boolean (const)
-  local -22:7 i: i32 (let)
-  local -21:7 w: i32 (let)
-  local -19:9 b: i32 (let)
-  local -18:9 escaped: boolean (let)
-  local -16:13 e: i32 (const)
-  callee -16:22 urlEscapeAt -> @nish.urlEscapeAt
+  local -37:9 n: i32 (const)
+  local -36:9 size: i32 (const)
+  local -35:9 end: i32 (const)
+  callee -35:20 urlWindowEnd -> @nish.urlWindowEnd
+  local -28:9 form: boolean (const)
+  local -27:9 lenient: boolean (const)
+  local -26:9 allowNul: boolean (const)
+  local -25:7 i: i32 (let)
+  local -24:7 w: i32 (let)
+  local -22:9 next: i32 (let)
+  local -21:9 b: i32 (let)
+  local -19:13 e: i32 (const)
+  callee -19:22 urlEscapeAt -> @nish.urlEscapeAt
 function urlQueryScan(bytes: u8[], off: i32, end: i32): i32 -> @nish.urlQueryScan
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -27934,7 +27937,7 @@ function urlIsIpv4(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv4
 function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: nish.urlHexValue nish.urlIsIpv4
+  calls: nish.hexCodeValue nish.urlIsIpv4
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:7 groups: i32 (let)
@@ -27942,19 +27945,19 @@ function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
   local +2:7 i: i32 (let)
   local +3:9 n: i32 (const)
   local +22:11 start: i32 (const)
-  callee +23:58 urlHexValue -> @nish.urlHexValue
+  callee +23:58 hexCodeValue -> @nish.hexCodeValue
   callee +30:12 urlIsIpv4 -> @nish.urlIsIpv4
 function urlLooksNumeric(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlLooksNumeric
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b
-  calls: nish.urlHexValue nish.urlIsDigit
+  calls: nish.hexCodeValue nish.urlIsDigit
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:7 end: i32 (let)
   local +5:7 start: i32 (let)
   local +12:7 i: i32 (let)
-  callee +21:60 urlHexValue -> @nish.urlHexValue
+  callee +21:60 hexCodeValue -> @nish.hexCodeValue
   callee +26:58 urlIsDigit -> @nish.urlIsDigit
 function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish.urlReadAuthority
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -31979,13 +31982,14 @@ function Http3Connection.writable(this: Http3Connection, k: i32, id: i64): i32 -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id k
-  calls: nish.Http3Connection.drain nish.QuicStream.room
+  calls: nish.Http3Connection.drain nish.QuicConnection.streamWrite nish.QuicStream.room
   pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.drain#0
   stackSites=0 stackLocals=0
-  local -14:11 flags: i32 (const)
-  callee -13:82 Http3Connection.drain -> @nish.Http3Connection.drain
-  local -10:11 slots: QuicStream[] (const)
-  callee -6:9 QuicStream.room -> @nish.QuicStream.room
+  local -16:11 flags: i32 (const)
+  callee -15:82 Http3Connection.drain -> @nish.Http3Connection.drain
+  local -12:11 slots: QuicStream[] (const)
+  callee -8:9 QuicStream.room -> @nish.QuicStream.room
+  callee -6:7 QuicConnection.streamWrite -> @nish.QuicConnection.streamWrite
 function Http3Connection.writeSlot(this: Http3Connection, id: i64): i32 -> @nish.Http3Connection.writeSlot [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
@@ -42100,7 +42104,7 @@ function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsCli
   calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill nish_tcp_connect
   pointer this: size=40 writesThrough=true captured=false
   pointer addr: size=0 writesThrough=false captured=false
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.TlsClient.constructor#1
+  pointer config: size=48 writesThrough=true captured=true passedTo=nish.TlsClient.constructor#1
   pointer trust: size=8 writesThrough=true captured=true
   stackSites=4 stackLocals=0
   local +0:11 random: u8[] (const)
@@ -42349,7 +42353,7 @@ function tlsConnectWith(addr: u8[], config: TlsClientConfig, trust: TlsClientTru
   escaping: timeoutMs
   calls: nish.tlsConnectBy nish.tlsTcpDeadline
   pointer addr: size=0 writesThrough=false captured=false passedTo=nish.tlsConnectBy#0
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.tlsConnectBy#1
+  pointer config: size=48 writesThrough=true captured=true passedTo=nish.tlsConnectBy#1
   pointer trust: size=8 writesThrough=true captured=true passedTo=nish.tlsConnectBy#2
   stackSites=0 stackLocals=0
   callee +0:20 tlsConnectBy -> @nish.tlsConnectBy
@@ -42360,7 +42364,7 @@ function tlsConnectBy(addr: u8[], config: TlsClientConfig, trust: TlsClientTrust
   escaping: end
   calls: nish.TlsTcpClient.close nish.TlsTcpClient.constructor nish.TlsTcpClient.fd nish.TlsTcpClient.open nish.TlsTcpClient.ownLoop nish.TlsTcpClient.sending nish.TlsTcpClient.turn nish_alloc_struct nish_net_close
   pointer addr: size=0 writesThrough=false captured=false passedTo=nish.TlsTcpClient.constructor#1
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.TlsTcpClient.constructor#2
+  pointer config: size=48 writesThrough=true captured=true passedTo=nish.TlsTcpClient.constructor#2
   pointer trust: size=8 writesThrough=true captured=true passedTo=nish.TlsTcpClient.constructor#3
   stackSites=0 stackLocals=0
   local +0:9 client: TlsTcpClient (const)
@@ -42492,14 +42496,14 @@ struct TlsClientCertificate (class) size=16 align=8 exported
   constructor -> @nish.TlsClientCertificate.constructor
   method sendable -> @nish.TlsClientCertificate.sendable
   method wipe -> @nish.TlsClientCertificate.wipe
-struct TlsClientConfig (class) size=56 align=8 exported
+struct TlsClientConfig (class) size=48 align=8 exported
   field serverName: string index=0 offset=0
   field alpn: string[] index=1 offset=8
   field suites: i32[] index=2 offset=16
   field groups: i32[] index=3 offset=24
-  field shareGroup: i32 index=4 offset=32
-  field clientCertificate: TlsClientCertificate | null index=5 offset=40
-  field allowTls12: boolean index=6 offset=48
+  field clientCertificate: TlsClientCertificate | null index=4 offset=32
+  field shareGroup: i32 index=5 offset=40
+  field allowTls12: boolean index=6 offset=44
   constructor -> @nish.TlsClientConfig.constructor
 struct TlsClient (class) size=216 align=8 exported
   field config: TlsClientConfig index=0 offset=0
@@ -42623,7 +42627,7 @@ function TlsClientCertificate.wipe(this: TlsClientCertificate): void -> @nish.Tl
 function TlsClientConfig.constructor(this: TlsClientConfig, serverName: string, alpn: string[]): void -> @nish.TlsClientConfig.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: alpn serverName
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   pointer alpn: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function tlsClientKnowsSuite(suite: i32): boolean -> @nish.tlsClientKnowsSuite
@@ -42672,7 +42676,7 @@ function tlsClientIsAscii(text: string): boolean -> @nish.tlsClientIsAscii
 function tlsClientConfigFits(config: TlsClientConfig): boolean -> @nish.tlsClientConfigFits
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsClientCertificate.sendable nish.tlsClientIsAscii nish.tlsClientKnowsGroup nish.tlsClientKnowsSuite
-  pointer config: size=56 writesThrough=false captured=false
+  pointer config: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 suite: i32 (const)
   callee +1:10 tlsClientKnowsSuite -> @nish.tlsClientKnowsSuite
@@ -42697,7 +42701,7 @@ function TlsClient.constructor(this: TlsClient, config: TlsClientConfig, clientR
   escaping: config
   calls: nish.TlsClient.fail nish.TlsSecretPool.constructor nish.TlsServerFlightView.constructor nish.TlsTranscript.constructor nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn nish.secret$arr.u8 nish.tlsClientConfigFits nish.tlsCopyWindow nish_alloc_struct nish_wipe
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.tlsClientConfigFits#0
+  pointer config: size=48 writesThrough=true captured=true passedTo=nish.tlsClientConfigFits#0
   pointer clientRandom: size=0 writesThrough=false captured=false passedTo=nish.tlsCopyWindow#0
   pointer x25519Private: size=0 writesThrough=true captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn#1
   pointer p256Private: size=0 writesThrough=true captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn#1
@@ -42937,7 +42941,7 @@ function TlsClient.handleTls12(this: TlsClient, tls12: Tls12ClientHandshake, typ
   escaping: length type
   calls: nish.Tls12ClientHandshake.awaitsAuth nish.Tls12ClientHandshake.isDone nish.Tls12ClientHandshake.receive
   pointer this: size=216 writesThrough=true captured=false
-  pointer tls12: size=128 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.receive#0 nish.Tls12ClientHandshake.awaitsAuth#0 nish.Tls12ClientHandshake.isDone#0
+  pointer tls12: size=112 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.receive#0 nish.Tls12ClientHandshake.awaitsAuth#0 nish.Tls12ClientHandshake.isDone#0
   stackSites=0 stackLocals=0
   local -5:11 alert: i32 (const)
   callee -5:24 Tls12ClientHandshake.receive -> @nish.Tls12ClientHandshake.receive
@@ -43260,7 +43264,7 @@ function TlsClient.answerTls12(this: TlsClient, tls12: Tls12ClientHandshake): i3
   sharedWrite: +0:5
   calls: nish.Tls12ClientHandshake.checkSignature nish.Tls12ClientHandshake.clientFinished nish.Tls12ClientHandshake.secondFlight nish.TlsClient.wipeKeys
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.wipeKeys#0
-  pointer tls12: size=128 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.checkSignature#0 nish.Tls12ClientHandshake.secondFlight#0 nish.Tls12ClientHandshake.clientFinished#0
+  pointer tls12: size=112 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.checkSignature#0 nish.Tls12ClientHandshake.secondFlight#0 nish.Tls12ClientHandshake.clientFinished#0
   stackSites=0 stackLocals=0
   local -14:11 signed: i32 (const)
   callee -14:25 Tls12ClientHandshake.checkSignature -> @nish.Tls12ClientHandshake.checkSignature
@@ -43402,24 +43406,24 @@ const TLS12_CLIENT_FROM: i32 = 0
 const TLS12_BODY: i32 = 4
 const TLS12_PARAMS_HEAD: i32 = 4
 const TLS12_P256_WIDTH: i32 = 32
-struct Tls12ClientHandshake (class) size=128 align=8 exported
+struct Tls12ClientHandshake (class) size=112 align=8 exported
   field master: Secret<u8[]> index=0 offset=0 readonly
   field transcript: TlsTranscript index=1 offset=8
   field view: TlsServerFlightView index=2 offset=16
   field clientRandom: u8[] index=3 offset=24
   field serverRandom: u8[] index=4 offset=32
   field groups: i32[] index=5 offset=40
-  field step: i32 index=6 offset=48 initialized
-  field suite: i32 index=7 offset=52 initialized
-  field hashLength: i32 index=8 offset=56 initialized
-  field alpnChosen: string index=9 offset=64 initialized
-  field certificates: u8[][] index=10 offset=72
-  field group: i32 index=11 offset=80 initialized
-  field serverShare: u8[] index=12 offset=88
-  field scheme: i32 index=13 offset=96 initialized
-  field content: u8[] index=14 offset=104
-  field signature: u8[] index=15 offset=112
-  field requested: boolean index=16 offset=120 initialized
+  field alpnChosen: string index=6 offset=48 initialized
+  field certificates: u8[][] index=7 offset=56
+  field serverShare: u8[] index=8 offset=64
+  field content: u8[] index=9 offset=72
+  field signature: u8[] index=10 offset=80
+  field step: i32 index=11 offset=88 initialized
+  field suite: i32 index=12 offset=92 initialized
+  field hashLength: i32 index=13 offset=96 initialized
+  field group: i32 index=14 offset=100 initialized
+  field scheme: i32 index=15 offset=104 initialized
+  field requested: boolean index=16 offset=108 initialized
   constructor -> @nish.Tls12ClientHandshake.constructor
   method serverHello -> @nish.Tls12ClientHandshake.serverHello
   method receive -> @nish.Tls12ClientHandshake.receive
@@ -43464,7 +43468,7 @@ function Tls12ClientHandshake.constructor(this: Tls12ClientHandshake, clientRand
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: clientRandom groups
   calls: nish.TlsServerFlightView.constructor nish.TlsTranscript.constructor nish.secret$arr.u8 nish_alloc_struct
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer clientRandom: size=0 writesThrough=true captured=true
   pointer groups: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -43476,7 +43480,7 @@ function Tls12ClientHandshake.serverHello(this: Tls12ClientHandshake, message: u
   sharedWrite: +0:7
   escaping: length
   calls: nish.Tls12ClientHandshake.hashMessage nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate nish.timingSafeEqualAt nish.tls12ReadServerHello nish.tls12SuiteHashLength nish.tlsCopyWindow nish.tlsWindowString nish_str_eq
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.hashMessage#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.hashMessage#0
   pointer message: size=0 writesThrough=true captured=true passedTo=nish.tls12ReadServerHello#1 nish.timingSafeEqualAt#0 nish.tlsWindowString#0 nish.tlsCopyWindow#0 nish.Tls12ClientHandshake.hashMessage#1
   pointer hello: size=0 writesThrough=false captured=false passedTo=nish.TlsTranscript.tryUpdate#1
   pointer sessionId: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#2
@@ -43499,7 +43503,7 @@ function Tls12ClientHandshake.receive(this: Tls12ClientHandshake, type: i32, mes
   sharedWrite: +0:7
   escaping: length
   calls: nish.Tls12ClientHandshake.certificate nish.Tls12ClientHandshake.certificateRequest nish.Tls12ClientHandshake.finished nish.Tls12ClientHandshake.hashMessage nish.Tls12ClientHandshake.helloRequest nish.Tls12ClientHandshake.keyExchange
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.helloRequest#0 nish.Tls12ClientHandshake.certificate#0 nish.Tls12ClientHandshake.keyExchange#0 nish.Tls12ClientHandshake.certificateRequest#0 nish.Tls12ClientHandshake.finished#0 nish.Tls12ClientHandshake.hashMessage#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Tls12ClientHandshake.helloRequest#0 nish.Tls12ClientHandshake.certificate#0 nish.Tls12ClientHandshake.keyExchange#0 nish.Tls12ClientHandshake.certificateRequest#0 nish.Tls12ClientHandshake.finished#0 nish.Tls12ClientHandshake.hashMessage#0
   pointer message: size=0 writesThrough=true captured=true passedTo=nish.Tls12ClientHandshake.certificate#1 nish.Tls12ClientHandshake.keyExchange#1 nish.Tls12ClientHandshake.certificateRequest#1 nish.Tls12ClientHandshake.finished#1 nish.Tls12ClientHandshake.hashMessage#1
   stackSites=0 stackLocals=0
   callee -11:14 Tls12ClientHandshake.helloRequest -> @nish.Tls12ClientHandshake.helloRequest
@@ -43511,22 +43515,22 @@ function Tls12ClientHandshake.receive(this: Tls12ClientHandshake, type: i32, mes
   callee +5:26 Tls12ClientHandshake.hashMessage -> @nish.Tls12ClientHandshake.hashMessage
 function Tls12ClientHandshake.awaitsAuth(this: Tls12ClientHandshake): boolean -> @nish.Tls12ClientHandshake.awaitsAuth [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Tls12ClientHandshake.isDone(this: Tls12ClientHandshake): boolean -> @nish.Tls12ClientHandshake.isDone [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Tls12ClientHandshake.helloRequest(this: Tls12ClientHandshake, length: i32): i32 -> @nish.Tls12ClientHandshake.helloRequest [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Tls12ClientHandshake.certificate(this: Tls12ClientHandshake, message: u8[], length: i32): i32 -> @nish.Tls12ClientHandshake.certificate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: length
   calls: nish.tls12ReadCertificate nish.tlsCopyCertificates
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer message: size=0 writesThrough=true captured=true passedTo=nish.tls12ReadCertificate#1
   stackSites=0 stackLocals=0
   local -5:11 view: TlsServerFlightView (const)
@@ -43537,7 +43541,7 @@ function Tls12ClientHandshake.keyExchange(this: Tls12ClientHandshake, message: u
   sharedWrite: +0:5
   escaping: length
   calls: nish.signsKeyExchange nish.tls12ReadServerKeyExchange nish.tlsCopyWindow nish.tryCopyBytes
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer message: size=0 writesThrough=true captured=true passedTo=nish.tls12ReadServerKeyExchange#1 nish.tryCopyBytes#2 nish.tlsCopyWindow#0 nish.tlsCopyWindow#0
   stackSites=0 stackLocals=0
   local -29:11 view: TlsServerFlightView (const)
@@ -43556,7 +43560,7 @@ function Tls12ClientHandshake.certificateRequest(this: Tls12ClientHandshake, mes
   sharedWrite: +0:5
   escaping: length
   calls: nish.tls12ReadCertificateRequest
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer message: size=0 writesThrough=true captured=true passedTo=nish.tls12ReadCertificateRequest#1
   stackSites=0 stackLocals=0
   callee -1:5 tls12ReadCertificateRequest -> @nish.tls12ReadCertificateRequest
@@ -43564,7 +43568,7 @@ function Tls12ClientHandshake.finished(this: Tls12ClientHandshake, message: u8[]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsTranscript.hash nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld nish.timingSafeEqualAt nish.tls12VerifyData nish_wipe
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer message: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#0
   stackSites=0 stackLocals=0
   local -8:11 expected: u8[] | null (const)
@@ -43577,7 +43581,7 @@ function Tls12ClientHandshake.checkSignature(this: Tls12ClientHandshake): i32 ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.x509ParseCertificate
   calls: nish.p256VerifySha256 nish.rsaParsePublicKey nish.suiteIsEcdsa nish.verifyRsaSignature nish.x509DerSignatureRSWidth nish.x509ParseCertificate
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 leaf: X509Certificate | null (const)
   callee +0:42 x509ParseCertificate -> @nish.x509ParseCertificate
@@ -43592,7 +43596,7 @@ function Tls12ClientHandshake.secondFlight(this: Tls12ClientHandshake, x25519Key
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsTranscript.hash nish.TlsTranscript.tryUpdate nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.20.nish.tlsHeldCopyOver nish.p256Ecdh nish.p256PublicKey nish.tls12ExtendedMasterSecret nish.tls12WriteClientKeyExchange nish.tls12WriteEmptyCertificate nish.wipe$$Secret$arr.u8 nish.x25519 nish.x25519Base nish_array_grow
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer x25519Key: size=8 writesThrough=false captured=false passedTo=nish.x25519Base#0 nish.x25519#0 nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret#0 nish.wipe$$Secret$arr.u8#0 nish.tls12ExtendedMasterSecret#1 nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.20.nish.tlsHeldCopyOver#0 nish.wipe$$Secret$arr.u8#0 nish.wipe$$Secret$arr.u8#0
   pointer p256Key: size=8 writesThrough=false captured=false passedTo=nish.p256PublicKey#0 nish.p256Ecdh#0 nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret#0 nish.wipe$$Secret$arr.u8#0 nish.tls12ExtendedMasterSecret#1 nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.20.nish.tlsHeldCopyOver#0 nish.wipe$$Secret$arr.u8#0 nish.wipe$$Secret$arr.u8#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tls12WriteEmptyCertificate#0 nish.tls12WriteClientKeyExchange#0 nish.TlsTranscript.tryUpdate#1
@@ -43626,7 +43630,7 @@ function Tls12ClientHandshake.clientFinished(this: Tls12ClientHandshake): u8[] -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsTranscript.hash nish.TlsTranscript.tryUpdate nish.tls12VerifyData nish.tlsWriteFinished nish_wipe
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:11 none: u8[] (const)
   local -11:11 verifyData: u8[] | null (const)
@@ -43639,7 +43643,7 @@ function Tls12ClientHandshake.installKeys(this: Tls12ClientHandshake, write: Tls
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tls12KeysInto
   calls: nish.Tls12RecordProtection.clear nish.Tls12RecordProtection.install nish.tls12KeysInto nish.tls12SuiteIvLength nish.tls12SuiteKeyLength nish_wipe
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer write: size=56 writesThrough=true captured=false passedTo=nish.Tls12RecordProtection.install#0 nish.Tls12RecordProtection.clear#0
   pointer read: size=56 writesThrough=true captured=false passedTo=nish.Tls12RecordProtection.install#0 nish.Tls12RecordProtection.clear#0
   stackSites=0 stackLocals=0
@@ -43661,21 +43665,21 @@ function Tls12ClientHandshake.installKeys(this: Tls12ClientHandshake, write: Tls
 function Tls12ClientHandshake.masterIsWiped(this: Tls12ClientHandshake): boolean -> @nish.Tls12ClientHandshake.masterIsWiped [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.expose$arr.u8$bool$fn.15.nish.heldIsZero
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 expose<u8[], boolean, heldIsZero> -> @nish.expose$arr.u8$bool$fn.15.nish.heldIsZero
 function Tls12ClientHandshake.wipe(this: Tls12ClientHandshake): void -> @nish.Tls12ClientHandshake.wipe [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.wipe$$Secret$arr.u8
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -2:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
 function Tls12ClientHandshake.hashMessage(this: Tls12ClientHandshake, message: u8[], length: i32): i32 -> @nish.Tls12ClientHandshake.hashMessage [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.tryUpdate
   calls: nish.TlsTranscript.tryUpdate
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer message: size=0 writesThrough=false captured=false passedTo=nish.TlsTranscript.tryUpdate#1
   stackSites=0 stackLocals=0
   callee +0:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
@@ -44532,6 +44536,7 @@ struct TlsRecordClient (class) size=216 align=8 exported
   method maxChunk -> @nish.TlsRecordClient.maxChunk
   method writePadding -> @nish.TlsRecordClient.writePadding
   method recordOverhead -> @nish.TlsRecordClient.recordOverhead
+  method sealedTo -> @nish.TlsRecordClient.sealedTo
   method sealWith -> @nish.TlsRecordClient.sealWith
   method sealWith12 -> @nish.TlsRecordClient.sealWith12
   method sealRecord -> @nish.TlsRecordClient.sealRecord
@@ -44939,43 +44944,49 @@ function TlsRecordClient.recordOverhead(this: TlsRecordClient): i32 -> @nish.Tls
   callee +0:9 Tls12RecordProtection.isProtected -> @nish.Tls12RecordProtection.isProtected
   callee +3:10 TlsRecordProtection.isProtected -> @nish.TlsRecordProtection.isProtected
   local +6:11 padding: i32 (const)
+function TlsRecordClient.sealedTo(this: TlsRecordClient, end: i32, n: i32): boolean -> @nish.TlsRecordClient.sealedTo [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: n
+  calls: nish.TlsRecordClient.fail nish.tlsClientAlertOf
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
+  stackSites=0 stackLocals=0
+  callee -8:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  callee -8:17 tlsClientAlertOf -> @nish.tlsClientAlertOf
+  callee -3:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
 function TlsRecordClient.sealWith(this: TlsRecordClient, protection: TlsRecordProtection, type: i32, data: u8[], off: i32, len: i32): boolean -> @nish.TlsRecordClient.sealWith [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.TlsRecordClient.fail
   escaping: len off type
-  calls: nish.TlsRecordClient.fail nish.TlsRecordClient.outputHasRoom nish.TlsRecordProtection.isProtected nish.TlsRecordProtection.seal nish.tlsClientAlertOf
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.outputHasRoom#0 nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
+  calls: nish.TlsRecordClient.fail nish.TlsRecordClient.outputHasRoom nish.TlsRecordClient.sealedTo nish.TlsRecordProtection.isProtected nish.TlsRecordProtection.seal
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.outputHasRoom#0 nish.TlsRecordClient.sealedTo#0
   pointer protection: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.isProtected#0 nish.TlsRecordProtection.seal#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordProtection.seal#2
   stackSites=0 stackLocals=0
-  local -23:11 sealed: boolean (const)
-  callee -23:29 TlsRecordProtection.isProtected -> @nish.TlsRecordProtection.isProtected
-  local -22:11 padding: i32 (const)
-  callee -20:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  local -17:11 room: i32 (const)
-  callee -14:10 TlsRecordClient.outputHasRoom -> @nish.TlsRecordClient.outputHasRoom
-  local -11:11 end: i32 (const)
-  local -10:11 n: i32 (const)
-  callee -10:20 TlsRecordProtection.seal -> @nish.TlsRecordProtection.seal
-  callee -8:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  callee -8:17 tlsClientAlertOf -> @nish.tlsClientAlertOf
-  callee -3:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  local +0:11 sealed: boolean (const)
+  callee +0:29 TlsRecordProtection.isProtected -> @nish.TlsRecordProtection.isProtected
+  local +1:11 padding: i32 (const)
+  callee +3:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  local +6:11 room: i32 (const)
+  callee +9:10 TlsRecordClient.outputHasRoom -> @nish.TlsRecordClient.outputHasRoom
+  local +12:11 end: i32 (const)
+  local +13:11 n: i32 (const)
+  callee +13:20 TlsRecordProtection.seal -> @nish.TlsRecordProtection.seal
+  callee +14:12 TlsRecordClient.sealedTo -> @nish.TlsRecordClient.sealedTo
 function TlsRecordClient.sealWith12(this: TlsRecordClient, type: i32, data: u8[], off: i32, len: i32): boolean -> @nish.TlsRecordClient.sealWith12 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.TlsRecordClient.fail
   escaping: len off type
-  calls: nish.Tls12RecordProtection.seal nish.TlsRecordClient.fail nish.TlsRecordClient.outputHasRoom nish.tlsClientAlertOf
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.outputHasRoom#0 nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
+  calls: nish.Tls12RecordProtection.seal nish.TlsRecordClient.fail nish.TlsRecordClient.outputHasRoom nish.TlsRecordClient.sealedTo
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.outputHasRoom#0 nish.TlsRecordClient.sealedTo#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Tls12RecordProtection.seal#2
   stackSites=0 stackLocals=0
-  callee -17:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  callee -14:10 TlsRecordClient.outputHasRoom -> @nish.TlsRecordClient.outputHasRoom
-  local -11:11 end: i32 (const)
-  local -10:11 n: i32 (const)
-  callee -10:20 Tls12RecordProtection.seal -> @nish.Tls12RecordProtection.seal
-  callee -8:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  callee -8:17 tlsClientAlertOf -> @nish.tlsClientAlertOf
-  callee -3:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  callee +0:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  callee +3:10 TlsRecordClient.outputHasRoom -> @nish.TlsRecordClient.outputHasRoom
+  local +6:11 end: i32 (const)
+  local +7:11 n: i32 (const)
+  callee +7:20 Tls12RecordProtection.seal -> @nish.Tls12RecordProtection.seal
+  callee +8:12 TlsRecordClient.sealedTo -> @nish.TlsRecordClient.sealedTo
 function TlsRecordClient.sealRecord(this: TlsRecordClient, type: i32, data: u8[], off: i32, len: i32): boolean -> @nish.TlsRecordClient.sealRecord [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordClient.sealWith12

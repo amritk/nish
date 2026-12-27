@@ -55,18 +55,18 @@ stages:
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2026
     todos:
       - id: s2-table
         content: Add the dialect table and $schema detection to std/json-schema.ts — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
       - id: s2-suites
         content: Pack and pass JSON-Schema-Test-Suite for draft-04, draft-06, draft-07 and 2019-09, skips listed — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
       - id: s2-patterns
         content: Add the pattern hook, and make a refused pattern leave the schema unusable with its pointer and the regex error — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
   - id: s3-refs-file
     title: WP69 S3 — external references and the nish/json-schema-file loader
     goal: compile answers the absolute URIs it is missing, addResource takes each, compile again until none; std/json-schema-file.ts loads file and relative references as YAML or JSON under fs.read, with an optional realpath root.

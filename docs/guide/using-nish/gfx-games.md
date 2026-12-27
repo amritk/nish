@@ -1855,6 +1855,14 @@ the frame's draws, check that each trail write is one row, and check that a
 mid-grey scene leaves the final pass as byte 141. A browser build on a
 fixed clock must draw the native frame, within a few edge pixels.
 
+### A courtyard at dusk
+
+`examples/gfx/demos/courtyard.ts` is a 3D scene built from the library's own
+parts: basic shapes with images and bumps, one low sun with a soft shadow,
+lamps that glow, and a camera you drag, pinch and zoom. Objects wholly outside
+the camera's view are not drawn. [Shader functions for
+gfx](gfx-shaders.md#all-of-it-in-one-scene) goes through its passes and flags.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

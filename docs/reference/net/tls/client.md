@@ -134,7 +134,8 @@ secp256r1 in that order, and a first share of X25519MLKEM768
 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation key then an x25519
 key, 1216 bytes, whose shared secret is the ML-KEM secret then the x25519
 one, 64 bytes. A HelloRetryRequest may pick either classical group instead.
-`signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS;
+`signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS, and the
+three PKCS#1 v1.5 schemes after them when `allowTls12` is set;
 `server_name` is sent unless the name is an IP literal (RFC 6066 §3); ALPN
 is the configuration's. One HelloRetryRequest is answered (§4.1.4);
 resumption and 0-RTT are not here, and a NewSessionTicket is read and
@@ -142,12 +143,13 @@ dropped.
 
 <scalar-detail title="Client certificates">
 
-A server's CertificateRequest (§4.3.2) is answered
+Under TLS 1.3 a server's CertificateRequest (§4.3.2) is answered
 with the configuration's chain and an `ecdsa_secp256r1_sha256`
 CertificateVerify, and with an empty Certificate when there is no chain or
 the server does not list that scheme (§4.4.2). Whether an empty answer is
 enough is the server's choice, which reaches the client as an alert after
-its own handshake is done.
+its own handshake is done. Under TLS 1.2 the answer is always an empty
+Certificate, whatever chain is configured.
 
 </scalar-detail>
 
@@ -237,9 +239,9 @@ class TlsClient
 | `secrets(): TlsSecretPool` | The pool of the negotiated hash: SHA-384's for a SHA-384 suite, SHA-256's otherwise. |
 | `start(): i32` | Writes the first ClientHello at the Initial level. Answers 0, or the alert the client failed with; a second call is `internal_error`. |
 | `takeOutput(level: i32): u8[]` | The handshake bytes written at `level` since the last call, in a fresh array, and forgets them. |
-| `verifyContent(): u8[]` | What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a zero byte and the transcript hash. |
-| `verifyScheme(): i32` | The CertificateVerify scheme (`TLS_SIGNATURE_*`); 0 before it is read. |
-| `verifySignature(): u8[]` | The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS. |
+| `verifyContent(): u8[]` | What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a zero byte and the transcript hash. Under TLS 1.2, what the ServerKeyExchange signature is over: the two randoms and the server's key exchange parameters. |
+| `verifyScheme(): i32` | The CertificateVerify scheme (`TLS_SIGNATURE_*`), or the ServerKeyExchange's under TLS 1.2; 0 before it is read. |
+| `verifySignature(): u8[]` | The CertificateVerify signature as sent, or the ServerKeyExchange's under TLS 1.2: DER for ECDSA, raw for RSA-PSS and for the RSA PKCS#1 v1.5 only TLS 1.2 allows. |
 | `version(): i32` | The version the server's ServerHello picked. |
 | `wipe(): void` | Wipes every secret the client holds, the private keys, the ML-KEM seed and both pools, and fails it: a wiped client has nothing left to go on with. `fail` calls it, and the carriers when a connection ends; wiped without a failure, it answers `internal_error` from then on. |
 
@@ -277,7 +279,7 @@ class TlsClientConfig
 | `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, an X25519MLKEM768 share, no client certificate and TLS 1.3 only. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
 | `allowTls12: boolean` | Whether a server may pick TLS 1.2; false by default. When true the ClientHello also offers TLS 1.2 with six ECDHE suites, and `groups` must hold x25519 or secp256r1, the groups that version uses. The first suite list, `suites`, stays TLS 1.3's alone. |
 | `alpn: string[]` | The ALPN protocols offered, most preferred first; empty sends no ALPN. Each is 1 to 255 bytes. |
-| `clientCertificate: TlsClientCertificate \| null` | What a server that asks for a client certificate is answered with; `null`, the default, sends an empty Certificate. It is borrowed: a `TlsClient` never wipes it, so its owner does, once no handshake under this configuration is running. |
+| `clientCertificate: TlsClientCertificate \| null` | What a server that asks for a client certificate is answered with; `null`, the default, sends an empty Certificate, as TLS 1.2 always does. It is borrowed: a `TlsClient` never wipes it, so its owner does, once no handshake under this configuration is running. |
 | `groups: i32[]` | The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. |
 | `serverName: string` | The host the client means to reach: sent as `server_name` unless it is an IP literal, and the name the caller authenticates. |
 | `shareGroup: i32` | The group of the one key share the first ClientHello carries; one of `groups`. |

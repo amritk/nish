@@ -105,6 +105,10 @@ PASS  trailers on a stream with no room wait
 PASS  so do trailers on one with none at all
 PASS  and on one with 66 bytes, the filler's length written long to fill it exactly
 PASS  and on one with 300
+PASS  a DATA header with one byte of room waits
+PASS  the two bytes it waited for go, and fill the buffer again
+PASS  the next room is told of: H3_WRITABLE
+PASS  and the rest of the body goes, 40,000 bytes in order with the FIN
 PASS  each arrives after its body, the padding the server wrote to be told of room skipped as an unknown frame
 PASS  every request finished
 PASS  the default budget is a hundred resets
@@ -141,4 +145,4 @@ PASS  each served its ten requests
 PASS  resetting the slot for the next, QUIC and HTTP/3, keeps no arena memory
 PASS  after its handshake a connection keeps none: its streams, SETTINGS, ten requests, a close
 PASS  and from the second on, a handshake keeps nothing either: its state is the slot's (QUIC-3)
-http3: 143 passed, 0 failed, 0 skipped
+http3: 147 passed, 0 failed, 0 skipped

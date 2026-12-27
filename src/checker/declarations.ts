@@ -21,6 +21,7 @@ import {
   ASYNC_RETURN_MESSAGE,
   promiseArgument,
   deferExportedLayout,
+  deferForeignLayout,
   rejectForeignPointer,
   resolveType,
 } from "./annotations"
@@ -197,7 +198,11 @@ export const collectParams = (
     if (sig.exported && !(foreign && ctx.table.isOpaque(ctx.table.stripNull(type)))) {
       const where =
         owner >= 0 ? "a parameter of an exported class's method" : "a parameter of an exported function"
-      deferExportedLayout(ctx, type, where, param.children[1])
+      if (foreign) {
+        deferForeignLayout(ctx, type, where, param.children[1])
+      } else {
+        deferExportedLayout(ctx, type, where, param.children[1])
+      }
     }
     if (isCompatOptional(ctx, param)) {
       collectOptional(ctx, sig, param, type)
@@ -1266,8 +1271,9 @@ const refuseDefaultImport = (ctx: CheckContext, at: Node, name: string, specifie
 /**
  * Refuses the `CPtr` parameters `collectParams` held back, on every function
  * of the module being checked that no call of a `declare function` registered
- * as a C callback (WP66 S6). A function is registered only where it is named,
- * which is its own module, since an exported one keeps the refusal.
+ * as a C callback (WP66 S6). It runs once every instantiation is checked,
+ * because a function given to a function parameter is registered by the
+ * instantiation that passes it on, which another module may declare.
  */
 export const reportCPtrParams = (ctx: CheckContext): void => {
   const sigs = ctx.program.cptrParamSigs

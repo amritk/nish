@@ -694,7 +694,7 @@ class HttpOptions
 | Member | |
 | --- | --- |
 | `new HttpOptions()` |  |
-| `clientCertPemPath: string \| null` | A PEM file of the certificate an https server that asks for one is answered with, the client's own first and each issuer after it; null, the default, for none. It goes with `clientKeyPemPath`. A redirect to another origin is not given it. |
+| `clientCertPemPath: string \| null` | A PEM file of the certificate an https server that asks for one is answered with, the client's own first and each issuer after it; null, the default, for none. It goes with `clientKeyPemPath`. A redirect to another origin is not given it, and neither is a server that picks TLS 1.2. |
 | `clientKeyPemPath: string \| null` | A PEM file of that certificate's P-256 key, unencrypted. Anything wrong with the pair fails an https fetch with `HTTP_E_CLIENT_CERT` before it connects. |
 | `connectTimeoutMs: i32` | The budget for the lookup and the connect together; 0 or less for none but the total. |
 | `crossOriginRedirects: boolean` | Let a followed redirect go to another origin (see the module comment). |
