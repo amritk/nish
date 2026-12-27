@@ -1734,9 +1734,6 @@ class JsonSchemaBuilder {
     }
     const t: JsonSchemaTables = this.t
     let near: i32 = cell(this.resourceNode, r)
-    if (near < 0) {
-      return -1
-    }
     let at: i32 = cell(t.nodeValue, near)
     // The first token past `near`.
     let past: i32 = 0
