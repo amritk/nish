@@ -28,13 +28,6 @@ export const declared = [
     ["buffer-pool.ll", "h2-site.ll", "http2-tls.ll", "limits.ll", "pool-site.ll", "record.ll", "servers.ll"],
     "BufferPool.give and giveSecret answer false for a misused give"
   ),
-  // A page program, so both compilers refuse its sidecars and only the
-  // `--no-sidecars` pass compares it.
-  ...rows(
-    "net_http_fetch_tls",
-    "`Http2ClientConnection` gains `openable`, how many streams a sharer may still open, so the class's functions are renumbered",
-    ["http2-client.ll"]
-  ),
   ...["net_http2_client_errors", "net_http2_client_errors_f64"].flatMap((program) =>
     rows(
       program,
