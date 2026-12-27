@@ -22,7 +22,7 @@ function reduce<i64, i64, (sum, x) => ...>(xs: readonly i64[], f: void, init: i6
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:11 (sum, x) => ... -> @wide$arrow0
-function reduce<f64, f64, (a, x) => ...>(xs: readonly f64[], f: void, init: f64): f64 -> @nish.reduce$f64$f64$fn.18.generic$f64$arrow0 [exported instance]
+function reduce<f64, f64, (a, _x) => ...>(xs: readonly f64[], f: void, init: f64): f64 -> @nish.reduce$f64$f64$fn.18.generic$f64$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: init
   calls: generic$f64$arrow0
@@ -31,7 +31,7 @@ function reduce<f64, f64, (a, x) => ...>(xs: readonly f64[], f: void, init: f64)
   local +0:7 acc: f64 (let)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:11 (a, x) => ... -> @generic$f64$arrow0
+  callee +3:11 (a, _x) => ... -> @generic$f64$arrow0
 import Array.prototype.reduce from "nish/array" -> generic function reduce
 function total(xs: f64[]): f64 -> @total
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -70,8 +70,8 @@ function generic<f64>(xs: f64[]): string -> @generic$f64 [instance]
   calls: nish.reduce$f64$f64$fn.18.generic$f64$arrow0 nish_str_from_f64
   pointer xs: size=0 writesThrough=true captured=false passedTo=nish.reduce$f64$f64$fn.18.generic$f64$arrow0#0
   stackSites=0 stackLocals=0
-  callee +0:44 reduce<f64, f64, (a, x) => ...> -> @nish.reduce$f64$f64$fn.18.generic$f64$arrow0
-function (a, x) => ...(a: f64, x: f64): f64 -> @generic$f64$arrow0 [instance]
+  callee +0:44 reduce<f64, f64, (a, _x) => ...> -> @nish.reduce$f64$f64$fn.18.generic$f64$arrow0
+function (a, _x) => ...(a: f64, _x: f64): f64 -> @generic$f64$arrow0 [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: a x
+  escaping: a
   stackSites=0 stackLocals=0

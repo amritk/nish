@@ -33,7 +33,9 @@ const twice = (h: Holder | null): i32 => h?.ps.map((p) => p).slice(0, 1).length 
 const texts = (h: Holder | null): string[] => h?.xs.map((x) => `${x * 2}`) ?? ["none"]
 
 export const main = (): i32 => {
-  const h: Holder = { xs: [1, 2, 4], ps: [{ n: 1 }, { n: 2 }] }
+  const one: Point = { n: 1 }
+  const two: Point = { n: 2 }
+  const h: Holder = { xs: [1, 2, 4], ps: [one, two] }
   console.log(`${indexOfTwo(h)} ${indexOfTwo(null)}`)
   console.log(`${total(h)} ${total(null)}`)
   console.log(`${anyTwo(h)} ${anyTwo(null)}`)

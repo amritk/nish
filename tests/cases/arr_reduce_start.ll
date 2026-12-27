@@ -124,20 +124,9 @@ entry:
   ret i8* %1
 }
 
-define hidden noundef double @generic$f64$arrow0(double noundef %a, double noundef %x) #2 {
+define hidden noundef double @generic$f64$arrow0(double noundef %a, double noundef %_x) #2 {
 entry:
-  %0 = fcmp ogt double %a, 0x0000000000000000
-  br i1 %0, label %cond.true, label %cond.false
-
-cond.true:
-  br label %cond.end
-
-cond.false:
-  br label %cond.end
-
-cond.end:
-  %1 = phi double [ %a, %cond.true ], [ %x, %cond.false ]
-  ret double %1
+  ret double %a
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
