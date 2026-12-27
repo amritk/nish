@@ -1001,12 +1001,6 @@ class JsonSchemaResources {
 
   /** Keep `root` of `doc` as the resource `uri`, in place of any it had. */
   put(uri: string, doc: JsonDocument, root: JsonValue): void {
-    const known: i32 = this.numberOf.get(uri) ?? -1
-    if (known >= 0 && known < toI32(this.docs.length)) {
-      this.docs[known] = doc
-      putCell(this.roots, known, root)
-      return
-    }
     this.numberOf.set(uri, toI32(this.docs.length))
     this.docs.push(doc)
     this.roots.push(root)
@@ -1016,18 +1010,14 @@ class JsonSchemaResources {
 /** Fills the tables from a schema, one node at a time, then points each reference at its node. */
 class JsonSchemaBuilder {
   t: JsonSchemaTables
-  /** The source being read, its document, its dialect and its nodes by handle: `stand` changes the four together. */
-  source: i32 = 0
+  /** The document of the source being read and its nodes by handle: `stand` changes them with `source` and `dialect`. */
   doc: JsonDocument
-  dialect: i32
   nodeOf: Map<i32, i32>
   sourceNodes: Map<i32, i32>[] = []
 
   /** What a reference may lead to besides the schema, and the URIs it was not given. */
   added: JsonSchemaResources
   missing: string[] = []
-  /** Whether `setDialect` chose the dialect, so a `$schema` this module does not know is no error. */
-  chosen: boolean
   /** The URI the schema itself is known by until an `$id` gives another. */
   base: string
 
@@ -1055,10 +1045,15 @@ class JsonSchemaBuilder {
 
   patternOf: Map<string, i32> = new Map<string, i32>()
 
+  /** The source being read, and its dialect. */
+  source: i32 = 0
+  dialect: i32
   /** How many nodes have been read. */
   scanned: i32 = 0
   /** What the patterns compiled so far take: `patternBytes` and `JSON_SCHEMA_SEARCH_BYTES` for each. */
   patternTotal: i32 = 0
+  /** Whether `setDialect` chose the dialect, so a `$schema` this module does not know is no error. */
+  chosen: boolean
   assertFormats: boolean
   /** What `nish/regex` compiles in place of a pattern. */
   translate: PatternSource | null
@@ -2065,7 +2060,7 @@ class JsonSchemaBuilder {
         }
       }
     }
-    if (!opened && first >= 0 && this.error === "") {
+    if (!opened && first >= 0 && missing.length > 0 && this.error === "") {
       this.missing = missing
       this.lost(first, `names ${missing[0]}, which is not loaded`)
     }
@@ -2093,7 +2088,9 @@ class JsonSchemaBuilder {
           continue
         }
         // Only the first error stays, so this one is for when nothing is missing.
-        this.lost(first, "leads nowhere in this document")
+        const uri: string | null = this.resourceNamed(first)
+        const own: string = textAt(this.resourceBase, cell(this.t.nodeResource, cell(this.refNode, first)))
+        this.lost(first, `leads nowhere in ${uri === null || uri === own ? "this document" : uri}`)
         return
       }
       if (round >= JSON_SCHEMA_MAX_ROUNDS) {

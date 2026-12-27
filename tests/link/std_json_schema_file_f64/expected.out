@@ -1,0 +1,66 @@
+PASS  a schema split over JSON and YAML files compiles
+PASS  the extensionless YAML file holds
+PASS  the .yml file a YAML file names holds
+PASS  the .json file a YAML file names holds
+PASS  a cycle of files closes
+PASS  and the first file holds inside the second
+PASS  a name with no extension is read as JSON
+PASS  and as YAML when it is not JSON
+PASS  a name in capitals is no .json
+PASS  a $id moves where references are read
+PASS  a $id moves where references are read, and the file there holds
+PASS  a path of any bytes is a URI
+PASS  a reference is percent-decoded
+PASS  localhost is this host
+PASS  an absolute path compiles too
+PASS  without a root, any file is read
+PASS  a .json file of YAML
+PASS  a .yaml file with an error
+PASS  a key twice in .yaml
+PASS  a key twice in .json
+PASS  two YAML documents
+PASS  a YAML number JSON has none for
+PASS  an empty file
+PASS  a directory
+PASS  a missing file is named, not the one that asks
+PASS  another scheme
+PASS  another host
+PASS  a port
+PASS  a user
+PASS  a password
+PASS  a query
+PASS  an escaped NUL
+PASS  ../ out of the root
+PASS  ../ with its slash escaped
+PASS  a file link out of the root
+PASS  a directory link out of the root
+PASS  a directory whose name starts with the root's
+PASS  a missing file outside gets the same answer
+PASS  and so does one inside
+PASS  the first file is held to the root
+PASS  a link that stays inside is read
+PASS  a root may be a link
+PASS  and its files are read by either name
+PASS  as by their own
+PASS  a file is no root
+PASS  after a root that failed, nothing is read
+PASS  a missing directory is no root
+PASS  a root can be set again
+PASS  and then it holds
+PASS  and only it
+PASS  the root of the file system is one
+PASS  and every file is under it
+PASS  a file of maxBytes is read
+PASS  and with some to spare
+PASS  and again, for the limit is one call's
+PASS  a file of one byte more is not
+PASS  the limit is over all the files
+PASS  a limit below 0 reads nothing
+PASS  one that fails
+PASS  does not stop the next
+PASS  nor the one after
+PASS  a file under the limit
+PASS  and another, for the limit is one compile's too
+PASS  and still fails
+PASS  a resource the compiler was given is not looked for
+std/json-schema-file: 65 passed, 0 failed, 0 skipped
