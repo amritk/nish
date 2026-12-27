@@ -69,9 +69,6 @@ const programs = [
   "tests/cases/panics_ffi_read_cstring_null.ts",
   "tests/cases/panics_ffi_read_struct_null.ts",
   "tests/cases/perf_inline_foreign.ts",
-  "tests/link/c_callback_after/main.ts",
-  "tests/link/c_callback_panic/main.ts",
-  "tests/link/c_callback_thread/main.ts",
   "tests/link/caps_dep_ffi_granted/main.ts",
   "tests/link/ffi_handle_mutex/main.ts",
   "tests/link/ffi_handle_sidecar/main.ts",
@@ -79,7 +76,6 @@ const programs = [
   "tests/link/ffi_package_declare/main.ts",
   "tests/link/ffi_package_declare_apart/main.ts",
   "tests/link/ffi_package_declare_same/main.ts",
-  "tests/link/json_check_threads/main.ts",
   "tests/link/net_grpc_buffer/main.ts",
   "tests/link/net_grpc_memory/main.ts",
   "tests/link/net_http_server_h2c_lazy_cost/main.ts",
@@ -88,12 +84,11 @@ const programs = [
   "tests/link/net_http_server_h2c_lazy_reuse/main.ts",
   "tests/link/net_http_server_lazy_pool/main.ts",
   "tests/link/net_http_server_lazy_slots/main.ts",
+  "tests/link/net_http_server_turn_bound/main.ts",
   "tests/link/net_serve_idle_record/main.ts",
   "tests/link/net_serve_many_bursts/main.ts",
   "tests/link/net_serve_rss_flat/main.ts",
   "tests/link/net_static_memory_rounds/main.ts",
-  "tests/link/pkg_link_dep_granted/main.ts",
-  "tests/link/pkg_link_own/main.ts",
   "tests/link/range_export_foreign/main.ts",
   "tests/link/sqlite_busy_backoff/main.ts",
   "tests/link/sqlite_link/main.ts",
@@ -126,6 +121,21 @@ const programs = [
   "tests/link/using_declarator_exit/main.ts",
 ].map((program) => ({ program, file: "exit", changelog, why: refused }))
 
+// These link a package's C as well, so a page build of one needs `--emit-link`, which the run does not pass.
+const linkedPrograms = [
+  "tests/link/c_callback_after/main.ts",
+  "tests/link/c_callback_panic/main.ts",
+  "tests/link/c_callback_thread/main.ts",
+  "tests/link/json_check_threads/main.ts",
+  "tests/link/pkg_link_dep_granted/main.ts",
+  "tests/link/pkg_link_own/main.ts",
+].map((program) => ({
+  program,
+  file: "exit",
+  changelog,
+  why: "the program declares a C function and links a package's C, and `--emit-dts` makes it a page module: the reference refuses the declaration (NL2666), and the candidate exits 2 and asks for `--emit-link`",
+}))
+
 const dataModel = {
   program: "tests/link/c_import_data_model/main.ts",
   file: "exit",
@@ -133,4 +143,4 @@ const dataModel = {
   why: "the program imports a module `nish c-import` wrote for wasm32, and `--emit-dts` makes it a page module, which is ILP32: the reference checks it against the native LP64 and refuses it, and the candidate compiles it; a build without `--emit-dts` is still refused",
 }
 
-export const declared = [...programs, dataModel]
+export const declared = [...programs, ...linkedPrograms, dataModel]
