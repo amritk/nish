@@ -18,6 +18,7 @@ import {
   GFX_APP_REDRAW,
   GFX_APP_STARTED,
   GFX_APP_STEPS_PER_SECOND,
+  GFX_APP_STEP_AT,
   GFX_APP_WIDTH,
   GFX_APP_WINDOW_DEPTH,
   GFX_APP_WINDOW_SAMPLES,
@@ -174,6 +175,7 @@ class FrameClock
 | `readonly stepsPerSecond: f64` | Steps a second, 1 to `GFX_MAX_STEPS_PER_SECOND`. |
 | `advance(nowMs: f64): i32` | Begins a frame at `nowMs`: the time since the last frame, held to 0 to `GFX_LONGEST_FRAME_MS`, joins the accumulator, and the steps it covers, at most `maxSteps`, are taken from it. A backlog still a step or more long after the cap is cut to less than one step. A first frame takes no time and runs no step. `frameMs` and `alpha` are this frame's after it. |
 | `interval(): f64` | One step's length in milliseconds. |
+| `stepAt(step: i32, steps: i32): f64` | The moment step `step` of the last frame's `steps` stands for, on the frame times' own clock: the last step is the frame's time less what is left over, and each one before it is one interval earlier. Two steps never share a moment, in one frame or in two, and after a frame cut at `GFX_LONGEST_FRAME_MS` or at `maxSteps` the moments go on from real time. |
 | `wake(): void` | Forgets the time since the last frame: the next frame is a first frame, with no steps and no time, and the accumulator starts at 0. |
 
 ### FrameScheduler
@@ -301,6 +303,15 @@ them once `start` returns. The slots are the `GFX_APP_` constants.
 `GFX_APP_STEPS_PER_SECOND: i32`
 
 `GFX_APP`'s slot for the steps a second.
+
+</scalar-card>
+
+<scalar-card title="19" icon="phosphor/regular/hash">
+
+`GFX_APP_STEP_AT: i32`
+
+`GFX_APP`'s slot for the moment the running step stands for, or the frame's
+time outside a step: milliseconds since the app opened, which the runner writes.
 
 </scalar-card>
 
