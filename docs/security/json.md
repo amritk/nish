@@ -1115,16 +1115,20 @@ where the two differ on purpose are the `differences:` and `depth:` lines.
 `nish/json-schema` (#2023): `SchemaCompiler`, which compiles a JSON Schema of
 draft-04, draft-06, draft-07, 2019-09 or 2020-12 held in a `JsonDocument`, and `Schema.validate`, which checks a
 value of any `JsonDocument` against it. A server runs it on a body, and it may
-take the schema from a peer too.
+take the schema from a peer too. `nish/json-schema-file` (#2029):
+`SchemaFileLoader`, which compiles a schema from a file and reads the files its
+references name.
 
-**Anchors.** Every `file:line` in this section is at `0cddc8aa2` on
-`feature/wp69-json-schema-runtime/s2-dialects`.
+**Anchors.** Every `file:line` in this section is at `cfb7b39e2` on
+`feature/wp69-json-schema-runtime/s3-refs-file`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its
 errors, or unusable with a reason. Depth, steps, the length of a name under
 `propertyNames`, subschemas, resources, patterns and the search for references
-each have a limit, and each limit has a case that fails without it. One finding
-is open: JSON-32 (Medium), the memory a call takes and does not give back.
+each have a limit, and each limit has a case that fails without it. Two findings
+are open: JSON-32 (Medium), the memory a call takes and does not give back, and
+JSON-43 (Low), a link swapped between the check of a schema file's path and its
+opening.
 JSON-33, JSON-35, JSON-36, JSON-39, JSON-40 and JSON-41 (Medium) and JSON-34,
 JSON-37, JSON-38 and JSON-42 (Low) are fixed.
 
@@ -1132,12 +1136,17 @@ JSON-37, JSON-38 and JSON-42 (Low) are fixed.
 
 | File | What |
 | --- | --- |
-| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `setDialect`, `setPatternSource`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `setDialect`, `setPatternSource`, `setBaseUri`, `addResource`, `missing`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+| `std/json-schema-file.ts` | `SchemaFileLoader`: `setRoot`, `maxBytes`, `compileFile`, `compile`; the mapping of a path to a `file:` URI and back, the choice of JSON or YAML, and the messages |
 
 Both documents are [the dynamic tree](#the-dynamic-tree)'s, whose limits hold
 before anything here reads them. What it calls is recorded elsewhere or has no
 record of its own: `nish/regex`, `nish/net/url`, `nish/json-equal`,
-`nish/json-format`, `nish/json-number` and `nish/json-pointer`.
+`nish/json-format`, `nish/json-number` and `nish/json-pointer`. The loader
+also calls `nish:fs`, and `nish/yaml`, `nish/yaml-json` and `nish/yaml-lines`
+([yaml.md](yaml.md)). A program that uses it reports the capabilities `fs.read`
+and `unsafe`, the second from `nish/yaml`'s own imports; a program that only
+uses `nish/json-schema` reports none.
 
 ### Threat model
 
@@ -1148,7 +1157,8 @@ and it does two things this module cannot check for it.
 
 - It tests for `SCHEMA_VALID`. A test for `SCHEMA_INVALID` alone lets the
   third answer, `SCHEMA_UNUSABLE`, through.
-- It leaves the schema's document as it was compiled. `validate` notices a
+- It leaves the schema's document, and every document it gave to `addResource`,
+  as it was compiled. `validate` notices a
   document that was cleared or parsed again and no longer has the schema's
   handle; it does not notice a member changed with `set`, or a new text whose
   values reuse the handle.
@@ -1157,8 +1167,17 @@ The function a program gives to `setPatternSource` is trusted too. It is called
 once for each distinct pattern of a schema, on text the schema's author wrote,
 and no limit here counts the time or the memory it takes itself.
 
-A reference is resolved inside the schema's document only. Nothing here opens
-a file or a connection.
+`nish/json-schema` opens no file and no connection. It lists the absolute URIs
+a schema needs in `missing`, and they are the attacker's text when the schema
+is: a program that loads them itself must decide which it will load.
+
+`nish/json-schema-file` loads them, and only from `file:` URIs. A win against it
+is a file read outside the root the program set, or a call that reads without a
+bound or waits on a pipe. Without `setRoot` there is no fence: a schema may name
+any file the process can read, and the error tells its author whether that file
+exists and where it stops being JSON or YAML. The root's
+own directories are trusted: see JSON-43. The loader keeps no other process
+from changing a file while it is read; what it read is what is compiled.
 
 ### Findings
 
@@ -1175,6 +1194,7 @@ a file or a connection.
 | JSON-40 | Medium | `std/json-schema.ts`: `propertyWork` | Compiling a `\p{…}` takes about 48 KB, and JSON-34's 1,024 steps let one schema have 16,384 of them. A schema of 160 patterns, each of 100 classes, took a process to between 749 and 765 MB while it compiled. | **Fixed.** A property class is 16,384 steps, so a schema has at most 1,024. 1,000 of them take a process to 50 MB, and to 56 MB inside a `[…]`. "compile work: 1030 property classes" failed before. |
 | JSON-41 | Medium | `std/json-schema.ts:1432` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
 | JSON-42 | Low | `std/json-schema.ts:2665` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
+| JSON-43 | Low | `std/json-schema-file.ts:287` (`readFile`) | The root is checked against the path `realpathSync` answers (`:290` to `:292` of that file), and the file is then opened by that path (`:296`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:264`
@@ -1198,7 +1218,7 @@ can spend it.
 ### Properties verified
 
 Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
-(quoted). A line said to fail was seen to fail with that check removed.
+(quoted), and those about files by `tests/link/std_json_schema_file`'s. A line said to fail was seen to fail with that check removed.
 
 **Nesting uses no stack, and is capped.** The walk keeps its frames in an
 array. `enter` (`:2347`) gives up at 4,096 open subschemas with
@@ -1257,8 +1277,9 @@ limits; `JsonRecoverReader`, the YAML loader and `set` do not. With the check
 removed, "name: past the cap" fails.
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
-`:1114`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
-`:1268`; "compile: 4097 resources"), 128 distinct patterns and patterns too
+`:1114`; "compile: 100001 subschemas"), 4,096 resources over all
+its documents (`identify`, `:1268`; "compile: 4097 resources"; `open`, `:1162`;
+"and one more in another"), 128 distinct patterns and patterns too
 large together (`pattern`, `:1432`; "compile: 129 distinct patterns", "compile:
 patterns too large together", and the lines of JSON-35 and JSON-41) and 1,024
 rounds of the search for references (`resolve`, `:2071`;
@@ -1294,10 +1315,11 @@ beside a `$ref`: a program that takes schemas from a peer and wants those read
 names the dialect.
 
 **What was not decided is not a pass.** A limit reached, a number too large to
-compare or divide, a handle that names nothing and a schema document `validate`
-notices was parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
+compare or divide, a handle that names nothing and a document of the schema,
+an added one included, that `validate` notices was cleared or parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
 too large to compare", "results: a number too large to divide", "results: a
 handle that names nothing", "results: the schema's document parsed again",
+"is unusable once one is cleared",
 "results: which is neither a pass nor a fail").
 
 **One call does not change the next.** The kept walk is put back to its
@@ -1308,18 +1330,49 @@ error" and "…, every error"); some of the calls stop part way ("reuse: some of
 those stop part way, the first error"). With the reset of any of `errors`,
 `reason`, `work`, `saved`, `marks`, `nameOf` or `start` removed, these fail.
 
-**A reference out of the document is refused.** `{"$ref":"other.json"}` does
-not compile ("refused: {"$ref":"other.json"}"). The upstream tests that need
-another document are listed one by one as waiting, and one that starts
-to agree fails the run ("suite: every listed group is in the pack").
+**A reference to what was not given is refused.** `{"$ref":"other.json"}` does
+not compile ("refused: {"$ref":"other.json"}"), and `missing` lists its absolute
+URI ("each missing resource once, in the schema's order, without a fragment").
+A resource that was added and is not reached is not read ("what a schema does
+not reach is not read"), and one whose document was cleared since does not
+compile ("and does not compile again").
+
+**A root holds every file the loader reads.** Each guard below was removed in a
+copy of the tree, and the lines it is quoted with failed.
+
+- What is compared is the resolved path, with a `/` after the root
+  (`std/json-schema-file.ts:290` to `:292`): "../ out of the root", "../ with
+  its slash escaped", "a file link out of the root", "a directory link out of
+  the root" and "a directory whose name starts with the root's".
+- The file `compileFile` is given is held to it too ("the first file is held to
+  the root").
+- A root that is no directory leaves nothing readable, rather than everything
+  (`std/json-schema-file.ts:198`, `setRoot`): "a file is no root", "a missing
+  directory is no root", "after a root that failed, nothing is read".
+- A file outside and one that does not exist get one error ("a missing file
+  outside gets the same answer", "and so does one inside"), so a schema's author
+  learns nothing about what is outside.
+
+The window of JSON-43 is what this does not promise.
+
+**Only a local file is named.** A reference with another scheme, another host,
+a port, a user, a password or a query is an error (`schemaFilePath`,
+`std/json-schema-file.ts:93`; "another scheme", "another host", "a port", "a
+user", "a password", "a query"), and so is a path with a NUL ("an escaped NUL").
+
+**What the loader reads is bounded.** One call reads at most `maxBytes` bytes
+over all its files, 16,777,216 by default ("a file of maxBytes is read", "a file
+of one byte more is not", "the limit is over all the files", "a limit below 0
+reads nothing"). `fileOpen` opens a regular file only, so a directory or a pipe
+is an error and nothing waits ("a directory"). The number of files is held by
+the 4,096 resources and the 1,024 rounds above.
 
 **The answers are JSON-Schema-Test-Suite's.** The files of all five drafts run
 from the packs in `tests/json-schema-suite`, required and optional, and each
 verdict is the suite's ("suite: the tests that agree" for 2020-12, and the same
 line under `draft4`, `draft6`, `draft7` and `draft2019-09`) except in the tests
-that are listed: 7,737 of 8,095 agree. Of the other 358:
+that are listed: 7,901 of 8,095 agree. Of the other 194:
 
-- 164 need another document, and `compile` refuses their schema;
 - 6 are the tests of one group in 2019-09 and in 2020-12 whose metaschema turns
   the assertions off by `$vocabulary`, which is not read. One answer in each is
   not the suite's: a valid value is refused;
@@ -1348,6 +1401,9 @@ on an internationalised name must not take `format` as proof that IDNA allows it
 ### Tests
 
 - `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
-  `std_json_schema`: every line quoted in this section.
+  `std_json_schema` and `std_json_schema_file`: every line quoted in this
+  section. Each has a twin under `--number-mode f64`, `std_json_schema_f64` and
+  `std_json_schema_file_f64`, and `std_json_schema_caps` and
+  `std_json_schema_file_caps` pin the capabilities.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-schema.ts` in both number modes.

@@ -1915,6 +1915,21 @@
                           ]
                         }
                       },
+                      "/json-schema-file": {
+                        "type": "page",
+                        "title": "json-schema-file",
+                        "filepath": "docs/reference/json-schema-file.md",
+                        "head": {
+                          "title": "json-schema-file · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-schema-file" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-schema-file"
+                            }
+                          ]
+                        }
+                      },
                       "/json-tokenizer": {
                         "type": "page",
                         "title": "json-tokenizer",

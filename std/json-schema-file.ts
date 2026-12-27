@@ -180,8 +180,8 @@ export class SchemaFileLoader {
   private fenced: boolean = false
 
   /**
-   * @param compiler - what compiles the schemas. Its options hold, and so do
-   *   the resources it was given.
+   * A loader over a compiler, with no root: any file may be read.
+   * @param compiler - compiles the schemas, with its own options and resources
    */
   constructor(compiler: SchemaCompiler) {
     this.compiler = compiler

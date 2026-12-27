@@ -101,8 +101,10 @@ neither a pass nor a fail, so a caller that only tests for
 A schema is read under one dialect from its root to its last
 subschema: the one `setDialect` names, or else the one the root's `$schema`
 names, or else draft-07. Unless `setDialect` named one, a `$schema` this
-module does not know is an error of `compile`. A `$schema` below the root is
-not read, and neither is `$vocabulary`.
+module does not know is an error of `compile`. A resource `addResource` gave
+is read under the dialect its own root's `$schema` names, and under the
+schema's where it names none. A `$schema` below a root is not read, and
+neither is `$vocabulary`.
 
 </scalar-detail>
 
@@ -116,14 +118,39 @@ drafts without them included: a schema that is `true` or `false`,
 
 <scalar-detail title="What is read">
 
-Every applicator and assertion keyword of the dialect,
-with references and the names they lead to resolved inside the schema
-document. A reference to any other document is an error of `compile`:
-nothing here opens a file or a connection. `format` is an annotation until
-`setAssertFormats(true)`; a format `nish/json-format` does not know is
-ignored, and so is an unknown keyword.
+Every applicator and assertion keyword of the dialect.
+`format` is an annotation until `setAssertFormats(true)`; a format
+`nish/json-format` does not know is ignored, and so is an unknown keyword.
 
 </scalar-detail>
+
+<scalar-detail title="Other documents">
+
+Nothing here opens a file or a connection. A reference
+to a document the compiler does not hold is an error of `compile`, and
+`missing()` then lists the absolute URI of each one. Load them by any means,
+give each to `addResource`, and compile again, because what was added may
+name more:
+
+<scalar-code-group>
+
+```ts example.ts
+let compiled = compiler.compile(doc, root)
+while (compiled.isErr() && compiler.missing().length > 0) {
+  for (const uri of compiler.missing()) {
+    if (!compiler.addResource(uri, other, load(uri, other))) {   // `load` is yours
+      return 1                            // it could not be loaded, so the schema cannot be used
+    }
+  }
+  compiled = compiler.compile(doc, root)
+}
+```
+
+</scalar-code-group>
+
+</scalar-detail>
+
+`nish/json-schema-file` is that loop for schemas in files.
 
 <scalar-detail title="Patterns">
 
@@ -167,9 +194,9 @@ than `JSON_SCHEMA_MAX_NAME_BYTES` bytes. `compile` refuses a schema past
 A compiled schema, from `SchemaCompiler.compile`. It can validate any number
 of values, from any documents.
 
-It reads `const` and `enum` out of the schema's own document, so that
-document has to stay as it was. Do not clear it, parse into it again or
-change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
+It reads `const` and `enum` out of the schema's own document and those of the
+added resources it reached, so they have to stay as they were. Do not clear one, parse
+into it again or change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
 and it does not always notice.
 
 ```ts
@@ -190,11 +217,14 @@ class SchemaCompiler
 
 | Member | |
 | --- | --- |
-| `new SchemaCompiler()` | A compiler that reads each schema under the dialect its `$schema` names, stops at the first error, takes `format` as an annotation, gives patterns to `nish/regex` as they are written, and allows `JSON_SCHEMA_MAX_WORK` steps. |
+| `new SchemaCompiler()` | A compiler that reads each schema under the dialect its `$schema` names, stops at the first error, takes `format` as an annotation, gives patterns to `nish/regex` as they are written, allows `JSON_SCHEMA_MAX_WORK` steps, and holds no resource but the schema it compiles. |
+| `addResource(uri: string, doc: JsonDocument, root: JsonValue): boolean` | Hold a document for references to lead to. Every schema compiled after this may use it, and only the resources a schema reaches are read. |
 | `compile(doc: JsonDocument, value: JsonValue): Result<Schema, string>` | Compile the schema `value` of `doc`, and every subschema in it, reached or not. |
+| `missing(): string[]` | The resources the last `compile` needed and did not hold. |
 | `setAllErrors(all: boolean): void` | Choose between the first error and all of them. |
 | `setAssertFormats(assert: boolean): void` | Choose what `format` does. |
-| `setDialect(dialect: i32): void` | Choose the dialect schemas are read under, whatever their `$schema` says. |
+| `setBaseUri(uri: string): boolean` | Say where the schemas compiled after this were loaded from. Their relative references, and a relative `$id` at the root, resolve against it. |
+| `setDialect(dialect: i32): void` | Choose the dialect schemas are read under, whatever their `$schema` says. An added resource whose `$schema` names a dialect is still read under that one. |
 | `setMaxWork(steps: i64): void` | Set how much one `validate` may do before it answers `SCHEMA_UNUSABLE`. `SchemaResult.work` says what a call took. |
 | `setPatternSource(translate: PatternSource): void` | Set what turns a pattern as a schema writes it into one `nish/regex` reads. |
 
@@ -211,7 +241,7 @@ class SchemaError
 | `instancePath: string` | The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. |
 | `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `additionalItems`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
 | `params: string` | The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. |
-| `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. |
+| `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. In a resource `addResource` gave, its URI comes before the `#`. |
 | `value: JsonValue` | The value that failed, in the document checked. For a member name that fails under `propertyNames` it is the object the member is in. |
 | `describe(): string` | The error in one line, for a log or a person: where, which keyword, and its details. The wording may change; a program reads the fields. |
 
