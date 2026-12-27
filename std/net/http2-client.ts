@@ -726,6 +726,24 @@ export class Http2ClientConnection {
   }
 
   /**
+   * How many more streams `request` would open now, going by the server's SETTINGS_MAX_CONCURRENT_STREAMS
+   * and the client's own `maxConcurrentStreams`, whichever is lower. Until the server's SETTINGS are
+   * read its limit is not known, so this counts one stream then, where `request` itself does not wait.
+   *
+   * @returns 0 or more; 0 for a connection that opens no more streams
+   */
+  openable(): i32 {
+    if (this.state === H2_CLIENT_STATE_FAILED || this.leaving() || this.lastOpened >= H2_CLIENT_LAST_ID) {
+      return 0
+    }
+    const slots: i32 = toI32(this.streams.length)
+    const peer: i32 = toI32(Math.min(this.peerMaxStreams, toI64(slots)))
+    const cap: i32 = this.state === H2_CLIENT_STATE_SETTINGS ? 1 : peer
+    const { active } = this
+    return active >= 0 && active < cap ? cap - active : 0
+  }
+
+  /**
    * Whether the connection has nothing left to do, so the carrier closes it: it failed, or a GOAWAY went
    * either way and no stream is open, and all of the output is sent.
    *

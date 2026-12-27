@@ -5,7 +5,7 @@
 // `tests/link/net_interop_server/client` turn a server's loop with.
 import { Secret } from "nish:secret"
 import { netLocalPort, tcpListen, udpBind } from "nish:net"
-import { HANDLER_ABSENT, HANDLER_ANSWERED } from "nish/net/handler"
+import { HANDLER_ABSENT, HANDLER_ANSWERED, HANDLER_SENT } from "nish/net/handler"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { HTTP1_CHUNKED } from "nish/net/http1-codec"
 import { Http1Config } from "nish/net/http1-server"
@@ -36,6 +36,21 @@ const STEPPED: i32 = 14
 const GUARDED: i32 = 15
 const SIZED: i32 = 16
 const LATE: i32 = 17
+const REFLECT: i32 = 18
+
+// How `/reflect` puts `Rig.reflected` in its answer.
+/** `sendFields`, as a `location` value. */
+export const REFLECT_SEND: i32 = 0
+/** `start`, `write` and `end`, none of their answers read. */
+export const REFLECT_STREAM: i32 = 1
+/** A step's `field`, then `send`. */
+export const REFLECT_STEP: i32 = 2
+/** `send`'s content type. */
+export const REFLECT_TYPE: i32 = 3
+/** `trailers`, after a head and a body that were fine. */
+export const REFLECT_TRAILERS: i32 = 4
+/** `start` as above, then `trailers` the carrier takes: HTTP/2's end of a response. */
+export const REFLECT_BOTH: i32 = 5
 
 /** `/big`'s body: more than the 65535 bytes of an HTTP/2 stream's first window. */
 export const RIG_BIG: i32 = 100000
@@ -126,6 +141,15 @@ export class Rig {
   clearValue: u8[]
   lengthName: u8[]
   sixValue: u8[]
+  /** The field value `/reflect` answers with, as a program that echoes a client's bytes would, and how. */
+  reflected: u8[]
+  reflectMode: i32 = REFLECT_SEND
+  /** The code the call that met `reflected` answered, or 1 before one ran. */
+  reflectResult: i32 = 1
+  /** Arena bytes `sendFields` left allocated for the last `/reflect` in `REFLECT_SEND`. */
+  reflectKept: i64 = 0
+  locationNames: u8[][]
+  reflectedValues: u8[][]
 
   /** A server under `limits` with `slots` connections per listener: HTTP/1.1 and h2c, and HTTP/2 over TLS and HTTP/3 when `signed`. */
   constructor(limits: HttpServerLimits, signed: boolean, slots: i32) {
@@ -148,6 +172,7 @@ export class Rig {
     const guarded: RouteHandle = router.addRoute("GET", "/guarded")
     const sized: RouteHandle = router.addRoute("GET", "/sized")
     const late: RouteHandle = router.addRoute("GET", "/late")
+    router.add("GET", "/reflect")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
@@ -213,6 +238,9 @@ export class Rig {
     this.clearValue = ascii("clear")
     this.lengthName = ascii("content-length")
     this.sixValue = ascii("6")
+    this.reflected = this.sixValue
+    this.locationNames = [ascii("location")]
+    this.reflectedValues = [this.sixValue]
   }
 
   /** One turn of the server's loop, at most `wait` ms, signing with `key` when `signed`, then an answer to every request it took. */
@@ -254,6 +282,44 @@ export class Rig {
       this.keep(before)
     }
     return n
+  }
+
+  /** `/reflect`'s answer, `reflected` sent as `reflectMode` says. */
+  private reflect(r: HttpServerRequest): void {
+    const h: HttpServer = this.h
+    const names: u8[][] = this.locationNames
+    const values: u8[][] = this.reflectedValues
+    const length: i32 = toI32(this.hello.length)
+    values[0] = this.reflected
+    switch (this.reflectMode) {
+      case REFLECT_SEND: {
+        const before: i64 = Arena.used()
+        this.reflectResult = h.sendFields(r, 302, names, values, this.hello, ZERO, length)
+        this.reflectKept = Arena.used() - before
+        break
+      }
+      case REFLECT_STREAM:
+        this.reflectResult = h.start(r, 200, names, values, HTTP1_CHUNKED)
+        h.write(r, this.hello, ZERO, length)
+        h.end(r)
+        break
+      case REFLECT_STEP:
+        h.field(r, this.locationNames[0], this.reflected)
+        this.reflectResult = h.send(r, 200, this.text, this.hello, ZERO, length)
+        break
+      case REFLECT_TYPE:
+        this.reflectResult = h.send(r, 200, this.reflected, this.hello, ZERO, length)
+        break
+      case REFLECT_BOTH:
+        this.reflectResult = h.start(r, 200, names, values, HTTP1_CHUNKED)
+        h.trailers(r, this.trailerNames, this.trailerValues)
+        break
+      default:
+        if (h.start(r, 200, this.altNames, this.altValues, HTTP1_CHUNKED) === HANDLER_SENT) {
+          h.write(r, this.hello, ZERO, length)
+        }
+        this.reflectResult = h.trailers(r, names, values)
+    }
   }
 
   /** The program: each route's answer, and the refusals for the rest. */
@@ -367,6 +433,9 @@ export class Rig {
       case SIZED:
       case LATE:
         h.send(r, 200, this.text, this.hello, ZERO, toI32(this.hello.length))
+        break
+      case REFLECT:
+        this.reflect(r)
         break
       default:
         h.refuse(r)

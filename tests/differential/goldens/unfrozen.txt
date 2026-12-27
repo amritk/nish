@@ -145,6 +145,7 @@ cases/arr_range_call_two_sites added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_clone added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_dead added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_replace added after R6: no rewriter to freeze it with
+cases/arr_ref_unrelated added after R6: no rewriter to freeze it with
 cases/arr_slice added after R6: no rewriter to freeze it with
 cases/arr_slice_bounds added after R6: no rewriter to freeze it with
 cases/arr_slice_bulk added after R6: no rewriter to freeze it with

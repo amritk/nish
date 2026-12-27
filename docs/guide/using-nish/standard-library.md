@@ -281,6 +281,7 @@ shown).
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
+| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
@@ -1448,6 +1449,14 @@ than by `nish/net/url`, which refuses valid URIs that could mislead a client,
 such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
 `optional/format` for these formats gives the suite's answer
 (`tests/link/std_json_format`).
+
+## `nish/json-schema`
+
+`nish/json-schema` checks a value against a JSON Schema your program reads
+while it runs: a file, a request body, a part of an OpenAPI document. For a
+schema you know when you write the program, a class is shorter
+([Schema classes](schema-classes.md)). See
+[Validating with a JSON Schema](json-schema.md).
 
 ## `nish/yaml`
 
@@ -4065,6 +4074,13 @@ them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
 blocking `tlsConnect` put the client on a TCP socket and check the server
 themselves, against the system's roots or ones you name.
 [TLS client](tls-client.md) shows them.
+
+`nish/net/tls/prf12` and `nish/net/tls/record12` are two parts of TLS 1.2 for a
+client: the key schedule (`tls12Prf`, `tls12ExtendedMasterSecret`,
+`tls12KeysInto`, `tls12VerifyData`) and one direction's record protection
+(`Tls12RecordProtection`), for the ECDHE suites with AES-GCM or
+ChaCha20-Poly1305. They are not a handshake, and the TLS client does not use
+them: it speaks TLS 1.3 only.
 
 `nish/net/websocket` is both sides of a WebSocket's opening handshake: a
 server accepts with `Http1Connection.acceptWebSocket`, and a client makes its
