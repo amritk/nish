@@ -3958,20 +3958,12 @@ import parallelBodyOf from "../parallel/parallel" -> function @parallelBodyOf
 import ScopeFinding from "../parallel/parallel" -> struct ScopeFinding
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.map from "nish/array" -> generic function map
-const BUILDER_NONE: i32 = 0
-const BUILDER_OPEN: i32 = 1 [exported]
-const BUILDER_RESERVE: i32 = 2 [exported]
-const BUILDER_APPEND: i32 = 3 [exported]
-const BUILDER_APPEND_RANGE: i32 = 4 [exported]
-const BUILDER_APPEND_OTHER: i32 = 5 [exported]
-const BUILDER_TEXT_OF: i32 = 6 [exported]
-const BUILDER_CLEAR: i32 = 7 [exported]
 const BUILDER_WASM_MESSAGE: string = "`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them" [exported]
-function roleNamed(name: string): i32 -> @src_features_builder_check$.roleNamed
+function roleNamed(name: string): BuilderCall -> @src_features_builder_check$.roleNamed
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function builderRoleIn(program: CheckedProgram, sig: FunctionSig): i32 -> @builderRoleIn [exported]
+function builderRoleIn(program: CheckedProgram, sig: FunctionSig): BuilderCall -> @builderRoleIn [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isBuilderLibrary FunctionSig.definedIn src_features_builder_check$.roleNamed
   pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0

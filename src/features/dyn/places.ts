@@ -15,7 +15,7 @@
 // place, so a value crosses from one place to another unchanged.
 
 import { CheckedProgram, FunctionSig } from "../../checker/program"
-import { Local, STORAGE_PARAM } from "../../checker/symbols"
+import { Local, Storage } from "../../checker/symbols"
 import { TypeTable } from "../../checker/types"
 import { StringMap } from "../../support/map"
 import { Node, NodeKind } from "../../syntax/nodes"
@@ -228,7 +228,7 @@ export class DynPlaces {
         sig = sig.captureHost
       }
     }
-    if (source.storage === STORAGE_PARAM) {
+    if (source.storage === Storage.Param) {
       while (sig !== null) {
         const written = sig.paramNames.length - sig.captures.length
         const index = sig.paramNames.indexOf(source.name)

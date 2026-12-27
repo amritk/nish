@@ -34,10 +34,6 @@ import {
   MENU_STAY,
   OUTRO_STEPS,
   RESOLUTION_CHOICE_COUNT,
-  SCREEN_HOWTO,
-  SCREEN_OUTRO,
-  SCREEN_SETTINGS,
-  SCREEN_TITLE,
   cycleSetting,
   drawBreakMenu,
   fpsChoice,
@@ -48,6 +44,7 @@ import {
   rowHint,
   rowValue,
   stepBreakMenu,
+  MenuScreen,
 } from "../../../src/break/menu"
 import {
   STEPS_PER_SECOND,
@@ -353,7 +350,7 @@ const testInterface = (t: Suite): void => {
   t.eqBool("default sound is off", s.sound, false)
 
   const m = newBreakMenu(3, toI64(1))
-  t.eqI32("a new menu is on the title", m.screen, SCREEN_TITLE)
+  t.ok("a new menu is on the title", m.screen === MenuScreen.Title)
   t.eqI32("a new menu selects Play", m.selected, 0)
   t.eqI32("a new menu keeps its level", m.level, 3)
   t.eqI32("a new menu has the default settings", m.settings.resolution * 10 + m.settings.effects, 1)
@@ -401,7 +398,7 @@ const testTitle = (t: Suite): void => {
   stepBreakMenu(m, keyInput(KEY_UP, 0, ACTION_RELEASE))
   t.eqI32("a release does nothing", m.selected, 1)
   pressChar(m, CH_X)
-  t.eqI32("an unbound letter does nothing", m.selected * 10 + m.screen, 10)
+  t.ok("an unbound letter does nothing", m.selected === 1 && m.screen === MenuScreen.Title)
 
   // Start level cycles 1 to 6 and wraps both ways.
   press(m, KEY_RIGHT)
@@ -443,15 +440,15 @@ const testHowTo = (t: Suite): void => {
   press(m, KEY_DOWN)
   press(m, KEY_DOWN)
   t.eqI32("How to play opens on enter", press(m, KEY_ENTER), MENU_STAY)
-  t.eqI32("it is the how-to-play screen", m.screen, SCREEN_HOWTO)
+  t.ok("it is the how-to-play screen", m.screen === MenuScreen.Howto)
   press(m, KEY_DOWN)
-  t.eqI32("arrows do nothing under it", m.selected * 10 + m.screen, 20 + SCREEN_HOWTO)
+  t.ok("arrows do nothing under it", m.selected === 2 && m.screen === MenuScreen.Howto)
   t.eqI32("Esc closes it rather than quits", press(m, KEY_ESCAPE), MENU_STAY)
-  t.eqI32("back on the title", m.screen, SCREEN_TITLE)
+  t.ok("back on the title", m.screen === MenuScreen.Title)
   press(m, KEY_SPACE)
-  t.eqI32("space opens it too", m.screen, SCREEN_HOWTO)
+  t.ok("space opens it too", m.screen === MenuScreen.Howto)
   press(m, KEY_ENTER)
-  t.eqI32("enter closes it", m.screen, SCREEN_TITLE)
+  t.ok("enter closes it", m.screen === MenuScreen.Title)
   press(m, KEY_SPACE)
   t.eqI32("q quits from it", pressChar(m, CH_Q), MENU_QUIT)
 }
@@ -474,11 +471,11 @@ const testHeld = (t: Suite): void => {
   press(m, KEY_ENTER)
   t.eqI32("Esc held after How to play closes does not quit", press(m, KEY_ESCAPE), MENU_STAY)
   t.eqI32("the repeat is ignored", stepBreakMenu(m, keyInput(KEY_ESCAPE, 0, ACTION_REPEAT)), MENU_STAY)
-  t.eqI32("still on the title", m.screen, SCREEN_TITLE)
+  t.ok("still on the title", m.screen === MenuScreen.Title)
   stepBreakMenu(m, keyInput(KEY_ENTER, 0, ACTION_REPEAT))
-  t.eqI32("a held Enter does not reopen it", m.screen, SCREEN_TITLE)
+  t.ok("a held Enter does not reopen it", m.screen === MenuScreen.Title)
   t.eqI32("Enter then Esc in one step opens How to play", burst(m, KEY_ENTER, KEY_ESCAPE), MENU_STAY)
-  t.eqI32("and the Esc aimed at the title is dropped", m.screen, SCREEN_HOWTO)
+  t.ok("and the Esc aimed at the title is dropped", m.screen === MenuScreen.Howto)
   press(m, KEY_ESCAPE)
   burst(m, KEY_DOWN, KEY_DOWN)
   t.eqI32("two moves in one step both land", m.selected, 4)
@@ -507,7 +504,7 @@ const inSettings = (): BreakMenu => {
 
 const testSettings = (t: Suite): void => {
   const m = inSettings()
-  t.eqI32("Settings opens on its first row", m.screen * 10 + m.row, SCREEN_SETTINGS * 10)
+  t.ok("Settings opens on its first row", m.screen === MenuScreen.Settings && m.row === 0)
   nearF(t, "the highlight snaps to the first row", m.highlightY, 80.0, 0.0)
   press(m, KEY_UP)
   t.eqI32("up from the first row wraps to back", m.row, 7)
@@ -621,17 +618,17 @@ const testSettings = (t: Suite): void => {
 
   // Nothing that reopens the terminal changed, so leaving stays.
   t.eqI32("leaving with only resolution and toggles touched stays", press(m, KEY_ENTER), MENU_STAY)
-  t.eqI32("picking back returns to the title", m.screen, SCREEN_TITLE)
+  t.ok("picking back returns to the title", m.screen === MenuScreen.Title)
 
   // A frame rate changed answers MENU_APPLY once, as Settings closes.
   const f = inSettings()
   press(f, KEY_RIGHT)
   t.eqI32("a change alone does not apply", idle(f, 1), MENU_STAY)
   t.eqI32("Esc out of a changed frame rate applies", press(f, KEY_ESCAPE), MENU_APPLY)
-  t.eqI32("Esc leaves Settings for the title", f.screen, SCREEN_TITLE)
+  t.ok("Esc leaves Settings for the title", f.screen === MenuScreen.Title)
   t.eqI32("the next step does not apply again", idle(f, 1), MENU_STAY)
   press(f, KEY_ENTER)
-  t.eqI32("reopened, it is Settings", f.screen, SCREEN_SETTINGS)
+  t.ok("reopened, it is Settings", f.screen === MenuScreen.Settings)
   t.eqI32("leaving unchanged after an apply stays", press(f, KEY_ESCAPE), MENU_STAY)
 
   const g = inSettings()
@@ -667,7 +664,7 @@ const testSettings = (t: Suite): void => {
 const testOutro = (t: Suite): void => {
   const m = settled(4)
   t.eqI32("Play starts the outro", press(m, KEY_ENTER), MENU_STAY)
-  t.eqI32("the outro is on", m.screen, SCREEN_OUTRO)
+  t.ok("the outro is on", m.screen === MenuScreen.Outro)
   let steps: i32 = 0
   let answer: i32 = MENU_STAY
   while (answer === MENU_STAY && steps < 1000) {
@@ -710,7 +707,7 @@ const testOutro = (t: Suite): void => {
   press(s, KEY_DOWN)
   press(s, KEY_LEFT)
   press(s, KEY_ENTER)
-  t.eqI32("Start level starts the outro", s.screen, SCREEN_OUTRO)
+  t.ok("Start level starts the outro", s.screen === MenuScreen.Outro)
   t.eqI32("a key held over does not skip it", stepBreakMenu(s, keyInput(KEY_ENTER, 0, ACTION_REPEAT)), MENU_STAY)
   t.eqI32("a fresh press skips to the level", press(s, KEY_SPACE), 6)
 }

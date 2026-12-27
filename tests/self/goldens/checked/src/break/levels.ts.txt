@@ -4,11 +4,6 @@ entry: src/break/levels.ts
 const BREAK_LEVELS: i32 = 6 [exported]
 const LEVEL_COLS: i32 = 14 [exported]
 const LEVEL_MAX_ROWS: i32 = 8 [exported]
-const BRICK_NONE: i32 = 0 [exported]
-const BRICK_NORMAL: i32 = 1 [exported]
-const BRICK_STEEL: i32 = 2 [exported]
-const BRICK_EXPLOSIVE: i32 = 3 [exported]
-const BRICK_MYSTERY: i32 = 4 [exported]
 const BASE_BALL_SPEED: f64 = 90
 const BASE_PADDLE_WIDTH: f64 = 48
 const BASE_SPEED_UP: f64 = 0.01
@@ -47,7 +42,7 @@ function levelName(level: i32): string -> @levelName [exported]
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   callee +0:18 clampLevel -> @clampLevel
-function brickKind(c: i32): i32 -> @brickKind [exported]
+function brickKind(c: i32): Brick -> @brickKind [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function brickHits(c: i32): integer<0, 3> -> @brickHits [exported]

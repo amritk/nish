@@ -3953,9 +3953,6 @@ import FLAG_GENERATOR from "../syntax/nodes" -> const FLAG_GENERATOR
 import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
-import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
-import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
-import ROLE_METHOD from "../checker/program" -> const ROLE_METHOD
 import T_I32 from "../checker/types" -> const T_I32
 import T_STRING from "../checker/types" -> const T_STRING
 import T_VOID from "../checker/types" -> const T_VOID
@@ -4166,9 +4163,9 @@ function noteFaultForward(program: CheckedProgram, sig: FunctionSig): void -> @n
   pointer program: size=1120 writesThrough=false captured=false passedTo=faultGuardNamed#0
   pointer sig: size=344 writesThrough=true captured=false passedTo=fieldsStartAtLiterals#0 FunctionSig.definedIn#0 defaultsAreLiterals#0 FunctionSig.body#0 src_contracts_fault$.argumentAt#0 src_contracts_fault$.argumentAt#0 src_contracts_fault$.argumentAt#0
   stackSites=0 stackLocals=0
-  local -42:9 method: boolean (const)
-  local -40:9 ctor: boolean (const)
-  callee -39:80 fieldsStartAtLiterals -> @fieldsStartAtLiterals
+  local -44:9 method: boolean (const)
+  local -42:9 ctor: boolean (const)
+  callee -39:5 fieldsStartAtLiterals -> @fieldsStartAtLiterals
   local -38:9 free: boolean (const)
   callee -27:6 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee -26:6 defaultsAreLiterals -> @defaultsAreLiterals

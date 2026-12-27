@@ -10,54 +10,56 @@ import { ParentTable } from "../../syntax/parents"
 import { capturesOf, parallelBodyOf, ScopeFinding } from "../parallel/parallel"
 
 /** What one of `nish:string`'s functions is, or that it is none of them. */
-const BUILDER_NONE: i32 = 0
-/** `openIn(b)`: `nish_builder_open`, the one that puts a builder on the stack. */
-export const BUILDER_OPEN: i32 = 1
-/** `reserveIn(b, bytes)`: `nish_builder_reserve`. */
-export const BUILDER_RESERVE: i32 = 2
-/** `appendTo(b, text)`: `nish_builder_append` of a string's bytes. */
-export const BUILDER_APPEND: i32 = 3
-/** `appendRange(b, bytes, start, end)`: `nish_builder_append` of an array's window. */
-export const BUILDER_APPEND_RANGE: i32 = 4
-/** `appendOther(b, other)`: `nish_builder_append_builder`. */
-export const BUILDER_APPEND_OTHER: i32 = 5
-/** `textOf(b)`: `nish_builder_to_string`. */
-export const BUILDER_TEXT_OF: i32 = 6
-/** `clearIn(b)`: a store of 0 to `length`. */
-export const BUILDER_CLEAR: i32 = 7
+export enum BuilderCall {
+  None = 0,
+  /** `openIn(b)`: `nish_builder_open`, the one that puts a builder on the stack. */
+  Open = 1,
+  /** `reserveIn(b, bytes)`: `nish_builder_reserve`. */
+  Reserve = 2,
+  /** `appendTo(b, text)`: `nish_builder_append` of a string's bytes. */
+  Append = 3,
+  /** `appendRange(b, bytes, start, end)`: `nish_builder_append` of an array's window. */
+  AppendRange = 4,
+  /** `appendOther(b, other)`: `nish_builder_append_builder`. */
+  AppendOther = 5,
+  /** `textOf(b)`: `nish_builder_to_string`. */
+  TextOf = 6,
+  /** `clearIn(b)`: a store of 0 to `length`. */
+  Clear = 7,
+}
 
 /** The role of a function of `nish:string`'s source named `name`. */
-const roleNamed = (name: string): i32 => {
+const roleNamed = (name: string): BuilderCall => {
   if (name === "openIn") {
-    return BUILDER_OPEN
+    return BuilderCall.Open
   }
   if (name === "reserveIn") {
-    return BUILDER_RESERVE
+    return BuilderCall.Reserve
   }
   if (name === "appendTo") {
-    return BUILDER_APPEND
+    return BuilderCall.Append
   }
   if (name === "appendRange") {
-    return BUILDER_APPEND_RANGE
+    return BuilderCall.AppendRange
   }
   if (name === "appendOther") {
-    return BUILDER_APPEND_OTHER
+    return BuilderCall.AppendOther
   }
   if (name === "textOf") {
-    return BUILDER_TEXT_OF
+    return BuilderCall.TextOf
   }
-  return name === "clearIn" ? BUILDER_CLEAR : BUILDER_NONE
+  return name === "clearIn" ? BuilderCall.Clear : BuilderCall.None
 }
 
 /** The `BUILDER_*` role of `sig` where `program` defines it: none takes a type parameter, so the module names them. */
-export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): i32 =>
+export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): BuilderCall =>
   program.isBuilderLibrary() && sig.owner === null && sig.instance === null && sig.definedIn(program.source)
     ? roleNamed(sig.sourceName)
-    : BUILDER_NONE
+    : BuilderCall.None
 
 /** Whether `sig` is one of the intrinsics whose body the emitter writes. */
 export const isBuilderIntrinsic = (program: CheckedProgram, sig: FunctionSig): boolean =>
-  builderRoleIn(program, sig) !== BUILDER_NONE
+  builderRoleIn(program, sig) !== BuilderCall.None
 
 /** Mark `info` as `nish:string`'s `Builder` when `program` is that module, as the class is collected. */
 export const markBuilderClass = (program: CheckedProgram, info: StructInfo): void => {
@@ -110,7 +112,7 @@ export const isAppendedTemplate = (
 
 /** Whether `sig`'s first argument is text it copies and keeps no pointer to: `Builder.append` and the intrinsic it calls. */
 export const isAppendOfText = (program: CheckedProgram, sig: FunctionSig): boolean =>
-  isBuilderAppend(sig) || builderRoleIn(program, sig) === BUILDER_APPEND
+  isBuilderAppend(sig) || builderRoleIn(program, sig) === BuilderCall.Append
 
 /** What `new Builder()` outside the module is told: the class's constructor would leave the builder off the stack. */
 export const builderNewMessage = (): string =>

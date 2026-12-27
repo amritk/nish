@@ -3968,7 +3968,6 @@ import isConstantType from "./constants" -> function @isConstantType
 import isTableElement from "./constants" -> function @isTableElement
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import CheckContext from "./context" -> struct CheckContext
-import NUMBER_MODE_F64 from "./context" -> const NUMBER_MODE_F64
 import isBuiltinSpecifier from "./nish-modules" -> function @isBuiltinSpecifier
 import isNishModule from "./nish-modules" -> function @isNishModule
 import nishExport from "./nish-modules" -> function @nishExport
@@ -4093,8 +4092,6 @@ import FunctionSig from "./program" -> struct FunctionSig
 import ImportBinding from "./program" -> struct ImportBinding
 import Instantiation from "./program" -> struct Instantiation
 import TemplateInfo from "./program" -> struct TemplateInfo
-import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
-import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import StructRegistry from "./program" -> struct StructRegistry
 import StructTemplateInfo from "./program" -> struct StructTemplateInfo
@@ -4115,7 +4112,6 @@ import checkStatements from "./statements" -> function @checkStatements
 import checkVoidConciseBody from "./statements" -> function @checkVoidConciseBody
 import refuseUnsupportedForms from "./statements" -> function @refuseUnsupportedForms
 import Local from "./symbols" -> struct Local
-import STORAGE_PARAM from "./symbols" -> const STORAGE_PARAM
 import Scope from "./symbols" -> struct Scope
 import sourceLocal from "./symbols" -> function @sourceLocal
 import checkCompactClass from "./structs" -> function @checkCompactClass
@@ -4238,7 +4234,7 @@ struct CollectionNames (class) size=16 align=8
   field set: Node | null index=1 offset=8
   constructor -> @CollectionNames.constructor
   method note -> @CollectionNames.note
-function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile, file: Node, isEntry: boolean, nodeCount: i32, sink: DiagnosticSink, numberMode: i32, strictExports: boolean, packageName: string): void -> @Checker.constructor [exported constructor]
+function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile, file: Node, isEntry: boolean, nodeCount: i32, sink: DiagnosticSink, numberMode: NumberMode, strictExports: boolean, packageName: string): void -> @Checker.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: isEntry nodeCount numberMode packageName strictExports
   calls: CheckContext.constructor CheckedProgram.constructor nish_alloc_struct
@@ -4258,7 +4254,7 @@ function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exp
   stackSites=0 stackLocals=0
   local -4:16 stmt: Node (const)
   callee +1:9 collectImports -> @collectImports
-  local +11:15 kind: i32 (const)
+  local +11:15 kind: StructKind (const)
   local +12:15 what: string (const)
   callee +15:13 rejectRangedIntegerName -> @rejectRangedIntegerName
   callee +18:13 isGenericStruct -> @isGenericStruct
@@ -4731,7 +4727,7 @@ function Checker.registerTemplate(this: Checker, stmt: Node): void -> @Checker.r
   callee +40:9 refuseNestedFunctionTypes -> @refuseNestedFunctionTypes
   callee +43:5 CheckedProgram.addTemplate -> @CheckedProgram.addTemplate
   callee +46:5 resolveTemplateConstraints -> @resolveTemplateConstraints
-function Checker.registerStructTemplate(this: Checker, stmt: Node, kind: i32): void -> @Checker.registerStructTemplate [exported method]
+function Checker.registerStructTemplate(this: Checker, stmt: Node, kind: StructKind): void -> @Checker.registerStructTemplate [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: kind

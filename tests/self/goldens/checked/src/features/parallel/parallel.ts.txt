@@ -3968,20 +3968,7 @@ import Node from "../../syntax/nodes" -> struct Node
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import FieldInfo from "../../checker/program" -> struct FieldInfo
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import PAR_CHUNK from "../../checker/program" -> const PAR_CHUNK
-import PAR_FROM from "../../checker/program" -> const PAR_FROM
-import PAR_MAP from "../../checker/program" -> const PAR_MAP
-import PAR_MAP_NEW from "../../checker/program" -> const PAR_MAP_NEW
-import PAR_NONE from "../../checker/program" -> const PAR_NONE
-import PAR_REDUCE from "../../checker/program" -> const PAR_REDUCE
-import PAR_SPAWN from "../../checker/program" -> const PAR_SPAWN
-import PAR_TASK from "../../checker/program" -> const PAR_TASK
 import ParallelCall from "../../checker/program" -> struct ParallelCall
-import JSON_NONE from "../../checker/program" -> const JSON_NONE
-import MAP_NONE from "../../checker/program" -> const MAP_NONE
-import ROLE_CONSTRUCTOR from "../../checker/program" -> const ROLE_CONSTRUCTOR
-import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
-import STRUCT_CLASS from "../../checker/program" -> const STRUCT_CLASS
 import ScopeChannels from "../../checker/program" -> struct ScopeChannels
 import StructInfo from "../../checker/program" -> struct StructInfo
 import StructInstantiation from "../../checker/program" -> struct StructInstantiation
@@ -3995,7 +3982,6 @@ import StringSet from "../../support/map" -> struct StringSet
 import StringBuilder from "../../support/strings" -> struct StringBuilder
 import ParentTable from "../../syntax/parents" -> struct ParentTable
 import Local from "../../checker/symbols" -> struct Local
-import STORAGE_PARAM from "../../checker/symbols" -> const STORAGE_PARAM
 import sourceLocal from "../../checker/symbols" -> function @sourceLocal
 import openedHandle from "../handles/handles" -> function @openedHandle
 import K_ARRAY from "../../checker/types" -> const K_ARRAY
@@ -4012,12 +3998,6 @@ const THREAD_SCOPE: string = "ThreadScope"
 const DISPOSE_METHOD: string = "[Symbol.dispose]" [exported]
 const SPAWN_WITH: string = "spawnWith"
 const SPAWN_THUNK: string = "spawnThunk"
-const CAPTURE_NONE: i32 = 0 [exported]
-const CAPTURE_CALL: i32 = 1 [exported]
-const CAPTURE_PARALLEL: i32 = 2 [exported]
-const CAPTURE_TASK: i32 = 3 [exported]
-const CAPTURE_REGION: i32 = 4 [exported]
-const CAPTURE_VALUE: i32 = 5 [exported]
 const REGION_COST: i32 = 2097152
 const CALL_COST: i32 = 4
 const ALLOC_COST: i32 = 32
@@ -4043,9 +4023,6 @@ const CHANNEL_SENDERS_TAIL: string = ": a channel is reachable from the tasks of
 const CHANNEL_RECEIVER_TAIL: string = ": a channel has one receiver, either one task spawned outside any loop or the parent in a later statement of the block that has the scope's block as one of its statements, and inside a scope's block the parent receives nothing, so the parent's one wait is the join; receive in one task spawned outside the loop, or after the scope's block, `{ using s = scope(); ... } for (const x of ch) { ... }`"
 const CHANNEL_ORDER_TAIL: string = ": under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking; move the `spawn` of the receiving task below every `spawn` that sends"
 const CHANNEL_BOTH_TAIL: string = ": no task both sends and receives on one channel, because a channel closes only once every task that may send on it has returned, and this one would wait in its own loop for its own return; split it into a task that sends and a task that receives, or answer the result through a second channel"
-const REF_UNKNOWN: i32 = 0
-const REF_PARAM: i32 = 1
-const REF_LOCAL: i32 = 2
 struct CaptureSlot (class) size=16 align=8 exported
   field arrow: FunctionSig index=0 offset=0
   field index: i32 index=1 offset=8
@@ -4108,7 +4085,7 @@ struct HeldContext (class) size=24 align=8
   field scopeType: i32 index=2 offset=16
   constructor -> @HeldContext.constructor
 struct ChannelRef (class) size=24 align=8
-  field kind: i32 index=0 offset=0
+  field kind: ChannelRefKind index=0 offset=0
   field path: string index=1 offset=8
   field local: Local | null index=2 offset=16
   constructor -> @ChannelRef.constructor
@@ -4208,7 +4185,7 @@ function taskArgTypeOf(sig: FunctionSig): i32 -> @taskArgTypeOf
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
   local +1:9 template: TemplateInfo | null (const)
-function parallelRole(template: TemplateInfo): i32 -> @parallelRole [exported]
+function parallelRole(template: TemplateInfo): ParallelKind -> @parallelRole [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isSpawnTemplate isThreadsModule nish_str_eq
   pointer template: size=64 writesThrough=false captured=false passedTo=isSpawnTemplate#0
@@ -4216,7 +4193,7 @@ function parallelRole(template: TemplateInfo): i32 -> @parallelRole [exported]
   callee +0:7 isSpawnTemplate -> @isSpawnTemplate
   callee +3:35 isThreadsModule -> @isThreadsModule
   local +13:9 name: string (const)
-function parallelRoleOf(sig: FunctionSig): i32 -> @parallelRoleOf [exported]
+function parallelRoleOf(sig: FunctionSig): ParallelKind -> @parallelRoleOf [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4246,21 +4223,21 @@ function isParallelEntry(sig: FunctionSig): boolean -> @isParallelEntry [exporte
   calls: parallelRoleOf
   pointer sig: size=344 writesThrough=false captured=false passedTo=parallelRoleOf#0
   stackSites=0 stackLocals=0
-  local +0:9 role: i32 (const)
+  local +0:9 role: ParallelKind (const)
   callee +0:16 parallelRoleOf -> @parallelRoleOf
 function isMapEntry(sig: FunctionSig): boolean -> @isMapEntry [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: parallelRoleOf
   pointer sig: size=344 writesThrough=false captured=false passedTo=parallelRoleOf#0
   stackSites=0 stackLocals=0
-  local +0:9 role: i32 (const)
+  local +0:9 role: ParallelKind (const)
   callee +0:16 parallelRoleOf -> @parallelRoleOf
 function isRegionEntry(sig: FunctionSig): boolean -> @isRegionEntry [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: parallelRoleOf
   pointer sig: size=344 writesThrough=false captured=false passedTo=parallelRoleOf#0
   stackSites=0 stackLocals=0
-  local +0:9 role: i32 (const)
+  local +0:9 role: ParallelKind (const)
   callee +0:16 parallelRoleOf -> @parallelRoleOf
 function chunkDstIndex(sig: FunctionSig): i32 -> @chunkDstIndex [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4301,7 +4278,7 @@ function intrinsicName(sig: FunctionSig): string -> @intrinsicName [exported]
   calls: parallelRoleOf
   pointer sig: size=344 writesThrough=false captured=false passedTo=parallelRoleOf#0
   stackSites=0 stackLocals=0
-  local +0:9 role: i32 (const)
+  local +0:9 role: ParallelKind (const)
   callee +0:16 parallelRoleOf -> @parallelRoleOf
 function writeIsClosureCall(facts: FactsTable, own: FunctionFacts): boolean -> @writeIsClosureCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4619,7 +4596,7 @@ function reduceElementMessage(program: CheckedProgram, table: TypeTable, templat
   pointer typeArgs: size=0 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false passedTo=serialRemedy#3
   stackSites=0 stackLocals=0
-  local +0:9 role: i32 (const)
+  local +0:9 role: ParallelKind (const)
   callee +0:16 parallelRole -> @parallelRole
   local +7:7 intrinsic: string (let)
   local +13:9 result: i32 (const)
@@ -4735,7 +4712,7 @@ function reduceMessage(sig: FunctionSig, fn: FunctionSig, identity: Node, identi
   local +13:9 want: string (const)
   callee +13:16 identityOf -> @identityOf
   callee +14:28 isLiteral -> @isLiteral
-function capturesNothing(mode: i32): boolean -> @capturesNothing [exported]
+function capturesNothing(mode: CaptureRule): boolean -> @capturesNothing [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function CaptureSlot.constructor(this: CaptureSlot, arrow: FunctionSig, index: i32): void -> @CaptureSlot.constructor [exported constructor]
@@ -4961,7 +4938,7 @@ function isThreadsLayout(info: StructInfo): boolean -> @isThreadsLayout [exporte
   local +0:9 instance: StructInstantiation | null (const)
   callee +2:12 isThreadsModule -> @isThreadsModule
   callee +4:31 threadsModuleName -> @threadsModuleName
-function captureObstacle(program: CheckedProgram, table: TypeTable, type: i32, seen: StringSet, mode: i32): string -> @captureObstacle
+function captureObstacle(program: CheckedProgram, table: TypeTable, type: i32, seen: StringSet, mode: CaptureRule): string -> @captureObstacle
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via captureObstacle
   escaping: mode type
@@ -4993,7 +4970,7 @@ function captureObstacle(program: CheckedProgram, table: TypeTable, type: i32, s
   local +46:14 field: FieldInfo (const)
   local +47:11 inner: string (const)
   callee +47:19 captureObstacle -> @captureObstacle
-function captureTypeMessage(program: CheckedProgram, table: TypeTable, name: string, type: i32, mode: i32): string -> @captureTypeMessage [exported]
+function captureTypeMessage(program: CheckedProgram, table: TypeTable, name: string, type: i32, mode: CaptureRule): string -> @captureTypeMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via captureObstacle
   escaping: mode type
@@ -6736,7 +6713,7 @@ function isAtomicArrayConstructor(sig: FunctionSig | null): boolean -> @isAtomic
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
   callee +2:5 isAtomicClass -> @isAtomicClass
-  callee +2:80 StructInfo.field -> @StructInfo.field
+  callee +5:5 StructInfo.field -> @StructInfo.field
 function isAtomicClass(info: StructInfo | null): boolean -> @isAtomicClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=224 writesThrough=false captured=false
@@ -6994,7 +6971,7 @@ function bodyLockRemedy(program: CheckedProgram, table: TypeTable, sig: Function
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node[] (const)
-  local +1:9 role: i32 (const)
+  local +1:9 role: ParallelKind (const)
   callee +1:16 parallelRoleOf -> @parallelRoleOf
   local +2:9 instance: Instantiation | null (const)
   local +3:9 want: i32 (const)
@@ -7632,7 +7609,7 @@ function guardReceiveMessage(what: string, guard: string): string -> @guardRecei
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function ChannelRef.constructor(this: ChannelRef, kind: i32, path: string, local: Local | null): void -> @ChannelRef.constructor [constructor]
+function ChannelRef.constructor(this: ChannelRef, kind: ChannelRefKind, path: string, local: Local | null): void -> @ChannelRef.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: kind local path
   pointer this: size=24 writesThrough=true captured=false
@@ -7963,7 +7940,7 @@ function channelUseFinding(program: CheckedProgram, table: TypeTable, sig: Funct
   callee +15:19 boundNameOf -> @boundNameOf
   callee +16:12 channelDeclareMessage -> @channelDeclareMessage
   local +26:9 constructing: boolean (const)
-  callee +26:58 isChannelLocal -> @isChannelLocal
+  callee +26:66 isChannelLocal -> @isChannelLocal
   callee +28:40 isAssignmentOperator -> @isAssignmentOperator
   callee +36:5 isFieldFromParam -> @isFieldFromParam
   local +41:11 above: Node | null (const)
@@ -8199,7 +8176,7 @@ function checkChannels(program: CheckedProgram, table: TypeTable, summaries: Cha
   local -14:9 locals: Local[] (const)
   local -13:9 decls: Node[] (const)
   callee -12:3 checkChannelTypes -> @checkChannelTypes
-  callee -11:40 holdsChannelDeep -> @holdsChannelDeep
+  callee -11:48 holdsChannelDeep -> @holdsChannelDeep
   local -10:11 parents: Node[] (const)
   callee -9:5 findThisEscapes -> @findThisEscapes
   callee -7:3 collectChannelLocals -> @collectChannelLocals

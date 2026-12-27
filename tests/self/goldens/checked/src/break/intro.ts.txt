@@ -2122,9 +2122,6 @@ import SOUND_BREAK from "./game" -> const SOUND_BREAK
 import SOUND_CLEAR from "./game" -> const SOUND_CLEAR
 import SOUND_EXPLODE from "./game" -> const SOUND_EXPLODE
 import SOUND_LAUNCH from "./game" -> const SOUND_LAUNCH
-const INTRO_PLAYING: i32 = 0 [exported]
-const INTRO_DONE: i32 = 1 [exported]
-const INTRO_QUIT: i32 = -1 [exported]
 const SPEED_FROM_STEP: i32 = 72
 const SPEED_TO_STEP: i32 = 264
 const LAUNCH_STEP: i32 = 74
@@ -2237,7 +2234,7 @@ function introRandom(intro: BreakIntro, lo: integer<-100, 100>, hi: integer<-100
   pointer intro: size=112 writesThrough=true captured=false passedTo=introRoll#0
   stackSites=0 stackLocals=0
   callee +0:8 introRoll -> @introRoll
-function stepBreakIntro(intro: BreakIntro, input: StepInput): i32 -> @stepBreakIntro [exported]
+function stepBreakIntro(intro: BreakIntro, input: StepInput): IntroStep -> @stepBreakIntro [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: introClear introStepBallCount introStepBalls introStepRing introStepShake nish_array_grow stepParticles

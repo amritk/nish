@@ -3962,7 +3962,6 @@ import basename from "../support/paths" -> function @basename
 import Node from "../syntax/nodes" -> struct Node
 import FieldInfo from "../checker/program" -> struct FieldInfo
 import FunctionSig from "../checker/program" -> struct FunctionSig
-import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../checker/program" -> struct StructInfo
 import TemplateInfo from "../checker/program" -> struct TemplateInfo
 import StringBuilder from "../support/strings" -> struct StringBuilder
@@ -3986,8 +3985,6 @@ import T_U8 from "../checker/types" -> const T_U8
 import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
 import Array.prototype.map from "nish/array" -> generic function map
-const POS_PARAM: i32 = 0 [exported]
-const POS_RETURN: i32 = 1 [exported]
 const CHAR_DOT: i32 = 46
 const CHAR_DOLLAR: i32 = 36
 const CHAR_UNDERSCORE: i32 = 95
@@ -4249,7 +4246,7 @@ function holdsVector(table: TypeTable, t: i32, held: StringSet): boolean -> @hol
   callee +9:76 TypeTable.errOf -> @TypeTable.errOf
   callee +11:14 StringSet.has -> @StringSet.has
   callee +11:23 TypeTable.symbolOf -> @TypeTable.symbolOf
-function cType(table: TypeTable, t: i32, position: i32, written: boolean): string -> @cType [exported]
+function cType(table: TypeTable, t: i32, position: AbiPosition, written: boolean): string -> @cType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: position t
   calls: StringSet.constructor TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue TypeTable.symbolOf cResultName cResultWord cStructName cType holdsVector nish_str_concat
@@ -4719,7 +4716,7 @@ function cPrototype(table: TypeTable, fn: ExternalFunction): string -> @cPrototy
   local +7:7 i: i32 (let)
   local +9:11 t: string (const)
   callee +9:15 cType -> @cType
-  callee +9:58 StringSet.has -> @StringSet.has
+  callee +9:66 StringSet.has -> @StringSet.has
   callee +13:24 spaceAfter -> @spaceAfter
   callee +13:40 cParamName -> @cParamName
   local +16:9 name: CName (const)

@@ -179,7 +179,7 @@ import { FunctionFacts } from "../../analysis/attributes"
 import { internalError } from "../../support/ice"
 import { IRBlock, IRFunction, paramValue } from "../../codegen/ir"
 import { Node } from "../../syntax/nodes"
-import { ACC_FUNCTION, ACC_SPLIT, ACC_STEP, FunctionSig, ROLE_METHOD } from "../../checker/program"
+import { FunctionSig, FuseRole, FunctionRole } from "../../checker/program"
 
 /** One function's loop while its body is emitted: the header and every edge back into it. */
 export class RecursionLoop {
@@ -223,7 +223,7 @@ export class RecursionLoop {
  */
 export const emitsAsLoop = (emitter: Emitter, sig: FunctionSig, facts: FunctionFacts): boolean => {
   if (
-    emitter.program.accumulate.roleOf(sig.decl.id) !== ACC_FUNCTION ||
+    emitter.program.accumulate.roleOf(sig.decl.id) !== FuseRole.AccumulateFunction ||
     !sig.definedIn(emitter.program.source) ||
     emitter.isLibraryCopy(sig) ||
     emitter.debug !== null ||
@@ -900,7 +900,7 @@ const renamePhiEdges = (block: IRBlock, from: string, to: string): void => {
 export const emitAccumulateTail = (emitter: Emitter, acc: RecursionLoop, value: Node): void => {
   const inner = unwrapParens(value)
   const role = emitter.program.accumulate.roleOf(inner.id)
-  if (role === ACC_SPLIT) {
+  if (role === FuseRole.AccumulateSplit) {
     const fn = emitter.fn
     const whenTrue = fn.newBlock("rec.true")
     const whenFalse = fn.newBlock("rec.false")
@@ -909,7 +909,7 @@ export const emitAccumulateTail = (emitter: Emitter, acc: RecursionLoop, value: 
     emitAccumulateTail(emitter, acc, inner.children[1])
     fn.placeBlock(whenFalse)
     emitAccumulateTail(emitter, acc, inner.children[2])
-  } else if (role === ACC_STEP) {
+  } else if (role === FuseRole.AccumulateStep) {
     emitStep(emitter, acc, inner)
   } else {
     const total = checkedAdd(emitter, acc, "%rec.sum", emitter.emitExpression(value))
@@ -936,7 +936,7 @@ const emitStep = (emitter: Emitter, acc: RecursionLoop, step: Node): void => {
   // the receiver is the loop's `this`.
   const args: string[] = []
   let first = 0
-  if (acc.sig.role === ROLE_METHOD) {
+  if (acc.sig.role === FunctionRole.Method) {
     args.push(emitter.emitExpression(call.children[0].children[0]))
     first = 1
   }

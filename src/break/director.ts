@@ -76,15 +76,14 @@ import {
   viewFor,
 } from "./gfx"
 import { rasterRgb } from "../../std/raster"
-import { GAME_PLAYING, BreakGame, aimBreakPaddle, drawBreakGame, newBreakGame, stepBreakGame } from "./game"
-import { BreakIntro, INTRO_DONE, INTRO_QUIT, drawBreakIntro, newBreakIntro, stepBreakIntro } from "./intro"
+import { BreakGame, aimBreakPaddle, drawBreakGame, newBreakGame, stepBreakGame, GameStatus } from "./game"
+import { BreakIntro, drawBreakIntro, newBreakIntro, stepBreakIntro, IntroStep } from "./intro"
 import {
   BreakMenu,
   BreakSettings,
   MENU_APPLY,
   MENU_QUIT,
   MENU_STAY,
-  SCREEN_SETTINGS,
   cycleSetting,
   drawBreakMenu,
   fpsChoice,
@@ -92,6 +91,7 @@ import {
   resolutionChoice,
   stepBreakMenu,
   tapBreakMenu,
+  MenuScreen,
 } from "./menu"
 
 /** How long a toast stays up, in steps (two seconds). */
@@ -134,9 +134,11 @@ export const clockPassed = (now: i64, since: i64, settle: boolean): boolean => {
 const DIRECTOR_FAST_RTT_MS: f64 = 20.0
 
 /** The scene the director is showing. */
-export const SCENE_MENU: i32 = 0
-export const SCENE_GAME: i32 = 1
-export const SCENE_INTRO: i32 = 2
+export enum Scene {
+  Menu = 0,
+  Game = 1,
+  Intro = 2,
+}
 
 /** Everything the director keeps across steps and frames, and what a step asks of its host. */
 export class BreakDirector {
@@ -158,7 +160,7 @@ export class BreakDirector {
   /** When the rate fell under 60, 0 while it is not; and when auto resolution last stepped, which it waits `DIRECTOR_SETTLE_NS` after. */
   slowSince: i64
   settledAt: i64
-  scene: i32
+  scene: Scene
   /** The level the game in play started at, which the menu after it offers again. */
   startLevel: i32
   /** Games started, which varies each game's seed. */
@@ -198,7 +200,7 @@ export class BreakDirector {
     this.keptSound = settings.sound
     this.seed = seed
     this.intro = newBreakIntro(seed)
-    this.scene = SCENE_INTRO
+    this.scene = Scene.Intro
     this.menu = newBreakMenuWith(1, seed, settings)
     this.menu.terminal = terminal
     this.game = newBreakGame(1, seed)
@@ -433,24 +435,24 @@ const directorStartGame = (d: BreakDirector, level: i32): void => {
   d.startLevel = level
   d.game = newBreakGame(level, wrappingAdd(d.seed, toI64(d.games)))
   d.game.effects = d.settings.effects
-  d.scene = SCENE_GAME
+  d.scene = Scene.Game
 }
 
 /** Back to the title card, offering the level the last game started at, with the same settings. */
 const directorBackToMenu = (d: BreakDirector): void => {
   d.menu = newBreakMenuWith(d.startLevel, wrappingAdd(d.seed, toI64(d.games)), d.settings)
   d.menu.terminal = d.terminal
-  d.scene = SCENE_MENU
+  d.scene = Scene.Menu
 }
 
 /** The menu's step and what its answer asks for; `resolution` and `sound` are the settings before it. */
 const directorStepMenu = (d: BreakDirector, input: StepInput, resolution: i32, sound: boolean): boolean => {
-  const inSettings: boolean = d.menu.screen === SCREEN_SETTINGS
+  const inSettings: boolean = d.menu.screen === MenuScreen.Settings
   const answer: i32 = stepBreakMenu(d.menu, input)
   if (d.settings.sound !== sound) {
     d.keptSound = d.settings.sound
   }
-  if (inSettings && d.menu.screen !== SCREEN_SETTINGS) {
+  if (inSettings && d.menu.screen !== MenuScreen.Settings) {
     directorSave(d)
   }
   if (answer === MENU_QUIT) {
@@ -496,7 +498,7 @@ const directorWorldY = (view: View, py: f64): f64 => (py + 0.5 - view.offsetY) /
  * @param px The frame column, or negative for none.
  */
 export const aimBreakDirector = (d: BreakDirector, px: f64): void => {
-  if (d.scene !== SCENE_GAME) {
+  if (d.scene !== Scene.Game) {
     return
   }
   const view: View = d.game.view
@@ -515,7 +517,7 @@ export const aimBreakDirector = (d: BreakDirector, px: f64): void => {
  * @returns Whether the menu took the tap; false when the host is to press Space for it.
  */
 export const tapBreakDirector = (d: BreakDirector, px: f64, py: f64): boolean => {
-  if (d.scene !== SCENE_MENU) {
+  if (d.scene !== Scene.Menu) {
     return false
   }
   const view: View = d.menu.view
@@ -553,25 +555,25 @@ export const stepBreakDirector = (d: BreakDirector, input: StepInput): boolean =
   if (d.small) {
     return !breakQuitPressed(input.events)
   }
-  if (d.scene === SCENE_INTRO) {
+  if (d.scene === Scene.Intro) {
     d.intro.effects = d.settings.effects
-    const answer: i32 = stepBreakIntro(d.intro, input)
+    const answer: IntroStep = stepBreakIntro(d.intro, input)
     d.sounds = d.intro.sounds
-    if (answer === INTRO_QUIT) {
+    if (answer === IntroStep.Quit) {
       return false
     }
-    if (answer === INTRO_DONE) {
-      d.scene = SCENE_MENU
+    if (answer === IntroStep.Done) {
+      d.scene = Scene.Menu
     }
     return true
   }
-  if (d.scene === SCENE_MENU) {
+  if (d.scene === Scene.Menu) {
     return directorStepMenu(d, input, resolution, sound)
   }
   d.game.effects = d.settings.effects
-  const answer: i32 = stepBreakGame(d.game, input)
+  const answer: GameStatus = stepBreakGame(d.game, input)
   d.sounds = d.game.sounds
-  if (answer !== GAME_PLAYING) {
+  if (answer !== GameStatus.Playing) {
     directorBackToMenu(d)
   }
   return true
@@ -717,9 +719,9 @@ const directorDrawText = (d: BreakDirector, fb: Framebuffer, stats: TermStats): 
  */
 export const drawBreakDirector = (d: BreakDirector, fb: Framebuffer, alpha: f64, stats: TermStats): void => {
   const a: f64 = d.settings.smoothing ? alpha : 1.0
-  if (d.scene === SCENE_INTRO) {
+  if (d.scene === Scene.Intro) {
     drawBreakIntro(d.intro, fb, a)
-  } else if (d.scene === SCENE_MENU) {
+  } else if (d.scene === Scene.Menu) {
     drawBreakMenu(d.menu, fb, a)
   } else {
     drawBreakGame(d.game, fb, a)

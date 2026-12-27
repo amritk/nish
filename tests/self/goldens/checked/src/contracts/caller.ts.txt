@@ -3952,9 +3952,6 @@ import FLAG_GENERATOR from "../syntax/nodes" -> const FLAG_GENERATOR
 import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FunctionSig from "../checker/program" -> struct FunctionSig
-import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
-import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
-import ROLE_METHOD from "../checker/program" -> const ROLE_METHOD
 import T_I32 from "../checker/types" -> const T_I32
 import T_STRING from "../checker/types" -> const T_STRING
 import TypeTable from "../checker/types" -> struct TypeTable

@@ -3976,10 +3976,6 @@ import checkAwait from "../features/async/check" -> function @checkAwait
 import promiseMethodMessage from "../features/async/check" -> function @promiseMethodMessage
 import refuseUnawaitedCall from "../features/async/check" -> function @refuseUnawaitedCall
 import CheckContext from "./context" -> struct CheckContext
-import CAPTURE_CALL from "../features/parallel/parallel" -> const CAPTURE_CALL
-import CAPTURE_PARALLEL from "../features/parallel/parallel" -> const CAPTURE_PARALLEL
-import CAPTURE_TASK from "../features/parallel/parallel" -> const CAPTURE_TASK
-import CAPTURE_VALUE from "../features/parallel/parallel" -> const CAPTURE_VALUE
 import callCaptureWriteMessage from "../features/parallel/parallel" -> function @callCaptureWriteMessage
 import captureWriteMessage from "../features/parallel/parallel" -> function @captureWriteMessage
 import captureWriteRemedy from "../features/parallel/parallel" -> function @captureWriteRemedy
@@ -4044,7 +4040,6 @@ import CGlobalWrite from "./program" -> struct CGlobalWrite
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
-import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import TemplateInfo from "./program" -> struct TemplateInfo
 import coercesTo from "./structs" -> function @coercesTo
@@ -4066,8 +4061,6 @@ import isRetargetable from "../features/failure/failure" -> function @isRetarget
 import retargetFailure from "../features/failure/failure" -> function @retargetFailure
 import Local from "./symbols" -> struct Local
 import NARROWED_NONE from "./symbols" -> const NARROWED_NONE
-import STORAGE_LOCAL from "./symbols" -> const STORAGE_LOCAL
-import STORAGE_PARAM from "./symbols" -> const STORAGE_PARAM
 import Scope from "./symbols" -> struct Scope
 import sourceLocal from "./symbols" -> function @sourceLocal
 import intBits from "./types" -> function @intBits
@@ -4225,8 +4218,8 @@ function refuseDynConversion(ctx: CheckContext, node: Node, from: i32, want: i32
   local +7:9 shown: string (const)
   callee +7:17 TypeTable.typeName -> @TypeTable.typeName
   callee +8:3 CheckContext.error -> @CheckContext.error
-  callee +10:40 dynFromPlain -> @dynFromPlain
-  callee +10:69 dynNotImplemented -> @dynNotImplemented
+  callee +10:44 dynFromPlain -> @dynFromPlain
+  callee +10:73 dynNotImplemented -> @dynNotImplemented
 function takesRangeContext(expr: Node): boolean -> @takesRangeContext
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
@@ -4874,7 +4867,7 @@ function refuseOuterWrite(ctx: CheckContext, target: Node): i32 -> @refuseOuterW
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.arrowMode#0 uncapturedWriteMessage#0 refuseOnce#0
   pointer target: size=40 writesThrough=false captured=false passedTo=captureWriteRemedy#1 refuseOnce#1
   stackSites=0 stackLocals=0
-  local +0:9 mode: i32 (const)
+  local +0:9 mode: CaptureRule (const)
   callee +0:16 CheckContext.arrowMode -> @CheckContext.arrowMode
   local +1:9 arrow: FunctionSig | null (const)
   local +2:7 message: string (let)

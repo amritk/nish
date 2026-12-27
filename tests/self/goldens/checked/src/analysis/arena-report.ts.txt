@@ -3974,16 +3974,10 @@ import StringBuilder from "../support/strings" -> struct StringBuilder
 import addJsonQuoted from "../support/strings" -> function @addJsonQuoted
 import TypeTable from "../checker/types" -> struct TypeTable
 import buildersJson from "../features/builder/report" -> function @buildersJson
-const SCOPE_NONE: i32 = 0
-const SCOPE_PASS: i32 = 1
-const SCOPE_BLOCK: i32 = 2
 const DROPS_PENDING: i32 = -1
 const DROPS_NONE: i32 = -2
 const DROPS_UNKNOWN: i32 = -3
 const DROPS_DEFERRED: i32 = -4
-const REST_LEAVES: i32 = 1
-const REST_CONTINUES: i32 = 2
-const REST_FALLS: i32 = 0
 struct ArenaSite (class) size=64 align=8
   field node: Node index=0 offset=0
   field kind: string index=1 offset=8
@@ -4113,7 +4107,7 @@ function framePlacement(walk: ArenaWalk, flow: i32, escapes: boolean): string ->
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function placementAt(walk: ArenaWalk, scope: i32, flow: i32, escapes: boolean): string -> @placementAt
+function placementAt(walk: ArenaWalk, scope: ScopeKind, flow: i32, escapes: boolean): string -> @placementAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: escapes flow
   calls: framePlacement
@@ -4137,7 +4131,7 @@ function builtinName(program: CheckedProgram, node: Node): string -> @builtinNam
   local +0:9 callee: Node (const)
   callee +4:43 builtinNameOf -> @builtinNameOf
   callee +4:74 dottedName -> @dottedName
-function visitSite(walk: ArenaWalk, node: Node, scope: i32, around: Around): void -> @visitSite
+function visitSite(walk: ArenaWalk, node: Node, scope: ScopeKind, around: Around): void -> @visitSite
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: scope
@@ -4187,7 +4181,7 @@ function isGarbage(placement: string): boolean -> @isGarbage
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function walkNode(walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i32, around: Around): void -> @walkNode
+function walkNode(walk: ArenaWalk, program: CheckedProgram, node: Node, scope: ScopeKind, around: Around): void -> @walkNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via visitSite
   escaping: around scope
@@ -4202,7 +4196,7 @@ function walkNode(walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i
   callee +1:18 isLoopKind -> @isLoopKind
   local +2:9 loop: LoopScope | null (const)
   callee +2:43 loopScopeOf -> @loopScopeOf
-  local +3:7 inner: i32 (let)
+  local +3:7 inner: ScopeKind (let)
   local +4:7 innerAround: Around (let)
   local +5:9 grown: Around (const)
   callee +5:26 growingAround -> @growingAround
@@ -4213,7 +4207,7 @@ function walkNode(walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i
   local +14:11 once: boolean (const)
   callee +16:7 walkNode -> @walkNode
   callee +24:7 walkNode -> @walkNode
-  callee +24:50 new Around -> @Around.constructor
+  callee +24:54 new Around -> @Around.constructor
   callee +30:7 walkNode -> @walkNode
 function growingAround(walk: ArenaWalk, node: Node, loop: LoopScope | null, around: Around): Around -> @growingAround
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
@@ -4387,7 +4381,7 @@ function arenaJson(units: AnalysisUnit[], facts: FactsTable, table: TypeTable): 
   local +15:13 walk: ArenaWalk (const)
   callee +15:20 new ArenaWalk -> @ArenaWalk.constructor
   callee +16:7 walkNode -> @walkNode
-  callee +16:49 outsideLoops -> @outsideLoops
+  callee +16:53 outsideLoops -> @outsideLoops
   local +17:13 builders: string (const)
   callee +17:24 buildersJson -> @buildersJson
   callee +19:9 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
@@ -4769,7 +4763,7 @@ function unboundedPassFindings(unit: AnalysisUnit, table: TypeTable, facts: Fact
   local +14:11 walk: ArenaWalk (const)
   callee +14:18 new ArenaWalk -> @ArenaWalk.constructor
   callee +15:5 walkNode -> @walkNode
-  callee +15:47 outsideLoops -> @outsideLoops
+  callee +15:51 outsideLoops -> @outsideLoops
   callee +17:7 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
   local +19:11 loops: UnboundedLoop[] (const)
   local +20:16 site: ArenaSite (const)
@@ -4815,7 +4809,7 @@ function leavesLoop(unit: AnalysisUnit, node: Node, loop: Node): boolean -> @lea
   callee +1:16 ParentTable.parentOf -> @ParentTable.parentOf
   local +3:11 kind: NodeKind (const)
   callee +8:7 isLoopKind -> @isLoopKind
-  local +17:13 rest: i32 (const)
+  local +17:13 rest: RestOf (const)
   callee +17:20 restLeaves -> @restLeaves
   callee +17:54 childIndex -> @childIndex
   callee +26:11 mustLeave -> @mustLeave
@@ -4828,7 +4822,7 @@ function childIndex(parent: Node, child: Node): i32 -> @childIndex
   pointer child: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
-function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 -> @restLeaves
+function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): RestOf -> @restLeaves
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mayContinue mustLeave nish_panic_overflow
   pointer unit: size=24 writesThrough=false captured=false passedTo=mustLeave#0

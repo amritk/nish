@@ -43,13 +43,12 @@ import {
   ExternalFunction,
   holdsVector,
   jsExportName,
-  POS_PARAM,
-  POS_RETURN,
   pushAll,
   tsKeyword,
   tsSignatureLine,
   TypedView,
   typedView,
+  AbiPosition,
 } from "./abi"
 import { crossesMemories } from "../codegen/emit"
 import { takesRange } from "../codegen/builtins"
@@ -117,7 +116,7 @@ export class WasmBridge {
  * The narrowing that share implies is the loader's job, not the declaration's
  * (see `wasmNarrowIn` / `wasmUnsignedOut`).
  */
-export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
+export const wasmType = (table: TypeTable, t: i32, position: AbiPosition): string => {
   // WP31 §9: a ranged integer is an `i32`, so a `number`; the loader checks
   // an argument against the range (`wasmRangeIn`), and a result is already in it.
   if (table.isRanged(t)) {
@@ -150,16 +149,16 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
     case T_U64:
       return "bigint"
     case T_BOOL:
-      return position === POS_PARAM ? "boolean" : "WasmBool"
+      return position === AbiPosition.Param ? "boolean" : "WasmBool"
     // Only a result can be `void`; a parameter of that type does not exist,
     // and spelling one `void` would be a declaration the loader cannot honour.
     case T_VOID:
-      return position === POS_RETURN ? "void" : ""
+      return position === AbiPosition.Return ? "void" : ""
     // WP50 S4: a result is decoded from the arena before the call's mark is
     // released (`stringOut`). An argument is not: the page writes text into
     // module storage with `encodeInto` and passes the count (`wasmMissing`).
     case T_STRING:
-      return position === POS_RETURN ? "string" : ""
+      return position === AbiPosition.Return ? "string" : ""
     case K_ARRAY: {
       const view = typedView(table, t)
       return view === null ? "" : view.ctor
@@ -173,7 +172,7 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
   }
 }
 
-const wasmCrosses = (table: TypeTable, t: i32, position: i32): boolean =>
+const wasmCrosses = (table: TypeTable, t: i32, position: AbiPosition): boolean =>
   wasmType(table, t, position).length > 0
 
 /**
@@ -187,11 +186,11 @@ export const wasmCarries = (table: TypeTable, sig: FunctionSig): boolean => {
     return false
   }
   for (const type of sig.paramTypes) {
-    if (!wasmCrosses(table, type, POS_PARAM)) {
+    if (!wasmCrosses(table, type, AbiPosition.Param)) {
       return false
     }
   }
-  return wasmCrosses(table, sig.returnType, POS_RETURN)
+  return wasmCrosses(table, sig.returnType, AbiPosition.Return)
 }
 
 /**
@@ -211,7 +210,7 @@ export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: Str
   }
   let i = 0
   while (i < sig.paramTypes.length) {
-    if (!wasmCrosses(table, sig.paramTypes[i], POS_PARAM)) {
+    if (!wasmCrosses(table, sig.paramTypes[i], AbiPosition.Param)) {
       return `argument ${i + 1} (${sig.paramNames[i]}) is ${wasmMissing(table, sig.paramTypes[i], vectored)}`
     }
     i = i + 1
@@ -596,7 +595,7 @@ const wasmTypedIn = (table: TypeTable, sig: FunctionSig, param: string, i: i32):
   if (kind === K_ARRAY || kind === K_RESULT) {
     return ""
   }
-  const scalar = table.isHostHandle(t) ? "number" : wasmType(table, t, POS_PARAM)
+  const scalar = table.isHostHandle(t) ? "number" : wasmType(table, t, AbiPosition.Param)
   if (scalar !== "number" && scalar !== "bigint" && scalar !== "boolean") {
     return ""
   }

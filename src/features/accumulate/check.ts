@@ -81,16 +81,8 @@ import { isScalarArgument } from "../../analysis/escape"
 import { isGenericFunction } from "../../checker/generics"
 import { hasSpread } from "../../checker/members"
 import { FLAG_GENERATOR, FLAG_OPTIONAL, FLAG_USING, Node, NodeKind } from "../../syntax/nodes"
-import {
-  ACC_FUNCTION,
-  ACC_SPLIT,
-  ACC_STEP,
-  FunctionSig,
-  ROLE_FUNCTION,
-  ROLE_METHOD,
-  STRUCT_CLASS,
-} from "../../checker/program"
-import { STORAGE_PARAM } from "../../checker/symbols"
+import { FunctionSig, FuseRole, FunctionRole, StructKind } from "../../checker/program"
+import { Storage } from "../../checker/symbols"
 import { T_I32, T_I64 } from "../../checker/types"
 
 /** What `tailKind` found in one tail position, as a bitmask. */
@@ -129,12 +121,12 @@ export const recordAccumulation = (ctx: CheckContext, sig: FunctionSig, body: No
     holds = holds && passesOnlyHeld(ctx, sig, stepCall(ctx, sig, step))
   }
   const table = ctx.program.accumulate
-  table.record(sig.decl.id, ACC_FUNCTION, holds ? sig.decl.id : -1)
+  table.record(sig.decl.id, FuseRole.AccumulateFunction, holds ? sig.decl.id : -1)
   for (const step of steps) {
-    table.record(step.id, ACC_STEP, stepCall(ctx, sig, step).id)
+    table.record(step.id, FuseRole.AccumulateStep, stepCall(ctx, sig, step).id)
   }
   for (const split of splits) {
-    table.record(split.id, ACC_SPLIT, split.id)
+    table.record(split.id, FuseRole.AccumulateSplit, split.id)
   }
 }
 
@@ -175,13 +167,13 @@ const hasCheckedSum = (type: i32): boolean => type === T_I32 || type === T_I64
 /** A plain function, or a method of a class that is neither generic nor atomic. */
 const ownerQualifies = (sig: FunctionSig): boolean => {
   const owner = sig.owner
-  if (sig.role === ROLE_FUNCTION) {
+  if (sig.role === FunctionRole.Free) {
     return owner === null
   }
-  if (sig.role !== ROLE_METHOD || owner === null) {
+  if (sig.role !== FunctionRole.Method || owner === null) {
     return false
   }
-  return owner.kind === STRUCT_CLASS && owner.instance === null && !owner.atomic
+  return owner.kind === StructKind.Class && owner.instance === null && !owner.atomic
 }
 
 /**
@@ -298,7 +290,7 @@ const isSelfCall = (ctx: CheckContext, sig: FunctionSig, node: Node): boolean =>
   if (callee === null || callee !== sig || hasSpread(node.children[1])) {
     return false
   }
-  if (sig.role !== ROLE_METHOD) {
+  if (sig.role !== FunctionRole.Method) {
     return node.children[1].children.length === sig.writtenArity()
   }
   const access = node.children[0]
@@ -320,7 +312,7 @@ const isStable = (ctx: CheckContext, node: Node): boolean => {
     return false
   }
   const local = ctx.program.nodeLocals[node.id]
-  return local !== null && local.storage === STORAGE_PARAM
+  return local !== null && local.storage === Storage.Param
 }
 
 /**
@@ -331,7 +323,7 @@ const isStable = (ctx: CheckContext, node: Node): boolean => {
  */
 const passesOnlyHeld = (ctx: CheckContext, sig: FunctionSig, call: Node): boolean => {
   let first = 0
-  if (sig.role === ROLE_METHOD) {
+  if (sig.role === FunctionRole.Method) {
     if (!isHeld(ctx, sig, call.children[0].children[0], 0)) {
       return false
     }
@@ -365,5 +357,5 @@ const isHeld = (ctx: CheckContext, sig: FunctionSig, arg: Node, index: i32): boo
     return false
   }
   const local = ctx.program.nodeLocals[arg.id]
-  return local !== null && local.storage === STORAGE_PARAM
+  return local !== null && local.storage === Storage.Param
 }

@@ -35,12 +35,15 @@ import { StringBuilder, addJsonQuoted } from "../support/strings"
 import { TypeTable } from "../checker/types"
 import { buildersJson } from "../features/builder/report" // WP56
 
-/** No scope of the walk encloses the node: the function's own placement decides. */
-const SCOPE_NONE: i32 = 0
-/** The node is inside the body of a loop whose every pass is released (`LoopScope.scoped`). */
-const SCOPE_PASS: i32 = 1
-/** The node follows a `using a = arena()` in its block, which releases it when the block ends. */
-const SCOPE_BLOCK: i32 = 2
+/** The innermost scope around a node that releases what the node allocates. */
+enum ScopeKind {
+  /** No scope of the walk encloses the node: the function's own placement decides. */
+  None = 0,
+  /** The node is inside the body of a loop whose every pass is released (`LoopScope.scoped`). */
+  Pass = 1,
+  /** The node follows a `using a = arena()` in its block, which releases it when the block ends. */
+  Block = 2,
+}
 
 /** One allocation site, in the order the walk meets it, which is source order. */
 class ArenaSite {
@@ -256,11 +259,11 @@ const framePlacement = (walk: ArenaWalk, flow: i32, escapes: boolean): string =>
 }
 
 /** The placement of a site at `node` whose memory is not a stack slot. */
-const placementAt = (walk: ArenaWalk, scope: i32, flow: i32, escapes: boolean): string => {
-  if (scope === SCOPE_PASS) {
+const placementAt = (walk: ArenaWalk, scope: ScopeKind, flow: i32, escapes: boolean): string => {
+  if (scope === ScopeKind.Pass) {
     return "pass"
   }
-  if (scope === SCOPE_BLOCK) {
+  if (scope === ScopeKind.Block) {
     return "block"
   }
   return framePlacement(walk, flow, escapes)
@@ -316,7 +319,7 @@ const builtinName = (program: CheckedProgram, node: Node): string => {
  * memory piles up until the placement's release; a stack slot is reused every
  * pass, so it never does.
  */
-const visitSite = (walk: ArenaWalk, node: Node, scope: i32, around: Around): void => {
+const visitSite = (walk: ArenaWalk, node: Node, scope: ScopeKind, around: Around): void => {
   if (node.id >= walk.f.stackSites.length || node.id >= walk.arenaFlow.length) {
     return
   }
@@ -394,7 +397,13 @@ const isGarbage = (placement: string): boolean =>
  * body takes; a `for` initialiser and a `for...of` iterable run once, before
  * it. A lifted arrow is a function of its own and is listed as one.
  */
-const walkNode = (walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i32, around: Around): void => {
+const walkNode = (
+  walk: ArenaWalk,
+  program: CheckedProgram,
+  node: Node,
+  scope: ScopeKind,
+  around: Around
+): void => {
   if (node.kind === NodeKind.Arrow) {
     return
   }
@@ -408,7 +417,7 @@ const walkNode = (walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i
   while (i < node.children.length) {
     const child = node.children[i]
     if (node.kind === NodeKind.Block && isArenaUsing(program, child)) {
-      inner = SCOPE_BLOCK
+      inner = ScopeKind.Block
       innerAround = new Around(around.pass, child, null, null, [])
     }
     // A `for` initialiser and a `for...of` iterable run once, before the first pass.
@@ -422,7 +431,7 @@ const walkNode = (walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i
         node.kind === NodeKind.Block ? innerAround : around
       )
     } else if (loop !== null && child === loop.body && loop.scoped) {
-      walkNode(walk, program, child, SCOPE_PASS, new Around(loop, around.block, null, null, []))
+      walkNode(walk, program, child, ScopeKind.Pass, new Around(loop, around.block, null, null, []))
     } else {
       // The body of a loop whose pass nothing releases, or the head of any
       // loop: an enclosing scope still releases it, but only once this loop
@@ -715,7 +724,7 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable, table: TypeT
         program.enterInstance(instance)
       }
       const walk = new ArenaWalk(unit, facts, sig, f, null, drops)
-      walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
+      walkNode(walk, program, body, ScopeKind.None, outsideLoops())
       const builders = buildersJson(program, table, facts, f, sig.decl, body)
       if (instance !== null) {
         program.leaveInstance()
@@ -1465,7 +1474,7 @@ export const unboundedPassFindings = (
       program.enterInstance(instance)
     }
     const walk = new ArenaWalk(unit, facts, sig, f, table, drops)
-    walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
+    walkNode(walk, program, body, ScopeKind.None, outsideLoops())
     if (instance !== null) {
       program.leaveInstance()
     }
@@ -1571,10 +1580,10 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
     }
     if (kind === NodeKind.Block) {
       const rest = restLeaves(unit, parent.children, childIndex(parent, at) + 1, loop)
-      if (rest === REST_LEAVES) {
+      if (rest === RestOf.Leaves) {
         return true
       }
-      if (rest === REST_CONTINUES) {
+      if (rest === RestOf.Continues) {
         return false
       }
     } else if (kind === NodeKind.If && parent.children[0] === at) {
@@ -1592,12 +1601,15 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
   return false
 }
 
-/** The statements after a site leave the loop on every path. */
-const REST_LEAVES: i32 = 1
-/** A `continue` among them may start the next pass, so the site's path can reach it. */
-const REST_CONTINUES: i32 = 2
-/** Some path runs off their end into whatever follows the block. */
-const REST_FALLS: i32 = 0
+/** What the statements after an allocation site do to the loop around it. */
+enum RestOf {
+  /** The statements after a site leave the loop on every path. */
+  Leaves = 1,
+  /** A `continue` among them may start the next pass, so the site's path can reach it. */
+  Continues = 2,
+  /** Some path runs off their end into whatever follows the block. */
+  Falls = 0,
+}
 
 /** The position of `child` among `parent`'s children. */
 const childIndex = (parent: Node, child: Node): i32 => {
@@ -1609,24 +1621,24 @@ const childIndex = (parent: Node, child: Node): i32 => {
 }
 
 /**
- * Where the statements of `list` from `from` on go: `REST_LEAVES` when they
- * leave `loop` on every path, `REST_CONTINUES` when one may reach its next
- * pass by a `continue`, and `REST_FALLS` when a path runs off their end.
+ * Where the statements of `list` from `from` on go: `RestOf.Leaves` when they
+ * leave `loop` on every path, `RestOf.Continues` when one may reach its next
+ * pass by a `continue`, and `RestOf.Falls` when a path runs off their end.
  */
-const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 => {
+const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): RestOf => {
   let i = 0
   for (const statement of list) {
     if (i >= from) {
       if (mayContinue(statement, true)) {
-        return REST_CONTINUES
+        return RestOf.Continues
       }
       if (mustLeave(unit, statement, loop)) {
-        return REST_LEAVES
+        return RestOf.Leaves
       }
     }
     i = i + 1
   }
-  return REST_FALLS
+  return RestOf.Falls
 }
 
 /** True when every path through `statement` leaves `loop` and none reaches its next pass. */
@@ -1639,7 +1651,7 @@ const mustLeave = (unit: AnalysisUnit, statement: Node, loop: Node): boolean => 
     return statement.text === "" ? breaksOut(unit, statement, loop) : labelsAround(unit, loop, statement.text)
   }
   if (kind === NodeKind.Block) {
-    return restLeaves(unit, statement.children, 0, loop) === REST_LEAVES
+    return restLeaves(unit, statement.children, 0, loop) === RestOf.Leaves
   }
   if (kind === NodeKind.If) {
     return (

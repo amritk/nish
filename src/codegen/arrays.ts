@@ -56,16 +56,16 @@ import { RootTraces, rootTable } from "../features/module-storage/root"
 import { emitChannelWalk } from "../features/parallel/emit"
 import { isAtomicArrayConstructor, isChannelReader, isGuardedAccess } from "../features/parallel/parallel"
 import { emitSliceCheck, emitStringWalk, guardKeep } from "./strings"
-import { NUMBER_MODE_I32 } from "../checker/context"
+import { NumberMode } from "../checker/context"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock, paramValue } from "./ir"
 import { fillIsOverwritten } from "../analysis/fill-dead"
 import { isArrayModule } from "../checker/std-modules"
 import {
-  BYTES_WALK_COPY,
   bytesKernelOf,
   JSON_PUT_F64_KERNEL,
   JSON_PUT_STRING_KERNEL,
+  BytesWalk,
 } from "../features/simd/kernels"
 import { Node, NodeKind, bindsHiddenReceiver } from "../syntax/nodes"
 import { simdSuffix, simdTypeLane } from "../checker/nish-modules"
@@ -77,7 +77,7 @@ import {
   inlineElementStruct,
   StructInfo,
 } from "../checker/program"
-import { Local, STORAGE_PARAM } from "../checker/symbols"
+import { Local, Storage } from "../checker/symbols"
 import { ARRAY_TYPE, EFFECT_WRITE } from "./runtime"
 import { irEscapeByte, StringBuilder } from "../support/strings"
 import { elementTbaa, headerTbaa, sliceTbaa } from "./tbaa"
@@ -363,7 +363,7 @@ const pathOf = (emitter: Emitter, expr: Node): ArrayPath => {
   const inner = unwrapParens(expr)
   if (inner.kind === NodeKind.Ident || inner.kind === NodeKind.This) {
     const local = emitter.program.nodeLocals[inner.id]
-    if (local === null || (local.storage !== STORAGE_PARAM && local.mutable)) {
+    if (local === null || (local.storage !== Storage.Param && local.mutable)) {
       return NO_PATH()
     }
     // `local.type` is what it was declared as, which is the answer a preheader
@@ -1625,7 +1625,7 @@ export const newArrayLengthChecked = (
   length: Node,
   type: i32,
   constant: ConstInfo | null,
-  numberMode: i32,
+  numberMode: NumberMode,
   table: TypeTable
 ): boolean => {
   const literal = unwrapParens(length)
@@ -1649,7 +1649,7 @@ export const newArrayLengthChecked = (
     intBits(type) === 64 ||
     isNarrowSigned(type) ||
     type === T_I32 ||
-    (type === T_U32 && numberMode === NUMBER_MODE_I32)
+    (type === T_U32 && numberMode === NumberMode.I32)
   )
 }
 
@@ -1666,7 +1666,7 @@ export const newArrayLengthChecked = (
  * element type is.
  */
 const newArrayLimit = (emitter: Emitter, size: i32): i64 => {
-  const most: i64 = emitter.opts.numberMode === NUMBER_MODE_I32 ? toI64(I32_MAX) : toI64(1) << toI64(53)
+  const most: i64 = emitter.opts.numberMode === NumberMode.I32 ? toI64(I32_MAX) : toI64(1) << toI64(53)
   const fits: i64 = allocRefusedBytes() / toI64(size)
   return fits < most ? fits : most
 }
@@ -3249,9 +3249,9 @@ export const emitForOf = (emitter: Emitter, stmt: Node): void => {
  * `0 <= from <= to <= length`, and the kernel's `i64` answer lies in that
  * range, so truncating it to the walker's `i32` loses nothing.
  */
-export const emitBytesKernel = (emitter: Emitter, walk: i32, values: string[]): string => {
+export const emitBytesKernel = (emitter: Emitter, walk: BytesWalk, values: string[]): string => {
   const fn = emitter.fn
-  if (walk === BYTES_WALK_COPY) {
+  if (walk === BytesWalk.Copy) {
     const to = bytePointer(emitter, values[0], values[1])
     const from = bytePointer(emitter, values[2], values[3])
     const count = fn.emitValue(`sext i32 ${values[4]} to i64`)

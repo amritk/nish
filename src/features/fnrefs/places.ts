@@ -31,9 +31,9 @@ import {
   FunctionBindings,
   FunctionSig,
   Instantiation,
-  ROLE_FUNCTION,
+  FunctionRole,
 } from "../../checker/program"
-import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
+import { Local, Scope, Storage } from "../../checker/symbols"
 import { T_ERROR, T_I32, T_VOID, TypeTable } from "../../checker/types"
 
 /** Whether `op` stores a reference into its left side: `=` or a logical assignment. */
@@ -262,7 +262,7 @@ class RefPass {
         sig = sig.captureHost
       }
     }
-    if (source.storage === STORAGE_PARAM) {
+    if (source.storage === Storage.Param) {
       while (sig !== null) {
         const written = sig.paramNames.length - sig.captures.length
         let i = 0
@@ -1071,14 +1071,14 @@ const makeDispatcher = (
   const ctx = module.ctx
   const fn = new FunctionSig(name, name, arrow)
   fn.origin = ctx.source
-  fn.role = ROLE_FUNCTION
+  fn.role = FunctionRole.Free
   fn.returnType = returnType
   fn.dispatcher = true
   for (const member of members) {
     fn.refMembers.push(member)
   }
   const scope = new Scope(null)
-  const tag = new Local("$t", T_I32, false, STORAGE_PARAM)
+  const tag = new Local("$t", T_I32, false, Storage.Param)
   scope.declare(tag)
   fn.paramNames = names
   // A reference type that holds a closure passes its tag and environment
@@ -1087,7 +1087,7 @@ const makeDispatcher = (
   i = 0
   while (i < params.length) {
     const param = params[i]
-    const local = new Local(`$a${i}`, param, false, STORAGE_PARAM)
+    const local = new Local(`$a${i}`, param, false, Storage.Param)
     scope.declare(local)
     fn.paramTypes.push(param)
     i = i + 1

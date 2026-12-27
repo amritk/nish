@@ -19,8 +19,10 @@ import { StringMap } from "../support/map"
 import { Node } from "../syntax/nodes"
 
 /** A parameter is an SSA value; a `let` or `const` lives in an alloca slot. */
-export const STORAGE_PARAM: i32 = 0
-export const STORAGE_LOCAL: i32 = 1
+export enum Storage {
+  Param = 0,
+  Local = 1,
+}
 
 export class Local {
   name: string
@@ -62,7 +64,7 @@ export class Local {
   literalKey: string
   /** A `TypeTable` id, the type as declared. `Scope.typeOf` may narrow it. */
   type: i32
-  storage: i32
+  storage: Storage
   /**
    * WP51: the place of a local whose type is a function reference, in the
    * place table `src/features/fnrefs/places.ts` keeps, or of one whose type is a
@@ -89,7 +91,7 @@ export class Local {
    */
   captureOf: Local | null
 
-  constructor(name: string, type: i32, mutable: boolean, storage: i32) {
+  constructor(name: string, type: i32, mutable: boolean, storage: Storage) {
     this.name = name
     this.type = type
     this.mutable = mutable

@@ -4000,7 +4000,6 @@ import patternNamesStart from "../syntax/nodes" -> function @patternNamesStart
 import patternOf from "../syntax/nodes" -> function @patternOf
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FieldInfo from "../checker/program" -> struct FieldInfo
-import STRUCT_INTERFACE from "../checker/program" -> const STRUCT_INTERFACE
 import K_ARRAY from "../checker/types" -> const K_ARRAY
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_CPTR from "../checker/types" -> const T_CPTR
@@ -4010,9 +4009,6 @@ import T_U64 from "../checker/types" -> const T_U64
 import STORAGE_NAMESPACE from "./storage" -> const STORAGE_NAMESPACE
 import jsonQuote from "../support/strings" -> function @jsonQuote
 import arrayMethodOfLocal from "../checker/std-modules" -> function @arrayMethodOfLocal
-const COPY_NONE: i32 = 0
-const COPY_SPREAD: i32 = 1
-const COPY_AT_RUN: i32 = 2
 function inlineRecord(program: CheckedProgram, type: i32): boolean -> @inlineRecord
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer program: size=1120 writesThrough=false captured=false
@@ -4039,7 +4035,7 @@ function slotTypeRaw(walk: Walk, node: Node): i32 -> @slotTypeRaw
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 types: i32[] (const)
-function slotCopy(walk: Walk, slot: i32): i32 -> @slotCopy
+function slotCopy(walk: Walk, slot: i32): CopyKind -> @slotCopy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: slot
@@ -4054,7 +4050,7 @@ function plainLiteral(value: Node): boolean -> @plainLiteral
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer value: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function copyKind(walk: Walk, slot: i32, value: Node): i32 -> @copyKind
+function copyKind(walk: Walk, slot: i32, value: Node): CopyKind -> @copyKind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
   escaping: slot
@@ -4080,7 +4076,7 @@ function copied(walk: Walk, slot: i32, value: Node, written: string): string -> 
   pointer walk: size=288 writesThrough=true captured=false passedTo=copyKind#0 Walk.helperName#0
   pointer value: size=40 writesThrough=false captured=false passedTo=copyKind#2
   stackSites=0 stackLocals=0
-  local +0:9 kind: i32 (const)
+  local +0:9 kind: CopyKind (const)
   callee +0:16 copyKind -> @copyKind
   callee +5:15 Walk.helperName -> @Walk.helperName
 function checkedAt(walk: Walk, node: Node): boolean -> @checkedAt
@@ -4149,17 +4145,17 @@ function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> 
   local +5:7 args: string (let)
   callee +5:14 idxArguments -> @idxArguments
   local +8:11 record: boolean (const)
-  callee +8:21 plainLiteral -> @plainLiteral
-  callee +8:55 slotCopy -> @slotCopy
-  callee +8:70 slotTypeRaw -> @slotTypeRaw
-  callee +12:14 elementArguments -> @elementArguments
-  callee +15:17 Walk.helperName -> @Walk.helperName
-  callee +15:57 Operands.at -> @Operands.at
-  callee +18:40 Operands.at -> @Operands.at
-  callee +23:15 Walk.helperName -> @Walk.helperName
-  callee +23:53 Operands.at -> @Operands.at
-  callee +34:12 elementArguments -> @elementArguments
-  callee +36:31 compoundStore -> @compoundStore
+  callee +9:8 plainLiteral -> @plainLiteral
+  callee +9:42 slotCopy -> @slotCopy
+  callee +9:57 slotTypeRaw -> @slotTypeRaw
+  callee +13:14 elementArguments -> @elementArguments
+  callee +16:17 Walk.helperName -> @Walk.helperName
+  callee +16:57 Operands.at -> @Operands.at
+  callee +19:40 Operands.at -> @Operands.at
+  callee +24:15 Walk.helperName -> @Walk.helperName
+  callee +24:53 Operands.at -> @Operands.at
+  callee +35:12 elementArguments -> @elementArguments
+  callee +37:31 compoundStore -> @compoundStore
 function arrayMethodRow(walk: Walk, node: Node, method: string): string | null -> @arrayMethodRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy

@@ -3959,16 +3959,11 @@ import FieldInfo from "../../checker/program" -> struct FieldInfo
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import StructInfo from "../../checker/program" -> struct StructInfo
 import isFailureModule from "../../checker/std-modules" -> function @isFailureModule
-const FAILURE_SEAM_NONE: i32 = 0 [exported]
-const FAILURE_SEAM_CODE_TEXT: i32 = 1
-const FAILURE_SEAM_CODE_TYPE: i32 = 2
-const FAILURE_SEAM_LINK: i32 = 3
-const FAILURE_SEAM_CAST: i32 = 4
-function genericSeam(name: string): i32 -> @genericSeam
+function genericSeam(name: string): FailureSeam -> @genericSeam
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function failureSeamOf(program: CheckedProgram, sig: FunctionSig): i32 -> @failureSeamOf [exported]
+function failureSeamOf(program: CheckedProgram, sig: FunctionSig): FailureSeam -> @failureSeamOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: genericSeam isFailureModule nish_str_eq
   pointer program: size=1120 writesThrough=false captured=false
@@ -4049,7 +4044,7 @@ function castWhen(emitter: Emitter, view: StructInfo, link: string, info: Struct
   local +0:9 cast: string (const)
   callee +0:16 IRFunction.emitValue -> @IRFunction.emitValue
   callee +1:10 IRFunction.emitValue -> @IRFunction.emitValue
-function emitFailureSeam(emitter: Emitter, seam: i32, sig: FunctionSig, values: string[]): string -> @emitFailureSeam [exported]
+function emitFailureSeam(emitter: Emitter, seam: FailureSeam, sig: FunctionSig, values: string[]): string -> @emitFailureSeam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitEnumStringOf
   calls: IRModule.addTypeDecl TypeTable.isEnum TypeTable.stripNull castFailure castWhen codeTypeConstant emitEnumStringOf errorTagName nish_panic_index nish_str_eq structBodyLine structInfoOf tagIs typeArgOf

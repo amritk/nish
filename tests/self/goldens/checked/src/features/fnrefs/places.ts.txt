@@ -3961,10 +3961,8 @@ import ConstInfo from "../../checker/program" -> struct ConstInfo
 import FunctionBindings from "../../checker/program" -> struct FunctionBindings
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import Instantiation from "../../checker/program" -> struct Instantiation
-import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
 import Local from "../../checker/symbols" -> struct Local
 import Scope from "../../checker/symbols" -> struct Scope
-import STORAGE_PARAM from "../../checker/symbols" -> const STORAGE_PARAM
 import T_ERROR from "../../checker/types" -> const T_ERROR
 import T_I32 from "../../checker/types" -> const T_I32
 import T_VOID from "../../checker/types" -> const T_VOID
@@ -4783,7 +4781,7 @@ function checkSyntheticBody(module: RefModule, fn: FunctionSig, members: Functio
   local -10:9 savedCurrent: FunctionSig | null (const)
   local -9:9 savedFunctions: FunctionBindings (const)
   local -8:9 savedErrored: boolean (const)
-  local -7:9 savedLoopKinds: i32[] (const)
+  local -7:9 savedLoopKinds: LoopKind[] (const)
   local -6:9 savedLoopBreaks: boolean[] (const)
   local -5:9 savedLoopLabels: string[] (const)
   local -4:9 savedLoopFrames: i32[] (const)

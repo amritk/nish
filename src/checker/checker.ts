@@ -35,7 +35,7 @@ import {
   isTableElement,
   parseIntegerLiteral,
 } from "./constants"
-import { CheckContext, NUMBER_MODE_F64 } from "./context"
+import { CheckContext, NumberMode } from "./context"
 import {
   isBuiltinSpecifier,
   isNishModule,
@@ -172,11 +172,10 @@ import {
   ImportBinding,
   Instantiation,
   TemplateInfo,
-  STRUCT_CLASS,
-  STRUCT_INTERFACE,
   StructInfo,
   StructRegistry,
   StructTemplateInfo,
+  StructKind,
 } from "./program"
 import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "../analysis/bounds"
 import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../codegen/util"
@@ -185,7 +184,7 @@ import { isResultConstructorCall } from "../codegen/result"
 import { checkHygiene } from "./hygiene"
 import { checkSecretFlow } from "../features/secret/secret"
 import { checkReturnValue, checkStatements, checkVoidConciseBody, refuseUnsupportedForms } from "./statements"
-import { Local, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
+import { Local, Scope, sourceLocal, Storage } from "./symbols"
 import {
   checkCompactClass,
   checkInitializerCycle,
@@ -222,12 +221,12 @@ export class Checker {
     isEntry: boolean,
     nodeCount: i32,
     sink: DiagnosticSink,
-    numberMode: i32,
+    numberMode: NumberMode,
     strictExports: boolean,
     packageName: string
   ) {
     this.program = new CheckedProgram(source, file, isEntry, nodeCount, packageName)
-    this.program.f64Mode = numberMode === NUMBER_MODE_F64
+    this.program.f64Mode = numberMode === NumberMode.F64
     this.declared = []
     this.importsBound = false
     this.unresolvedInitializers = []
@@ -260,8 +259,8 @@ export class Checker {
         // is refused here and nowhere else (NL2018), so an earlier
         // declaration's refusal must not silence it.
         this.ctx.errored = false
-        const kind = stmt.kind === NodeKind.Class ? STRUCT_CLASS : STRUCT_INTERFACE
-        const what = kind === STRUCT_CLASS ? "class" : "interface"
+        const kind = stmt.kind === NodeKind.Class ? StructKind.Class : StructKind.Interface
+        const what = kind === StructKind.Class ? "class" : "interface"
         // Nothing is declared for a refused `integer`: the name is refused as a
         // type wherever it is written, whatever the module declares.
         if (rejectRangedIntegerName(this.ctx, stmt.children[0], what)) {
@@ -474,7 +473,7 @@ export class Checker {
     // and definite assignment needs the fields.
     for (const info of this.declared) {
       this.ctx.errored = false
-      if (info.kind === STRUCT_CLASS && !info.poisoned) {
+      if (info.kind === StructKind.Class && !info.poisoned) {
         checkImplements(this.ctx, info)
         checkDefiniteAssignment(this.ctx, info)
         checkCompactClass(this.ctx, info)
@@ -1208,13 +1207,13 @@ export class Checker {
    * never becomes a layout: `Box` has no fields until an instantiation binds its
    * parameters, so it is not in `structs` and `Box` on its own is not a type.
    */
-  registerStructTemplate(stmt: Node, kind: i32): void {
+  registerStructTemplate(stmt: Node, kind: StructKind): void {
     const nameNode = stmt.children[0]
     const name = nameNode.text
-    const what = kind === STRUCT_CLASS ? "class" : "interface"
+    const what = kind === StructKind.Class ? "class" : "interface"
     // WP27 S4.1: a C struct has one layout, and a template has none until `T`
     // is bound. An abstract or interface `declare` is refused by its header.
-    if (kind === STRUCT_CLASS && (stmt.flags & (FLAG_FOREIGN | FLAG_ABSTRACT)) === FLAG_FOREIGN) {
+    if (kind === StructKind.Class && (stmt.flags & (FLAG_FOREIGN | FLAG_ABSTRACT)) === FLAG_FOREIGN) {
       this.ctx.error(
         stmt,
         "A generic `declare class` is not supported: a C struct layout has no type parameters"
@@ -1222,7 +1221,7 @@ export class Checker {
       return
     }
     if (name.length === 0) {
-      this.ctx.error(stmt, kind === STRUCT_CLASS ? "Classes must be named" : "Interfaces must be named")
+      this.ctx.error(stmt, kind === StructKind.Class ? "Classes must be named" : "Interfaces must be named")
       return
     }
     if (name.startsWith("nish_")) {
@@ -1246,7 +1245,7 @@ export class Checker {
     }
     // WP53 §4a H: a class owning a C pointer is a handle class, and a handle
     // class has no type parameters.
-    if (kind === STRUCT_CLASS) {
+    if (kind === StructKind.Class) {
       for (const member of stmt.children[3].children) {
         if (
           member.kind === NodeKind.Field &&
@@ -1303,7 +1302,7 @@ export class Checker {
   resolveInitializers(): void {
     this.importsBound = true
     for (const info of this.declared) {
-      if (info.kind === STRUCT_CLASS && !info.poisoned) {
+      if (info.kind === StructKind.Class && !info.poisoned) {
         resolveNewInitializers(this.ctx, info)
       }
     }
@@ -1323,7 +1322,7 @@ export class Checker {
    */
   checkInitializerCycles(reported: StringSet): void {
     for (const info of this.declared) {
-      if (info.kind === STRUCT_CLASS && !info.poisoned) {
+      if (info.kind === StructKind.Class && !info.poisoned) {
         checkInitializerCycle(this.ctx, info, reported)
       }
     }
@@ -1345,7 +1344,7 @@ export class Checker {
       const info = this.ctx.pendingFinish[at]
       at = at + 1
       this.ctx.errored = false
-      if (info.kind === STRUCT_CLASS && !info.poisoned) {
+      if (info.kind === StructKind.Class && !info.poisoned) {
         if (this.importsBound) {
           resolveNewInitializers(this.ctx, info)
         } else {
@@ -1652,7 +1651,7 @@ export class Checker {
       }
       // A parameter is an SSA value, so it is immutable, and `this` is one
       // too — which is what makes `this = x` a parameter assignment error.
-      const local = new Local(sig.paramNames[i], sig.paramTypes[i], false, STORAGE_PARAM)
+      const local = new Local(sig.paramNames[i], sig.paramTypes[i], false, Storage.Param)
       local.origin = parameterOrigin(this.ctx, sig, i)
       local.typedArray = parameterSpelling(this.ctx, sig, sig.paramNames[i])
       if (isOptionalParameter(this.ctx, sig, i)) {
@@ -4298,7 +4297,7 @@ const perfDroppingTarget = (walk: PerfWalk, expr: Node): Local | null => {
   }
   const ctx = walk.ctx
   const target = ctx.program.nodeLocals[left.id]
-  if (target === null || target.storage === STORAGE_PARAM || !perfIsPointerType(ctx, target.type)) {
+  if (target === null || target.storage === Storage.Param || !perfIsPointerType(ctx, target.type)) {
     return null
   }
   return perfAllocatesVisibly(ctx, expr.children[1], walk.loops.length > 0) ? target : null

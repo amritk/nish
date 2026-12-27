@@ -87,14 +87,17 @@ export const maxEffect = (a: i32, b: i32): i32 => (a >= b ? a : b)
 // caller could observe the write, which is a narrower question with more of
 // the `EFFECT_WRITE` entries on the harmless side of it.
 
-/** Writes nothing a program can observe: every `EFFECT_NONE` and `EFFECT_READ` entry, and a few more. */
-const WRITES_NOTHING: i32 = 0
-/** Writes memory or external state a caller could observe. The default for `EFFECT_WRITE`. */
-const WRITES_SHARED: i32 = 1
-/** Prints to fd 2 and `_exit`s: no user memory is written, and no caller runs again to look. */
-const WRITES_PANIC: i32 = 2
-/** Writes only the arena and the fresh block it answers, or a header its caller already counted. */
-const WRITES_ALLOC: i32 = 3
+/** What a runtime symbol writes, for `FunctionFacts.sharedWrite`. */
+enum Writes {
+  /** Writes nothing a program can observe: every `EFFECT_NONE` and `EFFECT_READ` entry, and a few more. */
+  Nothing = 0,
+  /** Writes memory or external state a caller could observe. The default for `EFFECT_WRITE`. */
+  Shared = 1,
+  /** Prints to fd 2 and `_exit`s: no user memory is written, and no caller runs again to look. */
+  Panic = 2,
+  /** Writes only the arena and the fresh block it answers, or a header its caller already counted. */
+  Alloc = 3,
+}
 
 export class RuntimeFunction {
   name: string
@@ -111,8 +114,8 @@ export class RuntimeFunction {
   intrinsic: boolean
   /** Never returns to the caller (`nish_exit`); callers lose `willreturn`. */
   noreturn: boolean
-  /** One of the `WRITES_*` classes. Whatever writes is `WRITES_SHARED` until its entry says why not. */
-  writes: i32
+  /** One of the `WRITES_*` classes. Whatever writes is `Writes.Shared` until its entry says why not. */
+  writes: Writes
 
   constructor(name: string, signature: string, attrs: string[], effect: i32) {
     this.name = name
@@ -121,11 +124,11 @@ export class RuntimeFunction {
     this.effect = effect
     this.intrinsic = false
     this.noreturn = false
-    this.writes = effect === EFFECT_WRITE ? WRITES_SHARED : WRITES_NOTHING
+    this.writes = effect === EFFECT_WRITE ? Writes.Shared : Writes.Nothing
   }
 
   sharedWrite(): boolean {
-    return this.writes === WRITES_SHARED
+    return this.writes === Writes.Shared
   }
 }
 
@@ -215,7 +218,7 @@ export class RuntimeTable {
   }
 
   /** `add`, with the `WRITES_*` class narrowed from the default; the line above the call says why. */
-  addWrites(writes: i32, fn: RuntimeFunction): void {
+  addWrites(writes: Writes, fn: RuntimeFunction): void {
     fn.writes = writes
     this.add(fn)
   }
@@ -241,7 +244,7 @@ export class RuntimeTable {
     // The slow path of the inline allocator: it moves the arena to a new chunk
     // and answers a block nobody else holds, which is an allocation and nothing
     // more (`writesShared` in attributes.ts gives `nish_alloc_struct` the same answer).
-    this.addWrites(WRITES_ALLOC, grow)
+    this.addWrites(Writes.Alloc, grow)
     this.add(plain("nish_reset_arena", "declare void @nish_reset_arena()", EFFECT_WRITE))
     this.add(plain("nish_free_arena", "declare void @nish_free_arena()", EFFECT_WRITE))
     // WP37: the sandbox the `--sandbox` wrapper installs (runtime/runtime-sandbox.c).
@@ -250,7 +253,7 @@ export class RuntimeTable {
     // WP6, arena scopes. A mark is the absolute bump address (`buf + off`), 0 while the arena is empty.
     // `EFFECT_WRITE` so nothing is reordered across it, but it only reads the bump position.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain("nish_arena_mark", "declare noundef i64 @nish_arena_mark()", EFFECT_WRITE)
     )
     // Rewinds to a mark: same chunk -> reset the offset; an older chunk -> free the newer ones first.
@@ -292,7 +295,7 @@ export class RuntimeTable {
     this.add(growsBuilder("nish_builder_append_f64", ", double noundef"))
     this.add(growsBuilder("nish_builder_append_builder", `, ${BUILDER_REF}`))
     const toStringDecl = `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`
-    this.addWrites(WRITES_ALLOC, mayNotReturn("nish_builder_to_string", toStringDecl, EFFECT_WRITE))
+    this.addWrites(Writes.Alloc, mayNotReturn("nish_builder_to_string", toStringDecl, EFFECT_WRITE))
     this.add(plain("nish_builders_release", "declare void @nish_builders_release(i32 noundef)", EFFECT_WRITE))
     // WP49 stage 5: the executor (runtime/runtime-async.c), linked only for IR
     // that declares one of these (scripts/build.sh's `async_wanted`). Every
@@ -410,7 +413,7 @@ export class RuntimeTable {
     this.add(plain("nish_errno_ptr", "declare nonnull i32* @nish_errno_ptr()", EFFECT_NONE))
     // Reads the offset, and writes nothing, as `nish_arena_mark` does.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain("nish_arena_used", "declare noundef i64 @nish_arena_used()", EFFECT_WRITE)
     )
     // WP9 call-site reclaim: rewinds to a mark while keeping the newest block,
@@ -432,7 +435,7 @@ export class RuntimeTable {
     // length the program's input decides, exits as an allocation failure does
     // (RT-2). Running out of memory is not counted: the allocator keeps it.
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_str_new",
         "declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef)",
@@ -440,7 +443,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       mayNotReturn(
         "nish_str_concat",
         `declare noalias noundef nonnull align 8 i8* @nish_str_concat(${STR_NOCAP}, ${STR_NOCAP})`,
@@ -590,7 +593,7 @@ export class RuntimeTable {
     )
     this.add(plain("nish_print", `declare void @nish_print(${STR_NOCAP})`, EFFECT_WRITE))
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_str_from_i32",
         "declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef)",
@@ -598,7 +601,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_str_from_f64",
         "declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef)",
@@ -607,7 +610,7 @@ export class RuntimeTable {
     )
     // WP7: i64 strings, Math.random, process, files.
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_str_from_i64",
         "declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef)",
@@ -618,7 +621,7 @@ export class RuntimeTable {
     // the call site rather than getting three more symbols of their own, which
     // is what keeps `runtime.c` inside its `.text` budget.
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_str_from_u64",
         "declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef)",
@@ -724,7 +727,7 @@ export class RuntimeTable {
     // That one store is per thread, and no program in the language can read it,
     // so it writes nothing a caller could observe.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain(
         "nish_parse_number",
         `declare noundef double @nish_parse_number(${STR_NOCAP}, i32 noundef)`,
@@ -1344,7 +1347,7 @@ export class RuntimeTable {
     // counts that store at the `push`, where it can tell a shared array from the
     // function's own stack one. What is left is the fresh storage: an allocation.
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       plain(
         "nish_array_grow",
         "declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef)",
@@ -1357,7 +1360,7 @@ export class RuntimeTable {
     // `willreturn`: a length past 2^31 - 1, or a block that overflows, both
     // decided by the caller's input, exits as an allocation failure does (RT-7).
     this.addWrites(
-      WRITES_ALLOC,
+      Writes.Alloc,
       mayNotReturn(
         "nish_alloc_array",
         "declare noalias noundef nonnull align 8 %struct.nish_array* @nish_alloc_array(i64 noundef, i64 noundef)",
@@ -1374,7 +1377,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panic.noreturn = true
-    this.addWrites(WRITES_PANIC, panic)
+    this.addWrites(Writes.Panic, panic)
     // WP67 S4: `r.expect(message)` on an error with a text or an `Error`:
     // the message, the error and each cause, written in pieces from the
     // stack, then `exit(1)`. The text, the head link and `Failure`'s class
@@ -1386,7 +1389,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panicChain.noreturn = true
-    this.addWrites(WRITES_PANIC, panicChain)
+    this.addWrites(Writes.Panic, panicChain)
     // Bounds-check failure: prints "index out of range: <idx> >= <len>" and exits 1.
     const panicIndex = new RuntimeFunction(
       "nish_panic_index",
@@ -1395,7 +1398,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panicIndex.noreturn = true
-    this.addWrites(WRITES_PANIC, panicIndex)
+    this.addWrites(Writes.Panic, panicIndex)
     // `slice` range-check failure (WP15 section 4): prints "slice out of range:
     // [<start>, <end>) of length <len>" and exits 1. Its own symbol rather than
     // `nish_panic_index` because a reversed pair is as common a mistake as an
@@ -1407,7 +1410,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panicSlice.noreturn = true
-    this.addWrites(WRITES_PANIC, panicSlice)
+    this.addWrites(Writes.Panic, panicSlice)
     // Division failure: "attempt to divide by zero" (true) or "... with overflow" (false), exit 1.
     const panicDiv = new RuntimeFunction(
       "nish_panic_div",
@@ -1416,7 +1419,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panicDiv.noreturn = true
-    this.addWrites(WRITES_PANIC, panicDiv)
+    this.addWrites(Writes.Panic, panicDiv)
     // Checked signed arithmetic: "attempt to add with overflow" (0), subtract
     // (1), multiply (2) or negate (3), exit 1. The same shape and attributes
     // as the division panic, because it is the same kind of failed check.
@@ -1435,7 +1438,7 @@ export class RuntimeTable {
       EFFECT_WRITE
     )
     panicOverflow.noreturn = true
-    this.addWrites(WRITES_PANIC, panicOverflow)
+    this.addWrites(Writes.Panic, panicOverflow)
     // WP29 P1, runtime/runtime-parallel.c: how a `parallelMapInto` or a
     // `parallelReduce` becomes several threads (`src/features/parallel/emit.ts`). It
     // calls `body(lo, hi, ctx)` once per chunk, so it does whatever the body
@@ -1489,7 +1492,7 @@ export class RuntimeTable {
     // language admits in a task, and only through `lock()` (`src/features/parallel/parallel.ts`,
     // R6), so it is not a shared write a task's rules would refuse.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_mutex_wait",
         "declare void @nish_mutex_wait(i32* noundef nonnull)",
@@ -1505,7 +1508,7 @@ export class RuntimeTable {
     // receive waits, and the send and the count take the channel's lock, so
     // none is `willreturn`.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_channel_send",
         "declare void @nish_channel_send(i64* noundef nonnull, i64 noundef)",
@@ -1514,7 +1517,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_channel_count",
         "declare void @nish_channel_count(i64* noundef nonnull, i64 noundef)",
@@ -1523,7 +1526,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_channel_receive",
         "declare noundef i32 @nish_channel_receive(i64* noundef nonnull, i64* noundef nonnull)",
@@ -1545,7 +1548,7 @@ export class RuntimeTable {
     // is a shared write a task's rules would refuse. None waits; the guard's
     // store takes a lock of its own for the moment it holds it.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_out",
         "declare i8* @nish_cross_out(i8* noundef, i64 noundef, i64 noundef)",
@@ -1554,7 +1557,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_send",
         "declare noundef nonnull i8* @nish_cross_send(i8* noundef nonnull)",
@@ -1563,7 +1566,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_in",
         "declare i8* @nish_cross_in(i8* noundef, i64 noundef)",
@@ -1572,7 +1575,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_keep",
         "declare i8* @nish_cross_keep(i8* noundef, i64 noundef, i64 noundef)",
@@ -1581,7 +1584,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_begin",
         "declare void @nish_cross_begin(i8* noundef nonnull, i8** noundef)",
@@ -1590,7 +1593,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_end",
         "declare void @nish_cross_end(i8* noundef nonnull)",
@@ -1599,7 +1602,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_cross_adopt",
         "declare void @nish_cross_adopt(i8* noundef, i8* noundef nonnull, i64 noundef)",
@@ -1608,7 +1611,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_guard_keep",
         "declare noundef i8* @nish_guard_keep(i8* noundef, i8* noundef)",
@@ -1620,7 +1623,7 @@ export class RuntimeTable {
     // nish.h publishes. It caches the answer in a word of its own, which no
     // program can observe.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain("nish_cpu_count", "declare noundef i64 @nish_cpu_count()", EFFECT_WRITE)
     )
     // WP34 N12, runtime-os.c: the reading `nish_cpu_count` caches, made on
@@ -1629,11 +1632,11 @@ export class RuntimeTable {
     // the host and stores nothing a program can observe; `EFFECT_WRITE` keeps
     // two reads apart for `nish_monotonic_nanos`'s reason.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain("nish_cpu_online", "declare noundef i64 @nish_cpu_online()", EFFECT_WRITE)
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       plain("nish_total_memory", "declare noundef i64 @nish_total_memory()", EFFECT_WRITE)
     )
     // `setNice`, `setIdlePriority` and `setCpuAffinity`, runtime-os.c: each
@@ -1746,7 +1749,7 @@ export class RuntimeTable {
     // drop the pair, or move a load or a store of memory a call can reach out
     // of it. The bit is the thread's own, so the write is not a shared one.
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_dit_enter",
         "declare i32 @nish_dit_enter()",
@@ -1755,7 +1758,7 @@ export class RuntimeTable {
       )
     )
     this.addWrites(
-      WRITES_NOTHING,
+      Writes.Nothing,
       new RuntimeFunction(
         "nish_dit_leave",
         "declare void @nish_dit_leave(i32 noundef)",

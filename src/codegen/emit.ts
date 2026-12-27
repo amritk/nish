@@ -30,7 +30,7 @@
 //     parameters at `emitFunction`, the `!dbg` location around every statement
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
-import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
+import { emitFailureSeam, failureSeamOf, FailureSeam } from "../features/failure/seams"
 import { ownedCloses } from "../features/handles/handles"
 import {
   emitCGlobalAssignment,
@@ -39,7 +39,7 @@ import {
 } from "../features/module-storage/c-globals"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
-import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import { secretRoleOf, SecretCall } from "../features/secret/secret"
 import { emitRegionBody } from "../features/region/emit"
 import { isRegionIntrinsic, regionRoleIn } from "../features/region/check"
 import { builderRoleIn, isBuilderIntrinsic, isTemplateAppend } from "../features/builder/check"
@@ -55,7 +55,6 @@ import { emitShmWindowBody } from "../features/shm-window/emit"
 import { isShmWindowIntrinsic, shmWindowRole } from "../features/shm-window/window"
 import { emitJsonParts, emitJsonRoute, JsonPart } from "../features/json/emit"
 import {
-  ASYNC_AWAIT,
   AsyncRegistry,
   emitAsyncCall,
   emitAsyncMain,
@@ -67,6 +66,7 @@ import {
   isAwaitAllDeclaration,
   suspends,
   transformAsync,
+  AsyncCall,
 } from "../features/async/emit"
 import { jsonRouteOf } from "../features/json/typed"
 import { isExecutorCall } from "../checker/nish-modules"
@@ -229,9 +229,7 @@ import {
 } from "../features/accumulate/emit"
 import {
   AES_HW,
-  AES_SEAM_NONE,
   aesKernelOf,
-  BYTES_WALK_NONE,
   bytesWalkOf,
   CHACHA20_HW,
   CHACHA20_KERNEL,
@@ -251,6 +249,8 @@ import {
   isSha256Seam,
   SHA256_HW,
   SHA256_KERNEL,
+  BytesWalk,
+  AesSeam,
 } from "../features/simd/kernels"
 import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
@@ -263,13 +263,12 @@ import { irEscapeInto, StringBuilder } from "../support/strings"
 
 import {
   CheckedProgram,
-  FUSE_NONE,
   FunctionSig,
-  JSON_NONE,
-  MAP_NONE,
-  MAP_STORED_KEY,
-  ROLE_CONSTRUCTOR,
   StructInfo,
+  JsonCall,
+  FunctionRole,
+  FuseRole,
+  MapCall,
 } from "../checker/program"
 import {
   ARENA_GLOBAL,
@@ -287,7 +286,7 @@ import {
   inlineRefAllocator,
   RuntimeTable,
 } from "./runtime"
-import { Local, STORAGE_PARAM } from "../checker/symbols"
+import { Local, Storage } from "../checker/symbols"
 import {
   cExtendsNarrow,
   HARDENING_ATTRS,
@@ -297,7 +296,6 @@ import {
   zeroBasedLinks,
 } from "./target"
 import {
-  ABI_HOST,
   accessAlign,
   isForeignBuffer,
   isHostWindow,
@@ -306,6 +304,7 @@ import {
   T_STRING,
   T_VOID,
   TypeTable,
+  CallAbi,
 } from "../checker/types"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
 import {
@@ -549,18 +548,18 @@ export class Emitter {
   constructors: string[]
   /** WP49: what the modules know of each other's async frames (`src/features/async/emit.ts`). */
   asyncRegistry: AsyncRegistry
-  /** How the next call to a suspending function lowers: `ASYNC_AWAIT`, `ASYNC_SPAWN` or `ASYNC_ALL`. */
-  asyncMode: i32
-  /** Under `ASYNC_ALL`, the group and the member the call takes its place in. */
+  /** How the next call to a suspending function lowers: `AsyncCall.Await`, `AsyncCall.Spawn` or `AsyncCall.All`. */
+  asyncMode: AsyncCall
+  /** Under `AsyncCall.All`, the group and the member the call takes its place in. */
   asyncGroup: i32
   asyncMember: i32
   /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
   cExtends: boolean
-  /** Under `ASYNC_ALL`, each member's frame head, operand count and ABI, for the answers. */
+  /** Under `AsyncCall.All`, each member's frame head, operand count and ABI, for the answers. */
   asyncHeads: string[]
   asyncCounts: i32[]
-  asyncAbis: i32[]
-  /** Under `ASYNC_ALL`, each member's lane slot: its region's handle while it waits, else 0. */
+  asyncAbis: CallAbi[]
+  /** Under `AsyncCall.All`, each member's lane slot: its region's handle while it waits, else 0. */
   asyncLanes: string[]
   /** The poll block of each await of the function being emitted, in state order. */
   asyncPolls: string[]
@@ -586,7 +585,7 @@ export class Emitter {
     this.current = new FunctionFacts(noNames, 0)
     this.currentSig = null
     this.asyncRegistry = new AsyncRegistry()
-    this.asyncMode = ASYNC_AWAIT
+    this.asyncMode = AsyncCall.Await
     this.asyncGroup = 0
     this.asyncMember = 0
     this.asyncHeads = []
@@ -696,7 +695,7 @@ export class Emitter {
     for (const sig of this.program.functions) {
       // Typed JSON: an instantiation of `jsonDecode` or `jsonEncode` is never
       // called, because every call of one is written out where it stands.
-      if (sig.definedIn(this.program.source) && jsonRouteOf(sig) === JSON_NONE) {
+      if (sig.definedIn(this.program.source) && jsonRouteOf(sig) === JsonCall.None) {
         // WP27 S1: a declared C function is a `declare`, not a `define`. It is
         // never an instantiation either — a foreign declaration cannot be
         // generic — so it needs none of the side-table installing below.
@@ -934,7 +933,7 @@ export class Emitter {
       i = i + 1
     }
     // A constructor stores the field initializers before its body runs.
-    if (sig.role === ROLE_CONSTRUCTOR) {
+    if (sig.role === FunctionRole.Constructor) {
       emitConstructorPrologue(this, sig)
     }
     const body = sig.decl.kind === NodeKind.Constructor ? sig.decl.children[1] : sig.decl.children[3]
@@ -957,7 +956,7 @@ export class Emitter {
     }
     if (sig.isDispatcher() && sig.refMembers.length === 0) {
       emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
-    } else if (secretRoleOf(sig) === SECRET_WIPE) {
+    } else if (secretRoleOf(sig) === SecretCall.Wipe) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
       emitRegionBody(this, sig, regionRoleIn(this.program, sig)) // WP46
@@ -1192,7 +1191,7 @@ export class Emitter {
     // `-g`: an artificial subprogram at the user's `main`, so `break main` lands somewhere sensible.
     const debug = this.debug
     if (debug !== null) {
-      debug.beginFunction(fn, userMain, true, "main", ABI_HOST)
+      debug.beginFunction(fn, userMain, true, "main", CallAbi.Host)
     }
     // WP37: the check comes first, before anything the program runs, so a C
     // library that skipped `.preinit_array` never runs the program unconfined.
@@ -1413,11 +1412,11 @@ export class Emitter {
       params.push(
         isForeignBuffer(this.table, type) || this.table.isFnRef(type)
           ? "i8*"
-          : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
+          : foreignExtended(this.llvmAbi(type, CallAbi.Host), type, false)
       )
       i = i + 1
     }
-    const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
+    const result = this.foreignResult(this.llvmAbi(sig.returnType, CallAbi.Host), sig.returnType)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -1499,7 +1498,7 @@ export class Emitter {
         body.push(line)
       }
     }
-    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const result = this.llvmAbi(sig.returnType, CallAbi.Host)
     const extended = foreignExtended(result, sig.returnType, true)
     const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
     if (result === "void") {
@@ -1533,7 +1532,7 @@ export class Emitter {
       named.push(`${params[i]} %p${i}`)
       i = i + 1
     }
-    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const result = this.llvmAbi(sig.returnType, CallAbi.Host)
     const body = result === "void" ? "  ret void" : `  ret ${result} zeroinitializer`
     return `define weak ${result} @${sig.name}(${named.join(", ")}) {\nentry:\n${body}\n}`
   }
@@ -1579,7 +1578,7 @@ export class Emitter {
       `"wasm-import-module"="${module}"`,
       `"wasm-import-name"="${sig.name}"`,
     ])
-    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const result = this.llvmAbi(sig.returnType, CallAbi.Host)
     const extended = foreignExtended(result, sig.returnType, true)
     return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
   }
@@ -1604,7 +1603,7 @@ export class Emitter {
   }
 
   hostAbi(type: i32): string {
-    const abi = this.llvmAbi(type, ABI_HOST)
+    const abi = this.llvmAbi(type, CallAbi.Host)
     return foreignExtended(abi, type, false)
   }
 
@@ -1614,7 +1613,7 @@ export class Emitter {
     const optimize = this.opts.optimizeAttributes
     // A function another module defines is visible outside it, so it takes
     // that ABI whatever this module's view of its signature says.
-    const abi = sig.foreign() ? ABI_HOST : this.table.resultAbi(true, sig.described)
+    const abi = sig.foreign() ? CallAbi.Host : this.table.resultAbi(true, sig.described)
     const params: string[] = []
     let i = 0
     while (i < sig.paramNames.length) {
@@ -2340,7 +2339,7 @@ export class Emitter {
     }
     const local = this.program.nodeLocals[expr.id]
     if (local !== null) {
-      if (local.storage === STORAGE_PARAM) {
+      if (local.storage === Storage.Param) {
         // WP17: a by-value `Result` parameter *is* a pointer to the object the
         // prologue unpacked it into, so the name lowers to that value.
         const object = this.paramObject(local.name)
@@ -2449,7 +2448,7 @@ export class Emitter {
   emitCall(expr: Node): string {
     // WP49: the mode `spawn` or `awaitAll` set is this call's alone, never its arguments'.
     const asyncMode = this.asyncMode
-    this.asyncMode = ASYNC_AWAIT
+    this.asyncMode = AsyncCall.Await
     const callee = expr.children[0]
     if (callee.kind === NodeKind.Member && !receiverIsValue(this.program, callee.children[0])) {
       // `Math.atan2`, `Math.tan` and `Math.hypot` are calls into `std/math.ts`
@@ -2463,7 +2462,7 @@ export class Emitter {
       if (this.table.isResult(receiver)) {
         return emitResultMethod(this, expr, receiver) // WP16
       }
-      if (this.program.fusion.roleOf(expr.id) !== FUSE_NONE) {
+      if (this.program.fusion.roleOf(expr.id) !== FuseRole.None) {
         return emitFusedCall(this, expr) // WP32 S5: a fused `has`, `set` or `add`
       }
       if (isScopeJoinCall(this, expr)) {
@@ -2515,7 +2514,7 @@ export class Emitter {
     }
     const args = expr.children[1]
     // WP32: `storedKey` is the key as an entry stores it, lowered in place.
-    if (mapIntrinsicOf(sig) === MAP_STORED_KEY) {
+    if (mapIntrinsicOf(sig) === MapCall.StoredKey) {
       return emitStoredKey(this, sig, args.children[0])
     }
     const operands: string[] = []
@@ -2597,7 +2596,7 @@ export class Emitter {
       return emitAsyncCall(this, expr, sig, operandTypes, operandValues, calleeAbi, asyncMode)
     }
     // WP32: `hashKey` and `sameKey` are lowered in place, per key type.
-    if (mapIntrinsicOf(sig) !== MAP_NONE) {
+    if (mapIntrinsicOf(sig) !== MapCall.None) {
       return emitMapIntrinsic(this, sig, operandValues)
     }
     // WP29 P2: inside a `spawn` instance, the call to `runTask` becomes a
@@ -2639,7 +2638,7 @@ export class Emitter {
     const keepMark =
       keepSize >= 0 ? this.fn.emitValue(`call i64 ${this.useRuntime("nish_arena_mark")}()`) : ""
     // Typed JSON: the code written from the class's fields (`src/features/json/emit.ts`).
-    if (jsonRouteOf(sig) !== JSON_NONE) {
+    if (jsonRouteOf(sig) !== JsonCall.None) {
       const routed = emitJsonRoute(this, sig, operandValues)
       if (keepSize < 0) {
         return routed
@@ -2654,7 +2653,7 @@ export class Emitter {
     // WP38 S6a: `nish/bytes`'s walks are kernels and a `memmove`, which
     // allocate nothing either.
     const bytesWalk = bytesWalkOf(this.program, sig)
-    if (bytesWalk !== BYTES_WALK_NONE) {
+    if (bytesWalk !== BytesWalk.None) {
       return emitBytesKernel(this, bytesWalk, operandValues)
     }
     if (isRegexScanWalk(this.program, sig)) {
@@ -2663,7 +2662,7 @@ export class Emitter {
     // WP67 S2: `std/failure`'s seams are a load and a compare
     // (`src/features/failure/seams.ts`), which allocate nothing either.
     const failureSeam = failureSeamOf(this.program, sig)
-    if (failureSeam !== FAILURE_SEAM_NONE) {
+    if (failureSeam !== FailureSeam.None) {
       return emitFailureSeam(this, failureSeam, sig, operandValues)
     }
     // `nish/json`'s f64 walk is a kernel that writes into the array and
@@ -2683,7 +2682,7 @@ export class Emitter {
     let kernelJoin: IRBlock | null = null
     if (!isWasmBuild(this.opts)) {
       const aesSeam = isAesSeam(this.program, sig)
-      if (aesSeam !== AES_SEAM_NONE) {
+      if (aesSeam !== AesSeam.None) {
         kernelJoin = this.emitKernelArm(AES_HW, aesKernelOf(aesSeam), "aes", operands, false)
       } else if (isSha256Seam(this.program, sig)) {
         kernelJoin = this.emitKernelArm(SHA256_HW, SHA256_KERNEL, "sha256", operands, true)
@@ -2863,7 +2862,7 @@ export class Emitter {
    * method call, which builds its operands itself (`emitCall` in
    * `src/codegen/classes.ts`).
    */
-  captureOperands(sig: FunctionSig, abi: i32): string[] {
+  captureOperands(sig: FunctionSig, abi: CallAbi): string[] {
     const types = this.captureParamTypes(sig, abi)
     const slots = capturesOf(sig)
     const out: string[] = []
@@ -2881,7 +2880,7 @@ export class Emitter {
    * captures are parameters of its signature already, and for every function
    * that was given no capturing arrow.
    */
-  captureParamTypes(sig: FunctionSig, abi: i32): string[] {
+  captureParamTypes(sig: FunctionSig, abi: CallAbi): string[] {
     const out: string[] = []
     if (sig.lifted) {
       return out
@@ -2903,7 +2902,7 @@ export class Emitter {
    * parameter too, and it gets the arrow parameter's attributes. Otherwise
    * nothing is claimed but `noundef`.
    */
-  captureParamAttributes(sig: FunctionSig, abi: i32): string[][] {
+  captureParamAttributes(sig: FunctionSig, abi: CallAbi): string[][] {
     const out: string[][] = []
     if (sig.lifted) {
       return out
@@ -2940,7 +2939,7 @@ export class Emitter {
     const host = arrow.captureHost
     if (caller !== null && host !== null && host === caller && slot.index < arrow.captures.length) {
       const local = arrow.captures[slot.index]
-      if (local.storage === STORAGE_PARAM) {
+      if (local.storage === Storage.Param) {
         return paramValue(local.name)
       }
       const ty = this.llvm(local.type)
@@ -2977,7 +2976,7 @@ export class Emitter {
   }
 
   /** The LLVM type at a call boundary: `i64` for a `Result` the ABI packs (WP17). */
-  llvmAbi(type: i32, abi: i32): string {
+  llvmAbi(type: i32, abi: CallAbi): string {
     return this.table.llvmAbiType(type, abi)
   }
 

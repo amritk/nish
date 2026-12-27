@@ -28,13 +28,12 @@ import {
   CheckedProgram,
   FunctionSig,
   OwnedField,
-  ROLE_CONSTRUCTOR,
-  ROLE_FUNCTION,
-  STRUCT_CLASS,
   StructInfo,
+  StructKind,
+  FunctionRole,
 } from "../../checker/program"
 import { isNativePointer } from "../../checker/structs"
-import { Local, sourceLocal, STORAGE_PARAM } from "../../checker/symbols"
+import { Local, sourceLocal, Storage } from "../../checker/symbols"
 import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../../checker/types"
 import {
   fieldTaking,
@@ -246,7 +245,7 @@ const lenderCloses = (walk: TieWalk, tie: Tie, root: Node, since: i32): string =
       ? ""
       : fieldCloses(walk, info, ownerFieldNamed(info, thisField(tie.lender)))
   }
-  if (local !== null && local.storage === STORAGE_PARAM) {
+  if (local !== null && local.storage === Storage.Param) {
     // A lent parameter outlives the call, and the caller ties what the call
     // gives back to it. One a constructor takes is a field from then on.
     const at = info === null ? -1 : fieldTakingName(info, root.text)
@@ -330,7 +329,7 @@ const mayPoint = (walk: TieWalk, type: i32, seen: i32[]): boolean => {
   if (
     info === null ||
     info.handle ||
-    info.kind !== STRUCT_CLASS ||
+    info.kind !== StructKind.Class ||
     isNativePointer(table, bare) ||
     handleOf(walk.program, table, bare) !== null
   ) {
@@ -724,10 +723,10 @@ const hasUsing = (node: Node): boolean =>
 /** Whether `sig` gives a handle that outlives its body: a function that returns one, or a handle class's constructor. */
 const buildsHandle = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
   const owner = sig.owner
-  if (sig.role === ROLE_CONSTRUCTOR) {
+  if (sig.role === FunctionRole.Constructor) {
     return owner !== null && owner.handle
   }
-  return sig.role === ROLE_FUNCTION && signatureHandle(program, table, sig.returnType) !== null
+  return sig.role === FunctionRole.Free && signatureHandle(program, table, sig.returnType) !== null
 }
 
 /**
@@ -755,7 +754,7 @@ export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFin
     if (instance !== null) {
       program.enterInstance(instance)
     }
-    const built: StructInfo | null = builds && sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
+    const built: StructInfo | null = builds && sig.role === FunctionRole.Constructor ? sig.owner : null
     const walk = new TieWalk(program, table, out, body, built)
     settleTies(walk)
     checkUsings(walk)

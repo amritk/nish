@@ -64,8 +64,6 @@ import {
   cType,
   ExternalFunction,
   jsExportName,
-  POS_PARAM,
-  POS_RETURN,
   pushAll,
   resultDefinitions,
   spaceAfter,
@@ -73,6 +71,7 @@ import {
   tsSignatureLine,
   TypedView,
   typedView,
+  AbiPosition,
 } from "./abi"
 import {
   K_RESULT,
@@ -124,10 +123,12 @@ const napiStartsWithVowel = (noun: string): boolean => {
 // How a JS value becomes a parameter of this type. stage0's `src/` writes the lines
 // with a closure per shape; here the shape is a tag and the switch in
 // `readerLines` writes them.
-const READ_SCALAR: i32 = 0
-const READ_STRING: i32 = 1
-const READ_RESULT: i32 = 2
-const READ_VIEW: i32 = 3
+enum NapiRead {
+  Scalar = 0,
+  String = 1,
+  Result = 2,
+  View = 3,
+}
 
 /** The double-to-float conversion: a call rather than a cast, defined by the shim itself. */
 const F32_HELPER: string = "nish_napi_f32"
@@ -259,7 +260,7 @@ const napiScalarGet = (s: ScalarReader, value: string, dest: string): string => 
 }
 
 export class Reader {
-  kind: i32
+  kind: NapiRead
   /** The JS type named in the TypeError. */
   jsType: string
   /** Needs the shared `napi_valuetype type` local. */
@@ -268,17 +269,17 @@ export class Reader {
   arena: boolean
   /** Reads an `f32` somewhere, so the shim needs the `nish_napi_f32` helper. */
   usesF32: boolean
-  /** `READ_SCALAR`: the getter and the C declaration. */
+  /** `NapiRead.Scalar`: the getter and the C declaration. */
   scalar: ScalarReader | null
-  /** `READ_VIEW`: the typed array, and the `const nish_array *` the callee takes. */
+  /** `NapiRead.View`: the typed array, and the `const nish_array *` the callee takes. */
   view: TypedView | null
   cDecl: string
-  /** `READ_RESULT`: the packed word, and the reader for each arm (`null` ok arm = `Result<void, E>`). */
+  /** `NapiRead.Result`: the packed word, and the reader for each arm (`null` ok arm = `Result<void, E>`). */
   word: string
   okScalar: ScalarReader | null
   errScalar: ScalarReader | null
   /**
-   * `READ_SCALAR` for a ranged parameter (WP31 §9): the double read is checked
+   * `NapiRead.Scalar` for a ranged parameter (WP31 §9): the double read is checked
    * against `[lo, hi]`, which `interval` spells for the message; `""` for any
    * other parameter.
    */
@@ -286,7 +287,7 @@ export class Reader {
   lo: i32
   hi: i32
 
-  constructor(kind: i32, jsType: string, usesTypeof: boolean, arena: boolean) {
+  constructor(kind: NapiRead, jsType: string, usesTypeof: boolean, arena: boolean) {
     this.kind = kind
     this.jsType = jsType
     this.usesTypeof = usesTypeof
@@ -310,13 +311,13 @@ const napiReader = (table: TypeTable, t: i32, written: boolean): Reader | null =
   }
   const scalar = napiScalarReader(table, t)
   if (scalar !== null) {
-    const out = new Reader(READ_SCALAR, scalar.jsType, true, false)
+    const out = new Reader(NapiRead.Scalar, scalar.jsType, true, false)
     out.scalar = scalar
     out.usesF32 = table.kindOf(t) === T_F32
     return out
   }
   if (table.kindOf(t) === T_STRING) {
-    return new Reader(READ_STRING, "string", true, true)
+    return new Reader(NapiRead.String, "string", true, true)
   }
   // WP17: a `Result` the ABI packs is read from the object JS models it with,
   // `{ ok: true, value }` / `{ ok: false, error }` — the same shape the shim
@@ -327,9 +328,9 @@ const napiReader = (table: TypeTable, t: i32, written: boolean): Reader | null =
   }
   const view = typedView(table, t)
   if (view !== null) {
-    const out = new Reader(READ_VIEW, view.ctor, false, true)
+    const out = new Reader(NapiRead.View, view.ctor, false, true)
     out.view = view
-    out.cDecl = cType(table, t, POS_PARAM, written)
+    out.cDecl = cType(table, t, AbiPosition.Param, written)
     return out
   }
   return null
@@ -353,7 +354,7 @@ const napiRangedReader = (table: TypeTable, t: i32): Reader => {
     "",
     false
   )
-  const out = new Reader(READ_SCALAR, scalar.jsType, true, false)
+  const out = new Reader(NapiRead.Scalar, scalar.jsType, true, false)
   out.scalar = scalar
   out.interval = `[${table.rangeLo(t)}, ${table.rangeHi(t)}]`
   out.lo = table.rangeLo(t)
@@ -390,7 +391,7 @@ const napiResultReader = (table: TypeTable, t: i32): Reader | null => {
   if (value !== null && value.lossless) {
     return null
   }
-  const out = new Reader(READ_RESULT, "Result object", false, false)
+  const out = new Reader(NapiRead.Result, "Result object", false, false)
   out.word = cResultWord(table, t)
   // A `null` ok arm is the no-op of `Result<void, E>`: there is nothing to read.
   out.okScalar = value
@@ -403,26 +404,28 @@ const napiResultReader = (table: TypeTable, t: i32): Reader | null => {
 // handed a promise back -- reject that promise. stage0's `src/` picks this with a closure
 // per wrapper; a mode is what the language has instead, and the three spell the
 // same three failing returns.
-const FAIL_THROW: i32 = 0
-const FAIL_RELEASE: i32 = 1
-const FAIL_REJECT: i32 = 2
+enum NapiFail {
+  Throw = 0,
+  Release = 1,
+  Reject = 2,
+}
 
-const napiFailCall = (mode: i32, message: string): string => {
-  if (mode === FAIL_RELEASE) {
+const napiFailCall = (mode: NapiFail, message: string): string => {
+  if (mode === NapiFail.Release) {
     return `nish_napi_fail_at(env, mark, "${message}")`
   }
-  if (mode === FAIL_REJECT) {
+  if (mode === NapiFail.Reject) {
     return `nish_napi_reject(env, nish_deferred, nish_promise, "${message}")`
   }
   return `nish_napi_fail(env, "${message}")`
 }
 
 /** `napiFailCall` for an argument outside its range: the same three returns, with a RangeError. */
-const napiRangeFailCall = (mode: i32, message: string): string => {
-  if (mode === FAIL_RELEASE) {
+const napiRangeFailCall = (mode: NapiFail, message: string): string => {
+  if (mode === NapiFail.Release) {
     return `nish_napi_range_fail_at(env, mark, "${message}")`
   }
-  if (mode === FAIL_REJECT) {
+  if (mode === NapiFail.Reject) {
     return `nish_napi_range_reject(env, nish_deferred, nish_promise, "${message}")`
   }
   return `nish_napi_range_fail(env, "${message}")`
@@ -439,7 +442,7 @@ const pushReaderLines = (
   c: string,
   i: i32,
   what: string,
-  mode: i32,
+  mode: NapiFail,
   json: boolean
 ): void => {
   for (const line of napiReaderLines(r, c, i, what, mode, json)) {
@@ -451,10 +454,17 @@ const pushReaderLines = (
  * Declaration and conversion lines for parameter `c` read from `argv[i]`.
  * `what` is `<fn>: argument <n> (<name>)`, which every message here opens with.
  */
-const napiReaderLines = (r: Reader, c: string, i: i32, what: string, mode: i32, json: boolean): string[] => {
+const napiReaderLines = (
+  r: Reader,
+  c: string,
+  i: i32,
+  what: string,
+  mode: NapiFail,
+  json: boolean
+): string[] => {
   const lines: string[] = []
   switch (r.kind) {
-    case READ_SCALAR: {
+    case NapiRead.Scalar: {
       const scalar = r.scalar
       if (scalar === null) {
         process.exit(internalErrorFor("napi: scalar reader without a scalar", json))
@@ -479,7 +489,7 @@ const napiReaderLines = (r: Reader, c: string, i: i32, what: string, mode: i32, 
       }
       return lines
     }
-    case READ_STRING: {
+    case NapiRead.String: {
       lines.push(`const nish_str *${c};`)
       lines.push(`if (napi_typeof(env, argv[${i}], &type) != napi_ok || type != napi_string)`)
       lines.push(`  return ${napiFailCall(mode, `${what} must be a string`)};`)
@@ -487,7 +497,7 @@ const napiReaderLines = (r: Reader, c: string, i: i32, what: string, mode: i32, 
       lines.push(`  return ${napiFailCall(mode, `${what} could not be converted`)};`)
       return lines
     }
-    case READ_RESULT: {
+    case NapiRead.Result: {
       const shape = `${what} must be { ok: true, value } or { ok: false, error }`
       const errScalar = r.errScalar
       if (errScalar === null) {
@@ -563,22 +573,24 @@ const napiReaderLines = (r: Reader, c: string, i: i32, what: string, mode: i32, 
 }
 
 // How a returned value becomes a JS value.
-const BOX_SCALAR: i32 = 0
-const BOX_STRING: i32 = 1
-const BOX_VIEW: i32 = 2
-const BOX_RESULT: i32 = 3
+enum NapiBox {
+  Scalar = 0,
+  String = 1,
+  View = 2,
+  Result = 3,
+}
 
 export class Boxer {
-  kind: i32
+  kind: NapiBox
   arena: boolean
-  /** `BOX_SCALAR`: the napi constructor, `napi_get_undefined` for `void`. */
+  /** `NapiBox.Scalar`: the napi constructor, `napi_get_undefined` for `void`. */
   scalar: string
   view: TypedView | null
-  /** `BOX_RESULT`: the constructor for each arm; `""` for a `void` success arm. */
+  /** `NapiBox.Result`: the constructor for each arm; `""` for a `void` success arm. */
   okBox: string
   errBox: string
 
-  constructor(kind: i32, arena: boolean) {
+  constructor(kind: NapiBox, arena: boolean) {
     this.kind = kind
     this.arena = arena
     this.scalar = ""
@@ -638,16 +650,16 @@ const napiBoxer = (table: TypeTable, t: i32): Boxer | null => {
   // WP31: a ranged result is an `int32_t` already inside its range.
   const scalar = table.isRanged(t) ? "napi_create_int32" : napiScalarBox(table, t)
   if (scalar.length > 0) {
-    const out = new Boxer(BOX_SCALAR, false)
+    const out = new Boxer(NapiBox.Scalar, false)
     out.scalar = scalar
     return out
   }
   if (table.kindOf(t) === T_STRING) {
-    return new Boxer(BOX_STRING, true)
+    return new Boxer(NapiBox.String, true)
   }
   const view = typedView(table, t)
   if (view !== null) {
-    const out = new Boxer(BOX_VIEW, true)
+    const out = new Boxer(NapiBox.View, true)
     out.view = view
     return out
   }
@@ -675,7 +687,7 @@ const napiResultBoxer = (table: TypeTable, t: i32): Boxer | null => {
   if (error.length === 0 || (!isVoidOk && value.length === 0)) {
     return null
   }
-  const out = new Boxer(BOX_RESULT, false)
+  const out = new Boxer(NapiBox.Result, false)
   out.okBox = value
   out.errBox = error
   return out
@@ -684,11 +696,11 @@ const napiResultBoxer = (table: TypeTable, t: i32): Boxer | null => {
 /** The napi call that puts the value in `&out`. */
 const napiBoxerCall = (box: Boxer, value: string, json: boolean): string => {
   switch (box.kind) {
-    case BOX_SCALAR:
+    case NapiBox.Scalar:
       return napiScalarBoxCall(box.scalar, value, "&out")
-    case BOX_STRING:
+    case NapiBox.String:
       return `napi_create_string_utf8(env, ${value}->data, ${value}->len, &out)`
-    case BOX_RESULT:
+    case NapiBox.Result:
       return `nish_napi_result(env, ${value}.ok != 0, payload, &out)`
     default: {
       const view = box.view
@@ -703,7 +715,7 @@ const napiBoxerCall = (box: Boxer, value: string, json: boolean): string => {
 /** Lines to emit before the boxing call (WP17: a `Result` boxes its payload first). */
 const napiBoxerPre = (box: Boxer, value: string): string[] => {
   const lines: string[] = []
-  if (box.kind !== BOX_RESULT) {
+  if (box.kind !== NapiBox.Result) {
     return lines
   }
   const okArm =
@@ -827,7 +839,7 @@ const napiAsyncSkipReason = (table: TypeTable, p: Plan): string | null => {
   // A by-value `Result` could cross -- it is scalars in a register -- but its
   // boxing is several `napi_*` calls deep, so it waits for a second cut rather
   // than being the one untested shape in the first.
-  if (p.box.kind === BOX_RESULT) {
+  if (p.box.kind === NapiBox.Result) {
     const shown = tsKeyword(table, sig.returnType)
     return `it returns ${shown}, and a by-value \`Result\` is not bridged asynchronously yet`
   }
@@ -873,12 +885,12 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  napi_deferred deferred;")
   let i = 0
   while (i < n) {
-    const t = cType(table, sig.paramTypes[i], POS_PARAM, false)
+    const t = cType(table, sig.paramTypes[i], AbiPosition.Param, false)
     lines.push(`  ${t}${spaceAfter(t)}${cParamName(sig.paramNames[i])};`)
     i = i + 1
   }
   if (!isVoid) {
-    const ret = cType(table, sig.returnType, POS_RETURN, false)
+    const ret = cType(table, sig.returnType, AbiPosition.Return, false)
     lines.push(`  ${ret}${spaceAfter(ret)}result;`)
   }
   lines.push(`} ${work};`)
@@ -929,10 +941,10 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     lines.push(`  size_t argc = ${n};`)
     lines.push(`  napi_value argv[${n}];`)
     lines.push("  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok)")
-    lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: cannot read arguments`)};`)
+    lines.push(`    return ${napiFailCall(NapiFail.Reject, `${jsName}: cannot read arguments`)};`)
     lines.push(`  if (argc < ${n})`)
     const plural = n === 1 ? "" : "s"
-    lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName} expects ${n} argument${plural}`)};`)
+    lines.push(`    return ${napiFailCall(NapiFail.Reject, `${jsName} expects ${n} argument${plural}`)};`)
     let usesTypeof = false
     for (const r of p.readers) {
       if (r.usesTypeof) {
@@ -958,12 +970,12 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   i = 0
   while (i < p.readers.length) {
     const what = `${jsName}: argument ${i + 1} (${sig.paramNames[i]})`
-    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, FAIL_REJECT, table.json)
+    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, NapiFail.Reject, table.json)
     i = i + 1
   }
   lines.push(`  ${work} *nish_w = (${work} *)malloc(sizeof *nish_w);`)
   lines.push("  if (nish_w == NULL)")
-  lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: out of memory`)};`)
+  lines.push(`    return ${napiFailCall(NapiFail.Reject, `${jsName}: out of memory`)};`)
   lines.push("  nish_w->deferred = nish_deferred;")
   i = 0
   while (i < n) {
@@ -977,12 +989,12 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     `      napi_create_async_work(env, NULL, nish_name, nish_napi_exec_${name}, nish_napi_done_${name}, nish_w, &nish_w->work) != napi_ok) {`
   )
   lines.push("    free(nish_w);")
-  lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: cannot create the async work`)};`)
+  lines.push(`    return ${napiFailCall(NapiFail.Reject, `${jsName}: cannot create the async work`)};`)
   lines.push("  }")
   lines.push("  if (napi_queue_async_work(env, nish_w->work) != napi_ok) {")
   lines.push("    napi_delete_async_work(env, nish_w->work);")
   lines.push("    free(nish_w);")
-  lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: cannot queue the async work`)};`)
+  lines.push(`    return ${napiFailCall(NapiFail.Reject, `${jsName}: cannot queue the async work`)};`)
   lines.push("  }")
   lines.push("  return nish_promise;")
   lines.push("}")
@@ -995,7 +1007,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   const name = jsExportName(sig)
   const n = sig.paramNames.length
   const scoped = p.scoped
-  const mode = scoped ? FAIL_RELEASE : FAIL_THROW
+  const mode = scoped ? NapiFail.Release : NapiFail.Throw
   const lines: string[] = []
   lines.push(`static napi_value nish_napi_${name}(napi_env env, napi_callback_info info) {`)
   if (n === 0) {
@@ -1052,7 +1064,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   if (table.kindOf(sig.returnType) === T_VOID) {
     lines.push(`  ${call};`)
   } else {
-    const ret = cType(table, sig.returnType, POS_RETURN, false)
+    const ret = cType(table, sig.returnType, AbiPosition.Return, false)
     lines.push(`  ${ret}${spaceAfter(ret)}result = ${call};`)
   }
   const pre = napiBoxerPre(p.box, "result")
@@ -1163,7 +1175,7 @@ export const generateNapiShim = (
     if (p.scoped) {
       needsScoped = true
     }
-    if (p.box.kind === BOX_RESULT) {
+    if (p.box.kind === NapiBox.Result) {
       needsResult = true
     }
   }

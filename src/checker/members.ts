@@ -41,7 +41,7 @@ import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builti
 import { dateNewRefused, isBoundDate } from "../features/compat/date"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
-import { errorTagMessage } from "../features/failure/failure"
+import { errorTagMessage, ErrorKind } from "../features/failure/failure"
 import { Edit } from "../diagnostics/diagnostics"
 import { internalErrorFor } from "../support/ice"
 import { isOptionalChain, unwrapParens } from "../codegen/util"
@@ -57,7 +57,6 @@ import { assignInto, checkExpression, linkedParent, recordCoercion, templateFix 
 import {
   checkNewError,
   checkWrapCall,
-  ERROR_OBJECT,
   errorKind,
   errorLiteralMessage,
   isNewError,
@@ -92,11 +91,10 @@ import {
   FieldInfo,
   FunctionSig,
   CheckedProgram,
-  ROLE_CONSTRUCTOR,
   SpreadCopy,
-  STRUCT_CLASS,
-  STRUCT_INTERFACE,
   StructInfo,
+  StructKind,
+  FunctionRole,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
 import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
@@ -329,7 +327,7 @@ const checkStructProperty = (
       ctx.errorAtProperty(expr, opaqueMemberMessage(ctx.table.typeName(info.type), expr.text))
       return T_ERROR
     }
-    const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
+    const kind = info.kind === StructKind.Class ? "class" : "interface"
     ctx.errorAtProperty(
       expr,
       `Unknown field \`${expr.text}\` on ${kind} \`${ctx.table.typeName(info.type)}\``
@@ -561,7 +559,7 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
       return T_ERROR
     }
     const hint = field !== null ? " (it is a field, not a method)" : ""
-    const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
+    const kind = info.kind === StructKind.Class ? "class" : "interface"
     ctx.errorAtProperty(
       access,
       `Unknown method \`${access.text}\` on ${kind} \`${ctx.table.typeName(info.type)}\`${hint}`
@@ -952,7 +950,7 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
       `Cannot \`new\` \`${name}\`: an opaque \`declare class\` has no layout to build, so only a \`declare function\` that returns one can make it`
     )
   }
-  if (info.kind !== STRUCT_CLASS) {
+  if (info.kind !== StructKind.Class) {
     return ctx.errorType(expr, `Cannot \`new\` interface \`${name}\`; use an object literal: \`{ ... }\``)
   }
   // The parser reads `new Box<number>()`'s type arguments because `new
@@ -1070,7 +1068,7 @@ const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string =>
   const name = ctx.table.typeName(info.type)
   let found: StructInfo | null = null
   for (const cls of ctx.program.structList) {
-    if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
+    if (cls.kind === StructKind.Class && cls.implementsInfos.indexOf(info) >= 0) {
       found = cls
       break
     }
@@ -1241,7 +1239,7 @@ const reportSpreadField = (
 ): void => {
   const target = ctx.table.typeName(info.type)
   const spelled = ctx.table.typeName(got)
-  if (into === null && source.kind === STRUCT_CLASS) {
+  if (into === null && source.kind === StructKind.Class) {
     ctx.error(
       value,
       `Spread of the \`${spelled}\` instance into \`${target}\` copies its field \`${field.name}\`, which \`${target}\` ` +
@@ -1346,7 +1344,7 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   }
   // WP67: an error is built by its constructor, `new Error` or a `Failure`
   // factory; under Node a literal would be no `Error` at all.
-  if (errorKind(ctx, target) === ERROR_OBJECT) {
+  if (errorKind(ctx, target) === ErrorKind.Object) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
   // WP56: neither a literal nor `new` records a builder on its thread's stack.
@@ -1356,13 +1354,13 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
-  if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
+  if (info.kind === StructKind.Class && hasMethods(info) && !isThreadsStruct(info)) {
     const name = ctx.table.plainTypeName(info.type)
     return ctx.errorType(expr, classLiteralMessage(name, localTypeName(ctx, info, name)))
   }
   // WP60: an interface that declares methods is made only by `new` of a class
   // that implements it, for the reason above: a literal has no methods to run.
-  if (info.kind === STRUCT_INTERFACE && info.signatures.length > 0) {
+  if (info.kind === StructKind.Interface && info.signatures.length > 0) {
     return ctx.errorType(expr, interfaceLiteralMessage(ctx, info))
   }
   // `seen` is the fields set by name, `named` their nodes, and `spread` the
@@ -1520,7 +1518,7 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
       ctx.errorAtProperty(target, opaqueMemberMessage(ctx.table.typeName(info.type), target.text))
       return T_ERROR
     }
-    const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
+    const kind = info.kind === StructKind.Class ? "class" : "interface"
     ctx.errorAtProperty(
       target,
       `Unknown field \`${target.text}\` on ${kind} \`${ctx.table.typeName(info.type)}\``
@@ -1550,7 +1548,7 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     )
   }
   if (field.readonly && !assignableReadonly(ctx, info, target, receiverExpr, expr.text)) {
-    const where = info.kind === STRUCT_CLASS ? " outside its constructor" : ""
+    const where = info.kind === StructKind.Class ? " outside its constructor" : ""
     return ctx.errorType(
       target,
       `Cannot assign to readonly field \`${field.name}\` of \`${ctx.table.typeName(info.type)}\`${where}`
@@ -1688,7 +1686,7 @@ const assignableReadonly = (
   op: string
 ): boolean => {
   const current = ctx.current
-  if (current === null || current.role !== ROLE_CONSTRUCTOR || op !== "=") {
+  if (current === null || current.role !== FunctionRole.Constructor || op !== "=") {
     return false
   }
   if (receiverExpr.kind !== NodeKind.This) {

@@ -3976,7 +3976,6 @@ import cStructName from "./abi" -> function @cStructName
 import cType from "./abi" -> function @cType
 import ExternalFunction from "./abi" -> struct ExternalFunction
 import guardStem from "./abi" -> function @guardStem
-import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import resultDefinitions from "./abi" -> function @resultDefinitions
 import spaceAfter from "./abi" -> function @spaceAfter
@@ -3987,7 +3986,6 @@ import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
-import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
 import isSecretStruct from "../features/secret/secret" -> function @isSecretStruct
 import secretFieldOf from "../features/secret/secret" -> function @secretFieldOf

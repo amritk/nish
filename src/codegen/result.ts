@@ -62,6 +62,7 @@ import {
   T_STRING,
   T_VOID,
   TypeTable,
+  CallAbi,
 } from "../checker/types"
 
 // ---- Types and addresses --------------------------------------------------
@@ -368,7 +369,7 @@ const packObject = (emitter: Emitter, type: i32, object: string): string => {
  * runs before the arena scope is released, because the object it may be read
  * out of is arena memory the release reclaims.
  */
-export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: i32): string => {
+export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: CallAbi): string => {
   declareResultTypes(emitter, type)
   if (expr.kind === NodeKind.Call && isResultConstructorCall(emitter.program, emitter.table, expr)) {
     const args = expr.children[1]
@@ -384,7 +385,7 @@ export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: i
 }
 
 /** The word, or the arms, for a by-value `Result` already in memory at `object`. */
-export const packResultObject = (emitter: Emitter, type: i32, object: string, abi: i32): string =>
+export const packResultObject = (emitter: Emitter, type: i32, object: string, abi: CallAbi): string =>
   emitter.table.travelsAsArms(type, abi)
     ? armsForObject(emitter, type, object)
     : packObject(emitter, type, object)
@@ -581,7 +582,7 @@ export const unpackReturnedResult = (
   type: i32,
   value: string,
   stack: boolean,
-  abi: i32
+  abi: CallAbi
 ): string => {
   if (emitter.table.travelsAsArms(type, abi)) {
     return unpackArms(emitter, type, value, stack)
@@ -610,7 +611,7 @@ export const emitResultReturningCall = (
   call: string,
   type: i32,
   site: Node,
-  abi: i32
+  abi: CallAbi
 ): string => {
   const returned = emitter.fn.emitValue(call)
   return unpackReturnedResult(emitter, type, returned, emitter.isStackSite(site), abi)

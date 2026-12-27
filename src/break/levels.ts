@@ -23,20 +23,19 @@ export const LEVEL_COLS: i32 = 14
 /** The most rows a level may have; the game sizes its brick grid by this. */
 export const LEVEL_MAX_ROWS: i32 = 8
 
-/** Brick kind: an empty cell. */
-export const BRICK_NONE: i32 = 0
-
-/** Brick kind: a normal brick; its hits left are kept beside it. */
-export const BRICK_NORMAL: i32 = 1
-
-/** Brick kind: steel, which only a fireball passes and nothing breaks. */
-export const BRICK_STEEL: i32 = 2
-
-/** Brick kind: an explosive brick, which breaks its neighbours when it goes. */
-export const BRICK_EXPLOSIVE: i32 = 3
-
-/** Brick kind: a mystery brick, which always drops a power-up. */
-export const BRICK_MYSTERY: i32 = 4
+/** What a cell of the wall holds. */
+export enum Brick {
+  /** An empty cell. */
+  None = 0,
+  /** A normal brick; its hits left are kept beside it. */
+  Normal = 1,
+  /** Steel, which only a fireball passes and nothing breaks. */
+  Steel = 2,
+  /** An explosive brick, which breaks its neighbours when it goes. */
+  Explosive = 3,
+  /** A mystery brick, which always drops a power-up. */
+  Mystery = 4,
+}
 
 /** `level` held to 1..`BREAK_LEVELS`, so any number names a real level. */
 export const clampLevel = (level: i32): i32 => Math.min(Math.max(level, 1), BREAK_LEVELS)
@@ -138,20 +137,20 @@ export const levelName = (level: i32): string => {
 }
 
 /** The brick kind (`BRICK_*`) a map character makes. */
-export const brickKind = (c: i32): i32 => {
+export const brickKind = (c: i32): Brick => {
   if (c === 49 || c === 50 || c === 51) {
-    return BRICK_NORMAL
+    return Brick.Normal
   }
   if (c === 83) {
-    return BRICK_STEEL
+    return Brick.Steel
   }
   if (c === 88) {
-    return BRICK_EXPLOSIVE
+    return Brick.Explosive
   }
   if (c === 63) {
-    return BRICK_MYSTERY
+    return Brick.Mystery
   }
-  return BRICK_NONE
+  return Brick.None
 }
 
 /** The hits a map character takes to break: its digit for a normal brick, 1 for the rest, 0 for empty. */
@@ -160,7 +159,7 @@ export const brickHits = (c: i32): integer<0, 3> => {
     const hits: i32 = c - 48
     return hits
   }
-  if (brickKind(c) === BRICK_NONE) {
+  if (brickKind(c) === Brick.None) {
     return 0
   }
   return 1

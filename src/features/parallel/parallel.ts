@@ -68,25 +68,17 @@ import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
-  PAR_CHUNK,
-  PAR_FROM,
-  PAR_MAP,
-  PAR_MAP_NEW,
-  PAR_NONE,
-  PAR_REDUCE,
-  PAR_SPAWN,
-  PAR_TASK,
   ParallelCall,
-  JSON_NONE,
-  MAP_NONE,
-  ROLE_CONSTRUCTOR,
-  ROLE_FUNCTION,
-  STRUCT_CLASS,
   ScopeChannels,
   StructInfo,
   StructInstantiation,
   TemplateInfo,
   capturedReads,
+  ParallelKind,
+  MapCall,
+  JsonCall,
+  StructKind,
+  FunctionRole,
 } from "../../checker/program"
 import { isCollectionStruct } from "../../checker/generics"
 import { resultMethodName } from "../../codegen/result"
@@ -94,7 +86,7 @@ import { stdModuleName } from "../../checker/std-modules"
 import { StringMap, StringSet } from "../../support/map"
 import { StringBuilder } from "../../support/strings"
 import { ParentTable } from "../../syntax/parents"
-import { Local, STORAGE_PARAM, sourceLocal } from "../../checker/symbols"
+import { Local, sourceLocal, Storage } from "../../checker/symbols"
 import { openedHandle } from "../handles/handles"
 import {
   K_ARRAY,
@@ -215,7 +207,7 @@ export const isVoidSpawnTemplate = (template: TemplateInfo): boolean => {
 export const isVoidSpawn = (sig: FunctionSig): boolean => {
   const instance = sig.instance
   const template: TemplateInfo | null = instance?.template ?? null
-  if (template === null || instance === null || instance.parallel !== PAR_SPAWN) {
+  if (template === null || instance === null || instance.parallel !== ParallelKind.Spawn) {
     return false
   }
   const name = template.decl.children[0].text
@@ -236,43 +228,43 @@ const taskArgTypeOf = (sig: FunctionSig): i32 => {
 }
 
 /** The `PAR_*` role of an instantiation of `template`. */
-export const parallelRole = (template: TemplateInfo): i32 => {
+export const parallelRole = (template: TemplateInfo): ParallelKind => {
   if (isSpawnTemplate(template)) {
-    return PAR_SPAWN
+    return ParallelKind.Spawn
   }
   if (template.owner !== null || !isThreadsModule(template.home.program)) {
-    return PAR_NONE
+    return ParallelKind.None
   }
   if (
     template.sourceName === "runTask" ||
     template.sourceName === "runWith" ||
     template.sourceName === "runThunk"
   ) {
-    return PAR_TASK
+    return ParallelKind.Task
   }
   const name = template.sourceName
   if (name === "parallelMapInto") {
-    return PAR_MAP
+    return ParallelKind.Map
   }
   if (name === "parallelReduce") {
-    return PAR_REDUCE
+    return ParallelKind.Reduce
   }
   if (name === "parallelMap") {
-    return PAR_MAP_NEW
+    return ParallelKind.MapNew
   }
   if (name === "parallelFrom") {
-    return PAR_FROM
+    return ParallelKind.From
   }
   if (name === "mapRange" || name === "fromRange" || name === "reduceBlocks") {
-    return PAR_CHUNK
+    return ParallelKind.Chunk
   }
-  return PAR_NONE
+  return ParallelKind.None
 }
 
-/** The role of the function `sig` is, or `PAR_NONE` when it is not an instantiation. */
-export const parallelRoleOf = (sig: FunctionSig): i32 => {
+/** The role of the function `sig` is, or `ParallelKind.None` when it is not an instantiation. */
+export const parallelRoleOf = (sig: FunctionSig): ParallelKind => {
   const instance = sig.instance
-  return instance === null ? PAR_NONE : instance.parallel
+  return instance === null ? ParallelKind.None : instance.parallel
 }
 
 /** The body a `parallelMapInto` or `parallelReduce` instance runs per element: its one function argument. */
@@ -296,7 +288,7 @@ export const taskStoreOf = (task: FunctionSig): FunctionSig | null => {
 }
 
 /** Whether `sig` is an instance of `ThreadScope.spawn` (WP29 P2). */
-export const isSpawnEntry = (sig: FunctionSig): boolean => parallelRoleOf(sig) === PAR_SPAWN
+export const isSpawnEntry = (sig: FunctionSig): boolean => parallelRoleOf(sig) === ParallelKind.Spawn
 
 /**
  * Whether `sig` is an instance of one of the four data-parallel forms
@@ -305,7 +297,12 @@ export const isSpawnEntry = (sig: FunctionSig): boolean => parallelRoleOf(sig) =
  */
 export const isParallelEntry = (sig: FunctionSig): boolean => {
   const role = parallelRoleOf(sig)
-  return role === PAR_MAP || role === PAR_REDUCE || role === PAR_MAP_NEW || role === PAR_FROM
+  return (
+    role === ParallelKind.Map ||
+    role === ParallelKind.Reduce ||
+    role === ParallelKind.MapNew ||
+    role === ParallelKind.From
+  )
 }
 
 /**
@@ -315,7 +312,7 @@ export const isParallelEntry = (sig: FunctionSig): boolean => {
  */
 export const isMapEntry = (sig: FunctionSig): boolean => {
   const role = parallelRoleOf(sig)
-  return role === PAR_MAP || role === PAR_MAP_NEW || role === PAR_FROM
+  return role === ParallelKind.Map || role === ParallelKind.MapNew || role === ParallelKind.From
 }
 
 /**
@@ -325,7 +322,7 @@ export const isMapEntry = (sig: FunctionSig): boolean => {
  */
 export const isRegionEntry = (sig: FunctionSig): boolean => {
   const role = parallelRoleOf(sig)
-  return role === PAR_MAP || role === PAR_REDUCE || role === PAR_FROM
+  return role === ParallelKind.Map || role === ParallelKind.Reduce || role === ParallelKind.From
 }
 
 /**
@@ -338,7 +335,7 @@ export const isRegionEntry = (sig: FunctionSig): boolean => {
 export const chunkDstIndex = (sig: FunctionSig): i32 => {
   const instance = sig.instance
   const template: TemplateInfo | null = instance?.template ?? null
-  if (template === null || parallelRoleOf(sig) !== PAR_CHUNK) {
+  if (template === null || parallelRoleOf(sig) !== ParallelKind.Chunk) {
     return -1
   }
   if (template.sourceName === "mapRange") {
@@ -368,7 +365,7 @@ export const recordParallelCall = (program: CheckedProgram, node: Node, sig: Fun
   // the ones installed: an instantiation of a generic caller has its own.
   let dst: Local | null = null
   if (
-    parallelRoleOf(sig) === PAR_MAP &&
+    parallelRoleOf(sig) === ParallelKind.Map &&
     node.kind === NodeKind.Call &&
     node.children[1].children.length > 1
   ) {
@@ -388,16 +385,16 @@ const positionIn = (fn: FunctionSig, node: Node): string => {
 /** What the template is called in a diagnostic: its source name, without the instance's type arguments. */
 export const intrinsicName = (sig: FunctionSig): string => {
   const role = parallelRoleOf(sig)
-  if (role === PAR_SPAWN) {
+  if (role === ParallelKind.Spawn) {
     return "spawn"
   }
-  if (role === PAR_MAP_NEW) {
+  if (role === ParallelKind.MapNew) {
     return "parallelMap"
   }
-  if (role === PAR_FROM) {
+  if (role === ParallelKind.From) {
     return "parallelFrom"
   }
-  return role === PAR_MAP ? "parallelMapInto" : "parallelReduce"
+  return role === ParallelKind.Map ? "parallelMapInto" : "parallelReduce"
 }
 
 /**
@@ -463,7 +460,7 @@ export const sharedWriteMessage = (
   const writes = writeIsClosureCall(facts, own)
     ? `calls a closure${where}, whose captures the checker does not follow and counts as memory its caller can see`
     : `writes memory its caller can see${where}`
-  if (parallelRoleOf(sig) === PAR_SPAWN) {
+  if (parallelRoleOf(sig) === ParallelKind.Spawn) {
     return `\`${fn.sourceName}\` ${writes}${TASK_WRITE_TAIL}${withSerial(TASK_WRITE_ADVICE, serial)}`
   }
   return (
@@ -900,7 +897,7 @@ export const resultMessage = (
 ): string => {
   const intrinsic = intrinsicName(sig)
   const serial = serialRemedy(program, table, intrinsic, call, type)
-  return parallelRoleOf(sig) === PAR_REDUCE
+  return parallelRoleOf(sig) === ParallelKind.Reduce
     ? resultWording(table, intrinsic, fn, type, serial)
     : crossingWording(table, intrinsic, fn, type, serial)
 }
@@ -934,16 +931,16 @@ export const reduceElementMessage = (
   call: Node
 ): string => {
   const role = parallelRole(template)
-  if (role !== PAR_REDUCE && role !== PAR_MAP_NEW && role !== PAR_FROM) {
+  if (role !== ParallelKind.Reduce && role !== ParallelKind.MapNew && role !== ParallelKind.From) {
     return ""
   }
   if (functions.length !== 1 || typeArgs.length === 0) {
     return ""
   }
   let intrinsic = "parallelMap"
-  if (role === PAR_REDUCE) {
+  if (role === ParallelKind.Reduce) {
     intrinsic = "parallelReduce"
-  } else if (role === PAR_FROM) {
+  } else if (role === ParallelKind.From) {
     intrinsic = "parallelFrom"
   }
   const result = typeArgs[typeArgs.length - 1]
@@ -964,7 +961,7 @@ export const reduceElementMessage = (
     )
   }
   const serial = serialRemedy(program, table, intrinsic, call, result)
-  return role === PAR_REDUCE
+  return role === ParallelKind.Reduce
     ? resultWording(table, intrinsic, functions[0], result, serial)
     : crossingWording(table, intrinsic, functions[0], result, serial)
 }
@@ -1050,7 +1047,7 @@ export const reachesDstMessage = (
   fn: FunctionSig
 ): string => {
   const instance = sig.instance
-  if (instance === null || instance.parallel !== PAR_MAP || instance.typeArgs.length < 2) {
+  if (instance === null || instance.parallel !== ParallelKind.Map || instance.typeArgs.length < 2) {
     return ""
   }
   const element = instance.typeArgs[0]
@@ -1152,7 +1149,7 @@ export const reduceMessage = (
   identity: Node,
   identityText: string
 ): string => {
-  if (parallelRoleOf(sig) !== PAR_REDUCE) {
+  if (parallelRoleOf(sig) !== ParallelKind.Reduce) {
     return ""
   }
   const op = combiningOperator(fn)
@@ -1189,29 +1186,33 @@ export const reduceMessage = (
 // emitter adds (`capturesOf`), and through the region's context with the
 // other arguments.
 
-/** What an arrow argument may capture, by the parameter it is given for: nothing (`expose`, `exposeWith`). */
-export const CAPTURE_NONE: i32 = 0
-/** Any other function's parameter: the call runs the arrow, if at all, before it returns. */
-export const CAPTURE_CALL: i32 = 1
-/** One of the four data-parallel forms: every thread reads the captures at once. */
-export const CAPTURE_PARALLEL: i32 = 2
-/** A scope's task: the captures are handed over at the `spawn` and read at the join. */
-export const CAPTURE_TASK: i32 = 3
-/**
- * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
- * Nothing, as `CAPTURE_NONE`, so nothing outside a region is in reach of the
- * code that allocates in it; the mode is its own so the refusal can say why.
- */
-export const CAPTURE_REGION: i32 = 4
-/**
- * WP93 S4: an arrow stored as a value (a closure). It carries a copy of each
- * capture, taken when the arrow is made, for as long as the value lives, so
- * it may read what `CAPTURE_CALL` may and nothing a handle owns.
- */
-export const CAPTURE_VALUE: i32 = 5
+/** What an arrow argument may capture, by the parameter it is given for. */
+export enum CaptureRule {
+  /** What an arrow argument may capture, by the parameter it is given for: nothing (`expose`, `exposeWith`). */
+  None = 0,
+  /** Any other function's parameter: the call runs the arrow, if at all, before it returns. */
+  Call = 1,
+  /** One of the four data-parallel forms: every thread reads the captures at once. */
+  Parallel = 2,
+  /** A scope's task: the captures are handed over at the `spawn` and read at the join. */
+  Task = 3,
+  /**
+   * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
+   * Nothing, as `CaptureRule.None`, so nothing outside a region is in reach of the
+   * code that allocates in it; the mode is its own so the refusal can say why.
+   */
+  Region = 4,
+  /**
+   * WP93 S4: an arrow stored as a value (a closure). It carries a copy of each
+   * capture, taken when the arrow is made, for as long as the value lives, so
+   * it may read what `CaptureRule.Call` may and nothing a handle owns.
+   */
+  Value = 5,
+}
 
 /** Whether an arrow given for a parameter of mode `mode` may capture nothing at all. */
-export const capturesNothing = (mode: i32): boolean => mode === CAPTURE_NONE || mode === CAPTURE_REGION
+export const capturesNothing = (mode: CaptureRule): boolean =>
+  mode === CaptureRule.None || mode === CaptureRule.Region
 
 /** One value an instance carries for an arrow it was handed: capture `index` of `arrow`. */
 export class CaptureSlot {
@@ -1309,9 +1310,9 @@ const forwardsOnly = (sig: FunctionSig, arrow: FunctionSig, k: i32, seen: Functi
     sig.lifted ||
     sig.foreign() ||
     sig.isAsync() ||
-    instance.parallel !== PAR_NONE ||
-    instance.mapIntrinsic !== MAP_NONE ||
-    instance.jsonRoute !== JSON_NONE
+    instance.parallel !== ParallelKind.None ||
+    instance.mapIntrinsic !== MapCall.None ||
+    instance.jsonRoute !== JsonCall.None
   ) {
     return false
   }
@@ -1614,10 +1615,10 @@ const captureObstacle = (
   table: TypeTable,
   type: i32,
   seen: StringSet,
-  mode: i32
+  mode: CaptureRule
 ): string => {
-  const task = mode === CAPTURE_TASK
-  const call = mode === CAPTURE_CALL || mode === CAPTURE_VALUE
+  const task = mode === CaptureRule.Task
+  const call = mode === CaptureRule.Call || mode === CaptureRule.Value
   const bare = table.stripNull(type)
   if (call && (bare === T_CPTR || table.isOpaque(bare))) {
     return "a foreign pointer is named only where the handle rules can follow it, never in an arrow"
@@ -1677,22 +1678,22 @@ export const captureTypeMessage = (
   table: TypeTable,
   name: string,
   type: i32,
-  mode: i32
+  mode: CaptureRule
 ): string => {
   const why = captureObstacle(program, table, type, new StringSet(), mode)
   if (why.length === 0) {
     return ""
   }
-  if (mode === CAPTURE_TASK) {
+  if (mode === CaptureRule.Task) {
     return `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and a task cannot capture it: ${why}`
   }
-  if (mode === CAPTURE_VALUE) {
+  if (mode === CaptureRule.Value) {
     return (
       `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and an arrow stored as a value cannot ` +
       `capture it: ${why}`
     )
   }
-  if (mode !== CAPTURE_PARALLEL) {
+  if (mode !== CaptureRule.Parallel) {
     return (
       `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and an arrow argument cannot capture ` +
       `it: ${why}`
@@ -1706,7 +1707,7 @@ export const captureTypeMessage = (
 
 /** A `const` whose initialiser allocated an array of its own (`Local.fresh`). */
 const isFreshConst = (local: Local): boolean =>
-  local.fresh && !local.mutable && local.storage !== STORAGE_PARAM
+  local.fresh && !local.mutable && local.storage !== Storage.Param
 
 /**
  * Whether the captured array `captured` and `dst` are two arrays: two
@@ -1719,8 +1720,8 @@ const knownApart = (captured: Local, dst: Local | null): boolean => {
   if (dst === null || dst === captured) {
     return false
   }
-  const capturedParam = captured.storage === STORAGE_PARAM && captured.name !== "this"
-  const dstParam = dst.storage === STORAGE_PARAM && dst.name !== "this"
+  const capturedParam = captured.storage === Storage.Param && captured.name !== "this"
+  const dstParam = dst.storage === Storage.Param && dst.name !== "this"
   return (isFreshConst(captured) && (isFreshConst(dst) || dstParam)) || (isFreshConst(dst) && capturedParam)
 }
 
@@ -1899,7 +1900,7 @@ export const captureReachesDstMessage = (
   dstLocal: Local | null
 ): string => {
   const instance = sig.instance
-  if (instance === null || instance.parallel !== PAR_MAP || instance.typeArgs.length < 2) {
+  if (instance === null || instance.parallel !== ParallelKind.Map || instance.typeArgs.length < 2) {
     return ""
   }
   const target = instance.typeArgs[1]
@@ -4619,7 +4620,7 @@ const ATOMIC_I64_ARRAY: string = "AtomicI64Array"
  */
 export const markAtomicClass = (program: CheckedProgram, info: StructInfo): void => {
   if (
-    info.kind === STRUCT_CLASS &&
+    info.kind === StructKind.Class &&
     (info.name === ATOMIC_I32 ||
       info.name === ATOMIC_I64 ||
       info.name === ATOMIC_I32_ARRAY ||
@@ -4647,7 +4648,10 @@ export const isAtomicArrayConstructor = (sig: FunctionSig | null): boolean => {
   }
   const owner = sig.owner
   return (
-    isAtomicClass(owner) && sig.role === ROLE_CONSTRUCTOR && owner !== null && owner.field("values") !== null
+    isAtomicClass(owner) &&
+    sig.role === FunctionRole.Constructor &&
+    owner !== null &&
+    owner.field("values") !== null
   )
 }
 
@@ -4989,14 +4993,14 @@ const bodyLockRemedy = (program: CheckedProgram, table: TypeTable, sig: Function
   const args = node.children[1].children
   const role = parallelRoleOf(sig)
   const instance = sig.instance
-  const want = role === PAR_MAP || role === PAR_REDUCE ? 3 : 2
+  const want = role === ParallelKind.Map || role === ParallelKind.Reduce ? 3 : 2
   if (args.length < want || instance === null) {
     return "run it as a scope's tasks instead"
   }
   const text = program.source.text
   const i = freshName(text, "i", 0)
   const src = oneLine(program, args[0])
-  if (role === PAR_REDUCE) {
+  if (role === ParallelKind.Reduce) {
     const acc = freshName(text, "acc", 0)
     const x = freshName(text, "x", 0)
     return (
@@ -5004,7 +5008,7 @@ const bodyLockRemedy = (program: CheckedProgram, table: TypeTable, sig: Function
       `\`let ${acc} = ${oneLine(program, args[2])}; for (const ${x} of ${src}) { ${acc} = ${oneLine(program, args[1])}(${acc}, ${x}) }\``
     )
   }
-  if (role === PAR_MAP) {
+  if (role === ParallelKind.Map) {
     const tasks = scopeTasks(
       text,
       i,
@@ -5017,8 +5021,8 @@ const bodyLockRemedy = (program: CheckedProgram, table: TypeTable, sig: Function
   }
   const out = freshName(text, "out", 0)
   const answer = table.typeName(instance.typeArgs[instance.typeArgs.length - 1])
-  const count = role === PAR_FROM ? src : `${src}.length`
-  const each = role === PAR_FROM ? i : `${src}[${i}]`
+  const count = role === ParallelKind.From ? src : `${src}.length`
+  const each = role === ParallelKind.From ? i : `${src}[${i}]`
   const tasks = scopeTasks(text, i, count, each, oneLine(program, args[1]), out)
   return (
     "run it as a scope's tasks instead, each storing its answer into an array made beforehand, " +
@@ -5504,7 +5508,7 @@ const guardArgumentWhy = (
   if (callee === null || target.kind !== NodeKind.Ident) {
     return "a function that is not named at the call"
   }
-  if (callee.owner !== null || callee.role !== ROLE_FUNCTION) {
+  if (callee.owner !== null || callee.role !== FunctionRole.Free) {
     return `\`${callee.sourceName}\`, a method`
   }
   if (callee.instance !== null) {
@@ -5985,20 +5989,22 @@ const guardReceiveMessage = (what: string, guard: string): string =>
   "never waits, and may stay)"
 
 /** A reference to a channel, as a function's body names it. */
-const REF_UNKNOWN: i32 = 0
-/** A path from a parameter: `p`, `p.ch`, `this.ch`. */
-const REF_PARAM: i32 = 1
-/** A local the function declared, `const ch = new Channel<T>()`. */
-const REF_LOCAL: i32 = 2
+enum ChannelRefKind {
+  Unknown = 0,
+  /** A path from a parameter: `p`, `p.ch`, `this.ch`. */
+  Param = 1,
+  /** A local the function declared, `const ch = new Channel<T>()`. */
+  Local = 2,
+}
 
 /** Where a channel a body names comes from: a parameter's path, a local, or neither. */
 class ChannelRef {
-  kind: i32
+  kind: ChannelRefKind
   /** For a parameter: its index, and the field after it when there is one (`"0"`, `"0.ch"`). */
   path: string
   local: Local | null
 
-  constructor(kind: i32, path: string, local: Local | null) {
+  constructor(kind: ChannelRefKind, path: string, local: Local | null) {
     this.kind = kind
     this.path = path
     this.local = local
@@ -6014,18 +6020,18 @@ const channelRef = (program: CheckedProgram, sig: FunctionSig, expr: Node, field
     index = sig.paramNames.length > 0 && sig.paramNames[0] === "this" ? 0 : -1
   } else if (e.kind === NodeKind.Ident) {
     const local = program.nodeLocals[e.id]
-    if (local !== null && local.storage === STORAGE_PARAM) {
+    if (local !== null && local.storage === Storage.Param) {
       index = sig.paramNames.indexOf(local.name)
     } else if (local !== null && field.length === 0) {
-      return new ChannelRef(REF_LOCAL, "", local)
+      return new ChannelRef(ChannelRefKind.Local, "", local)
     }
   } else if (e.kind === NodeKind.Member && field.length === 0) {
     return channelRef(program, sig, e.children[0], e.text)
   }
   if (index < 0) {
-    return new ChannelRef(REF_UNKNOWN, "", none)
+    return new ChannelRef(ChannelRefKind.Unknown, "", none)
   }
-  return new ChannelRef(REF_PARAM, field.length === 0 ? `${index}` : `${index}.${field}`, none)
+  return new ChannelRef(ChannelRefKind.Param, field.length === 0 ? `${index}` : `${index}.${field}`, none)
 }
 
 /**
@@ -6097,12 +6103,12 @@ export class ChannelSummaries {
     while (k < ops.refs.length) {
       const ref = ops.refs[k]
       const send = ops.sends[k]
-      if (ref.kind === REF_PARAM) {
+      if (ref.kind === ChannelRefKind.Param) {
         grew = (send ? this.sends[at].add(ref.path) : this.receives[at].add(ref.path)) || grew
-      } else if (ref.kind === REF_UNKNOWN && send && !this.sendsAny[at]) {
+      } else if (ref.kind === ChannelRefKind.Unknown && send && !this.sendsAny[at]) {
         this.sendsAny[at] = true
         grew = true
-      } else if (ref.kind === REF_UNKNOWN && !send && !this.receivesAny[at]) {
+      } else if (ref.kind === ChannelRefKind.Unknown && !send && !this.receivesAny[at]) {
         this.receivesAny[at] = true
         grew = true
       }
@@ -6197,13 +6203,13 @@ const addCalleeOps = (
       p = p + 1
     }
     if (send ? summaries.sendsAny[at] : summaries.receivesAny[at]) {
-      ops.add(node, new ChannelRef(REF_UNKNOWN, "", none), send)
+      ops.add(node, new ChannelRef(ChannelRefKind.Unknown, "", none), send)
       // Any channel it reaches includes every one of this function's own it is handed.
       let o = 0
       while (o < callee.paramNames.length) {
         const operand = operandFor(node, callee, o)
         const ref: ChannelRef | null = operand === null ? null : channelRef(program, sig, operand, "")
-        if (ref !== null && ref.kind === REF_LOCAL) {
+        if (ref !== null && ref.kind === ChannelRefKind.Local) {
           ops.add(node, ref, send)
         }
         o = o + 1
@@ -6457,7 +6463,7 @@ const channelUseFinding = (
   }
   // A constructor holds a channel it is handed only to set a field from it;
   // one it declares itself is used as in any other function.
-  const constructing = sig.role === ROLE_CONSTRUCTOR && !isChannelLocal(program, node, locals)
+  const constructing = sig.role === FunctionRole.Constructor && !isChannelLocal(program, node, locals)
   // An assignment standing as a statement answers nothing; its two sides are judged on their own.
   if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text) && parent.kind === NodeKind.ExprStmt) {
     return ""
@@ -6563,7 +6569,7 @@ const isFieldFromParam = (program: CheckedProgram, assign: Node): boolean => {
     return false
   }
   const local = program.nodeLocals[value.id]
-  return local !== null && local.storage === STORAGE_PARAM
+  return local !== null && local.storage === Storage.Param
 }
 
 /** Whether `init` is `new Channel<T>()`. */
@@ -6825,7 +6831,7 @@ const checkChannels = (
   const locals: Local[] = []
   const decls: Node[] = []
   checkChannelTypes(program, table, sig, body, out)
-  if (sig.role === ROLE_CONSTRUCTOR && holdsChannelDeep(program, table, sig.paramTypes[0])) {
+  if (sig.role === FunctionRole.Constructor && holdsChannelDeep(program, table, sig.paramTypes[0])) {
     const parents: Node[] = []
     findThisEscapes(program, table, body, parents, out)
   }
@@ -7432,7 +7438,7 @@ const checkParentOps = (
     const ref = ops.refs[k]
     const node = ops.sites[k]
     const named = ref.local
-    if (ref.kind === REF_LOCAL && named !== null && named === local) {
+    if (ref.kind === ChannelRefKind.Local && named !== null && named === local) {
       const at = statementIndexIn(block, node)
       if (ops.sends[k] && !(apart && at > index && at < chosen.stmt)) {
         lateSend = node

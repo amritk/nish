@@ -3954,11 +3954,8 @@ import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
 import CheckContext from "./context" -> struct CheckContext
 import ExportedLayoutUse from "./context" -> struct ExportedLayoutUse
-import NUMBER_MODE_I32 from "./context" -> const NUMBER_MODE_I32
 import AliasInfo from "./program" -> struct AliasInfo
 import CheckedProgram from "./program" -> struct CheckedProgram
-import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
-import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import DYN_ARITY from "../features/dyn/messages" -> const DYN_ARITY
 import dynNotDispatchable from "../features/dyn/messages" -> function @dynNotDispatchable
@@ -4015,7 +4012,7 @@ function typedArrayElement(name: string): i32 -> @typedArrayElement [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function scalarNamed(name: string, numberMode: i32): i32 -> @scalarNamed
+function scalarNamed(name: string, numberMode: NumberMode): i32 -> @scalarNamed
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0

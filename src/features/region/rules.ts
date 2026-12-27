@@ -41,101 +41,105 @@ import {
   isRegionMaker,
   regionRoleOf,
 } from "./check"
-import { Local, STORAGE_PARAM, sourceLocal } from "../../checker/symbols"
+import { Local, sourceLocal, Storage } from "../../checker/symbols"
 import { T_BOOL, T_CPTR, T_STRING, TypeTable, isNumeric } from "../../checker/types"
 
-/** Not yet known: the walk has not reached a binding's value. Joins as nothing. */
-const ORIGIN_NONE: i32 = -1
-/** A number, a boolean, an enum, a `Region` handle, a string literal or `null`: copied, never pointed at. */
-const ORIGIN_SCALAR: i32 = 0
-/** Region memory: memory `f` allocated, or the root's reach once it may be that. */
-const ORIGIN_REGION: i32 = 1
-/** Memory `arg` reaches. */
-const ORIGIN_OUTER: i32 = 2
-/** Either, as far as the walk can tell. */
-const ORIGIN_UNKNOWN: i32 = 3
-/**
- * Region memory the root `enter` hands `f` reaches: it existed before this
- * `enter`, so no scope opened in it can release it, and a child region made
- * here may keep it. Otherwise it is `ORIGIN_REGION`, which it joins to.
- */
-const ORIGIN_ROOT: i32 = 4
-/**
- * In a child's `f`, the parent's memory `childWith`'s `arg` reaches. It
- * outlives the region, so region memory may keep it, but it may keep no
- * region memory and may not grow.
- */
-const ORIGIN_PARENT: i32 = 5
-/**
- * In a child's `f`, a value that is region memory or the parent's: the region
- * may keep it, but it may keep no region memory and may not grow.
- */
-const ORIGIN_MIXED: i32 = 6
-/**
- * In an `enter` of a handle that may be a child's, what its root reaches: the
- * child's memory or its ancestors'. Both existed before this `enter`, so a
- * child made here may keep it and region memory may keep it, but it may keep
- * no memory but an ancestor's, may not grow, and may not be stored outside.
- */
-const ORIGIN_CHILD_ROOT: i32 = 7
-/**
- * WP49 stage 6: in a task, its spawner's memory that `lend` of `nish:async`
- * borrows. The spawner keeps it for the task's run, so the task's own memory
- * may keep it, but it may keep no pointer the task writes, may not grow and
- * may not be stored anywhere that outlives the task.
- */
-const ORIGIN_LENT: i32 = 8
+/** Where a value's memory comes from, as the walk over a region's function sees it. */
+enum Origin {
+  /** Not yet known: the walk has not reached a binding's value. Joins as nothing. */
+  None = -1,
+  /** A number, a boolean, an enum, a `Region` handle, a string literal or `null`: copied, never pointed at. */
+  Scalar = 0,
+  /** Region memory: memory `f` allocated, or the root's reach once it may be that. */
+  Region = 1,
+  /** Memory `arg` reaches. */
+  Outer = 2,
+  /** Either, as far as the walk can tell. */
+  Unknown = 3,
+  /**
+   * Region memory the root `enter` hands `f` reaches: it existed before this
+   * `enter`, so no scope opened in it can release it, and a child region made
+   * here may keep it. Otherwise it is `Origin.Region`, which it joins to.
+   */
+  Root = 4,
+  /**
+   * In a child's `f`, the parent's memory `childWith`'s `arg` reaches. It
+   * outlives the region, so region memory may keep it, but it may keep no
+   * region memory and may not grow.
+   */
+  Parent = 5,
+  /**
+   * In a child's `f`, a value that is region memory or the parent's: the region
+   * may keep it, but it may keep no region memory and may not grow.
+   */
+  Mixed = 6,
+  /**
+   * In an `enter` of a handle that may be a child's, what its root reaches: the
+   * child's memory or its ancestors'. Both existed before this `enter`, so a
+   * child made here may keep it and region memory may keep it, but it may keep
+   * no memory but an ancestor's, may not grow, and may not be stored outside.
+   */
+  ChildRoot = 7,
+  /**
+   * WP49 stage 6: in a task, its spawner's memory that `lend` of `nish:async`
+   * borrows. The spawner keeps it for the task's run, so the task's own memory
+   * may keep it, but it may keep no pointer the task writes, may not grow and
+   * may not be stored anywhere that outlives the task.
+   */
+  Lent = 8,
+}
 
 /** Whether `o` is the region's memory or the parent's, in a child's `f`. */
-const childOrParent = (o: i32): boolean =>
-  o === ORIGIN_REGION || o === ORIGIN_PARENT || o === ORIGIN_MIXED || o === ORIGIN_CHILD_ROOT
+const childOrParent = (o: Origin): boolean =>
+  o === Origin.Region || o === Origin.Parent || o === Origin.Mixed || o === Origin.ChildRoot
 
 /** The origin of a value that may be `a` or `b`. */
-const joinOrigin = (a: i32, b: i32): i32 => {
-  if (a === ORIGIN_NONE || a === ORIGIN_SCALAR) {
-    return b === ORIGIN_NONE ? a : b
+const joinOrigin = (a: Origin, b: Origin): Origin => {
+  if (a === Origin.None || a === Origin.Scalar) {
+    return b === Origin.None ? a : b
   }
-  if (b === ORIGIN_NONE || b === ORIGIN_SCALAR || a === b) {
+  if (b === Origin.None || b === Origin.Scalar || a === b) {
     return a
   }
-  if ((a === ORIGIN_ROOT && b === ORIGIN_REGION) || (a === ORIGIN_REGION && b === ORIGIN_ROOT)) {
-    return ORIGIN_REGION
+  if ((a === Origin.Root && b === Origin.Region) || (a === Origin.Region && b === Origin.Root)) {
+    return Origin.Region
   }
-  if ((a === ORIGIN_LENT && b === ORIGIN_REGION) || (a === ORIGIN_REGION && b === ORIGIN_LENT)) {
-    return ORIGIN_LENT
+  if ((a === Origin.Lent && b === Origin.Region) || (a === Origin.Region && b === Origin.Lent)) {
+    return Origin.Lent
   }
-  return childOrParent(a) && childOrParent(b) ? ORIGIN_MIXED : ORIGIN_UNKNOWN
+  return childOrParent(a) && childOrParent(b) ? Origin.Mixed : Origin.Unknown
 }
 
 /** Whether a value of origin `o` may be memory outside the region: what may not grow, nor keep the region's. */
-const mayBeOuter = (o: i32): boolean =>
-  o === ORIGIN_OUTER ||
-  o === ORIGIN_LENT ||
-  o === ORIGIN_UNKNOWN ||
-  o === ORIGIN_PARENT ||
-  o === ORIGIN_MIXED ||
-  o === ORIGIN_CHILD_ROOT
+const mayBeOuter = (o: Origin): boolean =>
+  o === Origin.Outer ||
+  o === Origin.Lent ||
+  o === Origin.Unknown ||
+  o === Origin.Parent ||
+  o === Origin.Mixed ||
+  o === Origin.ChildRoot
 
 /** Whether a value of origin `o` may be outer memory region memory may not keep: any but the parent's. */
-const mayBeReleased = (o: i32): boolean => o === ORIGIN_OUTER || o === ORIGIN_UNKNOWN
+const mayBeReleased = (o: Origin): boolean => o === Origin.Outer || o === Origin.Unknown
 
 /** Whether a value of origin `o` may be region memory. */
-const mayBeRegion = (o: i32): boolean =>
-  o === ORIGIN_REGION ||
-  o === ORIGIN_UNKNOWN ||
-  o === ORIGIN_ROOT ||
-  o === ORIGIN_MIXED ||
-  o === ORIGIN_CHILD_ROOT
+const mayBeRegion = (o: Origin): boolean =>
+  o === Origin.Region ||
+  o === Origin.Unknown ||
+  o === Origin.Root ||
+  o === Origin.Mixed ||
+  o === Origin.ChildRoot
 
 /**
  * Whether a holder or value of origin `o` may be memory the root reaches,
- * as it was before this `enter`: any region origin but `ORIGIN_REGION`,
+ * as it was before this `enter`: any region origin but `Origin.Region`,
  * memory `f` allocated, which the root reaches only once stored into it.
  */
-const mayReachRoot = (o: i32): boolean => o !== ORIGIN_REGION && mayBeRegion(o)
+const mayReachRoot = (o: Origin): boolean => o !== Origin.Region && mayBeRegion(o)
 
 /** Whether a value of origin `o` is memory a child region made here may keep: what the root reaches. */
-const outlivesChild = (o: i32): boolean => o === ORIGIN_ROOT || o === ORIGIN_PARENT || o === ORIGIN_CHILD_ROOT
+const outlivesChild = (o: Origin): boolean =>
+  o === Origin.Root || o === Origin.Parent || o === Origin.ChildRoot
 
 /** One refusal, at the node in `f`'s module it is about. */
 export class RegionFinding {
@@ -531,12 +535,12 @@ class RegionWalk {
   fresh: StringSet
   /** `f`'s parameters, by name, and the origin of each. */
   paramNames: string[]
-  paramOrigins: i32[]
+  paramOrigins: Origin[]
   /** The parameters of the arrows a builtin call in `f` runs, joined by name. */
   arrowNames: string[]
-  arrowOrigins: i32[]
+  arrowOrigins: Origin[]
   locals: Local[]
-  localOrigins: i32[]
+  localOrigins: Origin[]
   findings: RegionFinding[]
   /** How a message opens on `fn` (`insideRegion`, `insideTask`). */
   who: string
@@ -553,7 +557,7 @@ class RegionWalk {
    * never sees.
    */
   spawnArrows: FunctionSig[]
-  arrowArgs: i32[][]
+  arrowArgs: Origin[][]
   indirect: boolean[]
   /** Every module, for the types a call's answer may reach (`mayShareMemory`). */
   programs: CheckedProgram[]
@@ -590,7 +594,7 @@ class RegionWalk {
     fn: FunctionSig,
     fresh: StringSet,
     paramNames: string[],
-    paramOrigins: i32[],
+    paramOrigins: Origin[],
     task: boolean,
     sites: ChildSites | null
   ) {
@@ -641,7 +645,7 @@ class RegionWalk {
     this.findings.push(new RegionFinding(this.program, node, message))
   }
 
-  bind(local: Local | null, origin: i32): void {
+  bind(local: Local | null, origin: Origin): void {
     if (local === null) {
       return
     }
@@ -649,7 +653,7 @@ class RegionWalk {
     if (at < 0) {
       this.locals.push(local)
       this.localOrigins.push(origin)
-      this.changed = this.changed || origin !== ORIGIN_NONE
+      this.changed = this.changed || origin !== Origin.None
       return
     }
     const joined = this.join(this.localOrigins[at], origin)
@@ -659,7 +663,7 @@ class RegionWalk {
     }
   }
 
-  bindArrowParam(name: string, origin: i32): void {
+  bindArrowParam(name: string, origin: Origin): void {
     const at = this.arrowNames.indexOf(name)
     if (at < 0) {
       this.arrowNames.push(name)
@@ -678,14 +682,14 @@ class RegionWalk {
     return this.program.nodeTypes[node.id]
   }
 
-  origin(expr: Node): i32 {
+  origin(expr: Node): Origin {
     const e = unwrapParens(expr)
     if (isCopied(this.table, this.typeOf(e))) {
-      return ORIGIN_SCALAR
+      return Origin.Scalar
     }
     const kind = e.kind
     if (kind === NodeKind.Null || kind === NodeKind.String || kind === NodeKind.TemplateText) {
-      return ORIGIN_SCALAR
+      return Origin.Scalar
     }
     if (kind === NodeKind.Ident) {
       return this.identOrigin(e)
@@ -702,16 +706,16 @@ class RegionWalk {
     if (kind === NodeKind.New) {
       // A new object of the task's own that keeps a lent view is the view's
       // to hold to: what grows or keeps its fields grows or keeps the view.
-      return this.lentIn(this.handedTo(e, this.program.nodeCallees[e.id])) ? ORIGIN_LENT : ORIGIN_REGION
+      return this.lentIn(this.handedTo(e, this.program.nodeCallees[e.id])) ? Origin.Lent : Origin.Region
     }
     if (kind === NodeKind.Array || kind === NodeKind.Object) {
       // As with `new`: a literal of the task's own that holds a lent view is
       // the view's to hold to, so a store through it is a store into the view.
-      return this.lentIn(literalValues(e)) ? ORIGIN_LENT : ORIGIN_REGION
+      return this.lentIn(literalValues(e)) ? Origin.Lent : Origin.Region
     }
     if (kind === NodeKind.Template) {
       // A new string; a substitution that is one already may come back as it is.
-      let out = ORIGIN_REGION
+      let out = Origin.Region
       for (const part of e.children) {
         out = joinOrigin(out, this.origin(part))
       }
@@ -728,27 +732,27 @@ class RegionWalk {
       const left = this.origin(e.children[0])
       const right = this.origin(e.children[1])
       const either = e.text === "+" ? joinOrigin(left, right) : this.join(left, right)
-      return e.text === "+" ? joinOrigin(ORIGIN_REGION, either) : either
+      return e.text === "+" ? joinOrigin(Origin.Region, either) : either
     }
     if (kind === NodeKind.Call) {
       return this.callOrigin(e)
     }
-    return ORIGIN_UNKNOWN
+    return Origin.Unknown
   }
 
-  identOrigin(e: Node): i32 {
+  identOrigin(e: Node): Origin {
     // An arrow argument's capture is handed the value of the local it copies.
     const local = sourceLocal(this.program.nodeLocals[e.id])
     if (local === null) {
       // A module-level binding: a number, a boolean, a string literal or a function.
-      return ORIGIN_SCALAR
+      return Origin.Scalar
     }
     const at = this.locals.indexOf(local)
-    let out = at < 0 ? ORIGIN_NONE : this.localOrigins[at]
-    if (local.storage !== STORAGE_PARAM) {
+    let out = at < 0 ? Origin.None : this.localOrigins[at]
+    if (local.storage !== Storage.Param) {
       // A task's local this walk never bound was bound some way it does not
       // follow: its value may be the task's own memory, so it is unknown.
-      return at < 0 && this.task ? ORIGIN_UNKNOWN : out
+      return at < 0 && this.task ? Origin.Unknown : out
     }
     let named = false
     const own = this.paramNames.indexOf(local.name)
@@ -761,7 +765,7 @@ class RegionWalk {
       out = this.join(out, this.arrowOrigins[nested])
       named = true
     }
-    return named || out !== ORIGIN_NONE ? out : ORIGIN_UNKNOWN
+    return named || out !== Origin.None ? out : Origin.Unknown
   }
 
   /** The receiver of a method call and then its arguments: the values a callee is handed, in its parameters' order. */
@@ -790,35 +794,35 @@ class RegionWalk {
     }
     for (const arg of handed) {
       const a = unwrapParens(arg)
-      if (a.kind !== NodeKind.Arrow && this.origin(a) === ORIGIN_LENT) {
+      if (a.kind !== NodeKind.Arrow && this.origin(a) === Origin.Lent) {
         return true
       }
     }
     return false
   }
 
-  callOrigin(call: Node): i32 {
+  callOrigin(call: Node): Origin {
     const callee = this.program.nodeCallees[call.id]
     if (callee === null && this.program.nodeBuiltins[call.id] === "async.lend") {
       // WP49 stage 6: in a task, the spawner's memory it borrows; outside
       // one, `lend` is the identity and its argument's origin.
       const args = call.children[1].children
-      const lent = args.length > 0 ? this.origin(args[0]) : ORIGIN_UNKNOWN
-      return this.task && (lent === ORIGIN_OUTER || lent === ORIGIN_REGION || lent === ORIGIN_LENT)
-        ? ORIGIN_LENT
+      const lent = args.length > 0 ? this.origin(args[0]) : Origin.Unknown
+      return this.task && (lent === Origin.Outer || lent === Origin.Region || lent === Origin.Lent)
+        ? Origin.Lent
         : lent
     }
     if (callee !== null && regionRoleOf(callee) !== REGION_NONE) {
       // `enter` answers a scalar, `region` a handle: both copied, and typed so.
-      return ORIGIN_UNKNOWN
+      return Origin.Unknown
     }
     if (callee !== null && this.fresh.has(callee.name) && (!this.task || this.typeOf(call) === T_STRING)) {
-      return ORIGIN_REGION
+      return Origin.Region
     }
     // In a task, a fresh object may hold what it was handed (`wrap(shared)`
     // answers a new holder of the shared object), so its arguments join in,
     // and so do the spawner's objects an arrow it runs captures.
-    let out = callee !== null && this.runsSpawnArrow(callee) ? ORIGIN_UNKNOWN : ORIGIN_REGION
+    let out = callee !== null && this.runsSpawnArrow(callee) ? Origin.Unknown : Origin.Region
     // An argument whose memory the answer's type cannot reach stays out
     // (`await pgAsyncQuery(pool, ...)` answers rows of the task's own).
     const answer = this.task && callee !== null && capturesOf(callee).length === 0 ? callee.returnType : -1
@@ -838,14 +842,14 @@ class RegionWalk {
     return mayShareMemory(this.programs, this.table, this.typeOf(arg), answer)
   }
 
-  arrowResult(arrow: Node): i32 {
+  arrowResult(arrow: Node): Origin {
     const body = arrow.children[3]
     if (body.kind !== NodeKind.Block) {
       return this.origin(body)
     }
     const values: Node[] = []
     collectArrowReturns(body, values)
-    let out = ORIGIN_SCALAR
+    let out = Origin.Scalar
     for (const value of values) {
       out = this.join(out, this.origin(value))
     }
@@ -899,10 +903,10 @@ class RegionWalk {
    * A write into `holder`'s memory: memory the root reaches read back after
    * it is not known to have existed before `enter`.
    */
-  noteWrite(holder: i32): void {
+  noteWrite(holder: Origin): void {
     if (mayReachRoot(holder)) {
       this.rootWritten = true
-    } else if (holder === ORIGIN_REGION) {
+    } else if (holder === Origin.Region) {
       this.freshWritten = true
     }
   }
@@ -911,7 +915,7 @@ class RegionWalk {
    * `value`, of origin `o`, is put where `fn`'s own memory may keep it. A
    * string has no slot to write through, so keeping one aliases nothing.
    */
-  noteAlias(value: Node, o: i32): void {
+  noteAlias(value: Node, o: Origin): void {
     if (mayReachRoot(o) && this.typeOf(value) !== T_STRING) {
       this.rootAliased = true
     }
@@ -921,9 +925,9 @@ class RegionWalk {
    * `joinOrigin`, noting when memory the root may reach is folded into memory
    * new in this `enter`: a value that may be either is an alias of the root.
    */
-  join(a: i32, b: i32): i32 {
+  join(a: Origin, b: Origin): Origin {
     const out = joinOrigin(a, b)
-    if (out === ORIGIN_REGION && (mayReachRoot(a) || mayReachRoot(b))) {
+    if (out === Origin.Region && (mayReachRoot(a) || mayReachRoot(b))) {
       this.rootAliased = true
     }
     return out
@@ -933,7 +937,7 @@ class RegionWalk {
    * `join` with what the argument `a` hands: an arrow's result, or its own
    * origin. A string cannot be written through, so handing one aliases nothing.
    */
-  joinHanded(out: i32, a: Node): i32 {
+  joinHanded(out: Origin, a: Node): Origin {
     if (a.kind === NodeKind.Arrow) {
       return this.join(out, this.arrowResult(a))
     }
@@ -947,26 +951,26 @@ class RegionWalk {
   }
 
   /** A store of `value`'s memory into `holder`'s, at `at`, which `what` describes. */
-  store(holder: i32, value: i32, at: Node, what: string): void {
-    if (value === ORIGIN_NONE || value === ORIGIN_SCALAR) {
+  store(holder: Origin, value: Origin, at: Node, what: string): void {
+    if (value === Origin.None || value === Origin.Scalar) {
       return
     }
     this.noteWrite(holder)
     // A lent view kept anywhere, even in the task's own memory, is a pointer
     // the walk would lose: a store through the holder later reaches the view.
-    if (holder === ORIGIN_LENT || value === ORIGIN_LENT) {
+    if (holder === Origin.Lent || value === Origin.Lent) {
       this.report(at, lentMessage(this.who, what))
-    } else if ((holder === ORIGIN_REGION || holder === ORIGIN_ROOT) && mayBeReleased(value)) {
+    } else if ((holder === Origin.Region || holder === Origin.Root) && mayBeReleased(value)) {
       this.reportOuter(at, what)
-    } else if (holder === ORIGIN_PARENT && mayBeReleased(value)) {
+    } else if (holder === Origin.Parent && mayBeReleased(value)) {
       this.reportOuter(at, what)
-    } else if ((holder === ORIGIN_OUTER || holder === ORIGIN_PARENT) && mayBeRegion(value)) {
+    } else if ((holder === Origin.Outer || holder === Origin.Parent) && mayBeRegion(value)) {
       this.report(at, regionToOuterMessage(this.who, what, this.freed))
-    } else if (holder === ORIGIN_UNKNOWN || holder === ORIGIN_MIXED || holder === ORIGIN_CHILD_ROOT) {
+    } else if (holder === Origin.Unknown || holder === Origin.Mixed || holder === Origin.ChildRoot) {
       // The parent's memory outlives the region, whichever the holder is.
-      if (value === ORIGIN_OUTER) {
+      if (value === Origin.Outer) {
         this.reportOuter(at, what)
-      } else if (value !== ORIGIN_PARENT) {
+      } else if (value !== Origin.Parent) {
         this.report(at, regionToOuterMessage(this.who, what, this.freed))
       }
     }
@@ -1001,7 +1005,7 @@ class RegionWalk {
       const walked = node.children[1]
       this.bind(
         this.program.nodeLocals[node.children[0].children[0].children[0].id],
-        this.typeOf(walked) === T_STRING ? ORIGIN_REGION : this.origin(walked)
+        this.typeOf(walked) === T_STRING ? Origin.Region : this.origin(walked)
       )
     } else if (kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
       this.visitAssignment(node)
@@ -1030,7 +1034,7 @@ class RegionWalk {
       return
     }
     // `s += t` stores a new string, or `t` itself.
-    const stored = node.text === "=" ? this.origin(value) : joinOrigin(ORIGIN_REGION, this.origin(value))
+    const stored = node.text === "=" ? this.origin(value) : joinOrigin(Origin.Region, this.origin(value))
     if (target.kind === NodeKind.Ident) {
       this.bind(this.program.nodeLocals[target.id], stored)
       return
@@ -1046,7 +1050,7 @@ class RegionWalk {
       const value = child.kind === NodeKind.Property ? child.children[child.children.length - 1] : child
       const o = this.origin(value)
       this.noteAlias(value, o)
-      if (o !== ORIGIN_NONE && mayBeReleased(o)) {
+      if (o !== Origin.None && mayBeReleased(o)) {
         this.reportOuter(child, putsText(this.program, value))
       }
     }
@@ -1093,7 +1097,7 @@ class RegionWalk {
       }
       return
     }
-    this.visitArguments(node, handed, ORIGIN_REGION)
+    this.visitArguments(node, handed, Origin.Region)
     this.judgeCallee(node, callee, false)
     this.noteSpawnArrows(callee, handed)
   }
@@ -1107,7 +1111,7 @@ class RegionWalk {
    * reads its own parameters, so it is taken from the run before: the
    * fixpoint in `regionFindings` reruns the walk until no binding moves.
    */
-  visitArguments(node: Node, handed: Node[], seed: i32): void {
+  visitArguments(node: Node, handed: Node[], seed: Origin): void {
     let around = seed
     for (const arg of handed) {
       const a = unwrapParens(arg)
@@ -1130,7 +1134,7 @@ class RegionWalk {
 
   visitBuiltin(node: Node, handed: Node[]): void {
     this.visit(node.children[0])
-    this.visitArguments(node, handed, ORIGIN_SCALAR)
+    this.visitArguments(node, handed, Origin.Scalar)
     const receiver = methodReceiver(node)
     if (receiver === null && isResizeCall(this.program, this.table, node)) {
       // `spawnPiped(argv, stdin, stdout, stderr)` appends to its last two
@@ -1151,7 +1155,7 @@ class RegionWalk {
         const name = builtinNameOf(this.program, node)
         const text = textOf(this.program, args[grown])
         const what = `grows \`${text}\` with \`${name}\``
-        const lent = this.origin(args[grown]) === ORIGIN_LENT
+        const lent = this.origin(args[grown]) === Origin.Lent
         this.report(node, lent ? lentMessage(this.who, what) : growthMessage(this.who, what))
       }
       return
@@ -1162,7 +1166,7 @@ class RegionWalk {
     }
     const holder = this.origin(receiver)
     if (method === "push" || method === "unshift" || method === "splice") {
-      if (holder === ORIGIN_LENT) {
+      if (holder === Origin.Lent) {
         this.report(
           node,
           lentMessage(this.who, `grows \`${textOf(this.program, receiver)}\` with \`${method}\``)
@@ -1202,7 +1206,7 @@ class RegionWalk {
     }
     const handed = this.handedTo(node, callee)
     const offset = isNew && f.paramNames.length > 0 && f.paramNames[0] === "this" ? 1 : 0
-    const origins: i32[] = []
+    const origins: Origin[] = []
     let anyOuter = false
     for (const arg of handed) {
       const a = unwrapParens(arg)
@@ -1215,7 +1219,7 @@ class RegionWalk {
     for (let i = 0; i < origins.length; i++) {
       const pp: PointerParamFacts | null = f.pointerParamAt(i + offset)
       const o = origins[i]
-      if (o === ORIGIN_NONE || o === ORIGIN_SCALAR) {
+      if (o === Origin.None || o === Origin.Scalar) {
         continue
       }
       const arg = i < handed.length ? handed[i] : node
@@ -1227,7 +1231,7 @@ class RegionWalk {
         // A callee that keeps it may keep it in memory `fn` allocated.
         this.noteAlias(arg, o)
       }
-      if (o === ORIGIN_LENT) {
+      if (o === Origin.Lent) {
         // A new object may keep the view, and is lent itself (`origin`): a
         // constructor's capture is its `this` store when `keptInThis` says
         // so, as a module holds no pointer, and a store into another
@@ -1278,7 +1282,7 @@ class RegionWalk {
   }
 
   /** True when `call` is a method call whose receiver, the first of `origins`, may be the region's. */
-  receiverMayBeRegion(call: Node, callee: FunctionSig, origins: i32[]): boolean {
+  receiverMayBeRegion(call: Node, callee: FunctionSig, origins: Origin[]): boolean {
     return (
       call.kind !== NodeKind.New &&
       callee.owner !== null &&
@@ -1298,7 +1302,7 @@ class RegionWalk {
     node: Node,
     f: FunctionFacts,
     handed: Node[],
-    origins: i32[],
+    origins: Origin[],
     offset: i32,
     name: string
   ): void {
@@ -1306,7 +1310,7 @@ class RegionWalk {
     for (let i = 0; i < origins.length && written < 0; i++) {
       const pp: PointerParamFacts | null = f.pointerParamAt(i + offset)
       // A lent view may be written numbers, which keep nothing (`storesReach`).
-      const writes = pp !== null && (origins[i] === ORIGIN_LENT ? pp.storesReach : pp.writesReach)
+      const writes = pp !== null && (origins[i] === Origin.Lent ? pp.storesReach : pp.writesReach)
       if (writes && mayBeOuter(origins[i])) {
         written = i
       }
@@ -1314,7 +1318,7 @@ class RegionWalk {
     let kept = -1
     for (let j = 0; j < origins.length && written >= 0 && kept < 0; j++) {
       const o = origins[j]
-      if (j !== written && o !== ORIGIN_NONE && o !== ORIGIN_SCALAR && mayBeRegion(o)) {
+      if (j !== written && o !== Origin.None && o !== Origin.Scalar && mayBeRegion(o)) {
         kept = j
       }
     }
@@ -1432,26 +1436,26 @@ export const regionCallFindings = (
   }
   const names = fn.paramNames
   const seedNames: string[] = []
-  const seedOrigins: i32[] = []
+  const seedOrigins: Origin[] = []
   const entered = role === REGION_ENTER || role === REGION_ENTER_WITH
   if (role === REGION_MAKE_WITH && names.length > 0) {
     seedNames.push(names[0])
-    seedOrigins.push(ORIGIN_OUTER)
+    seedOrigins.push(Origin.Outer)
   }
   if (role === REGION_CHILD_WITH && names.length > 0 && at >= 0) {
     seedNames.push(names[0])
-    seedOrigins.push(sites.fromRoot[at] ? ORIGIN_PARENT : ORIGIN_OUTER)
+    seedOrigins.push(sites.fromRoot[at] ? Origin.Parent : Origin.Outer)
   }
   if (entered && names.length > 0) {
     // A child's root may reach its ancestors' memory, which may not grow nor keep the child's.
     const handle = sig.paramTypes.length > 0 ? sig.paramTypes[0] : -1
     seedNames.push(names[0])
     const mayBeChild = sites.childTypes.indexOf(handle) >= 0 && !sites.plainHandle(program, site)
-    seedOrigins.push(mayBeChild ? ORIGIN_CHILD_ROOT : ORIGIN_ROOT)
+    seedOrigins.push(mayBeChild ? Origin.ChildRoot : Origin.Root)
   }
   if (role === REGION_ENTER_WITH && names.length > 1) {
     seedNames.push(names[1])
-    seedOrigins.push(ORIGIN_OUTER)
+    seedOrigins.push(Origin.Outer)
   }
   if (entered) {
     sites.enter(sig.name, fn)
@@ -1489,7 +1493,7 @@ const walkFindings = (
   fn: FunctionSig,
   freshResults: FreshResults,
   seedNames: string[],
-  seedOrigins: i32[],
+  seedOrigins: Origin[],
   task: boolean,
   outer: Local[],
   spawnArrows: FunctionSig[],
@@ -1523,13 +1527,13 @@ const walkFindings = (
   const walk = new RegionWalk(home, table, facts, fn, fresh, seedNames, seedOrigins, task, sites)
   walk.programs = programs
   for (const local of outer) {
-    walk.bind(local, ORIGIN_OUTER)
+    walk.bind(local, Origin.Outer)
   }
   for (const arrow of spawnArrows) {
     walk.spawnArrows.push(arrow)
-    const none: i32[] = []
+    const none: Origin[] = []
     for (let i = 0; i < arrow.writtenArity(); i++) {
-      none.push(ORIGIN_NONE)
+      none.push(Origin.None)
     }
     walk.arrowArgs.push(none)
     walk.indirect.push(false)
@@ -1573,7 +1577,7 @@ export const taskFindings = (
 ): RegionFinding[] => {
   const out: RegionFinding[] = []
   const seedNames: string[] = []
-  const seedOrigins: i32[] = []
+  const seedOrigins: Origin[] = []
   // Only the first refused argument is reported: one finding per site.
   let refused = -1
   for (let i = 0; i < task.paramTypes.length; i++) {
@@ -1589,7 +1593,7 @@ export const taskFindings = (
     }
     // A `string` argument is copied into the task's region when it starts.
     seedNames.push(task.paramNames[i])
-    seedOrigins.push(table.sharedWithTask(type) ? ORIGIN_OUTER : ORIGIN_REGION)
+    seedOrigins.push(table.sharedWithTask(type) ? Origin.Outer : Origin.Region)
   }
   if (refused >= 0 && refused < task.paramTypes.length && refused < task.paramNames.length) {
     const type = task.paramTypes[refused]
@@ -1597,7 +1601,7 @@ export const taskFindings = (
     const name = task.paramNames[refused]
     out.push(new RegionFinding(program, site, sharedResourceMessage(task, name, table.typeName(type), why)))
   }
-  const shares = seedOrigins.indexOf(ORIGIN_OUTER) >= 0
+  const shares = seedOrigins.indexOf(Origin.Outer) >= 0
   const f = facts.get(task.name)
   if (f === null) {
     // Without facts nothing proves the task keeps its memory out of what it shares.
@@ -1689,11 +1693,11 @@ export const taskFindings = (
   for (let a = 0; a < arrows.length; a++) {
     const arrow = arrows[a]
     const names: string[] = []
-    const origins: i32[] = []
+    const origins: Origin[] = []
     for (let i = 0; i < arrow.writtenArity(); i++) {
       names.push(arrow.paramNames[i])
-      const seen = walk === null || walk.indirect[a] ? ORIGIN_UNKNOWN : walk.arrowArgs[a][i]
-      origins.push(seen === ORIGIN_NONE ? ORIGIN_UNKNOWN : seen)
+      const seen = walk === null || walk.indirect[a] ? Origin.Unknown : walk.arrowArgs[a][i]
+      origins.push(seen === Origin.None ? Origin.Unknown : seen)
     }
     walkFindings(out, programs, table, facts, arrow, freshResults, names, origins, true, outer, [], null)
   }

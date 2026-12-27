@@ -3985,13 +3985,11 @@ import isGuardedAccess from "../features/parallel/parallel" -> function @isGuard
 import emitSliceCheck from "./strings" -> function @emitSliceCheck
 import emitStringWalk from "./strings" -> function @emitStringWalk
 import guardKeep from "./strings" -> function @guardKeep
-import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 import internalErrorFor from "../support/ice" -> function @internalErrorFor
 import IRBlock from "./ir" -> struct IRBlock
 import paramValue from "./ir" -> function @paramValue
 import fillIsOverwritten from "../analysis/fill-dead" -> function @fillIsOverwritten
 import isArrayModule from "../checker/std-modules" -> function @isArrayModule
-import BYTES_WALK_COPY from "../features/simd/kernels" -> const BYTES_WALK_COPY
 import bytesKernelOf from "../features/simd/kernels" -> function @bytesKernelOf
 import JSON_PUT_F64_KERNEL from "../features/simd/kernels" -> const JSON_PUT_F64_KERNEL
 import JSON_PUT_STRING_KERNEL from "../features/simd/kernels" -> const JSON_PUT_STRING_KERNEL
@@ -4006,7 +4004,6 @@ import FieldInfo from "../checker/program" -> struct FieldInfo
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
 import Local from "../checker/symbols" -> struct Local
-import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import ARRAY_TYPE from "./runtime" -> const ARRAY_TYPE
 import EFFECT_WRITE from "./runtime" -> const EFFECT_WRITE
 import irEscapeByte from "../support/strings" -> function @irEscapeByte
@@ -5185,7 +5182,7 @@ function emitArrayLiteral(emitter: Emitter, expr: Node): string -> @emitArrayLit
   local +18:13 slot: string (const)
   callee +18:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +19:7 storeElement -> @storeElement
-function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | null, numberMode: i32, table: TypeTable): boolean -> @newArrayLengthChecked [exported]
+function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | null, numberMode: NumberMode, table: TypeTable): boolean -> @newArrayLengthChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger isNarrowSigned numericLiteralValue unwrapParens
@@ -6613,7 +6610,7 @@ function emitForOf(emitter: Emitter, stmt: Node): void -> @emitForOf [exported]
   callee +10:48 Emitter.align8 -> @Emitter.align8
   callee +11:3 IRFunction.emit -> @IRFunction.emit
   callee +13:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-function emitBytesKernel(emitter: Emitter, walk: i32, values: string[]): string -> @emitBytesKernel [exported]
+function emitBytesKernel(emitter: Emitter, walk: BytesWalk, values: string[]): string -> @emitBytesKernel [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via bytePointer
   escaping: walk

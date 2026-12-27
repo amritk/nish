@@ -8,18 +8,23 @@
 // A key repeated in an object is kept as written; the overrides reader
 // refuses it (`refuseDuplicate` in `src/tools/c-import/c-import.ts`).
 
-/** A `null`. */
-const CJ_NULL: i32 = 1
-/** `true` or `false`. */
-export const CJ_BOOLEAN: i32 = 2
-/** A number, kept as its text. */
-export const CJ_NUMBER: i32 = 3
-/** A string. */
-export const CJ_STRING: i32 = 4
-/** An array. */
-export const CJ_ARRAY: i32 = 5
-/** An object, whose `kids` alternate key and value. */
-export const CJ_OBJECT: i32 = 6
+/** What a value of the document is. */
+export enum CJsonKind {
+  /** No value at that index. */
+  None = 0,
+  /** A `null`. */
+  Null = 1,
+  /** `true` or `false`. */
+  Boolean = 2,
+  /** A number, kept as its text. */
+  Number = 3,
+  /** A string. */
+  String = 4,
+  /** An array. */
+  Array = 5,
+  /** An object, whose `kids` alternate key and value. */
+  Object = 6,
+}
 
 /** How deep containers may nest. */
 const CJ_MAX_DEPTH: i32 = 64
@@ -51,7 +56,7 @@ const jsonHexValue = (c: i32): i32 => {
 
 /** One parsed document. Every handle is an index into its tables; -1 is none. */
 export class CJson {
-  kinds: i32[]
+  kinds: CJsonKind[]
   /** A string's or number's offset in `text`, a container's in `kids`, a boolean's value. */
   offs: i32[]
   /** A string's or number's byte length, a container's member count. */
@@ -133,7 +138,7 @@ export class CJson {
   }
 
   /** A new value of `kind`; -1 past the cap. */
-  add(kind: i32, off: i32, len: i32): i32 {
+  add(kind: CJsonKind, off: i32, len: i32): i32 {
     if (this.kinds.length >= CJ_MAX_VALUES) {
       this.bad = true
       return -1
@@ -167,13 +172,13 @@ export class CJson {
       return this.number()
     }
     if (this.word("true")) {
-      return this.add(CJ_BOOLEAN, 1, 0)
+      return this.add(CJsonKind.Boolean, 1, 0)
     }
     if (this.word("false")) {
-      return this.add(CJ_BOOLEAN, 0, 0)
+      return this.add(CJsonKind.Boolean, 0, 0)
     }
     if (this.word("null")) {
-      return this.add(CJ_NULL, 0, 0)
+      return this.add(CJsonKind.Null, 0, 0)
     }
     this.bad = true
     return -1
@@ -225,7 +230,7 @@ export class CJson {
     for (let p = start; p < this.pos; p++) {
       this.text.push(toU8(jsonByteAt(this.src, p)))
     }
-    return this.add(CJ_NUMBER, off, this.pos - start)
+    return this.add(CJsonKind.Number, off, this.pos - start)
   }
 
   /** Four hex digits at `pos`, or -1. */
@@ -323,7 +328,7 @@ export class CJson {
       c = jsonByteAt(this.src, this.pos)
     }
     this.pos += 1
-    return this.add(CJ_STRING, off, toI32(this.text.length) - off)
+    return this.add(CJsonKind.String, off, toI32(this.text.length) - off)
   }
 
   container(isObject: boolean): i32 {
@@ -378,14 +383,14 @@ export class CJson {
     while (this.stack.length > base) {
       this.stack.pop()
     }
-    return this.add(isObject ? CJ_OBJECT : CJ_ARRAY, off, isObject ? n >> 1 : n)
+    return this.add(isObject ? CJsonKind.Object : CJsonKind.Array, off, isObject ? n >> 1 : n)
   }
 
   // ---- Asking ----
 
   /** The kind of `v`, or 0 for none. */
-  kind(v: i32): i32 {
-    return v >= 0 && v < this.kinds.length ? this.kinds[v] : 0
+  kind(v: i32): CJsonKind {
+    return v >= 0 && v < this.kinds.length ? this.kinds[v] : CJsonKind.None
   }
 
   off(v: i32): i32 {
@@ -403,7 +408,7 @@ export class CJson {
   /** How many members container `v` has; 0 for anything else. */
   length(v: i32): i32 {
     const k = this.kind(v)
-    return k === CJ_ARRAY || k === CJ_OBJECT ? this.len(v) : 0
+    return k === CJsonKind.Array || k === CJsonKind.Object ? this.len(v) : 0
   }
 
   /** Member `i` of array `v`, or value `i` of object `v`; -1 when there is none. */
@@ -412,12 +417,12 @@ export class CJson {
     if (i < 0 || i >= this.length(v)) {
       return -1
     }
-    return this.kid(this.off(v) + (k === CJ_OBJECT ? i * 2 + 1 : i))
+    return this.kid(this.off(v) + (k === CJsonKind.Object ? i * 2 + 1 : i))
   }
 
   /** The handle of key `i` of object `v`, or -1. */
   keyHandle(v: i32, i: i32): i32 {
-    if (this.kind(v) !== CJ_OBJECT || i < 0 || i >= this.len(v)) {
+    if (this.kind(v) !== CJsonKind.Object || i < 0 || i >= this.len(v)) {
       return -1
     }
     return this.kid(this.off(v) + i * 2)
@@ -435,7 +440,7 @@ export class CJson {
 
   /** The value object `v` holds under `key`, or -1. */
   get(v: i32, key: string): i32 {
-    if (this.kind(v) !== CJ_OBJECT) {
+    if (this.kind(v) !== CJsonKind.Object) {
       return -1
     }
     const n = this.len(v)
@@ -449,7 +454,7 @@ export class CJson {
 
   /** String `v`'s decoded text, or empty for anything else. */
   string(v: i32): string {
-    if (this.kind(v) !== CJ_STRING) {
+    if (this.kind(v) !== CJsonKind.String) {
       return ""
     }
     const off = this.off(v)
@@ -458,7 +463,7 @@ export class CJson {
 
   /** Whether `v` is a string whose decoded bytes are `s`'s. Allocates nothing. */
   stringEquals(v: i32, s: string): boolean {
-    if (this.kind(v) !== CJ_STRING || this.len(v) !== s.length) {
+    if (this.kind(v) !== CJsonKind.String || this.len(v) !== s.length) {
       return false
     }
     const off = this.off(v)
@@ -473,7 +478,7 @@ export class CJson {
   /** Whether string `v` ends with `s`. Allocates nothing. */
   stringEndsWith(v: i32, s: string): boolean {
     const n = this.len(v)
-    if (this.kind(v) !== CJ_STRING || n < s.length) {
+    if (this.kind(v) !== CJsonKind.String || n < s.length) {
       return false
     }
     const off = this.off(v) + n - toI32(s.length)
@@ -487,12 +492,12 @@ export class CJson {
 
   /** Boolean `v`'s value; false for anything else. */
   boolean(v: i32): boolean {
-    return this.kind(v) === CJ_BOOLEAN && this.off(v) === 1
+    return this.kind(v) === CJsonKind.Boolean && this.off(v) === 1
   }
 
   /** Number `v`'s text, or empty. */
   numberText(v: i32): string {
-    if (this.kind(v) !== CJ_NUMBER) {
+    if (this.kind(v) !== CJsonKind.Number) {
       return ""
     }
     const off = this.off(v)
@@ -501,7 +506,7 @@ export class CJson {
 
   /** Number `v` when it is a decimal integer that fits an `i32`, else -1. Allocates nothing. */
   smallInt(v: i32): i32 {
-    if (this.kind(v) !== CJ_NUMBER) {
+    if (this.kind(v) !== CJsonKind.Number) {
       return -1
     }
     const off = this.off(v)

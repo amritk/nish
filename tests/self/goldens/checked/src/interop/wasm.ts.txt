@@ -3951,8 +3951,6 @@ import endsWithFold from "./abi" -> function @endsWithFold
 import ExternalFunction from "./abi" -> struct ExternalFunction
 import holdsVector from "./abi" -> function @holdsVector
 import jsExportName from "./abi" -> function @jsExportName
-import POS_PARAM from "./abi" -> const POS_PARAM
-import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import tsKeyword from "./abi" -> function @tsKeyword
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
@@ -4022,7 +4020,7 @@ function WasmBridge.constructor(this: WasmBridge, bridged: ExternalFunction[], n
   pointer this: size=16 writesThrough=true captured=false
   pointer bridged: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function wasmType(table: TypeTable, t: i32, position: i32): string -> @wasmType [exported]
+function wasmType(table: TypeTable, t: i32, position: AbiPosition): string -> @wasmType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.isHostHandle TypeTable.isRanged TypeTable.kindOf TypeTable.resultByValue TypeTable.typeName typedView wasmResultType
@@ -4036,7 +4034,7 @@ function wasmType(table: TypeTable, t: i32, position: i32): string -> @wasmType 
   callee +41:20 typedView -> @typedView
   callee +47:14 TypeTable.resultByValue -> @TypeTable.resultByValue
   callee +47:39 wasmResultType -> @wasmResultType
-function wasmCrosses(table: TypeTable, t: i32, position: i32): boolean -> @wasmCrosses
+function wasmCrosses(table: TypeTable, t: i32, position: AbiPosition): boolean -> @wasmCrosses
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: position t
   calls: nish_arena_mark nish_arena_release wasmType

@@ -70,7 +70,7 @@ import {
   PANIC_SPECIFIER,
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
-import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
+import { CheckedProgram, ImportBinding, Instantiation, StructKind } from "../checker/program"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -394,8 +394,8 @@ export class Walk {
       const struct = imp.struct
       const template = imp.structTemplate
       if (
-        (struct !== null && struct.kind === STRUCT_INTERFACE) ||
-        (template !== null && template.kind === STRUCT_INTERFACE)
+        (struct !== null && struct.kind === StructKind.Interface) ||
+        (template !== null && template.kind === StructKind.Interface)
       ) {
         this.typeNames.add(imp.localName)
       }

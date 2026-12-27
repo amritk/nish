@@ -3960,9 +3960,6 @@ import Node from "../syntax/nodes" -> struct Node
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import ConstInfo from "../checker/program" -> struct ConstInfo
 import FunctionSig from "../checker/program" -> struct FunctionSig
-import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
-import ROLE_METHOD from "../checker/program" -> const ROLE_METHOD
-import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import StructInfo from "../checker/program" -> struct StructInfo
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F32 from "../checker/types" -> const T_F32

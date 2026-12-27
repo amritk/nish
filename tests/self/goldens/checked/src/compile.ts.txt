@@ -13715,8 +13715,6 @@ import addOnce from "./driver/compilation" -> function @addOnce
 import beneathAny from "./driver/compilation" -> function @beneathAny
 import Compilation from "./driver/compilation" -> struct Compilation
 import EmittedModule from "./driver/compilation" -> struct EmittedModule
-import NUMBER_MODE_F64 from "./checker/context" -> const NUMBER_MODE_F64
-import NUMBER_MODE_I32 from "./checker/context" -> const NUMBER_MODE_I32
 import checkedText from "./dump/dump" -> function @checkedText
 import acceptsSidecars from "./interop/abi" -> function @acceptsSidecars
 import ExternalFunction from "./interop/abi" -> struct ExternalFunction

@@ -1479,46 +1479,48 @@ const manifestTarget = (raw: string): string | null => {
   return text
 }
 
-/** `nishExportEntry` found a file: `target` names it. */
-export const MANIFEST_FOUND: i32 = 0
-
-/**
- * No file, for a reason none of the codes below names: no `exports`, no key
- * for the subpath, or a value this reader does not follow (an array of
- * targets, a nested condition object, an escaped or climbing path).
- */
-const MANIFEST_NO_FILE: i32 = 1
-
-/** The subpath's conditions offer only the *other* number mode's condition. */
-export const MANIFEST_OTHER_MODE: i32 = 2
-
-/**
- * The subpath's entry offers no Nish condition in any spelling: a JavaScript
- * package, which is §6's `lodash` case.
- */
-export const MANIFEST_NOT_NISH: i32 = 3
+/** What `nishExportEntry` found. */
+export enum ManifestAnswer {
+  /** `nishExportEntry` found a file: `target` names it. */
+  Found = 0,
+  /**
+   * No file, for a reason none of the codes below names: no `exports`, no key
+   * for the subpath, or a value this reader does not follow (an array of
+   * targets, a nested condition object, an escaped or climbing path).
+   */
+  NoFile = 1,
+  /** The subpath's conditions offer only the *other* number mode's condition. */
+  OtherMode = 2,
+  /**
+   * The subpath's entry offers no Nish condition in any spelling: a JavaScript
+   * package, which is §6's `lodash` case.
+   */
+  NotNish = 3,
+}
 
 /**
  * What `nishExportEntry` came away with: a status above, and the target when
- * the status is `MANIFEST_FOUND` (`""` otherwise). A class rather than a
+ * the status is `ManifestAnswer.Found` (`""` otherwise). A class rather than a
  * nullable string because the failure has four shapes and each is its own
  * diagnostic.
  */
 export class ManifestEntry {
-  status: i32 = 0
+  status: ManifestAnswer = ManifestAnswer.Found
   target: string = ""
 
-  constructor(status: i32, target: string) {
+  constructor(status: ManifestAnswer, target: string) {
     this.status = status
     this.target = target
   }
 }
 
-/** `manifestHasKeyOrValue` asks for a key that begins with `.`. */
-const SCAN_SUBPATH_KEY: i32 = 0
-
-/** `manifestHasKeyOrValue` asks for a value that is an object or an array. */
-const SCAN_NESTED_VALUE: i32 = 1
+/** What `manifestHasKeyOrValue` looks for. */
+enum ManifestScan {
+  /** `manifestHasKeyOrValue` asks for a key that begins with `.`. */
+  SubpathKey = 0,
+  /** `manifestHasKeyOrValue` asks for a value that is an object or an array. */
+  NestedValue = 1,
+}
 
 /**
  * Whether `object` has a key or a value of the kind `scan` names. A `.` key
@@ -1526,7 +1528,7 @@ const SCAN_NESTED_VALUE: i32 = 1
  * condition this reader does not follow, so a map that has one cannot be said
  * to declare no Nish condition — the `nish` row may be inside it.
  */
-const manifestHasKeyOrValue = (object: string, scan: i32): boolean => {
+const manifestHasKeyOrValue = (object: string, scan: ManifestScan): boolean => {
   let i = manifestSkipBlank(object, 0)
   if (i < 0 || i >= object.length || object.charCodeAt(i) !== OPEN_BRACE) {
     return false
@@ -1537,7 +1539,7 @@ const manifestHasKeyOrValue = (object: string, scan: i32): boolean => {
     if (keyEnd < 0) {
       return false
     }
-    if (scan === SCAN_SUBPATH_KEY && object.substring(i + 1, keyEnd - 1).startsWith(".")) {
+    if (scan === ManifestScan.SubpathKey && object.substring(i + 1, keyEnd - 1).startsWith(".")) {
       return true
     }
     i = manifestSkipBlank(object, keyEnd)
@@ -1545,7 +1547,7 @@ const manifestHasKeyOrValue = (object: string, scan: i32): boolean => {
       return false
     }
     const valueAt = manifestSkipBlank(object, i + 1)
-    if (scan === SCAN_NESTED_VALUE && valueAt >= 0 && valueAt < object.length) {
+    if (scan === ManifestScan.NestedValue && valueAt >= 0 && valueAt < object.length) {
       const first = object.charCodeAt(valueAt)
       if (first === OPEN_BRACE || first === OPEN_BRACKET) {
         return true
@@ -1604,7 +1606,7 @@ export const nishExportEntry = (
 ): ManifestEntry => {
   const exports = manifestField(manifest, "exports")
   if (exports.length === 0) {
-    return new ManifestEntry(MANIFEST_NO_FILE, "")
+    return new ManifestEntry(ManifestAnswer.NoFile, "")
   }
   const forSubpath = manifestField(exports, subpath)
   // Node reads an `exports` object with no `.`-prefixed key as the condition
@@ -1620,7 +1622,7 @@ export const nishExportEntry = (
     conditions = exports
   }
   if (conditions.length === 0) {
-    return new ManifestEntry(MANIFEST_NO_FILE, "")
+    return new ManifestEntry(ManifestAnswer.NoFile, "")
   }
   let selected = targeted.length > 0 ? manifestField(conditions, targeted) : ""
   if (selected.length === 0) {
@@ -1632,11 +1634,11 @@ export const nishExportEntry = (
   if (selected.length > 0) {
     const target = manifestTarget(selected)
     return target === null
-      ? new ManifestEntry(MANIFEST_NO_FILE, "")
-      : new ManifestEntry(MANIFEST_FOUND, target)
+      ? new ManifestEntry(ManifestAnswer.NoFile, "")
+      : new ManifestEntry(ManifestAnswer.Found, target)
   }
-  if (forSubpath.length === 0 && manifestHasKeyOrValue(exports, SCAN_SUBPATH_KEY)) {
-    return new ManifestEntry(MANIFEST_NO_FILE, "")
+  if (forSubpath.length === 0 && manifestHasKeyOrValue(exports, ManifestScan.SubpathKey)) {
+    return new ManifestEntry(ManifestAnswer.NoFile, "")
   }
   // A string where the conditions would be is a target with no condition on
   // it at all — `".": "./index.js"` — which is as JavaScript as a map of
@@ -1644,21 +1646,21 @@ export const nishExportEntry = (
   // not follow, and stays the general answer.
   const first = conditions.charCodeAt(manifestSkipBlank(conditions, 0))
   if (first === QUOTE) {
-    return new ManifestEntry(MANIFEST_NOT_NISH, "")
+    return new ManifestEntry(ManifestAnswer.NotNish, "")
   }
   if (first !== OPEN_BRACE) {
-    return new ManifestEntry(MANIFEST_NO_FILE, "")
+    return new ManifestEntry(ManifestAnswer.NoFile, "")
   }
   if (manifestField(conditions, other).length > 0) {
-    return new ManifestEntry(MANIFEST_OTHER_MODE, "")
+    return new ManifestEntry(ManifestAnswer.OtherMode, "")
   }
   // `{"node": {"nish": "./x.ts"}}` may well declare the condition, one level
   // down where this reader does not look, so it is not a claim that the
   // package has none.
-  if (manifestHasKeyOrValue(conditions, SCAN_NESTED_VALUE)) {
-    return new ManifestEntry(MANIFEST_NO_FILE, "")
+  if (manifestHasKeyOrValue(conditions, ManifestScan.NestedValue)) {
+    return new ManifestEntry(ManifestAnswer.NoFile, "")
   }
-  return new ManifestEntry(MANIFEST_NOT_NISH, "")
+  return new ManifestEntry(ManifestAnswer.NotNish, "")
 }
 
 /**
@@ -1672,7 +1674,7 @@ export const nishExportTarget = (
   fallback: string
 ): string | null => {
   const entry = nishExportEntry(manifest, subpath, "", primary, fallback, "")
-  return entry.status === MANIFEST_FOUND ? entry.target : null
+  return entry.status === ManifestAnswer.Found ? entry.target : null
 }
 
 /** Nesting deeper than this is refused as unreadable, so a hostile manifest cannot exhaust the stack. */
@@ -1774,14 +1776,15 @@ export const manifestMalformedAt = (manifest: string): i32 => {
   return rest < manifest.length ? rest : -1
 }
 
-/** `engines.<condition>` is absent, or a floor this compiler meets. */
-const ENGINE_OK: i32 = 0
-
-/** `engines.<condition>` is a floor above this compiler's version. */
-export const ENGINE_TOO_OLD: i32 = 1
-
-/** `engines.<condition>` is present and is not a range this reader accepts. */
-export const ENGINE_UNREADABLE: i32 = 2
+/** How `engines.<condition>` stands to this compiler. */
+export enum EngineFloor {
+  /** `engines.<condition>` is absent, or a floor this compiler meets. */
+  Ok = 0,
+  /** `engines.<condition>` is a floor above this compiler's version. */
+  TooOld = 1,
+  /** `engines.<condition>` is present and is not a range this reader accepts. */
+  Unreadable = 2,
+}
 
 /**
  * The text of `engines.<condition>`, unquoted when it is a string and as
@@ -1869,43 +1872,43 @@ const manifestVersionParts = (text: string, at: i32, next: i32[]): i32[] => {
  *
  * The one range accepted is a floor, `>=X.Y.Z` or `>=X.Y`, with blanks allowed
  * around the version; every other shape — a caret, a tilde, an upper bound, a
- * `||`, a bare version, a value that is not a string — is `ENGINE_UNREADABLE`
+ * `||`, a bare version, a value that is not a string — is `EngineFloor.Unreadable`
  * and never treated as satisfied, because a floor this compiler cannot read is
  * a floor it cannot claim to meet.
  */
-export const manifestEngineCheck = (manifest: string, condition: string, version: string): i32 => {
+export const manifestEngineCheck = (manifest: string, condition: string, version: string): EngineFloor => {
   const raw = manifestField(manifestField(manifest, "engines"), condition)
   if (raw.length === 0) {
-    return ENGINE_OK
+    return EngineFloor.Ok
   }
   if (raw.charCodeAt(0) !== QUOTE) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const range = raw.substring(1, raw.length - 1)
   const next: i32[] = [0]
   const opAt = manifestSkipBlank(range, 0)
   if (!range.substring(opAt, range.length).startsWith(">=")) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   const floor = manifestVersionParts(range, manifestSkipBlank(range, opAt + 2), next)
   if (floor.length === 0 || manifestSkipBlank(range, next[0]) < range.length) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   // This compiler's own version may carry a prerelease tag after its third
   // number, which is ignored: `0.9.0-rc.1` meets a floor of `>=0.9`.
   const running = manifestVersionParts(version, 0, next)
   if (running.length === 0) {
-    return ENGINE_UNREADABLE
+    return EngineFloor.Unreadable
   }
   let i = 0
   while (i < 3 && i < running.length && i < floor.length) {
     if (running[i] > floor[i]) {
-      return ENGINE_OK
+      return EngineFloor.Ok
     }
     if (running[i] < floor[i]) {
-      return ENGINE_TOO_OLD
+      return EngineFloor.TooOld
     }
     i = i + 1
   }
-  return ENGINE_OK
+  return EngineFloor.Ok
 }

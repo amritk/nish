@@ -3958,10 +3958,6 @@ import LoopScope from "./attributes" -> struct LoopScope
 import ParamUse from "./attributes" -> struct ParamUse
 import pushedOnto from "./attributes" -> function @pushedOnto
 import takesArray from "./attributes" -> function @takesArray
-import USE_ARGUMENT from "./attributes" -> const USE_ARGUMENT
-import USE_NONE from "./attributes" -> const USE_NONE
-import USE_READ from "./attributes" -> const USE_READ
-import USE_WRITE from "./attributes" -> const USE_WRITE
 import yieldsInteriorPointer from "./attributes" -> function @yieldsInteriorPointer
 import arrayMethodName from "../codegen/util" -> function @arrayMethodName
 import builtinNameOf from "../codegen/util" -> function @builtinNameOf
@@ -3995,12 +3991,8 @@ import isSpawnEntry from "../features/parallel/parallel" -> function @isSpawnEnt
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import elementStride from "../checker/program" -> function @elementStride
 import FunctionSig from "../checker/program" -> struct FunctionSig
-import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
-import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../checker/program" -> struct StructInfo
 import Local from "../checker/symbols" -> struct Local
-import STORAGE_LOCAL from "../checker/symbols" -> const STORAGE_LOCAL
-import STORAGE_PARAM from "../checker/symbols" -> const STORAGE_PARAM
 import isNumeric from "../checker/types" -> function @isNumeric
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_STRING from "../checker/types" -> const T_STRING
@@ -4011,19 +4003,6 @@ const STACK_ARRAY_BYTES: i32 = 4096
 const FLOW_LOCAL: i32 = 0 [exported]
 const FLOW_RETURNED: i32 = 1 [exported]
 const FLOW_LEAKS: i32 = 2 [exported]
-const LOOP_NOTHING: i32 = 0
-const LOOP_STORED: i32 = 1
-const LOOP_CALLEE_STORES: i32 = 2
-const LOOP_OUTER_LOCAL: i32 = 3
-const LOOP_OUTER_PUSH: i32 = 4
-const LOOP_RETURN: i32 = 5
-const LOOP_CONTROL: i32 = 6
-const LOOP_UNSEEN: i32 = 7
-const BLOCK_FIELD: i32 = 8
-const BLOCK_ELEMENT: i32 = 9
-const BLOCK_SPAWN: i32 = 10
-const CALLEE_ESCAPES: i32 = 0
-const CALLEE_GARBAGE: i32 = 1
 const NO_ELISION_REASON: string = "`--no-elision` takes no automatic scope"
 const ARENA_MARK_REASON: string = "calls `Arena.mark` itself, and no automatic scope moves the position it reads"
 struct EscapeResult (class) size=104 align=8 exported
@@ -4561,31 +4540,31 @@ function EscapeAnalysis.useOutcome(this: EscapeAnalysis, expr: Node, visiting: L
   local +0:11 found: ParamUse (const)
   callee +0:19 classifyUse -> @classifyUse
   local +1:11 handsOn: boolean (const)
-  callee +2:36 EscapeAnalysis.handsOutElements -> @EscapeAnalysis.handsOutElements
-  callee +2:68 EscapeAnalysis.passesToFreeElements -> @EscapeAnalysis.passesToFreeElements
-  callee +3:14 new Outcome -> @Outcome.constructor
-  callee +6:14 new Outcome -> @Outcome.constructor
-  local +9:13 kept: Outcome (const)
-  callee +9:20 EscapeAnalysis.argumentOutcome -> @EscapeAnalysis.argumentOutcome
-  callee +10:30 EscapeAnalysis.answeredOutcome -> @EscapeAnalysis.answeredOutcome
-  callee +15:9 EscapeAnalysis.pushedIntoJoinedParts -> @EscapeAnalysis.pushedIntoJoinedParts
-  callee +16:14 new Outcome -> @Outcome.constructor
-  local +18:11 carried: Outcome | null (const)
-  callee +18:21 EscapeAnalysis.storedIntoReturnedArray -> @EscapeAnalysis.storedIntoReturnedArray
-  local +22:11 target: Local | null (const)
-  callee +22:20 EscapeAnalysis.assignedLocal -> @EscapeAnalysis.assignedLocal
-  callee +24:14 new Outcome -> @Outcome.constructor
-  local +30:11 pending: boolean (const)
-  callee +30:21 EscapeAnalysis.memoised -> @EscapeAnalysis.memoised
-  callee +30:55 holdsLocal -> @holdsLocal
-  local +31:11 held: Outcome (const)
-  callee +31:18 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
-  callee +36:38 TypeTable.isResult -> @TypeTable.isResult
-  callee +36:58 TypeTable.stripNull -> @TypeTable.stripNull
-  local +37:13 followed: Outcome (const)
-  callee +37:24 new Outcome -> @Outcome.constructor
-  callee +44:12 new Outcome -> @Outcome.constructor
-  callee +44:58 holdsLocal -> @holdsLocal
+  callee +3:36 EscapeAnalysis.handsOutElements -> @EscapeAnalysis.handsOutElements
+  callee +3:68 EscapeAnalysis.passesToFreeElements -> @EscapeAnalysis.passesToFreeElements
+  callee +4:14 new Outcome -> @Outcome.constructor
+  callee +7:14 new Outcome -> @Outcome.constructor
+  local +10:13 kept: Outcome (const)
+  callee +10:20 EscapeAnalysis.argumentOutcome -> @EscapeAnalysis.argumentOutcome
+  callee +11:30 EscapeAnalysis.answeredOutcome -> @EscapeAnalysis.answeredOutcome
+  callee +16:9 EscapeAnalysis.pushedIntoJoinedParts -> @EscapeAnalysis.pushedIntoJoinedParts
+  callee +17:14 new Outcome -> @Outcome.constructor
+  local +19:11 carried: Outcome | null (const)
+  callee +19:21 EscapeAnalysis.storedIntoReturnedArray -> @EscapeAnalysis.storedIntoReturnedArray
+  local +23:11 target: Local | null (const)
+  callee +23:20 EscapeAnalysis.assignedLocal -> @EscapeAnalysis.assignedLocal
+  callee +25:14 new Outcome -> @Outcome.constructor
+  local +31:11 pending: boolean (const)
+  callee +31:21 EscapeAnalysis.memoised -> @EscapeAnalysis.memoised
+  callee +31:55 holdsLocal -> @holdsLocal
+  local +32:11 held: Outcome (const)
+  callee +32:18 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
+  callee +37:38 TypeTable.isResult -> @TypeTable.isResult
+  callee +37:58 TypeTable.stripNull -> @TypeTable.stripNull
+  local +38:13 followed: Outcome (const)
+  callee +38:24 new Outcome -> @Outcome.constructor
+  callee +45:12 new Outcome -> @Outcome.constructor
+  callee +45:58 holdsLocal -> @holdsLocal
 function EscapeAnalysis.answeredOutcome(this: EscapeAnalysis, expr: Node, found: ParamUse, visiting: Local[]): Outcome | null -> @EscapeAnalysis.answeredOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4859,7 +4838,7 @@ function EscapeAnalysis.passesToFreeElements(this: EscapeAnalysis, found: ParamU
   pointer found: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 callee: FunctionSig | null (const)
-  callee +1:62 EscapeAnalysis.elementsFreeAt -> @EscapeAnalysis.elementsFreeAt
+  callee +1:65 EscapeAnalysis.elementsFreeAt -> @EscapeAnalysis.elementsFreeAt
 function EscapeAnalysis.elementsFreeAt(this: EscapeAnalysis, callee: FunctionSig, index: i32): boolean -> @EscapeAnalysis.elementsFreeAt [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -5245,7 +5224,7 @@ function PassWalk.isPassListing(this: PassWalk, receiver: Node): boolean -> @Pas
   callee +16:16 PassWalk.isPassListing -> @PassWalk.isPassListing
   local +19:11 local: Local | null (const)
   callee +20:30 holdsLocal -> @holdsLocal
-function PassWalk.refuse(this: PassWalk, why: i32, at: Node | null, name: string): void -> @PassWalk.refuse [method]
+function PassWalk.refuse(this: PassWalk, why: ScopeBar, at: Node | null, name: string): void -> @PassWalk.refuse [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at name why
@@ -5685,7 +5664,7 @@ function arenaBlockMessage(unit: AnalysisUnit, scope: LoopScope, using: Node): s
   callee +1:51 SourceFile.lineOf -> @SourceFile.lineOf
   callee +1:81 SourceFile.columnOf -> @SourceFile.columnOf
   local +2:9 at: Node | null (const)
-  local +3:9 why: i32 (const)
+  local +3:9 why: ScopeBar (const)
   local +7:9 value: string (const)
   callee +7:47 sourceText -> @sourceText
   callee +7:82 sourceText -> @sourceText
@@ -5813,7 +5792,7 @@ function passReason(unit: AnalysisUnit, loop: LoopScope): string -> @passReason
   local +0:9 at: Node | null (const)
   local +1:9 line: string (const)
   callee +1:38 SourceFile.lineOf -> @SourceFile.lineOf
-  local +2:9 why: i32 (const)
+  local +2:9 why: ScopeBar (const)
 function diesWithPass(f: FunctionFacts, g: FunctionFacts, call: Node): boolean -> @diesWithPass
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer f: size=520 writesThrough=false captured=false
@@ -5836,7 +5815,7 @@ function leavesGarbage(g: FunctionFacts): boolean -> @leavesGarbage
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer g: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function calleeWhere(facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFacts | null -> @calleeWhere
+function calleeWhere(facts: FactsTable, f: FunctionFacts, mode: CalleeLook): FunctionFacts | null -> @calleeWhere
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get StringSet.at StringSet.size leavesGarbage
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
@@ -5847,7 +5826,7 @@ function calleeWhere(facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFa
   local +2:11 g: FunctionFacts | null (const)
   callee +2:15 FactsTable.get -> @FactsTable.get
   callee +2:25 StringSet.at -> @StringSet.at
-  callee +5:83 leavesGarbage -> @leavesGarbage
+  callee +5:91 leavesGarbage -> @leavesGarbage
 function leakRoot(facts: FactsTable, f: FunctionFacts): FunctionFacts | null -> @leakRoot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ownLeak
@@ -5907,7 +5886,7 @@ function handedOn(unit: AnalysisUnit | null, table: TypeTable, node: Node): bool
   local +1:7 parent: Node | null (let)
   callee +1:16 ParentTable.parentOf -> @ParentTable.parentOf
   callee +10:14 ParentTable.parentOf -> @ParentTable.parentOf
-  local +12:9 found: i32 (const)
+  local +12:9 found: RefUse (const)
   callee +12:17 classifyUse -> @classifyUse
   local +16:9 call: Node | null (const)
   callee +16:54 ParentTable.parentOf -> @ParentTable.parentOf

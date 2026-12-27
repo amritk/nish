@@ -6,13 +6,13 @@
 import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
 import { FunctionSig } from "../../checker/program"
-import { SHM_GIVE_BACK, SHM_LEND, SQLITE_LEND } from "./window"
+import { WindowCall } from "./window"
 
 /** The body of the intrinsic `sig`, whose role is `role` (`shmWindowRole`). */
-export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: i32): void => {
+export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: WindowCall): void => {
   const fn = emitter.fn
   const h = paramValue(sig.paramNames[0])
-  if (role === SHM_LEND) {
+  if (role === WindowCall.ShmLend) {
     const at = paramValue(sig.paramNames[1])
     const len = paramValue(sig.paramNames[2])
     const reuse = paramValue(sig.paramNames[3])
@@ -22,14 +22,14 @@ export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: i32)
     fn.emit(`ret %struct.nish_array* ${window}`)
     return
   }
-  if (role === SQLITE_LEND) {
+  if (role === WindowCall.SqliteLend) {
     const window = fn.emitValue(
       `call %struct.nish_array* ${emitter.useRuntime("nishsqlite_cursor_lend")}(i32 ${h})`
     )
     fn.emit(`ret %struct.nish_array* ${window}`)
     return
   }
-  if (role !== SHM_GIVE_BACK) {
+  if (role !== WindowCall.ShmGiveBack) {
     const done = fn.emitValue(
       `call i32 ${emitter.useRuntime("nishsqlite_cursor_give_back")}(%struct.nish_array* ${h})`
     )

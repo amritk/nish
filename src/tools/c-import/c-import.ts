@@ -40,8 +40,8 @@ import { basename, dirname, relativePath } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
-import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
-import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
+import { AstStream, AstNext } from "./ast-stream"
+import { CJson, CJsonKind } from "./cjson"
 import {
   COMPANION_MARKER,
   WRAPPER_LINES,
@@ -54,12 +54,6 @@ import {
   wrapperText,
 } from "./companion"
 import {
-  HANDLE_BUFFER,
-  HANDLE_COUNT,
-  HANDLE_LENT,
-  HANDLE_NULL_STRING,
-  HANDLE_SELF,
-  HANDLE_STRING,
   HandleCall,
   HandleClass,
   HandleParam,
@@ -69,6 +63,7 @@ import {
   isHandleScalar,
   needsMisuse,
   underscored,
+  ParamRole,
 } from "./handles"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
 import { Ownership, ownershipMarks } from "./ownership"
@@ -94,34 +89,42 @@ const USAGE: string =
   "c-import <header> [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
 
 // What a C type's innermost, unpointed-to part is.
-const BASE_VOID: i32 = 0
-const BASE_SCALAR: i32 = 1
-const BASE_CHAR: i32 = 2
-const BASE_RECORD: i32 = 3
-const BASE_FNPTR: i32 = 4
-const BASE_FUNC: i32 = 5
-const BASE_ARRAY: i32 = 6
-const BASE_REFUSED: i32 = 7
+enum CBase {
+  Void = 0,
+  Scalar = 1,
+  Char = 2,
+  Record = 3,
+  Fnptr = 4,
+  Func = 5,
+  Array = 6,
+  Refused = 7,
+}
 
 // A `char`'s signedness as spelled.
-const CHAR_PLAIN: i32 = 0
-const CHAR_SIGNED: i32 = 1
-const CHAR_UNSIGNED: i32 = 2
+enum CharSign {
+  Plain = 0,
+  Signed = 1,
+  Unsigned = 2,
+}
 
 // What an override says about a result.
-const RETURN_DEFAULT: i32 = 0
-const RETURN_NONNULL: i32 = 1
-const RETURN_NULLABLE: i32 = 2
-const RETURN_OWNED: i32 = 3
+enum ReturnRule {
+  Default = 0,
+  Nonnull = 1,
+  Nullable = 2,
+  Owned = 3,
+}
 
 /** Why a declaration with an asm label or an alias is refused. */
 const RENAMED_SYMBOL: string = "declared with an asm label or alias, so its symbol is not its name"
 
 // A struct's `fits` state while it is being decided.
-const FIT_UNKNOWN: i32 = 0
-const FIT_DECIDING: i32 = 1
-const FIT_YES: i32 = 2
-const FIT_NO: i32 = 3
+enum Fit {
+  Unknown = 0,
+  Deciding = 1,
+  Yes = 2,
+  No = 3,
+}
 
 /** The words a parameter may not be named; each gets a trailing `_`. */
 const isCReservedWord = (name: string): boolean =>
@@ -386,7 +389,7 @@ const docText = (s: string): string => {
   }
   let kept = ""
   for (let i = first; i < last; i++) {
-    if (!emittable(lines[i], AS_COMMENT)) {
+    if (!emittable(lines[i], WordKind.Comment)) {
       return ""
     }
     kept = i === first ? lines[i] : `${kept}\n${lines[i]}`
@@ -398,14 +401,17 @@ const docText = (s: string): string => {
 const isIdentByte = (c: i32): boolean =>
   (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95
 
-/** An emitted word that is an ASCII C identifier. */
-const AS_IDENT: i32 = 1
-/** An emitted word that is a decimal integer. */
-const AS_INTEGER: i32 = 2
-/** An emitted word that is a string literal of printable ASCII. */
-const AS_STRING: i32 = 3
-/** An emitted line inside the module's closing comment. */
-const AS_COMMENT: i32 = 4
+/** What a piece of text the module emits has to be. */
+enum WordKind {
+  /** An emitted word that is an ASCII C identifier. */
+  Ident = 1,
+  /** An emitted word that is a decimal integer. */
+  Integer = 2,
+  /** An emitted word that is a string literal of printable ASCII. */
+  String = 3,
+  /** An emitted line inside the module's closing comment. */
+  Comment = 4,
+}
 
 /** Whether `c` is printable ASCII, a space through `~`. */
 const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
@@ -419,8 +425,8 @@ const isPrintable = (c: i32): boolean => c >= 32 && c <= 126
  * the module, so no header can put a bidi control, a line break or a
  * comment's end into it.
  */
-const emittable = (s: string, as: i32): boolean => {
-  if (as === AS_IDENT) {
+const emittable = (s: string, as: WordKind): boolean => {
+  if (as === WordKind.Ident) {
     if (s.length === 0 || (s.charCodeAt(0) >= 48 && s.charCodeAt(0) <= 57)) {
       return false
     }
@@ -431,7 +437,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_INTEGER) {
+  if (as === WordKind.Integer) {
     const signed = s.length > 1 && s.charCodeAt(0) === 45
     if (s.length === 0) {
       return false
@@ -444,7 +450,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_STRING) {
+  if (as === WordKind.String) {
     if (s.length < 2 || s.charCodeAt(0) !== 34 || s.charCodeAt(s.length - 1) !== 34) {
       return false
     }
@@ -456,7 +462,7 @@ const emittable = (s: string, as: i32): boolean => {
     }
     return true
   }
-  if (as === AS_COMMENT) {
+  if (as === WordKind.Comment) {
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i)
       if (!isPrintable(c)) {
@@ -473,7 +479,7 @@ const emittable = (s: string, as: i32): boolean => {
 }
 
 /** Whether `s` is an ASCII C identifier, the only name the module copies. */
-const isIdent = (s: string): boolean => emittable(s, AS_IDENT)
+const isIdent = (s: string): boolean => emittable(s, WordKind.Ident)
 
 /** A type spelling as words, with each `*` a word of its own. */
 const typeWords = (spelling: string): string[] => {
@@ -584,7 +590,7 @@ const unsafePath = (path: string): boolean => {
       return true
     }
   }
-  return !emittable(path, AS_COMMENT)
+  return !emittable(path, WordKind.Comment)
 }
 
 /** The text of `bytes`. */
@@ -689,15 +695,15 @@ const scratchBeside = (out: string): string => {
 
 /** A C type read from clang's spelling of it. */
 class CType {
-  /** The Nish scalar for `BASE_SCALAR`. */
+  /** The Nish scalar for `CBase.Scalar`. */
   scalar: string = ""
-  /** `struct x` or `union x` for `BASE_RECORD`. */
+  /** `struct x` or `union x` for `CBase.Record`. */
   tag: string = ""
-  /** Why it has no Nish type, for `BASE_REFUSED`. */
+  /** Why it has no Nish type, for `CBase.Refused`. */
   reason: string = ""
-  base: i32
-  /** `CHAR_*` for `BASE_CHAR`. */
-  sign: i32
+  base: CBase
+  /** `CHAR_*` for `CBase.Char`. */
+  sign: CharSign
   pointers: i32 = 0
   /** Whether the innermost pointed-to type is `const`. */
   constBase: boolean = false
@@ -714,14 +720,14 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
-  /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
+  /** For `CBase.Array`: the element count of `T [N]`, or -1 when it is not one plain length. */
   length: i32 = -1
-  /** For `BASE_ARRAY` with a `length`: the element's spelling, `T`. */
+  /** For `CBase.Array` with a `length`: the element's spelling, `T`. */
   element: string = ""
 
   constructor() {
-    this.base = BASE_REFUSED
-    this.sign = CHAR_PLAIN
+    this.base = CBase.Refused
+    this.sign = CharSign.Plain
   }
 }
 
@@ -732,7 +738,7 @@ class CType {
  */
 const arrayType = (spelling: string, open: i32): CType => {
   const array = new CType()
-  array.base = BASE_ARRAY
+  array.base = CBase.Array
   const close = spelling.indexOf("]", open)
   if (close < 0 || spelling.indexOf("[", open + 1) >= 0 || close !== spelling.length - 1) {
     array.reason = "an array of arrays"
@@ -796,12 +802,12 @@ const bufferElement = (t: CType): string => {
   if (t.pointers !== 1) {
     return ""
   }
-  if (t.base === BASE_VOID || t.base === BASE_CHAR) {
+  if (t.base === CBase.Void || t.base === CBase.Char) {
     return "u8"
   }
   const s = t.scalar
   const lent = s === "u16" || s === "u32" || s === "i32" || s === "f32"
-  return t.base === BASE_SCALAR && !t.aligned && !t.alignedBase && !t.enumBase && lent ? s : ""
+  return t.base === CBase.Scalar && !t.aligned && !t.alignedBase && !t.enumBase && lent ? s : ""
 }
 
 /**
@@ -809,7 +815,7 @@ const bufferElement = (t: CType): string => {
  * refusal appends: an enum's or an aligned typedef's. "" for any other type.
  */
 const bufferWhy = (t: CType): string => {
-  if (t.pointers !== 1 || t.base !== BASE_SCALAR) {
+  if (t.pointers !== 1 || t.base !== CBase.Scalar) {
     return ""
   }
   if (t.enumBase) {
@@ -831,7 +837,7 @@ class CRecord {
   fieldNames: string[]
   fieldTypes: string[]
   fieldBitfields: boolean[]
-  /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
+  /** Why it is not a `declare class`, once `fit` is `Fit.No`. */
   why: string = ""
   /** The attribute that gives it other than natural layout, or empty. */
   layout: string = ""
@@ -845,7 +851,7 @@ class CRecord {
   opaqueWhy: string = ""
   /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
   doc: string = ""
-  fit: i32
+  fit: Fit
   isUnion: boolean = false
   complete: boolean = false
   /** Whether a field of its own is `volatile`; `holdsVolatile` also asks the structs inside it. */
@@ -864,7 +870,7 @@ class CRecord {
     this.fieldNames = []
     this.fieldTypes = []
     this.fieldBitfields = []
-    this.fit = FIT_UNKNOWN
+    this.fit = Fit.Unknown
   }
 }
 
@@ -978,9 +984,11 @@ const ownQualifiers = (spelling: string): string => {
  */
 const reportLine = (name: string, why: string): string => {
   const shown =
-    name.length > 0 && emittable(name, AS_COMMENT) ? name : "a declaration whose name is not printable ASCII"
+    name.length > 0 && emittable(name, WordKind.Comment)
+      ? name
+      : "a declaration whose name is not printable ASCII"
   const line = `${shown}: ${why}`
-  return emittable(line, AS_COMMENT) ? line : `${shown}: a reason the module cannot carry in a comment`
+  return emittable(line, WordKind.Comment) ? line : `${shown}: a reason the module cannot carry in a comment`
 }
 
 /** An object-like macro in the header's own file. */
@@ -1034,7 +1042,7 @@ class ProbeError {
 /** What the override file says about one function. */
 class FnOverride {
   name: string = ""
-  returnMode: i32
+  returnMode: ReturnRule
   ownedBy: string = ""
   params: string[]
   buffers: string[]
@@ -1042,7 +1050,7 @@ class FnOverride {
   nullables: boolean[]
 
   constructor() {
-    this.returnMode = RETURN_DEFAULT
+    this.returnMode = ReturnRule.Default
     this.params = []
     this.buffers = []
     this.readonlys = []
@@ -1556,7 +1564,7 @@ class Importer {
   // ---- JSON access ----
 
   member(v: i32, key: string): i32 {
-    if (v < 0 || this.doc.kind(v) !== CJ_OBJECT) {
+    if (v < 0 || this.doc.kind(v) !== CJsonKind.Object) {
       return -1
     }
     return this.doc.get(v, key)
@@ -1564,7 +1572,7 @@ class Importer {
 
   text(v: i32, key: string): string {
     const x = this.member(v, key)
-    return x >= 0 && this.doc.kind(x) === CJ_STRING ? this.doc.string(x) : ""
+    return x >= 0 && this.doc.kind(x) === CJsonKind.String ? this.doc.string(x) : ""
   }
 
   /**
@@ -1574,7 +1582,7 @@ class Importer {
    * written through here; the checks before it list a declaration whose
    * text would fail, so a failure here is this file's own mistake.
    */
-  word(s: string, as: i32): string {
+  word(s: string, as: WordKind): string {
     if (emittable(s, as)) {
       return s
     }
@@ -1613,13 +1621,13 @@ class Importer {
 
   flag(v: i32, key: string): boolean {
     const x = this.member(v, key)
-    return x >= 0 && this.doc.kind(x) === CJ_BOOLEAN && this.doc.boolean(x)
+    return x >= 0 && this.doc.kind(x) === CJsonKind.Boolean && this.doc.boolean(x)
   }
 
   /** The children of `v`'s `inner`, or -1 when it has none. */
   inner(v: i32): i32 {
     const x = this.member(v, "inner")
-    return x >= 0 && this.doc.kind(x) === CJ_ARRAY ? x : -1
+    return x >= 0 && this.doc.kind(x) === CJsonKind.Array ? x : -1
   }
 
   count(array: i32): i32 {
@@ -1653,7 +1661,7 @@ class Importer {
       this.curFile = file
     }
     const line = this.member(loc, "line")
-    if (line >= 0 && this.doc.kind(line) === CJ_NUMBER) {
+    if (line >= 0 && this.doc.kind(line) === CJsonKind.Number) {
       this.curLine = parseInt(this.doc.numberText(line))
     }
   }
@@ -1716,11 +1724,11 @@ class Importer {
   }
 
   /** Records why `ast` stopped with `answer`, unless it reached its end. */
-  endDump(ast: AstStream, answer: i32, what: string): void {
+  endDump(ast: AstStream, answer: AstNext, what: string): void {
     ast.close()
-    if (answer === AST_BIG) {
+    if (answer === AstNext.Big) {
       this.tooMuch(ast.limit, "")
-    } else if (answer === AST_BAD) {
+    } else if (answer === AstNext.Bad) {
       this.unreadable(what)
     }
   }
@@ -1754,7 +1762,7 @@ class Importer {
     // the types they name and the file and line state, then forgotten.
     let bound: i64 = 0
     let answer = ast.next()
-    while (answer === AST_ITEM) {
+    while (answer === AstNext.Item) {
       const node = this.parseItem(ast, this.headerAbs)
       if (node < 0) {
         break
@@ -1851,7 +1859,7 @@ class Importer {
       const child = this.doc.at(children, i)
       if (this.kindIs(child, "FullComment")) {
         const offset = this.member(this.member(this.member(child, "range"), "begin"), "offset")
-        if (offset < 0 || this.doc.kind(offset) !== CJ_NUMBER) {
+        if (offset < 0 || this.doc.kind(offset) !== CJsonKind.Number) {
           return ""
         }
         const at = parseInt(this.doc.numberText(offset))
@@ -1926,12 +1934,12 @@ class Importer {
     }
     const lines = splitByte(doc, 10)
     if (lines.length === 1) {
-      return `/** ${this.word(lines[0], AS_COMMENT)} */\n`
+      return `/** ${this.word(lines[0], WordKind.Comment)} */\n`
     }
     const out = new StringBuilder()
     out.add("/**\n")
     for (const line of lines) {
-      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
+      out.add(line.length > 0 ? ` * ${this.word(line, WordKind.Comment)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()
@@ -2005,7 +2013,7 @@ class Importer {
    * it as a class with fields, or -1.
    */
   variableRecord(t: CType): i32 {
-    if (t.base !== BASE_RECORD || t.pointers !== 0 || t.aligned) {
+    if (t.base !== CBase.Record || t.pointers !== 0 || t.aligned) {
       return -1
     }
     const index = this.recordOf(t.tag)
@@ -2027,7 +2035,7 @@ class Importer {
     }
     for (const spelling of r.fieldTypes) {
       const t = this.resolve(spelling)
-      if (t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))) {
+      if (t.base === CBase.Record && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))) {
         return true
       }
     }
@@ -2039,26 +2047,26 @@ class Importer {
     // A `char *` variable is a `CPtr`, never a `string`: a `string` would be a
     // copy, and C may point the variable elsewhere.
     const pointer = t.nonnull ? "CPtr" : "CPtr | null"
-    if (t.base === BASE_FNPTR) {
+    if (t.base === CBase.Fnptr) {
       return pointer
     }
     if (t.pointers > 0) {
-      if (t.base === BASE_REFUSED) {
+      if (t.base === CBase.Refused) {
         return `!a pointer to ${t.reason}`
       }
-      const at = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
+      const at = t.pointers === 1 && t.base === CBase.Record ? this.recordOf(t.tag) : -1
       if (at >= 0 && at < this.records.length && this.records[at].opaque) {
-        return `${this.word(this.records[at].className, AS_IDENT)}${t.nonnull ? "" : " | null"}`
+        return `${this.word(this.records[at].className, WordKind.Ident)}${t.nonnull ? "" : " | null"}`
       }
       return pointer
     }
     if (t.aligned) {
       return "!a typedef with its own `aligned` attribute"
     }
-    if (t.base === BASE_RECORD) {
+    if (t.base === CBase.Record) {
       const index = this.variableRecord(t)
       return index >= 0 && index < this.records.length
-        ? this.word(this.records[index].className, AS_IDENT)
+        ? this.word(this.records[index].className, WordKind.Ident)
         : `!a ${t.tag.startsWith("union") ? "union" : "struct"} that is not a declare class (\`${t.tag}\`)`
     }
     return this.valueType(t)
@@ -2100,9 +2108,9 @@ class Importer {
       }
       // A struct's name is its address, so it is a `const` whatever C says, and
       // it stays here with its class, which the module does not export.
-      return `declare const ${this.word(v.name, AS_IDENT)}: ${type} & CPtr`
+      return `declare const ${this.word(v.name, WordKind.Ident)}: ${type} & CPtr`
     }
-    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, AS_IDENT)}: ${type}`
+    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, WordKind.Ident)}: ${type}`
   }
 
   /** Whether `glob` matches a variable the headers declare. */
@@ -2616,7 +2624,7 @@ class Importer {
       const after = trimSpaces(spelling.slice(close + 1))
       if (spelling.slice(star, close).indexOf("[") >= 0) {
         const array = new CType()
-        array.base = BASE_ARRAY
+        array.base = CBase.Array
         array.reason = after.startsWith("(") ? "an array of function pointers" : "an array of pointers"
         return array
       }
@@ -2629,12 +2637,12 @@ class Importer {
         return refusedType("a pointer to an array")
       }
       const fn = new CType()
-      fn.base = BASE_FNPTR
+      fn.base = CBase.Fnptr
       return fn
     }
     if (spelling.indexOf("(") >= 0) {
       const fn = new CType()
-      fn.base = BASE_FUNC
+      fn.base = CBase.Func
       return fn
     }
     const open = spelling.indexOf("[")
@@ -2732,7 +2740,7 @@ class Importer {
       // pointer is the decay, not the C type the header wrote.
       return refusedType("a `va_list`")
     } else if (tagWord.length > 0) {
-      t.base = BASE_RECORD
+      t.base = CBase.Record
       t.tag = `${tagWord} ${tagName}`
     } else if (named.length > 0) {
       if (named.indexOf("va_list") >= 0) {
@@ -2796,7 +2804,7 @@ class Importer {
     const index = this.enumTags.get(`enum ${name}`, -1)
     if (index < 0 || index >= this.enums.length) {
       const t = new CType()
-      t.base = BASE_SCALAR
+      t.base = CBase.Scalar
       t.scalar = "i32"
       return t
     }
@@ -2806,7 +2814,7 @@ class Importer {
   /** `enumType` for an enum in hand: the one decision its type and its constants' types share. */
   enumScalar(e: CEnum): CType {
     const t = new CType()
-    t.base = BASE_SCALAR
+    t.base = CBase.Scalar
     t.scalar = "i32"
     if (e.underlying.length > 0) {
       return this.resolve(e.underlying)
@@ -2833,18 +2841,18 @@ class Importer {
 
   builtinType(builtin: string, longs: i32, isUnsigned: boolean, isSigned: boolean): CType {
     const t = new CType()
-    t.base = BASE_SCALAR
+    t.base = CBase.Scalar
     if (builtin === "void") {
-      t.base = BASE_VOID
+      t.base = CBase.Void
     } else if (builtin === "_Bool") {
       t.scalar = "boolean"
     } else if (builtin === "char") {
-      t.base = BASE_CHAR
-      t.sign = CHAR_PLAIN
+      t.base = CBase.Char
+      t.sign = CharSign.Plain
       if (isUnsigned) {
-        t.sign = CHAR_UNSIGNED
+        t.sign = CharSign.Unsigned
       } else if (isSigned) {
-        t.sign = CHAR_SIGNED
+        t.sign = CharSign.Signed
       }
     } else if (builtin === "short") {
       t.scalar = isUnsigned ? "u16" : "i16"
@@ -2880,7 +2888,7 @@ class Importer {
     if (
       t.pointers > 1 ||
       (t.pointers === 1 && t.constPointee) ||
-      (t.base !== BASE_SCALAR && t.base !== BASE_CHAR)
+      (t.base !== CBase.Scalar && t.base !== CBase.Char)
     ) {
       return false
     }
@@ -2890,26 +2898,26 @@ class Importer {
 
   /** The Nish type of a value of type `t` (no pointer), or `!` and the reason it has none. */
   valueType(t: CType): string {
-    if (t.base === BASE_VOID) {
+    if (t.base === CBase.Void) {
       return "void"
     }
-    if (t.base === BASE_SCALAR) {
+    if (t.base === CBase.Scalar) {
       return t.scalar
     }
-    if (t.base === BASE_CHAR) {
-      if (t.sign === CHAR_PLAIN) {
+    if (t.base === CBase.Char) {
+      if (t.sign === CharSign.Plain) {
         this.sawPlainChar = true
         return this.charUnsigned ? "u8" : "i8"
       }
-      return t.sign === CHAR_UNSIGNED ? "u8" : "i8"
+      return t.sign === CharSign.Unsigned ? "u8" : "i8"
     }
-    if (t.base === BASE_RECORD) {
+    if (t.base === CBase.Record) {
       return `!a ${t.tag.startsWith("union") ? "union" : "struct"} passed by value`
     }
-    if (t.base === BASE_FNPTR || t.base === BASE_FUNC) {
+    if (t.base === CBase.Fnptr || t.base === CBase.Func) {
       return "!a function pointer"
     }
-    if (t.base === BASE_ARRAY) {
+    if (t.base === CBase.Array) {
       return "!an array"
     }
     return `!${t.reason}`
@@ -2924,16 +2932,16 @@ class Importer {
     if (r.handle >= 0) {
       return false
     }
-    if (r.fit === FIT_UNKNOWN) {
-      r.fit = FIT_DECIDING
+    if (r.fit === Fit.Unknown) {
+      r.fit = Fit.Deciding
       // Decided once and kept, so whether a declaration read a plain `char` is
       // the reader's to learn from its own walk, never from the first `fits`.
       const saw = this.sawPlainChar
       r.why = this.whyNotClass(r)
       this.sawPlainChar = saw
-      r.fit = r.why.length === 0 ? FIT_YES : FIT_NO
+      r.fit = r.why.length === 0 ? Fit.Yes : Fit.No
     }
-    return r.fit === FIT_YES
+    return r.fit === Fit.Yes
   }
 
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
@@ -2977,23 +2985,23 @@ class Importer {
 
   /** The Nish type of a struct field, or `!` and the reason it has none. */
   fieldType(t: CType): string {
-    if (t.base === BASE_FNPTR || (t.pointers > 0 && t.base !== BASE_REFUSED)) {
+    if (t.base === CBase.Fnptr || (t.pointers > 0 && t.base !== CBase.Refused)) {
       return "CPtr | null"
     }
     if (t.aligned) {
       return "!a typedef with its own `aligned` attribute"
     }
-    if (t.base === BASE_RECORD) {
+    if (t.base === CBase.Record) {
       const index = this.recordOf(t.tag)
-      if (index >= 0 && this.records[index].fit === FIT_DECIDING) {
+      if (index >= 0 && this.records[index].fit === Fit.Deciding) {
         return "!the struct itself"
       }
       if (this.fits(index)) {
-        return this.word(this.records[index].className, AS_IDENT)
+        return this.word(this.records[index].className, WordKind.Ident)
       }
       return `!a struct that is not a declare class (\`${t.tag}\`)`
     }
-    if (t.base === BASE_ARRAY) {
+    if (t.base === CBase.Array) {
       return this.arrayField(t)
     }
     const value = this.valueType(t)
@@ -3012,16 +3020,16 @@ class Importer {
       return `!${t.reason}`
     }
     const e = this.resolve(t.element)
-    if (e.pointers > 0 || e.base === BASE_FNPTR) {
+    if (e.pointers > 0 || e.base === CBase.Fnptr) {
       return "!an array of pointers"
     }
     if (e.aligned) {
       return "!an array of a typedef with its own `aligned` attribute"
     }
-    if (e.base === BASE_RECORD) {
+    if (e.base === CBase.Record) {
       return "!an array of structs"
     }
-    if (e.base === BASE_ARRAY) {
+    if (e.base === CBase.Array) {
       return "!an array of arrays"
     }
     const value = this.valueType(e)
@@ -3042,7 +3050,7 @@ class Importer {
     ) {
       return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, i8, i16, u8, u16, u32, u64, f32 and f64)`
     }
-    return `Record<integer<0, ${this.word(`${t.length - 1}`, AS_INTEGER)}>, ${value}>`
+    return `Record<integer<0, ${this.word(`${t.length - 1}`, WordKind.Integer)}>, ${value}>`
   }
 
   /** The out class for a pointer to a scalar, noting that the module needs it. */
@@ -3056,12 +3064,12 @@ class Importer {
   /** The Nish type of a parameter of type `t`, or `!` and the reason it has none. */
   paramType(t: CType, nullable: boolean, nonnull: boolean): string {
     if (t.pointers === 0) {
-      if (t.base === BASE_VOID) {
+      if (t.base === CBase.Void) {
         return "!`void`"
       }
       return this.valueType(t)
     }
-    if (t.base === BASE_REFUSED) {
+    if (t.base === CBase.Refused) {
       return `!a pointer to ${t.reason}`
     }
     // Never more than the header says: `_Nonnull` there is not widened.
@@ -3071,28 +3079,28 @@ class Importer {
     if (t.pointers >= 3) {
       return "CPtr | null"
     }
-    if (t.pointers === 2 || t.base === BASE_FNPTR) {
+    if (t.pointers === 2 || t.base === CBase.Fnptr) {
       if (t.constPointee) {
         // `T *const *`: the function reads the pointer; an out class would say it writes.
         return opaque
       }
       return this.outClass("ptr")
     }
-    if (t.base === BASE_CHAR) {
+    if (t.base === CBase.Char) {
       if (nonnull && !t.constPointee && this.valueType(t) === "u8") {
         // A named count the function writes through an `unsigned char *`
         // (or a plain `char *` where `char` is unsigned): its out class.
         return this.outClass("u8")
       }
-      if (t.sign === CHAR_PLAIN) {
+      if (t.sign === CharSign.Plain) {
         return t.constBase ? `string${orNull}` : `CPtr${orNull}`
       }
       return opaque
     }
-    if (t.base === BASE_VOID) {
+    if (t.base === CBase.Void) {
       return opaque
     }
-    if (t.base === BASE_SCALAR) {
+    if (t.base === CBase.Scalar) {
       if (t.scalar === "boolean") {
         return "!a pointer to `_Bool`"
       }
@@ -3102,41 +3110,42 @@ class Importer {
       }
       return this.outClass(t.scalar)
     }
-    if (t.base === BASE_RECORD) {
+    if (t.base === CBase.Record) {
       const index = this.recordOf(t.tag)
       if (this.fits(index) || (index >= 0 && this.records[index].opaque)) {
         if (!this.records[index].opaque) {
           this.pendingLayout = true
         }
-        return `${this.word(this.records[index].className, AS_IDENT)}${orNull}`
+        return `${this.word(this.records[index].className, WordKind.Ident)}${orNull}`
       }
       return `CPtr${orNull}`
     }
-    if (t.base === BASE_FUNC) {
+    if (t.base === CBase.Func) {
       return "!a function pointer"
     }
     return "!a pointer to an array"
   }
 
   /** The Nish type of a result of type `t`, or `!` and the reason it has none. */
-  returnType(t: CType, mode: i32, headerNonNull: boolean): string {
+  returnType(t: CType, mode: ReturnRule, headerNonNull: boolean): string {
     if (t.pointers === 0) {
       return this.valueType(t)
     }
-    if (t.base === BASE_REFUSED) {
+    if (t.base === CBase.Refused) {
       return `!a pointer to ${t.reason}`
     }
-    if (mode === RETURN_OWNED) {
+    if (mode === ReturnRule.Owned) {
       // An owned result is freed by handle, so it is a `CPtr` even for `char *`.
       return headerNonNull || t.nonnull ? "CPtr" : "CPtr | null"
     }
-    const nonnull = mode === RETURN_NONNULL || (mode === RETURN_DEFAULT && (headerNonNull || t.nonnull))
-    if (t.pointers === 1 && t.base === BASE_CHAR && t.sign === CHAR_PLAIN && t.constBase) {
+    const nonnull =
+      mode === ReturnRule.Nonnull || (mode === ReturnRule.Default && (headerNonNull || t.nonnull))
+    if (t.pointers === 1 && t.base === CBase.Char && t.sign === CharSign.Plain && t.constBase) {
       return nonnull ? "string" : "string | null"
     }
-    const index = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
+    const index = t.pointers === 1 && t.base === CBase.Record ? this.recordOf(t.tag) : -1
     if (index >= 0 && this.records[index].opaque) {
-      return `${this.word(this.records[index].className, AS_IDENT)}${nonnull ? "" : " | null"}`
+      return `${this.word(this.records[index].className, WordKind.Ident)}${nonnull ? "" : " | null"}`
     }
     return nonnull ? "CPtr" : "CPtr | null"
   }
@@ -3226,7 +3235,7 @@ class Importer {
       m.why = "an empty macro"
     } else if (m.body.startsWith('"')) {
       m.type = "string"
-      m.why = emittable(m.body, AS_STRING)
+      m.why = emittable(m.body, WordKind.String)
         ? ""
         : "a string the generator does not copy (escapes, pieces, or bytes that are not printable ASCII)"
     }
@@ -3345,7 +3354,7 @@ class Importer {
     const texts: string[] = []
     const chars = new StringSet()
     let answer = ast.next()
-    while (answer === AST_ITEM) {
+    while (answer === AstNext.Item) {
       // The probe holds the whole header again: only its enums are parsed.
       if (ast.startsNear("EnumDecl")) {
         const node = this.parseItem(ast, what)
@@ -3468,7 +3477,7 @@ class Importer {
       this.fail(`overrides: ${path} is not JSON, or holds one key twice in an object`, 1)
       return
     }
-    if (this.doc.kind(root) !== CJ_OBJECT) {
+    if (this.doc.kind(root) !== CJsonKind.Object) {
       this.fail(`overrides: ${path} is not a JSON object`, 1)
       return
     }
@@ -3484,7 +3493,7 @@ class Importer {
     for (let i = 0; i < this.doc.length(root); i++) {
       const value = this.doc.at(root, i)
       if (this.doc.keyIs(root, i, "header")) {
-        if (this.doc.kind(value) !== CJ_STRING || !this.doc.stringEquals(value, headerName)) {
+        if (this.doc.kind(value) !== CJsonKind.String || !this.doc.stringEquals(value, headerName)) {
           this.fail(`overrides: "header" must be "${headerName}"`, 1)
         }
       } else if (this.doc.keyIs(root, i, "allow")) {
@@ -3574,7 +3583,7 @@ class Importer {
       this.fail(`overrides: \`${o.name}\`'s override changes nothing in its declaration`, 1)
       return
     }
-    if (o.returnMode === RETURN_OWNED) {
+    if (o.returnMode === ReturnRule.Owned) {
       const freer = this.funcIndex.get(o.ownedBy, -1)
       const why = freer >= 0 && freer < this.funcs.length ? this.whyNotDeclared(this.funcs[freer]) : ""
       if (why.length > 0) {
@@ -3602,7 +3611,7 @@ class Importer {
    * is to bind, whose types clang then reads in a second file.
    */
   readMacroSignatures(value: i32): void {
-    if (this.doc.kind(value) !== CJ_OBJECT) {
+    if (this.doc.kind(value) !== CJsonKind.Object) {
       this.fail('overrides: "macros" must be an object', 1)
       return
     }
@@ -3633,7 +3642,7 @@ class Importer {
       }
       const given = this.doc.at(value, i)
       const prototype =
-        this.doc.kind(given) === CJ_STRING
+        this.doc.kind(given) === CJsonKind.String
           ? prototypeOf(`${MACRO_PROTOTYPE}${name}`, this.doc.string(given))
           : ""
       if (prototype.length === 0) {
@@ -3684,7 +3693,7 @@ class Importer {
     }
     let answer = ast.next()
     let claiming = -1
-    while (answer === AST_ITEM) {
+    while (answer === AstNext.Item) {
       if (ast.startsNear("FunctionDecl")) {
         const node = this.parseItem(ast, what)
         if (node < 0) {
@@ -3961,14 +3970,14 @@ class Importer {
   }
 
   readAllow(value: i32): void {
-    if (this.doc.kind(value) !== CJ_ARRAY) {
+    if (this.doc.kind(value) !== CJsonKind.Array) {
       this.fail('overrides: "allow" must be an array of name globs', 1)
       return
     }
     this.hasAllow = true
     for (let i = 0; i < this.doc.length(value); i++) {
       const glob = this.doc.at(value, i)
-      if (this.doc.kind(glob) !== CJ_STRING) {
+      if (this.doc.kind(glob) !== CJsonKind.String) {
         this.fail('overrides: "allow" must be an array of name globs', 1)
         return
       }
@@ -3977,7 +3986,7 @@ class Importer {
   }
 
   readFunctionOverrides(value: i32): void {
-    if (this.doc.kind(value) !== CJ_OBJECT) {
+    if (this.doc.kind(value) !== CJsonKind.Object) {
       this.fail('overrides: "functions" must be an object', 1)
       return
     }
@@ -4001,7 +4010,7 @@ class Importer {
         this.fail(`overrides: \`${name}\` is not bound (${unbound}), so an override cannot change it`, 1)
         return
       }
-      if (this.doc.kind(body) !== CJ_OBJECT) {
+      if (this.doc.kind(body) !== CJsonKind.Object) {
         this.fail(`overrides: \`${name}\` must be an object`, 1)
         return
       }
@@ -4033,14 +4042,14 @@ class Importer {
             this.fail(`overrides: \`${name}\` does not return a pointer, so "return" cannot apply`, 1)
             return
           }
-          if (o.returnMode === RETURN_NULLABLE && (f.returnsNonNull || this.returnNonnull(f))) {
+          if (o.returnMode === ReturnRule.Nullable && (f.returnsNonNull || this.returnNonnull(f))) {
             this.fail(
               `overrides: \`${name}\` returns a \`_Nonnull\` or \`returns_nonnull\` pointer, so it cannot be nullable`,
               1
             )
             return
           }
-          if (o.returnMode !== RETURN_OWNED && this.functionReturn(f, o) === result) {
+          if (o.returnMode !== ReturnRule.Owned && this.functionReturn(f, o) === result) {
             this.fail(`overrides: \`${name}\` returns \`${result}\` already, so "return" changes nothing`, 1)
             return
           }
@@ -4053,16 +4062,16 @@ class Importer {
 
   readReturnOverride(o: FnOverride, value: i32): void {
     const kind = this.doc.kind(value)
-    if (kind === CJ_STRING && this.doc.stringEquals(value, "nonnull")) {
-      o.returnMode = RETURN_NONNULL
+    if (kind === CJsonKind.String && this.doc.stringEquals(value, "nonnull")) {
+      o.returnMode = ReturnRule.Nonnull
       return
     }
-    if (kind === CJ_STRING && this.doc.stringEquals(value, "nullable")) {
-      o.returnMode = RETURN_NULLABLE
+    if (kind === CJsonKind.String && this.doc.stringEquals(value, "nullable")) {
+      o.returnMode = ReturnRule.Nullable
       return
     }
     const owner = this.text(value, "owned")
-    if (kind === CJ_OBJECT && this.doc.length(value) === 1 && owner.length > 0) {
+    if (kind === CJsonKind.Object && this.doc.length(value) === 1 && owner.length > 0) {
       const freer = this.funcIndex.get(owner, -1)
       if (freer < 0 || freer >= this.funcs.length) {
         this.fail(`overrides: \`${o.name}\` is freed by \`${owner}\`, which the header does not declare`, 1)
@@ -4073,7 +4082,7 @@ class Importer {
         this.fail(`overrides: \`${o.name}\` is freed by \`${owner}\`, which is not bound (${unbound})`, 1)
         return
       }
-      o.returnMode = RETURN_OWNED
+      o.returnMode = ReturnRule.Owned
       o.ownedBy = owner
       return
     }
@@ -4096,7 +4105,7 @@ class Importer {
       this.fail(`overrides: \`${f.name}\` has no parameter \`${param}\``, 1)
       return
     }
-    if (this.doc.kind(value) !== CJ_OBJECT) {
+    if (this.doc.kind(value) !== CJsonKind.Object) {
       this.fail(`overrides: ${this.paramWhere(f, param)} must be an object`, 1)
       return
     }
@@ -4115,8 +4124,8 @@ class Importer {
     let problem = ""
     for (let i = 0; i < this.doc.length(value) && unknown < 0 && problem.length === 0; i++) {
       const v = this.doc.at(value, i)
-      const isBool = this.doc.kind(v) === CJ_BOOLEAN
-      if (this.doc.keyIs(value, i, "buffer") && this.doc.kind(v) === CJ_STRING) {
+      const isBool = this.doc.kind(v) === CJsonKind.Boolean
+      if (this.doc.keyIs(value, i, "buffer") && this.doc.kind(v) === CJsonKind.String) {
         bufferAt = v
         if (this.doc.stringEquals(v, "")) {
           problem = '"buffer" must name the count parameter'
@@ -4378,7 +4387,7 @@ class Importer {
         elements = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
         type = elements
         if (named.has(name)) {
-          type = `CountedBy<${elements}, "${this.word(countName, AS_IDENT)}">`
+          type = `CountedBy<${elements}, "${this.word(countName, WordKind.Ident)}">`
         }
       } else if (counts.has(name)) {
         type = "u64"
@@ -4396,7 +4405,7 @@ class Importer {
       this.lastTypes.push(type)
       this.lastCounts.push(countAt)
       this.lastElements.push(elements)
-      params.add(`${this.word(shown, AS_IDENT)}: ${type}`)
+      params.add(`${this.word(shown, WordKind.Ident)}: ${type}`)
     }
     const ret = this.functionReturn(f, o)
     if (ret.startsWith("!")) {
@@ -4405,10 +4414,10 @@ class Importer {
     this.lastNames = outNames
     this.lastReturn = ret
     const owned =
-      o !== null && o.returnMode === RETURN_OWNED
-        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), AS_IDENT)}.\n`
+      o !== null && o.returnMode === ReturnRule.Owned
+        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), WordKind.Ident)}.\n`
         : f.ownedNote
-    return `${owned}declare function ${this.word(f.symbol, AS_IDENT)}(${params.toText()}): ${ret}`
+    return `${owned}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
   }
 
   /** The name the module declares the C function `name` under. */
@@ -4434,8 +4443,8 @@ class Importer {
     if (spelling.indexOf("(") >= 0) {
       return "!a function pointer"
     }
-    const asked = o === null ? RETURN_DEFAULT : o.returnMode
-    const mode = f.own.returns.length > 0 ? RETURN_OWNED : asked
+    const asked = o === null ? ReturnRule.Default : o.returnMode
+    const mode = f.own.returns.length > 0 ? ReturnRule.Owned : asked
     return this.returnType(this.resolve(spelling), mode, f.returnsNonNull)
   }
 
@@ -4470,12 +4479,14 @@ class Importer {
     const fields: string[] = []
     for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
       const t = this.resolve(r.fieldTypes[i])
-      if (t.base === BASE_RECORD && t.pointers === 0) {
+      if (t.base === CBase.Record && t.pointers === 0) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
-      fields.push(`  ${this.word(r.fieldNames[i], AS_IDENT)}: ${this.fieldType(t)}\n`)
+      fields.push(`  ${this.word(r.fieldNames[i], WordKind.Ident)}: ${this.fieldType(t)}\n`)
     }
-    out.add(`${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, AS_IDENT)} {\n`)
+    out.add(
+      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)} {\n`
+    )
     for (const fieldsItem of fields) {
       out.add(fieldsItem)
     }
@@ -4509,7 +4520,7 @@ class Importer {
    */
   enumConstType(e: CEnum): string {
     const t = this.enumScalar(e)
-    if (t.pointers > 0 || (t.base !== BASE_SCALAR && t.base !== BASE_CHAR)) {
+    if (t.pointers > 0 || (t.base !== CBase.Scalar && t.base !== CBase.Char)) {
       return ""
     }
     const scalar = this.valueType(t)
@@ -4544,7 +4555,7 @@ class Importer {
     }
     // A class decided before now saw the old names: decide it again.
     for (const recordsItem of this.records) {
-      recordsItem.fit = FIT_UNKNOWN
+      recordsItem.fit = Fit.Unknown
       recordsItem.why = ""
     }
   }
@@ -4574,7 +4585,7 @@ class Importer {
 
   /** The struct a pointer of type `t` points to, or -1. */
   pointee(t: CType): i32 {
-    return t.base === BASE_RECORD && t.pointers > 0 ? this.recordOf(t.tag) : -1
+    return t.base === CBase.Record && t.pointers > 0 ? this.recordOf(t.tag) : -1
   }
 
   /**
@@ -4637,7 +4648,7 @@ class Importer {
           index,
           `\`${f.name}\` returns a pointer to a pointer to it, which only a \`CPtr\` can stand for`
         )
-      } else if (f.own.returns.length > 0 || (o !== null && o.returnMode === RETURN_OWNED)) {
+      } else if (f.own.returns.length > 0 || (o !== null && o.returnMode === ReturnRule.Owned)) {
         this.keepCPtr(index, `\`${f.name}\` returns it owned, and an owned result is a \`CPtr\``)
       } else if (index >= 0 && index < returned.length) {
         returned[index] = true
@@ -4754,7 +4765,7 @@ class Importer {
       const frees = f.own.frees(resource, 0) && f.own.returns.length === 0 && f.paramTypes.length === 1
       if (frees && this.whyNotDeclared(f).length === 0) {
         const t = this.resolve(f.paramTypes[0])
-        if (record < 0 || this.paramRecord(f, 0) === record || (t.pointers === 1 && t.base === BASE_VOID)) {
+        if (record < 0 || this.paramRecord(f, 0) === record || (t.pointers === 1 && t.base === CBase.Void)) {
           found.push(f)
         }
       }
@@ -4794,7 +4805,7 @@ class Importer {
     }
     // A class decided before now saw the struct without its handle: decide it again.
     for (const r of this.records) {
-      r.fit = FIT_UNKNOWN
+      r.fit = Fit.Unknown
       r.why = ""
     }
   }
@@ -4816,10 +4827,10 @@ class Importer {
       const taken =
         freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
       if (taken !== "CPtr" && taken !== "CPtr | null") {
-        misfit = this.word(freer.symbol, AS_IDENT)
+        misfit = this.word(freer.symbol, WordKind.Ident)
         continue
       }
-      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, AS_IDENT)}`)
+      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, WordKind.Ident)}`)
     }
     if (free.isEmpty() && kept.length > 0) {
       f.handleWhy = kept
@@ -4888,7 +4899,11 @@ class Importer {
     }
     this.classNames.add(r.className)
     const free = freers[0]
-    const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.symbol, AS_IDENT))
+    const handle = new HandleClass(
+      this.word(r.className, WordKind.Ident),
+      maker,
+      this.word(free.symbol, WordKind.Ident)
+    )
     handle.resource = resource
     handle.freeName = free.name
     handle.doc = this.docComment(this.recordDoc(r))
@@ -4958,7 +4973,7 @@ class Importer {
       return named
     }
     const o = this.overrideOf(f)
-    if (o !== null && o.returnMode === RETURN_OWNED) {
+    if (o !== null && o.returnMode === ReturnRule.Owned) {
       const at = this.funcIndex.get(o.ownedBy, -1)
       if (at >= 0 && at < this.funcs.length) {
         const freer = this.funcs[at]
@@ -5017,8 +5032,8 @@ class Importer {
       call.why = decl.slice(1)
       return call
     }
-    call.name = this.word(f.name, AS_IDENT)
-    call.symbol = this.word(f.symbol, AS_IDENT)
+    call.name = this.word(f.name, WordKind.Ident)
+    call.symbol = this.word(f.symbol, WordKind.Ident)
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
     const { lastNames: names, lastTypes: types, lastElements: elements, lastCounts: counters } = this
@@ -5037,29 +5052,29 @@ class Importer {
       if (f.own.moves(i)) {
         call.why = `${shown} is marked as taken, and only the \`[Symbol.dispose]\` of a handle gives its pointer away`
       } else if (i === self) {
-        param.kind = HANDLE_SELF
+        param.kind = ParamRole.Self
         param.nullable = handle >= 0 && handle < this.handles.length && this.handles[handle].nullable
       } else if (handle >= 0 && self < 0) {
         call.why = `${shown} is a handle, which the new one could outlive`
       } else if (handle >= 0 && handle < this.handles.length) {
-        param.kind = HANDLE_LENT
+        param.kind = ParamRole.Lent
         param.type = this.handles[handle].name
         param.nullable = this.handles[handle].nullable
       } else if (timesCounted(counters, i) > 1) {
         call.why = `${shown} counts two buffers, and a method passes one's length`
       } else if (counted >= 0) {
-        param.kind = HANDLE_COUNT
+        param.kind = ParamRole.Count
         param.buffer = counted
         if (param.type !== "u32" && param.type !== "u64") {
           call.why = `${shown} counts a buffer as a \`${param.type}\`, and a length is passed as a \`u32\` or \`u64\``
         }
       } else if (i < elements.length && elements[i].length > 0) {
-        param.kind = HANDLE_BUFFER
+        param.kind = ParamRole.Buffer
         param.type = elements[i]
       } else if (param.type === "string") {
-        param.kind = HANDLE_STRING
+        param.kind = ParamRole.String
       } else if (param.type === "string | null") {
-        param.kind = HANDLE_NULL_STRING
+        param.kind = ParamRole.NullString
         nullables++
       } else if (!isHandleScalar(param.type)) {
         call.why = `${shown} is of type \`${param.type}\`, which no method of an exported class can take`
@@ -5124,8 +5139,10 @@ class Importer {
     }
     regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
-    head.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
-    head.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
+    head.add(
+      `${C_IMPORT_MARKER} from ${this.word(args.header, WordKind.Comment)}. Do not edit; regenerate it.\n`
+    )
+    head.add(`// Target: ${this.word(this.triple, WordKind.Comment)}\n`)
     head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
 
     // The report lists what is not bound in header order: each entry carries
@@ -5181,12 +5198,12 @@ class Importer {
       }
     }
     if (!this.wrappers.isEmpty()) {
-      const companion = this.word(basename(companionPath(args.out)), AS_COMMENT)
+      const companion = this.word(basename(companionPath(args.out)), WordKind.Comment)
       out.add(
         `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
       )
     }
-    out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
+    out.add(`// Regenerate: ${this.word(regenerate.toText(), WordKind.Comment)}\n\n`)
 
     this.emitHandles(out, names, owners)
 
@@ -5231,7 +5248,7 @@ class Importer {
         }
       } else if (r.opaque) {
         out.add(
-          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, AS_IDENT)} {}\n\n`
+          `${this.docComment(this.recordDoc(r))}export declare class ${this.word(r.className, WordKind.Ident)} {}\n\n`
         )
         names.set(r.className, owners.length)
         owners.push(`the struct \`${r.key}\``)
@@ -5293,7 +5310,7 @@ class Importer {
         } else {
           plainChar = plainChar || charTyped || this.charConsts.has(name)
           consts.add(
-            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
+            `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, WordKind.Ident)}: ${this.word(type, WordKind.Ident)} = ${this.word(`${e.constValues[j]}`, WordKind.Integer)}\n`
           )
         }
       }
@@ -5313,12 +5330,12 @@ class Importer {
         reportLines.push(m.line)
       } else if (m.type === "string") {
         consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: string = ${this.word(m.body, WordKind.String)}\n`
         )
       } else {
         plainChar = plainChar || m.plainChar
         consts.add(
-          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
+          `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, WordKind.Ident)}: ${this.word(m.type, WordKind.Ident)} = ${this.word(`${m.value}`, WordKind.Integer)}\n`
         )
       }
     }
@@ -5335,7 +5352,7 @@ class Importer {
     if (report.length > 0) {
       out.add("\n/* Not bound:\n")
       for (const el of report) {
-        const line = this.word(el, AS_COMMENT)
+        const line = this.word(el, WordKind.Comment)
         out.add(" *   ")
         out.add(line)
         out.add("\n")

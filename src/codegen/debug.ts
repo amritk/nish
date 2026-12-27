@@ -86,6 +86,7 @@ import {
   T_U8,
   T_VOID,
   TypeTable,
+  CallAbi,
 } from "../checker/types"
 
 /** The directory a `DIFile` names; see the header for why it is not the working directory. */
@@ -810,7 +811,7 @@ export class DebugInfo {
    * by value there, and otherwise the type itself (a pointer, for a `Result`
    * a host may call with).
    */
-  abiTypeRef(type: i32, abi: i32): string {
+  abiTypeRef(type: i32, abi: CallAbi): string {
     if (this.table.resultByValue(type)) {
       return this.resultWord(type)
     }
@@ -840,7 +841,7 @@ export class DebugInfo {
    * Reading a function's position off the arrow is what made the two compilers
    * disagree about three `!DILocation` columns (tests/cases/dbg_arrow).
    */
-  beginFunction(fn: IRFunction, sig: FunctionSig, artificial: boolean, name: string, abi: i32): void {
+  beginFunction(fn: IRFunction, sig: FunctionSig, artificial: boolean, name: string, abi: CallAbi): void {
     // WP51 §5.3: a reference's dispatcher is shared by every call whose set is
     // the same, so it has no source line of its own: it is artificial, and its
     // code carries line 0 in its own scope, the convention for generated code.

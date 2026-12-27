@@ -18,7 +18,7 @@
  */
 import { Emitter } from "./emit"
 import { StringMap } from "../support/map"
-import { FieldInfo, STRUCT_INTERFACE, StructInfo } from "../checker/program"
+import { FieldInfo, StructInfo, StructKind } from "../checker/program"
 
 /**
  * The nodes one module's emitter has already interned, so that a field access
@@ -161,7 +161,7 @@ export const fieldTbaa = (emitter: Emitter, info: StructInfo, field: FieldInfo):
   // A layout class (WP27 S4.1) is C's memory as much as ours: foreign code
   // writes it through a pointer, and a nested layout's fields are reached
   // through the inner class's path, so its accesses carry no tag.
-  if (info.kind === STRUCT_INTERFACE || info.implementsInfos.length > 0 || info.layout) {
+  if (info.kind === StructKind.Interface || info.implementsInfos.length > 0 || info.layout) {
     return ""
   }
   const base = structNode(emitter, info)

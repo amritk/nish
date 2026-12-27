@@ -14,7 +14,7 @@ import { isGuardPanic } from "./caller"
 import { declaresName } from "../checker/checker"
 import { isAssignmentOperator } from "../codegen/util"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "../syntax/nodes"
-import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "../checker/program"
+import { CheckedProgram, FunctionSig, FunctionRole } from "../checker/program"
 import { T_I32, T_STRING, T_VOID } from "../checker/types"
 import { evaluateFault, faultLiteralValue } from "./fault-eval"
 
@@ -67,7 +67,7 @@ const faultFunctionNamed = (program: CheckedProgram, name: string): FunctionSig 
       found = sig
     }
   }
-  return found !== null && found.role === ROLE_FUNCTION ? found : null
+  return found !== null && found.role === FunctionRole.Free ? found : null
 }
 
 /** Whether `name` is a module `const` of `program` whose value is a literal: a read of it is always the same. */
@@ -210,7 +210,7 @@ const faultIsLocal = (node: Node, locals: string[]): boolean =>
  */
 const isFaultPure = (program: CheckedProgram, sig: FunctionSig, open: FunctionSig[]): boolean => {
   if (
-    sig.role !== ROLE_FUNCTION ||
+    sig.role !== FunctionRole.Free ||
     sig.instance !== null ||
     !sig.definedIn(program.source) ||
     sig.decl.kind !== NodeKind.FunctionDecl ||
@@ -304,7 +304,7 @@ const isFaultTest = (node: Node, name: string): boolean =>
  */
 const noteFaultGuard = (program: CheckedProgram, sig: FunctionSig): void => {
   if (
-    sig.role !== ROLE_FUNCTION ||
+    sig.role !== FunctionRole.Free ||
     sig.instance !== null ||
     sig.returnType !== T_VOID ||
     sig.paramNames.length !== 1 ||
@@ -386,11 +386,13 @@ const fieldsStartAtLiterals = (sig: FunctionSig): boolean => {
  */
 const noteFaultForward = (program: CheckedProgram, sig: FunctionSig): void => {
   const method =
-    sig.role === ROLE_METHOD && sig.decl.kind === NodeKind.Method && sig.decl.children.length <= 4
+    sig.role === FunctionRole.Method && sig.decl.kind === NodeKind.Method && sig.decl.children.length <= 4
   const ctor =
-    sig.role === ROLE_CONSTRUCTOR && sig.decl.kind === NodeKind.Constructor && fieldsStartAtLiterals(sig)
+    sig.role === FunctionRole.Constructor &&
+    sig.decl.kind === NodeKind.Constructor &&
+    fieldsStartAtLiterals(sig)
   const free =
-    sig.role === ROLE_FUNCTION &&
+    sig.role === FunctionRole.Free &&
     sig.decl.kind === NodeKind.FunctionDecl &&
     sig.decl.children[4].children.length === 0 &&
     sig.fault === null

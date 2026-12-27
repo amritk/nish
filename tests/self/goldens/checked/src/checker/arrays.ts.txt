@@ -3989,9 +3989,6 @@ import capturedReads from "./program" -> function @capturedReads
 import CheckedProgram from "./program" -> struct CheckedProgram
 import inlineElementStruct from "./program" -> function @inlineElementStruct
 import Instantiation from "./program" -> struct Instantiation
-import PAR_FROM from "./program" -> const PAR_FROM
-import PAR_MAP_NEW from "./program" -> const PAR_MAP_NEW
-import PAR_SPAWN from "./program" -> const PAR_SPAWN
 import StructInfo from "./program" -> struct StructInfo
 import arrayMethodLocal from "./std-modules" -> function @arrayMethodLocal
 import arrayMethodTemplate from "./std-modules" -> function @arrayMethodTemplate
@@ -4013,7 +4010,6 @@ import zeroFilledReferenceMessage from "../features/fnrefs/fnrefs" -> function @
 import Local from "./symbols" -> struct Local
 import Scope from "./symbols" -> struct Scope
 import sourceLocal from "./symbols" -> function @sourceLocal
-import STORAGE_PARAM from "./symbols" -> const STORAGE_PARAM
 import isNumeric from "./types" -> function @isNumeric
 import T_ERROR from "./types" -> const T_ERROR
 import T_STRING from "./types" -> const T_STRING
@@ -5895,7 +5891,7 @@ function fillsEverySlot(ctx: CheckContext, elem: i32): boolean -> @fillsEverySlo
   local +0:9 instance: Instantiation | null (const)
   callee +1:29 crossesByCopy -> @crossesByCopy
   local +4:9 template: TemplateInfo | null (const)
-  local +8:9 role: i32 (const)
+  local +8:9 role: ParallelKind (const)
   callee +8:16 parallelRole -> @parallelRole
 function (other) => ...(other: ArrayPlace, top: ArrayPlace): boolean -> @holdsClassOf$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true

@@ -3966,7 +3966,6 @@ import internalErrorFor from "../support/ice" -> function @internalErrorFor
 import IRBlock from "./ir" -> struct IRBlock
 import FLAG_POSTFIX from "../syntax/nodes" -> const FLAG_POSTFIX
 import Node from "../syntax/nodes" -> struct Node
-import SWITCH_COVERED from "../checker/program" -> const SWITCH_COVERED
 import isFloat from "../checker/types" -> function @isFloat
 import T_STRING from "../checker/types" -> const T_STRING
 function branch(emitter: Emitter, target: IRBlock): void -> @branch

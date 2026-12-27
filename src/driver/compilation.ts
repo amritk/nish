@@ -168,11 +168,11 @@ import {
   ImportBinding,
   ParallelCall,
   SpreadCopy,
-  STRUCT_CLASS,
   StructInfo,
   StructRegistry,
   StructTemplateInfo,
   TemplateInfo,
+  StructKind,
 } from "../checker/program"
 import {
   basename,
@@ -196,11 +196,6 @@ import {
 } from "./branding"
 import {
   grantPlace,
-  ENGINE_TOO_OLD,
-  ENGINE_UNREADABLE,
-  MANIFEST_FOUND,
-  MANIFEST_NOT_NISH,
-  MANIFEST_OTHER_MODE,
   manifestEngineCheck,
   manifestEngineRange,
   manifestMalformedAt,
@@ -214,6 +209,8 @@ import {
   nishExportEntry,
   ManifestCompat,
   manifestCompat,
+  EngineFloor,
+  ManifestAnswer,
 } from "./manifest"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "../features/compat/compat"
 import { liftDateNow } from "../features/compat/date"
@@ -312,7 +309,7 @@ import {
   isWasmBuild,
 } from "../checker/visibility"
 import { dataModelRefusal } from "../tools/c-import/model"
-import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
+import { CheckContext, NumberMode } from "../checker/context"
 
 const SLASH: i32 = 47
 
@@ -2055,7 +2052,7 @@ export class Compilation {
     const identity = this.identityOf(foundDir)
     const packageDir = this.linkedDir(foundDir, identity) ?? foundDir
     const manifestPath = joinPath([packageDir, "package.json"])
-    const mode = this.opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32"
+    const mode = this.opts.numberMode === NumberMode.F64 ? "f64" : "i32"
     const otherMode = mode === "f64" ? "i32" : "f64"
     // `findPackageDir` only answers a directory whose manifest it could read, so
     // an `Err` here is a file that vanished between the two reads. It takes the
@@ -2082,11 +2079,11 @@ export class Compilation {
     // be trusted with its source, and a file that happens to resolve does not
     // change that (`docs/wp21-packages.md` §6).
     const engine = manifestEngineCheck(text, PACKAGE_CONDITION, VERSION)
-    if (engine === ENGINE_TOO_OLD) {
+    if (engine === EngineFloor.TooOld) {
       failed.error = `Package \`${parsed.name}\` needs a newer compiler: its \`engines.${PACKAGE_CONDITION}\` asks for \`${manifestEngineRange(text, PACKAGE_CONDITION)}\` and this is ${CLI} ${VERSION}`
       return failed
     }
-    if (engine === ENGINE_UNREADABLE) {
+    if (engine === EngineFloor.Unreadable) {
       failed.error = `Package \`${parsed.name}\` declares \`engines.${PACKAGE_CONDITION}\` as \`${manifestEngineRange(text, PACKAGE_CONDITION)}\`, which is not a range this compiler reads: the one it accepts is a floor, \`>=X.Y.Z\` or \`>=X.Y\``
       return failed
     }
@@ -2104,7 +2101,7 @@ export class Compilation {
       PACKAGE_CONDITION,
       packageConditionFor(otherMode)
     )
-    if (entry.status !== MANIFEST_FOUND) {
+    if (entry.status !== ManifestAnswer.Found) {
       // Each cause is named in its own words and carries its own code, which is
       // §6's point: a bare import that fails at the package boundary should say
       // what is missing, not read like a module-not-found the consumer typed.
@@ -2121,14 +2118,14 @@ export class Compilation {
         failed.error = `Package \`${parsed.name}\` has a malformed manifest: ${manifestPath}:${lineOf(text, brokenAt)}:${columnOf(text, brokenAt)} is not well-formed JSON, so this compiler could not read an entry point out of it`
         return failed
       }
-      if (entry.status === MANIFEST_OTHER_MODE) {
+      if (entry.status === ManifestAnswer.OtherMode) {
         failed.error = `Package \`${parsed.name}\` supports ${LANGUAGE} in ${otherMode} mode only: its \`exports\` offers \`${packageConditionFor(otherMode)}\` for \`${parsed.subpath}\` and neither \`${packageConditionFor(mode)}\` nor \`${PACKAGE_CONDITION}\`, and this program is compiling in ${mode} (\`--number-mode ${mode}\`)`
         return failed
       }
       // The second clause keeps S2's sentence and adds the cause, so the
       // message a reader of S2 learned still matches: it says what this
       // compiler came away with, then why.
-      if (entry.status === MANIFEST_NOT_NISH) {
+      if (entry.status === ManifestAnswer.NotNish) {
         failed.error = `Package \`${parsed.name}\` has no ${LANGUAGE} entry point: its \`exports\` gave this compiler no file to compile for \`${parsed.subpath}\`, because that entry declares none of the conditions this compiler compiles source from (\`${PACKAGE_CONDITION}\`, \`${packageConditionFor(mode)}\`, \`${packageConditionFor(otherMode)}\`${targeted.length > 0 ? `, \`${targeted}\`` : ""})`
         return failed
       }
@@ -2165,7 +2162,7 @@ export class Compilation {
       PACKAGE_CONDITION,
       packageConditionFor(otherMode)
     )
-    if (partner.status === MANIFEST_FOUND && partner.target !== target) {
+    if (partner.status === ManifestAnswer.Found && partner.target !== target) {
       const partnerPath = joinPath([packageDir, partner.target])
       const wasmPicked = targeted.length > 0
       this.recordTwin(
@@ -2845,7 +2842,7 @@ export class Compilation {
       }
     }
     if (this.opts.compat && !this.opts.numberModeFlag) {
-      this.opts.numberMode = NUMBER_MODE_F64
+      this.opts.numberMode = NumberMode.F64
     }
   }
 
@@ -2890,7 +2887,7 @@ export class Compilation {
         i = i + 1
       }
     }
-    if (this.opts.compat && this.opts.numberModeFlag && this.opts.numberMode !== NUMBER_MODE_F64) {
+    if (this.opts.compat && this.opts.numberModeFlag && this.opts.numberMode !== NumberMode.F64) {
       this.sink.reportPerformance(
         this.entry().checker.ctx.source,
         0,
@@ -5021,7 +5018,7 @@ export class Compilation {
   /** The refusal of a class or interface that `first`, a module of its package, also declares. */
   reportStructClash(unit: ModuleUnit, info: StructInfo, first: string): void {
     const at = info.decl.children[0]
-    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    const what = info.kind === StructKind.Class ? "Class" : "Interface"
     this.sink.report(
       unit.source,
       at.start,
@@ -5033,7 +5030,7 @@ export class Compilation {
   /** The refusal of a class or interface, declared at `decl`, that the package `owner` also declares. */
   reportPackageClash(unit: ModuleUnit, info: StructInfo, decl: Node, owner: string): void {
     const at = decl.children[0]
-    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    const what = info.kind === StructKind.Class ? "Class" : "Interface"
     const here = describePackage(unit.packageName)
     const there = describePackage(owner)
     this.sink.report(
@@ -5052,7 +5049,7 @@ export class Compilation {
    */
   reportTemplateClash(unit: ModuleUnit, template: StructTemplateInfo, first: string): void {
     const at = template.decl.children[0]
-    const kindWord = template.kind === STRUCT_CLASS ? "class" : "interface"
+    const kindWord = template.kind === StructKind.Class ? "class" : "interface"
     this.sink.report(
       unit.source,
       at.start,
@@ -5364,7 +5361,7 @@ export class Compilation {
     const classes: StructInfo[] = []
     for (const unit of this.modules) {
       for (const info of unit.checker.program.structList) {
-        if (info.kind === STRUCT_CLASS && info.implementsInfos.length > 0) {
+        if (info.kind === StructKind.Class && info.implementsInfos.length > 0) {
           classes.push(info)
         }
       }
@@ -5378,7 +5375,7 @@ export class Compilation {
       const program = unit.checker.program
       for (const copy of program.spreadCopies) {
         const iface = program.structByType(copy.source)
-        if (iface === null || iface.kind === STRUCT_CLASS) {
+        if (iface === null || iface.kind === StructKind.Class) {
           continue
         }
         const place = `${copy.file.path}:${copy.at.start}:${copy.source}`

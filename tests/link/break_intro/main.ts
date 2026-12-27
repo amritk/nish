@@ -13,12 +13,10 @@ import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { RasterParticles, rasterSpawnParticle } from "../../../std/raster"
 import {
   BreakIntro,
-  INTRO_DONE,
-  INTRO_PLAYING,
-  INTRO_QUIT,
   drawBreakIntro,
   newBreakIntro,
   stepBreakIntro,
+  IntroStep,
 } from "../../../src/break/intro"
 import { drawBreakMenu, newBreakMenu } from "../../../src/break/menu"
 import { SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } from "../../../src/break/game"
@@ -62,7 +60,7 @@ const runOut = (intro: BreakIntro, n: i32): i32 => {
   let steps: i32 = 0
   while (steps < n) {
     steps++
-    if (stepBreakIntro(intro, none) !== INTRO_PLAYING) {
+    if (stepBreakIntro(intro, none) !== IntroStep.Playing) {
       return steps
     }
   }
@@ -70,10 +68,10 @@ const runOut = (intro: BreakIntro, n: i32): i32 => {
 }
 
 /** Steps `intro` with no input to its end; answers how it ended. */
-const stepUntilDone = (intro: BreakIntro): i32 => {
+const stepUntilDone = (intro: BreakIntro): IntroStep => {
   const none = quiet()
-  let answer: i32 = INTRO_PLAYING
-  for (let i: i32 = 0; i < LONGEST && answer === INTRO_PLAYING; i++) {
+  let answer: IntroStep = IntroStep.Playing
+  for (let i: i32 = 0; i < LONGEST && answer === IntroStep.Playing; i++) {
     answer = stepBreakIntro(intro, none)
   }
   return answer
@@ -114,18 +112,18 @@ const differingFarFrom = (a: Framebuffer, b: Framebuffer, x: i32, y: i32, reach:
 /** Any key skips, q and Esc quit, and a release does neither. */
 const testKeys = (t: Suite): void => {
   const skip = newBreakIntro(toI64(1))
-  t.eqI32("a quiet step plays on", stepBreakIntro(skip, quiet()), INTRO_PLAYING)
-  t.eqI32("space skips", stepBreakIntro(skip, keyInput(KEY_SPACE, 0, ACTION_PRESS)), INTRO_DONE)
+  t.ok("a quiet step plays on", stepBreakIntro(skip, quiet()) === IntroStep.Playing)
+  t.ok("space skips", stepBreakIntro(skip, keyInput(KEY_SPACE, 0, ACTION_PRESS)) === IntroStep.Done)
   const letter = newBreakIntro(toI64(1))
-  t.eqI32("a letter skips", stepBreakIntro(letter, keyInput(KEY_CHAR, CH_X, ACTION_PRESS)), INTRO_DONE)
+  t.ok("a letter skips", stepBreakIntro(letter, keyInput(KEY_CHAR, CH_X, ACTION_PRESS)) === IntroStep.Done)
   const q = newBreakIntro(toI64(1))
-  t.eqI32("q quits", stepBreakIntro(q, keyInput(KEY_CHAR, CH_Q, ACTION_PRESS)), INTRO_QUIT)
+  t.ok("q quits", stepBreakIntro(q, keyInput(KEY_CHAR, CH_Q, ACTION_PRESS)) === IntroStep.Quit)
   const upper = newBreakIntro(toI64(1))
-  t.eqI32("Q quits", stepBreakIntro(upper, keyInput(KEY_CHAR, CH_Q_UPPER, ACTION_PRESS)), INTRO_QUIT)
+  t.ok("Q quits", stepBreakIntro(upper, keyInput(KEY_CHAR, CH_Q_UPPER, ACTION_PRESS)) === IntroStep.Quit)
   const esc = newBreakIntro(toI64(1))
-  t.eqI32("Esc quits", stepBreakIntro(esc, keyInput(KEY_ESCAPE, 0, ACTION_PRESS)), INTRO_QUIT)
+  t.ok("Esc quits", stepBreakIntro(esc, keyInput(KEY_ESCAPE, 0, ACTION_PRESS)) === IntroStep.Quit)
   const release = newBreakIntro(toI64(1))
-  t.eqI32("a release plays on", stepBreakIntro(release, keyInput(KEY_SPACE, 0, ACTION_RELEASE)), INTRO_PLAYING)
+  t.ok("a release plays on", stepBreakIntro(release, keyInput(KEY_SPACE, 0, ACTION_RELEASE)) === IntroStep.Playing)
 }
 
 /** The intro's frame in a new framebuffer of the world's own size, where a pixel is a world unit. */
@@ -263,8 +261,8 @@ const testSeeds = (t: Suite): void => {
   for (let seed: i32 = 0; seed < SEEDS; seed++) {
     const intro = newBreakIntro(toI64(seed) * toI64(7919))
     let steps: i32 = 0
-    let answer: i32 = INTRO_PLAYING
-    while (answer === INTRO_PLAYING && steps < LONGEST) {
+    let answer: IntroStep = IntroStep.Playing
+    while (answer === IntroStep.Playing && steps < LONGEST) {
       answer = stepBreakIntro(intro, none)
       steps++
       titleBroken += brokenIn(intro, 0, TITLE_BRICKS)
@@ -295,7 +293,7 @@ const testSeeds = (t: Suite): void => {
         lingering++
       }
     }
-    if (steps !== LENGTH || answer !== INTRO_DONE) {
+    if (steps !== LENGTH || answer !== IntroStep.Done) {
       wrongLength++
     }
     standing += BRICKS - TITLE_BRICKS - brokenIn(intro, TITLE_BRICKS, BRICKS)
@@ -714,9 +712,9 @@ const testDraw = (t: Suite): void => {
   t.pass("a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic")
 
   const over = newBreakIntro(toI64(3))
-  t.eqI32("the intro reaches its end", stepUntilDone(over), INTRO_DONE)
+  t.ok("the intro reaches its end", stepUntilDone(over) === IntroStep.Done)
   const end = frameOf(over)
-  t.eqI32("a step past the end is still done", stepBreakIntro(over, quiet()), INTRO_DONE)
+  t.ok("a step past the end is still done", stepBreakIntro(over, quiet()) === IntroStep.Done)
   t.eqI32("and asks for no sound", over.sounds.length, 0)
   t.eqI32("and holds the last frame", differing(frameOf(over), end), 0)
 }

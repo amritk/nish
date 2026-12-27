@@ -13,8 +13,8 @@
 // that converts one class to an interface has no tag at all, and calls it
 // directly.
 
-import { FunctionSig, ROLE_METHOD, StructInfo } from "../../checker/program"
-import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
+import { FunctionSig, StructInfo, FunctionRole } from "../../checker/program"
+import { Local, Scope, Storage } from "../../checker/symbols"
 import { TypeTable } from "../../checker/types"
 import { Builder, checkSyntheticBody, exposeMember, RefModule } from "../fnrefs/places"
 import { DynPlace, walkDynPlaces } from "./places"
@@ -76,7 +76,7 @@ const makeDynDispatcher = (
   fn.origin = ctx.source
   // A method of `I`: every analysis then counts the receiver of a call of it as
   // parameter 0 and the first written argument as parameter 1.
-  fn.role = ROLE_METHOD
+  fn.role = FunctionRole.Method
   fn.owner = owner
   fn.returnType = returnType
   fn.dynDispatcher = true
@@ -85,13 +85,13 @@ const makeDynDispatcher = (
   // the call through them (§2.5).
   fn.refMembers = members
   const scope = new Scope(null)
-  scope.declare(new Local("this", dynType, false, STORAGE_PARAM))
+  scope.declare(new Local("this", dynType, false, Storage.Param))
   fn.paramNames.push("this")
   fn.paramTypes.push(dynType)
   i = 0
   while (i < arity) {
     const param = method.paramTypes[i + 1]
-    scope.declare(new Local(`$a${i}`, param, false, STORAGE_PARAM))
+    scope.declare(new Local(`$a${i}`, param, false, Storage.Param))
     fn.paramNames.push(`$a${i}`)
     fn.paramTypes.push(param)
     i = i + 1

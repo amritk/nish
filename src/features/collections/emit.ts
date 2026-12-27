@@ -45,24 +45,11 @@ import { internalErrorFor } from "../../support/ice"
 import { coalescesMaybe, intrinsicType, isOptionalChain, unwrapParens } from "../../codegen/util"
 import { StringSet } from "../../support/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../../syntax/nodes"
-import {
-  CheckedProgram,
-  FUSE_NONE,
-  FUSE_PROBE,
-  FUSE_UPDATE,
-  FUSE_USE,
-  FUSE_WRITE_FOUND,
-  FunctionSig,
-  MAP_GET_OR_INSERT,
-  MAP_HASH_KEY,
-  MAP_NONE,
-  MAP_RESERVE,
-  StructInfo,
-} from "../../checker/program"
+import { CheckedProgram, FunctionSig, StructInfo, MapCall, FuseRole } from "../../checker/program"
 import { packResultObject, unpackReturnedResult } from "../../codegen/result"
 import { referenceTag } from "../fnrefs/emit"
 import { isMapOwner } from "../../checker/generics"
-import { Local, STORAGE_PARAM } from "../../checker/symbols"
+import { Local, Storage } from "../../checker/symbols"
 import { isUndefined } from "../../checker/validator"
 import { HASH_KEY_GLOBAL } from "../../codegen/runtime"
 import { isWasmBuild } from "../../checker/visibility"
@@ -78,10 +65,10 @@ import {
   TypeTable,
 } from "../../checker/types"
 
-/** The `MAP_*` role of `sig`, or `MAP_NONE` when it is not an instantiation of one of the two intrinsics. */
-export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
+/** The `MAP_*` role of `sig`, or `MapCall.None` when it is not an instantiation of one of the two intrinsics. */
+export const mapIntrinsicOf = (sig: FunctionSig): MapCall => {
   const instance = sig.instance
-  return instance === null ? MAP_NONE : instance.mapIntrinsic
+  return instance === null ? MapCall.None : instance.mapIntrinsic
 }
 
 /**
@@ -91,7 +78,7 @@ export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
  */
 export const seedsHashKey = (table: TypeTable, sig: FunctionSig): boolean => {
   const instance = sig.instance
-  if (instance === null || instance.mapIntrinsic !== MAP_HASH_KEY || instance.typeArgs.length !== 1) {
+  if (instance === null || instance.mapIntrinsic !== MapCall.HashKey || instance.typeArgs.length !== 1) {
     return false
   }
   const key = instance.typeArgs[0]
@@ -111,7 +98,7 @@ export const emitMapIntrinsic = (emitter: Emitter, sig: FunctionSig, values: str
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` is not a key intrinsic`, emitter.opts.json))
   }
   const key = instance.typeArgs[0]
-  if (instance.mapIntrinsic === MAP_HASH_KEY) {
+  if (instance.mapIntrinsic === MapCall.HashKey) {
     return nonZero(emitter, hashOf(emitter, key, values[0]))
   }
   if (values.length !== 2) {
@@ -134,7 +121,7 @@ export const emitStoredKey = (emitter: Emitter, sig: FunctionSig, arg: Node): st
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` is not a key intrinsic`, emitter.opts.json))
   }
   const local: Local | null = arg.kind === NodeKind.Ident ? emitter.program.nodeLocals[arg.id] : null
-  if (local === null || local.storage !== STORAGE_PARAM || emitter.program.nodeCoercions[arg.id] >= 0) {
+  if (local === null || local.storage !== Storage.Param || emitter.program.nodeCoercions[arg.id] >= 0) {
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` takes a parameter`, emitter.opts.json))
   }
   const key = instance.typeArgs[0]
@@ -511,7 +498,7 @@ export const libraryReach = (emitter: Emitter, library: CheckedProgram): Functio
   }
   const out: FunctionSig[] = []
   for (const sig of library.functions) {
-    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MAP_NONE) {
+    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MapCall.None) {
       out.push(sig)
     }
   }
@@ -629,7 +616,7 @@ const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
   }
   // WP32 S5: the `get` of a fused update reads the update's probe.
   const fusion = emitter.program.fusion
-  if (fusion.roleOf(expr.id) === FUSE_USE) {
+  if (fusion.roleOf(expr.id) === FuseRole.Use) {
     const probe = fusedProbeOf(emitter, fusion.partnerOf(expr.id))
     return new MaybeParts(
       probe.found,
@@ -1184,19 +1171,19 @@ export const emitFusedCall = (emitter: Emitter, call: Node): string => {
   const fusion = emitter.program.fusion
   const role = fusion.roleOf(call.id)
   const args = call.children[1].children
-  if (role === FUSE_USE) {
+  if (role === FuseRole.Use) {
     return fusedProbeOf(emitter, fusion.partnerOf(call.id)).found
   }
-  if (role === FUSE_PROBE || role === FUSE_UPDATE) {
+  if (role === FuseRole.Probe || role === FuseRole.Update) {
     const probe = emitFusedProbe(emitter, call)
-    if (role === FUSE_PROBE) {
+    if (role === FuseRole.Probe) {
       return probe.found
     }
     emitFoundOrInsert(emitter, probe, emitter.emitExpression(args[1]))
     return probe.receiver
   }
   const probe = fusedProbeOf(emitter, fusion.partnerOf(call.id))
-  if (role === FUSE_WRITE_FOUND) {
+  if (role === FuseRole.WriteFound) {
     emitSetValueAt(emitter, probe, emitter.emitExpression(args[1]))
   } else if (isMapOwner(probe.owner)) {
     emitInsertAt(emitter, probe, emitter.emitExpression(args[1]))
@@ -1311,7 +1298,7 @@ const emitMapRoute = (emitter: Emitter, sig: FunctionSig, values: string[]): str
   }
   const fn = emitter.fn
   const table = `${emitter.llvm(sig.paramTypes[0])} ${values[0]}`
-  if (mapIntrinsicOf(sig) === MAP_RESERVE) {
+  if (mapIntrinsicOf(sig) === MapCall.Reserve) {
     const reserve = tableMethod(emitter, owner, "reserveSlots")
     fn.emit(`call void @${reserve.name}(${table}, ${emitter.llvm(reserve.paramTypes[1])} ${values[1]})`)
     return "void"
@@ -1384,13 +1371,13 @@ export const fusedCalleesOf = (
   }
   const role = program.fusion.roleOf(call.id)
   const owner = sig.owner
-  if (role === FUSE_NONE || owner === null) {
+  if (role === FuseRole.None || owner === null) {
     return null
   }
-  if (role === FUSE_PROBE) {
+  if (role === FuseRole.Probe) {
     return methodsNamed(owner, ["probe"])
   }
-  if (role === FUSE_USE) {
+  if (role === FuseRole.Use) {
     // A `get` is a maybe, and reads its value only where it was found; a `has` reads nothing.
     const read: FunctionSig | null = table.isMaybe(program.nodeTypes[call.id]) ? valueReaderOf(sig) : null
     const out: FunctionSig[] = []
@@ -1399,23 +1386,23 @@ export const fusedCalleesOf = (
     }
     return out
   }
-  if (role === FUSE_UPDATE) {
+  if (role === FuseRole.Update) {
     return methodsNamed(owner, ["probe", "setValueAt", "insertAt"])
   }
-  return methodsNamed(owner, [role === FUSE_WRITE_FOUND ? "setValueAt" : "insertAt"])
+  return methodsNamed(owner, [role === FuseRole.WriteFound ? "setValueAt" : "insertAt"])
 }
 
 /** Whether `sig` is an instance of `nish/map`'s `reserve` or `getOrInsert`, lowered at every call. */
 export const isMapRoute = (sig: FunctionSig): boolean => {
   const route = mapIntrinsicOf(sig)
-  return route === MAP_RESERVE || route === MAP_GET_OR_INSERT
+  return route === MapCall.Reserve || route === MapCall.GetOrInsert
 }
 
 /** The table functions a call of the `nish/map` instance `sig` is lowered to (`emitMapRoute`). */
 export const routeCalleesOf = (table: TypeTable, sig: FunctionSig): FunctionSig[] =>
   methodsNamed(
     routeOwnerOf(table, sig),
-    mapIntrinsicOf(sig) === MAP_RESERVE ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
+    mapIntrinsicOf(sig) === MapCall.Reserve ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
   )
 
 /** The methods of `owner` called `names`, those it has. */

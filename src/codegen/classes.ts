@@ -56,7 +56,7 @@ import { intrinsicType, omittedDefaults, unwrapParens } from "./util"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FieldInfo, FunctionSig, STRUCT_INTERFACE, StructInfo } from "../checker/program"
+import { FieldInfo, FunctionSig, StructInfo, StructKind } from "../checker/program"
 import { ARRAY_TYPE } from "./runtime"
 import { irEscape } from "../support/strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "../checker/types"
@@ -101,7 +101,7 @@ export const loadField = (
   if (field.link) {
     return decodeLink(emitter, ty, emitter.fn.emitValue(`load i32, i32* ${ptr}, align 4${tbaa}`))
   }
-  const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
+  const shared = info.kind === StructKind.Interface || info.layout || field.boxed || field.inline()
   const facts = shared || !inLoop ? "" : arrayLoadFacts(emitter, field.type)
   return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
 }

@@ -1,4 +1,4 @@
-// An exported function seen only by Nish callers (`ABI_MODULE`: every export
+// An exported function seen only by Nish callers (`CallAbi.Module`: every export
 // of a plain native build, every `std/` export and method) takes and returns a
 // word-sized `Result` as its arms, `{ i1, i32, i32 }`, as a private one does:
 // `probe`'s two `return`s are one `insertvalue` each, with no `shl`, `or` or

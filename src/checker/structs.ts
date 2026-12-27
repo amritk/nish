@@ -61,13 +61,11 @@ import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
-  ROLE_CONSTRUCTOR,
-  ROLE_METHOD,
-  STRUCT_CLASS,
-  STRUCT_INTERFACE,
   OwnedField,
   StructInfo,
   TemplateInfo,
+  StructKind,
+  FunctionRole,
 } from "./program"
 import { StringSet } from "../support/map"
 import {
@@ -506,7 +504,7 @@ const reportWastefulPadding = (
   }
   const order = parts.join(", ")
   const alsoImplementers =
-    info.kind === STRUCT_INTERFACE
+    info.kind === StructKind.Interface
       ? " — here and in any class that `implements` it, since the interface's fields are its implementers' first fields"
       : ""
   // An interface with no fields fixes nothing, and the advice is the plain one.
@@ -527,7 +525,7 @@ const reportWastefulPadding = (
 }
 
 /** The word a message uses for this struct's kind. */
-const kindWord = (info: StructInfo): string => (info.kind === STRUCT_CLASS ? "class" : "interface")
+const kindWord = (info: StructInfo): string => (info.kind === StructKind.Class ? "class" : "interface")
 
 /**
  * Whether a `declare class` is opaque (WP66 S3): it has no members and no
@@ -541,9 +539,9 @@ export const isOpaqueLayout = (info: StructInfo): boolean =>
  * members wait for `collectStructMembers`, because a field may be typed with
  * a class declared further down the file.
  */
-export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructInfo | null => {
+export const declareStruct = (ctx: CheckContext, decl: Node, kind: StructKind): StructInfo | null => {
   const name = decl.children[0].text
-  const what = kind === STRUCT_CLASS ? "Classes" : "Interfaces"
+  const what = kind === StructKind.Class ? "Classes" : "Interfaces"
   if (name.length === 0) {
     ctx.error(decl, `${what} must be named`)
     return null
@@ -573,14 +571,14 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
   info.exported = isExported(decl)
   // WP27 S4.1: a `declare class` is a C struct layout, never a handle: its
   // `CPtr` fields are C's to own (docs/wp27-ffi.md §9).
-  info.layout = kind === STRUCT_CLASS && (decl.flags & FLAG_FOREIGN) !== 0
+  info.layout = kind === StructKind.Class && (decl.flags & FLAG_FOREIGN) !== 0
   // `nish/json-typed`'s own `JsonNumber` and `JsonRaw`, marked when they are
   // declared, so a class whose members are collected first already sees them.
-  if (kind === STRUCT_CLASS && ctx.program.isJsonTyped()) {
+  if (kind === StructKind.Class && ctx.program.isJsonTyped()) {
     info.jsonNumber = name === "JsonNumber"
     info.jsonRaw = name === "JsonRaw"
   }
-  if (kind === STRUCT_CLASS && !info.layout) {
+  if (kind === StructKind.Class && !info.layout) {
     declareHandle(ctx, info, decl)
   }
   // WP66 S3 (D5): a `declare class` with no members and no heritage clause
@@ -878,7 +876,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   // Typed JSON's options: the one `static` a class may declare, and not a
   // member, so an instance field or a method called `json` before it is no
   // duplicate, as in TypeScript, whose statics have a namespace of their own.
-  if ((decl.flags & FLAG_STATIC) !== 0 && name === JSON_OPTIONS && owner.kind === STRUCT_CLASS) {
+  if ((decl.flags & FLAG_STATIC) !== 0 && name === JSON_OPTIONS && owner.kind === StructKind.Class) {
     if (owner.handle) {
       ctx.error(decl.children[0], handleJsonMessage(owner.name))
       return
@@ -911,7 +909,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   // `unit?: string = "day"` is the one optional field: a class's, with a
   // default that fills its slot when an object literal leaves it out.
   const optional = (decl.flags & FLAG_OPTIONAL) !== 0
-  if (optional && (owner.kind !== STRUCT_CLASS || decl.children[2].kind === NodeKind.Empty)) {
+  if (optional && (owner.kind !== StructKind.Class || decl.children[2].kind === NodeKind.Empty)) {
     ctx.error(decl, `${what} cannot be optional (every field has a fixed slot)`)
     return
   }
@@ -974,7 +972,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    const evaluated = owner.kind === STRUCT_CLASS && !optional && evaluatedInitializer(ctx, initializer)
+    const evaluated = owner.kind === StructKind.Class && !optional && evaluatedInitializer(ctx, initializer)
     if (evaluated) {
       // Run by the constructor (`lowerFieldInitializers`), which refuses one
       // that reads the object or the constructor's own names. A secret is
@@ -1064,7 +1062,7 @@ const resolveNewInitializer = (ctx: CheckContext, owner: StructInfo, field: Fiel
     made === null ||
     ctx.program.structTemplate(name) !== null ||
     init.children[1].children.length > 0 ||
-    made.kind !== STRUCT_CLASS ||
+    made.kind !== StructKind.Class ||
     made.handle ||
     made.layout ||
     ctx.table.isOpaque(made.type)
@@ -1372,7 +1370,7 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
   const sig = new FunctionSig(`${owner.symbol}.${name}`, `${storedName(ctx, owner)}.${name}`, decl)
   sig.origin = ctx.source
   sig.owner = owner
-  sig.role = ROLE_METHOD
+  sig.role = FunctionRole.Method
   collectParams(ctx, sig, decl.children[1], owner.type, false)
   const returnAnnotation = decl.children[2]
   if (returnAnnotation.kind === NodeKind.Empty) {
@@ -1401,7 +1399,7 @@ export const collectMethodSignature = (
   sig.origin = ctx.source
   sig.exported = owner.exported
   sig.owner = owner
-  sig.role = ROLE_METHOD
+  sig.role = FunctionRole.Method
   collectParams(ctx, sig, decl.children[1], owner.type, false)
   const returnAnnotation = decl.children[2]
   if (returnAnnotation.kind === NodeKind.Empty) {
@@ -1711,7 +1709,7 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   sig.origin = ctx.source
   sig.exported = owner.exported
   sig.owner = owner
-  sig.role = ROLE_CONSTRUCTOR
+  sig.role = FunctionRole.Constructor
   sig.returnType = T_VOID
   collectParams(ctx, sig, decl.children[0], owner.type, false)
   attachOverloads(ctx, sig, owner.type, `new ${shown}`)
@@ -2092,7 +2090,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   // The implemented interface with the most fields, whose fields the padding
   // rule keeps first (`reportWastefulPadding`).
   let prefix: StructInfo | null = null
-  if (info.kind === STRUCT_CLASS) {
+  if (info.kind === StructKind.Class) {
     const extendsName = decl.children[1]
     if (extendsName.kind !== NodeKind.Empty) {
       // WP25. The rule lives in the checker rather than in Phase 0 because
@@ -2142,7 +2140,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
       } else {
         target = ctx.program.struct(iface.text)
       }
-      if (target === null || target.kind !== STRUCT_INTERFACE) {
+      if (target === null || target.kind !== StructKind.Interface) {
         ctx.error(iface, `\`${iface.text}\` is not a declared interface`)
         continue
       }
@@ -2211,13 +2209,13 @@ export const markTemplateImplements = (program: CheckedProgram, decl: Node): voi
     }
     if (iface.children[0].children.length === 0) {
       const target = program.struct(iface.text)
-      if (target !== null && target.kind === STRUCT_INTERFACE) {
+      if (target !== null && target.kind === StructKind.Interface) {
         target.implemented = true
       }
       continue
     }
     const template = program.structTemplate(iface.text)
-    if (template !== null && template.kind === STRUCT_INTERFACE) {
+    if (template !== null && template.kind === StructKind.Interface) {
       template.implemented = true
     }
   }
@@ -2457,7 +2455,7 @@ const becomesDyn = (ctx: CheckContext, from: i32, want: i32): boolean => {
   }
   const source = ctx.program.structByType(from)
   const wanted = ctx.program.structByType(ctx.table.dynInterface(want))
-  if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
+  if (source === null || wanted === null || source.kind !== StructKind.Class) {
     return false
   }
   return implementsDeclaration(source, wanted)
@@ -2515,5 +2513,5 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (source === null || wanted === null) {
     return false
   }
-  return wanted.kind === STRUCT_INTERFACE && implementsDeclaration(source, wanted)
+  return wanted.kind === StructKind.Interface && implementsDeclaration(source, wanted)
 }

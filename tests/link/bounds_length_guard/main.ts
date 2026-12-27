@@ -1,5 +1,5 @@
 // A bound that is another holder's length, guarded against the sliced one:
-// `p.length <= s.length` records `FACT_AT_MOST(p, s)` between two strings and
+// `p.length <= s.length` records `FactKind.AtMost(p, s)` between two strings and
 // `provesWithin` (`src/analysis/bounds.ts`) reads it, so `s.slice(p.length)` is proven.
 // That guard is the one the diagnostic for an unproven `slice` suggests
 // (`sliceAdvice` in `src/analysis/panics.ts`), in its plain and its negated

@@ -3961,17 +3961,11 @@ import StructInfo from "./program" -> struct StructInfo
 import StructInstantiation from "./program" -> struct StructInstantiation
 import TemplateInfo from "./program" -> struct TemplateInfo
 import Local from "./symbols" -> struct Local
-import STORAGE_PARAM from "./symbols" -> const STORAGE_PARAM
 import Scope from "./symbols" -> struct Scope
 import T_ERROR from "./types" -> const T_ERROR
 import T_F64 from "./types" -> const T_F64
 import T_I32 from "./types" -> const T_I32
 import TypeTable from "./types" -> struct TypeTable
-const NUMBER_MODE_I32: i32 = 0 [exported]
-const NUMBER_MODE_F64: i32 = 1 [exported]
-const LOOP_ITERATION: i32 = 0 [exported]
-const LOOP_SWITCH: i32 = 1 [exported]
-const LOOP_BLOCK: i32 = 2 [exported]
 struct SwitchFrame (class) size=32 align=8 exported
   field locals: Local[] index=0 offset=0
   field exits: Scope[] index=1 offset=8
@@ -4015,7 +4009,7 @@ struct CheckContext (class) size=464 align=8 exported
   field program: CheckedProgram index=1 offset=8
   field sink: DiagnosticSink index=2 offset=16
   field source: SourceFile index=3 offset=24
-  field numberMode: i32 index=4 offset=32
+  field numberMode: NumberMode index=4 offset=32
   field numberSpellings: i32 index=5 offset=36
   field strictExports: boolean index=6 offset=40
   field wasm: boolean index=7 offset=41
@@ -4055,7 +4049,7 @@ struct CheckContext (class) size=464 align=8 exported
   field embeddedRead: i32 index=41 offset=280
   field arrowFns: FunctionSig[] index=42 offset=288
   field arrowScopes: Scope[] index=43 offset=296
-  field arrowModes: i32[] index=44 offset=304
+  field arrowModes: CaptureRule[] index=44 offset=304
   field currentInstance: Instantiation | null index=45 offset=312
   field currentStructInstance: StructInstantiation | null index=46 offset=320
   field constraintsDeferred: boolean index=47 offset=328
@@ -4065,7 +4059,7 @@ struct CheckContext (class) size=464 align=8 exported
   field pending: Instantiation[] index=51 offset=360
   field pendingFinish: StructInfo[] index=52 offset=368
   field exportedLayoutUses: ExportedLayoutUse[] index=53 offset=376
-  field loopKinds: i32[] index=54 offset=384
+  field loopKinds: LoopKind[] index=54 offset=384
   field loopBreaks: boolean[] index=55 offset=392
   field loopLabels: string[] index=56 offset=400
   field loopFrames: i32[] index=57 offset=408
@@ -4123,7 +4117,7 @@ function LoopFlow.constructor(this: LoopFlow, stmt: Node, kind: string, scope: S
   pointer stmt: size=40 writesThrough=true captured=true
   pointer scope: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function CheckContext.constructor(this: CheckContext, table: TypeTable, program: CheckedProgram, sink: DiagnosticSink, numberMode: i32, strictExports: boolean): void -> @CheckContext.constructor [exported constructor]
+function CheckContext.constructor(this: CheckContext, table: TypeTable, program: CheckedProgram, sink: DiagnosticSink, numberMode: NumberMode, strictExports: boolean): void -> @CheckContext.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: numberMode program sink strictExports table
   calls: FunctionBindings.constructor Local.constructor StringMap.constructor StringSet.constructor nish_alloc_struct
@@ -4325,7 +4319,7 @@ function CheckContext.outerFunction(this: CheckContext, name: string): FunctionS
   local +5:16 bindings: FunctionBindings (const)
   local +6:13 bound: FunctionSig | null (const)
   callee +6:21 FunctionBindings.get -> @FunctionBindings.get
-function CheckContext.arrowMode(this: CheckContext): i32 -> @CheckContext.arrowMode [exported method]
+function CheckContext.arrowMode(this: CheckContext): CaptureRule -> @CheckContext.arrowMode [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4375,7 +4369,7 @@ function CheckContext.addFunction(this: CheckContext, sig: FunctionSig): void ->
   pointer sig: size=344 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
-function CheckContext.pushLoop(this: CheckContext, kind: i32, label: string): void -> @CheckContext.pushLoop [exported method]
+function CheckContext.pushLoop(this: CheckContext, kind: LoopKind, label: string): void -> @CheckContext.pushLoop [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: kind label

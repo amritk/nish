@@ -73,7 +73,7 @@ import {
 } from "./capabilities/capabilities"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "./features/compat/compat"
 import { addOnce, beneathAny, Compilation, EmittedModule } from "./driver/compilation"
-import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
+import { NumberMode } from "./checker/context"
 import { checkedText } from "./dump/dump"
 import {
   acceptsSidecars,
@@ -972,7 +972,7 @@ const commandMain = (): number => {
         console.error(`compile: --number-mode must be i32 or f64, not \`${mode}\``)
         return 2
       }
-      opts.numberMode = mode === "f64" ? NUMBER_MODE_F64 : NUMBER_MODE_I32
+      opts.numberMode = mode === "f64" ? NumberMode.F64 : NumberMode.I32
       opts.numberModeFlag = true
     } else if (value === "-o" || value === "--output") {
       productFlag = productFlag.length === 0 ? value : productFlag

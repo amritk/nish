@@ -3952,14 +3952,7 @@ import FLAG_GENERATOR from "../../syntax/nodes" -> const FLAG_GENERATOR
 import FLAG_OPTIONAL from "../../syntax/nodes" -> const FLAG_OPTIONAL
 import FLAG_USING from "../../syntax/nodes" -> const FLAG_USING
 import Node from "../../syntax/nodes" -> struct Node
-import ACC_FUNCTION from "../../checker/program" -> const ACC_FUNCTION
-import ACC_SPLIT from "../../checker/program" -> const ACC_SPLIT
-import ACC_STEP from "../../checker/program" -> const ACC_STEP
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
-import ROLE_METHOD from "../../checker/program" -> const ROLE_METHOD
-import STRUCT_CLASS from "../../checker/program" -> const STRUCT_CLASS
-import STORAGE_PARAM from "../../checker/symbols" -> const STORAGE_PARAM
 import T_I32 from "../../checker/types" -> const T_I32
 import T_I64 from "../../checker/types" -> const T_I64
 const TAIL_BASE: i32 = 1
@@ -3991,7 +3984,7 @@ function recordAccumulation(ctx: CheckContext, sig: FunctionSig, body: Node): vo
   callee +25:3 FusionTable.record -> @FusionTable.record
   local +26:14 step: Node (const)
   callee +27:5 FusionTable.record -> @FusionTable.record
-  callee +27:37 stepCall -> @stepCall
+  callee +27:52 stepCall -> @stepCall
   local +29:14 split: Node (const)
   callee +30:5 FusionTable.record -> @FusionTable.record
 function signatureQualifies(ctx: CheckContext, sig: FunctionSig): boolean -> @signatureQualifies

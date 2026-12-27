@@ -39,11 +39,8 @@ import {
   ParamUse,
   pushedOnto,
   takesArray,
-  USE_ARGUMENT,
-  USE_NONE,
-  USE_READ,
-  USE_WRITE,
   yieldsInteriorPointer,
+  RefUse,
 } from "./attributes"
 import {
   arrayMethodName,
@@ -76,15 +73,8 @@ import {
   isMapEntry,
   isSpawnEntry,
 } from "../features/parallel/parallel"
-import {
-  CheckedProgram,
-  elementStride,
-  FunctionSig,
-  ROLE_CONSTRUCTOR,
-  ROLE_FUNCTION,
-  StructInfo,
-} from "../checker/program"
-import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
+import { CheckedProgram, elementStride, FunctionSig, StructInfo, FunctionRole } from "../checker/program"
+import { Local, Storage } from "../checker/symbols"
 import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
@@ -507,7 +497,7 @@ class EscapeAnalysis {
     let i = 0
     while (i < this.refLocals.length) {
       const v = this.refLocals[i]
-      if (v.storage === STORAGE_PARAM && v.name === name) {
+      if (v.storage === Storage.Param && v.name === name) {
         return v
       }
       i = i + 1
@@ -583,8 +573,8 @@ class EscapeAnalysis {
       // walked like a local's: the same alias chain decides alloca or arena.
       if (
         local !== null &&
-        (local.storage === STORAGE_LOCAL ||
-          (local.storage === STORAGE_PARAM &&
+        (local.storage === Storage.Local ||
+          (local.storage === Storage.Param &&
             this.table.passesResultByValue(local.type, this.sig.resultAbi(this.table))))
       ) {
         this.addRef(local, node)
@@ -1008,7 +998,7 @@ class EscapeAnalysis {
         return null
       }
       const target = this.unit.program.nodeLocals[parent.children[0].id]
-      if (target === null || target.storage !== STORAGE_LOCAL) {
+      if (target === null || target.storage !== Storage.Local) {
         return null
       }
       return target
@@ -1017,14 +1007,15 @@ class EscapeAnalysis {
 
   useOutcome(expr: Node, visiting: Local[]): Outcome {
     const found = classifyUse(this.unit, this.table, expr)
-    const handsOn = found.kind === USE_ARGUMENT || found.kind === USE_READ || found.kind === USE_WRITE
+    const handsOn =
+      found.kind === RefUse.Argument || found.kind === RefUse.Read || found.kind === RefUse.Write
     if (this.listing && handsOn && this.handsOutElements(expr) && !this.passesToFreeElements(found)) {
       return new Outcome(FLOW_LEAKS, true, true)
     }
-    if (found.kind === USE_NONE || found.kind === USE_READ || found.kind === USE_WRITE) {
+    if (found.kind === RefUse.None || found.kind === RefUse.Read || found.kind === RefUse.Write) {
       return new Outcome(FLOW_LOCAL, true, false)
     }
-    if (found.kind === USE_ARGUMENT) {
+    if (found.kind === RefUse.Argument) {
       const kept = this.argumentOutcome(found.callee, found.index)
       return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
     }
@@ -1204,7 +1195,7 @@ class EscapeAnalysis {
    * does, but it does not `escape`. Without this a function that
    * builds its answer from parts (`std/json.ts`'s `jsonUnescape`) lets an
    * allocation out, and every loop that calls it loses its per-pass release
-   * (`LOOP_CALLEE_STORES`).
+   * (`ScopeBar.LoopCalleeStores`).
    *
    * The narrowness is the proof, and `isJoinedParts` (attributes.ts) holds
    * it: any other use of `parts` — `parts[i]`, a `for...of`, passing it,
@@ -1219,7 +1210,7 @@ class EscapeAnalysis {
     const v = pushedOnto(this.unit, this.table, expr)
     if (
       v === null ||
-      v.storage !== STORAGE_LOCAL ||
+      v.storage !== Storage.Local ||
       !isJoinedParts(this.unit, this.table, v, this.declarationOf(v), this.refsOf(v))
     ) {
       return false
@@ -1250,7 +1241,7 @@ class EscapeAnalysis {
    * (`isListingCall`). Without this a function that fills and returns an
    * array of fresh strings (`std/json.ts`'s `jsonFields`) lets an allocation
    * out, and every loop that calls it loses its per-pass release
-   * (`LOOP_CALLEE_STORES`).
+   * (`ScopeBar.LoopCalleeStores`).
    *
    * As with `pushedIntoJoinedParts`, the narrowness is the proof: an alias,
    * a field or another array holding `xs`, an argument, an element read that
@@ -1333,7 +1324,7 @@ class EscapeAnalysis {
       at >= this.sig.paramNames.length ||
       at >= this.sig.paramTypes.length ||
       v === null ||
-      v.storage !== STORAGE_PARAM ||
+      v.storage !== Storage.Param ||
       v.name !== this.sig.paramNames[at] ||
       this.table.stripNull(this.table.refOf(this.sig.paramTypes[at])) !== T_STRING
     ) {
@@ -1363,7 +1354,7 @@ class EscapeAnalysis {
       const args = call.children[1]
       if (
         callee === null ||
-        callee.role !== ROLE_FUNCTION ||
+        callee.role !== FunctionRole.Free ||
         g === null ||
         g.fillsParam < 0 ||
         g.fillsParam >= args.children.length
@@ -1373,7 +1364,7 @@ class EscapeAnalysis {
       }
       const arg = unwrapParens(args.children[g.fillsParam])
       const v: Local | null = arg.kind === NodeKind.Ident ? program.nodeLocals[arg.id] : null
-      if (v !== null && v.storage === STORAGE_PARAM && this.forwardsFill(v)) {
+      if (v !== null && v.storage === Storage.Param && this.forwardsFill(v)) {
         const at = this.sig.paramNames.indexOf(v.name)
         if (at >= 0 && (this.result.fillsParam < 0 || this.result.fillsParam === at)) {
           this.result.fillsParam = at
@@ -1434,7 +1425,7 @@ class EscapeAnalysis {
    */
   forwardsFill(v: Local): boolean {
     const body = this.sig.body()
-    if (this.sig.lifted || this.sig.role !== ROLE_FUNCTION || body === null) {
+    if (this.sig.lifted || this.sig.role !== FunctionRole.Free || body === null) {
       return false
     }
     const refs: Node[] = []
@@ -1504,7 +1495,7 @@ class EscapeAnalysis {
         // A compound store reads the element it replaces.
         return above.text === "="
       }
-      return classifyUse(this.unit, this.table, access).kind === USE_NONE
+      return classifyUse(this.unit, this.table, access).kind === RefUse.None
     }
     if (access.kind === NodeKind.Member && access.children[0] === ref) {
       const above = this.unit.parents.parentOf(access)
@@ -1565,7 +1556,7 @@ class EscapeAnalysis {
    */
   passesToFreeElements(found: ParamUse): boolean {
     const callee = found.callee
-    return found.kind === USE_ARGUMENT && callee !== null && this.elementsFreeAt(callee, found.index)
+    return found.kind === RefUse.Argument && callee !== null && this.elementsFreeAt(callee, found.index)
   }
 
   /** Whether `callee` proved it keeps no element of its parameter `index` (`elementsFree`). */
@@ -1959,7 +1950,7 @@ class EscapeAnalysis {
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
       let escapes = true
-      if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
+      if (v !== null && v.storage === Storage.Local && this.ownsSite(v)) {
         const visiting: Local[] = []
         const outcome = this.localOutcome(v, visiting)
         owned = outcome.flow === FLOW_LOCAL
@@ -2007,7 +1998,7 @@ class EscapeAnalysis {
       return false
     }
     const alias = this.unit.program.nodeLocals[init.id]
-    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
+    return alias !== null && alias.storage === Storage.Local && alias !== v && this.ownsSite(alias)
   }
 
   declarationOf(v: Local): Node | null {
@@ -2227,7 +2218,7 @@ const identRefs = (program: CheckedProgram, node: Node, local: Local, out: Node[
 const paramRefs = (program: CheckedProgram, node: Node, name: string, out: Node[]): void => {
   if (node.kind === NodeKind.Ident) {
     const local = program.nodeLocals[node.id]
-    if (local !== null && local.storage === STORAGE_PARAM && local.name === name) {
+    if (local !== null && local.storage === Storage.Param && local.name === name) {
       out.push(node)
     }
   }
@@ -2272,7 +2263,7 @@ export const analyzeEscapes = (
   // (`emitConstructorPrologue`), and the walk above sees only the body. One
   // that allocates is `this.f = []` written first: stored into the object the
   // caller holds, so it leaks and escapes.
-  const owner: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
+  const owner: StructInfo | null = sig.role === FunctionRole.Constructor ? sig.owner : null
   const initializer: Node | null = owner?.allocatingInitializer() ?? null
   if (initializer !== null) {
     analysis.result.allocLeaks = true
@@ -2352,31 +2343,34 @@ export const holdsLocal = (list: Local[], local: Local): boolean => {
   return false
 }
 
-/** Why a loop's passes are not scoped, for the arena-loop diagnostic. */
-const LOOP_NOTHING: i32 = 0
-/** An allocation of the pass is stored into memory (`at`). */
-const LOOP_STORED: i32 = 1
-/** A callee stores an allocation into memory (`name`). */
-const LOOP_CALLEE_STORES: i32 = 2
-/** The pass keeps an allocation in a local declared outside the loop (`at`, `name`). */
-const LOOP_OUTER_LOCAL: i32 = 3
-/** The pass grows an array older than itself (`at`, `name`). */
-const LOOP_OUTER_PUSH: i32 = 4
-/** The pass returns an allocation (`at`). */
-const LOOP_RETURN: i32 = 5
-/** The function takes an `Arena.mark` of its own. */
-const LOOP_CONTROL: i32 = 6
-/** A callee has no facts to read (`name`). */
-const LOOP_UNSEEN: i32 = 7
-/** A `using a = arena()` block stores what it allocated into a field (`at`). Blocks only, as is the one below. */
-const BLOCK_FIELD: i32 = 8
-/** A `using a = arena()` block stores what it allocated into an array element (`at`). */
-const BLOCK_ELEMENT: i32 = 9
-/**
- * A `using a = arena()` block files a task on a scope declared outside it, or a
- * pass hands one what it allocated (`at`, `name`).
- */
-const BLOCK_SPAWN: i32 = 10
+/** Why a loop's passes, or a `using a = arena()` block, are not scoped, for the arena-loop diagnostic. */
+export enum ScopeBar {
+  /** Why a loop's passes are not scoped, for the arena-loop diagnostic. */
+  Nothing = 0,
+  /** An allocation of the pass is stored into memory (`at`). */
+  LoopStored = 1,
+  /** A callee stores an allocation into memory (`name`). */
+  LoopCalleeStores = 2,
+  /** The pass keeps an allocation in a local declared outside the loop (`at`, `name`). */
+  LoopOuterLocal = 3,
+  /** The pass grows an array older than itself (`at`, `name`). */
+  LoopOuterPush = 4,
+  /** The pass returns an allocation (`at`). */
+  LoopReturn = 5,
+  /** The function takes an `Arena.mark` of its own. */
+  LoopControl = 6,
+  /** A callee has no facts to read (`name`). */
+  LoopUnseen = 7,
+  /** A `using a = arena()` block stores what it allocated into a field (`at`). Blocks only, as is the one below. */
+  BlockField = 8,
+  /** A `using a = arena()` block stores what it allocated into an array element (`at`). */
+  BlockElement = 9,
+  /**
+   * A `using a = arena()` block files a task on a scope declared outside it, or a
+   * pass hands one what it allocated (`at`, `name`).
+   */
+  BlockSpawn = 10,
+}
 
 /** The walk over one loop body that decides its `LoopScope`. */
 class PassWalk {
@@ -2453,8 +2447,8 @@ class PassWalk {
   }
 
   /** Record the first reason, in the order the body is read. */
-  refuse(why: i32, at: Node | null, name: string): void {
-    if (this.scope.why === LOOP_NOTHING) {
+  refuse(why: ScopeBar, at: Node | null, name: string): void {
+    if (this.scope.why === ScopeBar.Nothing) {
       this.scope.why = why
       this.scope.at = at
       this.scope.name = name
@@ -2476,7 +2470,7 @@ class PassWalk {
     while (i < f.carriedStores.length) {
       const store = f.carriedStores[i]
       if (store.start >= start && store.end <= end && !this.declaredInPass(f.carriers[i])) {
-        this.refuse(LOOP_STORED, store, "")
+        this.refuse(ScopeBar.LoopStored, store, "")
       }
       i = i + 1
     }
@@ -2577,11 +2571,11 @@ class PassWalk {
   visitCallee(callee: FunctionSig, node: Node): void {
     const g = this.facts.get(callee.name)
     if (g === null) {
-      this.refuse(LOOP_UNSEEN, node, callee.sourceName)
+      this.refuse(ScopeBar.LoopUnseen, node, callee.sourceName)
       return
     }
     if (g.allocEscapes) {
-      this.refuse(LOOP_CALLEE_STORES, node, callee.sourceName)
+      this.refuse(ScopeBar.LoopCalleeStores, node, callee.sourceName)
     }
     if (g.netAllocates) {
       this.allocates = true
@@ -2608,7 +2602,7 @@ class PassWalk {
           i = i + 1
         }
         if (handsNew) {
-          this.refuse(BLOCK_SPAWN, node, receiver.kind === NodeKind.Ident ? receiver.text : "")
+          this.refuse(ScopeBar.BlockSpawn, node, receiver.kind === NodeKind.Ident ? receiver.text : "")
         }
       }
     }
@@ -2625,7 +2619,7 @@ class PassWalk {
     if (local !== null && !local.mutable && this.declaredInPass(local) && this.freshArray(local)) {
       return
     }
-    this.refuse(LOOP_OUTER_PUSH, call, receiver.kind === NodeKind.Ident ? receiver.text : "")
+    this.refuse(ScopeBar.LoopOuterPush, call, receiver.kind === NodeKind.Ident ? receiver.text : "")
   }
 
   /** The body declares `local` with a fresh array: a literal or `new Array`. */
@@ -2689,7 +2683,7 @@ class PassWalk {
         // payloads are numbers; a pass's release does not wait for anything.
         if (!this.block || !this.returnsByValue) {
           this.scope.handsBack = true
-          this.refuse(LOOP_RETURN, node, "")
+          this.refuse(ScopeBar.LoopReturn, node, "")
         }
       }
     } else if (node.kind === NodeKind.New) {
@@ -2700,7 +2694,7 @@ class PassWalk {
         // The initializers' allocation is stored into the object, which a
         // field read (`isOld`) hands out of the pass unseen.
         this.allocates = true
-        this.refuse(LOOP_STORED, node, "")
+        this.refuse(ScopeBar.LoopStored, node, "")
       }
     } else if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
       const target = unwrapParens(node.children[0])
@@ -2711,7 +2705,7 @@ class PassWalk {
         !isScalarArgument(this.table, local.type) &&
         (node.text !== "=" || !this.isOld(node.children[1]))
       ) {
-        this.refuse(LOOP_OUTER_LOCAL, node, local.name)
+        this.refuse(ScopeBar.LoopOuterLocal, node, local.name)
       }
       if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
         this.listingLocals.push(local)
@@ -2722,7 +2716,7 @@ class PassWalk {
           !(type >= 0 && isScalarArgument(this.table, type)) &&
           (node.text !== "=" || !this.isOld(node.children[1]))
         ) {
-          this.refuse(target.kind === NodeKind.Member ? BLOCK_FIELD : BLOCK_ELEMENT, node, "")
+          this.refuse(target.kind === NodeKind.Member ? ScopeBar.BlockField : ScopeBar.BlockElement, node, "")
         }
       }
     } else if (node.kind === NodeKind.Return) {
@@ -2735,7 +2729,7 @@ class PassWalk {
       const handsNothing = this.returnsByValue || (this.block && program.nodeTypes[value.id] === T_VOID)
       if (value.kind !== NodeKind.Empty && !handsNothing && !this.isOld(value)) {
         this.scope.handsBack = true
-        this.refuse(LOOP_RETURN, node, "")
+        this.refuse(ScopeBar.LoopReturn, node, "")
       }
     }
     for (const child of node.children) {
@@ -2837,13 +2831,13 @@ const decidePass = (
   const walk = new PassWalk(unit, table, facts, scope)
   walk.returnsByValue = returnsByValue
   if (f.managesArena) {
-    walk.refuse(LOOP_CONTROL, null, "")
+    walk.refuse(ScopeBar.LoopControl, null, "")
     return
   }
   const body = scope.body
   for (const node of f.escapingNodes) {
     if (within(body, node)) {
-      walk.refuse(LOOP_STORED, node, "")
+      walk.refuse(ScopeBar.LoopStored, node, "")
     }
   }
   for (const node of f.arenaNodes) {
@@ -2855,7 +2849,7 @@ const decidePass = (
   walk.refuseCarriedStores(f, body.start, body.end)
   scope.allocates = walk.allocates
   scope.makesBuilders = walk.makesBuilders
-  scope.scoped = scope.why === LOOP_NOTHING && walk.allocates
+  scope.scoped = scope.why === ScopeBar.Nothing && walk.allocates
 }
 
 /**
@@ -2863,7 +2857,7 @@ const decidePass = (
  * allocation of the function's own inside it, or a call inside it to a
  * function that leaves memory behind, whatever the call answers. What
  * `--explain-memory` asks of a pass the scope decision refused before its
- * walk (`LOOP_CONTROL`, `--no-elision`) or never reached, and of a loop's
+ * walk (`ScopeBar.LoopControl`, `--no-elision`) or never reached, and of a loop's
  * condition and update.
  */
 const passCallsAllocate = (
@@ -3023,7 +3017,7 @@ export const isArenaUsing = (program: CheckedProgram, stmt: Node): boolean => {
  * Decide the block that `using` (statement `from` of `block`) opens: the
  * walk the per-pass rule makes, over the statements from the declaration to
  * the block's end. The record is a `LoopScope` whose `why`, `at` and `name`
- * are the first refusal met, `LOOP_NOTHING` when the block passes.
+ * are the first refusal met, `ScopeBar.Nothing` when the block passes.
  */
 const decideArenaBlock = (
   unit: AnalysisUnit,
@@ -3066,13 +3060,13 @@ const decideArenaBlock = (
   const start = block.children[from].start
   for (const node of f.escapingNodes) {
     if (node.start >= start && node.end <= block.end && !initialisesUsing(unit, node)) {
-      walk.refuse(LOOP_STORED, node, "")
+      walk.refuse(ScopeBar.LoopStored, node, "")
     }
   }
   walk.refuseCarriedStores(f, start, block.end)
   const stored = storedArgument(walk, f, scope)
   if (stored !== null) {
-    scope.why = LOOP_STORED
+    scope.why = ScopeBar.LoopStored
     scope.at = stored
     scope.name = ""
   }
@@ -3141,38 +3135,38 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
   const block = `the \`using arena()\` block at ${source.lineOf(using.start)}:${source.columnOf(using.start)}`
   const at = scope.at
   const why = scope.why
-  if (at === null || why === LOOP_NOTHING) {
+  if (at === null || why === ScopeBar.Nothing) {
     return ""
   }
   const value = at.kind === NodeKind.Binary ? sourceText(unit, at.children[1]) : sourceText(unit, at)
   const inside = `${value} may be allocated inside ${block}`
-  if (why === LOOP_OUTER_LOCAL) {
+  if (why === ScopeBar.LoopOuterLocal) {
     return (
       `${inside} and is assigned to \`${scope.name}\`, which is declared outside the block: the block releases ` +
       "what it allocated when it ends, and the local would outlive it pointing into freed memory"
     )
   }
-  if (why === BLOCK_FIELD) {
+  if (why === ScopeBar.BlockField) {
     return (
       `${inside} and is stored into a field of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the object it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
     )
   }
-  if (why === BLOCK_ELEMENT) {
+  if (why === ScopeBar.BlockElement) {
     return (
       `${inside} and is stored into an element of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the array it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
     )
   }
-  if (why === LOOP_STORED) {
+  if (why === ScopeBar.LoopStored) {
     return (
       `${inside} and is stored into memory — handed to a callee that keeps it, or held by an object or an array — ` +
       "where this analysis stops following it, so nothing proves it is gone when the block releases"
     )
   }
-  if (why === LOOP_OUTER_PUSH) {
+  if (why === ScopeBar.LoopOuterPush) {
     const array = scope.name.length > 0 ? `\`${scope.name}\`` : "an array"
     return (
       `${value} grows ${array} inside ${block}, and the array is older than the block: a \`push\` moves ` +
@@ -3180,7 +3174,7 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
       "binds to a fresh array)"
     )
   }
-  if (why === LOOP_RETURN) {
+  if (why === ScopeBar.LoopReturn) {
     const how = at.kind === NodeKind.Return ? "`return`" : "`orReturn()`"
     const handed = at.kind === NodeKind.Return ? sourceText(unit, at.children[0]) : value
     return (
@@ -3188,7 +3182,7 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
       "allocated before the function returns, so the caller would be handed freed memory"
     )
   }
-  if (why === LOOP_CALLEE_STORES) {
+  if (why === ScopeBar.LoopCalleeStores) {
     const stores =
       `\`${scope.name}\` is called inside ${block} and stores an allocation into memory, where this analysis stops ` +
       "following it: what it stores may be the block's and outlive the release"
@@ -3206,13 +3200,13 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
     }
     return stores
   }
-  if (why === LOOP_UNSEEN) {
+  if (why === ScopeBar.LoopUnseen) {
     return (
       `\`${scope.name}\` is called inside ${block}, and this analysis cannot see what it does with memory, so ` +
       "nothing proves that what the block allocated is gone when it releases"
     )
   }
-  if (why === BLOCK_SPAWN) {
+  if (why === ScopeBar.BlockSpawn) {
     return (
       `${value} files a task on \`${scope.name}\` inside ${block}, and that scope is declared outside the block: ` +
       "the task runs, and its answer is stored, when the scope joins, after the block has released what it allocated"
@@ -3340,7 +3334,7 @@ export const arenaLoopFindings = (unit: AnalysisUnit, facts: FactsTable): ArenaF
       body === null ||
       f.arenaScope ||
       f.managesArena ||
-      calleeWhere(facts, f, CALLEE_GARBAGE) === null
+      calleeWhere(facts, f, CalleeLook.Garbage) === null
     ) {
       continue
     }
@@ -3430,27 +3424,27 @@ const passReason = (unit: AnalysisUnit, loop: LoopScope): string => {
   const at = loop.at
   const line = at === null ? "" : `${unit.program.source.lineOf(at.start)}`
   const why = loop.why
-  if (why === LOOP_STORED) {
+  if (why === ScopeBar.LoopStored) {
     return `the allocation on line ${line} is stored into memory, where this analysis stops following it`
   }
-  if (why === LOOP_CALLEE_STORES) {
+  if (why === ScopeBar.LoopCalleeStores) {
     return `it calls \`${loop.name}\`, which stores an allocation into memory, where this analysis stops following it`
   }
-  if (why === LOOP_OUTER_LOCAL) {
+  if (why === ScopeBar.LoopOuterLocal) {
     return `line ${line} keeps what the pass allocated in \`${loop.name}\`, which is declared outside the loop`
   }
-  if (why === LOOP_OUTER_PUSH) {
+  if (why === ScopeBar.LoopOuterPush) {
     return loop.name.length > 0
       ? `line ${line} grows \`${loop.name}\`, an array older than the pass`
       : `line ${line} grows an array older than the pass`
   }
-  if (why === LOOP_RETURN) {
+  if (why === ScopeBar.LoopReturn) {
     return `line ${line} returns what the pass allocated`
   }
-  if (why === LOOP_UNSEEN) {
+  if (why === ScopeBar.LoopUnseen) {
     return `it calls \`${loop.name}\`, whose memory this analysis cannot see`
   }
-  if (why === BLOCK_SPAWN) {
+  if (why === ScopeBar.BlockSpawn) {
     return `line ${line} hands what the pass allocated to a task of \`${loop.name}\`, which runs when that scope joins, after the pass`
   }
   return ""
@@ -3486,7 +3480,7 @@ const noScopeReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
     if (site !== null) {
       return `the allocation on line ${unit.program.source.lineOf(site.start)} is stored into memory, where this analysis stops following it`
     }
-    const leaky = calleeWhere(facts, f, CALLEE_ESCAPES)
+    const leaky = calleeWhere(facts, f, CalleeLook.Escapes)
     if (leaky !== null) {
       return `it calls \`${leaky.sourceName}\`, which stores an allocation into memory, where this analysis stops following it`
     }
@@ -3495,20 +3489,22 @@ const noScopeReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
 }
 
 /** What `calleeWhere` looks for. */
-const CALLEE_ESCAPES: i32 = 0
-const CALLEE_GARBAGE: i32 = 1
+enum CalleeLook {
+  Escapes = 0,
+  Garbage = 1,
+}
 
 /** A callee's allocations are garbage once its result is: it leaves memory behind and lets none of it escape. */
 const leavesGarbage = (g: FunctionFacts): boolean => g.netAllocates && g.contained
 
 /** The first callee that lets an allocation escape or leaves garbage, by `mode`. */
-const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFacts | null => {
+const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: CalleeLook): FunctionFacts | null => {
   let c = 0
   while (c < f.callees.size()) {
     const g = facts.get(f.callees.at(c))
     if (
       g !== null &&
-      ((mode === CALLEE_ESCAPES && g.allocEscapes) || (mode === CALLEE_GARBAGE && leavesGarbage(g)))
+      ((mode === CalleeLook.Escapes && g.allocEscapes) || (mode === CalleeLook.Garbage && leavesGarbage(g)))
     ) {
       return g
     }
@@ -3627,7 +3623,7 @@ const handedOn = (unit: AnalysisUnit | null, table: TypeTable, node: Node): bool
     parent = unit.parents.parentOf(value)
   }
   const found = classifyUse(unit, table, value).kind
-  if (found === USE_ARGUMENT || (value !== node && (found === USE_NONE || found === USE_READ))) {
+  if (found === RefUse.Argument || (value !== node && (found === RefUse.None || found === RefUse.Read))) {
     return true
   }
   const call: Node | null = parent === null ? null : unit.parents.parentOf(parent)
@@ -3809,7 +3805,7 @@ const keptOwnAllocation = (
   body: Node
 ): Node | null => {
   if (
-    sig.role === ROLE_CONSTRUCTOR ||
+    sig.role === FunctionRole.Constructor ||
     f.arenaScope ||
     !f.leaksItself ||
     f.managesArena ||
@@ -3933,7 +3929,7 @@ const explainFunction = (
   // scope of its own still keeps nothing when every allocation it leaves is
   // inside a scoped pass or a `using a = arena()` block. A constructor
   // answers the object it builds.
-  if (f.returnsScalar && sig.role !== ROLE_CONSTRUCTOR && (f.arenaScope || f.netAllocates)) {
+  if (f.returnsScalar && sig.role !== FunctionRole.Constructor && (f.arenaScope || f.netAllocates)) {
     out.functions = out.functions + 1
     const kept: Node | null = f.arenaScope ? null : keptAllocation(unit, table, facts, f, body)
     if (kept !== null) {
@@ -4062,7 +4058,7 @@ const keptReason = (
   if (facts.noElision) {
     return NO_ELISION_REASON
   }
-  // `Arena.mark` refuses a pass its scope, not the function (`LOOP_CONTROL`).
+  // `Arena.mark` refuses a pass its scope, not the function (`ScopeBar.LoopControl`).
   const reason = noScopeReason(unit, facts, f)
   if (reason.length > 0) {
     return reason
@@ -4145,7 +4141,7 @@ const explainLoops = (
     // scopes away, so a call into a function a scope had emptied allocates again.
     // A callee this analysis cannot see may allocate: the pass is listed
     // with that reason rather than counted as allocating nothing.
-    const unwalked = facts.noElision || scope.why === LOOP_CONTROL
+    const unwalked = facts.noElision || scope.why === ScopeBar.LoopControl
     const allocates =
       scope.allocates ||
       (!scope.scoped && callsUnseen(unit.program, table, facts, scope.body)) ||
@@ -4248,7 +4244,7 @@ export const loopKeptReason = (unit: AnalysisUnit, facts: FactsTable, scope: Loo
   if (facts.noElision) {
     return NO_ELISION_REASON
   }
-  if (scope.why === LOOP_CONTROL) {
+  if (scope.why === ScopeBar.LoopControl) {
     return `the function ${ARENA_MARK_REASON}`
   }
   const reason = passReason(unit, scope)
