@@ -280,7 +280,12 @@ export const jsuFormats = (t: Suite): void => {
       continue;
     }
     const want: i32 = c.valid ? SCHEMA_VALID : SCHEMA_INVALID;
-    const verdict: string = jftVerdict(c, compiled.value.validate(value, data).state === want);
+    const got: i32 = compiled.value.validate(value, data).state;
+    if (got === SCHEMA_UNUSABLE) {
+      wrong.push(`${c.key}: no verdict`);
+      continue;
+    }
+    const verdict: string = jftVerdict(c, got === want);
     if (verdict !== "") {
       wrong.push(verdict);
     }

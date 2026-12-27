@@ -48,6 +48,7 @@ PASS  hostname: x, then not n
 PASS  hostname: n second, but not x
 PASS  hostname: a reserved label later on
 PASS  hostname: a reserved label last
+PASS  hostname: a reserved label DNS can hold
 PASS  hostname: -- second and third
 PASS  hostname: -- fourth and fifth
 PASS  hostname: an A-label
@@ -162,4 +163,4 @@ PASS  suite: iri-reference 15/15
 PASS  suite: uri-template 42/42
 PASS  suite: regex 12/12
 PASS  suite: the unchecked formats are unknown in 198 cases
-std/json-format: 164 passed, 0 failed, 0 skipped
+std/json-format: 165 passed, 0 failed, 0 skipped

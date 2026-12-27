@@ -1287,9 +1287,10 @@ are not the suite's. Two more tests ask for a backreference and a lookbehind,
 which `nish/regex` does not have ("suite: the regular expressions nish/regex does
 not have").
 
-**88 `format` answers are not the suite's, and each is an invalid string let
-through.** All 884 tests of the suite's `optional/format` files run from the
-pack in `tests/json-schema-suite-format`, packed at the same commit. The 88 are
+**88 more `format` answers are not the suite's, and each is an invalid string
+let through.** The 884 tests of the suite's other `optional/format` files, all but
+`ecmascript-regex`, run from the pack in `tests/json-schema-suite-format`, packed
+at the same commit. The 88 are
 listed by name, with the reason, in `tests/link/std_json_format/disagree.ts`: 58
 of `idn-hostname` and 8 of `idn-email`, which are formats this module does not
 know and so passes, and 22 of `hostname`, which take a Punycode decoder or

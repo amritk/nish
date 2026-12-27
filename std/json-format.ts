@@ -26,10 +26,10 @@
  *   address literal (`[127.0.0.1]`, `[IPv6:::1]`, or a tag and its content).
  * - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
  *   with no hyphen at either end, 253 octets in all, and no trailing dot. A
- *   label with `--` third and fourth is one IDNA reserves, so it must be an
- *   A-label: `xn--`, in either case, then at least two characters after its
- *   last hyphen (`ab--cd` and `xn--x` are invalid). The Punycode is not
- *   decoded, so an A-label whose decoded form IDNA refuses is answered valid.
+ *   label with `--` third and fourth is one IDNA reserves, so it must start
+ *   with `xn--`, in either case, and have two characters or more after its last
+ *   hyphen (`ab--cd` and `xn--x` are invalid, though DNS can hold them). The
+ *   Punycode is not decoded, so malformed or refused by IDNA it is still valid.
  * - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
  *   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
  *   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -533,9 +533,9 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
 /**
  * Whether `s` is a host name, `www.example.com`.
  *
- * A label with `--` third and fourth must be an A-label (`xn--9n2bp8q`).
- * Its Punycode is not decoded, so one that spells a name IDNA refuses is still
- * answered true.
+ * A label with `--` third and fourth must start with `xn--` (`xn--9n2bp8q`), so
+ * `r3---a.example.com` is refused, though DNS can hold it. The Punycode is not
+ * decoded, so a malformed label or a name IDNA refuses is still answered true.
  *
  * @param s - the text to check, whole: nothing before or after the host name is
  *   allowed.
@@ -633,10 +633,10 @@ const jfGeneralLiteral = (s: string, from: i32, to: i32): boolean => {
 }
 
 /**
- * Whether `s` is an RFC 5321 mailbox, `joe.bloggs@example.com`.
+ * Whether `s` is an RFC 5321 mailbox, `joe@example.com`, any domain name in it
+ * a `hostname`.
  *
- * @param s - the text to check, whole: nothing before or after the mailbox is
- *   allowed.
+ * @param s - the text to check, whole: nothing around the mailbox is allowed.
  * @returns true when `s` is a mailbox, false otherwise.
  */
 export const isEmail = (s: string): boolean => {

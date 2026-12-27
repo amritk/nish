@@ -1,8 +1,9 @@
 // The cases of tests/json-schema-suite-format/cases.txt that nish/json-format,
 // and so nish/json-schema with formats asserted, does not answer as the suite
 // does. Every one is a string the suite calls invalid and this repo lets
-// through. suite.ts here and in ../std_json_schema run each case and fail on a
-// disagreement that is not listed and on a listed case that agrees.
+// through. ../std_json_schema/suite.ts runs each case, and suite.ts here each
+// `hostname` one; they fail on a disagreement that is not listed and on a
+// listed case that agrees.
 import { JftCase } from "./cases";
 
 /** Why the `hostname` cases below disagree. */
@@ -10,10 +11,10 @@ export const JFT_REASON_HOSTNAME: string =
   "nish/json-format does not decode an A-label's Punycode, and only the decoded label and IDNA's tables show it is refused";
 /** Why the `idn-email` cases below disagree. */
 export const JFT_REASON_IDN_EMAIL: string =
-  "nish/json-format has no idn-email, whose domain is an idn-hostname, so the format is unknown and passes everything";
+  "nish/json-format does not implement idn-email, whose domain is an idn-hostname, so the format is unknown and passes everything";
 /** Why the `idn-hostname` cases below disagree. */
 export const JFT_REASON_IDN_HOSTNAME: string =
-  "nish/json-format has no idn-hostname, which needs IDNA's code point tables, so the format is unknown and passes everything";
+  "nish/json-format does not implement idn-hostname, which as a whole needs IDNA's code point tables, so the format is unknown and passes everything";
 
 /** The `hostname` cases, each as its key and the test's name in the suite. */
 const jftHostname = (): string[] => [

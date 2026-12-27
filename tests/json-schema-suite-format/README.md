@@ -59,11 +59,13 @@ space, newline or `%` that is not an escape.
 
 ## What disagrees
 
-Both link tests run every case and hold it to `valid`. The cases Nish answers
+`tests/link/std_json_schema` runs every case and holds it to `valid`.
+`tests/link/std_json_format` does the same for the formats `nish/json-format`
+checks, and holds a string of any other format to the answer unknown. The cases Nish answers
 otherwise are listed by key, with a reason each, in
 [`tests/link/std_json_format/disagree.ts`](../link/std_json_format/disagree.ts).
-A case that disagrees and is not listed fails the test, and so does a listed
-case that agrees.
+A case that disagrees and is not listed fails the test that holds it to `valid`,
+and so does a listed case that agrees.
 
 ## Repacking and checking
 

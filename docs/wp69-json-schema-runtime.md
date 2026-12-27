@@ -278,7 +278,7 @@ states) is the decision.
 ## 6. How it is tested
 
 - **JSON-Schema-Test-Suite** for draft-04, draft-06, draft-07, 2019-09 and
-  2020-12, `optional/format` included, vendored under
+  2020-12, `optional/format` included; 2020-12's are vendored under
   `tests/json-schema-suite` and `tests/json-schema-suite-format`. A skipped
   file is listed with its reason.
 - **A differential against ajv 8 configured as Spectral configures it** (§3),
@@ -320,10 +320,11 @@ review, so they are numbered last and built before S2.
   a `--check` mode, rather than ajv as a dev dependency run by the test.
 - **S6: every `format` test of the suite.** `tests/json-schema-suite-format`
   is packed at the commit `tests/json-schema-suite` is pinned to, and every
-  case runs with the suite's own verdict. The cases `nish/json-format`
-  answers differently, which need Punycode decoding, IDNA's tables or
-  internationalized mail addresses, are listed by name with their reason; an
-  unlisted one, and a listed one that has come to agree, fail the test.
+  case runs with the suite's own verdict. The cases answered differently are
+  listed by name with their reason: `hostname` ones that need Punycode decoding
+  or IDNA's tables, and those of `idn-hostname` and `idn-email`, which are not
+  implemented. An unlisted one, and a listed one that has come to agree, fail
+  the test.
 - **S7: the name-length limit.** The guide page names the refusal "a
   member's name is too long to check", and a test fails when the limit is
   removed.
