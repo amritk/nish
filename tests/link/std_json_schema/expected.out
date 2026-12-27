@@ -402,7 +402,7 @@ PASS  draft4: additionalProperties, 16 tests
 PASS  draft4: allOf, 27 tests
 PASS  draft4: anyOf, 15 tests
 PASS  draft4: default, 7 tests
-PASS  draft4: definitions, 0 tests, 2 waiting
+PASS  draft4: definitions, 2 tests
 PASS  draft4: dependencies, 29 tests
 PASS  draft4: enum, 49 tests
 PASS  draft4: format, 36 tests
@@ -435,8 +435,8 @@ PASS  draft4: optional/zeroTerminatedFloats, 1 tests
 PASS  draft4: pattern, 9 tests
 PASS  draft4: patternProperties, 18 tests
 PASS  draft4: properties, 24 tests
-PASS  draft4: ref, 43 tests, 2 waiting
-PASS  draft4: refRemote, 0 tests, 17 waiting
+PASS  draft4: ref, 45 tests
+PASS  draft4: refRemote, 17 tests
 PASS  draft4: required, 17 tests
 PASS  draft4: type, 79 tests
 PASS  draft4: uniqueItems, 69 tests
@@ -452,7 +452,7 @@ PASS  draft6: boolean_schema, 18 tests
 PASS  draft6: const, 54 tests
 PASS  draft6: contains, 19 tests
 PASS  draft6: default, 7 tests
-PASS  draft6: definitions, 0 tests, 2 waiting
+PASS  draft6: definitions, 2 tests
 PASS  draft6: dependencies, 36 tests
 PASS  draft6: enum, 47 tests
 PASS  draft6: exclusiveMaximum, 4 tests
@@ -491,8 +491,8 @@ PASS  draft6: pattern, 9 tests
 PASS  draft6: patternProperties, 23 tests
 PASS  draft6: properties, 28 tests
 PASS  draft6: propertyNames, 22 tests
-PASS  draft6: ref, 68 tests, 2 waiting
-PASS  draft6: refRemote, 0 tests, 23 waiting
+PASS  draft6: ref, 70 tests
+PASS  draft6: refRemote, 23 tests
 PASS  draft6: required, 18 tests
 PASS  draft6: type, 80 tests
 PASS  draft6: uniqueItems, 69 tests
@@ -508,7 +508,7 @@ PASS  draft7: boolean_schema, 18 tests
 PASS  draft7: const, 54 tests
 PASS  draft7: contains, 21 tests
 PASS  draft7: default, 7 tests
-PASS  draft7: definitions, 0 tests, 2 waiting
+PASS  draft7: definitions, 2 tests
 PASS  draft7: dependencies, 36 tests
 PASS  draft7: enum, 47 tests
 PASS  draft7: exclusiveMaximum, 4 tests
@@ -530,7 +530,7 @@ PASS  draft7: not, 38 tests
 PASS  draft7: oneOf, 27 tests
 PASS  draft7: optional/bignum, 9 tests
 PASS  draft7: optional/content, 6 tests, 4 waiting
-PASS  draft7: optional/cross-draft, 0 tests, 2 waiting
+PASS  draft7: optional/cross-draft, 2 tests
 PASS  draft7: optional/ecmascript-regex, 74 tests
 PASS  draft7: optional/float-overflow, 1 tests
 PASS  draft7: optional/format/date, 81 tests
@@ -559,8 +559,8 @@ PASS  draft7: pattern, 9 tests
 PASS  draft7: patternProperties, 23 tests
 PASS  draft7: properties, 28 tests
 PASS  draft7: propertyNames, 22 tests
-PASS  draft7: ref, 76 tests, 2 waiting
-PASS  draft7: refRemote, 0 tests, 23 waiting
+PASS  draft7: ref, 78 tests
+PASS  draft7: refRemote, 23 tests
 PASS  draft7: required, 18 tests
 PASS  draft7: type, 80 tests
 PASS  draft7: uniqueItems, 69 tests
@@ -578,7 +578,7 @@ PASS  draft2019-09: const, 54 tests
 PASS  draft2019-09: contains, 21 tests
 PASS  draft2019-09: content, 18 tests
 PASS  draft2019-09: default, 7 tests
-PASS  draft2019-09: defs, 0 tests, 2 waiting
+PASS  draft2019-09: defs, 2 tests
 PASS  draft2019-09: dependentRequired, 20 tests
 PASS  draft2019-09: dependentSchemas, 20 tests
 PASS  draft2019-09: enum, 53 tests
@@ -603,7 +603,7 @@ PASS  draft2019-09: not, 40 tests
 PASS  draft2019-09: oneOf, 27 tests
 PASS  draft2019-09: optional/anchor, 4 tests
 PASS  draft2019-09: optional/bignum, 9 tests
-PASS  draft2019-09: optional/cross-draft, 0 tests, 3 waiting
+PASS  draft2019-09: optional/cross-draft, 3 tests
 PASS  draft2019-09: optional/dependencies-compatibility, 36 tests
 PASS  draft2019-09: optional/ecmascript-regex, 74 tests
 PASS  draft2019-09: optional/float-overflow, 1 tests
@@ -638,8 +638,8 @@ PASS  draft2019-09: patternProperties, 23 tests
 PASS  draft2019-09: properties, 28 tests
 PASS  draft2019-09: propertyNames, 22 tests
 PASS  draft2019-09: recursiveRef, 34 tests
-PASS  draft2019-09: ref, 79 tests, 2 waiting
-PASS  draft2019-09: refRemote, 0 tests, 31 waiting
+PASS  draft2019-09: ref, 81 tests
+PASS  draft2019-09: refRemote, 31 tests
 PASS  draft2019-09: required, 18 tests
 PASS  draft2019-09: type, 80 tests
 PASS  draft2019-09: unevaluatedItems, 56 tests
@@ -677,10 +677,10 @@ PASS  suite: boolean_schema, 18 tests
 PASS  suite: contains, 21 tests
 PASS  suite: content, 18 tests
 PASS  suite: default, 7 tests
-PASS  suite: defs, 0 tests, 2 waiting
+PASS  suite: defs, 2 tests
 PASS  suite: dependentRequired, 20 tests
 PASS  suite: dependentSchemas, 20 tests
-PASS  suite: dynamicRef, 31 tests, 13 waiting
+PASS  suite: dynamicRef, 44 tests
 PASS  suite: format, 133 tests
 PASS  suite: if-then-else, 30 tests
 PASS  suite: infinite-loop-detection, 2 tests
@@ -693,15 +693,15 @@ PASS  suite: patternProperties, 26 tests
 PASS  suite: prefixItems, 11 tests
 PASS  suite: properties, 28 tests
 PASS  suite: propertyNames, 22 tests
-PASS  suite: ref, 77 tests, 2 waiting
-PASS  suite: refRemote, 0 tests, 31 waiting
+PASS  suite: ref, 79 tests
+PASS  suite: refRemote, 31 tests
 PASS  suite: required, 18 tests
 PASS  suite: type, 80 tests
 PASS  suite: unevaluatedItems, 71 tests
 PASS  suite: unevaluatedProperties, 129 tests
 PASS  suite: vocabulary, 2 tests, 3 waiting
 PASS  suite: optional/anchor, 4 tests
-PASS  suite: optional/cross-draft, 0 tests, 1 waiting
+PASS  suite: optional/cross-draft, 1 tests
 PASS  suite: optional/dependencies-compatibility, 36 tests
 PASS  suite: optional/dynamicRef, 2 tests
 PASS  suite: optional/ecmascript-regex, 74 tests

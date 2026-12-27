@@ -29,8 +29,10 @@
  * **Dialects.** A schema is read under one dialect from its root to its last
  * subschema: the one `setDialect` names, or else the one the root's `$schema`
  * names, or else draft-07. Unless `setDialect` named one, a `$schema` this
- * module does not know is an error of `compile`. A `$schema` below the root is
- * not read, and neither is `$vocabulary`.
+ * module does not know is an error of `compile`. A resource `addResource` gave
+ * is read under the dialect its own root's `$schema` names, and under the
+ * schema's where it names none. A `$schema` below a root is not read, and
+ * neither is `$vocabulary`.
  *
  * The dialect decides which keywords there are, and what a few of them mean:
  * before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
@@ -40,12 +42,27 @@
  * drafts without them included: a schema that is `true` or `false`,
  * `dependencies` and `definitions`.
  *
- * **What is read.** Every applicator and assertion keyword of the dialect,
- * with references and the names they lead to resolved inside the schema
- * document. A reference to any other document is an error of `compile`:
- * nothing here opens a file or a connection. `format` is an annotation until
- * `setAssertFormats(true)`; a format `nish/json-format` does not know is
- * ignored, and so is an unknown keyword.
+ * **What is read.** Every applicator and assertion keyword of the dialect.
+ * `format` is an annotation until `setAssertFormats(true)`; a format
+ * `nish/json-format` does not know is ignored, and so is an unknown keyword.
+ *
+ * **Other documents.** Nothing here opens a file or a connection. A reference
+ * to a document the compiler does not hold is an error of `compile`, and
+ * `missing()` then lists the absolute URI of each one. Load them by any means,
+ * give each to `addResource`, and compile again, because what was added may
+ * name more:
+ *
+ *     let compiled = compiler.compile(doc, root)
+ *     while (compiled.isErr() && compiler.missing().length > 0) {
+ *       for (const uri of compiler.missing()) {
+ *         if (!compiler.addResource(uri, other, load(uri, other))) {   // `load` is yours
+ *           return 1                            // it could not be loaded, so the schema cannot be used
+ *         }
+ *       }
+ *       compiled = compiler.compile(doc, root)
+ *     }
+ *
+ * `nish/json-schema-file` is that loop for schemas in files.
  *
  * **Patterns.** `pattern` and the keys of `patternProperties` are read by
  * `nish/regex`, which has no lookaround and no backreference: a schema that
@@ -221,7 +238,7 @@ const JSON_SCHEMA_WORK_CEILING: i64 = 1152921504606846976
 /** The largest `i32`, which every size here saturates at. */
 const JSON_SCHEMA_MOST: i32 = 2147483647
 
-/** The base URI of a schema that gives none, so a relative `$id` has one to resolve against. */
+/** The base URI of a schema that gives none, so a relative `$id` or `$ref` has one to resolve against. */
 const JSON_SCHEMA_BASE: string = "json-schema:///"
 
 /** A frame's reach: its value is its parent's own value. */
@@ -356,6 +373,19 @@ const resolveUri = (base: string, ref: string): string | null => {
   return to === null ? null : urlSerialize(to)
 }
 
+/**
+ * `uri` as a resource is known by it: absolute, and without the empty fragment
+ * it may end in. `null` when it is not a URI or has another fragment.
+ */
+const resourceUri = (uri: string): string | null => {
+  const n: i32 = toI32(uri.length)
+  const hash: i32 = toI32(uri.indexOf("#"))
+  if (hash >= 0 && hash < n - 1) {
+    return null
+  }
+  return resolveUri(JSON_SCHEMA_BASE, hash < 0 ? uri : sliceOf(uri, 0, hash))
+}
+
 /** The first dialect that has keyword `kind`. */
 const firstDialect = (kind: i32): i32 => {
   switch (kind) {
@@ -429,19 +459,22 @@ const dialectNamed = (uri: string): i32 => {
   return -1
 }
 
-/** The dialect the schema `root` names in its `$schema`, draft-07 without one, or why `compile` refuses it. */
-const dialectOf = (doc: JsonDocument, root: JsonValue): Result<i32, string> => {
+/**
+ * The dialect the schema `root` names in its `$schema`, `otherwise` without
+ * one, or why `compile` refuses it. `path` is the root's schema path.
+ */
+const dialectOf = (doc: JsonDocument, root: JsonValue, path: string, otherwise: i32): Result<i32, string> => {
   const named: i32 = doc.get(root, "$schema")
   if (named < 0) {
-    return Ok(SCHEMA_DRAFT_07)
+    return Ok(otherwise)
   }
   if (doc.kind(named) !== JSON_VALUE_STRING) {
-    return Err("#/$schema: must be a string")
+    return Err(`${path}/$schema: must be a string`)
   }
   const uri: string = doc.string(named)
   const dialect: i32 = dialectNamed(uri)
   return dialect < 0
-    ? Err(`#/$schema: ${jsonStringifyString(uri)} is not a dialect this module knows`)
+    ? Err(`${path}/$schema: ${jsonStringifyString(uri)} is not a dialect this module knows`)
     : Ok(dialect)
 }
 
@@ -780,7 +813,8 @@ export class SchemaError {
   /**
    * `#`, then the JSON Pointer in the schema document of the keyword that
    * failed. After a `$ref` it is the place the reference leads to, so
-   * `#/$defs/id/type` and never `#/properties/a/$ref/type`.
+   * `#/$defs/id/type` and never `#/properties/a/$ref/type`. In a resource
+   * `addResource` gave, its URI comes before the `#`.
    */
   schemaPath: string
   /** The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. */
@@ -853,19 +887,26 @@ export class SchemaResult {
  * needs is a run of kids.
  */
 class JsonSchemaTables {
-  /** The document the schema is in, which `const` and `enum` compare with. */
+  /** The document the schema is in, which `const` and `enum` compare with: source 0. */
   doc: JsonDocument
   root: JsonValue
-  /** The dialect every subschema is read in: one of the `SCHEMA_DRAFT_` numbers, which rise with the drafts. */
+  /** The dialect of source 0: one of the `SCHEMA_DRAFT_` numbers, which rise with the drafts. */
   dialect: i32
   allErrors: boolean = false
   maxWork: i64 = 0
   keywords: string[]
 
+  /** The documents the schema is read from, with the root and the dialect of each: source 0, then each added resource. */
+  sourceDoc: JsonDocument[] = []
+  sourceRoot: i32[] = []
+  sourceDialect: i32[] = []
+
+  /** The handle of each subschema, in the document of its source. */
   nodeValue: i32[] = []
-  /** The node this one's token is relative to; the root has `-1`. */
+  nodeSource: i32[] = []
+  /** The node this one's token is relative to; the root of a source has `-1`. */
   nodeParent: i32[] = []
-  /** The pointer from the parent node: `/properties/a`. */
+  /** The pointer from the parent node, `/properties/a`, or the schema path of a source's root. */
   nodeToken: string[] = []
   nodeResource: i32[] = []
   nodeFirst: i32[] = []
@@ -902,6 +943,28 @@ class JsonSchemaTables {
     this.keywords = split(JSON_SCHEMA_KEYWORDS, ",")
   }
 
+  /** The document node `n` is in. */
+  docOf(n: i32): JsonDocument {
+    const source: i32 = cell(this.nodeSource, n)
+    return source > 0 && source < toI32(this.sourceDoc.length) ? this.sourceDoc[source] : this.doc
+  }
+
+  /** The dialect node `n` is read in. */
+  dialectAt(n: i32): i32 {
+    const source: i32 = cell(this.nodeSource, n)
+    return source > 0 ? cell(this.sourceDialect, source) : this.dialect
+  }
+
+  /** Whether each source still has a value where its root was. */
+  intact(): boolean {
+    for (let i: i32 = 0; i < toI32(this.sourceDoc.length); i++) {
+      if (this.sourceDoc[i].kind(cell(this.sourceRoot, i)) === JSON_VALUE_NONE) {
+        return false
+      }
+    }
+    return true
+  }
+
   /** The number of `text` among the labels, which it joins. */
   label(text: string): i32 {
     const known: i32 = this.labelOf.get(text) ?? -1
@@ -914,7 +977,7 @@ class JsonSchemaTables {
     return id
   }
 
-  /** The schema path of node `n`: `#`, then its JSON Pointer. */
+  /** The schema path of node `n`: `#`, after the URI of an added resource, then its JSON Pointer. */
   nodePath(n: i32): string {
     const chain: i32[] = []
     let x: i32 = n
@@ -922,7 +985,7 @@ class JsonSchemaTables {
       chain.push(x)
       x = cell(this.nodeParent, x)
     }
-    const parts: string[] = ["#"]
+    const parts: string[] = []
     while (chain.length > 0) {
       parts.push(textAt(this.nodeToken, popCell(chain)))
     }
@@ -930,21 +993,54 @@ class JsonSchemaTables {
   }
 }
 
+/** The resources `addResource` gave, by absolute URI. */
+class JsonSchemaResources {
+  numberOf: Map<string, i32> = new Map<string, i32>()
+  docs: JsonDocument[] = []
+  roots: i32[] = []
+
+  /** Keep `root` of `doc` as the resource `uri`, in place of any it had. */
+  put(uri: string, doc: JsonDocument, root: JsonValue): void {
+    const known: i32 = this.numberOf.get(uri) ?? -1
+    if (known >= 0 && known < toI32(this.docs.length)) {
+      this.docs[known] = doc
+      putCell(this.roots, known, root)
+      return
+    }
+    this.numberOf.set(uri, toI32(this.docs.length))
+    this.docs.push(doc)
+    this.roots.push(root)
+  }
+}
+
 /** Fills the tables from a schema, one node at a time, then points each reference at its node. */
 class JsonSchemaBuilder {
   t: JsonSchemaTables
+  /** The source being read, its document, its dialect and its nodes by handle: `stand` changes the four together. */
+  source: i32 = 0
   doc: JsonDocument
+  dialect: i32
+  nodeOf: Map<i32, i32>
+  sourceNodes: Map<i32, i32>[] = []
+
+  /** What a reference may lead to besides the schema, and the URIs it was not given. */
+  added: JsonSchemaResources
+  missing: string[] = []
+  /** Whether `setDialect` chose the dialect, so a `$schema` this module does not know is no error. */
+  chosen: boolean
+  /** The URI the schema itself is known by until an `$id` gives another. */
+  base: string
+
   /** Why the schema does not compile, or `""`. */
   error: string = ""
   work: u64 = 0
 
-  /** The number of each keyword, and the members of the node being read by that number, `-1` where absent. */
+  /** The number of each keyword of any dialect, and the members of the node being read by that number, `-1` where absent. */
   keywordOf: Map<string, i32> = new Map<string, i32>()
   slots: i32[] = []
   typeBit: Map<string, i32> = new Map<string, i32>()
 
-  nodeOf: Map<i32, i32> = new Map<i32, i32>()
-
+  /** The base URI of each resource, and its root: `-1` while only a fragment of it was met. */
   resourceBase: string[] = []
   resourceNode: i32[] = []
   resourceOf: Map<string, i32> = new Map<string, i32>()
@@ -967,16 +1063,26 @@ class JsonSchemaBuilder {
   /** What `nish/regex` compiles in place of a pattern. */
   translate: PatternSource | null
 
-  constructor(t: JsonSchemaTables, assertFormats: boolean, translate: PatternSource | null) {
+  constructor(
+    t: JsonSchemaTables,
+    added: JsonSchemaResources,
+    base: string,
+    chosen: boolean,
+    assertFormats: boolean,
+    translate: PatternSource | null
+  ) {
     this.t = t
     this.doc = t.doc
+    this.dialect = t.dialect
+    this.nodeOf = new Map<i32, i32>()
+    this.added = added
+    this.base = base
+    this.chosen = chosen
     this.assertFormats = assertFormats
     this.translate = translate
     const names: string[] = t.keywords
     for (let i: i32 = 0; i < toI32(names.length); i++) {
-      if (t.dialect >= firstDialect(i) && t.dialect <= lastDialect(i)) {
-        this.keywordOf.set(names[i], i)
-      }
+      this.keywordOf.set(names[i], i)
       this.slots.push(toI32(-1))
     }
     const types: string[] = split(JSON_SCHEMA_TYPES, ",")
@@ -1024,6 +1130,7 @@ class JsonSchemaBuilder {
       return 0
     }
     t.nodeValue.push(v)
+    t.nodeSource.push(this.source)
     t.nodeParent.push(parent)
     t.nodeToken.push(token)
     t.nodeResource.push(resource)
@@ -1033,6 +1140,52 @@ class JsonSchemaBuilder {
     t.nodeFalse.push(toI32(0))
     this.nodeOf.set(v, id)
     return id
+  }
+
+  /** Read from source `source` from here on. */
+  stand(source: i32): void {
+    const { sourceDoc } = this.t
+    const { sourceNodes } = this
+    if (
+      source !== this.source &&
+      source >= 0 &&
+      source < toI32(sourceDoc.length) &&
+      source < toI32(sourceNodes.length)
+    ) {
+      this.source = source
+      this.doc = sourceDoc[source]
+      this.nodeOf = sourceNodes[source]
+      this.dialect = cell(this.t.sourceDialect, source)
+    }
+  }
+
+  /**
+   * Add the schema `root` of `doc` as the next source, whose root is a new
+   * node of schema path `path`: the root of resource `uri`, which is new too
+   * unless a fragment of it was met.
+   */
+  open(uri: string, path: string, doc: JsonDocument, root: JsonValue, dialect: i32): void {
+    const known: i32 = this.resourceOf.get(uri) ?? -1
+    const r: i32 = known < 0 ? toI32(this.resourceNode.length) : known
+    if (r >= JSON_SCHEMA_MAX_RESOURCES) {
+      this.error = `#: more than ${JSON_SCHEMA_MAX_RESOURCES} schema resources`
+      return
+    }
+    const t: JsonSchemaTables = this.t
+    const source: i32 = toI32(t.sourceDoc.length)
+    t.sourceDoc.push(doc)
+    t.sourceRoot.push(root)
+    t.sourceDialect.push(dialect)
+    this.sourceNodes.push(source === 0 ? this.nodeOf : new Map<i32, i32>())
+    this.stand(source)
+    const n: i32 = this.node(-1, path, r, root)
+    if (known < 0) {
+      this.resourceBase.push(uri)
+      this.resourceNode.push(n)
+      this.resourceOf.set(uri, r)
+    } else {
+      putCell(this.resourceNode, r, n)
+    }
   }
 
   /** The node at `token` under `n`, for the subschema `v`. */
@@ -1096,7 +1249,7 @@ class JsonSchemaBuilder {
 
   /** Make `name`, which keyword `kind` gives, an anchor of node `n`; its label, or `-1`. */
   nameNode(n: i32, kind: i32, name: string): i32 {
-    const colon: boolean = this.t.dialect < SCHEMA_DRAFT_2020_12
+    const colon: boolean = this.dialect < SCHEMA_DRAFT_2020_12
     if (!isAnchor(name, colon)) {
       this.fail(n, kind, `must be a letter or _, then letters, digits, -, _${colon ? ", :" : ""} and .`)
       return -1
@@ -1124,7 +1277,7 @@ class JsonSchemaBuilder {
       const id: string = this.text(n, kind)
       const hash: i32 = toI32(id.indexOf("#"))
       const name: string = hash < 0 ? "" : sliceOf(id, addSizes(hash, 1), toI32(id.length))
-      if (name !== "" && t.dialect >= SCHEMA_DRAFT_2019_09) {
+      if (name !== "" && this.dialect >= SCHEMA_DRAFT_2019_09) {
         this.fail(n, kind, "must not have a fragment")
       }
       const base: string = textAt(this.resourceBase, cell(t.nodeResource, n))
@@ -1132,23 +1285,21 @@ class JsonSchemaBuilder {
       const uri: string | null = resolveUri(base, hash < 0 ? id : sliceOf(id, 0, hash))
       if (uri === null) {
         this.fail(n, kind, "must be a URI reference")
-      } else if (n === 0) {
-        // The root is resource 0 already, by JSON_SCHEMA_BASE until it gives its own.
-        if (this.resourceBase.length > 0) {
-          this.resourceBase[0] = uri
-        }
-        this.resourceOf.set(uri, 0)
+      } else if (cell(t.nodeParent, n) < 0) {
+        this.rename(cell(t.nodeResource, n), uri)
       } else {
         const known: i32 = this.resourceOf.get(uri) ?? -1
         const r: i32 = toI32(this.resourceNode.length)
         const root: i32 = known < 0 ? -1 : cell(this.resourceNode, known)
-        if (name === "" && root >= 0) {
+        // Two documents may each hold a copy of one resource: the first met keeps the name.
+        const copy: boolean = name === "" && root >= 0 && cell(t.nodeSource, root) !== this.source
+        if (name === "" && root >= 0 && !copy) {
           this.fail(
             n,
             kind,
             `${jsonStringifyString(id)} is already the ${textAt(t.keywords, kind)} of ${t.nodePath(root)}`
           )
-        } else if (known >= 0) {
+        } else if (known >= 0 && !copy) {
           putCell(t.nodeResource, n, known)
           if (name === "") {
             putCell(this.resourceNode, known, n)
@@ -1158,7 +1309,9 @@ class JsonSchemaBuilder {
         } else {
           this.resourceBase.push(uri)
           this.resourceNode.push(name === "" ? n : toI32(-1))
-          this.resourceOf.set(uri, r)
+          if (!copy) {
+            this.resourceOf.set(uri, r)
+          }
           putCell(t.nodeResource, n, r)
         }
       }
@@ -1171,6 +1324,23 @@ class JsonSchemaBuilder {
     const label: i32 = this.anchor(n, JSON_SCHEMA_DYNAMIC_ANCHOR)
     if (label >= 0) {
       t.dynamic.set(pairKey(cell(t.nodeResource, n), label), n)
+    }
+  }
+
+  /**
+   * Give resource `r`, the root of a source, the base `uri` its `$id` names. It
+   * keeps the URI it was opened by, and another resource of that name keeps
+   * the name.
+   */
+  rename(r: i32, uri: string): void {
+    if (r >= 0 && r < toI32(this.resourceBase.length)) {
+      this.resourceBase[r] = uri
+    }
+    const known: i32 = this.resourceOf.get(uri) ?? -1
+    if (known < 0) {
+      this.resourceOf.set(uri, r)
+    } else if (cell(this.resourceNode, known) < 0) {
+      putCell(this.resourceNode, known, cell(this.resourceNode, r))
     }
   }
 
@@ -1467,7 +1637,7 @@ class JsonSchemaBuilder {
     if (branch >= 0) {
       this.op(JSON_SCHEMA_IF, branch, then, otherwise)
     }
-    if (this.t.dialect === SCHEMA_DRAFT_04) {
+    if (this.dialect === SCHEMA_DRAFT_04) {
       this.number(n, JSON_SCHEMA_MAXIMUM, this.exclusive(n, JSON_SCHEMA_EXCLUSIVE_MAXIMUM))
       this.number(n, JSON_SCHEMA_MINIMUM, this.exclusive(n, JSON_SCHEMA_EXCLUSIVE_MINIMUM))
     } else {
@@ -1499,7 +1669,7 @@ class JsonSchemaBuilder {
     this.counted(n, JSON_SCHEMA_MIN_ITEMS)
     const additional: i32 = this.one(n, JSON_SCHEMA_ADDITIONAL_ITEMS)
     const tuple: i32 = this.slot(JSON_SCHEMA_ITEMS)
-    if (this.t.dialect < SCHEMA_DRAFT_2020_12 && this.doc.kind(tuple) === JSON_VALUE_ARRAY) {
+    if (this.dialect < SCHEMA_DRAFT_2020_12 && this.doc.kind(tuple) === JSON_VALUE_ARRAY) {
       if (additional >= 0) {
         this.op(JSON_SCHEMA_ADDITIONAL_ITEMS, additional, this.doc.length(tuple), 0)
       }
@@ -1657,6 +1827,7 @@ class JsonSchemaBuilder {
   /** Read node `n`: its identifiers, its subschemas and its operations. */
   read(n: i32): void {
     const t: JsonSchemaTables = this.t
+    this.stand(cell(t.nodeSource, n))
     const v: i32 = cell(t.nodeValue, n)
     const kind: i32 = this.doc.kind(v)
     putCell(t.nodeFirst, n, toI32(t.opKind.length))
@@ -1671,11 +1842,11 @@ class JsonSchemaBuilder {
       for (let i: i32 = 0; i < members; i++) {
         const id: i32 = this.keywordOf.get(this.doc.keyAt(v, i)) ?? -1
         // "false schema" is a name for errors and no keyword.
-        if (id > JSON_SCHEMA_FALSE) {
+        if (id > JSON_SCHEMA_FALSE && this.dialect >= firstDialect(id) && this.dialect <= lastDialect(id)) {
           putCell(this.slots, id, this.doc.at(v, i))
         }
       }
-      if (t.dialect < SCHEMA_DRAFT_2019_09 && this.slot(JSON_SCHEMA_REF) >= 0) {
+      if (this.dialect < SCHEMA_DRAFT_2019_09 && this.slot(JSON_SCHEMA_REF) >= 0) {
         this.referenceOnly()
       }
       this.identify(n)
@@ -1736,6 +1907,10 @@ class JsonSchemaBuilder {
     }
     const t: JsonSchemaTables = this.t
     let near: i32 = cell(this.resourceNode, r)
+    if (near < 0) {
+      return -1
+    }
+    this.stand(cell(t.nodeSource, near))
     let at: i32 = cell(t.nodeValue, near)
     // The first token past `near`.
     let past: i32 = 0
@@ -1763,6 +1938,20 @@ class JsonSchemaBuilder {
     return near < this.scanned ? this.child(near, pointerFrom(tokens, past), at) : -1
   }
 
+  /**
+   * The absolute URI, without a fragment, of the resource reference `i` is to,
+   * or `null` where it is not a URI reference.
+   */
+  resourceNamed(i: i32): string | null {
+    const from: i32 = cell(this.t.nodeResource, cell(this.refNode, i))
+    const text: string = textAt(this.t.labels, cell(this.refText, i))
+    const base: string = textAt(this.resourceBase, from)
+    this.charge(readingCost(addSizes(toI32(text.length), toI32(base.length))))
+    const hash: i32 = toI32(text.indexOf("#"))
+    const uri: string = hash < 0 ? text : sliceOf(text, 0, hash)
+    return uri === "" ? base : resolveUri(base, uri)
+  }
+
   /** The node reference `i` leads to, `-1` while there is none. */
   target(i: i32): i32 {
     const t: JsonSchemaTables = this.t
@@ -1774,13 +1963,11 @@ class JsonSchemaBuilder {
       return known
     }
     const text: string = textAt(t.labels, label)
-    const base: string = textAt(this.resourceBase, from)
-    const n: i32 = toI32(text.length)
-    this.charge(readingCost(addSizes(n, toI32(base.length))))
     const hash: i32 = toI32(text.indexOf("#"))
-    const uri: string = hash < 0 ? text : sliceOf(text, 0, hash)
-    const whole: string | null = uri === "" ? base : resolveUri(base, uri)
-    const r: i32 = whole === null ? -1 : (this.resourceOf.get(whole) ?? -1)
+    const whole: string | null = this.resourceNamed(i)
+    // A fragment alone stays in its own resource, even where another holds the name.
+    const named: i32 = whole === null ? -1 : (this.resourceOf.get(whole) ?? -1)
+    const r: i32 = hash === 0 || text === "" ? from : named
     const fragment: string | null = fragmentOf(text, hash)
     if (r < 0 || fragment === null) {
       return -1
@@ -1820,13 +2007,69 @@ class JsonSchemaBuilder {
     }
   }
 
-  /** Record that reference `i` has no target. */
-  lost(i: i32): void {
+  /** Record that reference `i` has no target, for the reason `why`. */
+  lost(i: i32, why: string): void {
     this.fail(
       cell(this.refNode, i),
       cell(this.t.opKind, cell(this.refOp, i)),
-      `${jsonStringifyString(textAt(this.t.labels, cell(this.refText, i)))} leads nowhere in this document`
+      `${jsonStringifyString(textAt(this.t.labels, cell(this.refText, i)))} ${why}`
     )
+  }
+
+  /** Open the added resource `uri`, number `i`. */
+  openAdded(uri: string, i: i32): void {
+    const { docs, roots } = this.added
+    if (i < 0 || i >= toI32(docs.length)) {
+      return
+    }
+    const doc: JsonDocument = docs[i]
+    const root: i32 = cell(roots, i)
+    if (doc.kind(root) === JSON_VALUE_NONE) {
+      this.error = `${uri}#: the resource's document has changed since it was added`
+      return
+    }
+    const named = dialectOf(doc, root, `${uri}#`, this.t.dialect)
+    if (named.isErr() && !this.chosen) {
+      this.error = named.error
+      return
+    }
+    this.open(uri, `${uri}#`, doc, root, named.isErr() ? this.t.dialect : named.value)
+  }
+
+  /**
+   * Open each added resource the references `waiting` name, and say whether
+   * there was one. `missing` gets the resources that are not held at all, and
+   * `error` the first reference to one, unless there was.
+   */
+  load(waiting: i32[]): boolean {
+    const missing: string[] = []
+    const asked: Set<string> = new Set<string>()
+    let first: i32 = -1
+    let opened: boolean = false
+    for (let k: i32 = 0; k < toI32(waiting.length) && this.error === ""; k++) {
+      const i: i32 = cell(waiting, k)
+      const uri: string | null = this.resourceNamed(i)
+      if (uri !== null && !asked.has(uri)) {
+        asked.add(uri)
+        const held: i32 = this.resourceOf.get(uri) ?? -1
+        const known: i32 = this.added.numberOf.get(uri) ?? -1
+        if (held >= 0 && cell(this.resourceNode, held) >= 0) {
+          continue
+        }
+        if (known >= 0) {
+          this.openAdded(uri, known)
+          opened = true
+        } else {
+          first = first < 0 ? i : first
+          missing.push(uri)
+        }
+      }
+    }
+    if (!opened && first >= 0 && this.error === "") {
+      this.missing = missing
+      this.lost(first, `names ${missing[0]}, which is not loaded`)
+    }
+    return opened
   }
 
   /** Read the schema and resolve its references, which may give more to read. */
@@ -1846,7 +2089,11 @@ class JsonSchemaBuilder {
       }
       const first: i32 = waiting[0]
       if (this.scanned === nodes) {
-        this.lost(first)
+        if (this.load(waiting)) {
+          continue
+        }
+        // Only the first error stays, so this one is for when nothing is missing.
+        this.lost(first, "leads nowhere in this document")
         return
       }
       if (round >= JSON_SCHEMA_MAX_ROUNDS) {
@@ -1950,10 +2197,7 @@ class JsonSchemaBuilder {
 
   /** Compile the whole schema; `error` says how it went. */
   build(): void {
-    this.resourceBase.push(JSON_SCHEMA_BASE)
-    this.resourceNode.push(toI32(0))
-    this.resourceOf.set(JSON_SCHEMA_BASE, 0)
-    this.node(-1, "", 0, this.t.root)
+    this.open(this.base, "#", this.t.doc, this.t.root, this.t.dialect)
     this.resolve()
     if (this.error === "") {
       const back: i32 = this.cycle()
@@ -2218,7 +2462,7 @@ class JsonSchemaRun {
    * would cost the size of the schema: this buffer is the size of `v`.
    */
   schemaText(v: JsonValue): string {
-    const { doc } = this.t
+    const doc: JsonDocument = this.t.docOf(this.node)
     const n: i32 = measuredSize(measure(doc, v, this.left()))
     this.charge(n)
     let size: i32 = addSizes(16, timesSizes(n, 2))
@@ -2334,7 +2578,8 @@ class JsonSchemaRun {
       const text: string = this.doc.numberText(this.value)
       this.charge(readingCost(toI32(text.length)))
       // Draft-04's integer is a number written without a fraction or an exponent, so `1.0` is none.
-      passed = this.t.dialect === SCHEMA_DRAFT_04 ? isWholeText(text) : this.doc.isIntegral(this.value)
+      passed =
+        this.t.dialectAt(this.node) === SCHEMA_DRAFT_04 ? isWholeText(text) : this.doc.isIntegral(this.value)
     }
     if (this.explains(passed)) {
       this.settle(false, `{"type":${this.schemaText(b)}}`)
@@ -2447,7 +2692,7 @@ class JsonSchemaRun {
 
   /** Whether the value at work equals the schema's `option`, which measures `size` and, when a string, has label `text`. */
   equals(option: JsonValue, text: i32, size: i32): boolean {
-    const from: JsonDocument = this.t.doc
+    const from: JsonDocument = this.t.docOf(this.node)
     const kind: i32 = this.doc.kind(this.value)
     if (from.kind(option) !== kind) {
       return false
@@ -2631,7 +2876,7 @@ class JsonSchemaRun {
     if (this.ret === 1) {
       this.aux = addSizes(this.aux, 1)
       // Only 2020-12 counts what `contains` matched as evaluated.
-      if (this.t.dialect === SCHEMA_DRAFT_2020_12) {
+      if (this.t.dialectAt(this.node) === SCHEMA_DRAFT_2020_12) {
         this.mark(this.doc.at(this.value, below(i)))
       }
     }
@@ -3044,9 +3289,9 @@ class JsonSchemaRun {
  * A compiled schema, from `SchemaCompiler.compile`. It can validate any number
  * of values, from any documents.
  *
- * It reads `const` and `enum` out of the schema's own document, so that
- * document has to stay as it was. Do not clear it, parse into it again or
- * change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
+ * It reads `const` and `enum` out of the schema's own document and those of the
+ * added resources it reached, so they have to stay as they were. Do not clear one, parse
+ * into it again or change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
  * and it does not always notice.
  */
 export class Schema {
@@ -3073,7 +3318,7 @@ export class Schema {
    *   reason when a limit left the question open.
    */
   validate(doc: JsonDocument, value: JsonValue): SchemaResult {
-    if (this.tables.doc.kind(this.tables.root) === JSON_VALUE_NONE) {
+    if (!this.tables.intact()) {
       return new SchemaResult(
         SCHEMA_UNUSABLE,
         "the schema's document has changed since it was compiled",
@@ -3101,12 +3346,18 @@ export class SchemaCompiler {
   dialect: i32
   /** @internal */
   patternSource: PatternSource | null
+  /** @internal */
+  base: string
+  /** @internal */
+  added: JsonSchemaResources
+  /** @internal */
+  absent: string[]
 
   /**
    * A compiler that reads each schema under the dialect its `$schema` names,
    * stops at the first error, takes `format` as an annotation, gives patterns
-   * to `nish/regex` as they are written, and allows `JSON_SCHEMA_MAX_WORK`
-   * steps.
+   * to `nish/regex` as they are written, allows `JSON_SCHEMA_MAX_WORK` steps,
+   * and holds no resource but the schema it compiles.
    */
   constructor() {
     this.dialect = SCHEMA_DIALECT_AUTO
@@ -3114,10 +3365,15 @@ export class SchemaCompiler {
     this.allErrors = false
     this.assertFormats = false
     this.maxWork = JSON_SCHEMA_MAX_WORK
+    this.base = JSON_SCHEMA_BASE
+    this.added = new JsonSchemaResources()
+    this.absent = []
   }
 
   /**
    * Choose the dialect schemas are read under, whatever their `$schema` says.
+   * An added resource whose `$schema` names a dialect is still read under that
+   * one.
    *
    * @param dialect - `SCHEMA_DRAFT_04`, `SCHEMA_DRAFT_06`, `SCHEMA_DRAFT_07`,
    *   `SCHEMA_DRAFT_2019_09` or `SCHEMA_DRAFT_2020_12`; or
@@ -3170,23 +3426,77 @@ export class SchemaCompiler {
   }
 
   /**
+   * Say where the schemas compiled after this were loaded from. Their relative
+   * references, and a relative `$id` at the root, resolve against it.
+   *
+   * @param uri - an absolute URI, such as `file:///schemas/order.json`. Without
+   *   this it is `json-schema:///`. An empty fragment at its end is dropped.
+   * @returns `true`, or `false` when `uri` is not a URI or has a fragment, and
+   *   then the base stays as it was.
+   */
+  setBaseUri(uri: string): boolean {
+    const whole: string | null = resourceUri(uri)
+    if (whole === null) {
+      return false
+    }
+    this.base = whole
+    return true
+  }
+
+  /**
+   * Hold a document for references to lead to. Every schema compiled after this
+   * may use it, and only the resources a schema reaches are read.
+   *
+   * @param uri - the absolute URI the resource is known by: one of those
+   *   `missing` lists. An empty fragment at its end is dropped. Once the
+   *   resource is read its own `$id` is a second name for it. A resource added
+   *   under the same URI before is replaced.
+   * @param doc - the document the resource is in. Leave it as it is while the
+   *   compiler or a schema that reached the resource is used.
+   * @param root - the resource's handle.
+   * @returns `true`, or `false` when `uri` is not a URI or has a fragment, or
+   *   `root` names no value in `doc`, and then nothing is added.
+   */
+  addResource(uri: string, doc: JsonDocument, root: JsonValue): boolean {
+    const whole: string | null = resourceUri(uri)
+    if (whole === null || doc.kind(root) === JSON_VALUE_NONE) {
+      return false
+    }
+    this.added.put(whole, doc, root)
+    return true
+  }
+
+  /**
+   * The resources the last `compile` needed and did not hold.
+   *
+   * @returns the absolute URI of each, once, in the order the schema names
+   *   them; empty when `compile` answered a schema or failed for another
+   *   reason.
+   */
+  missing(): string[] {
+    return this.absent
+  }
+
+  /**
    * Compile the schema `value` of `doc`, and every subschema in it, reached
    * or not.
    *
    * @param doc - the document the schema is in. Leave it as it is while the
    *   compiled schema is used.
    * @param value - the schema's handle: the document's root, or a schema
-   *   inside it. References resolve inside that value only.
+   *   inside it. References resolve inside that value and the resources
+   *   `addResource` gave.
    * @returns the schema, or why it cannot be used: the JSON Pointer of the
    *   keyword at fault, then what is wrong with it.
    */
   compile(doc: JsonDocument, value: JsonValue): Result<Schema, string> {
+    this.absent = []
     if (doc.kind(value) === JSON_VALUE_NONE) {
       return Err("#: the handle names no value in this document")
     }
     let dialect: i32 = this.dialect
     if (dialect === SCHEMA_DIALECT_AUTO) {
-      const named = dialectOf(doc, value)
+      const named = dialectOf(doc, value, "#", SCHEMA_DRAFT_07)
       if (named.isErr()) {
         return Err(named.error)
       }
@@ -3197,8 +3507,16 @@ export class SchemaCompiler {
     const tables: JsonSchemaTables = new JsonSchemaTables(doc, value, dialect)
     tables.allErrors = this.allErrors
     tables.maxWork = this.maxWork
-    const builder: JsonSchemaBuilder = new JsonSchemaBuilder(tables, this.assertFormats, this.patternSource)
+    const builder: JsonSchemaBuilder = new JsonSchemaBuilder(
+      tables,
+      this.added,
+      this.base,
+      this.dialect !== SCHEMA_DIALECT_AUTO,
+      this.assertFormats,
+      this.patternSource
+    )
     builder.build()
+    this.absent = builder.missing
     if (builder.error !== "") {
       return Err(builder.error)
     }

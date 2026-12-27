@@ -146,65 +146,87 @@ struct SchemaResult (class) size=32 align=8 exported
   field errors: SchemaError[] index=2 offset=16
   field work: i64 index=3 offset=24
   constructor -> @nish.SchemaResult.constructor
-struct JsonSchemaTables (class) size=216 align=8
+struct JsonSchemaTables (class) size=248 align=8
   field doc: JsonDocument index=0 offset=0
   field root: i32 index=1 offset=8
   field dialect: i32 index=2 offset=12
   field allErrors: boolean index=3 offset=16 initialized
   field maxWork: i64 index=4 offset=24 initialized
   field keywords: string[] index=5 offset=32
-  field nodeValue: i32[] index=6 offset=40 initialized
-  field nodeParent: i32[] index=7 offset=48 initialized
-  field nodeToken: string[] index=8 offset=56 initialized
-  field nodeResource: i32[] index=9 offset=64 initialized
-  field nodeFirst: i32[] index=10 offset=72 initialized
-  field nodeEnd: i32[] index=11 offset=80 initialized
-  field nodeTracks: i32[] index=12 offset=88 initialized
-  field nodeFalse: i32[] index=13 offset=96 initialized
-  field opKind: i32[] index=14 offset=104 initialized
-  field opA: i32[] index=15 offset=112 initialized
-  field opB: i32[] index=16 offset=120 initialized
-  field opC: i32[] index=17 offset=128 initialized
-  field kidNode: i32[] index=18 offset=136 initialized
-  field kidLabel: i32[] index=19 offset=144 initialized
-  field kidSize: i32[] index=20 offset=152 initialized
-  field labels: string[] index=21 offset=160 initialized
-  field labelOf: Map<string, i32> index=22 offset=168
-  field regexes: Regex[] index=23 offset=176 initialized
-  field regexSize: i32[] index=24 offset=184 initialized
-  field divisors: JsonNumberParts<JsonNumberString>[] index=25 offset=192 initialized
-  field named: Set<i64> index=26 offset=200
-  field dynamic: Map<i64, i32> index=27 offset=208
+  field sourceDoc: JsonDocument[] index=6 offset=40 initialized
+  field sourceRoot: i32[] index=7 offset=48 initialized
+  field sourceDialect: i32[] index=8 offset=56 initialized
+  field nodeValue: i32[] index=9 offset=64 initialized
+  field nodeSource: i32[] index=10 offset=72 initialized
+  field nodeParent: i32[] index=11 offset=80 initialized
+  field nodeToken: string[] index=12 offset=88 initialized
+  field nodeResource: i32[] index=13 offset=96 initialized
+  field nodeFirst: i32[] index=14 offset=104 initialized
+  field nodeEnd: i32[] index=15 offset=112 initialized
+  field nodeTracks: i32[] index=16 offset=120 initialized
+  field nodeFalse: i32[] index=17 offset=128 initialized
+  field opKind: i32[] index=18 offset=136 initialized
+  field opA: i32[] index=19 offset=144 initialized
+  field opB: i32[] index=20 offset=152 initialized
+  field opC: i32[] index=21 offset=160 initialized
+  field kidNode: i32[] index=22 offset=168 initialized
+  field kidLabel: i32[] index=23 offset=176 initialized
+  field kidSize: i32[] index=24 offset=184 initialized
+  field labels: string[] index=25 offset=192 initialized
+  field labelOf: Map<string, i32> index=26 offset=200
+  field regexes: Regex[] index=27 offset=208 initialized
+  field regexSize: i32[] index=28 offset=216 initialized
+  field divisors: JsonNumberParts<JsonNumberString>[] index=29 offset=224 initialized
+  field named: Set<i64> index=30 offset=232
+  field dynamic: Map<i64, i32> index=31 offset=240
   constructor -> @nish.JsonSchemaTables.constructor
+  method docOf -> @nish.JsonSchemaTables.docOf
+  method dialectAt -> @nish.JsonSchemaTables.dialectAt
+  method intact -> @nish.JsonSchemaTables.intact
   method label -> @nish.JsonSchemaTables.label
   method nodePath -> @nish.JsonSchemaTables.nodePath
-struct JsonSchemaBuilder (class) size=152 align=8
+struct JsonSchemaResources (class) size=24 align=8
+  field numberOf: Map<string, i32> index=0 offset=0
+  field docs: JsonDocument[] index=1 offset=8 initialized
+  field roots: i32[] index=2 offset=16 initialized
+  constructor -> @nish.JsonSchemaResources.constructor
+  method put -> @nish.JsonSchemaResources.put
+struct JsonSchemaBuilder (class) size=208 align=8
   field t: JsonSchemaTables index=0 offset=0
-  field doc: JsonDocument index=1 offset=8
-  field error: string index=2 offset=16 initialized
-  field work: u64 index=3 offset=24 initialized
-  field keywordOf: Map<string, i32> index=4 offset=32
-  field slots: i32[] index=5 offset=40 initialized
-  field typeBit: Map<string, i32> index=6 offset=48
-  field nodeOf: Map<i32, i32> index=7 offset=56
-  field resourceBase: string[] index=8 offset=64 initialized
-  field resourceNode: i32[] index=9 offset=72 initialized
-  field resourceOf: Map<string, i32> index=10 offset=80
-  field anchors: Map<i64, i32> index=11 offset=88
-  field refOp: i32[] index=12 offset=96 initialized
-  field refNode: i32[] index=13 offset=104 initialized
-  field refText: i32[] index=14 offset=112 initialized
-  field resolved: Map<i64, i32> index=15 offset=120
-  field patternOf: Map<string, i32> index=16 offset=128
-  field scanned: i32 index=17 offset=136 initialized
-  field patternTotal: i32 index=18 offset=140 initialized
-  field assertFormats: boolean index=19 offset=144
-  field translate: (string) => string | null index=20 offset=148
+  field source: i32 index=1 offset=8 initialized
+  field doc: JsonDocument index=2 offset=16
+  field dialect: i32 index=3 offset=24
+  field nodeOf: Map<i32, i32> index=4 offset=32
+  field sourceNodes: Map<i32, i32>[] index=5 offset=40 initialized
+  field added: JsonSchemaResources index=6 offset=48
+  field missing: string[] index=7 offset=56 initialized
+  field chosen: boolean index=8 offset=64
+  field base: string index=9 offset=72
+  field error: string index=10 offset=80 initialized
+  field work: u64 index=11 offset=88 initialized
+  field keywordOf: Map<string, i32> index=12 offset=96
+  field slots: i32[] index=13 offset=104 initialized
+  field typeBit: Map<string, i32> index=14 offset=112
+  field resourceBase: string[] index=15 offset=120 initialized
+  field resourceNode: i32[] index=16 offset=128 initialized
+  field resourceOf: Map<string, i32> index=17 offset=136
+  field anchors: Map<i64, i32> index=18 offset=144
+  field refOp: i32[] index=19 offset=152 initialized
+  field refNode: i32[] index=20 offset=160 initialized
+  field refText: i32[] index=21 offset=168 initialized
+  field resolved: Map<i64, i32> index=22 offset=176
+  field patternOf: Map<string, i32> index=23 offset=184
+  field scanned: i32 index=24 offset=192 initialized
+  field patternTotal: i32 index=25 offset=196 initialized
+  field assertFormats: boolean index=26 offset=200
+  field translate: (string) => string | null index=27 offset=204
   constructor -> @nish.JsonSchemaBuilder.constructor
   method charge -> @nish.JsonSchemaBuilder.charge
   method fail -> @nish.JsonSchemaBuilder.fail
   method failAt -> @nish.JsonSchemaBuilder.failAt
   method node -> @nish.JsonSchemaBuilder.node
+  method stand -> @nish.JsonSchemaBuilder.stand
+  method open -> @nish.JsonSchemaBuilder.open
   method child -> @nish.JsonSchemaBuilder.child
   method op -> @nish.JsonSchemaBuilder.op
   method kid -> @nish.JsonSchemaBuilder.kid
@@ -215,6 +237,7 @@ struct JsonSchemaBuilder (class) size=152 align=8
   method anchor -> @nish.JsonSchemaBuilder.anchor
   method nameNode -> @nish.JsonSchemaBuilder.nameNode
   method identify -> @nish.JsonSchemaBuilder.identify
+  method rename -> @nish.JsonSchemaBuilder.rename
   method recursiveAnchor -> @nish.JsonSchemaBuilder.recursiveAnchor
   method one -> @nish.JsonSchemaBuilder.one
   method single -> @nish.JsonSchemaBuilder.single
@@ -242,9 +265,12 @@ struct JsonSchemaBuilder (class) size=152 align=8
   method referenceOnly -> @nish.JsonSchemaBuilder.referenceOnly
   method scan -> @nish.JsonSchemaBuilder.scan
   method walk -> @nish.JsonSchemaBuilder.walk
+  method resourceNamed -> @nish.JsonSchemaBuilder.resourceNamed
   method target -> @nish.JsonSchemaBuilder.target
   method point -> @nish.JsonSchemaBuilder.point
   method lost -> @nish.JsonSchemaBuilder.lost
+  method openAdded -> @nish.JsonSchemaBuilder.openAdded
+  method load -> @nish.JsonSchemaBuilder.load
   method resolve -> @nish.JsonSchemaBuilder.resolve
   method inPlace -> @nish.JsonSchemaBuilder.inPlace
   method cycle -> @nish.JsonSchemaBuilder.cycle
@@ -338,18 +364,24 @@ struct Schema (class) size=16 align=8 exported
   field walk: JsonSchemaRun index=1 offset=8
   constructor -> @nish.Schema.constructor
   method validate -> @nish.Schema.validate
-struct SchemaCompiler (class) size=24 align=8 exported
+struct SchemaCompiler (class) size=48 align=8 exported
   field allErrors: boolean index=0 offset=0
   field assertFormats: boolean index=1 offset=1
   field maxWork: i64 index=2 offset=8
   field dialect: i32 index=3 offset=16
   field patternSource: (string) => string | null index=4 offset=20
+  field base: string index=5 offset=24
+  field added: JsonSchemaResources index=6 offset=32
+  field absent: string[] index=7 offset=40
   constructor -> @nish.SchemaCompiler.constructor
   method setDialect -> @nish.SchemaCompiler.setDialect
   method setPatternSource -> @nish.SchemaCompiler.setPatternSource
   method setAllErrors -> @nish.SchemaCompiler.setAllErrors
   method setAssertFormats -> @nish.SchemaCompiler.setAssertFormats
   method setMaxWork -> @nish.SchemaCompiler.setMaxWork
+  method setBaseUri -> @nish.SchemaCompiler.setBaseUri
+  method addResource -> @nish.SchemaCompiler.addResource
+  method missing -> @nish.SchemaCompiler.missing
   method compile -> @nish.SchemaCompiler.compile
 function cell(a: i32[], i: i32): i32 -> @nish.cell
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -463,6 +495,16 @@ function resolveUri(base: string, ref: string): string | null -> @nish.resolveUr
   local +1:9 to: Url | null (const)
   callee +1:49 urlResolve -> @nish.urlResolve
   callee +2:31 urlSerialize -> @nish.urlSerialize
+function resourceUri(uri: string): string | null -> @nish.resourceUri
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.resolveUri
+  escaping: uri
+  calls: nish.resolveUri nish.sliceOf nish_str_index_of nish_str_index_of_from
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:9 hash: i32 (const)
+  callee +5:10 resolveUri -> @nish.resolveUri
+  callee +5:56 sliceOf -> @nish.sliceOf
 function firstDialect(kind: i32): i32 -> @nish.firstDialect
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: kind
@@ -482,9 +524,9 @@ function dialectNamed(uri: string): i32 -> @nish.dialectNamed
   callee +1:52 sliceOf -> @nish.sliceOf
   local +2:9 name: string (const)
   callee +2:60 sliceOf -> @nish.sliceOf
-function dialectOf(doc: JsonDocument, root: i32): Result<i32, string> -> @nish.dialectOf
+function dialectOf(doc: JsonDocument, root: i32, path: string, otherwise: i32): Result<i32, string> -> @nish.dialectOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: root
+  escaping: otherwise root
   calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.dialectNamed nish.jsonStringifyString nish_alloc_struct nish_str_concat
   pointer doc: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.get#0 nish.JsonDocument.kind#0 nish.JsonDocument.string#0
   stackSites=0 stackLocals=0
@@ -495,7 +537,7 @@ function dialectOf(doc: JsonDocument, root: i32): Result<i32, string> -> @nish.d
   callee +7:23 JsonDocument.string -> @nish.JsonDocument.string
   local +8:9 dialect: i32 (const)
   callee +8:24 dialectNamed -> @nish.dialectNamed
-  callee +10:25 jsonStringifyString -> @nish.jsonStringifyString
+  callee +10:31 jsonStringifyString -> @nish.jsonStringifyString
 function isDialect(dialect: i32): boolean -> @nish.isDialect
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -758,19 +800,44 @@ function JsonSchemaTables.constructor(this: JsonSchemaTables, doc: JsonDocument,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: dialect doc root
   calls: nish.Map$i64$i32.constructor nish.Map$str$i32.constructor nish.Set$i64.constructor nish.split nish_alloc_struct
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=248 writesThrough=true captured=false
   pointer doc: size=248 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:31 new Map<string, i32> -> @nish.Map$str$i32.constructor
   callee +5:21 new Set<i64> -> @nish.Set$i64.constructor
   callee +7:28 new Map<i64, i32> -> @nish.Map$i64$i32.constructor
   callee +13:21 split -> @nish.split
+function JsonSchemaTables.docOf(this: JsonSchemaTables, n: i32): JsonDocument -> @nish.JsonSchemaTables.docOf [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=248
+  escaping: n
+  calls: nish.cell
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 source: i32 (const)
+  callee +0:25 cell -> @nish.cell
+function JsonSchemaTables.dialectAt(this: JsonSchemaTables, n: i32): i32 -> @nish.JsonSchemaTables.dialectAt [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish.cell
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 source: i32 (const)
+  callee +0:25 cell -> @nish.cell
+  callee +1:25 cell -> @nish.cell
+function JsonSchemaTables.intact(this: JsonSchemaTables): boolean -> @nish.JsonSchemaTables.intact [method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonDocument.kind nish.cell
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
+  callee +1:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +1:34 cell -> @nish.cell
 function JsonSchemaTables.label(this: JsonSchemaTables, text: string): i32 -> @nish.JsonSchemaTables.label [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: text
   calls: nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish_array_grow
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 known: i32 (const)
   callee -5:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
@@ -780,7 +847,7 @@ function JsonSchemaTables.nodePath(this: JsonSchemaTables, n: i32): string -> @n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
   calls: nish.cell nish.popCell nish.textAt nish_alloc_struct nish_array_grow
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=248 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local +0:11 chain: i32[] (const)
   local +1:9 x: i32 (let)
@@ -788,37 +855,54 @@ function JsonSchemaTables.nodePath(this: JsonSchemaTables, n: i32): string -> @n
   local +6:11 parts: string[] (const)
   callee +8:18 textAt -> @nish.textAt
   callee +8:41 popCell -> @nish.popCell
-function JsonSchemaBuilder.constructor(this: JsonSchemaBuilder, t: JsonSchemaTables, assertFormats: boolean, translate: (string) => string | null): void -> @nish.JsonSchemaBuilder.constructor [constructor]
+function JsonSchemaResources.put(this: JsonSchemaResources, uri: string, doc: JsonDocument, root: i32): void -> @nish.JsonSchemaResources.put [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: doc root uri
+  calls: nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.putCell nish_array_grow
+  pointer this: size=24 writesThrough=false captured=false
+  pointer doc: size=248 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -2:11 known: i32 (const)
+  callee -2:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  callee +1:7 putCell -> @nish.putCell
+  callee +4:5 Map<string, i32>.set -> @nish.Map$str$i32.set
+function JsonSchemaResources.constructor(this: JsonSchemaResources): void -> @nish.JsonSchemaResources.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.Map$str$i32.constructor nish_alloc_struct
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:32 new Map<string, i32> -> @nish.Map$str$i32.constructor
+function JsonSchemaBuilder.constructor(this: JsonSchemaBuilder, t: JsonSchemaTables, added: JsonSchemaResources, base: string, chosen: boolean, assertFormats: boolean, translate: (string) => string | null): void -> @nish.JsonSchemaBuilder.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: assertFormats t translate
-  calls: nish.Map$i32$i32.constructor nish.Map$i64$i32.constructor nish.Map$str$i32.constructor nish.Map$str$i32.set nish.firstDialect nish.lastDialect nish.split nish.timesSizes nish_alloc_struct nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false
-  pointer t: size=216 writesThrough=true captured=true
+  escaping: added assertFormats base chosen t translate
+  calls: nish.Map$i32$i32.constructor nish.Map$i64$i32.constructor nish.Map$str$i32.constructor nish.Map$str$i32.set nish.split nish.timesSizes nish_alloc_struct nish_array_grow
+  pointer this: size=208 writesThrough=true captured=false
+  pointer t: size=248 writesThrough=true captured=true
+  pointer added: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:33 new Map<string, i32> -> @nish.Map$str$i32.constructor
   callee +2:31 new Map<string, i32> -> @nish.Map$str$i32.constructor
-  callee +4:27 new Map<i32, i32> -> @nish.Map$i32$i32.constructor
-  callee +8:34 new Map<string, i32> -> @nish.Map$str$i32.constructor
-  callee +10:28 new Map<i64, i32> -> @nish.Map$i64$i32.constructor
-  callee +16:29 new Map<i64, i32> -> @nish.Map$i64$i32.constructor
-  callee +18:33 new Map<string, i32> -> @nish.Map$str$i32.constructor
-  local +33:11 names: string[] (const)
-  local +34:14 i: i32 (let)
-  callee +35:24 firstDialect -> @nish.firstDialect
-  callee +35:56 lastDialect -> @nish.lastDialect
-  callee +36:9 Map<string, i32>.set -> @nish.Map$str$i32.set
-  local +40:11 types: string[] (const)
-  callee +40:29 split -> @nish.split
-  local +41:9 bit: i32 (let)
-  local +42:16 name: string (const)
-  callee +43:7 Map<string, i32>.set -> @nish.Map$str$i32.set
-  callee +44:13 timesSizes -> @nish.timesSizes
+  callee +7:34 new Map<string, i32> -> @nish.Map$str$i32.constructor
+  callee +9:28 new Map<i64, i32> -> @nish.Map$i64$i32.constructor
+  callee +15:29 new Map<i64, i32> -> @nish.Map$i64$i32.constructor
+  callee +17:33 new Map<string, i32> -> @nish.Map$str$i32.constructor
+  callee +38:19 new Map<i32, i32> -> @nish.Map$i32$i32.constructor
+  local +44:11 names: string[] (const)
+  local +45:14 i: i32 (let)
+  callee +46:7 Map<string, i32>.set -> @nish.Map$str$i32.set
+  local +49:11 types: string[] (const)
+  callee +49:29 split -> @nish.split
+  local +50:9 bit: i32 (let)
+  local +51:16 name: string (const)
+  callee +52:7 Map<string, i32>.set -> @nish.Map$str$i32.set
+  callee +53:13 timesSizes -> @nish.timesSizes
 function JsonSchemaBuilder.charge(this: JsonSchemaBuilder, n: i32): void -> @nish.JsonSchemaBuilder.charge [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
   calls: nish.spend nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:17 spend -> @nish.spend
 function JsonSchemaBuilder.fail(this: JsonSchemaBuilder, n: i32, kind: i32, why: string): void -> @nish.JsonSchemaBuilder.fail [method]
@@ -826,7 +910,7 @@ function JsonSchemaBuilder.fail(this: JsonSchemaBuilder, n: i32, kind: i32, why:
   sharedWrite: +0:7
   escaping: kind n
   calls: nish.JsonSchemaTables.nodePath nish.textAt nish_str_concat nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:23 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
   callee +0:45 textAt -> @nish.textAt
@@ -835,7 +919,7 @@ function JsonSchemaBuilder.failAt(this: JsonSchemaBuilder, n: i32, token: string
   sharedWrite: +0:7
   escaping: n
   calls: nish.JsonSchemaTables.nodePath nish_str_concat nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:23 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
 function JsonSchemaBuilder.node(this: JsonSchemaBuilder, parent: i32, token: string, resource: i32, v: i32): i32 -> @nish.JsonSchemaBuilder.node [method]
@@ -843,19 +927,48 @@ function JsonSchemaBuilder.node(this: JsonSchemaBuilder, parent: i32, token: str
   sharedWrite: +0:9
   escaping: parent resource token v
   calls: nish.Map$i32$i32.probe nish.Map$i32$i32.set nish.Map$i32$i32.valueAt nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:11 known: i32 (const)
   callee -8:24 Map<i32, i32>.probe -> @nish.Map$i32$i32.probe
   local -4:11 t: JsonSchemaTables (const)
   local -3:11 id: i32 (const)
-  callee +12:5 Map<i32, i32>.set -> @nish.Map$i32$i32.set
+  callee +13:5 Map<i32, i32>.set -> @nish.Map$i32$i32.set
+function JsonSchemaBuilder.stand(this: JsonSchemaBuilder, source: i32): void -> @nish.JsonSchemaBuilder.stand [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: source
+  calls: nish.cell
+  pointer this: size=208 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 sourceDoc: JsonDocument[] (const)
+  local -7:11 sourceNodes: Map<i32, i32>[] (const)
+  callee +3:22 cell -> @nish.cell
+function JsonSchemaBuilder.open(this: JsonSchemaBuilder, uri: string, path: string, doc: JsonDocument, root: i32, dialect: i32): void -> @nish.JsonSchemaBuilder.open [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: dialect doc path root uri
+  calls: nish.JsonSchemaBuilder.node nish.JsonSchemaBuilder.stand nish.Map$i32$i32.constructor nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.putCell nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.stand#0 nish.JsonSchemaBuilder.node#0
+  pointer doc: size=248 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -3:11 known: i32 (const)
+  callee -3:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  local -2:11 r: i32 (const)
+  local +3:11 t: JsonSchemaTables (const)
+  local +4:11 source: i32 (const)
+  callee +8:56 new Map<i32, i32> -> @nish.Map$i32$i32.constructor
+  callee +9:5 JsonSchemaBuilder.stand -> @nish.JsonSchemaBuilder.stand
+  local +10:11 n: i32 (const)
+  callee +10:20 JsonSchemaBuilder.node -> @nish.JsonSchemaBuilder.node
+  callee +14:7 Map<string, i32>.set -> @nish.Map$str$i32.set
+  callee +16:7 putCell -> @nish.putCell
 function JsonSchemaBuilder.child(this: JsonSchemaBuilder, n: i32, token: string, v: i32): i32 -> @nish.JsonSchemaBuilder.child [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaBuilder.node
   escaping: n token v
   calls: nish.JsonSchemaBuilder.node nish.cell
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.node#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.node#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonSchemaBuilder.node -> @nish.JsonSchemaBuilder.node
   callee +0:32 cell -> @nish.cell
@@ -864,7 +977,7 @@ function JsonSchemaBuilder.op(this: JsonSchemaBuilder, kind: i32, a: i32, b: i32
   sharedWrite: +0:5
   escaping: a b c kind
   calls: nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 t: JsonSchemaTables (const)
 function JsonSchemaBuilder.kid(this: JsonSchemaBuilder, node: i32, label: i32, size: i32): void -> @nish.JsonSchemaBuilder.kid [method]
@@ -872,25 +985,25 @@ function JsonSchemaBuilder.kid(this: JsonSchemaBuilder, node: i32, label: i32, s
   sharedWrite: +0:5
   escaping: label node size
   calls: nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 t: JsonSchemaTables (const)
 function JsonSchemaBuilder.kids(this: JsonSchemaBuilder): i32 -> @nish.JsonSchemaBuilder.kids [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function JsonSchemaBuilder.slot(this: JsonSchemaBuilder, kind: i32): i32 -> @nish.JsonSchemaBuilder.slot [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: kind
   calls: nish.cell
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 cell -> @nish.cell
 function JsonSchemaBuilder.hasAny(this: JsonSchemaBuilder, from: i32, to: i32): boolean -> @nish.JsonSchemaBuilder.hasAny [method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
   calls: nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.slot#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.slot#0
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   callee +1:11 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -899,7 +1012,7 @@ function JsonSchemaBuilder.text(this: JsonSchemaBuilder, n: i32, kind: i32): str
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n
   calls: nish.JsonDocument.kind nish.JsonDocument.string nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -911,7 +1024,7 @@ function JsonSchemaBuilder.anchor(this: JsonSchemaBuilder, n: i32, kind: i32): i
   sharedWrite: via nish.JsonSchemaBuilder.nameNode
   escaping: kind n
   calls: nish.JsonSchemaBuilder.nameNode nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.text
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.nameNode#0 nish.JsonSchemaBuilder.text#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.nameNode#0 nish.JsonSchemaBuilder.text#0
   stackSites=0 stackLocals=0
   callee +0:9 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
   callee +3:12 JsonSchemaBuilder.nameNode -> @nish.JsonSchemaBuilder.nameNode
@@ -921,7 +1034,7 @@ function JsonSchemaBuilder.nameNode(this: JsonSchemaBuilder, n: i32, kind: i32, 
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n name
   calls: nish.JsonSchemaBuilder.fail nish.JsonSchemaTables.label nish.Map$i64$i32.probe nish.Map$i64$i32.set nish.Map$i64$i32.valueAt nish.cell nish.isAnchor nish.jsonStringifyString nish.pairKey nish_str_concat
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 colon: boolean (const)
   callee +1:10 isAnchor -> @nish.isAnchor
@@ -940,58 +1053,75 @@ function JsonSchemaBuilder.identify(this: JsonSchemaBuilder, n: i32): void -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: n
-  calls: nish.JsonSchemaBuilder.anchor nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.nameNode nish.JsonSchemaBuilder.recursiveAnchor nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.text nish.JsonSchemaTables.nodePath nish.Map$i64$i32.set nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.addSizes nish.cell nish.jsonStringifyString nish.pairKey nish.putCell nish.readingCost nish.resolveUri nish.sliceOf nish.textAt nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.nameNode#0 nish.JsonSchemaBuilder.anchor#0 nish.JsonSchemaBuilder.recursiveAnchor#0 nish.JsonSchemaBuilder.anchor#0
+  calls: nish.JsonSchemaBuilder.anchor nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.nameNode nish.JsonSchemaBuilder.recursiveAnchor nish.JsonSchemaBuilder.rename nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.text nish.JsonSchemaTables.nodePath nish.Map$i64$i32.set nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.addSizes nish.cell nish.jsonStringifyString nish.pairKey nish.putCell nish.readingCost nish.resolveUri nish.sliceOf nish.textAt nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.rename#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.nameNode#0 nish.JsonSchemaBuilder.anchor#0 nish.JsonSchemaBuilder.recursiveAnchor#0 nish.JsonSchemaBuilder.anchor#0
   stackSites=0 stackLocals=0
-  local -17:11 t: JsonSchemaTables (const)
-  local -16:11 kind: i32 (const)
-  callee -16:23 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
-  callee -15:9 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
-  local -14:13 id: string (const)
-  callee -14:26 JsonSchemaBuilder.text -> @nish.JsonSchemaBuilder.text
-  local -13:13 hash: i32 (const)
-  local -12:13 name: string (const)
-  callee -12:44 sliceOf -> @nish.sliceOf
-  callee -12:56 addSizes -> @nish.addSizes
-  callee -10:9 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
-  local -8:13 base: string (const)
-  callee -8:28 textAt -> @nish.textAt
-  callee -8:54 cell -> @nish.cell
-  callee -7:7 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
-  callee -7:19 readingCost -> @nish.readingCost
-  local -6:13 uri: string | null (const)
-  callee -6:34 resolveUri -> @nish.resolveUri
-  callee -6:67 sliceOf -> @nish.sliceOf
-  callee -4:9 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
-  callee +2:9 Map<string, i32>.set -> @nish.Map$str$i32.set
-  local +4:15 known: i32 (const)
-  callee +4:28 Map<string, i32>.probe -> @nish.Map$str$i32.probe
-  local +5:15 r: i32 (const)
-  local +6:15 root: i32 (const)
-  callee +6:44 cell -> @nish.cell
-  callee +8:11 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
-  callee +11:16 jsonStringifyString -> @nish.jsonStringifyString
-  callee +11:58 textAt -> @nish.textAt
-  callee +11:89 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
-  callee +14:11 putCell -> @nish.putCell
-  callee +16:13 putCell -> @nish.putCell
-  callee +19:11 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
-  callee +23:11 Map<string, i32>.set -> @nish.Map$str$i32.set
-  callee +24:11 putCell -> @nish.putCell
-  callee +28:9 JsonSchemaBuilder.nameNode -> @nish.JsonSchemaBuilder.nameNode
-  callee +31:5 JsonSchemaBuilder.anchor -> @nish.JsonSchemaBuilder.anchor
-  callee +32:5 JsonSchemaBuilder.recursiveAnchor -> @nish.JsonSchemaBuilder.recursiveAnchor
-  local +33:11 label: i32 (const)
-  callee +33:24 JsonSchemaBuilder.anchor -> @nish.JsonSchemaBuilder.anchor
-  callee +35:7 Map<i64, i32>.set -> @nish.Map$i64$i32.set
-  callee +35:21 pairKey -> @nish.pairKey
-  callee +35:29 cell -> @nish.cell
+  local -36:11 t: JsonSchemaTables (const)
+  local -35:11 kind: i32 (const)
+  callee -35:23 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
+  callee -34:9 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
+  local -33:13 id: string (const)
+  callee -33:26 JsonSchemaBuilder.text -> @nish.JsonSchemaBuilder.text
+  local -32:13 hash: i32 (const)
+  local -31:13 name: string (const)
+  callee -31:44 sliceOf -> @nish.sliceOf
+  callee -31:56 addSizes -> @nish.addSizes
+  callee -29:9 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
+  local -27:13 base: string (const)
+  callee -27:28 textAt -> @nish.textAt
+  callee -27:54 cell -> @nish.cell
+  callee -26:7 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
+  callee -26:19 readingCost -> @nish.readingCost
+  local -25:13 uri: string | null (const)
+  callee -25:34 resolveUri -> @nish.resolveUri
+  callee -25:67 sliceOf -> @nish.sliceOf
+  callee -23:9 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
+  callee -22:18 cell -> @nish.cell
+  callee -21:9 JsonSchemaBuilder.rename -> @nish.JsonSchemaBuilder.rename
+  callee -21:21 cell -> @nish.cell
+  local -19:15 known: i32 (const)
+  callee -19:28 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  local -18:15 r: i32 (const)
+  local -17:15 root: i32 (const)
+  callee -17:44 cell -> @nish.cell
+  local -15:15 copy: boolean (const)
+  callee -15:59 cell -> @nish.cell
+  callee -13:11 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
+  callee -10:16 jsonStringifyString -> @nish.jsonStringifyString
+  callee -10:58 textAt -> @nish.textAt
+  callee -10:89 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
+  callee -7:11 putCell -> @nish.putCell
+  callee -5:13 putCell -> @nish.putCell
+  callee -2:11 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
+  callee +3:13 Map<string, i32>.set -> @nish.Map$str$i32.set
+  callee +5:11 putCell -> @nish.putCell
+  callee +9:9 JsonSchemaBuilder.nameNode -> @nish.JsonSchemaBuilder.nameNode
+  callee +12:5 JsonSchemaBuilder.anchor -> @nish.JsonSchemaBuilder.anchor
+  callee +13:5 JsonSchemaBuilder.recursiveAnchor -> @nish.JsonSchemaBuilder.recursiveAnchor
+  local +14:11 label: i32 (const)
+  callee +14:24 JsonSchemaBuilder.anchor -> @nish.JsonSchemaBuilder.anchor
+  callee +16:7 Map<i64, i32>.set -> @nish.Map$i64$i32.set
+  callee +16:21 pairKey -> @nish.pairKey
+  callee +16:29 cell -> @nish.cell
+function JsonSchemaBuilder.rename(this: JsonSchemaBuilder, r: i32, uri: string): void -> @nish.JsonSchemaBuilder.rename [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: r uri
+  calls: nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.cell nish.putCell
+  pointer this: size=208 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +2:11 known: i32 (const)
+  callee +2:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  callee +4:7 Map<string, i32>.set -> @nish.Map$str$i32.set
+  callee +5:16 cell -> @nish.cell
+  callee +6:7 putCell -> @nish.putCell
+  callee +6:41 cell -> @nish.cell
 function JsonSchemaBuilder.recursiveAnchor(this: JsonSchemaBuilder, n: i32): void -> @nish.JsonSchemaBuilder.recursiveAnchor [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: n
   calls: nish.JsonDocument.boolean nish.JsonDocument.kind nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.Map$i64$i32.set nish.cell nish.pairKey
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1010,7 +1140,7 @@ function JsonSchemaBuilder.one(this: JsonSchemaBuilder, n: i32, kind: i32): i32 
   sharedWrite: via nish.JsonSchemaBuilder.child
   escaping: kind n
   calls: nish.JsonSchemaBuilder.child nish.JsonSchemaBuilder.slot nish.textAt nish_str_concat
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.child#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.child#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1021,7 +1151,7 @@ function JsonSchemaBuilder.single(this: JsonSchemaBuilder, n: i32, kind: i32): v
   sharedWrite: via nish.JsonSchemaBuilder.one
   escaping: kind n
   calls: nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0
   stackSites=0 stackLocals=0
   local +0:11 a: i32 (const)
   callee +0:20 JsonSchemaBuilder.one -> @nish.JsonSchemaBuilder.one
@@ -1031,7 +1161,7 @@ function JsonSchemaBuilder.list(this: JsonSchemaBuilder, n: i32, kind: i32): i32
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n
   calls: nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.each nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot nish.textAt
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.each#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.each#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1046,7 +1176,7 @@ function JsonSchemaBuilder.each(this: JsonSchemaBuilder, n: i32, kind: i32, name
   sharedWrite: via nish.JsonSchemaBuilder.kid
   escaping: kind n v
   calls: nish.JsonDocument.at nish.JsonDocument.length nish.JsonSchemaBuilder.child nish.JsonSchemaBuilder.kid nish.JsonSchemaBuilder.kids nish.JsonSchemaBuilder.op nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
   stackSites=0 stackLocals=0
   local +0:11 from: i32 (const)
   callee +0:23 JsonSchemaBuilder.kids -> @nish.JsonSchemaBuilder.kids
@@ -1062,7 +1192,7 @@ function JsonSchemaBuilder.isObject(this: JsonSchemaBuilder, n: i32, kind: i32):
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n
   calls: nish.JsonDocument.kind nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1073,7 +1203,7 @@ function JsonSchemaBuilder.members(this: JsonSchemaBuilder, n: i32, kind: i32, k
   sharedWrite: via nish.JsonSchemaBuilder.isObject
   escaping: kind n
   calls: nish.JsonDocument.at nish.JsonDocument.keyAt nish.JsonDocument.length nish.JsonSchemaBuilder.child nish.JsonSchemaBuilder.isObject nish.JsonSchemaBuilder.kid nish.JsonSchemaBuilder.pattern nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.memberToken nish.textAt nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.pattern#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.pattern#0
   stackSites=0 stackLocals=0
   callee +0:10 JsonSchemaBuilder.isObject -> @nish.JsonSchemaBuilder.isObject
   local +3:11 v: i32 (const)
@@ -1096,7 +1226,7 @@ function JsonSchemaBuilder.pattern(this: JsonSchemaBuilder, n: i32, kind: i32, p
   sharedWrite: +0:5
   escaping: kind n p
   calls: $ref.1.fr1.str.str.0 nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.failAt nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish.addSizes nish.jsonStringifyString nish.memberToken nish.patternBytes nish.patternSize nish.propertyWork nish.regexCompile nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.failAt#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.failAt#0
   stackSites=0 stackLocals=0
   local -12:11 known: i32 (const)
   callee -12:24 Map<string, i32>.probe -> @nish.Map$str$i32.probe
@@ -1128,7 +1258,7 @@ function JsonSchemaBuilder.count(this: JsonSchemaBuilder, n: i32, kind: i32, abs
   sharedWrite: via nish.JsonDocument.isIntegral
   escaping: absent kind n
   calls: llvm.fptosi.sat.i32.f64 nish.JsonDocument.f64 nish.JsonDocument.isIntegral nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot nish.jsonNumberCompare
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1144,7 +1274,7 @@ function JsonSchemaBuilder.counted(this: JsonSchemaBuilder, n: i32, kind: i32): 
   sharedWrite: via nish.JsonSchemaBuilder.count
   escaping: kind n
   calls: nish.JsonSchemaBuilder.count nish.JsonSchemaBuilder.op
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.op#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.op#0
   stackSites=0 stackLocals=0
   local +0:11 limit: i32 (const)
   callee +0:24 JsonSchemaBuilder.count -> @nish.JsonSchemaBuilder.count
@@ -1154,7 +1284,7 @@ function JsonSchemaBuilder.exclusive(this: JsonSchemaBuilder, n: i32, kind: i32)
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n
   calls: nish.JsonDocument.boolean nish.JsonDocument.kind nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1166,7 +1296,7 @@ function JsonSchemaBuilder.number(this: JsonSchemaBuilder, n: i32, kind: i32, st
   sharedWrite: +0:5
   escaping: kind n strict
   calls: nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.jsonNumberCompare nish_alloc_struct nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0
   stackSites=1 stackLocals=0
   local -23:11 v: i32 (const)
   callee -23:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1190,7 +1320,7 @@ function JsonSchemaBuilder.types(this: JsonSchemaBuilder, n: i32): i32 -> @nish.
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: n
   calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.slot nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1213,7 +1343,7 @@ function JsonSchemaBuilder.names(this: JsonSchemaBuilder, n: i32, kind: i32, v: 
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n v
   calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.kid nish.JsonSchemaTables.label
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.kid#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.kid#0
   stackSites=0 stackLocals=0
   callee +0:9 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +1:7 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
@@ -1231,7 +1361,7 @@ function JsonSchemaBuilder.constant(this: JsonSchemaBuilder, n: i32, kind: i32):
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: kind n
   calls: nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.kid nish.JsonSchemaBuilder.kids nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.measure nish.measuredSize nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
   stackSites=0 stackLocals=0
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1260,7 +1390,7 @@ function JsonSchemaBuilder.reference(this: JsonSchemaBuilder, n: i32, kind: i32)
   sharedWrite: +0:5
   escaping: kind n
   calls: nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.text nish.JsonSchemaTables.label nish_array_grow nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0
   stackSites=0 stackLocals=0
   callee -7:9 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
   local -4:11 text: string (const)
@@ -1273,7 +1403,7 @@ function JsonSchemaBuilder.scalars(this: JsonSchemaBuilder, n: i32, mask: i32, g
   sharedWrite: via nish.JsonSchemaBuilder.reference
   escaping: group mask n
   calls: nish.JsonSchemaBuilder.constant nish.JsonSchemaBuilder.counted nish.JsonSchemaBuilder.exclusive nish.JsonSchemaBuilder.lateType nish.JsonSchemaBuilder.list nish.JsonSchemaBuilder.number nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.pattern nish.JsonSchemaBuilder.reference nish.JsonSchemaBuilder.single nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.text nish.JsonSchemaTables.label nish.formatNumber
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.constant#0 nish.JsonSchemaBuilder.constant#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.exclusive#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.exclusive#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.lateType#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.pattern#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.lateType#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.reference#0 nish.JsonSchemaBuilder.constant#0 nish.JsonSchemaBuilder.constant#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.exclusive#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.exclusive#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.number#0 nish.JsonSchemaBuilder.lateType#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.pattern#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.text#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.lateType#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonSchemaBuilder.reference -> @nish.JsonSchemaBuilder.reference
   callee +1:5 JsonSchemaBuilder.reference -> @nish.JsonSchemaBuilder.reference
@@ -1321,7 +1451,7 @@ function JsonSchemaBuilder.arrays(this: JsonSchemaBuilder, n: i32, mask: i32, gr
   sharedWrite: via nish.JsonSchemaBuilder.counted
   escaping: group mask n
   calls: nish.JsonDocument.boolean nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.count nish.JsonSchemaBuilder.counted nish.JsonSchemaBuilder.each nish.JsonSchemaBuilder.fail nish.JsonSchemaBuilder.lateType nish.JsonSchemaBuilder.list nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.single nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.each#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.lateType#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.each#0 nish.JsonSchemaBuilder.list#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.count#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.fail#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.lateType#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonSchemaBuilder.counted -> @nish.JsonSchemaBuilder.counted
   callee +1:5 JsonSchemaBuilder.counted -> @nish.JsonSchemaBuilder.counted
@@ -1329,7 +1459,7 @@ function JsonSchemaBuilder.arrays(this: JsonSchemaBuilder, n: i32, mask: i32, gr
   callee +2:29 JsonSchemaBuilder.one -> @nish.JsonSchemaBuilder.one
   local +3:11 tuple: i32 (const)
   callee +3:24 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
-  callee +4:50 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +4:48 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +6:9 JsonSchemaBuilder.op -> @nish.JsonSchemaBuilder.op
   callee +6:59 JsonDocument.length -> @nish.JsonDocument.length
   callee +8:7 JsonSchemaBuilder.each -> @nish.JsonSchemaBuilder.each
@@ -1358,7 +1488,7 @@ function JsonSchemaBuilder.objects(this: JsonSchemaBuilder, n: i32, mask: i32, g
   sharedWrite: via nish.JsonSchemaBuilder.counted
   escaping: group mask n
   calls: nish.JsonSchemaBuilder.counted nish.JsonSchemaBuilder.dependencies nish.JsonSchemaBuilder.dependentRequired nish.JsonSchemaBuilder.isObject nish.JsonSchemaBuilder.kids nish.JsonSchemaBuilder.lateType nish.JsonSchemaBuilder.members nish.JsonSchemaBuilder.names nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.single nish.JsonSchemaBuilder.slot nish.Set$i64.add nish.cell nish.pairKey
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.names#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.dependencies#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.dependentRequired#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.lateType#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.counted#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.names#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.dependencies#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.dependentRequired#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.single#0 nish.JsonSchemaBuilder.lateType#0
   stackSites=0 stackLocals=0
   local +0:11 t: JsonSchemaTables (const)
   callee +1:5 JsonSchemaBuilder.counted -> @nish.JsonSchemaBuilder.counted
@@ -1405,7 +1535,7 @@ function JsonSchemaBuilder.dependencies(this: JsonSchemaBuilder, n: i32): void -
   sharedWrite: via nish.JsonSchemaBuilder.isObject
   escaping: n
   calls: nish.JsonDocument.at nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.child nish.JsonSchemaBuilder.dependentRequired nish.JsonSchemaBuilder.isObject nish.JsonSchemaBuilder.kid nish.JsonSchemaBuilder.kids nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.memberToken nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.dependentRequired#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.isObject#0 nish.JsonSchemaBuilder.dependentRequired#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.child#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
   stackSites=0 stackLocals=0
   callee +0:10 JsonSchemaBuilder.isObject -> @nish.JsonSchemaBuilder.isObject
   callee +3:5 JsonSchemaBuilder.dependentRequired -> @nish.JsonSchemaBuilder.dependentRequired
@@ -1431,7 +1561,7 @@ function JsonSchemaBuilder.dependentRequired(this: JsonSchemaBuilder, n: i32, ki
   sharedWrite: via nish.JsonSchemaBuilder.names
   escaping: kind n
   calls: nish.JsonDocument.at nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.kid nish.JsonSchemaBuilder.kids nish.JsonSchemaBuilder.names nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot nish.JsonSchemaTables.label nish.cell nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.names#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.names#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kids#0 nish.JsonSchemaBuilder.kid#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.kids#0
   stackSites=2 stackLocals=2
   local +0:11 v: i32 (const)
   callee +0:20 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1463,14 +1593,14 @@ function JsonSchemaBuilder.lateType(this: JsonSchemaBuilder, mask: i32, group: i
   sharedWrite: via nish.JsonSchemaBuilder.op
   escaping: mask
   calls: nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.slot
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0
   stackSites=0 stackLocals=0
   callee +0:7 JsonSchemaBuilder.op -> @nish.JsonSchemaBuilder.op
   callee +0:39 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
 function JsonSchemaBuilder.typeGroup(this: JsonSchemaBuilder, mask: i32): i32 -> @nish.JsonSchemaBuilder.typeGroup [method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonSchemaBuilder.hasAny nish.kindBit
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0 nish.JsonSchemaBuilder.hasAny#0
   stackSites=0 stackLocals=0
   callee +0:16 kindBit -> @nish.kindBit
   callee +1:8 JsonSchemaBuilder.hasAny -> @nish.JsonSchemaBuilder.hasAny
@@ -1486,10 +1616,12 @@ function JsonSchemaBuilder.read(this: JsonSchemaBuilder, n: i32): void -> @nish.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
-  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.arrays nish.JsonSchemaBuilder.identify nish.JsonSchemaBuilder.members nish.JsonSchemaBuilder.objects nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.referenceOnly nish.JsonSchemaBuilder.scalars nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.typeGroup nish.JsonSchemaBuilder.types nish.JsonSchemaTables.nodePath nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.cell nish.putCell nish_str_concat nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.referenceOnly#0 nish.JsonSchemaBuilder.identify#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.types#0 nish.JsonSchemaBuilder.typeGroup#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.scalars#0 nish.JsonSchemaBuilder.arrays#0 nish.JsonSchemaBuilder.objects#0
+  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.arrays nish.JsonSchemaBuilder.identify nish.JsonSchemaBuilder.members nish.JsonSchemaBuilder.objects nish.JsonSchemaBuilder.one nish.JsonSchemaBuilder.op nish.JsonSchemaBuilder.referenceOnly nish.JsonSchemaBuilder.scalars nish.JsonSchemaBuilder.slot nish.JsonSchemaBuilder.stand nish.JsonSchemaBuilder.typeGroup nish.JsonSchemaBuilder.types nish.JsonSchemaTables.nodePath nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.cell nish.firstDialect nish.lastDialect nish.putCell nish_str_concat nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.stand#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.referenceOnly#0 nish.JsonSchemaBuilder.identify#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.members#0 nish.JsonSchemaBuilder.one#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.types#0 nish.JsonSchemaBuilder.typeGroup#0 nish.JsonSchemaBuilder.op#0 nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.scalars#0 nish.JsonSchemaBuilder.arrays#0 nish.JsonSchemaBuilder.objects#0
   stackSites=0 stackLocals=0
-  local -10:11 t: JsonSchemaTables (const)
+  local -11:11 t: JsonSchemaTables (const)
+  callee -10:5 JsonSchemaBuilder.stand -> @nish.JsonSchemaBuilder.stand
+  callee -10:16 cell -> @nish.cell
   local -9:11 v: i32 (const)
   callee -9:20 cell -> @nish.cell
   local -8:11 kind: i32 (const)
@@ -1504,9 +1636,11 @@ function JsonSchemaBuilder.read(this: JsonSchemaBuilder, n: i32): void -> @nish.
   local +3:15 id: i32 (const)
   callee +3:25 Map<string, i32>.probe -> @nish.Map$str$i32.probe
   callee +3:44 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
+  callee +5:55 firstDialect -> @nish.firstDialect
+  callee +5:91 lastDialect -> @nish.lastDialect
   callee +6:11 putCell -> @nish.putCell
   callee +6:35 JsonDocument.at -> @nish.JsonDocument.at
-  callee +9:47 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
+  callee +9:50 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
   callee +10:9 JsonSchemaBuilder.referenceOnly -> @nish.JsonSchemaBuilder.referenceOnly
   callee +12:7 JsonSchemaBuilder.identify -> @nish.JsonSchemaBuilder.identify
   callee +13:7 JsonSchemaBuilder.members -> @nish.JsonSchemaBuilder.members
@@ -1530,7 +1664,7 @@ function JsonSchemaBuilder.referenceOnly(this: JsonSchemaBuilder): void -> @nish
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.JsonSchemaBuilder.slot nish.putCell
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.slot#0 nish.JsonSchemaBuilder.slot#0
   stackSites=0 stackLocals=0
   local -2:11 ref: i32 (const)
   callee -2:22 JsonSchemaBuilder.slot -> @nish.JsonSchemaBuilder.slot
@@ -1542,47 +1676,71 @@ function JsonSchemaBuilder.scan(this: JsonSchemaBuilder): void -> @nish.JsonSche
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonSchemaBuilder.read nish.addSizes nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.read#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.read#0
   stackSites=0 stackLocals=0
   local -1:13 n: i32 (const)
   callee +0:22 addSizes -> @nish.addSizes
   callee +1:7 JsonSchemaBuilder.read -> @nish.JsonSchemaBuilder.read
 function JsonSchemaBuilder.walk(this: JsonSchemaBuilder, r: i32, p: string): i32 -> @nish.JsonSchemaBuilder.walk [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JsonSchemaBuilder.charge
+  sharedWrite: via nish.JsonSchemaBuilder.stand
   escaping: p r
-  calls: nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.child nish.Map$i32$i32.probe nish.Map$i32$i32.valueAt nish.addSizes nish.cell nish.jsonPointerParse nish.pointerFrom nish.searchCost nish.textAt nish.tokenIndex nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.child#0
+  calls: nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.child nish.JsonSchemaBuilder.stand nish.Map$i32$i32.probe nish.Map$i32$i32.valueAt nish.addSizes nish.cell nish.jsonPointerParse nish.pointerFrom nish.searchCost nish.textAt nish.tokenIndex nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.stand#0 nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.child#0
   stackSites=0 stackLocals=0
   local +0:11 tokens: string[] | null (const)
   callee +0:37 jsonPointerParse -> @nish.jsonPointerParse
   local +4:11 t: JsonSchemaTables (const)
   local +5:9 near: i32 (let)
   callee +5:21 cell -> @nish.cell
-  local +6:9 at: i32 (let)
-  callee +6:19 cell -> @nish.cell
-  local +8:9 past: i32 (let)
-  local +9:14 i: i32 (let)
-  local +10:13 token: string (const)
-  callee +10:29 textAt -> @nish.textAt
-  callee +11:7 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
-  callee +11:19 searchCost -> @nish.searchCost
-  callee +11:30 JsonDocument.length -> @nish.JsonDocument.length
-  callee +16:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +16:50 JsonDocument.at -> @nish.JsonDocument.at
-  callee +16:66 tokenIndex -> @nish.tokenIndex
-  callee +16:87 JsonDocument.get -> @nish.JsonDocument.get
-  local +20:13 known: i32 (const)
-  callee +20:26 Map<i32, i32>.probe -> @nish.Map$i32$i32.probe
-  callee +23:16 addSizes -> @nish.addSizes
-  callee +30:34 JsonSchemaBuilder.child -> @nish.JsonSchemaBuilder.child
-  callee +30:51 pointerFrom -> @nish.pointerFrom
-function JsonSchemaBuilder.target(this: JsonSchemaBuilder, i: i32): i32 -> @nish.JsonSchemaBuilder.target [method]
+  callee +9:5 JsonSchemaBuilder.stand -> @nish.JsonSchemaBuilder.stand
+  callee +9:16 cell -> @nish.cell
+  local +10:9 at: i32 (let)
+  callee +10:19 cell -> @nish.cell
+  local +12:9 past: i32 (let)
+  local +13:14 i: i32 (let)
+  local +14:13 token: string (const)
+  callee +14:29 textAt -> @nish.textAt
+  callee +15:7 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
+  callee +15:19 searchCost -> @nish.searchCost
+  callee +15:30 JsonDocument.length -> @nish.JsonDocument.length
+  callee +20:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +20:50 JsonDocument.at -> @nish.JsonDocument.at
+  callee +20:66 tokenIndex -> @nish.tokenIndex
+  callee +20:87 JsonDocument.get -> @nish.JsonDocument.get
+  local +24:13 known: i32 (const)
+  callee +24:26 Map<i32, i32>.probe -> @nish.Map$i32$i32.probe
+  callee +27:16 addSizes -> @nish.addSizes
+  callee +34:34 JsonSchemaBuilder.child -> @nish.JsonSchemaBuilder.child
+  callee +34:51 pointerFrom -> @nish.pointerFrom
+function JsonSchemaBuilder.resourceNamed(this: JsonSchemaBuilder, i: i32): string | null -> @nish.JsonSchemaBuilder.resourceNamed [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaBuilder.charge
   escaping: i
-  calls: nish.JsonSchemaBuilder.charge nish.JsonSchemaBuilder.walk nish.JsonSchemaTables.label nish.Map$i64$i32.probe nish.Map$i64$i32.set nish.Map$i64$i32.valueAt nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.addSizes nish.cell nish.fragmentOf nish.pairKey nish.readingCost nish.resolveUri nish.sliceOf nish.textAt nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.charge#0 nish.JsonSchemaBuilder.walk#0
+  calls: nish.JsonSchemaBuilder.charge nish.addSizes nish.cell nish.readingCost nish.resolveUri nish.sliceOf nish.textAt nish_str_eq nish_str_index_of nish_str_index_of_from
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.charge#0
+  stackSites=0 stackLocals=0
+  local +0:11 from: i32 (const)
+  callee +0:23 cell -> @nish.cell
+  callee +0:49 cell -> @nish.cell
+  local +1:11 text: string (const)
+  callee +1:26 textAt -> @nish.textAt
+  callee +1:48 cell -> @nish.cell
+  local +2:11 base: string (const)
+  callee +2:26 textAt -> @nish.textAt
+  callee +3:5 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
+  callee +3:17 readingCost -> @nish.readingCost
+  callee +3:29 addSizes -> @nish.addSizes
+  local +4:11 hash: i32 (const)
+  local +5:11 uri: string (const)
+  callee +5:43 sliceOf -> @nish.sliceOf
+  callee +6:32 resolveUri -> @nish.resolveUri
+function JsonSchemaBuilder.target(this: JsonSchemaBuilder, i: i32): i32 -> @nish.JsonSchemaBuilder.target [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonSchemaBuilder.resourceNamed
+  escaping: i
+  calls: nish.JsonSchemaBuilder.resourceNamed nish.JsonSchemaBuilder.walk nish.JsonSchemaTables.label nish.Map$i64$i32.probe nish.Map$i64$i32.set nish.Map$i64$i32.valueAt nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.cell nish.fragmentOf nish.pairKey nish.textAt nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.resourceNamed#0 nish.JsonSchemaBuilder.walk#0
   stackSites=0 stackLocals=0
   local +0:11 t: JsonSchemaTables (const)
   local +1:11 from: i32 (const)
@@ -1596,34 +1754,27 @@ function JsonSchemaBuilder.target(this: JsonSchemaBuilder, i: i32): i32 -> @nish
   callee +4:24 Map<i64, i32>.probe -> @nish.Map$i64$i32.probe
   local +8:11 text: string (const)
   callee +8:26 textAt -> @nish.textAt
-  local +9:11 base: string (const)
-  callee +9:26 textAt -> @nish.textAt
-  local +10:11 n: i32 (const)
-  callee +11:5 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
-  callee +11:17 readingCost -> @nish.readingCost
-  callee +11:29 addSizes -> @nish.addSizes
-  local +12:11 hash: i32 (const)
-  local +13:11 uri: string (const)
-  callee +13:43 sliceOf -> @nish.sliceOf
-  local +14:11 whole: string | null (const)
-  callee +14:54 resolveUri -> @nish.resolveUri
-  local +15:11 r: i32 (const)
-  callee +15:43 Map<string, i32>.probe -> @nish.Map$str$i32.probe
-  local +16:11 fragment: string | null (const)
-  callee +16:37 fragmentOf -> @nish.fragmentOf
-  local +20:9 node: i32 (let)
-  callee +22:14 cell -> @nish.cell
-  callee +24:14 JsonSchemaBuilder.walk -> @nish.JsonSchemaBuilder.walk
-  callee +26:14 Map<i64, i32>.probe -> @nish.Map$i64$i32.probe
-  callee +26:31 pairKey -> @nish.pairKey
-  callee +26:42 JsonSchemaTables.label -> @nish.JsonSchemaTables.label
-  callee +29:7 Map<i64, i32>.set -> @nish.Map$i64$i32.set
+  local +9:11 hash: i32 (const)
+  local +10:11 whole: string | null (const)
+  callee +10:34 JsonSchemaBuilder.resourceNamed -> @nish.JsonSchemaBuilder.resourceNamed
+  local +12:11 named: i32 (const)
+  callee +12:47 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  local +13:11 r: i32 (const)
+  local +14:11 fragment: string | null (const)
+  callee +14:37 fragmentOf -> @nish.fragmentOf
+  local +18:9 node: i32 (let)
+  callee +20:14 cell -> @nish.cell
+  callee +22:14 JsonSchemaBuilder.walk -> @nish.JsonSchemaBuilder.walk
+  callee +24:14 Map<i64, i32>.probe -> @nish.Map$i64$i32.probe
+  callee +24:31 pairKey -> @nish.pairKey
+  callee +24:42 JsonSchemaTables.label -> @nish.JsonSchemaTables.label
+  callee +27:7 Map<i64, i32>.set -> @nish.Map$i64$i32.set
 function JsonSchemaBuilder.point(this: JsonSchemaBuilder, i: i32, node: i32): void -> @nish.JsonSchemaBuilder.point [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putCell
   escaping: i node
   calls: nish.Map$i64$i32.probe nish.Map$i64$i32.valueAt nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.cell nish.fragmentOf nish.pairKey nish.putCell nish.textAt nish_str_index_of nish_str_index_of_from
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: JsonSchemaTables (const)
   local +1:11 op: i32 (const)
@@ -1643,12 +1794,12 @@ function JsonSchemaBuilder.point(this: JsonSchemaBuilder, i: i32, node: i32): vo
   callee +8:40 pairKey -> @nish.pairKey
   callee +8:48 cell -> @nish.cell
   callee +10:9 putCell -> @nish.putCell
-function JsonSchemaBuilder.lost(this: JsonSchemaBuilder, i: i32): void -> @nish.JsonSchemaBuilder.lost [method]
+function JsonSchemaBuilder.lost(this: JsonSchemaBuilder, i: i32, why: string): void -> @nish.JsonSchemaBuilder.lost [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaBuilder.fail
   escaping: i
   calls: nish.JsonSchemaBuilder.fail nish.cell nish.jsonStringifyString nish.textAt nish_str_concat
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
   callee +1:7 cell -> @nish.cell
@@ -1657,11 +1808,53 @@ function JsonSchemaBuilder.lost(this: JsonSchemaBuilder, i: i32): void -> @nish.
   callee +3:10 jsonStringifyString -> @nish.jsonStringifyString
   callee +3:30 textAt -> @nish.textAt
   callee +3:52 cell -> @nish.cell
+function JsonSchemaBuilder.openAdded(this: JsonSchemaBuilder, uri: string, i: i32): void -> @nish.JsonSchemaBuilder.openAdded [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: i uri
+  calls: nish.JsonDocument.kind nish.JsonSchemaBuilder.open nish.cell nish.dialectOf nish_str_concat
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.open#0
+  stackSites=0 stackLocals=0
+  local -7:11 docs: JsonDocument[] (const)
+  local -7:19 roots: i32[] (const)
+  local -3:11 doc: JsonDocument (const)
+  local -2:11 root: i32 (const)
+  callee -2:23 cell -> @nish.cell
+  callee -1:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +3:11 named: Result<i32, string> (const)
+  callee +3:19 dialectOf -> @nish.dialectOf
+  callee +8:5 JsonSchemaBuilder.open -> @nish.JsonSchemaBuilder.open
+function JsonSchemaBuilder.load(this: JsonSchemaBuilder, waiting: i32[]): boolean -> @nish.JsonSchemaBuilder.load [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonSchemaBuilder.lost nish.JsonSchemaBuilder.openAdded nish.JsonSchemaBuilder.resourceNamed nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish.Set$str.add nish.Set$str.constructor nish.Set$str.has nish.cell nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.resourceNamed#0 nish.JsonSchemaBuilder.openAdded#0 nish.JsonSchemaBuilder.lost#0
+  pointer waiting: size=0 writesThrough=false captured=false passedTo=nish.cell#0
+  stackSites=0 stackLocals=0
+  local -24:11 missing: string[] (const)
+  local -23:11 asked: Set<string> (const)
+  callee -23:32 new Set<string> -> @nish.Set$str.constructor
+  local -22:9 first: i32 (let)
+  local -21:9 opened: boolean (let)
+  local -20:14 k: i32 (let)
+  local -19:13 i: i32 (const)
+  callee -19:22 cell -> @nish.cell
+  local -18:13 uri: string | null (const)
+  callee -18:34 JsonSchemaBuilder.resourceNamed -> @nish.JsonSchemaBuilder.resourceNamed
+  callee -17:28 Set<string>.has -> @nish.Set$str.has
+  callee -16:9 Set<string>.add -> @nish.Set$str.add
+  local -15:15 held: i32 (const)
+  callee -15:27 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  local -14:15 known: i32 (const)
+  callee -14:28 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  callee -13:26 cell -> @nish.cell
+  callee -9:11 JsonSchemaBuilder.openAdded -> @nish.JsonSchemaBuilder.openAdded
+  callee +1:7 JsonSchemaBuilder.lost -> @nish.JsonSchemaBuilder.lost
 function JsonSchemaBuilder.resolve(this: JsonSchemaBuilder): void -> @nish.JsonSchemaBuilder.resolve [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.JsonSchemaBuilder.lost nish.JsonSchemaBuilder.point nish.JsonSchemaBuilder.scan nish.JsonSchemaBuilder.target nish.cell nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.scan#0 nish.JsonSchemaBuilder.lost#0 nish.JsonSchemaBuilder.target#0 nish.JsonSchemaBuilder.point#0
+  calls: nish.JsonSchemaBuilder.load nish.JsonSchemaBuilder.lost nish.JsonSchemaBuilder.point nish.JsonSchemaBuilder.scan nish.JsonSchemaBuilder.target nish.cell nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.scan#0 nish.JsonSchemaBuilder.load#0 nish.JsonSchemaBuilder.lost#0 nish.JsonSchemaBuilder.target#0 nish.JsonSchemaBuilder.point#0
   stackSites=0 stackLocals=0
   local -8:9 waiting: i32[] (let)
   local -7:9 taken: i32 (let)
@@ -1670,19 +1863,20 @@ function JsonSchemaBuilder.resolve(this: JsonSchemaBuilder): void -> @nish.JsonS
   callee -3:7 JsonSchemaBuilder.scan -> @nish.JsonSchemaBuilder.scan
   local -2:13 all: i32 (const)
   local +5:13 first: i32 (const)
-  callee +7:9 JsonSchemaBuilder.lost -> @nish.JsonSchemaBuilder.lost
-  local +15:13 still: i32[] (const)
-  local +16:16 k: i32 (let)
-  local +17:15 at: i32 (const)
-  callee +17:25 cell -> @nish.cell
-  local +18:15 node: i32 (const)
-  callee +18:27 JsonSchemaBuilder.target -> @nish.JsonSchemaBuilder.target
-  callee +20:11 JsonSchemaBuilder.point -> @nish.JsonSchemaBuilder.point
+  callee +7:13 JsonSchemaBuilder.load -> @nish.JsonSchemaBuilder.load
+  callee +11:9 JsonSchemaBuilder.lost -> @nish.JsonSchemaBuilder.lost
+  local +19:13 still: i32[] (const)
+  local +20:16 k: i32 (let)
+  local +21:15 at: i32 (const)
+  callee +21:25 cell -> @nish.cell
+  local +22:15 node: i32 (const)
+  callee +22:27 JsonSchemaBuilder.target -> @nish.JsonSchemaBuilder.target
+  callee +24:11 JsonSchemaBuilder.point -> @nish.JsonSchemaBuilder.point
 function JsonSchemaBuilder.inPlace(this: JsonSchemaBuilder, start: i32[], edges: i32[]): void -> @nish.JsonSchemaBuilder.inPlace [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.cell nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   pointer start: size=0 writesThrough=true captured=false
   pointer edges: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -1703,7 +1897,7 @@ function JsonSchemaBuilder.inPlace(this: JsonSchemaBuilder, start: i32[], edges:
 function JsonSchemaBuilder.cycle(this: JsonSchemaBuilder): i32 -> @nish.JsonSchemaBuilder.cycle [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonSchemaBuilder.inPlace nish.addSizes nish.cell nish.popCell nish.putCell nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.inPlace#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.JsonSchemaBuilder.inPlace#0
   stackSites=5 stackLocals=5
   local +0:11 start: i32[] (const)
   local +1:11 edges: i32[] (const)
@@ -1733,22 +1927,21 @@ function JsonSchemaBuilder.cycle(this: JsonSchemaBuilder): i32 -> @nish.JsonSche
   callee +33:23 cell -> @nish.cell
 function JsonSchemaBuilder.build(this: JsonSchemaBuilder): void -> @nish.JsonSchemaBuilder.build [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.JsonSchemaBuilder.cycle nish.JsonSchemaBuilder.node nish.JsonSchemaBuilder.resolve nish.JsonSchemaTables.nodePath nish.Map$str$i32.set nish_array_grow nish_str_concat nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.node#0 nish.JsonSchemaBuilder.resolve#0 nish.JsonSchemaBuilder.cycle#0
+  sharedWrite: +0:9
+  calls: nish.JsonSchemaBuilder.cycle nish.JsonSchemaBuilder.open nish.JsonSchemaBuilder.resolve nish.JsonSchemaTables.nodePath nish_str_concat nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.JsonSchemaBuilder.open#0 nish.JsonSchemaBuilder.resolve#0 nish.JsonSchemaBuilder.cycle#0
   stackSites=0 stackLocals=0
-  callee +2:5 Map<string, i32>.set -> @nish.Map$str$i32.set
-  callee +3:5 JsonSchemaBuilder.node -> @nish.JsonSchemaBuilder.node
-  callee +4:5 JsonSchemaBuilder.resolve -> @nish.JsonSchemaBuilder.resolve
-  local +6:13 back: i32 (const)
-  callee +6:25 JsonSchemaBuilder.cycle -> @nish.JsonSchemaBuilder.cycle
-  callee +8:25 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
+  callee -5:5 JsonSchemaBuilder.open -> @nish.JsonSchemaBuilder.open
+  callee -4:5 JsonSchemaBuilder.resolve -> @nish.JsonSchemaBuilder.resolve
+  local -2:13 back: i32 (const)
+  callee -2:25 JsonSchemaBuilder.cycle -> @nish.JsonSchemaBuilder.cycle
+  callee +0:25 JsonSchemaTables.nodePath -> @nish.JsonSchemaTables.nodePath
 function JsonSchemaRun.constructor(this: JsonSchemaRun, t: JsonSchemaTables): void -> @nish.JsonSchemaRun.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: t
   calls: nish.JsonDocument.constructor nish.JsonLimits.constructor nish_alloc_struct
   pointer this: size=128 writesThrough=true captured=false
-  pointer t: size=216 writesThrough=true captured=true
+  pointer t: size=248 writesThrough=true captured=true
   stackSites=1 stackLocals=0
   callee +0:20 new JsonDocument -> @nish.JsonDocument.constructor
   callee +0:37 new JsonLimits -> @nish.JsonLimits.constructor
@@ -1930,10 +2123,11 @@ function JsonSchemaRun.schemaText(this: JsonSchemaRun, v: i32): string -> @nish.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaRun.charge
   escaping: v
-  calls: nish.JsonDocument.write nish.JsonSchemaRun.charge nish.JsonSchemaRun.left nish.JsonWriter.constructor nish.addSizes nish.measure nish.measuredSize nish.timesSizes nish_panic_slice nish_str_eq nish_str_new
+  calls: nish.JsonDocument.write nish.JsonSchemaRun.charge nish.JsonSchemaRun.left nish.JsonSchemaTables.docOf nish.JsonWriter.constructor nish.addSizes nish.measure nish.measuredSize nish.timesSizes nish_panic_slice nish_str_eq nish_str_new
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.left#0 nish.JsonSchemaRun.charge#0
   stackSites=1 stackLocals=1
   local +0:11 doc: JsonDocument (const)
+  callee +0:31 JsonSchemaTables.docOf -> @nish.JsonSchemaTables.docOf
   local +1:11 n: i32 (const)
   callee +1:20 measuredSize -> @nish.measuredSize
   callee +1:33 measure -> @nish.measure
@@ -2048,7 +2242,7 @@ function JsonSchemaRun.type(this: JsonSchemaRun, a: i32, b: i32): void -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaRun.charge
   escaping: b
-  calls: nish.JsonDocument.isIntegral nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonSchemaRun.charge nish.JsonSchemaRun.explains nish.JsonSchemaRun.schemaText nish.JsonSchemaRun.settle nish.isWholeText nish.kindBit nish.readingCost nish_str_concat
+  calls: nish.JsonDocument.isIntegral nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonSchemaRun.charge nish.JsonSchemaRun.explains nish.JsonSchemaRun.schemaText nish.JsonSchemaRun.settle nish.JsonSchemaTables.dialectAt nish.isWholeText nish.kindBit nish.readingCost nish_str_concat
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.charge#0 nish.JsonSchemaRun.explains#0 nish.JsonSchemaRun.settle#0 nish.JsonSchemaRun.schemaText#0
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
@@ -2059,11 +2253,12 @@ function JsonSchemaRun.type(this: JsonSchemaRun, a: i32, b: i32): void -> @nish.
   callee +3:28 JsonDocument.numberText -> @nish.JsonDocument.numberText
   callee +4:7 JsonSchemaRun.charge -> @nish.JsonSchemaRun.charge
   callee +4:19 readingCost -> @nish.readingCost
-  callee +6:53 isWholeText -> @nish.isWholeText
-  callee +6:73 JsonDocument.isIntegral -> @nish.JsonDocument.isIntegral
-  callee +8:9 JsonSchemaRun.explains -> @nish.JsonSchemaRun.explains
-  callee +9:7 JsonSchemaRun.settle -> @nish.JsonSchemaRun.settle
-  callee +9:37 JsonSchemaRun.schemaText -> @nish.JsonSchemaRun.schemaText
+  callee +7:9 JsonSchemaTables.dialectAt -> @nish.JsonSchemaTables.dialectAt
+  callee +7:59 isWholeText -> @nish.isWholeText
+  callee +7:79 JsonDocument.isIntegral -> @nish.JsonDocument.isIntegral
+  callee +9:9 JsonSchemaRun.explains -> @nish.JsonSchemaRun.explains
+  callee +10:7 JsonSchemaRun.settle -> @nish.JsonSchemaRun.settle
+  callee +10:37 JsonSchemaRun.schemaText -> @nish.JsonSchemaRun.schemaText
 function JsonSchemaRun.compare(this: JsonSchemaRun, kind: i32, a: i32, strict: i32): void -> @nish.JsonSchemaRun.compare [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaRun.charge
@@ -2173,10 +2368,11 @@ function JsonSchemaRun.equals(this: JsonSchemaRun, option: i32, text: i32, size:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaRun.charge
   escaping: option size text
-  calls: nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.stringEquals nish.JsonSchemaRun.charge nish.JsonSchemaRun.comparable nish.JsonSchemaRun.left nish.JsonSchemaRun.name nish.addSizes nish.jsonEqual nish.measure nish.measuredSize nish.readingCost
+  calls: nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.stringEquals nish.JsonSchemaRun.charge nish.JsonSchemaRun.comparable nish.JsonSchemaRun.left nish.JsonSchemaRun.name nish.JsonSchemaTables.docOf nish.addSizes nish.jsonEqual nish.measure nish.measuredSize nish.readingCost
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.charge#0 nish.JsonSchemaRun.name#0 nish.JsonSchemaRun.left#0 nish.JsonSchemaRun.charge#0 nish.JsonSchemaRun.comparable#0
   stackSites=0 stackLocals=0
   local +0:11 from: JsonDocument (const)
+  callee +0:32 JsonSchemaTables.docOf -> @nish.JsonSchemaTables.docOf
   local +1:11 kind: i32 (const)
   callee +1:23 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +2:9 JsonDocument.kind -> @nish.JsonDocument.kind
@@ -2366,12 +2562,13 @@ function JsonSchemaRun.contains(this: JsonSchemaRun, a: i32, b: i32, c: i32): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: a
-  calls: nish.JsonDocument.at nish.JsonDocument.length nish.JsonSchemaRun.enter nish.JsonSchemaRun.explains nish.JsonSchemaRun.has nish.JsonSchemaRun.mark nish.JsonSchemaRun.settle nish.JsonSchemaRun.take nish.addSizes nish.below nish.cutTo$$SchemaError nish_str_concat nish_str_from_i32
+  calls: nish.JsonDocument.at nish.JsonDocument.length nish.JsonSchemaRun.enter nish.JsonSchemaRun.explains nish.JsonSchemaRun.has nish.JsonSchemaRun.mark nish.JsonSchemaRun.settle nish.JsonSchemaRun.take nish.JsonSchemaTables.dialectAt nish.addSizes nish.below nish.cutTo$$SchemaError nish_str_concat nish_str_from_i32
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.JsonSchemaRun.take#0 nish.JsonSchemaRun.mark#0 nish.JsonSchemaRun.has#0 nish.JsonSchemaRun.has#0 nish.JsonSchemaRun.enter#0 nish.JsonSchemaRun.explains#0 nish.JsonSchemaRun.settle#0
   stackSites=0 stackLocals=0
   local -2:11 i: i32 (const)
   callee -2:20 JsonSchemaRun.take -> @nish.JsonSchemaRun.take
   callee +0:18 addSizes -> @nish.addSizes
+  callee +2:11 JsonSchemaTables.dialectAt -> @nish.JsonSchemaTables.dialectAt
   callee +3:9 JsonSchemaRun.mark -> @nish.JsonSchemaRun.mark
   callee +3:19 JsonDocument.at -> @nish.JsonDocument.at
   callee +3:43 below -> @nish.below
@@ -2727,77 +2924,104 @@ function Schema.constructor(this: Schema, tables: JsonSchemaTables): void -> @ni
   escaping: tables
   calls: nish.JsonSchemaRun.constructor nish_alloc_struct
   pointer this: size=16 writesThrough=true captured=false
-  pointer tables: size=216 writesThrough=true captured=true passedTo=nish.JsonSchemaRun.constructor#1
+  pointer tables: size=248 writesThrough=true captured=true passedTo=nish.JsonSchemaRun.constructor#1
   stackSites=0 stackLocals=0
   callee +0:17 new JsonSchemaRun -> @nish.JsonSchemaRun.constructor
 function Schema.validate(this: Schema, doc: JsonDocument, value: i32): SchemaResult -> @nish.Schema.validate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via nish.JsonSchemaRun.restart
   escaping: value
-  calls: nish.JsonDocument.kind nish.JsonSchemaRun.restart nish.JsonSchemaRun.run nish.SchemaResult.constructor nish_alloc_struct
+  calls: nish.JsonDocument.kind nish.JsonSchemaRun.restart nish.JsonSchemaRun.run nish.JsonSchemaTables.intact nish.SchemaResult.constructor nish_alloc_struct
   pointer this: size=16 writesThrough=false captured=false
   pointer doc: size=248 writesThrough=true captured=true passedTo=nish.JsonDocument.kind#0 nish.JsonSchemaRun.restart#1
   stackSites=0 stackLocals=0
-  callee +0:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +0:10 JsonSchemaTables.intact -> @nish.JsonSchemaTables.intact
   callee +1:14 new SchemaResult -> @nish.SchemaResult.constructor
   callee +8:9 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +9:14 new SchemaResult -> @nish.SchemaResult.constructor
   callee +11:5 JsonSchemaRun.restart -> @nish.JsonSchemaRun.restart
   callee +12:12 JsonSchemaRun.run -> @nish.JsonSchemaRun.run
 function SchemaCompiler.constructor(this: SchemaCompiler): void -> @nish.SchemaCompiler.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=24 writesThrough=true captured=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.JsonSchemaResources.constructor nish_alloc_struct
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  callee +0:18 new JsonSchemaResources -> @nish.JsonSchemaResources.constructor
 function SchemaCompiler.setDialect(this: SchemaCompiler, dialect: i32): void -> @nish.SchemaCompiler.setDialect [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: dialect
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SchemaCompiler.setPatternSource(this: SchemaCompiler, translate: (string) => string): void -> @nish.SchemaCompiler.setPatternSource [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: translate
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SchemaCompiler.setAllErrors(this: SchemaCompiler, all: boolean): void -> @nish.SchemaCompiler.setAllErrors [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: all
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SchemaCompiler.setAssertFormats(this: SchemaCompiler, assert: boolean): void -> @nish.SchemaCompiler.setAssertFormats [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: assert
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SchemaCompiler.setMaxWork(this: SchemaCompiler, steps: i64): void -> @nish.SchemaCompiler.setMaxWork [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: steps
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 most: i64 (const)
+function SchemaCompiler.setBaseUri(this: SchemaCompiler, uri: string): boolean -> @nish.SchemaCompiler.setBaseUri [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: uri
+  calls: nish.resourceUri
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -4:11 whole: string | null (const)
+  callee -4:34 resourceUri -> @nish.resourceUri
+function SchemaCompiler.addResource(this: SchemaCompiler, uri: string, doc: JsonDocument, root: i32): boolean -> @nish.SchemaCompiler.addResource [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.resourceUri
+  escaping: root uri
+  calls: nish.JsonDocument.kind nish.JsonSchemaResources.put nish.resourceUri
+  pointer this: size=48 writesThrough=false captured=false
+  pointer doc: size=248 writesThrough=true captured=true passedTo=nish.JsonDocument.kind#0 nish.JsonSchemaResources.put#2
+  stackSites=0 stackLocals=0
+  local +0:11 whole: string | null (const)
+  callee +0:34 resourceUri -> @nish.resourceUri
+  callee +1:27 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +4:5 JsonSchemaResources.put -> @nish.JsonSchemaResources.put
+function SchemaCompiler.missing(this: SchemaCompiler): string[] -> @nish.SchemaCompiler.missing [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function SchemaCompiler.compile(this: SchemaCompiler, doc: JsonDocument, value: i32): Result<Schema, string> -> @nish.SchemaCompiler.compile [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.JsonSchemaBuilder.build
+  sharedWrite: +0:5
   escaping: value
   calls: nish.JsonDocument.kind nish.JsonSchemaBuilder.build nish.JsonSchemaBuilder.constructor nish.JsonSchemaTables.constructor nish.Schema.constructor nish.dialectOf nish.isDialect nish_alloc_struct nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=48 writesThrough=true captured=false
   pointer doc: size=248 writesThrough=true captured=true passedTo=nish.JsonDocument.kind#0 nish.dialectOf#0 nish.JsonSchemaTables.constructor#1
   stackSites=1 stackLocals=1
-  callee +0:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  local +3:9 dialect: i32 (let)
-  local +5:13 named: Result<i32, string> (const)
-  callee +5:21 dialectOf -> @nish.dialectOf
-  callee +10:17 isDialect -> @nish.isDialect
-  local +13:11 tables: JsonSchemaTables (const)
-  callee +13:38 new JsonSchemaTables -> @nish.JsonSchemaTables.constructor
-  local +16:11 builder: JsonSchemaBuilder (const)
-  callee +16:40 new JsonSchemaBuilder -> @nish.JsonSchemaBuilder.constructor
-  callee +17:5 JsonSchemaBuilder.build -> @nish.JsonSchemaBuilder.build
-  callee +21:15 new Schema -> @nish.Schema.constructor
+  callee +1:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +4:9 dialect: i32 (let)
+  local +6:13 named: Result<i32, string> (const)
+  callee +6:21 dialectOf -> @nish.dialectOf
+  callee +11:17 isDialect -> @nish.isDialect
+  local +14:11 tables: JsonSchemaTables (const)
+  callee +14:38 new JsonSchemaTables -> @nish.JsonSchemaTables.constructor
+  local +17:11 builder: JsonSchemaBuilder (const)
+  callee +17:40 new JsonSchemaBuilder -> @nish.JsonSchemaBuilder.constructor
+  callee +25:5 JsonSchemaBuilder.build -> @nish.JsonSchemaBuilder.build
+  callee +30:15 new Schema -> @nish.Schema.constructor
 function cutTo<i32>(a: i32[], n: i32): void -> @nish.cutTo$i32 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8603,6 +8827,29 @@ struct Map<i32, i32> (class) size=56 align=8 exported
   method reserveSlots -> @nish.Map$i32$i32.reserveSlots
   method walkKeys -> @nish.Map$i32$i32.walkKeys
   method walkValues -> @nish.Map$i32$i32.walkValues
+struct Set<string> (class) size=48 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: string[] index=4 offset=24
+  field entryHashes: u32[] index=5 offset=32
+  field walks: u32 index=6 offset=40 initialized
+  constructor -> @nish.Set$str.constructor
+  method probe -> @nish.Set$str.probe
+  method has -> @nish.Set$str.has
+  method add -> @nish.Set$str.add
+  method delete -> @nish.Set$str.delete
+  method clear -> @nish.Set$str.clear
+  method walkOpen -> @nish.Set$str.walkOpen
+  method walkNext -> @nish.Set$str.walkNext
+  method walkClose -> @nish.Set$str.walkClose
+  method keyAt -> @nish.Set$str.keyAt
+  method insertAt -> @nish.Set$str.insertAt
+  method addOne -> @nish.Set$str.addOne
+  method dropOne -> @nish.Set$str.dropOne
+  method rebuild -> @nish.Set$str.rebuild
+  method walkKeys -> @nish.Set$str.walkKeys
 struct Set<i32> (class) size=48 align=8 exported
   field size: i32 index=0 offset=0 initialized
   field slots: u32[] index=1 offset=8
@@ -9285,6 +9532,120 @@ function Map<i32, i32>.walkKeys(this: Map<i32, i32>): i32[] -> @nish.Map$i32$i32
 function Map<i32, i32>.walkValues(this: Map<i32, i32>): i32[] -> @nish.Map$i32$i32.walkValues [exported method instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.constructor(this: Set<string>): void -> @nish.Set$str.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.probe(this: Set<string>, key: string): i64 -> @nish.Set$str.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$str
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<string> -> @nish.probeTable$str
+function Set<string>.has(this: Set<string>, key: string): boolean -> @nish.Set$str.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Set$str.probe
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.Set$str.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Set<string>.probe -> @nish.Set$str.probe
+function Set<string>.add(this: Set<string>, key: string): Set<string> -> @nish.Set$str.add [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  sharedWrite: via nish.Set$str.insertAt
+  escaping: key this
+  calls: nish.Set$str.insertAt nish.Set$str.probe
+  pointer this: size=48 writesThrough=true captured=true passedTo=nish.Set$str.probe#0 nish.Set$str.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<string>.probe -> @nish.Set$str.probe
+  callee +2:7 Set<string>.insertAt -> @nish.Set$str.insertAt
+function Set<string>.delete(this: Set<string>, key: string): boolean -> @nish.Set$str.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Set$str.dropOne nish.Set$str.probe nish.killEntry
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$str.probe#0 nish.Set$str.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<string>.probe -> @nish.Set$str.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Set<string>.dropOne -> @nish.Set$str.dropOne
+function Set<string>.clear(this: Set<string>): void -> @nish.Set$str.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$str nish.truncate$u32
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -7:5 clearSlots -> @nish.clearSlots
+  callee -5:7 clearSlots -> @nish.clearSlots
+  callee -3:7 truncate<string> -> @nish.truncate$str
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Set<string>.walkOpen(this: Set<string>): void -> @nish.Set$str.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.walkNext(this: Set<string>, from: i32): i32 -> @nish.Set$str.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Set<string>.walkClose(this: Set<string>): void -> @nish.Set$str.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.keyAt(this: Set<string>, index: i32, none: string): string -> @nish.Set$str.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.insertAt(this: Set<string>, absent: i64, key: string): void -> @nish.Set$str.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key
+  calls: nish.Set$str.addOne nish.Set$str.rebuild nish.fileAppended nish.storedKey$str nish_array_grow
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$str.addOne#0 nish.Set$str.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<string> -> @nish.storedKey$str
+  callee +2:5 Set<string>.addOne -> @nish.Set$str.addOne
+  callee +5:10 fileAppended -> @nish.fileAppended
+  callee +6:7 Set<string>.rebuild -> @nish.Set$str.rebuild
+function Set<string>.addOne(this: Set<string>): void -> @nish.Set$str.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<string>.dropOne(this: Set<string>): void -> @nish.Set$str.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<string>.rebuild(this: Set<string>): void -> @nish.Set$str.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$str nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:11 used: i32 (const)
+  local -6:11 walking: boolean (const)
+  local -5:11 slots: u32[] (const)
+  callee -5:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -3:7 compactEntries<string> -> @nish.compactEntries$str
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Set<string>.walkKeys(this: Set<string>): string[] -> @nish.Set$str.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Set<i32>.constructor(this: Set<i32>): void -> @nish.Set$i32.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
