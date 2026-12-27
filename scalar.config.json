@@ -1574,6 +1574,18 @@
                           ]
                         }
                       },
+                      "/fsm": {
+                        "type": "page",
+                        "title": "fsm",
+                        "filepath": "docs/reference/fsm.md",
+                        "head": {
+                          "title": "fsm · Nish",
+                          "meta": [{ "property": "og:title", "content": "fsm" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/fsm" }
+                          ]
+                        }
+                      },
                       "/math": {
                         "type": "page",
                         "title": "math",

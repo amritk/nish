@@ -2355,6 +2355,8 @@ const performanceRules = (): string[] => [
   "NL9008",
   "is not proven to be in range for",
   "NL9007",
+  "` is unsafe: nothing checks ",
+  "NL9032",
   "is not provably within",
   "NL9009",
   "is at or beyond the",

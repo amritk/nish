@@ -232,6 +232,13 @@ as the program has the memory a call takes (see below).
 - `validate` holds at most 4,096 subschemas open at once
   (`JSON_SCHEMA_MAX_DEPTH`) and spends at most 16,777,216 steps
   (`JSON_SCHEMA_MAX_WORK`). Past either, the answer is `SCHEMA_UNUSABLE`.
+- `propertyNames` checks a member name of at most 1,048,576 bytes
+  (`JSON_SCHEMA_MAX_NAME_BYTES`). When it meets a longer one, the answer is
+  `SCHEMA_UNUSABLE`, and `reason` is "a member's name is too long to check"
+  unless the steps ran out first. `JsonLimits.maxStringBytes` is the same
+  number by default, and `JsonDocument`'s parse methods refuse a longer name
+  there. A document from `JsonRecoverReader`, from YAML or built with `set` is
+  not held to it, so it can hold such a name.
 - `compile` refuses a schema of more than 100,000 subschemas, one with more
   than 4,096 `$id`s (the whole schema counts as one), one with more than 128
   different patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), one whose patterns
