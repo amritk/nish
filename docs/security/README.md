@@ -277,7 +277,7 @@ the record that found it. The notes below the table name each such finding.
    counted as a fixed Low.
    The client (#480) adds three Lows. TLS-8, a secp256r1 share the client
    could not complete, was closed by `p256Ecdh` and is counted as a fixed
-   Low. TLS-7, no TLS 1.2, 0-RTT or client-side
+   Low. TLS-7, no TLS 1.2 by default, and no 0-RTT or client-side
    resumption, is open by design, and TLS-9, a refusal in the ServerHello's
    own `receive` sealed under the clear state, is open; both are counted as
    open Lows. The carrier's TLS-4, no idle timeout, was closed by
@@ -860,7 +860,7 @@ only.
 | RT-38 | Low | `runtime/runtime-net.c` (`nish_recv_fd`) | On Darwin a descriptor `recvFd` keeps is made close-on-exec by an `fcntl` after `recvmsg`, so a child another thread spawns in between inherits it; Linux marks it in the receive. The window RT-30 records for pipes, recorded rather than reached | — |
 | NURING-12 | Low | `runtime/runtime-net.c` (`nr_close`, `nr_pump`) | A lingering close has no deadline: a peer that keeps its window shut holds the slot, up to 256 KiB of unsent bytes and the pool buffers carrying them (at most 368 KiB by a reading of the code, untested); bounded by the set's slots, and a full set ends lingering closes | — |
 | NURING-13 | Low | `runtime/runtime-uring.c` (`ur_top_up`), `runtime/runtime-net.c` (`nr_dispatch`) | Accepts stay queued whether or not the program calls `tcpAccept`, so the listen backlog no longer bounds held peers; bounded by the set's slots (NURING-6) | — |
-| TLS-7 | Low | `std/net/tls/client.ts` | TLS 1.2 and below are refused by design (`protocol_version`, or `illegal_parameter` for the downgrade sentinel), and an opt-in TLS 1.2 client is planned by the owner's decision with that default unchanged; 0-RTT and client resumption are not offered | — |
+| TLS-7 | Low | `std/net/tls/client.ts` | TLS 1.2 is spoken only when a program asks for it (`allowTls12`, or fetch's `minTlsVersion`), under the profile of [tls12.md](tls12.md); by default it is refused (`protocol_version`, or `illegal_parameter` for the downgrade sentinel), and TLS 1.1 and below always are; 0-RTT and client resumption are not offered | — |
 | TLS-9 | Low | `std/net/tls/record-client.ts` (`fail`, `pump`) | A handshake that fails within the `receive` that delivered the ServerHello seals its fatal alert in the clear, before the client's handshake write keys are installed | — |
 | CT-16 | Low | `tests/run.js` | The check reads `clang -O2` for the baseline CPU and `x86-64-v3` (the one level `--cpu` accepts). CI reads no other level: others were read once, by hand, with `tests/ct-asm-runtime.js`'s `--fixtures` and `--modules-at`. Documented in [`docs/LANGUAGE.md`](../reference/language/builtins.md#constant-time-ctselect-and-cteq) | — |
 | JSON-2 | Low | `std/json-tokenizer.ts` (`reset`, `JsonTokEnd`) | A window ending within 64 bytes of 2^31 − 1 is refused so that no offset can overflow; no test reaches it, since it takes a 2 GiB array | — |

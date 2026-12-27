@@ -12,7 +12,9 @@ those RFCs; functions are cited by name.
 **Result.** No Critical, High or Medium finding, and none open. TLS12-1 (Low),
 that no check read the optimised code for these modules' wipes, is fixed. A program reaches
 the handshake only by setting `TlsClientConfig.allowTls12`, which is false by
-default; `nish/net/tls-tcp` and `nish/net/fetch` do not set it yet.
+default. `nish/net/fetch` sets it when `HttpOptions.minTlsVersion` is
+`TLS_VERSION_1_2`, also not the default ([`fetch.md`](fetch.md)), and
+`TlsTcpClient` takes it in the configuration it is given.
 
 ## Scope
 
@@ -84,6 +86,7 @@ AES-128-GCM only.
 | A message out of its place is refused | `receive` | `link/net_tls_client_refusals: exits with 0 and stdout matches expected.out` ("no Certificate", "no ServerKeyExchange", "a second CertificateRequest", "a second ServerHello", "a Finished in the clear") |
 | The server's Finished is compared in full, in constant time | `receive` | `link/net_tls_client_refusals: exits with 0 and stdout matches expected.out` ("a Finished of 11 bytes", "a Finished of other bytes", "the client's own Finished sent back") |
 | The master secret does not outlive the server's Finished, or a wipe | `receive`, `wipe` | `link/net_tls12_client: exits with 0 and stdout matches expected.out` ("and is gone once it verified", "leaves no master secret") |
+| Each suite works against OpenSSL, over x25519 and P-256, and with an RSA key that signs PKCS#1 v1.5; what OpenSSL can be told to do outside the profile is refused | `Tls12ClientHandshake`, reached through `nish/net/fetch` | `fetch-tls12: … from openssl s_server -tls1_2 answers fetchSync's client and fetch`, one for each suite; `fetch-tls12: openssl s_server -tls1_2 with … is refused` (CBC, RSA key exchange, P-384, no extended master secret) |
 | Every wipe of a secret, a key, an IV, verify data, a PRF block or a nonce is in the optimised code | `wipe`, `secureZero` and `aesKeyWipe` are volatile stores | `tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)` |
 | No module adds a panic site a peer could reach | every index and sum is proven | `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)`: the file has no row for any of the three modules, so each may have none |
 
