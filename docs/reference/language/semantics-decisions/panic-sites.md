@@ -139,7 +139,7 @@ checker disagree):
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
-| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and it warns (NL9032); nothing is checked |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and in the root package it warns (NL9032); nothing is checked |
 | `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
 | `oom` | yes | every allocation can fail and no guard in the source prevents it |
 

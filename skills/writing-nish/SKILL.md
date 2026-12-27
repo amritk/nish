@@ -43,7 +43,7 @@ nish --help                       # every flag
   or a guard that proves nothing (one whose `else` returns a made-up value the
   caller cannot tell from a real one) to make the error go away. Importing a
   `nish:unsafe` function that can break memory, such as `uncheckedGet`, warns
-  (NL9032): report the warning, do not silence it.
+  in the root package (NL9032): report the warning, do not silence it.
 - When it compiles, check the native build against the TypeScript reading:
   `nish program.ts --emit-ts out/` then `node out/entry.ts`; Node needs the
   `nish` package resolvable from `out/` (`npm install --no-save

@@ -93,9 +93,10 @@ break memory. The program still compiles.
 
 The one about memory is NL9032, at an import of `uncheckedGet` or another
 function of [`nish:unsafe`](../builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
-that can break it. It has no faster form to name: it says what the import takes on.
+that can break it. It has no faster form to name: it says what the import takes on,
+and its rule is in that section.
 
-Each kind has a heading of its own below. First, the rules they share.
+Each kind in the table has a heading of its own below. First, the rules they share.
 
 **Performance warnings are the one diagnostic that is not an error** (WP15 §8).
 The compiler reports one whenever it had to take a slow path and a faster one

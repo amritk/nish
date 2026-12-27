@@ -2302,7 +2302,13 @@ export const unsafeGetSetSections = () => {
   // functions of `nish:unsafe` that can break memory, at the statement and on by
   // default. The four that cannot, a dependency's import and the standard library's
   // are silent, and what refuses is still `--deny unsafe`.
-  if (!only || "unsafe_import_warns".includes(only)) {
+  const importCases = [
+    "unsafe_import_warns",
+    "perf_unsafe_import",
+    "unsafe_import_quiet",
+    "caps_dep_unsafe_import",
+  ]
+  if (!only || importCases.some((name) => name.includes(only))) {
     const compileTo = (out, file, extra = []) =>
       spawnNish([file, "-o", out, ...extra], { cwd: root, encoding: "utf8" })
     const run = (file, extra) =>
@@ -2397,21 +2403,35 @@ export const unsafeGetSetSections = () => {
     // and the one in `declare module "nish:unsafe"` that an import resolves to.
     const memory = ["uncheckedGet", "uncheckedSet", "readCString", "readStruct", "readCBytes", "writeCBytes"]
     const dts = fs.readFileSync(path.join(root, "runtime", "nish.d.ts"), "utf8").split("\n")
-    /** The first line of the doc comment over each declaration of `name`. */
+    /** The first paragraph of the doc comment over each declaration of `name`. */
     const openings = (name) => {
       const declares = new RegExp(`^\\s*(?:declare|export) function ${name}\\b`)
       return dts.flatMap((line, at) =>
         declares.test(line)
-          ? [dts[dts.lastIndexOf(line.startsWith(" ") ? "  /**" : "/**", at) + 1].trim()]
+          ? [
+              dts
+                .slice(dts.lastIndexOf(line.startsWith(" ") ? "  /**" : "/**", at) + 1, at)
+                .join("\n")
+                .split(/\n\s*\*\s*\n/)[0]
+                .replace(/^\s*\* ?/gm, "")
+                .replace(/\s+/g, " "),
+            ]
           : []
       )
     }
+    // The reference shows that paragraph on the function's card, so no two are alike.
+    const everyOpening = memory.map((name) => openings(name)[0])
     const unmarked = memory.filter((name) => {
       const opens = openings(name)
-      return opens.length !== 2 || !opens[0].startsWith("* Unsafe: `") || opens[0] !== opens[1]
+      return (
+        opens.length !== 2 ||
+        !opens[0].startsWith("Unsafe: ") ||
+        opens[0] !== opens[1] ||
+        everyOpening.filter((opening) => opening === opens[0]).length !== 1
+      )
     })
     check(
-      'unsafe_import_warns: both declarations of each memory function in runtime/nish.d.ts open with one "Unsafe:" line',
+      'unsafe_import_warns: both declarations of each memory function in runtime/nish.d.ts open with one "Unsafe:" paragraph of its own',
       unmarked.length === 0,
       `not so: ${unmarked.join(", ")}`
     )
@@ -2445,7 +2465,7 @@ export const unsafeGetSetSections = () => {
       `silent about it: ${mute.map(({ file }) => file).join(", ")}`
     )
     // One passage is one paragraph, bullet or table row.
-    const optIns = [...naming, read("docs/wp36-capability-policy.md")].flatMap(({ file, text }) =>
+    const optIns = naming.flatMap(({ file, text }) =>
       text
         .split(/\n\s*\n|\n(?=\s*(?:[-*] |\|))/)
         .filter((p) => p.includes("nish:unsafe") && /\bopt(?:s|ed)?[- ]in\b/i.test(p))

@@ -30,9 +30,10 @@ The attacker does not write the program and does not choose its flags.
 
 The programmer is honest but writes ordinary code: a length taken from a
 header, a name returned from a directory listing, a task spawned on a record. A
-finding is a program the compiler accepts, without `uncheckedGet` or
-`uncheckedSet`, whose run reads or writes outside an object, reads freed
-memory, races, or reaches LLVM undefined behaviour because of a check the
+finding is a program the compiler accepts, without a function of `nish:unsafe`
+that can break memory (`uncheckedGet`, `uncheckedSet`, `readCString`,
+`readStruct`, `readCBytes` and `writeCBytes`), whose run reads or writes
+outside an object, reads freed memory, races, or reaches LLVM undefined behaviour because of a check the
 compiler removed or an attribute it emitted.
 
 Signed overflow was undefined behaviour by the language's own rule when this
@@ -44,12 +45,12 @@ checked panic (`docs/LANGUAGE.md`, "Semantics decisions"): every signed
 so the proofs that lean on a step not passing `INT_MAX` hold because the step
 panics instead, and no `nsw` the compiler writes is an assumption.
 
-An import of `uncheckedGet`, `uncheckedSet`, `readCString`, `readStruct`,
-`readCBytes` or `writeCBytes` in a module of the root package warns (NL9032),
-so an author who takes a program out of this threat model is told at the line
+An import of one of those six functions in a module of the root package warns
+(NL9032), so an author who takes a program out of this threat model is told at the line
 that does it. That is all the warning does. It tells the author and stops
 nobody: it refuses nothing, moves no exit code and goes away under
-`--no-warn-performance`. It says nothing of a dependency the root package granted
+`--no-warn-performance`, and `nish run`, whose stderr is the program's, prints
+no performance warning at all. It says nothing of a dependency the root package granted
 `unsafe`, nor of the standard library's own imports. What refuses is
 `--deny unsafe`, and the root's grant for a dependency.
 

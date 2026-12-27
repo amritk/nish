@@ -2949,7 +2949,7 @@ Every module of the program's own package is held to no panic by default:
 every place it could stop with a panic is an error (NL2457) until a proof
 removes it. Four kinds are allowed, because no guard removes them or the
 module opted in: `oom` (out of memory), `unchecked` (an unchecked `nish:unsafe`
-read or write, whose import warns),
+read or write, whose import warns in your own package),
 `misuse` (a `nish:panic` call, allowed unless `--deny-misuse` is passed) and
 `map-seed` (a `Map` or `Set` key's secret, drawn before `main`).
 `--allow-panics` relaxes
@@ -3053,8 +3053,8 @@ built.
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows
 them (as `"allowed": true` sites) and a call into them is never refused. The
-import warns (NL9032, exit 0), as an import of `readCString`, `readStruct`,
-`readCBytes` or `writeCBytes` does; the `wrapping*` functions and `cErrno` do
+import warns in your own package (NL9032, exit 0), as an import of `readCString`,
+`readStruct`, `readCBytes` or `writeCBytes` does; the `wrapping*` functions and `cErrno` do
 not. Do not import one to silence a refusal: write the guard the message names:
 
 <!-- nish:ok --deny-panics -->
@@ -3084,7 +3084,7 @@ whole chain to the builtin; nothing changes in a program
 that keeps to it ([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-capability-policy)). Under an
 allowlist `exit` is a capability like the others, and `unsafe` can be denied
 but never allowed: importing `nish:unsafe` is the opt-in, and importing a
-function of it that can break memory warns (NL9032).
+function of it that can break memory warns in your own package (NL9032).
 
 <!-- nish:err NL2459 --deny fs.read -->
 ```ts

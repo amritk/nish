@@ -370,8 +370,8 @@ export const main = (): i32 => {
 When wrapping is what you want — a hash, a checksum, a random-number
 generator — use an unsigned type, whose arithmetic always wraps, or the
 `wrappingAdd`, `wrappingSub` and `wrappingMul` functions from `nish:unsafe`.
-Importing a function of `nish:unsafe` that can break memory warns; these three
-cannot, so importing them does not:
+Importing a function of `nish:unsafe` that can break memory warns in your own
+package; these three cannot, so importing them does not:
 
 <!-- nish:ok -->
 ```ts

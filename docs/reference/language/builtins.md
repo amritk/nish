@@ -608,8 +608,8 @@ module of the package by default, the `"nish".noPanic` list under
 as `unchecked` sites with `"allowed": true`, because they cannot panic and
 the import has already said, at the top of the module, that an index out of
 range is the author's to rule out ([The no-panic scope](semantics-decisions/the-no-panic-scope.md),
-`deny_panics_unsafe`). It needs no flag, and it warns (next). `readCString`
-and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
+`deny_panics_unsafe`). It needs no flag, and it warns in the root package
+(next). `readCString` and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
 (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
 `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
 refuses a call to either. `readCBytes` is an `array-length` site, which a

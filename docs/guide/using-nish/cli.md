@@ -565,8 +565,9 @@ The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
 and `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, which copy C
 memory, have no export, so a program that calls one does not run under Node.
-Importing one of those four, `uncheckedGet` or `uncheckedSet` in your own
-package warns, because each can break memory.
+When `nish` compiles your own package, an import of one of those four, of
+`uncheckedGet` or of `uncheckedSet` from `nish:unsafe` warns, because each can
+break memory.
 
 The `nish:term` functions are written as imports from `nish/runtime` too, and
 they resolve. Under Node, `isTerminal` and `terminalSize` answer, and
@@ -1041,8 +1042,8 @@ a test that reaches the site, a `const` bound to an integer literal (never a
 answers, and a loop counting down from `s.length` under `end > 0`. A call to
 `readCString` or `readStruct` from `nish:unsafe` is refused there: each
 tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-removes. (Importing either also warns, in either mode.) So is a descriptor wait
-from `nish:async`
+removes. (Importing either in your own package also warns, with
+`--allow-panics` or without.) So is a descriptor wait from `nish:async`
 (`readable`, `writable` and their `Within` forms), which exits when the
 system's poller fails
 ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).

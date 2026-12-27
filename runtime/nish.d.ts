@@ -1086,9 +1086,9 @@ declare function misuse(message: string): never;
 // `nish:` export is, but `nish` refuses a call to any of the ten that is not
 // imported from `nish:unsafe`: the import is the module's visible opt-in, and
 // one that names a function that can break memory warns, NL9032, in a module of
-// the root package. Those six open "Unsafe:" below and say what the caller must
-// hold true, as their copies in `declare module "nish:unsafe"` do. The refusal
-// reads `` `uncheckedGet` is a `nish:unsafe` function and is called only through
+// the root package. Those six open "Unsafe:" below, with what each does and what
+// the caller must hold true, as their copies in `declare module "nish:unsafe"`
+// do. The refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only through
 // an import of it `` (NL2456). An import may rename (`as`) and cannot be
 // shadowed; a user function of the same name, with no import, is the user's.
 // Every import and call is a recorded fact in `--emit-checked`. In
@@ -1096,7 +1096,8 @@ declare function misuse(message: string): never;
 // and it warns all the same.
 
 /**
- * Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+ * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+ * but not including `xs.length`.
  *
  * `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
  * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
@@ -1117,7 +1118,8 @@ declare function misuse(message: string): never;
  */
 declare function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
 /**
- * Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+ * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+ * to but not including `xs.length`.
  *
  * `xs[i] = v` with no bounds check: undefined behaviour when `i` is out of
  * range. A statement. The array holds numbers, as for `uncheckedGet` (NL2455),
@@ -1180,7 +1182,7 @@ declare function wrappingSub<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
 /**
- * Unsafe: `p` must point to live text that a `NUL` byte ends.
+ * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
  *
  * The `NUL`-terminated bytes at `p`, copied into a new string of the program's
  * own: undefined behaviour unless `p` is a live C string, since nothing proves
@@ -1211,7 +1213,8 @@ declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function readCString(p: CPtr): string;
 /**
- * Unsafe: `p` must point to a live C struct that the class describes.
+ * Unsafe: copies the C struct at `p`, which must be live and one the class
+ * describes.
  *
  * A copy of the C struct at `p`, in a new instance of the `declare class` the
  * call's context names: `const lc: Lconv = readStruct(localeconv())`. A type
@@ -1257,7 +1260,7 @@ declare function readStruct<T>(p: CPtr): T;
  */
 declare function cErrno(): i32;
 /**
- * Unsafe: `p` must point to at least `n` live bytes.
+ * Unsafe: copies the `n` bytes at `p`, which must all be live.
  *
  * The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
  * undefined behaviour unless `n` readable bytes are there, since nothing
@@ -1287,7 +1290,8 @@ declare function cErrno(): i32;
  */
 declare function readCBytes(p: CPtr, n: i32): u8[];
 /**
- * Unsafe: `p` must point to at least `src.length` bytes the program may write.
+ * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+ * program may write.
  *
  * Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
  * `src.length` writable bytes are there, since nothing proves the pointer or
@@ -4513,7 +4517,8 @@ declare module "nish:panic" {
  */
 declare module "nish:unsafe" {
   /**
-   * Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+   * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+   * but not including `xs.length`.
    *
    * `xs[i]` with no bounds check: the same GEP and load, with no `len` load,
    * no compare and no branch to the bounds panic. A call moves no length, so
@@ -4529,7 +4534,8 @@ declare module "nish:unsafe" {
    */
   export function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
   /**
-   * Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+   * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+   * to but not including `xs.length`.
    *
    * `xs[i] = v` with no bounds check; a statement. It is a write of `xs` for
    * every rule that asks, the parallel-body rule included.
@@ -4572,7 +4578,7 @@ declare module "nish:unsafe" {
    */
   export function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
   /**
-   * Unsafe: `p` must point to live text that a `NUL` byte ends.
+   * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
    *
    * The `NUL`-terminated bytes at `p`, copied into a new string by
    * `@nish.ffi.str`, the scan-and-copy a `string` result of a
@@ -4585,7 +4591,8 @@ declare module "nish:unsafe" {
    */
   export function readCString(p: CPtr): string;
   /**
-   * Unsafe: `p` must point to a live C struct that the class describes.
+   * Unsafe: copies the C struct at `p`, which must be live and one the class
+   * describes.
    *
    * A copy of the C struct at `p` in a new instance of the `declare class` the
    * call's context names (`const lc: Lconv = readStruct(localeconv())`), so C
@@ -4608,7 +4615,7 @@ declare module "nish:unsafe" {
    */
   export function cErrno(): i32;
   /**
-   * Unsafe: `p` must point to at least `n` live bytes.
+   * Unsafe: copies the `n` bytes at `p`, which must all be live.
    *
    * The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
    * its buffer straight after. It reads and allocates, and is native only.
@@ -4621,7 +4628,8 @@ declare module "nish:unsafe" {
    */
   export function readCBytes(p: CPtr, n: i32): u8[];
   /**
-   * Unsafe: `p` must point to at least `src.length` bytes the program may write.
+   * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+   * program may write.
    *
    * Every byte of `src`, copied to `p`. It allocates nothing, never panics,
    * and is native only.

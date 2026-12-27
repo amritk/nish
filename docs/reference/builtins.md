@@ -356,13 +356,13 @@ The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a b
 
 <scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
 
-Unsafe: `p` must point to at least `n` live bytes.
+Unsafe: copies the `n` bytes at `p`, which must all be live.
 
 </scalar-card>
 
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
-Unsafe: `p` must point to live text that a `NUL` byte ends.
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 </scalar-card>
 
@@ -386,7 +386,7 @@ Up to `len` bytes of stdin into `buf[off, off + len)`, never blocking. stdin is 
 
 <scalar-card title="read​Struct" icon="phosphor/regular/function" href="#readstruct">
 
-Unsafe: `p` must point to a live C struct that the class describes.
+Unsafe: copies the C struct at `p`, which must be live and one the class describes.
 
 </scalar-card>
 
@@ -632,13 +632,13 @@ Up to `n` datagrams in as few system calls as the kernel allows: message `i` is 
 
 <scalar-card title="unchecked​Get" icon="phosphor/regular/function" href="#uncheckedget">
 
-Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Set" icon="phosphor/regular/function" href="#uncheckedset">
 
-Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
@@ -728,7 +728,7 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 <scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
 
-Unsafe: `p` must point to at least `src.length` bytes the program may write.
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the program may write.
 
 </scalar-card>
 
@@ -2918,7 +2918,7 @@ the file to read.
 
 ### readCBytes
 
-Unsafe: `p` must point to at least `n` live bytes.
+Unsafe: copies the `n` bytes at `p`, which must all be live.
 
 The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
 undefined behaviour unless `n` readable bytes are there, since nothing
@@ -2966,7 +2966,7 @@ a new array of the `n` bytes.
 
 ### readCString
 
-Unsafe: `p` must point to live text that a `NUL` byte ends.
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's
 own: undefined behaviour unless `p` is a live C string, since nothing proves
@@ -3128,7 +3128,8 @@ the count, 0 at end of stream, or -11 when nothing is waiting.
 
 ### readStruct
 
-Unsafe: `p` must point to a live C struct that the class describes.
+Unsafe: copies the C struct at `p`, which must be live and one the class
+describes.
 
 A copy of the C struct at `p`, in a new instance of the `declare class` the
 call's context names: `const lc: Lconv = readStruct(localeconv())`. A type
@@ -4794,7 +4795,8 @@ the bytes sent, or a negative errno: -11 when the send buffer is full; -22 also 
 
 ### uncheckedGet
 
-Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+but not including `xs.length`.
 
 `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
 which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
@@ -4836,7 +4838,8 @@ the element at `i`.
 
 ### uncheckedSet
 
-Unsafe: `i` must be in range, from 0 up to but not including `xs.length`.
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+to but not including `xs.length`.
 
 `xs[i] = v` with no bounds check: undefined behaviour when `i` is out of
 range. A statement. The array holds numbers, as for `uncheckedGet` (NL2455),
@@ -5348,7 +5351,8 @@ how many bytes; `0 <= len` and `off + len <= bytes.length`.
 
 ### writeCBytes
 
-Unsafe: `p` must point to at least `src.length` bytes the program may write.
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+program may write.
 
 Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
 `src.length` writable bytes are there, since nothing proves the pointer or

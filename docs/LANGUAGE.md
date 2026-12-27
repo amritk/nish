@@ -11893,8 +11893,8 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   as `unchecked` sites with `"allowed": true`, because they cannot panic and
   the import has already said, at the top of the module, that an index out of
   range is the author's to rule out ([The no-panic scope](#the-no-panic-scope),
-  `deny_panics_unsafe`). It needs no flag, and it warns (next). `readCString`
-  and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
+  `deny_panics_unsafe`). It needs no flag, and it warns in the root package
+  (next). `readCString` and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
   (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
   `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
   refuses a call to either. `readCBytes` is an `array-length` site, which a
@@ -18798,9 +18798,10 @@ break memory. The program still compiles.
 
 The one about memory is NL9032, at an import of `uncheckedGet` or another
 function of [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
-that can break it. It has no faster form to name: it says what the import takes on.
+that can break it. It has no faster form to name: it says what the import takes on,
+and its rule is in that section.
 
-Each kind has a heading of its own below. First, the rules they share.
+Each kind in the table has a heading of its own below. First, the rules they share.
 
 **Performance warnings are the one diagnostic that is not an error** (WP15 §8).
 The compiler reports one whenever it had to take a slow path and a faster one
@@ -20074,7 +20075,7 @@ checker disagree):
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
-| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and it warns (NL9032); nothing is checked |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and in the root package it warns (NL9032); nothing is checked |
 | `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
 | `oom` | yes | every allocation can fail and no guard in the source prevents it |
 
@@ -20906,9 +20907,9 @@ performance warning about the same check is not printed beside the error.
 
 #### Opting out at one place
 
-- **A `nish:unsafe` import is the opt-in, and it warns** (NL9032). `uncheckedGet`
-  and `uncheckedSet` are reached only through `import { … } from "nish:unsafe"` at the top of the
-  module that calls them, which is the module's word, visible where a reader
+- **A `nish:unsafe` import is the opt-in, and in the root package it warns**
+  (NL9032). `uncheckedGet` and `uncheckedSet` are reached only through
+  `import { … } from "nish:unsafe"` at the top of the module that calls them, which is the module's word, visible where a reader
   looks first, that its indexes are in range. So the scope allows them, as
   `unchecked` sites with `"allowed": true`, and a call into a function whose
   only unproven sites are `unchecked` is not a `call` site at all, from inside
