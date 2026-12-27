@@ -320,16 +320,16 @@ const slowly = (t: Suite): void => {
   whole(t, "a slow reader", a, 0, statusOf(0), escaped(0))
 }
 
-/** Four calls at once, every one answered before a byte of any leaves. */
-const together = (t: Suite): void => {
+/** Four calls to `method` at once, every one answered before a byte of any leaves: each has a status of its own, and a status message too unless they are `Bare`. */
+const together = (t: Suite, name: string, method: string): void => {
   const c = new WindowClient(new WindowRig(16))
   for (let k: i32 = 0; k < 4; k++) {
-    c.call("Full", "", 0)
+    c.call(method, "", 0)
   }
-  t.ok("four calls at once: all are taken", c.taken(4))
-  t.ok("four calls at once: every answer ends", c.drain(0, 7))
+  t.ok(`${name}: all are taken`, c.taken(4))
+  t.ok(`${name}: every answer ends`, c.drain(0, 7))
   for (let k: i32 = 0; k < 4; k++) {
-    whole(t, `four calls at once, call ${k}`, c.answers[k], k, statusOf(k), escaped(k))
+    whole(t, `${name}, call ${k}`, c.answers[k], k, statusOf(k), method === "Bare" ? "" : escaped(k))
   }
 }
 
@@ -340,7 +340,9 @@ const inTurn = (t: Suite): void => {
     const bare: boolean = k === 1
     c.call(bare ? "Bare" : "Full", "", 0)
     t.ok(`one after another, call ${k}: it is taken`, c.taken(k + 1))
-    t.ok(`one after another, call ${k}: at the same index`, c.rig.indexes[k] === c.rig.indexes[0])
+    if (k > 0) {
+      t.ok(`one after another, call ${k}: at the first one's index`, c.rig.indexes[k] === c.rig.indexes[0])
+    }
     t.ok(`one after another, call ${k}: the answer ends`, c.drain(k, 50))
     whole(t, `one after another, call ${k}`, c.answers[k], k, statusOf(k), bare ? "" : escaped(k))
   }
@@ -362,7 +364,8 @@ const afterReset = (t: Suite): void => {
 /** A call at the index of one whose deadline passed while its messages waited. */
 const afterDeadline = (t: Suite): void => {
   const c = new WindowClient(new WindowRig(4))
-  const first: Answer = c.call("Late", "30m", 0)
+  // The messages must be queued before this passes, however slow the machine.
+  const first: Answer = c.call("Late", "500m", 0)
   t.ok("after a deadline: the first call is taken", c.taken(1))
   for (let turn: i32 = 0; turn < TURNS && c.rig.late.length > 0; turn++) {
     c.turn()
@@ -379,7 +382,8 @@ const afterDeadline = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite("grpc window")
   slowly(t)
-  together(t)
+  together(t, "four calls at once", "Full")
+  together(t, "four calls at once with no status message", "Bare")
   inTurn(t)
   afterReset(t)
   afterDeadline(t)

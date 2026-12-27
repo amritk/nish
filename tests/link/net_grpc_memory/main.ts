@@ -58,9 +58,11 @@ const ENCODED: i32 = 3
 const STREAM: i32 = 4
 const BEGUN: i32 = 5
 const HELD: i32 = 6
-const SUM: i32 = 7
-const ECHO: i32 = 8
-const QUIET: i32 = 9
+const LAPSED: i32 = 7
+const FAILED: i32 = 8
+const SUM: i32 = 9
+const ECHO: i32 = 10
+const QUIET: i32 = 11
 
 /** A status message that is sent as it is, and one that needs escapes and is long enough to outgrow a small buffer. */
 const PLAIN_MESSAGE: string = "no such row"
@@ -73,7 +75,7 @@ class MemoryRig {
   port: i32 = 0
   /** Every reply's message. */
   out: u8[]
-  /** The calls to `Held`, and those to `Quiet` once they have a reply, waiting for their deadline or their client to pass. */
+  /** The calls to `Held` and `Lapsed`, and those to `Quiet` once they have a reply, waiting for their deadline or their client to pass. */
   held: HttpServerRequest[]
   /** Whether the streamed call at each request index is open. */
   open: boolean[]
@@ -91,6 +93,8 @@ class MemoryRig {
     router.add("POST", "/m.S/Stream")
     router.add("POST", "/m.S/Begun")
     router.add("POST", "/m.S/Held")
+    router.add("POST", "/m.S/Lapsed")
+    router.add("POST", "/m.S/Failed")
     const sum = router.addRoute("POST", "/m.S/Sum")
     const echo = router.addRoute("POST", "/m.S/Echo")
     const quiet = router.addRoute("POST", "/m.S/Quiet")
@@ -138,6 +142,8 @@ class MemoryRig {
         if (r.route === QUIET) {
           this.grpc.finish(r, GRPC_OK, "")
           this.open[r.index] = false
+        } else if (r.route === LAPSED) {
+          this.send(r)
         } else {
           this.reply(r)
         }
@@ -162,6 +168,10 @@ class MemoryRig {
     this.grpc.reply(r, this.out, ZERO, toI32(this.out.length))
   }
 
+  private send(r: HttpServerRequest): void {
+    this.grpc.send(r, this.out, ZERO, toI32(this.out.length))
+  }
+
   /** Answers a call whose request is one message. */
   private answer(r: HttpServerRequest): void {
     if (this.grpc.call(r) === GRPC_CALL) {
@@ -180,15 +190,20 @@ class MemoryRig {
           break
         case STREAM:
           for (let k: i32 = 0; k < 3; k++) {
-            this.grpc.send(r, this.out, ZERO, toI32(this.out.length))
+            this.send(r)
           }
           this.grpc.finish(r, GRPC_OK, "")
           break
         case BEGUN:
-          this.grpc.send(r, this.out, ZERO, toI32(this.out.length))
+          this.send(r)
           this.grpc.finish(r, GRPC_INTERNAL, LONG_MESSAGE)
           break
+        case FAILED:
+          this.send(r)
+          this.grpc.fail(r, GRPC_NOT_FOUND, PLAIN_MESSAGE)
+          break
         case HELD:
+        case LAPSED:
           this.hold(r)
           return
         default:
@@ -214,7 +229,7 @@ class MemoryRig {
       }
       if (got === GRPC_MESSAGE) {
         if (r.route === QUIET) {
-          this.grpc.send(r, this.out, ZERO, toI32(this.out.length))
+          this.send(r)
           this.hold(r)
           return
         }
@@ -260,6 +275,13 @@ class MemoryClient {
   ended: i32 = 0
   /** How many DATA bytes have arrived. */
   data: i32 = 0
+  /** The sum of every byte of every header block that has arrived, the `date` values left out: the same for each answer that carries the same head and trailers. */
+  heads: i64 = 0
+  /** The byte `sum` took last, and how many bytes of a `date` value are still to come: -1 before the byte that says. */
+  took: i32 = 0
+  dated: i32 = 0
+  /** Whether the frame being read is a HEADERS frame. */
+  heading: boolean = false
   closed: boolean = false
   /** Every frame as text, while `logging`. */
   log: FrameLog
@@ -323,12 +345,15 @@ class MemoryClient {
     }
   }
 
-  /** Counts the streams `buf[0, n)` ends and the DATA bytes in it. */
+  /** Counts the streams `buf[0, n)` ends and the DATA bytes in it, and sums its header blocks. */
   private frames(n: i32): void {
     let at: i32 = 0
     while (at < n) {
       if (this.left > 0) {
         const piece: i32 = this.left < n - at ? this.left : n - at
+        for (let k: i32 = at; this.heading && k < at + piece; k++) {
+          this.sum(toI32(this.buf[k]))
+        }
         at = at + piece
         this.left = this.left - piece
       } else {
@@ -342,7 +367,8 @@ class MemoryClient {
         this.left = (toI32(this.head[0]) << 16) | (toI32(this.head[1]) << 8) | toI32(this.head[2])
         const type: i32 = toI32(this.head[3])
         const flagged: boolean = (toI32(this.head[4]) & H2_FLAG_END_STREAM) !== 0
-        this.last = flagged && (type === H2_FRAME_DATA || type === H2_FRAME_HEADERS)
+        this.heading = type === H2_FRAME_HEADERS
+        this.last = flagged && (type === H2_FRAME_DATA || this.heading)
         if (type === H2_FRAME_DATA) {
           this.data = this.data + this.left
         }
@@ -352,6 +378,24 @@ class MemoryClient {
         this.last = false
       }
     }
+  }
+
+  /**
+   * Adds one byte of a header block to `heads`, unless it belongs to a `date`
+   * value, which changes with the second. The server writes that field as a
+   * literal without indexing whose name is entry 33 of the static table: the
+   * bytes 15 and 18, then the value's length under a Huffman flag (RFC 7541 §6.2.2).
+   */
+  private sum(b: i32): void {
+    if (this.dated < 0) {
+      this.dated = b & 127
+    } else if (this.dated > 0) {
+      this.dated = this.dated - 1
+    } else {
+      this.heads = this.heads + toI64(b)
+      this.dated = this.took === 15 && b === 18 ? -1 : 0
+    }
+    this.took = b
   }
 
   /** Turns the server's loop until it has answered `done` calls and, unless they were cancelled, ended `ended` streams. */
@@ -450,15 +494,16 @@ const measure = (t: Suite, shape: Shape): void => {
   t.ok(right ? `${shape.name}: answered` : `${shape.name}: answered (got ${answer})`, right)
   c.logging = false
   const each: i32 = c.data
+  const head: i64 = c.heads
   const few: boolean = right && c.run(shape, FEW)
   const before: i64 = rssKib()
   const many: boolean = few && c.run(shape, MANY - FEW)
   const after: i64 = rssKib()
-  // A held call may be cancelled, or found past its deadline, before its message goes out.
-  const held: boolean = shape.waits || shape.cancels
-  // Every other answer brings as many message bytes as the checked one.
-  t.ok(`${shape.name}: ${MANY} calls answered`, many && (held || c.data === each * (MANY + 1)))
-  if (held) {
+  // A call may be cancelled, or a stream found past its deadline, before its message goes out.
+  const varies: boolean = shape.cancels || !shape.ends
+  // Every other answer brings the message bytes, the head and the status of the checked one, whatever its date.
+  t.ok(`${shape.name}: ${MANY} calls answered`, many && (varies || (c.data === each * (MANY + 1) && c.heads === head * toI64(MANY + 1))))
+  if (shape.waits || shape.cancels) {
     // A call that arrives past its deadline is never held. Half of them held is still growth the ceiling catches.
     t.ok(`${shape.name}: the program held them`, c.rig.waited >= MANY / 2)
   }
@@ -485,6 +530,9 @@ export const main = (): i32 => {
   for (const b of malformed) {
     turned.push(b)
   }
+  // A message whose last byte never comes.
+  const cut: u8[] = messages(1, 0, 2)
+  cut.pop()
 
   measure(t, new Shape("unary", "Unary", "", one, "grpc-status=0"))
   measure(t, new Shape("client streaming", "Sum", "", three, "grpc-status=0"))
@@ -495,6 +543,7 @@ export const main = (): i32 => {
   measure(t, new Shape("a malformed message", "Unary", "", malformed, "grpc-status=13"))
   measure(t, new Shape("a malformed message, streamed", "Echo", "", malformed, "grpc-status=13"))
   measure(t, new Shape("a malformed message after a reply", "Echo", "", turned, "grpc-status=13"))
+  measure(t, new Shape("a stream that ends inside a message", "Echo", "", cut, "grpc-status=13"))
   measure(t, new Shape("a compressed message", "Unary", "", compressed, "grpc-status=12"))
   measure(t, new Shape("a compressed message, streamed", "Echo", "", compressed, "grpc-status=12"))
   measure(t, new Shape("a message over the limit", "Unary", "", long, "grpc-status=8"))
@@ -504,10 +553,14 @@ export const main = (): i32 => {
   const late = new Shape("a deadline passed before the reply", "Held", "3m", one, "grpc-status=4")
   late.waits = true
   measure(t, late)
+  const lapsed = new Shape("a deadline passed before the first message", "Lapsed", "3m", one, "grpc-status=4")
+  lapsed.waits = true
+  measure(t, lapsed)
   measure(t, new Shape("a status", "Status", "", one, "grpc-status=5"))
   measure(t, new Shape("a status with a message", "Plain", "", one, "grpc-status=5 grpc-message=no such row"))
   measure(t, new Shape("a status with a long, escaped message", "Encoded", "", one, "grpc-status=13 grpc-message="))
   measure(t, new Shape("a status with a message after a reply", "Begun", "", one, "grpc-status=13 grpc-message="))
+  measure(t, new Shape("a failure after a reply", "Failed", "", one, "grpc-status=5 grpc-message=no such row"))
   measure(t, new Shape("another content type", "Unary", "", one, ":status=415", "text/plain"))
   measure(t, new Shape("another content type, streamed", "Echo", "", one, ":status=415", "text/plain"))
   const quiet = new Shape("a deadline passed in a stream", "Quiet", "3m", one, "grpc-status=4")

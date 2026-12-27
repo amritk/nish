@@ -23,29 +23,46 @@ PASS  four calls at once, call 3: every byte of its messages
 PASS  four calls at once, call 3: nothing past the window
 PASS  four calls at once, call 3: its status
 PASS  four calls at once, call 3: its message
+PASS  four calls at once with no status message: all are taken
+PASS  four calls at once with no status message: every answer ends
+PASS  four calls at once with no status message, call 0: every byte of its messages
+PASS  four calls at once with no status message, call 0: nothing past the window
+PASS  four calls at once with no status message, call 0: its status
+PASS  four calls at once with no status message, call 0: its message
+PASS  four calls at once with no status message, call 1: every byte of its messages
+PASS  four calls at once with no status message, call 1: nothing past the window
+PASS  four calls at once with no status message, call 1: its status
+PASS  four calls at once with no status message, call 1: its message
+PASS  four calls at once with no status message, call 2: every byte of its messages
+PASS  four calls at once with no status message, call 2: nothing past the window
+PASS  four calls at once with no status message, call 2: its status
+PASS  four calls at once with no status message, call 2: its message
+PASS  four calls at once with no status message, call 3: every byte of its messages
+PASS  four calls at once with no status message, call 3: nothing past the window
+PASS  four calls at once with no status message, call 3: its status
+PASS  four calls at once with no status message, call 3: its message
 PASS  one after another, call 0: it is taken
-PASS  one after another, call 0: at the same index
 PASS  one after another, call 0: the answer ends
 PASS  one after another, call 0: every byte of its messages
 PASS  one after another, call 0: nothing past the window
 PASS  one after another, call 0: its status
 PASS  one after another, call 0: its message
 PASS  one after another, call 1: it is taken
-PASS  one after another, call 1: at the same index
+PASS  one after another, call 1: at the first one's index
 PASS  one after another, call 1: the answer ends
 PASS  one after another, call 1: every byte of its messages
 PASS  one after another, call 1: nothing past the window
 PASS  one after another, call 1: its status
 PASS  one after another, call 1: its message
 PASS  one after another, call 2: it is taken
-PASS  one after another, call 2: at the same index
+PASS  one after another, call 2: at the first one's index
 PASS  one after another, call 2: the answer ends
 PASS  one after another, call 2: every byte of its messages
 PASS  one after another, call 2: nothing past the window
 PASS  one after another, call 2: its status
 PASS  one after another, call 2: its message
 PASS  one after another, call 3: it is taken
-PASS  one after another, call 3: at the same index
+PASS  one after another, call 3: at the first one's index
 PASS  one after another, call 3: the answer ends
 PASS  one after another, call 3: every byte of its messages
 PASS  one after another, call 3: nothing past the window
@@ -73,4 +90,4 @@ PASS  after a deadline: every byte of its messages
 PASS  after a deadline: nothing past the window
 PASS  after a deadline: its status
 PASS  after a deadline: its message
-grpc window: 75 passed, 0 failed, 0 skipped
+grpc window: 92 passed, 0 failed, 0 skipped

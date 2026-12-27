@@ -25,6 +25,9 @@ PASS  a malformed message, streamed: at most 96 KiB more at 10000 calls than at 
 PASS  a malformed message after a reply: answered
 PASS  a malformed message after a reply: 10000 calls answered
 PASS  a malformed message after a reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a stream that ends inside a message: answered
+PASS  a stream that ends inside a message: 10000 calls answered
+PASS  a stream that ends inside a message: at most 96 KiB more at 10000 calls than at 1000
 PASS  a compressed message: answered
 PASS  a compressed message: 10000 calls answered
 PASS  a compressed message: at most 96 KiB more at 10000 calls than at 1000
@@ -47,6 +50,10 @@ PASS  a deadline passed before the reply: answered
 PASS  a deadline passed before the reply: 10000 calls answered
 PASS  a deadline passed before the reply: the program held them
 PASS  a deadline passed before the reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a deadline passed before the first message: answered
+PASS  a deadline passed before the first message: 10000 calls answered
+PASS  a deadline passed before the first message: the program held them
+PASS  a deadline passed before the first message: at most 96 KiB more at 10000 calls than at 1000
 PASS  a status: answered
 PASS  a status: 10000 calls answered
 PASS  a status: at most 96 KiB more at 10000 calls than at 1000
@@ -59,6 +66,9 @@ PASS  a status with a long, escaped message: at most 96 KiB more at 10000 calls 
 PASS  a status with a message after a reply: answered
 PASS  a status with a message after a reply: 10000 calls answered
 PASS  a status with a message after a reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a failure after a reply: answered
+PASS  a failure after a reply: 10000 calls answered
+PASS  a failure after a reply: at most 96 KiB more at 10000 calls than at 1000
 PASS  another content type: answered
 PASS  another content type: 10000 calls answered
 PASS  another content type: at most 96 KiB more at 10000 calls than at 1000
@@ -77,4 +87,4 @@ PASS  a cancelled stream: answered
 PASS  a cancelled stream: 10000 calls answered
 PASS  a cancelled stream: the program held them
 PASS  a cancelled stream: at most 96 KiB more at 10000 calls than at 1000
-grpc memory: 79 passed, 0 failed, 0 skipped
+grpc memory: 89 passed, 0 failed, 0 skipped

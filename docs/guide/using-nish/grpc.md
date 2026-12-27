@@ -176,6 +176,9 @@ pieces is put together in a buffer that grows up to `maxMessage`. The server
 keeps that buffer for later calls and gives it back only when it stops, one
 for each request it can hold (`HttpServerLimits.requests`). Those two limits,
 not the number of calls, bound what one `GrpcServer` keeps in these buffers.
+Each of those requests also keeps room for the longest status message sent
+from it, percent-encoded, which `maxMessage` does not bound: keep the messages
+you give `fail` and `finish` short.
 For streaming clients you do not trust, set `maxMessage` to the
 largest message your methods read.
 
