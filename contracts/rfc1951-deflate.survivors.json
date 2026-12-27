@@ -182,6 +182,16 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 326,
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 327,
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 337,
       "reason": "An offset or a length of -1 gets past this test, and the check on the range in `compressRange` then refuses it."
     },
@@ -219,6 +229,11 @@
       "file": "std/compress/deflate.ts",
       "line": 364,
       "reason": "How deflateMatchLength reads the end of a match: eight bytes at a time and then one at a time find the same length at every split, and the range tests are false for every input."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 369,
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -272,7 +287,22 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 568,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 569,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 570,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 571,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -287,6 +317,16 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 592,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 602,
+      "reason": "The zero bytes left after the last one is taken. The mutants differ only when none is left, and nothing reads the value then."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 628,
       "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
     },
@@ -298,6 +338,11 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 630,
+      "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 631,
       "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
     },
     {
@@ -347,6 +392,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 668,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 669,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
@@ -367,13 +417,73 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 674,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 680,
       "reason": "The mutant starts wide with a bit set, which at most adds the second pass of the radix sort. The order it ends in is the same."
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 686,
+      "reason": "Which symbols get a code. The mutant also gives one to a symbol that never appears. The code stays complete, and RFC 1951 allows it: the stream is valid and may be longer."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 688,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 689,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 694,
       "reason": "The code for no symbol or one: any second symbol completes it. RFC 1951 lets a compressor give a length to a symbol it does not use, and the properties hold that such a stream decodes."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 697,
+      "reason": "The code for no symbol or one: any second symbol completes it. RFC 1951 lets a compressor give a length to a symbol it does not use, and the properties hold that such a stream decodes."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 698,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 699,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 702,
+      "reason": "Which two symbols get a code when at most one is in use. The mutants give the only symbol in use a one-bit code of its own. RFC 1951 section 3.2.7 allows that for the distance code, and the other two codes of a dynamic block never have fewer than two symbols in use."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 703,
+      "reason": "Which two symbols get a code when at most one is in use. The mutants give the only symbol in use a one-bit code of its own. RFC 1951 section 3.2.7 allows that for the distance code, and the other two codes of a dynamic block never have fewer than two symbols in use."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 705,
+      "reason": "Which two symbols get a code when at most one is in use. The mutants give the only symbol in use a one-bit code of its own. RFC 1951 section 3.2.7 allows that for the distance code, and the other two codes of a dynamic block never have fewer than two symbols in use."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 706,
+      "reason": "The clearing of 33 counts of code lengths. A code length is 1 to 15, so an entry before the first or past the last is one that nothing reads."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 709,
+      "reason": "Which two symbols get a code when at most one is in use. The mutants give the only symbol in use a one-bit code of its own. RFC 1951 section 3.2.7 allows that for the distance code, and the other two codes of a dynamic block never have fewer than two symbols in use."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -387,6 +497,31 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 718,
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 719,
+      "reason": "How many buckets a sort pass clears and adds up. wide is the OR of every frequency, so each byte of it is at least that byte of any one of them, and the counts past the largest one are 0."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 720,
+      "reason": "The start of a loop over the sort's buckets. The mutant starts at the place before the first bucket, where the sort keeps no count."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 735,
+      "reason": "The start of a loop over the sort's buckets. The mutant starts at the place before the first bucket, where the sort keeps no count."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 741,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 745,
       "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
@@ -394,6 +529,26 @@
       "file": "std/compress/deflate.ts",
       "line": 749,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 750,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 756,
+      "reason": "Which array holds the symbols in order of weight after the passes. The mutants read the order of another pass, which gives other weights and so another complete code. RFC 1951 allows it: the stream is valid and may be longer, and no row that reaches the line measures it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 757,
+      "reason": "The loop that splits each sorted entry into its weight and its symbol. The mutant also splits the entry after the last symbol in use, which the arrays have room for and nothing reads."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 759,
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -408,6 +563,11 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 767,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 768,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -432,6 +592,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 776,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 778,
       "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
@@ -452,6 +617,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 787,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 790,
       "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
@@ -459,6 +629,11 @@
       "file": "std/compress/deflate.ts",
       "line": 792,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 793,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -472,6 +647,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 801,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 803,
       "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
@@ -479,6 +659,11 @@
       "file": "std/compress/deflate.ts",
       "line": 812,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 813,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -502,12 +687,22 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 830,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 832,
       "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 833,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 834,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -527,6 +722,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 847,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 859,
       "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
@@ -534,6 +734,11 @@
       "file": "std/compress/deflate.ts",
       "line": 861,
       "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 862,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -552,6 +757,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 872,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 880,
       "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
@@ -559,6 +769,11 @@
       "file": "std/compress/deflate.ts",
       "line": 882,
       "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 883,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -577,8 +792,23 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 891,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 895,
       "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 896,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 903,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -592,7 +822,32 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 912,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 916,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 917,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 922,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 942,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 943,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -867,6 +1122,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 1114,
+      "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 1115,
       "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
@@ -908,6 +1168,16 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1123,
+      "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1124,
+      "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1125,
       "reason": "A scratch array one entry longer is never indexed past the size the code uses, and nothing reads its length except to reject one too short."
     },
     {
@@ -1004,6 +1274,16 @@
       "file": "std/compress/deflate.ts",
       "line": 1164,
       "reason": "The loops that fill the symbol tables. The mutant writes one entry more than any length or distance reads, or moves a range test the loop's own bounds already keep."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1170,
+      "reason": "The table of a symbol's entry. The mutant leaves entry 0 unfilled, and a new array already holds the 0 it would get."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1171,
+      "reason": "The table of a symbol's entry. writeSymbols reads it for 256 and above only, where both sides of the test agree, and compressSmall, which RFC 1951's one-shot exports do not call, reads the rest."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1642,6 +1922,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 1676,
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 1677,
       "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data."
     },
@@ -1877,6 +2162,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 1786,
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 1788,
       "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data."
     },
@@ -2042,6 +2332,16 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 1881,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1882,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 1884,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
@@ -2147,6 +2447,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 1921,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 1923,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
@@ -2163,6 +2468,201 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1926,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1927,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1928,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1929,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1930,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1941,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1942,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1943,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1944,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1945,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1947,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1948,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1949,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1950,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1951,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1952,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1953,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1955,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1956,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1957,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1958,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1959,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1960,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1965,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1966,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1967,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1968,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1970,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1971,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1972,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1973,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1974,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1975,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1976,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1978,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1979,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1980,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1981,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1982,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 1983,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
@@ -2228,6 +2728,26 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2004,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2006,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2008,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2009,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2011,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
@@ -2312,6 +2832,26 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2033,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2035,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2036,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2038,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2039,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
@@ -2348,6 +2888,26 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2050,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2052,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2054,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2055,
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2057,
       "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
@@ -2737,6 +3297,96 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2293,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2294,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2295,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2310,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2315,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2317,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2322,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2324,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2328,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2335,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2336,
+      "reason": "The length of a run of equal code lengths. RFC 1951 lets a compressor split a run anywhere, and a block has at most 316 lengths, so a limit of 319 to 321 is never what ends one. The mutants that read past the block's own lengths need a first block of 16,384 tokens and more data than the 2^20 bytes a row's buffer holds, so tests/link/std_compress_deflate_bounds is what fails under them."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2337,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2346,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2348,
+      "reason": "A block's code lengths written as another valid run of the symbols of RFC 1951 section 3.2.7, or an entry past the last symbol, which nothing reads. The lengths it spells are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2350,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2357,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2362,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2382,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2383,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
@@ -2797,6 +3447,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2420,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2421,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
@@ -2812,13 +3467,168 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2427,
+      "reason": "The limit on a code length or the number of codes counted. The mutants still give a complete code within the limit of RFC 1951 section 3.2.7, so the stream is valid and may be longer, and no row that reaches the line measures it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2428,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2429,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2433,
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2440,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2441,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2442,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2443,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2444,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2445,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2446,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2448,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2458,
+      "reason": "The number of length codes the header holds. The loop always replaces the start value, because deflateLengths names at least one symbol."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2461,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2462,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2465,
+      "reason": "The length of a symbol's code. The mutant counts every symbol at 15 bits, more than a fixed code ever takes, so the block is written with the fixed codes or stored. Both are valid."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2470,
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2473,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2474,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2476,
+      "reason": "The limit on a code length or the number of codes counted. The mutants still give a complete code within the limit of RFC 1951 section 3.2.7, so the stream is valid and may be longer, and no row that reaches the line measures it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2478,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2479,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2482,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2484,
+      "reason": "The number of distance codes the header holds. The loop always replaces the start value, because deflateLengths names at least one symbol."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2487,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2488,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2502,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2503,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2504,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2505,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2506,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2507,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2509,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2838,6 +3648,16 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2519,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2521,
+      "reason": "The limit on a code length or the number of codes counted. The mutants still give a complete code within the limit of RFC 1951 section 3.2.7, so the stream is valid and may be longer, and no row that reaches the line measures it."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2522,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -2877,6 +3697,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2540,
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2543,
       "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
@@ -2894,6 +3719,11 @@
       "file": "std/compress/deflate.ts",
       "line": 2550,
       "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2553,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2957,6 +3787,21 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2579,
+      "reason": "The test of whether the block fits in out. The mutants that differ refuse a block that would fill out to its last byte. The out buffer of a row has far more room than its stream takes."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2580,
+      "reason": "The refusal of a range test that lets the bounds prover drop a check. The values it tests are inside the range for every input, so it is never reached."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2583,
+      "reason": "The test of whether the block fits in out. The mutants that differ refuse a block that would fill out to its last byte. The out buffer of a row has far more room than its stream takes."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2584,
       "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
@@ -2964,6 +3809,11 @@
       "file": "std/compress/deflate.ts",
       "line": 2590,
       "reason": "The header of a fixed block that is not the last. No row's compression writes one."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2596,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2982,6 +3832,11 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2609,
+      "reason": "When the header's bits are written out. The mutants write them a little earlier or later, and the bytes are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2619,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
@@ -2994,6 +3849,11 @@
       "file": "std/compress/deflate.ts",
       "line": 2623,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2625,
+      "reason": "When the header's bits are written out. The mutants write them a little earlier or later, and the bytes are the same."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -3022,7 +3882,52 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2669,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2670,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2671,
+      "reason": "A test of the output index. The generated test writes out at index 5, so it cannot reach a store at index 0. tests/link/std_compress_sweep writes there and fails under the mutants that refuse it. The other values are inside the range for every input."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2672,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2673,
+      "reason": "The test of whether the block fits in out. The mutants that differ refuse a block that would fill out to its last byte. The out buffer of a row has far more room than its stream takes."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2674,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2675,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2677,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2688,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2689,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
@@ -3032,8 +3937,53 @@
     },
     {
       "file": "std/compress/deflate.ts",
+      "line": 2697,
+      "reason": "Whether a token's bytes are stored eight at a time or one by one. The bytes are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2700,
+      "reason": "A variable that is set again before it is read."
+    },
+    {
+      "file": "std/compress/deflate.ts",
       "line": 2702,
       "reason": "Token 256 never occurs among a block's literals, so both sides of the comparison agree."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2723,
+      "reason": "A test of the output index. The generated test writes out at index 5, so it cannot reach a store at index 0. tests/link/std_compress_sweep writes there and fails under the mutants that refuse it. The other values are inside the range for every input."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2724,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2725,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2727,
+      "reason": "Whether a token's bytes are stored eight at a time or one by one. The bytes are the same."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2728,
+      "reason": "A test of the output index. The generated test writes out at index 5, so it cannot reach a store at index 0. tests/link/std_compress_sweep writes there and fails under the mutants that refuse it. The other values are inside the range for every input."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2734,
+      "reason": "A test of the output index. The generated test writes out at index 5, so it cannot reach a store at index 0. tests/link/std_compress_deflate_bounds writes there and fails under the mutants that refuse it. The other values are inside the range for every input."
+    },
+    {
+      "file": "std/compress/deflate.ts",
+      "line": 2736,
+      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
     },
     {
       "file": "std/compress/deflate.ts",

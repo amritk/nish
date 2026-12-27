@@ -10,6 +10,8 @@ const link = (names) => names.map((name) => `tests/link/${name}/main.ts`)
 const DECLARES =
   "buildRle, rlePut and writeSymbols of Deflater take other parameters, so the three declarations this module makes of them differ"
 
+const FIELDS = "Deflater holds other scratch arrays, so the C header lists other fields for it"
+
 export const declared = [
   ...entries("coded.ll", DECLARES, link(["net_fetch_async_coding", "net_http_fetch"])),
   ...entries(
@@ -22,6 +24,7 @@ export const declared = [
       "net_grpc_memory",
       "net_grpc_window",
       "net_http3_file_date",
+      "net_http3_file_date_f64",
       "net_http_fetch",
       "net_http_fetch_no_panic",
       "net_relay_no_poll",
@@ -33,4 +36,5 @@ export const declared = [
     ])
   ),
   ...entries("main.ll", DECLARES, link(["std_gzip_small"])),
+  ...entries("main.h", FIELDS, link(["std_gzip_small", "wp68_be_load"])),
 ]
