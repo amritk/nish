@@ -19,6 +19,7 @@ const NEW_PROGRAMS = [
   "tests/cases/arr_reduce_generic.ts",
   "tests/cases/arr_reduce_resize.ts",
   "tests/cases/port_rec_slot_store_find.ts",
+  "tests/link/arr_find_mask/main.ts",
 ]
 
 /** Programs that link std/crypto/mldsa.ts, whose private function is named `reduce`, beside std/array.ts. */
