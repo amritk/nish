@@ -5031,19 +5031,18 @@ function splitParams(list: string): string[] -> @splitParams
   local +2:7 comma: i32 (let)
   callee +4:14 trimSpaces -> @trimSpaces
   callee +8:12 trimSpaces -> @trimSpaces
-function withoutConst(spelling: string): string -> @withoutConst
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: spelling
-  calls: nish_panic_slice nish_str_at nish_str_new
+function isQualifier(word: string): boolean -> @isQualifier
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
   stackSites=0 stackLocals=0
 function typedefWord(spelling: string): string -> @typedefWord
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: spelling
-  calls: nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new withoutConst
+  calls: isQualifier nish_str_index_of nish_str_index_of_from typeWords
   stackSites=0 stackLocals=0
-  local +0:9 bare: string (const)
-  callee +0:16 withoutConst -> @withoutConst
-  local +1:9 space: i32 (const)
+  local +0:14 word: string (const)
+  callee +0:22 typeWords -> @typeWords
+  callee +1:10 isQualifier -> @isQualifier
 function elementSpelling(spelling: string): string -> @src_tools_c_import_c_import$.elementSpelling
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: spelling

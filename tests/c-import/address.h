@@ -125,3 +125,15 @@ extern struct address_pairs address_paired[2];
 // A nullability word beside the typedef does not hide what it names.
 typedef int *volatile address_slot;
 extern address_slot _Nonnull address_slots[2];
+// Nor does `restrict`, which clang writes before the name wherever the header
+// has it: not for a pointer to an array, nor for one to a scalar.
+extern restrict address_row_slot address_restrict_rows[2];
+extern address_row_slot restrict address_restrict_rows_after[2];
+extern const restrict address_row_slot address_restrict_rows_const[2];
+struct address_restrict_row { restrict address_row_slot rows[2]; };
+extern struct address_restrict_row address_restrict_rows_held[2];
+typedef restrict address_row_slot address_restrict_slot;
+extern address_restrict_slot address_restrict_rows_named[2];
+extern restrict address_slot address_restrict_slots[2];
+// Bound: the pointers are `restrict` and not `volatile`.
+extern restrict address_row_ptr address_restrict_plain[2];

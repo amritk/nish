@@ -31,6 +31,7 @@ export declare const address_rows_direct: CAddress
 export declare const address_rows_named: CAddress
 export declare const address_row_makers: CAddress
 export declare const address_rows_held: CAddress
+export declare const address_restrict_plain: CAddress
 
 export declare function address_reserved(p: CPtr): i32
 
@@ -89,4 +90,11 @@ export declare function address_reserved(p: CPtr): i32
  *   struct address_pairs: field `pair` is an unnamed struct, union or enum
  *   address_paired: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
  *   address_slots: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_restrict_rows: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_restrict_rows_after: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_restrict_rows_const: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   struct address_restrict_row: field `rows` is an array of a pointer to an array
+ *   address_restrict_rows_held: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_restrict_rows_named: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
+ *   address_restrict_slots: an array of elements that are or may be `volatile`, which a load the optimizer may merge cannot read
  */

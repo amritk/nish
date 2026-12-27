@@ -893,21 +893,33 @@ const splitParams = (list: string): string[] => {
   return out
 }
 
-/** `spelling` without a leading `const`. */
-const withoutConst = (spelling: string): string =>
-  spelling.startsWith("const ") ? spelling.slice(6) : spelling
+/** Whether `word` qualifies a C type rather than naming one. */
+const isQualifier = (word: string): boolean =>
+  word === "const" ||
+  word === "volatile" ||
+  word === "restrict" ||
+  word === "__restrict" ||
+  word === "_Nonnull" ||
+  word === "_Nullable" ||
+  word === "_Nullable_result" ||
+  word === "_Null_unspecified"
 
 /**
  * The typedef that `spelling` may be a use of, without the qualifiers clang
- * writes on either side (`hook _Nonnull const`), or `spelling` itself when it
- * has a declarator. A tag's first word is a keyword, which names no typedef.
+ * writes on either side (`const restrict hook _Nonnull`), or `spelling` itself
+ * when it has a declarator. A tag's first word is a keyword, which names no
+ * typedef.
  */
 const typedefWord = (spelling: string): string => {
-  const bare = withoutConst(spelling)
-  const space = bare.indexOf(" ")
-  return space < 0 || bare.indexOf("*") >= 0 || bare.indexOf("(") >= 0 || bare.indexOf("[") >= 0
-    ? bare
-    : bare.slice(0, space)
+  if (spelling.indexOf("*") >= 0 || spelling.indexOf("(") >= 0 || spelling.indexOf("[") >= 0) {
+    return spelling
+  }
+  for (const word of typeWords(spelling)) {
+    if (!isQualifier(word)) {
+      return word
+    }
+  }
+  return spelling
 }
 
 /** What the array `spelling` holds, or `spelling` itself when it has no brackets. */
