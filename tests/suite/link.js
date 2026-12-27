@@ -9651,6 +9651,15 @@ export const stdJsonRecoverSections = async () => {
         }
         return r
       }
+      /** The certificates a `dump-trust-settings` names, or null when it gives no answer. */
+      const holds = (r) => {
+        const none = `${r.stdout}${r.stderr}`.includes("No Trust Settings were found")
+        return r.status === 0 || (none && r.status !== null)
+          ? [...r.stdout.matchAll(/^Cert \d+: (.*)$/gm)].map(([, name]) => name).sort()
+          : null
+      }
+      // What the admin domain held before this section, for its end to match.
+      const heldBefore = holds(sudo(["dump-trust-settings", "-d"]))
       let server = null
       try {
         // A configuration file rather than `-addext`, which not every LibreSSL has.
@@ -9813,10 +9822,9 @@ export const stdJsonRecoverSections = async () => {
         if (server !== null) {
           server.kill("SIGKILL")
         }
-        // On CI's runners one call here has run into its timeout, for a reason
-        // not known. So the machine's own lists decide, before and after: a
-        // removal killed by its timeout passes only if what it was to remove is
-        // gone, and any other failure still fails.
+        // The machine's own lists decide, before and after: a removal killed by
+        // its timeout passes only if what it was to remove is gone, and any
+        // other failure still fails.
         options.timeout = 20000
         const timedOut = (r) => r.error?.code === "ETIMEDOUT"
         const calls = []
@@ -9824,6 +9832,11 @@ export const stdJsonRecoverSections = async () => {
           const start = Date.now()
           const r = run()
           calls.push({ what, ms: Date.now() - start, r })
+          if (timedOut(r)) {
+            // The timeout reaches `sudo`, and a `security` it left running could
+            // hold up the next one. Only this section's calls name `home`.
+            spawnSync("sudo", ["-n", "/usr/bin/pkill", "-KILL", "-f", home], options)
+          }
           return r
         }
         /** A command that only lists, asked once more when it times out. */
@@ -9854,18 +9867,58 @@ export const stdJsonRecoverSections = async () => {
         // The settings first: the admin domain lists only certificates it finds
         // in a keychain, so a setting left behind would not show afterwards.
         const added = [...installed]
-        const withSetting = [...settled]
+        // The last setting made goes first, so that the one which empties the
+        // domain is not the one that did so before.
+        const withSetting = [...settled].reverse()
+        const heldNow = () => holds(list("dump-trust-settings", "-d"))
+        // On CI's runners the `remove-trusted-cert` that would leave the admin
+        // domain empty hangs, whichever root it is for, and no other has. Why is
+        // not known. So where the domain was empty before, the last setting goes
+        // another way, and `security`'s own removal is the last resort. The list
+        // decides which way worked, so one that fails is only reported.
+        const empty = file("empty.plist")
+        fs.writeFileSync(
+          empty,
+          [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+            '<plist version="1.0"><dict><key>trustList</key><dict/>',
+            "<key>trustVersion</key><integer>1</integer></dict></plist>",
+            "",
+          ].join("\n")
+        )
+        const adminSettings = "/Library/Security/Trust Settings/Admin.plist"
+        const emptyDomain = (ca) => {
+          const ways = [
+            ["trust-settings-import", () => sudo(["trust-settings-import", "-d", empty])],
+            ["rm Admin.plist", () => spawnSync("sudo", ["-n", "/bin/rm", adminSettings], options)],
+            [`remove-trusted-cert ${ca}`, () => distrust(ca)],
+          ]
+          for (const [what, way] of ways) {
+            timed(what, way)
+            if (heldNow()?.length === 0) {
+              console.log(`NOTE  keychain-roots: the admin domain was emptied by ${what}`)
+              return
+            }
+          }
+        }
         const settings = takeBack(
           withSetting,
-          (ca) => timed(`remove-trusted-cert ${ca}`, () => distrust(ca)),
+          (ca) => {
+            const held = heldBefore?.length === 0 ? heldNow() : null
+            if (held?.length === 1 && held[0] === `nish trust test ${ca} ${process.pid}`) {
+              emptyDomain(ca)
+            } else {
+              timed(`remove-trusted-cert ${ca}`, () => distrust(ca))
+            }
+          },
           () => {
-            const r = list("dump-trust-settings", "-d")
-            const none = `${r.stdout}${r.stderr}`.includes("No Trust Settings were found")
-            return r.status === 0 || (none && !timedOut(r))
-              ? withSetting.filter((ca) => r.stdout.includes(`nish trust test ${ca} ${process.pid}`))
-              : null
+            const held = heldNow()
+            return held && withSetting.filter((ca) => held.includes(`nish trust test ${ca} ${process.pid}`))
           }
         )
+        const heldAfter = heldNow()
+        const asBefore = heldBefore !== null && JSON.stringify(heldAfter) === JSON.stringify(heldBefore)
         const sha1 = (ca) =>
           new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint.replaceAll(":", "")
         const certificates = takeBack(
@@ -9886,8 +9939,11 @@ export const stdJsonRecoverSections = async () => {
         const removals = calls.filter(({ what }) => /^(remove|delete)-/.test(what))
         check(
           "keychain-roots: every setting and certificate is taken back",
-          settings.clean && certificates.clean && removals.every(({ r }) => r.status === 0 || timedOut(r)),
-          `settings ${JSON.stringify(settings)}\ncertificates ${JSON.stringify(certificates)}\n${told}`
+          settings.clean &&
+            asBefore &&
+            certificates.clean &&
+            removals.every(({ r }) => r.status === 0 || timedOut(r)),
+          `settings ${JSON.stringify(settings)}, before ${JSON.stringify(heldBefore)}, after ${JSON.stringify(heldAfter)}\ncertificates ${JSON.stringify(certificates)}\n${told}`
         )
         fs.rmSync(home, { recursive: true, force: true })
       }
