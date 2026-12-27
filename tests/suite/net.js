@@ -3223,6 +3223,219 @@ export const netTlsTcpSections = async () => {
     }
   }
 
+  // ---- `HttpOptions.minTlsVersion` against OpenSSL and Node (WP75) -----------------------
+  // `net_http_fetch_tls12` holds the fetches to scripted TLS 1.2 servers; this holds
+  // them to two other implementations. In `ask` mode it fetches each URL with one
+  // `FetchSyncClient`, then with the async `fetch`. `openssl s_server -www` answers
+  // with a page that names the version and suite of the connection it came on.
+  if (dealtHere("tlsClient")) {
+    const dir = path.join(buildDir, "net-fetch-tls12")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "net_http_fetch_tls12", "main.ts"),
+        ...["-o", dir + path.sep, "--link", exe, "--profile", "debug"],
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
+    )
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
+    const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
+    // s_server has no flag that turns the extended master secret off; its configuration file does.
+    fs.writeFileSync(
+      path.join(dir, "no-ems.cnf"),
+      "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = all\n[all]\nOptions = -ExtendedMasterSecret\n"
+    )
+    /** A certificate for `localhost` that the CA signs, with a key made by `key`, in `name`.pem and `name`.key. */
+    const issue = (name, key, serial) => [
+      ["req", "-new", ...key, "-keyout", `${name}.key`, "-out", `${name}.csr`, "-subj", "/CN=localhost"],
+      [
+        ...["x509", "-req", "-in", `${name}.csr`, "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", serial],
+        ...["-days", "2", "-extfile", "leaf.ext", "-out", `${name}.pem`],
+      ],
+    ]
+    const pki = [
+      [
+        ...["req", "-x509", ...p256, "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=nish test CA"],
+        ...["-days", "2", "-addext", "basicConstraints=critical,CA:TRUE"],
+        ...["-addext", "keyUsage=critical,keyCertSign"],
+      ],
+      ...issue("ecdsa", p256, "2"),
+      ...issue("rsa", ["-newkey", "rsa:2048", "-nodes"], "3"),
+    ].map(openssl)
+    const ready = built.status === 0 && pki.every((r) => r.status === 0)
+    if (
+      check(
+        "fetch-tls12: the program builds and openssl makes its certificates",
+        ready,
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
+      )
+    ) {
+      /** What `ask` prints for `urls` with `minTlsVersion` set to `version`, and its exit status. */
+      const ask = (version, urls) =>
+        new Promise((resolve) => {
+          const child = spawn(exe, ["ask", "ca.pem", version, ...urls], {
+            cwd: dir,
+            env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+          let out = ""
+          let err = ""
+          child.stdout.on("data", (chunk) => (out += chunk))
+          child.stderr.on("data", (chunk) => (err += chunk))
+          const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+          child.on("close", (status) => {
+            clearTimeout(killer)
+            resolve({ status, out, err })
+          })
+        })
+      /** What `ask` prints for each of `versions` against one s_server holding `leaf` and started with `flags` and `env`. */
+      const askOpenssl = async (leaf, flags, versions, env = {}) => {
+        const server = spawn(
+          "openssl",
+          ["s_server", "-accept", "0", "-www", "-cert", `${leaf}.pem`, "-key", `${leaf}.key`, ...flags],
+          { cwd: dir, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] }
+        )
+        const killer = setTimeout(() => server.kill("SIGKILL"), 60000)
+        const ended = new Promise((resolve) => server.on("close", resolve))
+        let log = ""
+        server.stderr.on("data", (chunk) => (log += chunk))
+        const port = await new Promise((resolve) => {
+          server.stdout.on("data", (chunk) => {
+            log += chunk
+            const m = /ACCEPT \S*:(\d+)\n/.exec(log)
+            if (m !== null) {
+              resolve(Number(m[1]))
+            }
+          })
+          server.on("close", () => resolve(0))
+        })
+        const answers = []
+        for (const version of versions) {
+          answers.push(
+            port === 0 ? { status: -1, out: "", err: "" } : await ask(version, [`https://localhost:${port}/`])
+          )
+        }
+        server.kill("SIGKILL")
+        await ended
+        clearTimeout(killer)
+        const said = answers.map((a) => `exit ${a.status}\n${a.out}\n${a.err}`).join("\n")
+        return { answers, said: `${said}\nserver: ${log}` }
+      }
+      /** Whether both clients got a page that says it came over `version` with `suite`. */
+      const served = (got, version, suite) =>
+        got.status === 0 &&
+        /^sync 200 /m.test(got.out) &&
+        /^async 200 /m.test(got.out) &&
+        [...got.out.matchAll(/^New, (\S+), Cipher is (\S+)$/gm)].map((m) => `${m[1]} ${m[2]}`).join() ===
+          `${version} ${suite},${version} ${suite}`
+      const refused = (got) => got.status === 0 && got.out === "sync tls\nasync tls\n"
+      const suites = ["ecdsa", "rsa"].flatMap((leaf) =>
+        ["AES128-GCM-SHA256", "AES256-GCM-SHA384", "CHACHA20-POLY1305"].map((aead) => ({
+          leaf,
+          suite: `ECDHE-${leaf.toUpperCase()}-${aead}`,
+        }))
+      )
+      // Each case has a server and a client of its own, so they run side by side.
+      await Promise.all([
+        ...suites.map(async ({ leaf, suite }) => {
+          const got = await askOpenssl(leaf, ["-tls1_2", "-cipher", suite], ["1.2", "1.3"])
+          check(
+            `fetch-tls12: ${suite} from openssl s_server -tls1_2 answers fetchSync's client and fetch`,
+            served(got.answers[0], "TLSv1.2", suite),
+            got.said
+          )
+          check(
+            `fetch-tls12: ${suite} from openssl s_server -tls1_2 is refused with minTlsVersion at its default`,
+            refused(got.answers[1]),
+            got.said
+          )
+        }),
+        ...[
+          { what: "a P-256 key exchange", leaf: "ecdsa", flags: ["-groups", "P-256"] },
+          { what: "an RSA PKCS#1 v1.5 signature", leaf: "rsa", flags: ["-sigalgs", "RSA+SHA256"] },
+        ].map(async ({ what, leaf, flags }) => {
+          const suite = `ECDHE-${leaf.toUpperCase()}-AES128-GCM-SHA256`
+          const got = await askOpenssl(leaf, ["-tls1_2", "-cipher", suite, ...flags], ["1.2"])
+          check(
+            `fetch-tls12: ${what} from openssl s_server -tls1_2 is taken`,
+            served(got.answers[0], "TLSv1.2", suite),
+            got.said
+          )
+        }),
+        ...[
+          { what: "CBC suites only", leaf: "ecdsa", flags: ["-cipher", "ECDHE-ECDSA-AES128-SHA256"] },
+          { what: "RSA key exchange only", leaf: "rsa", flags: ["-cipher", "AES128-GCM-SHA256"] },
+          { what: "P-384 only", leaf: "ecdsa", flags: ["-groups", "P-384"] },
+          {
+            what: "no extended master secret",
+            leaf: "ecdsa",
+            flags: [],
+            env: { OPENSSL_CONF: "no-ems.cnf" },
+          },
+        ].map(async ({ what, leaf, flags, env }) => {
+          const got = await askOpenssl(leaf, ["-tls1_2", ...flags], ["1.2"], env)
+          check(
+            `fetch-tls12: openssl s_server -tls1_2 with ${what} is refused`,
+            refused(got.answers[0]),
+            got.said
+          )
+        }),
+        askOpenssl("ecdsa", ["-ciphersuites", "TLS_AES_128_GCM_SHA256"], ["1.2", "1.3"]).then((got) =>
+          check(
+            "fetch-tls12: openssl s_server with both versions is spoken to over TLS 1.3 whatever minTlsVersion says",
+            got.answers.every((a) => served(a, "TLSv1.3", "TLS_AES_128_GCM_SHA256")),
+            got.said
+          )
+        ),
+      ])
+
+      // Node's own HTTP/2 server, held to TLS 1.2: HTTP/2 over TLS 1.2 (RFC 9113
+      // Section 9.2), and each client keeps its one connection for the second fetch.
+      const faults = []
+      const sessions = new Set()
+      const server = http2.createSecureServer({
+        key: fs.readFileSync(path.join(dir, "ecdsa.key")),
+        cert: fs.readFileSync(path.join(dir, "ecdsa.pem")),
+        maxVersion: "TLSv1.2",
+      })
+      let opened = 0
+      server.on("session", (session) => {
+        session.nth = opened++
+        sessions.add(session)
+        session.on("close", () => sessions.delete(session))
+        session.on("error", (error) => faults.push(error.message))
+      })
+      server.on("sessionError", (error) => faults.push(error.message))
+      server.on("stream", (stream) => {
+        stream.respond({ ":status": 200 })
+        stream.end(`${stream.session.socket.getProtocol()} h2 ${stream.session.nth}`)
+      })
+      const killer = setTimeout(() => server.close(), 60000)
+      await new Promise((resolve) => server.listen(0, "localhost", resolve))
+      const url = `https://localhost:${server.address().port}/`
+      const shared = await ask("1.2", [url, url])
+      check(
+        "fetch-tls12: Node's HTTP/2 server at TLS 1.2 answers both clients, each on one connection",
+        shared.status === 0 &&
+          shared.out ===
+            ["sync", "sync", "async", "async"]
+              .map((how) => `${how} 200 TLSv1.2 h2 ${how === "sync" ? 0 : 1}\n`)
+              .join("") &&
+          faults.length === 0,
+        `exit ${shared.status}; ${JSON.stringify(faults)}\n${shared.out}\n${shared.err}`
+      )
+      for (const session of sessions) {
+        session.destroy()
+      }
+      await new Promise((resolve) => server.close(resolve))
+      clearTimeout(killer)
+    }
+  }
+
   // ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
   // A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
   // and `provesWindow` (src/analysis/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
