@@ -12,8 +12,8 @@ rather than after an audit, so that the audit of the HTTP application layer
 starts from evidence.
 
 Anchors are function names in `std/net/http-server.ts` at the commit that
-resets an HTTP/2 response its client does not take, the last to change it on
-the head that merges this record.
+offers a full HTTP/3 stream nothing until it has room, the last to change it
+on the head that merges this record.
 
 **Result.** The façade parses nothing itself. A request's bytes are read by
 its carrier: the HTTP/1.1 head and body framing by `nish/net/http1-server`
