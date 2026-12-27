@@ -177,6 +177,7 @@ import { Secret, wipe } from "nish:secret"
 import { tryCopyBytes } from "nish/bytes"
 import { base64StdPadEncodeInto } from "nish/crypto/base64url"
 import { SHA256_SIZE } from "nish/crypto/sha256"
+import { Machine } from "nish/fsm"
 import {
   PG_ERR_CLOSED,
   PG_ERR_ENCODING,
@@ -187,9 +188,13 @@ import {
   PG_TARGET_OK,
   PG_POOL_NONE,
   PgConfig,
+  PgEffect,
+  PgEvent,
   PgHandshake,
   PgScramScratch,
+  PgState,
   PgTarget,
+  pgLifecycle,
 } from "nish/net/postgres"
 import { PG_CARRIER_DONE, PG_CARRIER_FAILED, PG_CARRIER_FULL } from "nish/net/postgres-carrier"
 
@@ -306,7 +311,8 @@ const pgAsyncUncount = (n: i32): i32 => (n > 0 ? n - 1 : 0)
  * Authenticated PostgreSQL connections that spawned tasks share. Build one
  * and connect it with `pgAsyncConnect` outside any task; tasks then claim,
  * query and release through the `pgAsync*` functions, and the owner calls
- * `close()` once they are done. It holds no secret: only sockets and numbers.
+ * `close()` once they are done. It holds no secret: only sockets, numbers and
+ * the lifecycle its handshakes run on.
  * The arrays are the functions' bookkeeping, readable for a test or a status
  * page; a program writes none of them.
  */
@@ -388,6 +394,8 @@ export class PgAsyncPool {
   readonly seatGone: u8[]
   /** @internal The hashers `pgAsyncConnect` makes every SCRAM proof with; wiped after each. */
   readonly scram: PgScramScratch = new PgScramScratch()
+  /** @internal The lifecycle every handshake runs on. Null, were its rules ever wrong, connects nothing. */
+  readonly lifecycle: Machine<PgState, PgEvent, PgEffect> | null
   /** Each statement `pgAsyncPrepare` registered: its SQL as UTF-8. */
   readonly statements: u8[][]
   /**
@@ -470,6 +478,8 @@ export class PgAsyncPool {
       panic("nish/net/postgres-async: a PgAsyncPool size out of range")
     }
     this.size = size
+    const lifecycle = pgLifecycle()
+    this.lifecycle = lifecycle.ok ? lifecycle.value : null
     // As `u16`s the lengths need no check: the size is 1 to 64 here, so the
     // most any of them holds is 64 seats of 64 statements.
     const slots: u16 = toU16(size)
@@ -861,7 +871,15 @@ export const pgAsyncConnect = async (
     if (pool.fds[s] >= 0) {
       continue
     }
-    const fd: i32 = await pgAsyncDial(pool.scram, config, password, target, address, pool.connectWaitMs)
+    const fd: i32 = await pgAsyncDial(
+      pool.lifecycle,
+      pool.scram,
+      config,
+      password,
+      target,
+      address,
+      pool.connectWaitMs
+    )
     if (fd < 0) {
       continue
     }
@@ -885,6 +903,7 @@ export const pgAsyncConnect = async (
  * life of a loop in `main` (`tests/link/std_postgres_async_reconnect`).
  */
 const pgAsyncDial = async (
+  lifecycle: Machine<PgState, PgEvent, PgEffect> | null,
   scram: PgScramScratch,
   config: PgConfig,
   password: Secret<u8[]>,
@@ -892,13 +911,16 @@ const pgAsyncDial = async (
   address: u8[],
   waitMs: i32
 ): Promise<i32> => {
+  if (lifecycle === null) {
+    return -1
+  }
   const nonce: u8[] = new Array<u8>(PG_ASYNC_NONCE_BYTES)
   if (crypto.getRandomValues(nonce).isErr()) {
     // No randomness for the SCRAM nonce: nothing is dialled.
     wipe(nonce)
     return -1
   }
-  const handshake = new PgHandshake(config)
+  const handshake = new PgHandshake(config, lifecycle)
   const fd: i32 = target.unix ? unixConnect(target.path) : tcpConnect(address)
   if (fd < 0) {
     wipe(nonce)

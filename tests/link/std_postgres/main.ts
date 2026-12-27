@@ -33,6 +33,7 @@ import {
   PG_NOTICE,
   PG_READY,
   PG_ROW,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { getI32BE, getU16BE, setF64BE, setI64BE } from "nish/bytes";
 import { secret, wipe } from "nish:secret";
@@ -176,9 +177,13 @@ const config = (): PgConfig => {
 };
 
 const open = (c: PgConfig): PgConnection => {
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const password = secret(z("pw"));
   const nonce: u8[] = z(NONCE);
-  const conn = new PgConnection(c, password, nonce);
+  const conn = new PgConnection(c, password, nonce, lifecycle.value);
   wipe(password);
   return conn;
 };
