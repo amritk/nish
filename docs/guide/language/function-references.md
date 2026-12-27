@@ -368,10 +368,10 @@ export const main = (): i32 => {
 A variable that may be `null` is passed once a test such as `h !== null` has
 narrowed it (`NL2760`). A test narrows a variable, not a field or an element,
 so read a nullable one into a `const` (`const f = ops[0]`), narrow the
-`const`, and pass that. And a variable that a later argument of the same call
-assigns, as in `apply(h, k((h = inc)))`, is refused (`NL2761`): the call
-would read it after that assignment, where JavaScript reads it before; read
-it into a `const` first.
+`const`, and pass that. And a variable that an arrow later in the same call
+assigns, as in `apply(h, () => { h = inc; })`, is refused (`NL2761`): the
+call would read it after that assignment, where JavaScript reads it before;
+read it into a `const` first.
 
 The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
