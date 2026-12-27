@@ -30,8 +30,8 @@
  *  both ways, with the server's limits: `TLS_RECORD_IDLE_LIMIT` records in a row
  *  that carry nothing, and `TLS_RECORD_MAX_KEY_UPDATES` KeyUpdates. A
  *  NewSessionTicket is handed to `TlsClient`, which checks and drops it; any
- *  other post-handshake message is `unexpected_message` (no client certificate
- *  is offered, so no CertificateRequest). A stream that ends without
+ *  other post-handshake message is `unexpected_message` (the hello does
+ *  not offer `post_handshake_auth`, so a CertificateRequest too). A stream that ends without
  *  `close_notify` is truncation.
  *
  * **Authentication is the caller's.** At `TlsClient`'s `WAIT_AUTH` the
