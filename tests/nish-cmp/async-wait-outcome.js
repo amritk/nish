@@ -22,7 +22,7 @@ export const declared = [
     program: "tests/link/async_outcome_condition/main.ts",
     file: "exit",
     changelog: WAIT_OUTCOME,
-    why: "the program branches on a bounded wait's answer, which was a boolean and is now a `WaitOutcome` that NL2941 refuses as a condition, so only the reference compiles it",
+    why: "the program branches on a bounded wait's answer, which was a boolean and is now a `WaitOutcome` that NL2944 refuses as a condition, so only the reference compiles it",
   },
   {
     program: "tests/link/std_postgres_async_tls_panic/main.ts",

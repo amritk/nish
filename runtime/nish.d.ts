@@ -6269,7 +6269,11 @@ declare module "nish:async" {
    * reads that answer. Refused under `--emit-ts` (NL4018).
    */
   export enum WaitOutcome {
-    /** The wait could not be made: `fd` is not open, or the poller refused it. */
+    /**
+     * The wait could not be made or kept: `fd` is negative or not open, or the
+     * system refused the poller or its wait. In a cancelled task a negative
+     * `fd` still answers this, and any other `fd` answers `Cancelled`, open or not.
+     */
     Failed = 0,
     /** `fd` is ready, or is a file the poller does not watch, which never blocks. */
     Ready = 1,
@@ -6289,7 +6293,7 @@ declare module "nish:async" {
    *   limit, as `readable` does.
    * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
    *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-   *   it is not a boolean (NL2941).
+   *   it is not a boolean (NL2944).
    */
   export function readableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
@@ -6303,7 +6307,7 @@ declare module "nish:async" {
    *   limit, as `writable` does.
    * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
    *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-   *   it is not a boolean (NL2941).
+   *   it is not a boolean (NL2944).
    */
   export function writableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
@@ -6463,6 +6467,37 @@ declare interface CPtr {
   /** The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. */
   readonly __nishForeignPointer: unique symbol;
 }
+
+/**
+ * `CAddress`: the type of a `declare const` whose C variable is an array. The
+ * name reads as the array's address, a `CPtr` that is never null, and reading
+ * it loads nothing. `readCString` still tests its argument for `null`, so the
+ * example is built with `--allow-panics`.
+ *
+ * ```ts
+ * import { readCString } from "nish:unsafe";
+ *
+ * declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+ *
+ * export function main(): i32 {
+ *   console.log(readCString(sqlite3_version));
+ *   return 0;
+ * }
+ * ```
+ *
+ * The declaration says nothing about the array's length or its elements, so
+ * the program reads them as C documents them: `readCString` for text that ends
+ * in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+ * (`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+ * what it points to; that one is a `CPtr`.
+ *
+ * It is written nowhere else: a local, a parameter or a field that holds the
+ * address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+ * const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+ * an array C left writable. A wasm32 build refuses it, as it does every C
+ * variable.
+ */
+declare interface CAddress extends CPtr {}
 
 /**
  * `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a

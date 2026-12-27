@@ -1496,6 +1496,13 @@ const checkUnary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
  * (TS2632); both are refused here.
  */
 const writeCGlobal = (ctx: CheckContext, target: Node, info: CGlobalInfo): boolean => {
+  if (info.address) {
+    ctx.error(
+      target,
+      `Cannot assign to \`${target.text}\` because it is a \`CAddress\`, the address of a C array, and C assigns no array: \`writeCBytes\` writes the bytes of one C left writable`
+    )
+    return false
+  }
   if (!info.mutable) {
     ctx.error(
       target,
@@ -4606,8 +4613,8 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
       ctx.embeddedRead = unwrapParens(arg).id
     }
     const got =
-      foreign && i < fit.paramTypes.length && ctx.table.isFnRef(fit.paramTypes[i])
-        ? checkCallbackArgument(ctx, arg, scope, fit.paramTypes[i], sig.name)
+      foreign && i < fit.paramTypes.length && namesCallback(ctx, fit.paramTypes[i], arg)
+        ? checkCallbackArgument(ctx, arg, scope, ctx.table.stripNull(fit.paramTypes[i]), sig.name)
         : checkExpression(ctx, arg, scope, fit.paramTypes[i])
     ctx.embeddedRead = -1
     gotTypes.push(got)
@@ -4625,6 +4632,15 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   ctx.program.nodeCallees[expr.id] = fit
   return fit.returnType
 }
+
+/**
+ * Whether `arg`, at a parameter of the type `want` of a `declare function`,
+ * is held to a callback's rules (`checkCallbackArgument`): every argument of a
+ * function-typed parameter but the literal `null` one typed `F | null` takes
+ * (WP99 S25), which is `NULL` and names no function.
+ */
+const namesCallback = (ctx: CheckContext, want: i32, arg: Node): boolean =>
+  ctx.table.isCallback(want) && !(ctx.table.isNullable(want) && unwrapParens(arg).kind === NodeKind.Null)
 
 /**
  * A `CPtr | null` parameter of a `declare function` takes the literal `null`
@@ -4724,8 +4740,8 @@ const checkDirectCall = (
   while (i < args.children.length && i < arity) {
     const want = sig.paramTypes[i]
     const got =
-      sig.foreign() && ctx.table.isFnRef(want)
-        ? checkCallbackArgument(ctx, args.children[i], scope, want, shown)
+      sig.foreign() && namesCallback(ctx, want, args.children[i])
+        ? checkCallbackArgument(ctx, args.children[i], scope, ctx.table.stripNull(want), shown)
         : checkExpression(ctx, args.children[i], scope, want)
     refuseForeignNullable(ctx, sig, i, args.children[i], got, shown)
     if (bad < 0 && got !== T_ERROR && !ctx.table.assignable(got, want)) {

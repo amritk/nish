@@ -846,6 +846,10 @@
     },
     "unmeasured": [
       {
+        "module": "std/async.ts",
+        "reason": "exports only the enum WaitOutcome, which is no value export, and is imported as nish:async, never by its own path; an enum has no panic site"
+      },
+      {
         "module": "std/crypto/pki-roots-host.windows.ts",
         "reason": "a Windows twin: a --link build needs mingw-w64, which only the windows section's runner has; that section links and runs its importer under Wine"
       },

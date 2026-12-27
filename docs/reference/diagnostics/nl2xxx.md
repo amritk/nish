@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 933 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 936 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16661,7 +16661,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+…, and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
 ```
 
 ## NL2883
@@ -17131,7 +17131,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a C variable is a scalar, a `CPtr` or a `declare class`
+…, and a C variable is a scalar, a `CPtr`, a `CAddress` or a `declare class`
 ```
 
 ## NL2928
@@ -17557,10 +17557,34 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+… takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`
 ```
 
 ## NL2942
+
+The message of an error contains:
+
+```log
+` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `
+```
+
+## NL2943
+
+The message of an error contains:
+
+```log
+` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable
+```
+
+## NL2944
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2945
 
 The message of an error contains:
 

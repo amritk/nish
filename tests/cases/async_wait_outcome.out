@@ -1,2 +1,4 @@
 parked: cancelled, again cancelled, refused failed
+parked: closed cancelled
 main: ready, timed out, failed
+main: closed failed

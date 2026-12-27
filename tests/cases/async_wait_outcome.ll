@@ -1,8 +1,11 @@
+; ModuleID = 'tests/cases/async_wait_outcome.ts'
+source_filename = "tests/cases/async_wait_outcome.ts"
+
 %struct.Slot = type { i64 }
 %frame.parked = type { i32, i32, %struct.Slot*, %frame.parked.rest }
-%frame.parked.rest = type { [0 x <2 x i64>], i32, i64, i32, i64, i32, i64, i64 }
+%frame.parked.rest = type { [0 x <2 x i64>], i32, i64, i32, i64, i32, i64, i32, i64, i64 }
 %frame.nish_main = type { i32, i32, %frame.nish_main.rest }
-%frame.nish_main.rest = type { [0 x <2 x i64>], i32, %struct.Slot*, i8*, i32, i64, i32, i64, i32, i64 }
+%frame.nish_main.rest = type { [0 x <2 x i64>], i32, i32, %struct.Slot*, i8*, i32, i64, i32, i64, i32, i64, i32, i64 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"ready\00" }, align 8
@@ -12,9 +15,11 @@
 @.str.4 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"parked: \00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", again \00" }, align 8
 @.str.6 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c", refused \00" }, align 8
-@.str.7 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"127.0.0.1\00" }, align 8
-@.str.8 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"main: \00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c", \00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"parked: closed \00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"127.0.0.1\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"main: \00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c", \00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"main: closed \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.trap()
@@ -100,9 +105,11 @@ async.entry:
   %async.wait.1 = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 4
   %refused.addr = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 5
   %async.wait.2 = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 6
-  %async.spill.0 = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 7
+  %closed.addr = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 7
+  %async.wait.3 = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 8
+  %async.spill.0 = getelementptr inbounds %frame.parked.rest, %frame.parked.rest* %async.rest, i32 0, i32 9
   %async.at = load i32, i32* %async.state
-  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll i32 2, label %wait.poll.1 i32 3, label %wait.poll.2 ]
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll i32 2, label %wait.poll.1 i32 3, label %wait.poll.2 i32 4, label %wait.poll.3 ]
 
 entry:
   %arena.mark = call i64 @nish_arena_mark()
@@ -170,6 +177,27 @@ wait.ready.2:
   %23 = call i8* @nameOf(i32 %22)
   %24 = call i8* @nish_str_concat(i8* %21, i8* %23)
   call void @nish_print(i8* %24)
+  %25 = call i32 @nish_net_close(i32 %fd)
+  %26 = call i64 @nish_async_wait_fd_within(i32 %fd, i32 0, i32 1000)
+  store i64 %26, i64* %async.wait.3
+  br label %wait.poll.3
+
+wait.poll.3:
+  %27 = load i64, i64* %async.wait.3
+  %28 = call i32 @nish_async_poll_outcome(i64 %27)
+  %29 = icmp slt i32 %28, 0
+  br i1 %29, label %wait.pending.3, label %wait.ready.3
+
+wait.pending.3:
+  store i32 4, i32* %async.state
+  br label %async.suspend
+
+wait.ready.3:
+  store i32 %28, i32* %closed.addr, align 4
+  %30 = load i32, i32* %closed.addr, align 4
+  %31 = call i8* @nameOf(i32 %30)
+  %32 = call i8* @nish_str_concat(i8* bitcast ({ i64, [16 x i8] }* @.str.7 to i8*), i8* %31)
+  call void @nish_print(i8* %32)
   %async.reload.0 = load i64, i64* %async.spill.0
   call void @nish_arena_release(i64 %async.reload.0)
   store i32 -1, i32* %async.state
@@ -193,23 +221,37 @@ async.entry:
   %async.rest = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 2
   %async.kids = bitcast %frame.nish_main.rest* %async.rest to i8*
   %fd.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 1
-  %slot.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
-  %async.prev = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
-  %write.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 4
-  %async.wait = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 5
-  %read.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 6
-  %async.wait.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 7
-  %refused.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 8
-  %async.wait.2 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 9
+  %other.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
+  %slot.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
+  %async.prev = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 4
+  %write.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 5
+  %async.wait = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 6
+  %read.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 7
+  %async.wait.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 8
+  %refused.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 9
+  %async.wait.2 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 10
+  %closed.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 11
+  %async.wait.3 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 12
   %async.at = load i32, i32* %async.state
-  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll i32 2, label %wait.poll.1 i32 3, label %wait.poll.2 ]
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll i32 2, label %wait.poll.1 i32 3, label %wait.poll.2 i32 4, label %wait.poll.3 ]
 
 entry:
-  %0 = call i32 @nish_udp_bind(i8* bitcast ({ i64, [10 x i8] }* @.str.7 to i8*), i32 0, i32 0)
+  %0 = call i32 @nish_udp_bind(i8* bitcast ({ i64, [10 x i8] }* @.str.8 to i8*), i32 0, i32 0)
   store i32 %0, i32* %fd.addr, align 4
-  %1 = load i32, i32* %fd.addr, align 4
-  %2 = icmp slt i32 %1, 0
-  br i1 %2, label %if.then, label %if.end
+  %1 = call i32 @nish_udp_bind(i8* bitcast ({ i64, [10 x i8] }* @.str.8 to i8*), i32 0, i32 0)
+  store i32 %1, i32* %other.addr, align 4
+  %2 = load i32, i32* %fd.addr, align 4
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %4 = load i32, i32* %other.addr, align 4
+  %5 = icmp slt i32 %4, 0
+  br label %lor.end
+
+lor.end:
+  %6 = phi i1 [ true, %entry ], [ %5, %lor.rhs ]
+  br i1 %6, label %if.then, label %if.end
 
 if.then:
   store i32 1, i32* %async.answer
@@ -217,95 +259,116 @@ if.then:
   ret i1 true
 
 if.end:
-  %3 = call i8* @nish_alloc_struct(i64 8)
-  %4 = bitcast i8* %3 to %struct.Slot*
-  %5 = getelementptr inbounds %struct.Slot, %struct.Slot* %4, i32 0, i32 0
-  store i64 0, i64* %5, align 8, !tbaa !4
-  store %struct.Slot* %4, %struct.Slot** %slot.addr, align 8
-  %6 = load i32, i32* %fd.addr, align 4
-  %7 = load %struct.Slot*, %struct.Slot** %slot.addr, align 8
-  %8 = call i8* @nish_async_start(i32 0, i64 80, i8** %async.prev)
-  %9 = getelementptr inbounds i8, i8* %8, i64 32
-  %10 = bitcast i8* %9 to { i32, i32, %struct.Slot* }*
-  %11 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %10, i32 0, i32 0
-  store i32 0, i32* %11
-  %12 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %10, i32 0, i32 1
-  store i32 %6, i32* %12
-  %13 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %10, i32 0, i32 2
-  store %struct.Slot* %7, %struct.Slot** %13
-  %14 = call i1 @parked.resume(i8* %9)
-  %15 = load i8*, i8** %async.prev
-  %16 = zext i1 %14 to i32
-  call void @nish_async_settle(i8* %8, i8* %15, i32 %16)
-  %17 = load %struct.Slot*, %struct.Slot** %slot.addr, align 8
-  %18 = getelementptr inbounds %struct.Slot, %struct.Slot* %17, i32 0, i32 0
-  %19 = load i64, i64* %18, align 8, !tbaa !4
-  %20 = call i32 @nish_async_cancel(i64 %19)
-  %21 = icmp ne i32 %20, 0
-  %22 = load i32, i32* %fd.addr, align 4
-  %23 = call i64 @nish_async_wait_fd_within(i32 %22, i32 1, i32 1000)
-  store i64 %23, i64* %async.wait
+  %7 = call i8* @nish_alloc_struct(i64 8)
+  %8 = bitcast i8* %7 to %struct.Slot*
+  %9 = getelementptr inbounds %struct.Slot, %struct.Slot* %8, i32 0, i32 0
+  store i64 0, i64* %9, align 8, !tbaa !4
+  store %struct.Slot* %8, %struct.Slot** %slot.addr, align 8
+  %10 = load i32, i32* %other.addr, align 4
+  %11 = load %struct.Slot*, %struct.Slot** %slot.addr, align 8
+  %12 = call i8* @nish_async_start(i32 0, i64 96, i8** %async.prev)
+  %13 = getelementptr inbounds i8, i8* %12, i64 32
+  %14 = bitcast i8* %13 to { i32, i32, %struct.Slot* }*
+  %15 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %14, i32 0, i32 0
+  store i32 0, i32* %15
+  %16 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %14, i32 0, i32 1
+  store i32 %10, i32* %16
+  %17 = getelementptr inbounds { i32, i32, %struct.Slot* }, { i32, i32, %struct.Slot* }* %14, i32 0, i32 2
+  store %struct.Slot* %11, %struct.Slot** %17
+  %18 = call i1 @parked.resume(i8* %13)
+  %19 = load i8*, i8** %async.prev
+  %20 = zext i1 %18 to i32
+  call void @nish_async_settle(i8* %12, i8* %19, i32 %20)
+  %21 = load %struct.Slot*, %struct.Slot** %slot.addr, align 8
+  %22 = getelementptr inbounds %struct.Slot, %struct.Slot* %21, i32 0, i32 0
+  %23 = load i64, i64* %22, align 8, !tbaa !4
+  %24 = call i32 @nish_async_cancel(i64 %23)
+  %25 = icmp ne i32 %24, 0
+  %26 = load i32, i32* %fd.addr, align 4
+  %27 = call i64 @nish_async_wait_fd_within(i32 %26, i32 1, i32 1000)
+  store i64 %27, i64* %async.wait
   br label %wait.poll
 
 wait.poll:
-  %24 = load i64, i64* %async.wait
-  %25 = call i32 @nish_async_poll_outcome(i64 %24)
-  %26 = icmp slt i32 %25, 0
-  br i1 %26, label %wait.pending, label %wait.ready
+  %28 = load i64, i64* %async.wait
+  %29 = call i32 @nish_async_poll_outcome(i64 %28)
+  %30 = icmp slt i32 %29, 0
+  br i1 %30, label %wait.pending, label %wait.ready
 
 wait.pending:
   store i32 1, i32* %async.state
   br label %async.suspend
 
 wait.ready:
-  store i32 %25, i32* %write.addr, align 4
-  %27 = load i32, i32* %fd.addr, align 4
-  %28 = call i64 @nish_async_wait_fd_within(i32 %27, i32 0, i32 5)
-  store i64 %28, i64* %async.wait.1
+  store i32 %29, i32* %write.addr, align 4
+  %31 = load i32, i32* %fd.addr, align 4
+  %32 = call i64 @nish_async_wait_fd_within(i32 %31, i32 0, i32 5)
+  store i64 %32, i64* %async.wait.1
   br label %wait.poll.1
 
 wait.poll.1:
-  %29 = load i64, i64* %async.wait.1
-  %30 = call i32 @nish_async_poll_outcome(i64 %29)
-  %31 = icmp slt i32 %30, 0
-  br i1 %31, label %wait.pending.1, label %wait.ready.1
+  %33 = load i64, i64* %async.wait.1
+  %34 = call i32 @nish_async_poll_outcome(i64 %33)
+  %35 = icmp slt i32 %34, 0
+  br i1 %35, label %wait.pending.1, label %wait.ready.1
 
 wait.pending.1:
   store i32 2, i32* %async.state
   br label %async.suspend
 
 wait.ready.1:
-  store i32 %30, i32* %read.addr, align 4
-  %32 = call i64 @nish_async_wait_fd_within(i32 -1, i32 1, i32 1000)
-  store i64 %32, i64* %async.wait.2
+  store i32 %34, i32* %read.addr, align 4
+  %36 = call i64 @nish_async_wait_fd_within(i32 -1, i32 1, i32 1000)
+  store i64 %36, i64* %async.wait.2
   br label %wait.poll.2
 
 wait.poll.2:
-  %33 = load i64, i64* %async.wait.2
-  %34 = call i32 @nish_async_poll_outcome(i64 %33)
-  %35 = icmp slt i32 %34, 0
-  br i1 %35, label %wait.pending.2, label %wait.ready.2
+  %37 = load i64, i64* %async.wait.2
+  %38 = call i32 @nish_async_poll_outcome(i64 %37)
+  %39 = icmp slt i32 %38, 0
+  br i1 %39, label %wait.pending.2, label %wait.ready.2
 
 wait.pending.2:
   store i32 3, i32* %async.state
   br label %async.suspend
 
 wait.ready.2:
-  store i32 %34, i32* %refused.addr, align 4
-  %36 = load i32, i32* %write.addr, align 4
-  %37 = call i8* @nameOf(i32 %36)
-  %38 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.8 to i8*), i8* %37)
-  %39 = call i8* @nish_str_concat(i8* %38, i8* bitcast ({ i64, [3 x i8] }* @.str.9 to i8*))
-  %40 = load i32, i32* %read.addr, align 4
+  store i32 %38, i32* %refused.addr, align 4
+  %40 = load i32, i32* %write.addr, align 4
   %41 = call i8* @nameOf(i32 %40)
-  %42 = call i8* @nish_str_concat(i8* %39, i8* %41)
-  %43 = call i8* @nish_str_concat(i8* %42, i8* bitcast ({ i64, [3 x i8] }* @.str.9 to i8*))
-  %44 = load i32, i32* %refused.addr, align 4
+  %42 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.9 to i8*), i8* %41)
+  %43 = call i8* @nish_str_concat(i8* %42, i8* bitcast ({ i64, [3 x i8] }* @.str.10 to i8*))
+  %44 = load i32, i32* %read.addr, align 4
   %45 = call i8* @nameOf(i32 %44)
   %46 = call i8* @nish_str_concat(i8* %43, i8* %45)
-  call void @nish_print(i8* %46)
-  %47 = load i32, i32* %fd.addr, align 4
-  %48 = call i32 @nish_net_close(i32 %47)
+  %47 = call i8* @nish_str_concat(i8* %46, i8* bitcast ({ i64, [3 x i8] }* @.str.10 to i8*))
+  %48 = load i32, i32* %refused.addr, align 4
+  %49 = call i8* @nameOf(i32 %48)
+  %50 = call i8* @nish_str_concat(i8* %47, i8* %49)
+  call void @nish_print(i8* %50)
+  %51 = load i32, i32* %fd.addr, align 4
+  %52 = call i32 @nish_net_close(i32 %51)
+  %53 = load i32, i32* %fd.addr, align 4
+  %54 = call i64 @nish_async_wait_fd_within(i32 %53, i32 0, i32 1000)
+  store i64 %54, i64* %async.wait.3
+  br label %wait.poll.3
+
+wait.poll.3:
+  %55 = load i64, i64* %async.wait.3
+  %56 = call i32 @nish_async_poll_outcome(i64 %55)
+  %57 = icmp slt i32 %56, 0
+  br i1 %57, label %wait.pending.3, label %wait.ready.3
+
+wait.pending.3:
+  store i32 4, i32* %async.state
+  br label %async.suspend
+
+wait.ready.3:
+  store i32 %56, i32* %closed.addr, align 4
+  %58 = load i32, i32* %closed.addr, align 4
+  %59 = call i8* @nameOf(i32 %58)
+  %60 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.11 to i8*), i8* %59)
+  call void @nish_print(i8* %60)
   store i32 0, i32* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true
@@ -366,6 +429,7 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !8 = !{i32 8, !"sign-return-address", i32 1}
 !9 = !{i32 4, !"probe-stack", !"inline-asm"}
 
+; the loop over the executor in runtime-async.c
 declare i8* @nish_async_next()
 declare i8* @nish_async_enter(i8* nonnull)
 declare void @nish_async_leave(i8* nonnull, i8*)

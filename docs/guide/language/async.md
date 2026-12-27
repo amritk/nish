@@ -207,8 +207,8 @@ export const main = async (): Promise<void> => {
 };
 ```
 
-The answer is not a `boolean`, so `if (await readableWithin(fd, 500))` does
-not compile: compare it with the outcome you want. `TimedOut` says the time
+The answer is not a `boolean`, so `if (outcome)` does not compile: compare it
+with the outcome you want. `TimedOut` says the time
 passed, not that nothing had arrived: data that comes just as the limit passes
 can still be answered `TimedOut`.
 

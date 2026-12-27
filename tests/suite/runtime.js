@@ -9310,7 +9310,7 @@ export const threadChannelStringManySections = () => {
   // Runs `tests/link/<name>` once with the poller's create refused and once with
   // its wait refused, and hands each run and its label to `verify`.
   const eachRefusedPoller = (name, verify) => {
-    if ((only && !name.includes(only)) || process.platform !== "linux" || !has("clang")) {
+    if (process.platform !== "linux" || !has("clang")) {
       return
     }
     const dir = path.join(buildDir, "link", name)
@@ -9339,13 +9339,15 @@ export const threadChannelStringManySections = () => {
   // and once with the poller's wait refused: each wait answers `false`, the
   // sleeper still prints, and the program exits 0. Before ASYNC-21 the runtime
   // exited 1 with a message at the first refused call.
-  eachRefusedPoller("async_poller_fail", (label, r) => {
-    check(
-      `${label} answers false to both waits, the sleeper still wakes, and the program exits 0`,
-      r.status === 0 && r.stdout === "writable false\nreadable false\nslept\n",
-      shown(r)
-    )
-  })
+  if (!only || "async_poller_fail".includes(only)) {
+    eachRefusedPoller("async_poller_fail", (label, r) => {
+      check(
+        `${label} answers false to both waits, the sleeper still wakes, and the program exits 0`,
+        r.status === 0 && r.stdout === "writable false\nreadable false\nslept\n",
+        shown(r)
+      )
+    })
+  }
 
   // The same two refusals under a bounded wait and under the async `fetch`, over
   // a listener that never sends (docs/security/async.md, ASYNC-21;
@@ -9353,19 +9355,21 @@ export const threadChannelStringManySections = () => {
   // out twice (its expected.out). Here the wait answers `Failed` and the fetch
   // `HTTP_E_IO`: a runtime that reports a refused poller as a timeout fails the
   // first check, and a fetch that takes `Failed` for a timeout fails the second.
-  eachRefusedPoller("async_wait_poller_fail", (label, r) => {
-    const lines = r.stdout.split("\n")
-    check(
-      `${label} is Failed to a bounded wait, and not TimedOut`,
-      r.status === 0 && lines[0] === "wait: timed out false, failed true",
-      shown(r)
-    )
-    check(
-      `${label} ends a fetch with HTTP_E_IO, and not its read timeout`,
-      r.status === 0 && lines[1] === "fetch: timed out false, failed true",
-      shown(r)
-    )
-  })
+  if (!only || "async_wait_poller_fail".includes(only)) {
+    eachRefusedPoller("async_wait_poller_fail", (label, r) => {
+      const lines = r.stdout.split("\n")
+      check(
+        `${label} is Failed to a bounded wait, and not TimedOut`,
+        r.status === 0 && lines[0] === "wait: timed out false, failed true",
+        shown(r)
+      )
+      check(
+        `${label} ends a fetch with HTTP_E_IO, and not its read timeout`,
+        r.status === 0 && lines[1] === "fetch: timed out false, failed true",
+        shown(r)
+      )
+    })
+  }
 
   // A worker that finds the queue empty for a second lowers glibc's trim
   // threshold, frees a 16 MB block through its own arena so the arena's top is

@@ -1,6 +1,6 @@
 // The rewrite WP103 S2 asks of a caller: before it a bounded wait answered a
 // boolean, and `if (ready)` compiled. The answer is a `WaitOutcome` now, and the
-// message names the comparison to write (NL2941).
+// message names the comparison to write (NL2944).
 import { readableWithin } from "nish:async"
 
 export async function main(): Promise<i32> {

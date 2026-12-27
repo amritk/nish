@@ -51,7 +51,7 @@ library the language cannot yet reach.
 | `errno` | `cErrno()` from `nish:unsafe` | WP27 S5 |
 | `void *buf, size_t n` | `u8[]` or `readonly u8[]` followed immediately by one `u64` | WP53 B1 |
 | a resource with a close function | a handle class with one `CPtr` field, opened with `using` | WP53 H1 |
-| a function pointer | refused | WP27 "Not planned" |
+| a function pointer | a parameter takes a top-level function named at the call (S6) | bound from a header since WP99 S25 |
 | `...` | refused | WP27 "Not planned" |
 | `char **` | refused | WP27 "Not planned" |
 
@@ -319,7 +319,6 @@ the order of the header:
 
 ```ts
 /* Not bound:
- *   inflateBack: parameter `in` is a function pointer (WP66 S6)
  *   gzprintf: variadic
  *   deflateInit: a function-like macro; bind deflateInit_ and pass ZLIB_VERSION
  */
@@ -500,9 +499,10 @@ building it:
 
 The refusals are NL2877 (an arrow), NL2878 (an arrow that captures), NL2879
 (a method), NL2880 (a generic function or one taking a function parameter),
-NL2881 (a reference held in a variable or computed) and NL2882 (a nullable
-callback parameter, or one whose function type names a type C does not
-pass), each provoked by a `tests/link/c_callback_reject_*` case. The entry
+NL2881 (a reference held in a variable or computed), NL2882 (a callback
+parameter whose function type names a type C does not pass) and, since WP99
+S25 lets a parameter be declared `| null`, NL2941 (`null` where it is not),
+each provoked by a `tests/link/c_callback_reject_*` case. The entry
 does no arena work: the callback runs in the arena of the call that passed
 it, which rule 1 and rule 2 make the arena of a live frame on this thread.
 

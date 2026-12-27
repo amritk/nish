@@ -1700,11 +1700,13 @@ export class StructInfo {
  */
 export class CGlobalInfo {
   name: string
-  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  /** What the name reads as: the declared type, or `CPtr` where `layout` or `address` is set. */
   type: i32
   /** `declare let`: the program may write it. */
   mutable: boolean
   exported: boolean
+  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
+  address: boolean
   /** The declarator, whose first child is the name a diagnostic points at. */
   decl: Node
   origin: SourceFile
@@ -1720,6 +1722,7 @@ export class CGlobalInfo {
     this.type = type
     this.mutable = mutable
     this.exported = false
+    this.address = false
     this.decl = decl
     this.origin = origin
     this.layout = null

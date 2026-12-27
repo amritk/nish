@@ -1,4 +1,4 @@
-// A bounded wait's answer as an operand of `&&`: it is compared with a member (NL2941).
+// A bounded wait's answer as an operand of `&&`: it is compared with a member (NL2944).
 import { readableWithin } from "nish:async"
 
 export async function main(): Promise<i32> {

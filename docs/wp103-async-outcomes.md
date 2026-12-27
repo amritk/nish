@@ -30,7 +30,7 @@ an `awaitAll` of `Result`s cancel the rest on the first `Err`, and S5 adds
 
 ## The outcome codes
 
-`nish_wait.answer` in `runtime/runtime-async.c` is an `int32_t` that held 0 or
+`nish_wait.outcome` in `runtime/runtime-async.c` is an `int32_t` that held 0 or
 1 before S2. It is the outcome now. The enum's values are the C values, so the
 lowering is a plain load and there is no table to keep in step.
 
@@ -303,7 +303,7 @@ one type
 
 All but `n5` exited with status 1. The messages are the spike compiler's, word
 for word; only `n4`'s names something the spike touched. S2 changed four of the
-answers: `n1` and `!o` give NL2941, which names the comparison to write, `n4`'s
+answers: `n1` and `!o` give NL2944, which names the comparison to write, `n4`'s
 list ends `lend, WaitOutcome`, and `n5` is refused.
 
 | Program | It writes | The compiler's answer |
@@ -334,10 +334,10 @@ first.
 ### What it costs, and what S2 has to finish
 
 - **One more module.** A program that imports a bounded wait or the enum now
-  compiles as two modules. `--link` needs no change. A compile to one named
-  file stops: `-o x.ll` answers ``2 modules would be written (../probes/p2.ts,
+  compiles as two modules. `--link` needs no change. In the spike a compile
+  to one named file stopped: `-o x.ll` answered ``2 modules would be written (../probes/p2.ts,
   std/async.ts); pass `-o <dir>/` to write one .ll per module``. The second
-  file holds no function, only the header and the module flags. S2 therefore
+  file held no function, only the header and the module flags. S2 therefore
   writes no output for it, as for the other library modules that hold no code:
   `-o x.ll` still compiles such a program, and a test case gains no golden.
 - **Two `std/` modules stopped compiling until S2 rewrote them,** and so did
@@ -611,7 +611,7 @@ The bounded waits are refused already; the spike's `p1`, `p2` and `p5` gave
 this:
 
 ```
---emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 `p4`, which imports only the enum, is not refused. It is written with
