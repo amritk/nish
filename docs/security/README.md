@@ -69,7 +69,7 @@ the record that found it. The notes below the table name each such finding.
 | Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 9 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/driver/compilation.ts` (`readCapabilityPolicy`, `packageDirectory`, `settleOwner`, `dependencyAbove`, `rootPackageDirFor`, `grantOf`, `lockRows`, `refuseDependencyCapabilities`), `src/capabilities/report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`, `chargeOutside`), `src/driver/manifest.ts` (`manifestReadGrants`, `grantPlace`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/driver/compilation.ts`, `literalReaches` in `src/capabilities/report.ts`) | 0 / 1 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
 | A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkProblem`, `manifestLinkOutside`), `src/driver/link-inputs.ts`, `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (the `--link-*` flags, `--link-file` and `--c-heap`), `runtime/page-libc.c`, `runtime/page-libc/*` | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
-| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 11 | 0 / 0 / 0 / 1 ¹⁷ |
+| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 11 | 0 / 0 / 0 / 2 ¹⁷ |
 | bcrypt | [crypto-bcrypt.md](crypto-bcrypt.md) | `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ¹⁸ |
 | Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `inflate-reader.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
@@ -102,7 +102,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
-| **Total** ⁸ | | | **3 / 26 / 145 / 305** | **0 / 1 / 8 / 140** |
+| **Total** ⁸ | | | **3 / 26 / 145 / 305** | **0 / 1 / 8 / 141** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -471,7 +471,8 @@ the record that found it. The notes below the table name each such finding.
     drawn key bytes, has no check and is open. PG-49 (Low), a URL's
     `sslmode` kept on its target, is fixed and counted. PG-50 (Low), an async
     reconnect keeping its memory until the caller's scope ended, is fixed
-    and counted.
+    and counted. PG-51 (Low), what a pool does without a lifecycle, has no
+    test and is open.
 18. BCRYPT-1 to BCRYPT-4, BCRYPT-6 and BCRYPT-7 (Low) are accepted, with the
     reason in their record, and are not counted: each is the reference's
     behaviour or the algorithm's, kept so a hash verifies wherever `crypt_r`
