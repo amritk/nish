@@ -1,0 +1,1 @@
+--emit-dts build/test/link/reject_handle_entry_export_page.d.ts

@@ -73163,6 +73163,7 @@ function scramSha256ServerSignature(saltedPassword: Secret<u8[]>, authMessage: u
 module std/fsm.ts [package nish]
 const FSM_MAX_CELLS: i64 = 65535
 const FSM_NONE: u32 = 4294967295
+const FSM_NO_ENTRY: u64 = 18446744073709551615 [exported]
 struct Machine<PgState, PgEvent, PgEffect> (class) size=56 align=8 exported
   field initial: PgState index=0 offset=0 readonly
   field stateCount: i32 index=1 offset=4 readonly
@@ -73178,11 +73179,37 @@ struct Machine<PgState, PgEvent, PgEffect> (class) size=56 align=8 exported
   method effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
   method can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
   method validEventsMask -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.validEventsMask
+  method toMermaid -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.toMermaid
+  method toDot -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.toDot
+  method diagram -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram
 struct FsmRule<PgState, PgEvent, PgEffect> (interface) size=16 align=4 exported
   field from: PgState index=0 offset=0
   field event: PgEvent index=1 offset=4
   field to: PgState index=2 offset=8
   field effect: PgEffect index=3 offset=12
+function escapeCode(c: i32, dot: boolean): string -> @nish.escapeCode
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
+  stackSites=0 stackLocals=0
+  local +0:9 letter: boolean (const)
+function directionStep(matched: i32, c: i32): i32 -> @nish.directionStep
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 word: string (const)
+  local +2:9 lower: i32 (const)
+function escapeName(name: string, dot: boolean): string -> @nish.escapeName
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: dot
+  calls: nish.directionStep nish.escapeCode nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 nish_str_new
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
+  local +1:7 kept: i32 (let)
+  local +2:7 matched: i32 (let)
+  local +3:12 i: i32 (let)
+  local +4:11 c: i32 (const)
+  callee +5:15 directionStep -> @nish.directionStep
+  local +8:11 escaped: string (const)
+  callee +8:56 escapeCode -> @nish.escapeCode
 function hasUnreachable(matrix: u32[], events: u32, start: u32, seen: boolean[]): boolean -> @nish.hasUnreachable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -73198,6 +73225,15 @@ function hasUnreachable(matrix: u32[], events: u32, start: u32, seen: boolean[])
   local +5:13 i: u32 (const)
   local +6:13 cell: u32 (const)
   local +7:13 to: u32 (const)
+function fsmTraceFrom(entry: u64): i32 -> @nish.fsmTraceFrom [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function fsmTraceEvent(entry: u64): i32 -> @nish.fsmTraceEvent [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function fsmTraceTo(entry: u64): i32 -> @nish.fsmTraceTo [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function Machine<PgState, PgEvent, PgEffect>.constructor(this: Machine<PgState, PgEvent, PgEffect>, initial: PgState, stateCount: i32, eventCount: i32, matrix: u32[], stateAt: PgState[], effectAt: PgEffect[], masks: u64[], firstEffect: PgEffect): void -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: effectAt eventCount firstEffect initial masks matrix stateAt stateCount
@@ -73238,6 +73274,53 @@ function Machine<PgState, PgEvent, PgEffect>.validEventsMask(this: Machine<PgSta
   stackSites=0 stackLocals=0
   local +0:11 masks: u64[] (const)
   local +1:11 i: integer<0, 5> (const)
+function Machine<PgState, PgEvent, PgEffect>.toMermaid(this: Machine<PgState, PgEvent, PgEffect>, stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError> -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.toMermaid [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#0
+  pointer stateNames: size=0 writesThrough=true captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#1
+  pointer eventNames: size=0 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#2
+  pointer effectNames: size=0 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Machine<PgState, PgEvent, PgEffect>.diagram -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram
+function Machine<PgState, PgEvent, PgEffect>.toDot(this: Machine<PgState, PgEvent, PgEffect>, stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError> -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.toDot [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#0
+  pointer stateNames: size=0 writesThrough=true captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#1
+  pointer eventNames: size=0 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#2
+  pointer effectNames: size=0 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram#3
+  stackSites=0 stackLocals=0
+  callee +0:12 Machine<PgState, PgEvent, PgEffect>.diagram -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram
+function Machine<PgState, PgEvent, PgEffect>.diagram(this: Machine<PgState, PgEvent, PgEffect>, stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[], dot: boolean): Result<string, FsmExportError> -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.diagram [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: dot
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect nish.escapeName nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 nish_str_from_u64
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect#0
+  pointer stateNames: size=0 writesThrough=true captured=false
+  pointer eventNames: size=0 writesThrough=false captured=false
+  pointer effectNames: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:11 stateCount: i32 (const)
+  local +0:25 eventCount: i32 (const)
+  local +0:37 matrix: u32[] (const)
+  local +10:11 lines: string[] (const)
+  local +11:14 s: i32 (let)
+  local +12:13 name: string (const)
+  callee +12:20 escapeName -> @nish.escapeName
+  local +15:11 start: integer<0, 5> (const)
+  local +17:14 from: u32 (let)
+  local +18:16 event: u32 (let)
+  local +19:15 i: u32 (const)
+  local +20:15 cell: u32 (const)
+  local +21:15 effect: u32 (const)
+  callee +21:42 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
+  local +23:17 eventName: string (const)
+  local +24:17 effectName: string (const)
+  local +25:17 to: u32 (const)
+  local +26:17 label: string (const)
+  callee +26:28 escapeName -> @nish.escapeName
+  callee +26:60 escapeName -> @nish.escapeName
 function fsmBuild<PgState, PgEvent, PgEffect>(rules: readonly FsmRule<PgState, PgEvent, PgEffect>[], initial: PgState, allowUnreachable: boolean): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3

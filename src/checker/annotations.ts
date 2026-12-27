@@ -20,7 +20,14 @@ import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
-import { AliasInfo, CheckedProgram, STRUCT_CLASS, STRUCT_INTERFACE, StructInfo } from "./program"
+import {
+  AliasInfo,
+  CheckedProgram,
+  ExportedLayout,
+  STRUCT_CLASS,
+  STRUCT_INTERFACE,
+  StructInfo,
+} from "./program"
 import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
@@ -221,19 +228,25 @@ export const rejectForeignPointer = (ctx: CheckContext, type: i32, position: str
  * module has its fields.
  */
 export const deferExportedLayout = (ctx: CheckContext, type: i32, position: string, node: Node): void => {
-  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node))
+  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node, false))
+}
+
+/** `deferExportedLayout` for a parameter of an exported `declare function`. */
+export const deferForeignLayout = (ctx: CheckContext, type: i32, position: string, node: Node): void => {
+  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node, true))
 }
 
 /**
- * Refuses a `declare class` (WP27 S4.1), or anything that holds one, in an
- * exported signature or an exported class's field: the header, `.d.ts` and
- * N-API generators describe every class as a pointer to an arena object, and
- * a layout is C's struct, embedded by value where it nests and lent only to a
- * `declare function` of its own module (docs/wp27-ffi.md §9g). An exported
- * `declare function` (WP89 S3b) is checked here too: its signature reaches
- * the importing modules, where the layout does not. Holding is transitive --
- * an element, a `Result` arm, a field of a record named there -- because each
- * of those is a type the generators would have to describe.
+ * Settles each exported signature and exported class's field that names a
+ * `declare class` (WP27 S4.1) or holds one. A C header writes the layout as
+ * the struct it is, so a native build accepts the use and records it on the
+ * program, for the header to define and an N-API build to refuse. A wasm build
+ * and `--emit-dts` refuse it here: their readers see an object by its fields'
+ * TypeScript types, and a layout's are C's. An exported `declare function`
+ * (WP89 S3b) is refused in every build: its signature reaches the importing
+ * modules, where the layout does not. Holding is transitive -- an element, a
+ * `Result` arm, a field of a record named there -- because each of those is a
+ * type the generators would have to describe.
  */
 export const checkExportedLayouts = (ctx: CheckContext): void => {
   for (const use of ctx.exportedLayoutUses) {
@@ -241,7 +254,7 @@ export const checkExportedLayouts = (ctx: CheckContext): void => {
     const direct = layoutClass(ctx.program, ctx.table, ctx.table.stripNull(use.type))
     const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet())
     if (layout !== null) {
-      refuseExportedLayout(ctx, use, layout, direct !== null)
+      settleExportedLayout(ctx, use, layout, direct !== null)
     }
   }
   ctx.exportedLayoutUses = []
@@ -249,10 +262,11 @@ export const checkExportedLayouts = (ctx: CheckContext): void => {
 }
 
 /**
- * Reports one exported use of `layout`, which `use.type` is (`direct`) or holds.
+ * Refuses or records one exported use of `layout`, which `use.type` is
+ * (`direct`) or holds.
  * Its own function, so the loop over the uses allocates nothing per pass.
  */
-const refuseExportedLayout = (
+const settleExportedLayout = (
   ctx: CheckContext,
   use: ExportedLayoutUse,
   layout: StructInfo,
@@ -261,10 +275,16 @@ const refuseExportedLayout = (
   const what = direct
     ? `\`declare class ${layout.name}\``
     : `\`${ctx.table.typeName(use.type)}\` holds a \`declare class ${layout.name}\` and`
-  ctx.error(
-    use.node,
-    `${what} cannot be ${use.position}: a C struct layout stays in the module that declares it and is lent only to a \`declare function\`, so no header, \`.d.ts\` or N-API binding describes it`
-  )
+  // The importing module is what lacks the layout there, whatever is written.
+  const reason = use.foreign
+    ? "so declare the function there and export one that calls it"
+    : "and only a C header describes one, never a `.d.ts`, a wasm module or an N-API binding"
+  const message = `${what} cannot be ${use.position}: only the module that declares a C struct can name it, ${reason}`
+  if (use.foreign || ctx.wasm || ctx.pageModule) {
+    ctx.error(use.node, message)
+    return
+  }
+  ctx.program.exportedLayouts.push(new ExportedLayout(use.type, use.node, message))
 }
 
 /**

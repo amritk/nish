@@ -78,11 +78,11 @@
       "NL9011": 2
     },
     "src/interop/header.ts": {
-      "NL9011": 4
+      "NL9011": 3
     },
     "src/interop/napi.ts": {
       "NL9010": 1,
-      "NL9011": 5
+      "NL9011": 2
     },
     "src/interop/wasm.ts": {
       "NL9007": 4
