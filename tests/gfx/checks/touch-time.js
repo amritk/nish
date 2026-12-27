@@ -77,7 +77,11 @@ const RULES = [
   ],
   [
     "GfxDrag tells a tap and the finger that lands after it, inside one step, as a tap and a new drag",
-    ["tap then land true true 2", "tap then land, its lift true false 2", "tap then land, after false false 2"],
+    [
+      "tap then land true true 2",
+      "tap then land, its lift true false 2",
+      "tap then land, after false false 2",
+    ],
   ],
   [
     "GfxDrag tells two taps in turn inside one step as a tap",
@@ -91,7 +95,10 @@ const RULES = [
     "GfxDrag tells a held finger that lifts and lands inside one step as a tap and a new drag",
     ["held false true 1", "held, lifts and lands true true 1"],
   ],
-  ["GfxDrag ends a held drag with no tap when another finger taps beside it", ["held, a tap beside it false false 1"]],
+  [
+    "GfxDrag ends a held drag with no tap when another finger taps beside it",
+    ["held, a tap beside it false false 1"],
+  ],
 ]
 
 /** What touch-time-app.ts's steps read: at, down, pressed, released, downAt, changedAt. */
@@ -219,7 +226,11 @@ const PAGE_ANSWERS = [
   ["a page's event whose time is not a number is timed when it arrives", "text", [32000, 32000]],
   ["a page's event timed ahead of now, or never, is timed when it arrives", "ahead", [32000, 32000]],
   ["a page's event from before the app opened has the first time there is", "early", [1, 1]],
-  ["a page's event past what a record's time can say has the last time there is", "late", [2147483647, 2147483647]],
+  [
+    "a page's event past what a record's time can say has the last time there is",
+    "late",
+    [2147483647, 2147483647],
+  ],
   ["a page's draw stands for its frame's own moment, not its last step's", "drawn", 1066],
   ["a page's lift kept over a full ring keeps its event's time", "kept", [24000, 28000]],
 ]
@@ -245,7 +256,12 @@ const PAGE_MUTANTS = [
     "Number.isFinite(at)",
   ],
   ["the smallest time", ["early"], "Math.max(Math.round(ms * TIME_FIXED), 1)", "Math.round(ms * TIME_FIXED)"],
-  ["the largest time", ["late"], "Math.round(ms * TIME_FIXED), 1), TIME_MAX)", "Math.round(ms * TIME_FIXED), 1), 2 * TIME_MAX)"],
+  [
+    "the largest time",
+    ["late"],
+    "Math.round(ms * TIME_FIXED), 1), TIME_MAX)",
+    "Math.round(ms * TIME_FIXED), 1), 2 * TIME_MAX)",
+  ],
   [
     "the frame's moment for its draw",
     ["drawn"],

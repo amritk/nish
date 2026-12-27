@@ -35,6 +35,16 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: EnumInfo.distinctValues$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: i32 (const)
+  callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesLocalIn$arrow0
@@ -3253,18 +3263,31 @@ function jfIsLdh(c: i32): boolean -> @nish.jfIsLdh
   stackSites=0 stackLocals=0
   callee +0:38 jfIsAlpha -> @nish.jfIsAlpha
   callee +0:54 jfIsDigit -> @nish.jfIsDigit
+function jfIsHostLabel(s: string, from: i32, to: i32): boolean -> @nish.jfIsHostLabel
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from s
+  calls: nish.jfUnitAt
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  callee +1:17 jfUnitAt -> @nish.jfUnitAt
+  callee +1:45 jfUnitAt -> @nish.jfUnitAt
+  callee +5:16 jfUnitAt -> @nish.jfUnitAt
+  callee +5:52 jfUnitAt -> @nish.jfUnitAt
+  callee +9:6 jfUnitAt -> @nish.jfUnitAt
+  callee +9:42 jfUnitAt -> @nish.jfUnitAt
+  callee +9:85 jfUnitAt -> @nish.jfUnitAt
 function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHostnameRange
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from s
-  calls: nish.jfIsLdh nish.jfUnitAt
+  escaping: from s to
+  calls: nish.jfIsHostLabel nish.jfIsLdh nish.jfUnitAt
   stackSites=0 stackLocals=0
-  local +0:7 n: i32 (let)
-  local +1:7 first: i32 (let)
-  local +2:7 last: i32 (let)
-  local +3:7 i: i32 (let)
-  local +5:11 c: i32 (const)
-  callee +5:29 jfUnitAt -> @nish.jfUnitAt
-  callee +11:17 jfIsLdh -> @nish.jfIsLdh
+  local +0:7 start: i32 (let)
+  local +1:7 i: i32 (let)
+  local +3:11 c: i32 (const)
+  callee +3:20 jfUnitAt -> @nish.jfUnitAt
+  callee +5:12 jfIsHostLabel -> @nish.jfIsHostLabel
+  callee +9:17 jfIsLdh -> @nish.jfIsLdh
+  callee +14:10 jfIsHostLabel -> @nish.jfIsHostLabel
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
@@ -6771,7 +6794,7 @@ function FactCollector.noteHandleClose(this: FactCollector, node: Node): void ->
 function FactCollector.addCallee(this: FactCollector, callee: FunctionSig, call: Node): void -> @FactCollector.addCallee [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addComposedCallee
-  calls: FactCollector.addCallees FactCollector.addComposedCallee FactCollector.elementTypeOf FactCollector.noteArguments FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.offerCapability FunctionSig.foreign StringSet.add TypeTable.isFnRef TypeTable.isNullable TypeTable.isOpaque TypeTable.isReadonlyArray TypeTable.stripNull foreignBufferCount foreignBufferCountProven foreignCountConversion foreignResultCallees foreignStringCallees foreignStringIsNulFree hostFunction hostWindowProven layoutClass lentBuffer nish_panic_index pageModuleFunction panicTailCallees unwrapParens
+  calls: FactCollector.addCallees FactCollector.addComposedCallee FactCollector.elementTypeOf FactCollector.noteArguments FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.offerCapability FunctionSig.foreign StringSet.add TypeTable.isCallback TypeTable.isNullable TypeTable.isOpaque TypeTable.isReadonlyArray TypeTable.stripNull foreignBufferCount foreignBufferCountProven foreignCountConversion foreignResultCallees foreignStringCallees foreignStringIsNulFree hostFunction hostWindowProven layoutClass lentBuffer nish_panic_index pageModuleFunction panicTailCallees unwrapParens
   pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0
   pointer callee: size=344 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FactCollector.noteArguments#2 pageModuleFunction#0 hostFunction#0 lentBuffer#1 hostFunction#0 foreignBufferCount#1 foreignCountConversion#0 foreignBufferCount#1
   pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FunctionFacts.offerCapability#3 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 hostWindowProven#2 foreignBufferCountProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1
@@ -6794,7 +6817,8 @@ function FactCollector.addCallee(this: FactCollector, callee: FunctionSig, call:
   callee +27:9 foreignStringCallees -> @foreignStringCallees
   callee +28:9 FactCollector.addCallees -> @FactCollector.addCallees
   callee +29:9 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +33:20 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +33:20 TypeTable.isCallback -> @TypeTable.isCallback
+  callee +33:67 unwrapParens -> @unwrapParens
   local +34:15 tail: string[] (const)
   callee +35:9 panicTailCallees -> @panicTailCallees
   callee +36:9 FactCollector.addCallees -> @FactCollector.addCallees

@@ -1594,7 +1594,9 @@ const WINDOW_LINES = [
  * stderr to stdout, so a warning of the graphics driver can be among them.
  */
 const windowLines = (out) =>
-  out.split("\n").filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|fingers .*|closed .*)$/.test(line))
+  out
+    .split("\n")
+    .filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|fingers .*|closed .*)$/.test(line))
 
 /** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {

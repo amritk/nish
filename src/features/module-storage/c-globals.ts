@@ -3,7 +3,8 @@
 // an external global and nothing else: no initialiser, no `constant` (C may
 // write what the program cannot), and no alignment beyond the type's own.
 //
-// Each read is a load where it stands. Nothing here caches one, because any
+// Each read is a load where it stands, except of an array or a struct, whose
+// name is its address and which nothing loads. Nothing here caches one, because any
 // call may run C code that writes the variable.
 
 import { Emitter } from "../../codegen/emit"
@@ -44,11 +45,16 @@ const store = (emitter: Emitter, info: CGlobalInfo, value: string): void => {
 }
 
 /**
- * The name in a value position: the variable's value, or a struct variable's
- * address. The struct is declared as the bytes `readStruct` copies, because
- * its fields are only ever read from that copy.
+ * The name in a value position: the variable's value, or a struct or array
+ * variable's address. The struct is declared as the bytes `readStruct` copies,
+ * because its fields are only ever read from that copy. An array is declared
+ * as no bytes at all: `CAddress` does not say how many C gave it, and a length
+ * LLVM believed would have to be right.
  */
 export const emitCGlobalRead = (emitter: Emitter, info: CGlobalInfo): string => {
+  if (info.address) {
+    return emitter.fn.emitValue(`bitcast ${address(emitter, info, "[0 x i8]")} to i8*`)
+  }
   const layout = info.layout
   if (layout === null) {
     return load(emitter, info)

@@ -1125,6 +1125,69 @@ or a `string` and keep the enum behind it.
 **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
 `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
+### Enum ordinals
+
+Two builtins read an enum as a table index. Both are global, like `toI32`, and
+both take a value of any enum, numeric or string.
+
+```ts
+enum Level { Low = 10, Mid = 20, High = 40 }
+
+export function weight(level: Level): i32 {
+  const table: i32[] = [1, 5, 25]
+  return table[enumOrdinal(level)] // no bounds check: the ordinal is integer<0, 2>
+}
+```
+
+- **`enumOrdinal(k)` is the 0-based index of `k` among its enum's distinct
+  values**, in declaration order. Its type is `integer<0, N-1>`, `N` being how
+  many distinct values the enum has, so it indexes an array known to hold `N`
+  elements with no check (`tests/cases/enum_ordinal_indexed`). Members that
+  share a value are one type ([Enums](#enums)) and so share one ordinal, and
+  the members after them count on from there
+  (`enum_ordinal_duplicate_value`). A string enum's ordinal is the one that
+  already represents it (`enum_ordinal_string`).
+- **`enumCount(k)` is `N`**, an `i32` constant. It takes a value because a call
+  has no explicit type arguments; only the type of `k` decides the answer. The
+  argument is still an ordinary expression and is evaluated, so a call in it
+  runs (`enum_count_effect`).
+- **Where the count is known as a length.** The prover reads `enumCount(k)`
+  written as an array's size, `new Array<T>(enumCount(k))`, at most as well as
+  it reads the literal `N` there. Where it does not learn the length, as for
+  `const n = enumCount(k)` and then `new Array<T>(n)`, the index needs a guard.
+  A module-level constant cannot be initialized from either builtin.
+- **What they cost.** An enum whose values are exactly `0` to `N-1` in
+  declaration order, which every string enum and every numeric enum without
+  initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
+  (`enum_ordinal_dense`). The exception is a wasm build, or one with
+  `--emit-dts`, where it is one compare and one `select`
+  (`enum_ordinal_wasm_host`). Any other enum is a `switch` from value to index,
+  and a member named in the call folds to its index (`enum_ordinal_sparse`).
+  `enumCount` emits nothing but its argument.
+- **In a generic both take a type parameter.** Each instantiation is checked
+  with `T` bound to its own type, so one body serves every enum
+  (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
+  refused there (`reject_enum_ordinal_generic_not_enum`). `--emit-ts` writes a
+  generic once, so it refuses one whose instances would be written as
+  different TypeScript, as the ordinals of a dense enum and a sparse one are
+  (NL4013).
+- **Anything but an enum is refused**:
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940,
+  `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
+- **A value that is no member.** The zero fill of `new Array<K>(n)` is the
+  number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
+  first member's (`enum_ordinal_zero_fill`), so the result is always in its
+  range.
+  A page can hand a wasm module any number as an enum, from a host function or
+  through its exported memory, and a number that is no member has ordinal 0 too
+  (`enum_ordinal_wasm_host`).
+- **In a native build an enum that holds its ordinal already is not checked**,
+  as a ranged field read from memory is not. An array, an object or a
+  `Result` that holds enums can cross to a C host, and a host that puts a
+  number that is no member in one breaks the range, so the unchecked index
+  reads outside its table. Take an `i32` from a host and `switch` it into the
+  enum.
+
 ### String enums
 
 An enum whose members are each given a string literal is a **string enum**.
@@ -7575,7 +7638,7 @@ C function.
 
 **The type is written, and is what C declared**: `i8`, `i16`, `i32`, `i64`,
 `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
-`declare class`, either pointer with `| null`, or a `declare class` with
+`declare class`, either pointer with `| null`, a `CAddress`, or a `declare class` with
 fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
 writes it from the header.
 
@@ -7599,6 +7662,36 @@ the only pair: a plain `Point`, a `| null` or a third member is refused
 is never `declare let`. Its layout stays in its module, so an `export` of the
 variable is refused: export a function that returns the field.
 
+**A `CAddress` declares a C array, and reads as the address of its first
+element.** `declare const sqlite3_version: CAddress` is C's `extern const char
+sqlite3_version[];`. The name is a `CPtr` that is never `null`, and reading it
+loads nothing: a C array has no pointer stored anywhere, only its own bytes,
+so `declare const sqlite3_version: CPtr` would read the first eight characters
+as an address (`tests/cases/ffi_address`,
+[cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#declare-const-x-caddress-a-c-array)):
+
+```ts
+import { readCString } from "nish:unsafe"
+
+declare const sqlite3_version: CAddress
+
+console.log(readCString(sqlite3_version)) // 3.54.1
+```
+
+```llvm
+@sqlite3_version = external global [0 x i8]
+  %0 = bitcast [0 x i8]* @sqlite3_version to i8*
+```
+
+It is passed to any C function that takes a `CPtr`, and its elements are read
+with `readCString`, which tests its argument for `NULL` and so needs a build
+with `--allow-panics`, or with `readCBytes` and a length this program knows: the
+declaration carries no length, and nothing checks the one it is given.
+`CAddress` is written there and nowhere else: as a parameter, a result, a
+field, a local or a `declare let`, or with `| null`, it is NL2942, and
+assigning to the variable is NL2943, because an array in C is not assigned to
+either. It is exported and imported as the variables below are.
+
 Every other variable is exported and imported like a `declare function`, under
 its own name or with `as`, and an importing module reads the same symbol.
 **Only the module that declares a variable writes it**, as a TypeScript import
@@ -7614,14 +7707,16 @@ A read or a write charges `ffi` to the function that makes it, so
 
 | Refused | Code | Case |
 | --- | --- | --- |
-| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32` |
+| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32`, `ffi_address_wasm32` |
 | `errno` | NL2921 | `ffi_global_errno`, `reject_ffi_errno_let` |
 | no type annotation | NL2922 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
 | an initialiser: C defines the first value | NL2923 | `ffi_global_initialiser` |
 | a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
 | an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
-| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
+| `CAddress` anywhere but the type of a `declare const` | NL2942 | `ffi_address_misplaced`, `ffi_address_local` |
+| an assignment to a `CAddress`, imported or not | NL2943 | `ffi_address_write`, `ffi_address_import_write` |
+| any other type: a Nish array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
 | a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
 | a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
 | an `export` of a struct variable | NL2930 | `ffi_global_struct_export` |
@@ -7629,7 +7724,7 @@ A read or a write charges `ffi` to the function that makes it, so
 | a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
 | a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
 | `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
-| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs`, `ffi_address_two_types` |
 | a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
 
 **A program with threads reads a C variable and never writes one.** Nothing in
@@ -7830,11 +7925,20 @@ the pointers it holds, such as a user-data argument or `sqlite3_exec`'s
 row arrays. A function never passed as a callback still refuses one
 (`reject_ffi_pointer_param`).
 
-**The parameter type is C's.** The parameter of the `declare function`
-that takes the callback is never `| null`, and its function type takes
-scalars or `CPtr` and returns a scalar or `void` (no function this program
-defines may return a `CPtr`), which is all C passes a function pointer it
-calls: anything else is NL2882
+**`null` where the declaration allows it.** A parameter written
+`((i: i32) => void) | null` takes a function's name or `null`, and C is
+given `NULL` for the second (`tests/cases/c_callback_null`). A call that
+passes `null` registers nothing: it moves no counter and is no
+`ffi-callback` site. `nish c-import` writes `| null` for a parameter the
+header marks `_Nullable`. At a parameter written without it, `null` is
+NL2941 (`c_callback_reject_null`): C may call the pointer without testing
+it. A variable of the nullable type is NL2881, as any variable is
+(`c_callback_reject_nullable_variable`).
+
+**The parameter type is C's.** The function type of the `declare
+function`'s parameter takes scalars, `CPtr` or `CPtr | null` and returns a
+scalar or `void` (no function this program defines may return a `CPtr`),
+which is all C passes a function pointer it calls: anything else is NL2882
 (`c_callback_reject_signature`).
 
 **Only a name.** An arrow, even one that captures nothing, is NL2877

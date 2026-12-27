@@ -267,6 +267,44 @@ removes it. The user guide has
 [handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
 and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
 
+#### After S25
+
+The survey with S9's compiler and with S25's, on the same machine type and
+clang 18.1.3. A parameter that is a pointer to a function of scalars and
+pointers binds, and so does a variable that is an array:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 78 → 79 | 57 | 26 → 30 | 75 | 12 → 11 |
+| `png.h` | 228 → 240 | 5 | 398 → 436 | 223 | 69 → 57 |
+| `sqlite3.h` | 236 → 280 | 64 → 66 | 239 → 383 | 215 | 75 → 30 |
+| `expat.h` | 40 → 67 | 32 | 9 → 41 | 36 | 35 → 8 |
+| `pcre2.h` | 198 → 210 | 104 | 150 → 177 | 198 | 146 → 134 |
+| `yaml.h` | 46 → 48 | 2 | 67 → 73 | 45 | 13 → 11 |
+| `ncurses.h` | 434 → 440 | 371 → 372 | 65 → 72 | 431 | 231 → 223 |
+| `openssl/evp.h` | 658 → 733 | 9 | 1068 → 1262 | 637 | 214 → 139 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 → 289 | 67 → 69 | 243 → 394 | 222 | 77 → 30 |
+| `tests/c-import/survey.h` (fixture) | 29 → 30 | 22 | 7 → 10 | 28 | 12 → 11 |
+
+The rows of `lzma.h` and `openssl/sha.h` do not move.
+
+- **The three arrays are bound**: `sqlite3_version`, `acs_map` and `ttytype`
+  are each a `declare const` of type `CAddress`, the address with no load.
+- **The untyped positions grow with the functions.** A callback one of whose
+  parameters is a `CPtr` counts as one position, and the `void *` a header
+  pairs with it is another. S10 types the user data.
+- **A call that lends a function is not at C's cost.** It raises and lowers
+  the two counters that stop C calling the function later or on another
+  thread, and that check is a panic site, so the survey compiles these calls
+  outside the no-panic scope and names the counters as what they cost.
+- **A callback is still in the lists** when it takes or returns a struct by
+  value, is variadic, takes a function pointer of its own or returns a
+  pointer.
+
+What the sections before this one count under callbacks and arrays describes
+the compiler before S25, §3's 95 callback entries among them. A callback C
+keeps and a function-pointer field are still S10's.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -389,7 +427,7 @@ other.
   `computeLayout` (`src/checker/structs.ts:219`). Under D9 only c-import writes
   them, from clang's record layout.
 - **Exporting a union.** A discriminated union at an export has no C
-  spelling today (NL4009). S15 writes it as the same tag-plus-union struct,
+  spelling today (NL4009). S26 writes it as the same tag-plus-union struct,
   so the copy runs both ways.
 - **Bitfields** become accessor properties that mask and shift on read and
   write. They follow the target's bitfield layout (the Itanium rule on every
@@ -436,7 +474,7 @@ registering call runs. S10 adds what real libraries need on top.
 - **Calling a C function pointer from Nish**: a `CFn<(a: i32) => i32>` value
   that a library returns or stores.
 - **Exports that take a callback**: an exported Nish function whose
-  parameter is a C function pointer, written into the header (S15).
+  parameter is a C function pointer, written into the header (S26).
 
 The rules that #1997 decides (threads, late calls, panics) apply unchanged.
 S10 adds only the lifetime of the user-data entry: it is freed by a
@@ -546,8 +584,8 @@ of the root package (S11):
 - **S15**, header coverage: numeric enums become C `enum` declarations with a
   fixed `int32_t` underlying type; handle classes become opaque pointers with
   a generated `<name>_free` that runs `[Symbol.dispose]`; `declare class`
-  structs become real struct definitions; and exports that take callbacks
-  are written too (after S10). A caller-owned destination is
+  structs become real struct definitions. Exports that take a callback or a
+  discriminated union are S26's, after S6 and S10. A caller-owned destination is
   [#1948](https://github.com/amritk/nish/issues/1948)'s work, not repeated
   here.
 
@@ -678,7 +716,9 @@ Each stage is one pull request. The order is by dependency and by what it
 unlocks in §3's table. The stages are built in the order the plan lists them,
 which is not their number: S22 is first of the open ones, then S2, S5, S6, S7,
 S8, S9, S25, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
-2026-12-22; S23 and S24 added on 2026-12-23, S25 on 2026-12-24).
+2026-12-22; S23 and S24 added on 2026-12-23, S25 on 2026-12-24). The owner put
+C++ and Rust ahead of that order on 2026-12-27: S19 follows S25, S15 is built
+beside it, then S18, then S16. S26 is what S15 leaves for after S6 and S10.
 
 | Stage | Unlocks | Depends on |
 | --- | --- | --- |
@@ -695,18 +735,19 @@ S8, S9, S25, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
 | S25 callback parameters and C array globals from c-import | #1997's callbacks from a header; an array global as its address | S2, S8, S9, S22 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
-| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S7, S9, S11, S25 |
+| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S7, S9, S11, S19, S25 |
 | S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12, S25 |
 | S24 owned handles returned through a pointer argument | sqlite connections and statements from `sqlite3.h` | S9, S12, S22, S23, S25 |
 | S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23, S24, S25 |
 | S14 `--lib static\|shared`, panic hook, thread check | Nish as a library | — |
-| S15 header coverage: enums, handles, structs, callbacks | complete C header | S14, S10 |
-| S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S14, S15, S11 |
+| S15 header coverage: enums, handles, structs | a C header for every nominal type | S14, S25 |
+| S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S11, S14, S15, S18, S19 |
 | S17 cross-language LTO, measured | inlining across Nish/Rust/C | S16, WP94 |
 | S18 `--emit-hpp` | C++ hosts | S15 |
-| S19 C++ subset in c-import | C++ libraries | S9, S11 |
-| S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10 |
-| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S22, S24; S10 and S19 for their parts |
+| S19 C++ subset in c-import | C++ libraries | S9, S11, S25 |
+| S26 callbacks and discriminated unions at an export | the rest of the C header, in C, C++ and Rust | S6, S10, S15, S16, S18 |
+| S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10, S13, S15, S16 |
+| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S16, S22, S24; S10 and S19 for their parts |
 | S22 a child handle cannot outlive its parent | no C free of a parent before its child's | — |
 
 ## 9. Decisions for the owner

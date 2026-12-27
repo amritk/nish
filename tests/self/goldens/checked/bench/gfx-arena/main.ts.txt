@@ -9278,7 +9278,7 @@ function gfxTouchById(input: GfxInput, id: i32): GfxTouch | null -> @nish.gfxTou
   pointer input: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 t: GfxTouch (const)
-function gfxTouchJoined(input: GfxInput, c: GfxTouch): boolean -> @nish.gfxTouchJoined
+function downTogether(input: GfxInput, c: GfxTouch): boolean -> @nish.downTogether
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer input: size=112 writesThrough=false captured=false
   pointer c: size=32 writesThrough=false captured=false
@@ -9349,15 +9349,15 @@ function GfxDrag.update(this: GfxDrag, input: GfxInput, stepMs: f64): void -> @n
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: stepMs
-  calls: nish.gfxTouchById nish.gfxTouchJoined
+  calls: nish.downTogether nish.gfxTouchById
   pointer this: size=72 writesThrough=true captured=false
-  pointer input: size=112 writesThrough=false captured=false passedTo=nish.gfxTouchJoined#0 nish.gfxTouchById#0
+  pointer input: size=112 writesThrough=false captured=false passedTo=nish.downTogether#0 nish.gfxTouchById#0
   stackSites=0 stackLocals=0
   local +4:9 first: GfxTouch | null (let)
   local +5:9 tap: boolean (let)
   local +6:9 together: boolean (let)
   local +7:16 c: GfxTouch (const)
-  callee +13:32 gfxTouchJoined -> @nish.gfxTouchJoined
+  callee +13:32 downTogether -> @nish.downTogether
   local +18:11 wait: boolean (const)
   local +20:11 held: GfxTouch | null (const)
   callee +20:47 gfxTouchById -> @nish.gfxTouchById
