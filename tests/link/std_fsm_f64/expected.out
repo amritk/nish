@@ -11,3 +11,5 @@ running 01011
 paused 00100
 done 00000
 stray queued spawn
+build 3
+paused stray paused

@@ -1893,8 +1893,9 @@ call you back either: `effect` answers what to do, and you do it.
 `step` answers a `u32` that packs the next state and the effect, or
 `FsmStepError.NoTransition` when no rule matches. Read it with `next` and
 `effect` of the same machine. `can(state, event)` asks without moving, and
-`validEventsMask(state)` answers every allowed event as the bits of a `u64`. It
-answers 0 when there are more than 64 events.
+`validEventsMask(state)` answers every allowed event as the bits of a `u64`: bit
+`k` is the event whose `enumOrdinal` is `k`, which is its place in the enum and
+not its value. It answers 0 when there are more than 64 events.
 
 `fsmBuild` refuses the list with the first of these that holds:
 
@@ -1909,6 +1910,10 @@ Pass `true` as the last argument to accept unreachable states.
 
 Building allocates, so build a machine once and keep it. `step`, `next`,
 `effect`, `can` and `validEventsMask` allocate nothing.
+
+`--emit-ts` writes the module once for the whole program, so it can refuse a
+program that builds two machines, for example when their state enums have a
+different number of members. The native build takes both.
 
 ## `nish/map`
 

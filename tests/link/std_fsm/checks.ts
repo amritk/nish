@@ -10,7 +10,10 @@ enum Job { Queued = "queued", Running = "running", Paused = "paused", Done = "do
 enum Ask { Start = 10, Pause = 20, Resume = 30, Tick = 40, Finish = 50 }
 enum Act { None = "none", Log = "log", Spawn = "spawn", Reap = "reap" }
 
-const jobMachine = (): Result<Machine<Job, Ask, Act>, FsmBuildError> => {
+const jobMachine = (
+  initial: Job,
+  allowUnreachable: boolean,
+): Result<Machine<Job, Ask, Act>, FsmBuildError> => {
   const rules: FsmRule<Job, Ask, Act>[] = [
     { from: Job.Queued, event: Ask.Start, to: Job.Running, effect: Act.Spawn },
     { from: Job.Running, event: Ask.Tick, to: Job.Running, effect: Act.None },
@@ -18,7 +21,7 @@ const jobMachine = (): Result<Machine<Job, Ask, Act>, FsmBuildError> => {
     { from: Job.Paused, event: Ask.Resume, to: Job.Running, effect: Act.Log },
     { from: Job.Running, event: Ask.Finish, to: Job.Done, effect: Act.Reap },
   ];
-  return fsmBuild(rules, Job.Queued, false);
+  return fsmBuild(rules, initial, allowUnreachable);
 };
 
 /** The bits of `mask`, lowest first, one digit for each of the five events. */
@@ -31,7 +34,7 @@ const bits = (mask: u64): string => {
 };
 
 export const fsmWalkChecks = (): i32 => {
-  const built = jobMachine();
+  const built = jobMachine(Job.Queued, false);
   if (!built.ok) {
     console.log(`build ${toI32(enumOrdinal(built.error))}`);
     return 1;
@@ -64,5 +67,17 @@ export const fsmWalkChecks = (): i32 => {
   // A word `step` never gave: the initial state, and the first rule's effect.
   const stray: u32 = 0xffffffff;
   console.log(`stray ${String(job.next(stray))} ${String(job.effect(stray))}`);
+
+  // The same rules from a state that is neither the enum's first nor the first
+  // rule's `from`: nothing leads back to `Queued`, so only the build that allows
+  // that answers a machine, and it starts where it was told to.
+  const refused = jobMachine(Job.Paused, false);
+  console.log(refused.ok ? "built" : `build ${toI32(enumOrdinal(refused.error))}`);
+  const resumed = jobMachine(Job.Paused, true);
+  if (!resumed.ok) {
+    return 3;
+  }
+  const paused = resumed.value;
+  console.log(`${String(paused.initial)} stray ${String(paused.next(stray))}`);
   return 0;
 };
