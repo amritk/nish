@@ -402,7 +402,21 @@ twins) are unchanged, byte for byte, with all of it in.
   its streams none makes each packet look once at every one of them (a
   connection out of credit stops at the first stream that could send);
   `putNextControl` walks the slots while some stream may owe a control frame
-  (`streamOwes`); and `bufferBlocked` walks them when it is asked.
+  (`streamOwes`); and `bufferBlocked` walks them when it is asked. Sending asks
+  it only once the early probe's time has come (`earlyProbeAt`), so a flight
+  sent before then costs no walk; `deadline` still asks when that time comes
+  before every other timer. `link/net_quic_recovery` pins both sides: "a flight
+  sent before the early probe is due walks the streams for none of its
+  datagrams" and "the walk is made once the time has come".
+- **An acknowledgement out of order moves nothing it does not name**
+  (`ragged.ts`). `chunkAcked` marks a chunk in the stream's ring only when bytes
+  before it are still owed, and moves the send base over a chunk at the base
+  without marking it. Moving the base clears every mark it passes, so a mark
+  never stands for the bytes that take its place on the ring's next lap; a
+  stale one would release bytes the client never acknowledged. The base stops at
+  the first owed byte: "the send base stops at the first unacknowledged byte
+  through out-of-order, mid-byte acknowledgements" and "the next lap of the ring
+  owes the bytes that lie where the far half was".
 - **Flow control works both ways** (`flow.ts`): a stream takes exactly its
   credit, MAX_STREAM_DATA and MAX_DATA follow reading half a buffer and half
   the window; the client's credit holds the server's data back, with
@@ -436,9 +450,9 @@ twins) are unchanged, byte for byte, with all of it in.
   (`net_quic_recovery`, `conn.ts`: "the first carries thirty-two streams",
   "and each of its thirty-two streams goes again").
 - **What that record costs is made once with the slot, whatever the peer
-  sends**: 75,848 bytes more a connection. An HTTP/3 slot is 189,080 bytes
-  where it was 113,232 ("net_http3_server: building one Http3Server slot
-  takes exactly HTTP3_SERVER_SLOT_BYTES").
+  sends**: 75,848 bytes more a connection. It took an HTTP/3 slot from
+  113,232 bytes to 189,080, and a slot is 189,088 now ("net_http3_server:
+  building one Http3Server slot takes exactly HTTP3_SERVER_SLOT_BYTES").
 - **A stream's buffers are lent, kept until acknowledged and zeroed on the
   way back** (`tests/link/net_quic_stream`, `pool.ts`; `net_http3_server`,
   `loopback.ts`; `net_quic_memory`): a send buffer stays lent while any byte
@@ -683,7 +697,7 @@ ML-KEM-768 gives for the entropy's bytes 64 to 96, not for an all-zero m
 the entropy's bytes 64 to 96", "not with all-zero randomness"); both fail
 with the `exposeWith` copy in `establish` removed.
 Each HTTP/3 slot grows by those 32 bytes
-([http3.md](http3.md), H3-1: 189,080 bytes a slot).
+([http3.md](http3.md), H3-1: 189,088 bytes a slot).
 
 A hybrid ClientHello carries a 1216-byte key share and does not fit one
 1,200-byte Initial, so a client sends it in two. The server buffers the
