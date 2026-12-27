@@ -1537,7 +1537,7 @@ export const main = (): i32 => {
 - **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
   top-level function by name, not an arrow or a variable. C may call it only
   during the call (`ffi-callback` panic). `null` needs the parameter declared
-  `((…) => …) | null` (NL2940).
+  `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
   (NL2755). One with fields stays in its module, out of every exported
@@ -1552,7 +1552,7 @@ export const main = (): i32 => {
   exported (NL2930). No write in a program with threads (NL3069), and no C
   variable at all on wasm32 (NL2920).
 - **A C array** is `declare const table: CAddress`: its address, a `CPtr` never
-  `null`, read with `readCString` or `readCBytes` and never assigned (NL2942).
+  `null`, read with `readCString` or `readCBytes` and never assigned (NL2943).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.

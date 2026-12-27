@@ -67,7 +67,7 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/companion.ts` | `companionHead`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
-| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882, NL2940); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
+| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882, NL2941); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
 | `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
 | `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_say_escaped`, `nish_die_with`, `nish_fatal_exit`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
@@ -284,7 +284,7 @@ variable is listed (`globals-wasm32.h`).
 An array is written `declare const name: CAddress`, the address of its first
 element and no length, so how far it reads is the program's to know:
 `readCBytes(name, n)` past the array's end reads what follows it, as C would.
-The binding cannot be assigned (NL2942), so no program moves C's array. One
+The binding cannot be assigned (NL2943), so no program moves C's array. One
 whose elements are `volatile`, or structs with a `volatile` field at any depth,
 nameless members and typedefs of arrays included, is listed (`address.h`). So is
 one of a struct whose name a tag and a typedef share, as clang spells both the
@@ -528,7 +528,7 @@ called. What holds:
   `tests/link/c_callback_reject_arrow`, `_capture`, `_method`, `_generic`,
   `_variable`, `_nullable_variable` and `_signature`.
 - **`null` only where the declaration takes it.** A `null` at a callback
-  parameter not declared `| null` is refused (NL2940), so C is not handed a
+  parameter not declared `| null` is refused (NL2941), so C is not handed a
   function pointer it would call without testing. `nish c-import` declares one
   `| null` only for `_Nullable` or an override (`callbackType`). Tests:
   `tests/link/c_callback_reject_null`, `tests/cases/c_callback_null` (C gets

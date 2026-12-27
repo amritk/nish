@@ -7625,8 +7625,8 @@ with `readCString`, which tests its argument for `NULL` and so needs a build
 with `--allow-panics`, or with `readCBytes` and a length this program knows: the
 declaration carries no length, and nothing checks the one it is given.
 `CAddress` is written there and nowhere else: as a parameter, a result, a
-field, a local or a `declare let`, or with `| null`, it is NL2941, and
-assigning to the variable is NL2942, because an array in C is not assigned to
+field, a local or a `declare let`, or with `| null`, it is NL2942, and
+assigning to the variable is NL2943, because an array in C is not assigned to
 either. It is exported and imported as the variables below are.
 
 Every other variable is exported and imported like a `declare function`, under
@@ -7651,8 +7651,8 @@ A read or a write charges `ffi` to the function that makes it, so
 | a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
 | an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
-| `CAddress` anywhere but the type of a `declare const` | NL2941 | `ffi_address_misplaced`, `ffi_address_local` |
-| an assignment to a `CAddress`, imported or not | NL2942 | `ffi_address_write`, `ffi_address_import_write` |
+| `CAddress` anywhere but the type of a `declare const` | NL2942 | `ffi_address_misplaced`, `ffi_address_local` |
+| an assignment to a `CAddress`, imported or not | NL2943 | `ffi_address_write`, `ffi_address_import_write` |
 | any other type: a Nish array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
 | a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
 | a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
@@ -7868,7 +7868,7 @@ given `NULL` for the second (`tests/cases/c_callback_null`). A call that
 passes `null` registers nothing: it moves no counter and is no
 `ffi-callback` site. `nish c-import` writes `| null` for a parameter the
 header marks `_Nullable`. At a parameter written without it, `null` is
-NL2940 (`c_callback_reject_null`): C may call the pointer without testing
+NL2941 (`c_callback_reject_null`): C may call the pointer without testing
 it. A variable of the nullable type is NL2881, as any variable is
 (`c_callback_reject_nullable_variable`).
 

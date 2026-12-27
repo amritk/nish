@@ -501,7 +501,7 @@ The refusals are NL2877 (an arrow), NL2878 (an arrow that captures), NL2879
 (a method), NL2880 (a generic function or one taking a function parameter),
 NL2881 (a reference held in a variable or computed), NL2882 (a callback
 parameter whose function type names a type C does not pass) and, since WP99
-S25 lets a parameter be declared `| null`, NL2940 (`null` where it is not),
+S25 lets a parameter be declared `| null`, NL2941 (`null` where it is not),
 each provoked by a `tests/link/c_callback_reject_*` case. The entry
 does no arena work: the callback runs in the arena of the call that passed
 it, which rule 1 and rule 2 make the arena of a live frame on this thread.

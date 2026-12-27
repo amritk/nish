@@ -17544,7 +17544,7 @@ export const main = (): i32 => {
 A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
 ```
 
-## NL2940
+## NL2941
 
 The message of an error contains:
 
@@ -17552,7 +17552,7 @@ The message of an error contains:
 … takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`
 ```
 
-## NL2941
+## NL2942
 
 The message of an error contains:
 
@@ -17560,7 +17560,7 @@ The message of an error contains:
 ` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `
 ```
 
-## NL2942
+## NL2943
 
 The message of an error contains:
 
