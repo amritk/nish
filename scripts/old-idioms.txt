@@ -141,7 +141,7 @@ consecutive-loads std/net/serve.ts 21
 consecutive-loads std/net/static.ts 4
 consecutive-loads std/net/tls-tcp.ts 5
 consecutive-loads std/net/tls.ts 5
-consecutive-loads std/net/tls/client.ts 2
+consecutive-loads std/net/tls/client.ts 1
 consecutive-loads std/net/tls/codec.ts 1
 consecutive-loads std/net/tls/record-client.ts 6
 consecutive-loads std/net/tls/record-server.ts 6
@@ -288,7 +288,7 @@ loop-push src/features/secret/secret.ts 1
 loop-push src/features/temporal/tzdata.ts 4
 loop-push src/interop/abi.ts 4
 loop-push src/interop/dts.ts 5
-loop-push src/interop/header.ts 3
+loop-push src/interop/header.ts 1
 loop-push src/interop/napi.ts 5
 loop-push src/interop/wasm.ts 16
 loop-push src/portability/numbers.ts 2

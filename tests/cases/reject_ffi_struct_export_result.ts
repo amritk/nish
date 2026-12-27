@@ -1,4 +1,4 @@
-// WP27 S4.1: A `Result` holding a layout is as undescribable as the layout, so no exported signature names one.
+// WP99 S15: A `Result` holding a layout is as undescribable in a `.d.ts` as the layout itself.
 declare class Point {
   x: i32
 }

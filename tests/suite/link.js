@@ -9067,6 +9067,42 @@ int main(void) {
         )
       })
     )
+    // --- WP99 S15: a type the header writes, one directory each ---
+    // `tests/interop/header-<shape>/` holds a library, the C host that calls
+    // it through its header, and what the host prints. The header is also read
+    // alone, by the strictest C and C++ a host's own build might be.
+    const shapesDir = path.join(root, "tests", "interop")
+    const shapes = fs.readdirSync(shapesDir).filter((name) => name.startsWith("header-"))
+    await Promise.all(
+      shapes.map(async (shape) => {
+        const dir = path.join(shapesDir, shape)
+        const { out, file, built } = await buildLibrary(shape, "static", [], path.join(dir, "lib.ts"))
+        check(`interop-lib ${shape}: the library builds`, built.status === 0, shown(built))
+        const strict = ["-Wall", "-Wextra", "-Werror", "-I", out, "-I", path.join(root, "runtime")]
+        // `-pedantic` in C only: `runtime/nish.h`, which every header includes,
+        // ends its structs in a flexible array member, and C++ has none.
+        for (const [language, standard, ...pedantic] of [
+          ["c", "c11", "-pedantic"],
+          ["c", "c2x", "-pedantic"],
+          ["c++", "c++17"],
+          ["c++", "c++20"],
+        ]) {
+          const alone = [...pedantic, `-std=${standard}`, "-fsyntax-only", "-x", language]
+          const read = spawnSync("clang", [...strict, ...alone, path.join(out, "lib.h")], limit)
+          check(`interop-lib ${shape}: the header is ${standard}`, read.status === 0, shown(read))
+        }
+        const exe = path.join(out, "host")
+        const line = [...strict, path.join(dir, "host.c"), file, "-lm", "-pthread", "-o", exe]
+        const linked = spawnSync("clang", line, limit)
+        const ran = linked.status === 0 ? spawnSync(exe, [], limit) : linked
+        const expected = fs.readFileSync(path.join(dir, "expected.out"), "utf8")
+        check(
+          `interop-lib ${shape}: a C host calls every export through it`,
+          ran.status === 0 && ran.stdout === expected,
+          shown(ran)
+        )
+      })
+    )
   }
 }
 
