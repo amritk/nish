@@ -606,6 +606,29 @@ const cChecks = ({ check, root, buildDir }, prefix) => {
   }
 }
 
+/** The files that number a window's events: the shim's header and source, its bindings, and std's own names. */
+const EVENT_FILES = ["runtime/gfx/nish-gfx.h", "runtime/gfx/nish-gfx.c", "std/gpu/sys.ts", "std/gfx/input.ts"]
+
+/** `NAME=number` for each window event EVENT_FILES name, once however many files name it. */
+const eventCodes = (root) => {
+  const named =
+    /(?:#define NISHGFX_EVENT_(?!RING\b|WORDS\b)|const NISHGFX_EVENT_(?!RING\b|WORDS\b)|const GFX_WINDOW_(?=FOCUS_))(\w+)(?:: i32 =)? (\d+)/g
+  const texts = EVENT_FILES.map((file) => fs.readFileSync(path.join(root, file), "utf8"))
+  const found = texts.map((text) => [...text.matchAll(named)].map(([, name, code]) => `${name}=${code}`))
+  return { found, codes: [...new Set(found.flat())] }
+}
+
+/** No two window events share a number, and no event has two. */
+const eventChecks = ({ check, root }) => {
+  const { found, codes } = eventCodes(root)
+  const distinct = (part) => new Set(codes.map((code) => code.split("=")[part])).size === codes.length
+  check(
+    "gfx screen: each window event has one number, and no other event has it",
+    found.every((names) => names.length > 0) && distinct(0) && distinct(1),
+    codes.join(" ")
+  )
+}
+
 const GUIDE = "docs/guide/using-nish/gfx-games.md"
 
 /** The guide's page and its game for a phone: the line every edge needs, and the game itself linked. */
@@ -797,6 +820,7 @@ const numberChecks = ({ check, root }) => {
 export default (helpers) => {
   const { has, skip, root } = helpers
   numberChecks(helpers)
+  eventChecks(helpers)
   pageChecks(helpers)
   fileChecks(helpers)
   if (!has("clang")) {

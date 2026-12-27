@@ -5601,7 +5601,7 @@ The event ring's size, per window.
 
 </scalar-card>
 
-<scalar-card title="17" icon="phosphor/regular/hash">
+<scalar-card title="25" icon="phosphor/regular/hash">
 
 `NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
 

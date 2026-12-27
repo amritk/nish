@@ -134,7 +134,7 @@ export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
 /** The window moved to another display, whose refresh rate may differ. */
 export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
 /** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
-export const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 17
+export const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 25
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
 /** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height, age. */
