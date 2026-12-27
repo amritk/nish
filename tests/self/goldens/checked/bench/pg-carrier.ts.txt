@@ -45358,7 +45358,7 @@ function pgLifecycle(): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildErro
   calls: nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
   stackSites=13 stackLocals=1
   local +0:9 rules: FsmRule<PgState, PgEvent, PgEffect>[] (const)
-  callee +15:10 fsmBuild<PgState, PgEvent, PgEffect> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
+  callee +25:10 fsmBuild<PgState, PgEvent, PgEffect> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
 function pgAuthenticating(state: PgState): boolean -> @nish.pgAuthenticating
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: state

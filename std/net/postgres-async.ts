@@ -311,8 +311,8 @@ const pgAsyncUncount = (n: i32): i32 => (n > 0 ? n - 1 : 0)
  * Authenticated PostgreSQL connections that spawned tasks share. Build one
  * and connect it with `pgAsyncConnect` outside any task; tasks then claim,
  * query and release through the `pgAsync*` functions, and the owner calls
- * `close()` once they are done. It holds no secret: only sockets, numbers and
- * the lifecycle its handshakes run on.
+ * `close()` once they are done. It keeps no secret: the hashers that
+ * see one are wiped after each proof.
  * The arrays are the functions' bookkeeping, readable for a test or a status
  * page; a program writes none of them.
  */

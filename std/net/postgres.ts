@@ -364,7 +364,10 @@ export enum PgEvent {
   Fail,
 }
 
-/** What a connection does as it takes a transition. */
+/**
+ * What a connection does as it takes a transition. The code runs the first four
+ * by their value; the last three name what every state that takes them does.
+ */
 export enum PgEffect {
   /** Drops the password, which nothing needs any more. */
   Authenticated,
@@ -394,9 +397,19 @@ export const pgLifecycle = (): Result<Machine<PgState, PgEvent, PgEffect>, FsmBu
   const rules: FsmRule<PgState, PgEvent, PgEffect>[] = [
     { from: PgState.Auth, event: PgEvent.AuthOk, to: PgState.Starting, effect: PgEffect.Authenticated },
     { from: PgState.Auth, event: PgEvent.Sasl, to: PgState.ScramFirst, effect: PgEffect.SendFirst },
-    { from: PgState.ScramFirst, event: PgEvent.SaslContinue, to: PgState.ScramFinal, effect: PgEffect.SendProof },
+    {
+      from: PgState.ScramFirst,
+      event: PgEvent.SaslContinue,
+      to: PgState.ScramFinal,
+      effect: PgEffect.SendProof,
+    },
     // The server's signature leaves the state as it is: `pgCheckAuth` refuses an AuthOk while one is owed.
-    { from: PgState.ScramFinal, event: PgEvent.SaslFinal, to: PgState.ScramFinal, effect: PgEffect.VerifyServer },
+    {
+      from: PgState.ScramFinal,
+      event: PgEvent.SaslFinal,
+      to: PgState.ScramFinal,
+      effect: PgEffect.VerifyServer,
+    },
     { from: PgState.ScramFinal, event: PgEvent.AuthOk, to: PgState.Starting, effect: PgEffect.Authenticated },
     { from: PgState.Starting, event: PgEvent.Idle, to: PgState.Ready, effect: PgEffect.ReportReady },
     { from: PgState.Ready, event: PgEvent.StatementError, to: PgState.Ready, effect: PgEffect.ReportError },
@@ -892,7 +905,7 @@ const pgCheckStatus = (b: u8[], body: i32, end: i32): i32 => {
   return PG_ERR_NONE
 }
 
-/** The state after a failure in `state`: `Failed` whatever the rules say, so a missing one cannot keep a connection open. */
+/** The state after a failure in `state`: `Failed` where the machine has no rule for it, so a missing one cannot keep a connection open. */
 const pgFailed = (lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState): PgState => {
   const moved = lifecycle.step(state, PgEvent.Fail)
   return moved.ok ? lifecycle.next(moved.value) : PgState.Failed
@@ -2405,7 +2418,8 @@ export class PgConnection {
    *   computed, or when it fails or is disposed. It may be empty for `trust`.
    * @param nonce The client nonce: its first 18 bytes are used, base64-encoded.
    * @param lifecycle The value of `pgLifecycle()`, which every connection of a
-   *   program can share.
+   *   program can share. A machine built from other rules is not refused, and
+   *   its rules then decide which authentication message is accepted when.
    */
   constructor(
     config: PgConfig,
