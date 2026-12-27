@@ -1,6 +1,3 @@
-; ModuleID = 'tests/cases/async_wait_outcome.ts'
-source_filename = "tests/cases/async_wait_outcome.ts"
-
 %struct.Slot = type { i64 }
 %frame.parked = type { i32, i32, %struct.Slot*, %frame.parked.rest }
 %frame.parked.rest = type { [0 x <2 x i64>], i32, i64, i32, i64, i32, i64, i32, i64, i64 }
