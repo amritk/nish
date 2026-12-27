@@ -53,6 +53,7 @@
     "builder-loop": { "n": 20000, "instructions": 62358910, "commit": "b2c97c641", "valgrind": "valgrind-3.22.0" },
     "std-net-quic-packet": { "n": 50000, "instructions": 104542422, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "std-net-tls-record": { "n": 1000, "instructions": 141975480, "commit": "7a8009233", "valgrind": "valgrind-3.26.0" },
+    "std-net-tls12": { "n": 750, "instructions": 312902368, "commit": "480bd3d8", "valgrind": "valgrind-3.22.0" },
     "std-net-dns-message": { "n": 5000, "instructions": 87099307, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-net-http2-frame": { "n": 1000, "instructions": 145238210, "commit": "73c416345", "valgrind": "valgrind-3.26.0" },
     "std-net-http2-client": { "n": 100, "instructions": 100451151, "commit": "2fa2724a", "valgrind": "valgrind-3.22.0" },
