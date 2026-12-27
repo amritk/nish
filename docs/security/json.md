@@ -1244,9 +1244,11 @@ charge has a line that fails without it:
 **A member's name has a longest length under `propertyNames`.** The keyword
 copies each name into a document of its own to check it, and gives up with
 `SCHEMA_UNUSABLE` ("a member's name is too long to check") on one of more than
-1,048,576 bytes (`JSON_SCHEMA_MAX_NAME_BYTES`, "name: the longest"), which is
-`JsonLimits.maxStringBytes`'s default ("name: at the cap", "name: past the
-cap"). With the check removed, "name: past the cap" fails.
+1,048,576 bytes (`JSON_SCHEMA_MAX_NAME_BYTES`, "name: at the cap", "name: past
+the cap"). That is `JsonLimits.maxStringBytes`'s default ("name: the longest"),
+so `parseText` under the default limits refuses such a name first;
+`JsonRecoverReader`, the YAML loader and `set` do not. With the check removed,
+"name: past the cap" fails.
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
 `:842`; "compile: 100001 subschemas"), 4,096 resources (`identify`,

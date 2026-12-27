@@ -62,7 +62,7 @@ import {
   jsonNumberDivideSteps,
 } from "nish/json-number"
 import { isJsonPointer, isRelativeJsonPointer, jsonPointerEscape, jsonPointerParse } from "nish/json-pointer"
-import { JsonLimits } from "nish/json-tokenizer"
+import { JSON_DEFAULT_MAX_STRING_BYTES, JsonLimits } from "nish/json-tokenizer"
 import {
   JSON_VALUE_ARRAY,
   JSON_VALUE_BOOLEAN,
@@ -89,8 +89,8 @@ export const SCHEMA_UNUSABLE: i32 = -1
 export const JSON_SCHEMA_MAX_DEPTH: i32 = 4096
 /** The steps one `validate` may take, unless `setMaxWork` says otherwise. */
 export const JSON_SCHEMA_MAX_WORK: i64 = 16777216
-/** The longest member name, in bytes, that `propertyNames` checks: the longest a parse with the default `JsonLimits` lets in. */
-export const JSON_SCHEMA_MAX_NAME_BYTES: i32 = 1048576
+/** The longest member name, in bytes, that `propertyNames` checks: the longest `parseText` lets in under the default `JsonLimits`. */
+export const JSON_SCHEMA_MAX_NAME_BYTES: i32 = JSON_DEFAULT_MAX_STRING_BYTES
 /** The most subschemas one schema may hold. */
 export const JSON_SCHEMA_MAX_NODES: i32 = 100000
 /** The most schema resources (a root, or a subschema with an `$id`) in one schema. */

@@ -236,8 +236,9 @@ as the program has the memory a call takes (see below).
   (`JSON_SCHEMA_MAX_NAME_BYTES`). When it meets a longer one, the answer is
   `SCHEMA_UNUSABLE`, and `reason` is "a member's name is too long to check"
   unless the steps ran out first. `JsonLimits.maxStringBytes` is the same
-  number by default, so a value parsed with the default limits has no such
-  name.
+  number by default, and `parseText` refuses a longer name there. A document
+  from `JsonRecoverReader`, from YAML or built with `set` is not held to it, so
+  it can hold such a name.
 - `compile` refuses a schema of more than 100,000 subschemas, one with more
   than 4,096 `$id`s (the whole schema counts as one), one with more than 128
   different patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), one whose patterns

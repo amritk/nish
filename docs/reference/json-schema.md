@@ -215,11 +215,11 @@ The most distinct patterns one schema may hold.
 
 </scalar-card>
 
-<scalar-card title="1,048,576" icon="phosphor/regular/hash">
+<scalar-card title="JSON_​DEFAULT_​MAX_​STRING_​BYTES" icon="phosphor/regular/hash">
 
 `JSON_SCHEMA_MAX_NAME_BYTES: i32`
 
-The longest member name, in bytes, that `propertyNames` checks: the longest a parse with the default `JsonLimits` lets in.
+The longest member name, in bytes, that `propertyNames` checks: the longest `parseText` lets in under the default `JsonLimits`.
 
 </scalar-card>
 

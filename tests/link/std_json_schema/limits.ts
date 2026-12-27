@@ -259,7 +259,7 @@ const jsuNamed = (schema: string, n: i32): string => {
 /** The longest name `propertyNames` checks, and one byte more. */
 const jsuNames = (t: Suite): void => {
   const most: i32 = JSON_SCHEMA_MAX_NAME_BYTES;
-  t.ok("name: the longest", most === 1048576);
+  t.ok("name: the longest", most === 1048576 && most === new JsonLimits().maxStringBytes);
   jsuSame(t, "name: at the cap", jsuNamed('{"propertyNames":true}', most), "valid");
   jsuSame(t, "name: past the cap", jsuNamed('{"propertyNames":true}', most + 1), "unusable: a member's name is too long to check");
   jsuSame(t, "name: past the cap, with no propertyNames", jsuNamed('{"additionalProperties":true}', most + 1), "valid");
