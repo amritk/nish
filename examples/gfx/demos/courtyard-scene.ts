@@ -71,12 +71,12 @@ import {
   COURTYARD_RINGS,
   COURTYARD_ROOM,
   COURTYARD_SHAFTS,
-  COURTYARD_SPHERES,
   COURTYARD_STRIDE,
   COURTYARD_X,
   COURTYARD_Y,
   COURTYARD_Z,
   courtyardPlace,
+  courtyardSphere,
   courtyardTotal,
 } from "./courtyard-place.ts"
 
@@ -116,7 +116,7 @@ const IDS = new Int32Array(8)
 const MESHES = new Int32Array(5)
 /** Where each shape's kept objects start among this frame's instances, and their end. */
 const RUNS = new Int32Array(6)
-/** The frames drawn, the objects kept in the last one, whether culling is on, and the clear picture's width and height. */
+/** The frames drawn, the objects kept in the last one, and whether every object is drawn, which is culling off. */
 const STATE = new Float64Array(3)
 const FRAMES: i32 = 0
 const KEPT: i32 = 1
@@ -215,6 +215,7 @@ fn laid(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
   } else {
     out.uv = v.uv * v.matter.xy;
   }
+  // The layer, and above it a bit for each lamp: 4 is COURTYARD_LAYERS.
   let layer = i32(v.size.w) % 4;
   out.lamps = i32(v.size.w) / 4;
   out.matter = vec3<f32>(f32(layer), v.matter.z, v.matter.w);
@@ -654,11 +655,11 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
  * @param glow how bright, 0 for not at all
  */
 export const courtyardGlow = (i: i32, glow: f64): void => {
-  const first: i32 = COURTYARD_FIRST[COURTYARD_BALLS]
-  if (i >= 0 && i < COURTYARD_SPHERES && first >= 0 && first < COURTYARD_ROOM) {
-    const at: i32 = (first + i) * COURTYARD_STRIDE + COURTYARD_GLOW
-    if (at < COURTYARD_RECORDS.length) {
-      COURTYARD_RECORDS[at] = toF32(glow)
+  const at: i32 = courtyardSphere(i)
+  if (at >= 0 && at < COURTYARD_ROOM) {
+    const glows: i32 = at * COURTYARD_STRIDE + COURTYARD_GLOW
+    if (glows < COURTYARD_RECORDS.length) {
+      COURTYARD_RECORDS[glows] = toF32(glow)
     }
   }
 }

@@ -15,8 +15,8 @@
 // Last, the input: --play pushes mouse and finger events, and the --held line
 // says where the camera is going and which spheres were chosen.
 //
-// The kit's budget: one link and COPIES' nine copies, one browser compare,
-// and every run within its frame limit.
+// The kit's budget: one link and one for each of COPIES, one browser
+// compare, and every run within its frame limit.
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -128,7 +128,8 @@ const PROBES = {
 }
 
 // Each copy: the part it loses, what is done to it, the file and the edits.
-// The first five lose the part PROBES names.
+// The first five lose the part PROBES names. `also` is what else must be seen
+// of a copy: what it does, whether it does, and what was measured.
 const SCENE = "courtyard-scene.ts"
 const CAMERA = "courtyard-camera.ts"
 const POSES = [
@@ -183,16 +184,31 @@ const COPIES = [
     edits: [["glow >= 0 ? BLOOM_SHARE : 0.0", "0.0"]],
   },
   {
+    name: "every-lamp",
+    what: "every lamp looked at for each object",
+    target: SCENE,
+    edits: [["for (var left = in.lamps; left != 0;", "for (var left = 1023; left != 0;"]],
+    // The lamps left off an object are those too far to light any of it, so
+    // looking at them all changes no pixel. A device may round one by a step.
+    also: ({ mean }) => ["draws the picture of those within reach", mean < LAMPS_APART, `mean ${mean}`],
+  },
+  {
     name: "culling",
     what: "every object drawn",
     target: SCENE,
     edits: [["STATE[WHOLE] !== 0.0", "STATE[WHOLE] !== 2.0"]],
+    also: ({ h, own }) => [
+      "is told by its count",
+      h.drawn === h.total && h.total === own.total,
+      JSON.stringify(h),
+    ],
   },
   {
     name: "culling-too-much",
     what: "one object in four never drawn",
     target: SCENE,
     edits: [["COURTYARD_REACH, i)", "COURTYARD_REACH, i) & 7"]],
+    also: ({ h, far }) => ["draws another picture", far > FAR_SHARE, `${h.drawn} drawn`],
   },
   {
     name: "easing",
@@ -202,6 +218,10 @@ const COPIES = [
       `dampTo(COURTYARD_CAMERA[COURTYARD_${at}], ${goal}, FOLLOW, dt)`,
       goal,
     ]),
+    also: ({ exe, kit }) => {
+      const { behind, there, shown } = easesIn(exe, kit)
+      return ["is never behind it", !behind && there, shown]
+    },
   },
   {
     name: "easing-by-the-frame",
@@ -211,6 +231,10 @@ const COPIES = [
       `dampTo(COURTYARD_CAMERA[COURTYARD_${at}], ${goal}, FOLLOW, dt)`,
       `COURTYARD_CAMERA[COURTYARD_${at}] + (${goal} - COURTYARD_CAMERA[COURTYARD_${at}]) * 0.2`,
     ]),
+    also: ({ exe, kit }) => {
+      const far = ratesApart(exe, kit)
+      return ["is elsewhere at another frame rate", Number.isFinite(far) && far > RATES_APART, `${far} apart`]
+    },
   },
 ]
 
@@ -227,17 +251,12 @@ const DRAG = [
 ]
 /** Where the camera is after DRAG: an event a frame, or all of it in the frame `every`. */
 const eased = (exe, kit, every, frames, ms) =>
-  held(
-    kit.run(exe, [
-      ...SIZE,
-      "--held",
-      "--frames",
-      String(kit.frames(frames)),
-      "--frame-ms",
-      String(ms),
-      "--play",
-      DRAG.map(([frame, ...rest]) => [every ?? frame, ...rest].join()).join(),
-    ])
+  playedFor(
+    exe,
+    kit,
+    frames,
+    ms,
+    DRAG.map(([frame, ...rest]) => [every ?? frame, ...rest])
   )
 
 // What sits where at the first pose, in pixels of the 320x180 frame: the
@@ -478,9 +497,9 @@ const INPUTS = [
 // it goes, and wider than any screen is tall for.
 const SIZES = ["320x20", "20x320", "1x1", "2000x10"]
 
-/** The --held line a run printed, or null. */
-const held = (ran) => {
-  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith('{"ready"'))
+/** The JSON line a run printed that opens with the field `first`, or null. */
+const lineOf = (ran, first) => {
+  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith(`{"${first}"`))
   try {
     return line ? JSON.parse(line) : null
   } catch {
@@ -488,15 +507,11 @@ const held = (ran) => {
   }
 }
 
+/** The --held line a run printed, or null. */
+const held = (ran) => lineOf(ran, "ready")
+
 /** The harness's line a run printed, or null. */
-const benched = (ran) => {
-  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith('{"demo"'))
-  try {
-    return line ? JSON.parse(line) : null
-  } catch {
-    return null
-  }
-}
+const benched = (ran) => lineOf(ran, "demo")
 
 /** How far apart two poses are, at most, over yaw, pitch and distance. */
 const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
@@ -717,10 +732,13 @@ const cameraChecks = (helpers, kit, exe) => {
   }
 }
 
+/** The mean distance allowed between the demo's picture and one that looks at every lamp for each object. It is 0 on lavapipe. Leaving an object's reach out of the distance a lamp is judged by gives 0.0013, and lamps that reach 12 meters 0.026. */
+const LAMPS_APART = 0.0003
+
 /** The copies: each breaks what it lost, and keeps every other part. */
 const copyChecks = (helpers, kit, env, own) => {
   const { check, shown } = helpers
-  for (const { name, what, target, edits } of COPIES) {
+  for (const { name, what, target, edits, also } of COPIES) {
     const { exe, why } = kit.mutant(name, { from: DEMOS, program: "courtyard.ts", target, edits }, env)
     const ran = exe === null ? null : kit.run(exe, FRAME)
     const frame = rgbaOf(ran)
@@ -730,58 +748,37 @@ const copyChecks = (helpers, kit, env, own) => {
       check(`${said} links and draws`, false, ran === null ? why : shown(ran))
       continue
     }
-    const lost = broken(frame)
-    const parts = PROBES[name] === undefined ? [] : [name]
+    const part = PROBES[name] === undefined ? "" : name
+    const apartFromOwn = distance(frame, own.whole)
     check(
-      parts.length === 0
+      part === ""
         ? `${said} keeps every part of the picture`
         : `${said} fails for its ${name} and nothing else`,
-      lost.map(([part]) => part).join() === parts.join(),
+      broken(frame)
+        .map(([lost]) => lost)
+        .join() === part,
       JSON.stringify(
-        Object.fromEntries(Object.entries(PROBES).map(([part, probe]) => [part, probe.of(frame)]))
+        Object.fromEntries(Object.entries(PROBES).map(([each, probe]) => [each, probe.of(frame)]))
       )
     )
-    if (parts.length > 0) {
-      const { mean, far } = distance(frame, own.whole)
+    if (part !== "") {
+      const { mean, far } = apartFromOwn
       check(
         `${said} is further from the demo's frame than the browser's may be`,
         mean > MEAN_MOST && far > FAR_SHARE,
         `mean ${mean}, share ${far}`
       )
     }
-    if (name === "culling") {
-      check(`${said} is told by its count`, h.drawn === h.total && h.total === own.total, JSON.stringify(h))
-    } else if (name === "culling-too-much") {
-      check(`${said} draws another picture`, distance(frame, own.whole).far > FAR_SHARE, `${h.drawn} drawn`)
-    } else if (name === "easing") {
-      const { behind, there, shown: line } = easesIn(exe, kit)
-      check(`${said} is never behind it`, !behind && there, line)
-    } else if (name === "easing-by-the-frame") {
-      const far = ratesApart(exe, kit)
-      check(
-        `${said} is elsewhere at another frame rate`,
-        Number.isFinite(far) && far > RATES_APART,
-        `${far} apart`
-      )
+    if (also !== undefined) {
+      const [does, holds, detail] = also({ h, own, exe, kit, ...apartFromOwn })
+      check(`${said} ${does}`, holds, detail)
     }
   }
 }
 
 /** What the mouse and the fingers do, by the --held line. */
 const inputChecks = ({ check }, kit, exe) => {
-  const play = (events, frames = 8) =>
-    held(
-      kit.run(exe, [
-        ...SIZE,
-        "--held",
-        "--frames",
-        String(kit.frames(frames)),
-        "--frame-ms",
-        "16",
-        "--play",
-        events.flat().join(),
-      ])
-    )
+  const play = (events, frames = 8) => playedFor(exe, kit, frames, 16, events)
   for (const [name, events, goal, chosen] of INPUTS) {
     const h = play(events)
     const round = h === null ? 0 : Math.abs(h.goal[0] - POSE[0])
@@ -840,8 +837,8 @@ const inputChecks = ({ check }, kit, exe) => {
       pinch.chosen === 0,
     JSON.stringify(pinch)
   )
-  // The glow eases toward 2 by 6 a second: 0.35 after 2 frames of 16 ms, where
-  // a glow set at once would be 2. The bounds leave a frame either way.
+  // The glow eases toward 2 by 6 a second: 0.18 after one step of 16 ms, where
+  // a glow set at once would be 2 and one not begun 0.
   const early = play(
     [
       [1, 0, 0, ...BALL],
@@ -922,10 +919,11 @@ const demoChecks = (helpers, kit, env) => {
   }
   const grid = kit.grid("courtyard", gridOf(ran), GRID_TOLERANCE)
   check("gfx: the courtyard's first frame matches tests/gfx/grids/courtyard.txt", grid === null, grid)
+  const lost = broken(frame)
   check(
     "gfx: the courtyard's frame shows its images, bumps, light, shadow and bloom",
-    broken(frame).length === 0,
-    JSON.stringify(broken(frame))
+    lost.length === 0,
+    JSON.stringify(lost)
   )
 
   // Culling: from the first pose, inside the court with half of it behind,
@@ -940,6 +938,7 @@ const demoChecks = (helpers, kit, env) => {
     const every = kit.run(exe, [...SIZE, "--held", "--rgba", ...args, "--cull-off"])
     const [a, b] = [held(some), held(every)]
     const pixels = rgbaOf(every)
+    const between = distance(rgbaOf(some), pixels)
     whole.push({ pixels, drawn: a?.drawn })
     check(
       `gfx: the courtyard ${name} draws under half of its more than 500 objects, and the picture all of them make`,
@@ -950,8 +949,8 @@ const demoChecks = (helpers, kit, env) => {
         a.drawn < a.total / 2 &&
         b.drawn === b.total &&
         pixels.length > 0 &&
-        distance(rgbaOf(some), pixels).mean === 0,
-      JSON.stringify({ some: a, every: b, apart: distance(rgbaOf(some), pixels) })
+        between.mean === 0,
+      JSON.stringify({ some: a, every: b, apart: between })
     )
   }
   check(

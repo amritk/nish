@@ -1611,9 +1611,9 @@ metal from noise at the start, so it decodes no picture.
 
 The input it
 reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
-`--held`, `--grid` and `--rgba`, and the window's pointer, wheel, touches,
-focus and two keys (F1 and Escape). Its own bounds are below. Each row's check failed against the mutant it
-names, which was run in a scratch copy of `examples/gfx/demos/`.
+`--held`, `--grid` and `--rgba`, and the window's size, pointer, wheel,
+touches, focus, close request and two keys (F1 and Escape). Its own bounds are
+below. Each row's check failed against the mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |

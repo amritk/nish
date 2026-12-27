@@ -1755,8 +1755,8 @@ fixed clock must draw the native frame, within a few edge pixels.
 
 `examples/gfx/demos/courtyard.ts` is a 3D scene built from the library's own
 parts: basic shapes with images and bumps, one low sun with a soft shadow,
-lamps that glow, and a camera you drag, pinch and zoom. Objects the
-camera cannot see are left out of its picture. [Shader functions for
+lamps that glow, and a camera you drag, pinch and zoom. Objects wholly outside
+the camera's view are not drawn. [Shader functions for
 gfx](gfx-shaders.md#all-of-it-in-one-scene) goes through its passes and flags.
 
 ## In a browser

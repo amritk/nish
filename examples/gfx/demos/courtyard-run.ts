@@ -43,7 +43,6 @@ import {
   courtyardStepOf,
 } from "./courtyard-camera.ts"
 import {
-  COURTYARD_BALLS,
   COURTYARD_BOXES,
   COURTYARD_FIRST,
   COURTYARD_REACH,
@@ -55,6 +54,7 @@ import {
   COURTYARD_X,
   COURTYARD_Y,
   COURTYARD_Z,
+  courtyardSphere,
   courtyardTotal,
 } from "./courtyard-place.ts"
 import {
@@ -286,12 +286,6 @@ const hidden = (near: f64): boolean => {
   return false
 }
 
-/** Which object polished sphere `i` is, or -1 when there is no such sphere. */
-const objectOf = (i: i32): i32 => {
-  const first: i32 = COURTYARD_FIRST[COURTYARD_BALLS]
-  return i >= 0 && i < COURTYARD_SPHERES && first >= 0 && first < COURTYARD_ROOM ? first + i : -1
-}
-
 /** The polished sphere the last frame showed at a pixel, or -1. */
 const sphereAt = (x: f64, y: f64): i32 => {
   if (!mat4Invert(BACK, COURTYARD_VIEW)) {
@@ -305,7 +299,7 @@ const sphereAt = (x: f64, y: f64): i32 => {
   let found: i32 = -1
   let near: f64 = 1000000.0
   for (let i: i32 = 0; i < COURTYARD_SPHERES; i = i + 1) {
-    const at: i32 = objectOf(i)
+    const at: i32 = courtyardSphere(i)
     if (
       at >= 0 &&
       at < COURTYARD_X.length &&
@@ -583,35 +577,30 @@ export const courtyardRunFrame = (alpha: f64): void => {
   demoFrameEnd()
 }
 
+/** Row `row` of the camera's matrix, from 0, times the point (x, y, z). */
+const viewRow = (row: i32, x: f64, y: f64, z: f64): f64 =>
+  row < 0 || row > 3
+    ? 0.0
+    : toF64(COURTYARD_VIEW[row]) * x +
+      toF64(COURTYARD_VIEW[row + 4]) * y +
+      toF64(COURTYARD_VIEW[row + 8]) * z +
+      toF64(COURTYARD_VIEW[row + 12])
+
 /** Where polished sphere `i` is in the picture, as `[x,y]` in pixels. */
 const shownAt = (i: i32): string => {
-  const at: i32 = objectOf(i)
+  const at: i32 = courtyardSphere(i)
   if (at < 0 || at >= COURTYARD_X.length || at >= COURTYARD_Y.length || at >= COURTYARD_Z.length) {
     return "[-1,-1]"
   }
   const x: f64 = toF64(COURTYARD_X[at])
   const y: f64 = toF64(COURTYARD_Y[at])
   const z: f64 = toF64(COURTYARD_Z[at])
-  const w: f64 =
-    toF64(COURTYARD_VIEW[3]) * x +
-    toF64(COURTYARD_VIEW[7]) * y +
-    toF64(COURTYARD_VIEW[11]) * z +
-    toF64(COURTYARD_VIEW[15])
+  const w: f64 = viewRow(3, x, y, z)
   if (w <= 0.0) {
     return "[-1,-1]"
   }
-  const across: f64 =
-    (toF64(COURTYARD_VIEW[0]) * x +
-      toF64(COURTYARD_VIEW[4]) * y +
-      toF64(COURTYARD_VIEW[8]) * z +
-      toF64(COURTYARD_VIEW[12])) /
-    w
-  const up: f64 =
-    (toF64(COURTYARD_VIEW[1]) * x +
-      toF64(COURTYARD_VIEW[5]) * y +
-      toF64(COURTYARD_VIEW[9]) * z +
-      toF64(COURTYARD_VIEW[13])) /
-    w
+  const across: f64 = viewRow(0, x, y, z) / w
+  const up: f64 = viewRow(1, x, y, z) / w
   return `[${Math.floor((across * 0.5 + 0.5) * demoWidth())},${Math.floor((0.5 - up * 0.5) * demoHeight())}]`
 }
 

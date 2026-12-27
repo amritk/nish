@@ -10,7 +10,13 @@
 // back wall is at z = -20 and the front, toward the low sun, is open: the
 // paving and an avenue of columns run on from there.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
-import { COURTYARD_BRICK, COURTYARD_METAL, COURTYARD_STONE, COURTYARD_TILE } from "./courtyard-images.ts"
+import {
+  COURTYARD_BRICK,
+  COURTYARD_LAYERS,
+  COURTYARD_METAL,
+  COURTYARD_STONE,
+  COURTYARD_TILE,
+} from "./courtyard-images.ts"
 
 /** The most objects there is room for: a multiple of 4, which the culling reads at a time. */
 export const COURTYARD_ROOM: i32 = 1024
@@ -373,16 +379,15 @@ export const courtyardPlace = (): void => {
  * alone. A lamp left out is too far from every point of the object to light it.
  */
 const lamplit = (): void => {
-  for (let i: i32 = 0; i < COURTYARD_ROOM && i < COURTYARD_X.length; i = i + 1) {
+  for (let i: i32 = 0; i < PLACED[0] && i < COURTYARD_ROOM && i < COURTYARD_X.length; i = i + 1) {
     const layer: i32 = i * COURTYARD_STRIDE + 7
     if (
-      i < PLACED[0] &&
       layer < COURTYARD_RECORDS.length &&
       i < COURTYARD_Y.length &&
       i < COURTYARD_Z.length &&
       i < COURTYARD_REACH.length
     ) {
-      let bit: f64 = 4.0
+      let bit: f64 = COURTYARD_LAYERS
       for (let lamp: i32 = 0; lamp < COURTYARD_LAMPS; lamp = lamp + 1) {
         const at: i32 = lamp * 4
         if (at + 2 < COURTYARD_LIGHTS.length) {
@@ -406,3 +411,14 @@ const lamplit = (): void => {
  * @returns the count `courtyardPlace` placed
  */
 export const courtyardTotal = (): i32 => PLACED[0]
+
+/**
+ * Which object a polished sphere is.
+ *
+ * @param i the sphere, from 0
+ * @returns its number among the objects, or -1 when there is no such sphere
+ */
+export const courtyardSphere = (i: i32): i32 => {
+  const first: i32 = COURTYARD_FIRST[COURTYARD_BALLS]
+  return i >= 0 && i < COURTYARD_SPHERES && first >= 0 && first < COURTYARD_ROOM ? first + i : -1
+}

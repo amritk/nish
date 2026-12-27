@@ -78,7 +78,7 @@ export const courtyardStepOf = (seconds: f64): f64 => clamp(seconds, 0.0, LONGES
  * Moves the camera by one frame.
  *
  * @param seconds the frame's measured time
- * @param held whether the button or a finger was down in this frame, or the wheel turned
+ * @param held whether the button or a finger was down in this frame, or the frame's zoom is not 1
  * @param dx the pixels a drag moved across this frame, right positive
  * @param dy the pixels it moved down
  * @param zoom what the distance is multiplied by: above 1 backs away

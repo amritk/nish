@@ -20,6 +20,8 @@ export const COURTYARD_TILE: f64 = 1.0
 export const COURTYARD_STONE: f64 = 2.0
 /** The layer of the brushed metal. */
 export const COURTYARD_METAL: f64 = 3.0
+/** How many layers there are. */
+export const COURTYARD_LAYERS: f64 = 4.0
 
 /** The texels along a side of every picture. */
 const SIDE: i32 = 512
@@ -45,6 +47,12 @@ const hash = (x: i32, y: i32, seed: i32): f64 => {
   return toF64(h & 65535) / 65535.0
 }
 
+/** `a` where `t` is 0, `b` where it is 1, and a straight line between. */
+const mix = (a: f64, b: f64, t: f64): f64 => a * (1.0 - t) + b * t
+
+/** 1 for an odd whole number and 0 for an even one. */
+const odd = (x: f64): f64 => x - Math.floor(x / 2.0) * 2.0
+
 /** Value noise at (u, v), each from 0 to 1 across the picture, with `cells` cells a side: it repeats. */
 const noise = (u: f64, v: f64, cells: i32, seed: i32): f64 => {
   const x: f64 = u * toF64(cells)
@@ -59,9 +67,9 @@ const noise = (u: f64, v: f64, cells: i32, seed: i32): f64 => {
   const top: i32 = toI32(y0) >= cells ? 0 : toI32(y0)
   const right: i32 = left < cells - 1 ? left + 1 : 0
   const below: i32 = top < cells - 1 ? top + 1 : 0
-  const a: f64 = hash(left, top, seed) * (1.0 - sx) + hash(right, top, seed) * sx
-  const b: f64 = hash(left, below, seed) * (1.0 - sx) + hash(right, below, seed) * sx
-  return a * (1.0 - sy) + b * sy
+  const a: f64 = mix(hash(left, top, seed), hash(right, top, seed), sx)
+  const b: f64 = mix(hash(left, below, seed), hash(right, below, seed), sx)
+  return mix(a, b, sy)
 }
 
 /** Four octaves of noise, from `cells` cells a side up, as a number from 0 to 1. */
@@ -79,8 +87,7 @@ const ramp = (a: f64, b: f64, x: f64): f64 => clamp01((x - a) / (b - a))
 /** The brick at (u, v): its height, with its paint left in PAINT. */
 const brick = (u: f64, v: f64): f64 => {
   const course: f64 = Math.floor(v * COURSES)
-  const shift: f64 = course - Math.floor(course / 2.0) * 2.0
-  const along: f64 = u * BRICKS + shift * 0.5
+  const along: f64 = u * BRICKS + odd(course) * 0.5
   const column: f64 = Math.floor(along)
   // Distances to the brick's edges, in fifths of the picture across and in
   // courses up it, both brought to the same length.
@@ -94,9 +101,9 @@ const brick = (u: f64, v: f64): f64 => {
   const grain: f64 = rough(u, v, 32, 23)
   const shade: f64 = 0.72 + tone * 0.34 + (grain - 0.5) * 0.42
   const mortar: f64 = 0.52 + (grain - 0.5) * 0.3
-  PAINT[0] = mortar * (1.0 - face) + (0.66 + warm * 0.08) * shade * face
-  PAINT[1] = mortar * 0.95 * (1.0 - face) + (0.31 + warm * 0.09) * shade * face
-  PAINT[2] = mortar * 0.88 * (1.0 - face) + (0.22 + warm * 0.05) * shade * face
+  PAINT[0] = mix(mortar, (0.66 + warm * 0.08) * shade, face)
+  PAINT[1] = mix(mortar * 0.95, (0.31 + warm * 0.09) * shade, face)
+  PAINT[2] = mix(mortar * 0.88, (0.22 + warm * 0.05) * shade, face)
   PAINT[3] = 0.95 - face * 0.17
   return face * (0.75 + tone * 0.2) + (grain - 0.5) * 0.34
 }
@@ -111,13 +118,12 @@ const tile = (u: f64, v: f64): f64 => {
   const tone: f64 = hash(toI32(column), toI32(row), 32)
   const wear: f64 = rough(u, v, 8, 33)
   const grain: f64 = rough(u, v, 64, 37)
-  const both: f64 = column + row
-  const dark: f64 = both - Math.floor(both / 2.0) * 2.0
+  const dark: f64 = odd(column + row)
   const shade: f64 = (0.62 - dark * 0.17 + tone * 0.08) * (0.84 + wear * 0.3) + (grain - 0.5) * 0.08
-  PAINT[0] = 0.2 * (1.0 - face) + shade * face
-  PAINT[1] = 0.18 * (1.0 - face) + shade * 0.93 * face
-  PAINT[2] = 0.17 * (1.0 - face) + shade * 0.83 * face
-  PAINT[3] = 0.92 * (1.0 - face) + clamp01(0.3 + wear * 0.42) * face
+  PAINT[0] = mix(0.2, shade, face)
+  PAINT[1] = mix(0.18, shade * 0.93, face)
+  PAINT[2] = mix(0.17, shade * 0.83, face)
+  PAINT[3] = mix(0.92, clamp01(0.3 + wear * 0.42), face)
   return face * (0.8 + tone * 0.12) + (wear - 0.5) * 0.22 + (grain - 0.5) * 0.05
 }
 
