@@ -1034,7 +1034,9 @@ const commandMain = (): number => {
       }
       cpu = process.argv[arg]
       if (cpu === "native") {
-        console.error(`compile: --cpu native is refused: ${NATIVE_REFUSED}; the ones accepted are ${CPU_LEVELS}`)
+        console.error(
+          `compile: --cpu native is refused: ${NATIVE_REFUSED}; the ones accepted are ${CPU_LEVELS}`
+        )
         return 2
       }
       if (cpu !== CPU_LEVEL && cpu !== CPU_SIMD128) {
