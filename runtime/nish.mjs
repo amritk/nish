@@ -271,6 +271,13 @@ provide("ctEq", shim.ctEq);
 // takes its narrow-limb path here.
 provide("mulHigh", shim.mulHigh);
 provide("mulHighIsNative", shim.mulHighIsNative);
+// WP100. An ordinal and a count belong to the enum's type, which a value under
+// Node does not carry. `--emit-ts` writes both out from the type instead.
+for (const name of ["enumOrdinal", "enumCount"]) {
+  provide(name, () => {
+    throw new Error(`\`${name}\` has no reading under Node: a value does not say which enum it belongs to`);
+  });
+}
 // `secureZero` (#385): the bytes are zero afterwards here too, though what a
 // collector may have copied before is out of reach.
 provide("secureZero", shim.secureZero);

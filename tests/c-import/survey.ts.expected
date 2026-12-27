@@ -58,6 +58,7 @@ export declare function survey_exec_argv(argv: CPtr | null): i32
 export declare function survey_num_get(n: CPtr): i32
 export declare function survey_flags_get(f: CPtr): i32
 export declare function survey_twice_inline(x: i32): i32
+export declare function survey_on_event(db: CPtr, cb: (arg0: CPtr | null, arg1: i32) => void, user: CPtr | null): i32
 
 /* Not bound:
  *   struct survey_db: stays a `CPtr`: `survey_open` takes a pointer to a pointer to it, which only a `CPtr` can stand for
@@ -70,6 +71,5 @@ export declare function survey_twice_inline(x: i32): i32
  *   survey_printf: variadic
  *   survey_vprintf: parameter `ap` is a `va_list`
  *   SURVEY_OPEN: a function-like macro
- *   survey_on_event: parameter `cb` is a function pointer
  *   survey_current: returns a function pointer
  */

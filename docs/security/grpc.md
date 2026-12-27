@@ -20,7 +20,8 @@ lines.
 
 **Result.** No request a peer sends makes the module panic, read outside the
 request's head or body, or keep a message buffer longer than `maxMessage`
-for any request the server holds, open or idle (GR-7). A request
+for any request the server holds, open or idle (GR-7), and an answer keeps
+nothing of the server's memory for its call (GR-8). A request
 off HTTP/2 is answered 505. A `content-type` other than `application/grpc` or
 `application/grpc+proto` is answered 415. A malformed `grpc-timeout` (not 1 to
 8 ASCII digits followed by one of `H M S m u n`) is `INTERNAL`. A call
@@ -31,17 +32,18 @@ these is answered before the program sees the call. A program's
 `grpc-message` is percent-encoded, so no byte of it can end its field. On a
 streaming call `next` answers the same framing faults, a message the client's
 stream ends inside, a deadline passed mid-stream and a client that hung up,
-each without handing the program a message. Two Medium findings were fixed
-and are counted: GR-5, a slot every Trailers-Only answer kept until its
-connection closed, and GR-7, a message buffer past 64 KiB that was allocated
-again for each call (each on `main` before its fix). Four properties are
+each without handing the program a message. Three Medium findings were
+fixed and are counted: GR-5, a slot every Trailers-Only answer kept until its
+connection closed; GR-7, a message buffer past 64 KiB that was allocated
+again for each call; and GR-8, the small arrays an answer was written from,
+allocated again for each one (each on `main` before its fix). Four properties are
 recorded as accepted (GR-1 to GR-4).
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `std/net/grpc.ts` | `GrpcLimits`; `GrpcServer` (`call`, `open`, `next`, `messageBytes`, `messageStart`, `messageEnd`, `expired`, `begin`, `send`, `finish`, `reply`, `fail`, and the internal `admit`, `slot`, `at`, `held`, `over`, `gone`, `close`, `setPrefix`, `only`, `statusValue`, `timeout`, `framing`); the helper `grpcPercentEncode` |
+| `std/net/grpc.ts` | `GrpcLimits`; `GrpcServer` (`call`, `open`, `next`, `messageBytes`, `messageStart`, `messageEnd`, `expired`, `begin`, `send`, `finish`, `reply`, `fail`, and the internal `admit`, `slot`, `room`, `at`, `held`, `over`, `gone`, `close`, `message`, `only`, `grow`, `timeout`, `framing`); the helpers `grpcForStatus`, `grpcPutPrefix`, `grpcPercentEncode` |
 
 Out of scope: the HTTP/2 connection, its HPACK and flow control, and the
 façade that reads a request's head and body, hands a streamed body over piece
@@ -91,10 +93,11 @@ calls on one connection makes the module:
 | GR-4 | None (a property) | `GrpcServer.call` | A call without `te: trailers` is answered. The match on `content-type` is exact, so a value with parameters or in another case is answered 415. | **Accepted, not counted.** `te` tells proxies the client reads trailers; the server sends them either way. gRPC defines no `content-type` parameters. Pinned by "content-type text/plain: 415" and "content-type application/grpc+json: 415". |
 | GR-5 | Medium (denial of service) | `GrpcServer.only` | A Trailers-Only answer (every error without a message, from `call` and from the program's `fail`) was sent with `HttpServer.start` and never handed back with `end`. The head ends the stream, but the façade kept the request, and with it one of the connection's stream slots (at most 100, fewer for a small `requests`), until the connection closed. After that many such answers every later call on the connection was refused with `RST_STREAM REFUSED_STREAM`, so a peer sending malformed calls, or a client meeting ordinary `NOT_FOUND`s, wedged its own connection and held the server's request slots. | **Fixed** (c8321737): `only` calls `end` after `start`, whether the head went or the stream closed first. Pinned by "Trailers-Only over TLS: 150 calls on one connection, each NOT_FOUND, none refused" and its h2c twin, which failed before the fix, and by the interop job's 300 Missing calls on one ghz connection. The bug was on `main` (`2354c33`). |
 | GR-7 | Medium (denial of service) | `GrpcServer.next`, `grow`, `over` | A message that does not fit in the body piece at hand is copied into a buffer that belongs to the request index. A buffer past 64 KiB was dropped when its call ended, and the next such call on that index allocated another. The server's arena takes no block back before the server goes, so memory grew with the number of calls rather than with the calls open at once. | **Fixed**: `over` leaves the buffer with the index for its next call, whatever its size, and `grow` at least doubles a buffer it replaces, from 1 KiB (`GRPC_GROW_FROM`) and capped at `maxMessage`, so the buffers one index is ever given add up to a small multiple of `maxMessage`. An idle index now keeps a buffer of up to `maxMessage` bytes until the server goes, whose array may reserve about twice its length. A buffer belongs to an index, whichever call used it, so what a server holds is bounded by `maxMessage` times its `requests` (and the outgrown buffers), not by the large messages in flight at one moment; the program sets both, and one serving untrusted streaming clients sets `maxMessage` to the largest message its methods read. `messageBytes` answers the whole buffer: past `messageEnd` it holds what earlier calls on the index left, as a buffer of up to 64 KiB did before, and its doc comment says to read only the message's range. Growth follows the bytes that arrive, not the length the prefix declares. `link/net_grpc_buffer` pins each part. The keep: "the next 600-byte message reads the 131072-byte buffer the call before it left" and "calls of 102400 bytes: the resident set rose by at most 16384 KiB", over 300 calls on one connection, both failed before the fix. The doubling: "a 65537-byte message split: the buffer doubled, not one byte longer" and "calls from 70000 bytes, each a byte longer: the resident set rose by at most 16384 KiB" fail when growth stops at the declared length, with the keep in place. The cap: "a 131073-byte message split: a buffer of maxMessage, 200000, not double". Growth by arrival: "the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared". |
+| GR-8 | Medium (denial of service) | `GrpcServer.message`, `only`, `close` | Each reply message was sent behind a new 5-byte prefix array, and each status was answered from new arrays: its digits, its percent-encoded `grpc-message` and the list that holds them. The server's arena takes no block back before the server goes, so memory grew by tens of bytes with each reply message and each status answered, and by the encoded length of each `grpc-message`. | **Fixed**: `message` writes every prefix into one array, which the façade's `write` copies from before it returns. The values of a status without a message are built once per status, 0 to 16, in the constructor and never written again. A status with a message is encoded into two arrays that belong to the request index, kept for its next call and grown only by a longer message than any before it there. What they hold is bounded for each `GrpcServer` by its `requests` and by the program's longest message in its percent-encoded form, up to three times the message's length, plus what a growing array reserves and the smaller blocks it outgrew. `link/net_grpc_memory` pins it: it runs 28 ways a call can go, from a unary reply to a cancelled stream, and compares the resident set after 1000 and 10000 calls of each ("unary: at most 96 KiB more at 10000 calls than at 1000", and the same line for the rest). 25 of the 28 failed before the fix; the other three, a `content-type` answered 415 and a cancelled held call, are pinned as they were. |
 
 GR-5 is counted, as Medium: it let a peer deny service by exhausting a
-connection's stream slots. GR-7 is counted, as Medium: it let a peer grow the
-server's memory with each call it made. GR-1 to GR-4 are properties and are
+connection's stream slots. GR-7 and GR-8 are counted, as Medium: each let
+a peer grow the server's memory with each call it made. GR-1 to GR-4 are properties and are
 not counted.
 
 ## Properties verified
@@ -200,8 +203,8 @@ and a kept one that goes fails `std-panics: every kept panic in tests/std-panics
 
 **A streaming call's messages are the client's bytes, however they were
 split.** `next` reads a message whole in the current piece in place, and
-copies one split across pieces into the call's buffer, handing each piece
-back with `consume` so the client's window reopens. It reads the five prefix
+copies one split across pieces into a buffer of the request index's, handing
+each piece back with `consume` so the client's window reopens. It reads the five prefix
 bytes only once the piece holds them, and leaves a partial prefix in place
 until it is whole: the three-frame check's first piece is three bytes, a
 prefix the stream goes on past. A program reading SumAll gets no answer while the client's
@@ -263,6 +266,36 @@ replies already queued ("send past the deadline ends the call
 DEADLINE_EXCEEDED", "finish past the deadline ends the call
 DEADLINE_EXCEEDED, after the replies queued before it").
 
+**A queued answer is not written over.** Three things an answer is sent from
+are used again, and each is read before its next use. The prefix array serves
+every call, because the façade's `write` queues a copy of what the connection
+cannot take. The arrays of a status with a message are the request index's,
+because the façade reads them when it sends the trailers and gives the index
+to another request only after that, or after dropping a stream that is gone.
+
+`link/net_grpc_window` reads answers through a window that opens a few bytes
+at a time and compares every byte:
+
+- several messages queued on one call ("a slow reader: every byte of its
+  messages");
+- four calls queued at once, each with its own status message ("four calls at
+  once, call 0: its message");
+- four calls queued at once with no status message, each with a status of its
+  own ("four calls at once with no status message, call 0: its status");
+- four calls one after another at one index, one of them with no status
+  message and each of the others with one of another length ("one after
+  another, call 3: its message", "one after another, call 3: its status");
+- a call on the index of one that was reset with its answer queued ("after a
+  reset: the second call has the first one's index", "after a reset: every
+  byte of its messages", "after a reset: nothing more of the first");
+- a call on the index of one that ended past its deadline ("after a deadline:
+  every byte of its messages").
+
+Filling the prefix after `write` instead of before fails every "every byte of
+its messages" line. One status message shared by all calls fails three of the
+four calls' "its message". Leaving any of an earlier status or message in the
+index's arrays fails "one after another, call 3".
+
 ## Checked against a stock client
 
 The interop workflow's `grpc` job (`.github/workflows/interop.yml`) runs a
@@ -323,7 +356,13 @@ pinned by `net_grpc` alone.
   pinned ("a maxMessage-long message the stream ends inside after 2 bytes:
   grpc-status 13").
 - `link/net_grpc_buffer` measures one request index. That each index keeps
-  its own buffer, so a server's total is a multiple of `requests`, is read
-  from the code.
+  its own message buffer, so a server's total is a multiple of `requests`, is
+  read from the code.
+- That the façade gives an index out again only once the trailers of the
+  request before it are sent or dropped is read from `HttpServer`'s code
+  (`carryTrailers`, `release`); `link/net_grpc_window` pins it for a reset
+  only.
+- `link/net_grpc_memory` runs over h2c only. The module's code is the same on
+  both listeners.
 - No check calls `reply` or `fail` twice on one call, or `fail` after
   `reply`.
