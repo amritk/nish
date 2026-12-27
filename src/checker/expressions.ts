@@ -4365,7 +4365,9 @@ const keepOld = (ctx: CheckContext, node: Node, expr: Node, target: string): str
 
 /** The same for a call ahead of `expr` in `part`, which would then run after it. */
 const keepCall = (part: Node, expr: Node): string =>
-  callsBefore(part, expr) ? "a call runs before the store, so read its answer into a `const` first; then " : ""
+  callsBefore(part, expr)
+    ? "a call runs before the store, so read its answer into a `const` first; then "
+    : ""
 
 /** Whether a call in `node` ends ahead of the store `expr`. */
 const callsBefore = (node: Node, expr: Node): boolean =>
