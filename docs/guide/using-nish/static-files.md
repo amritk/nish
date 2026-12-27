@@ -217,12 +217,11 @@ const files = new StaticFiles("./public", limits);
   meanwhile. Raise the limit if your server has the memory and sends many
   large files at once.
 
-The limit is on what waits at one time, not on the process's memory. A server
-reuses its requests, and each keeps the largest buffer it has needed, so after
-sending large files through many of them a server can keep up to
-`HttpServerLimits.requests` (or the `slots` of an `HttpHandler`) times the
-largest file, and up to twice that where a buffer had to grow. Lower that
-number for a server of large files.
+The memory those bytes waited in is used again. A server keeps about as much
+as ever waited at one time, in blocks of 16 KiB, and does not return it to the
+operating system while the program runs. Later files go out through the same
+blocks, whether the clients before them read to the end or left halfway. A body
+your own code writes waits in these blocks too, but the limit does not count it.
 
 ## Under the sandbox
 

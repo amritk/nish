@@ -45,6 +45,9 @@
  * is not read. With nothing counted any file is sent, whatever its size, so
  * the bound is the larger of the limit and one body. The count belongs to the
  * `HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
+ * The memory is the server's too, in blocks that later responses use again.
+ * It keeps about as many bytes as ever waited at once, and does not return
+ * them to the operating system while the program runs.
  *
  * **A precompressed sibling is sent when it is asked for.** With
  * `precompressed` on, a request whose `Accept-Encoding` offers `br` or `gzip`
@@ -113,6 +116,7 @@ export class StaticLimits {
    * The most body bytes of files, whole or ranges, that the server's
    * responses may hold at once; a request past it is answered 503. A body
    * larger than this is sent when no other is held, so 0 sends one at a time.
+   * Bodies the program writes itself are not counted.
    */
   maxWaitingBytes: i64 = 268435456
 }
