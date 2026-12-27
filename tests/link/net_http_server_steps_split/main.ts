@@ -1,7 +1,8 @@
 // A step's field goes through the carrier's own checks, as the answer's own
 // fields do: a value holding CR LF would end the head early and put a field of
-// the step's choosing on the wire, so the answer panics before any byte of it
-// is written. docs/security/http-server.md.
+// the step's choosing on the wire, so nothing of it is written and `send`
+// answers `HANDLER_REFUSED`. docs/security/http-server.md.
+import { HANDLER_REFUSED } from "nish/net/handler"
 import { netAddress, netWrite, tcpConnect, tcpListen, netLocalPort } from "nish:net"
 import { HttpServer, HttpServerLimits } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
@@ -35,7 +36,7 @@ export const main = (): i32 => {
   const r = h.take()
   h.field(r, ascii("x-step"), ascii("1\r\nset-cookie: taken=1"))
   const body: u8[] = ascii("ok")
-  h.send(r, 200, ascii("text/plain"), body, 0, toI32(body.length))
-  console.log("unreachable")
+  console.log(`refused: ${h.send(r, 200, ascii("text/plain"), body, 0, toI32(body.length)) === HANDLER_REFUSED}`)
+  console.log(h.whyRefused())
   return 0
 }
