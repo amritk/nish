@@ -52388,6 +52388,35 @@
         "runtime/sqlite"
       ]
     },
+    "stdFsm": {
+      "files": [
+        "docs/AI.md",
+        "package.json",
+        "runtime/nish.h",
+        "runtime/runtime-aes.c",
+        "runtime/runtime-async.c",
+        "runtime/runtime-bytes.c",
+        "runtime/runtime-chacha20.c",
+        "runtime/runtime-checksum.c",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-host.c",
+        "runtime/runtime-net.c",
+        "runtime/runtime-os.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-region.c",
+        "runtime/runtime-sandbox.c",
+        "runtime/runtime-sha256.c",
+        "runtime/runtime-shm.c",
+        "runtime/runtime-simd.c",
+        "runtime/runtime-term.c",
+        "runtime/runtime-text.c",
+        "runtime/runtime-uring.c",
+        "runtime/runtime.c",
+        "scripts/build.sh",
+        "std/fsm.ts",
+        "tests/link/std_fsm/*.ts"
+      ]
+    },
     "stdJsonRecover": {
       "files": [
         "docs/AI.md",

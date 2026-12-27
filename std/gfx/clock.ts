@@ -126,6 +126,22 @@ export class FrameClock {
   }
 
   /**
+   * The moment step `step` of the last frame's `steps` stands for, on the
+   * frame times' own clock: the last step is the frame's time less what is
+   * left over, and each one before it is one interval earlier. Two steps
+   * never share a moment, in one frame or in two, and after a frame cut at
+   * `GFX_LONGEST_FRAME_MS` or at `maxSteps` the moments go on from real time.
+   *
+   * @param step which of the frame's steps, 0 first
+   * @param steps the steps `advance` answered
+   * @returns the moment, in milliseconds
+   */
+  stepAt(step: i32, steps: i32): f64 {
+    const after: f64 = toF64(steps) - 1.0 - toF64(step)
+    return this.last - this.accumulator - after * this.interval()
+  }
+
+  /**
    * Forgets the time since the last frame: the next frame is a first frame,
    * with no steps and no time, and the accumulator starts at 0.
    */
@@ -229,6 +245,11 @@ export const GFX_APP_WINDOW_SAMPLES: i32 = 16
 export const GFX_APP_WINDOW_DEPTH: i32 = 17
 /** `GFX_APP`'s slot that is 1 for a window drawn through its sRGB view. */
 export const GFX_APP_WINDOW_SRGB: i32 = 18
+/**
+ * `GFX_APP`'s slot for the moment the running step stands for, or the frame's
+ * time outside a step: milliseconds since the app opened, which the runner writes.
+ */
+export const GFX_APP_STEP_AT: i32 = 19
 
 /**
  * Whether `samples` and `depth` are ones a pass into the window can take: 1
@@ -247,7 +268,7 @@ export const gfxWindowKnown = (samples: i32, depth: i32): boolean =>
  * natively reads them back itself, while in the browser `nish/page/gfx` reads
  * them once `start` returns. The slots are the `GFX_APP_` constants.
  */
-export const GFX_APP = new Float64Array(19)
+export const GFX_APP = new Float64Array(20)
 
 /**
  * Asks for one more frame under `GFX_RUN_WAIT_EVENTS`: the runner draws it
