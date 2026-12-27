@@ -161,7 +161,7 @@ export const gfxPictureError = (picture: i32): string => {
     return "the path is not UTF-8"
   }
   if (reason === REASON_ADDRESS) {
-    return "the path is not an http: or https: address"
+    return "the path is not an http: or https: address without a user name or password"
   }
   if (reason === REASON_LOST) {
     return "the file did not arrive"

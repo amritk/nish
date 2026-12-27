@@ -1,0 +1,484 @@
+// WP113 S8's checks: nish/gfx/picture. tests/gfx/picture.ts loads one PNG
+// into two images and a missing file over a third layer, and draws every
+// texel: natively offscreen through tests/gfx/picture-native.ts, where
+// nish/png decodes the file, and in headless Chromium, where the browser does.
+// Both legs are held to one golden, tests/gfx/grids/picture.txt.
+// tests/gfx/picture-page.mjs drives runtime/page-gfx-picture.mjs over files
+// it serves, and FILE_MUTANTS are edited copies of that file with one rule
+// gone. imageRun drives the half in runtime/page-gfx-image.mjs over a fake
+// device, IMAGE_MUTANTS likewise.
+// docs/security/gfx-picture.md cites each check by its exact name.
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
+import { matchGrid } from "../grid.js"
+import { runScript } from "./audio.js"
+import { pixels, pngOf } from "../picture-make.mjs"
+import { answersOf, pageMutants, refusalRun } from "./meshes.js"
+import { browserGrid, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const GFX = path.join(HERE, "..")
+const RUNTIME = path.join(GFX, "..", "..", "runtime")
+const PAGE_RUN = path.join(GFX, "picture-page.mjs")
+
+// The answers tests/gfx/picture-page.mjs gives, and the ones imageRun does.
+const PAGE_CHECKS = 46
+const IMAGE_CHECKS = 15
+
+// `[was, to, fails]`: one rule of page-gfx-picture.mjs gone, and the check of
+// the page run that fails for it.
+const FILE_MUTANTS = [
+  [
+    'url.protocol === "http:" || url.protocol === "https:"',
+    "true",
+    "data: is refused and nothing is asked for",
+  ],
+  [' && url.username === ""', "", "an address with a user name is refused"],
+  [' && url.password === ""', "", "an address with a password is refused"],
+  ['from.username = "";', "", "the page's own name and password are left out"],
+  ['from.password = "";', "", "the page's own name and password are left out"],
+  ["if (!response.ok)", "if (false)", "a 404 fails with its status, picture or not"],
+  [
+    "control.abort();\n    return { reason: response.status }",
+    "return { reason: response.status }",
+    "the body of a refusal is given up",
+  ],
+  ["if (bytes > PICTURE_MAX_BYTES)", "if (false)", "a byte more fails as too large"],
+  ["bytes > PICTURE_MAX_BYTES", "bytes >= PICTURE_MAX_BYTES", "a file of exactly 32 MiB is decoded"],
+  [
+    "bytes += value.length",
+    'bytes = Number(response.headers.get("content-length"))',
+    "the bytes are counted unpacked, whatever Content-Length says",
+  ],
+  [
+    "control.abort();\n      return { reason: TOO_LARGE }",
+    "return { reason: TOO_LARGE }",
+    "a body past the limit is given up",
+  ],
+  [
+    ".catch(() => ({ reason: LOST }))",
+    ".catch(() => ({ reason: NOT_A_PICTURE }))",
+    "a server that hangs up fails the load",
+  ],
+  [
+    "() => ({ reason: NOT_A_PICTURE })",
+    "() => ({ reason: LOST })",
+    "a file the decoder refuses fails the load",
+  ],
+  ["fatal: true", "fatal: false", "a path that is not UTF-8 is refused"],
+  ["ignoreBOM: true", "ignoreBOM: false", "a mark at the start of a path is part of it"],
+  [".slice(rows", ".subarray(rows", "a path in shared memory is read"],
+  ["if (stopped) {", "if (false) {", "a load that ends after the stop wakes nothing"],
+  ["result.bitmap?.close();", "", "a picture decoded after the stop is closed"],
+  ["live.size < PICTURE_MAX_LOADS && ", "", "four loads run and a fifth waits"],
+  ["!stopped && ", "", "a stopped page asks for nothing more"],
+  [
+    "!images.fits(image, bitmap.width, bitmap.height)",
+    "false",
+    "a picture of another size fails and is not uploaded",
+  ],
+  [", bitmap) === 0", ", bitmap) < 0", "an upload the images refuse fails the load"],
+  ["    bitmap.close();\n", "", "a picture is closed after its upload, once"],
+  ["live.delete(id);", "", "step gives the place to the next in line, one for one"],
+  [
+    "ended.set(id, result);",
+    "ended.set(id, result); live.delete(id);",
+    "a decoded picture keeps its place until step",
+  ],
+  [
+    "for (const control of live.values()) {\n        control.abort();",
+    "for (const control of live.values()) {",
+    "a stop aborts every load that runs",
+  ],
+  ["        bitmap?.close();", "", "a picture that waits for step at the stop is closed"],
+  ["live.clear();\n      ended.clear();", "live.clear();", "a stopped page uploads nothing"],
+  ["ended.clear();\n      take();", "take();", "a picture is uploaded once"],
+  [
+    "ended.clear();\n      take();",
+    "ended.clear();",
+    "step gives the place to the next in line, one for one",
+  ],
+  [
+    'credentials: "same-origin"',
+    'credentials: "include"',
+    "a picture's own origin is the only one sent cookies",
+  ],
+  ["rows[at + WIDTH] = bitmap.width;", "", "a ready picture's row has its size"],
+  ["rows[at + HEIGHT] = bitmap.height;", "", "the row of another size has the picture's"],
+]
+
+/**
+ * What page-gfx-image.mjs does with a decoded picture, on a device that writes
+ * down what it is asked. Run here, and as text in a process of its own over
+ * each edited copy, so it uses nothing from this module.
+ */
+const imageRun = (create, check) => {
+  const RGBA8 = 0x16
+  const R8 = 1
+  const nothing = () => undefined
+  const world = (pictures) => {
+    const uses = []
+    const copies = []
+    let passes = 0
+    const texture = { createView: (view) => view }
+    const encoder = {
+      beginRenderPass: () => {
+        passes++
+        return { setPipeline: nothing, setBindGroup: nothing, draw: nothing, end: nothing }
+      },
+      finish: () => null,
+    }
+    const device = {
+      createTexture: ({ usage }) => {
+        uses.push(usage)
+        return texture
+      },
+      createSampler: () => null,
+      createShaderModule: () => null,
+      createRenderPipeline: () => ({ getBindGroupLayout: () => null }),
+      createBindGroup: () => null,
+      createCommandEncoder: () => encoder,
+      queue: {
+        submit: nothing,
+        writeTexture: nothing,
+        copyExternalImageToTexture: (...asked) => copies.push(asked),
+      },
+    }
+    const memory = { buffer: new ArrayBuffer(1024) }
+    return { images: create({ device, memory, pictures }), uses, copies, texture, passes: () => passes }
+  }
+  const bitmap = { width: 4, height: 2 }
+  const { images, uses, copies, texture, passes } = world(true)
+  images.make(0, 4, 2, 3, RGBA8, 0)
+  images.make(1, 4, 2, 3, RGBA8, 1)
+  images.make(2, 4, 2, 1, R8, 0)
+  // A browser writes a decoded picture through a render pass of its own.
+  check("an image a picture can go into may be drawn to", (uses[0] & 16) !== 0)
+  const plain = world(false)
+  plain.images.make(0, 4, 2, 3, RGBA8, 0)
+  check("a module that loads no picture gets no such image", (plain.uses[0] & 16) === 0)
+  check(
+    "a module that loads no picture has none uploaded",
+    plain.images.picture(0, 0, bitmap) === 0 && plain.copies.length === 0
+  )
+  check("a picture goes into the last layer", images.picture(0, 2, bitmap) === 1)
+  const [from, to, size] = copies[0] ?? [{}, {}, []]
+  check("the picture is what is uploaded", from.source === bitmap && to.texture === texture)
+  check("a picture lands in the layer asked for", String(to.origin) === "0,0,2" && String(size) === "4,2")
+  check("a picture's alpha is not multiplied in", to.premultipliedAlpha === false)
+  images.levels()
+  check("an image with no smaller copies has none made", passes() === 0)
+  images.picture(1, 1, bitmap)
+  images.levels()
+  check("a picture's layer has its smaller copies made again", passes() === 2)
+  copies.length = 0
+  check(
+    "an image of one byte a pixel takes no picture",
+    images.picture(2, 0, bitmap) === 0 && copies.length === 0
+  )
+  check("an image nobody made takes no picture", images.picture(3, 0, bitmap) === 0 && copies.length === 0)
+  check(
+    "a layer the image does not have takes no picture",
+    images.picture(0, 3, bitmap) === 0 && images.picture(0, -1, bitmap) === 0 && copies.length === 0
+  )
+  check(
+    "a picture of another width is not uploaded",
+    images.picture(0, 0, { width: 3, height: 2 }) === 0 && copies.length === 0
+  )
+  check(
+    "a picture of another height is not uploaded",
+    images.picture(0, 0, { width: 4, height: 3 }) === 0 && copies.length === 0
+  )
+  check(
+    "a picture fits an image of its own width and height",
+    images.fits(0, 4, 2) && !images.fits(0, 3, 2) && !images.fits(0, 4, 3) && !images.fits(3, 4, 2)
+  )
+}
+
+const IMAGE_MUTANTS = [
+  ["(pictures || levels > 1 ?", "(levels > 1 ?", "an image a picture can go into may be drawn to"],
+  ["(pictures || levels > 1 ?", "(true ?", "a module that loads no picture gets no such image"],
+  ["!pictures ||", "", "a module that loads no picture has none uploaded"],
+  ["made?.bytes !== 4 ||", "made === undefined ||", "an image of one byte a pixel takes no picture"],
+  [
+    "made?.bytes !== 4 ||\n        !within(layer, 0, made.layers - 1) ||",
+    "made?.bytes !== 4 ||",
+    "a layer the image does not have takes no picture",
+  ],
+  ["bitmap.width !== made.width ||", "", "a picture of another width is not uploaded"],
+  [" ||\n        bitmap.height !== made.height", "", "a picture of another height is not uploaded"],
+  ["origin: [0, 0, layer]", "origin: [0, 0, 0]", "a picture lands in the layer asked for"],
+  [", premultipliedAlpha: false", "", "a picture's alpha is not multiplied in"],
+  [
+    "[made.width, made.height],\n      );\n      if (made.levels > 1) {",
+    "[made.width, made.height],\n      );\n      if (false) {",
+    "a picture's layer has its smaller copies made again",
+  ],
+  ["images[image]?.width === width && ", "", "a picture fits an image of its own width and height"],
+  [" && images[image].height === height", "", "a picture fits an image of its own width and height"],
+]
+
+const pageChecks = (helpers) => {
+  const { check, buildDir } = helpers
+  const dir = path.join(buildDir, "gfx-picture-run")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const { got, why } = runScript(PAGE_RUN, [pathToFileURL(path.join(RUNTIME, "page-gfx-picture.mjs")).href])
+  const names = Object.keys(got ?? {})
+  check(
+    "gfx picture: the page run over runtime/page-gfx-picture.mjs answers every check",
+    names.length === PAGE_CHECKS,
+    got === null ? why : JSON.stringify(got)
+  )
+  for (const name of names) {
+    check(`gfx picture: page-gfx-picture.mjs: ${name}`, got[name] === true, String(got[name]))
+  }
+  pageMutants(helpers, "gfx picture", dir, PAGE_RUN, "page-gfx-picture.mjs", PAGE_CHECKS, FILE_MUTANTS)
+
+  imageRun(createGfxImages, (name, ok) => check(`gfx picture: page-gfx-image.mjs: ${name}`, ok))
+  const script = path.join(dir, "image-run.mjs")
+  fs.writeFileSync(
+    script,
+    `const { createGfxImages } = await import(process.argv[2])
+const imageRun = ${imageRun.toString()}
+${answersOf("  imageRun(createGfxImages, check)")}`
+  )
+  pageMutants(helpers, "gfx picture", dir, script, "page-gfx-image.mjs", IMAGE_CHECKS, IMAGE_MUTANTS)
+}
+
+/** What the desktop does with each file and each call, and the line of picture-refuse.ts that shows it. */
+const REFUSALS = [
+  ["a picture of the image's size is ready and uploaded once", "good: state 2 uploads 1 "],
+  [
+    "a missing file fails with the error's number",
+    "missing: state 3 uploads 0 the file could not be read: error 2",
+  ],
+  [
+    "a directory fails with the error's number",
+    "directory: state 3 uploads 0 the file could not be read: error 21",
+  ],
+  ["an empty file fails", "empty: state 3 uploads 0 png: not a PNG file"],
+  ["an HTML file fails", "html: state 3 uploads 0 png: not a PNG file"],
+  ["a file cut in its pixels fails", "cut: state 3 uploads 0 png: the file ends inside a chunk"],
+  [
+    "a header that claims more rows than the file has fails",
+    "short: state 3 uploads 0 png: IDAT: the image data ends early",
+  ],
+  [
+    "a wider picture fails, and the reason has both sizes",
+    "wide: state 3 uploads 0 the picture is 3 by 2, and the image is 2 by 2",
+  ],
+  [
+    "a taller picture fails, and the reason has both sizes",
+    "tall: state 3 uploads 0 the picture is 2 by 3, and the image is 2 by 2",
+  ],
+  [
+    "a header that claims 16384 by 16384 fails on its size",
+    "huge: state 3 uploads 0 the picture is 16384 by 16384, and the image is 2 by 2",
+  ],
+  [
+    "an upload that is refused fails the load",
+    "refused upload: state 3 uploads 1 the image did not take the picture",
+  ],
+  ["an R8 image takes no picture", "grey: -1"],
+  ["a layer the image has not takes no picture", "layer: -1 -1"],
+  ["an image that is not there takes no picture", "image: -1 -1 -1"],
+  ["the id -1 is a failed load", "id -1: state 3 no picture has this id"],
+  ["an id no load has is a failed load", "id 40: state 3 no picture has this id"],
+  ["an id past the table is a failed load", "id 64: state 3 no picture has this id"],
+  ["all the paths together take 16 KiB and not a byte more", "paths: -1 true"],
+  ["64 loads are taken and the 65th is not", "ids: 64 -1"],
+]
+
+/** std/gfx/picture.ts with one rule gone. */
+const NATIVE_MUTANTS = [
+  {
+    guard: "the test of the width",
+    file: "picture.ts",
+    was: "width !== gfxImageWidth(image) ||",
+    to: "(width !== gfxImageWidth(image) && !PICKED) ||",
+    line: "wide: state 3 uploads 0 the picture is 3 by 2, and the image is 2 by 2",
+  },
+  {
+    guard: "the test of the height",
+    file: "picture.ts",
+    was: "height !== gfxImageHeight(image)) {",
+    to: "(height !== gfxImageHeight(image) && !PICKED)) {",
+    line: "tall: state 3 uploads 0 the picture is 2 by 3, and the image is 2 by 2",
+  },
+  {
+    guard: "the read's error",
+    file: "picture.ts",
+    was: "return `the file could not be read",
+    to: 'return PICKED ? "" : `the file could not be read',
+    line: "missing: state 3 uploads 0 the file could not be read: error 2",
+  },
+  {
+    guard: "the header's error",
+    file: "picture.ts",
+    was: "return size.error",
+    to: 'return PICKED ? "" : size.error',
+    line: "html: state 3 uploads 0 png: not a PNG file",
+  },
+  {
+    guard: "the decoder's error",
+    file: "picture.ts",
+    was: "return decoded.error",
+    to: 'return PICKED ? "" : decoded.error',
+    line: "short: state 3 uploads 0 png: IDAT: the image data ends early",
+  },
+  {
+    guard: "the upload's answer",
+    file: "picture.ts",
+    was: "return gfxImageWrite(image, layer, decoded.value.pixels) ?",
+    to: "return gfxImageWrite(image, layer, decoded.value.pixels) || PICKED ?",
+    line: "refused upload: state 3 uploads 1 the image did not take the picture",
+  },
+  {
+    guard: "the test of the format",
+    file: "picture.ts",
+    was: "if (format !== GFX_FORMAT_RGBA8 && format !== GFX_FORMAT_RGBA8_SRGB) {",
+    to: "if (format !== GFX_FORMAT_RGBA8 && format !== GFX_FORMAT_RGBA8_SRGB && !PICKED) {",
+    line: "grey: -1",
+  },
+  {
+    guard: "the first layer",
+    file: "picture.ts",
+    was: "return layer >= 0 &&",
+    to: "return (layer >= 0 || PICKED) &&",
+    line: "layer: -1 -1",
+  },
+  {
+    guard: "the last layer",
+    file: "picture.ts",
+    was: "layer < GFX_IMAGE_TABLE[image * 4 + 2]",
+    to: "(layer < GFX_IMAGE_TABLE[image * 4 + 2] || PICKED)",
+    line: "layer: -1 -1",
+  },
+  {
+    guard: "the room for paths",
+    file: "picture.ts",
+    was: "if (end < 0) {",
+    to: "if (end < 0 && !PICKED) {",
+    line: "paths: -1 true",
+  },
+  {
+    guard: "the 65th load",
+    file: "picture.ts",
+    was: "if (picture < 0 || picture >= GFX_MAX_PICTURES || !layerTakesPicture(image, layer)) {",
+    to: "if (picture < 0 || (picture >= GFX_MAX_PICTURES && !PICKED) || !layerTakesPicture(image, layer)) {",
+    line: "ids: 64 -1",
+  },
+  {
+    guard: "the state of an id no load has",
+    file: "picture.ts",
+    was: "return state === 0 ?",
+    to: "return state === 0 && !PICKED ?",
+    line: "id 40: state 3 no picture has this id",
+  },
+]
+
+/** The files picture-refuse.ts loads: 2 by 2 when the name does not say otherwise. */
+const refusalFiles = (dir) => {
+  const write = (name, bytes) => fs.writeFileSync(path.join(dir, name), bytes)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const good = pngOf(2, 2, pixels)
+  write("good.png", good)
+  write("empty.png", "")
+  write("page.html", "<!doctype html><title>Not found</title>")
+  // Its last chunk and the end of the one with the pixels are gone.
+  write("cut.png", good.subarray(0, good.length - 20))
+  write("short.png", pngOf(2, 1, pixels, { claims: [2, 2] }))
+  write("wide.png", pngOf(3, 2, pixels))
+  write("tall.png", pngOf(2, 3, pixels))
+  write("huge.png", pngOf(2, 2, pixels, { claims: [16384, 16384] }))
+}
+
+const refusalChecks = (helpers) => {
+  const dir = path.join(helpers.buildDir, "gfx-picture-files")
+  refusalFiles(dir)
+  process.env.NISH_GFX_PICTURES = dir
+  refusalRun(helpers, {
+    label: "gfx picture: natively",
+    file: "picture.js",
+    program: "tests/gfx/picture-refuse.ts",
+    dir: "gfx-picture-mutants",
+    modules: ["picture", "image", "pass"],
+    stub: "tests/gfx/image-stub.ts",
+    refusals: REFUSALS,
+    mutants: NATIVE_MUTANTS,
+  })
+  delete process.env.NISH_GFX_PICTURES
+}
+
+const nativeChecks = (helpers) => {
+  const { check } = helpers
+  const ran = nativeRun(helpers, "picture-native.ts", "gfx-picture")
+  if (ran === null) {
+    return
+  }
+  const [frames, counted, ...grid] = ran.stdout.trimEnd().split("\n")
+  const off = matchGrid("picture", grid.join("\n"), TOLERANCE)
+  check("gfx picture: natively, tests/gfx/picture.ts draws its reference grid", off === null, off ?? "")
+  check(
+    "gfx picture: natively, both pictures are ready and the missing file has failed when the load returns",
+    counted === "refused 0 pictures 2 3 2",
+    counted
+  )
+  check("gfx picture: natively, 3 frames are all drawn", frames === "frames 3 unready 0 leftover 0", frames)
+}
+
+// What keeps the browser's decoder from changing the file's bytes, gone one at
+// a time, and the cells [column, row] of tests/gfx/picture.ts that show it.
+const DRAWN_MUTANTS = [
+  {
+    guard: "the picture's own colours",
+    source: "page-gfx-picture.mjs",
+    was: 'colorSpaceConversion: "none", ',
+    to: "",
+    cells: [[3, 1]],
+  },
+  {
+    guard: "the picture's own alpha",
+    source: "page-gfx-picture.mjs",
+    was: ', premultiplyAlpha: "none"',
+    to: ', premultiplyAlpha: "premultiply"',
+    cells: [[3, 0]],
+  },
+  {
+    guard: "the upload's own alpha",
+    source: "page-gfx-image.mjs",
+    was: "premultipliedAlpha: false",
+    to: "premultipliedAlpha: true",
+    cells: [[3, 0]],
+  },
+]
+
+const browserChecks = (helpers) => {
+  const { has, skip } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx picture: clang or wasm-ld not on PATH, so tests/gfx/picture.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "picture.ts", "gfx-picture-page")
+  if (dir === null) {
+    return
+  }
+  fs.copyFileSync(path.join(GFX, "picture.png"), path.join(dir, "picture.png"))
+  const counted = "refused 0 pictures 2 3 2"
+  const grid = browserGrid(helpers, { label: "gfx picture", file: "picture", dir, counted })
+  if (grid !== null) {
+    drawnMutants(helpers, { file: "picture", dir, grid, mutants: DRAWN_MUTANTS })
+  }
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  pageChecks(helpers)
+  refusalChecks(helpers)
+  nativeChecks(helpers)
+  browserChecks(helpers)
+}

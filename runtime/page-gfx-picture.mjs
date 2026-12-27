@@ -139,7 +139,8 @@ export const createGfxPictures = ({ images, storage, base, wake = () => {} }) =>
 
   const take = () => {
     const rows = storage().GFX_PICTURES;
-    while (!stopped && live.size < PICTURE_MAX_LOADS && next * ROW < rows.length && rows[next * ROW + STATE] === LOADING) {
+    // Past the last row there is no state, so a full table ends it too.
+    while (!stopped && live.size < PICTURE_MAX_LOADS && rows[next * ROW + STATE] === LOADING) {
       const id = next++;
       const path = pathOf(rows, id * ROW);
       const url = path === null ? null : resolve(path, base);
