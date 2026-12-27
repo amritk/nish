@@ -18,6 +18,13 @@ export interface GfxLookOptions {
   /** True when the page lets the program read the device's angles. */
   readonly orientation: boolean;
   /**
+   * Gives the time word of the record `e` brings, as `GfxInput.stamp` does.
+   * Without it a record says when it was written.
+   *
+   * @returns eighths of a millisecond on the app's clock
+   */
+  readonly stamp?: (e: Event) => number;
+  /**
    * Writes one record after every kept one.
    *
    * @returns false when the ring is full
@@ -30,12 +37,13 @@ export interface GfxLookOptions {
     action: number,
     x: number,
     y: number,
+    at?: number,
   ) => boolean;
   /**
    * Writes one record, or keeps it until the ring has room.
    *
    * @param name - what the record replaces: a later one of the same name takes its place
-   * @param record - its seven words
+   * @param record - its words: seven, and an eighth for when it happened, which is now without one
    */
   readonly keep: (name: string, record: readonly number[]) => void;
   /**

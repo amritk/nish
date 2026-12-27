@@ -7,8 +7,8 @@
 // let go is a click, and a sphere under it glows, or stops. One finger does
 // the same, and two move in and out. The fingers are followed by the touch
 // records waiting in `GFX_INPUT`, in the order they came: `input.touches`
-// holds only how a frame ended, which cannot tell a finger that moved from one
-// lifted and another put down, nor show a tap shorter than the frame.
+// holds one place for each finger, where it was last, which cannot show one
+// that moved away and came back within the frame, nor which of two moved first.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
 import { dampTo } from "nish/gfx/ease"
 import {
@@ -16,6 +16,7 @@ import {
   GFX_EVENT_WHEEL,
   GFX_EVENT_WORDS,
   GFX_INPUT,
+  GFX_INPUT_EVENTS,
   GFX_TOUCHES,
   GFX_WHEEL_FIXED,
   GfxInput,
@@ -137,7 +138,7 @@ const RAY = new Float32Array(6)
 const TURNED = new Float32Array(6)
 
 /** The words of GFX_INPUT that hold records, after its two counts. */
-const RING_SLOTS: i32 = 1792
+const RING_SLOTS: i32 = GFX_EVENT_WORDS * GFX_INPUT_EVENTS
 
 /** How many numbers an event of --play has, and the most events it takes. */
 const PLAY_SIZE: i32 = 5
@@ -461,7 +462,7 @@ const fingers = (): boolean => {
   // number of records, so none wraps round its end.
   const count: i32 = GFX_INPUT[0] % RING_SLOTS
   let slot: i32 = count < 0 ? count + RING_SLOTS : count
-  for (let i: i32 = 0; i < RING_SLOTS && i + 6 < waiting; i = i + GFX_EVENT_WORDS) {
+  for (let i: i32 = 0; i < RING_SLOTS && i + GFX_EVENT_WORDS <= waiting; i = i + GFX_EVENT_WORDS) {
     if (slot < 0 || slot >= RING_SLOTS) {
       slot = 0
     }

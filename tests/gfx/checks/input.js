@@ -76,6 +76,7 @@ const win = (kind: i32, key: i32, button: i32, x: i32, y: i32, dx: i32, dy: i32)
   dy,
   640,
   360,
+  0,
 ]
 
 /** Pushes one event and reads the step it makes. */
@@ -672,10 +673,10 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   }
 }
 
-// An input from `create` over a ring the test reads back as 7-word records.
+// An input from `create` over a ring the test reads back as records, each without its time.
 const rig = (create, rumble) => {
   const words = []
-  const ring = { free: () => 448 - words.length, push: (w) => words.push(w) }
+  const ring = { free: () => 512 - words.length, push: (w) => words.push(w) }
   const canvas = {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }),
     setPointerCapture: () => undefined,
@@ -683,7 +684,7 @@ const rig = (create, rumble) => {
   const input = create({ ring, canvas, size: () => [640, 360], rumble })
   const records = () => {
     const out = []
-    for (let i = 0; i + 7 <= words.length; i += 7) {
+    for (let i = 0; i + 8 <= words.length; i += 8) {
       out.push(words.slice(i, i + 7))
     }
     words.length = 0
@@ -925,14 +926,14 @@ const NATIVE_MUTANTS = [
     edits: [
       {
         guard: "GfxDrag's wait for every finger to lift after a second one",
-        was: "if (first === null || this.waitLift) {",
-        to: "if (first === null || (!PICKED && this.waitLift)) {",
+        was: "this.waitLift = wait && first",
+        to: "this.waitLift = !PICKED && wait && first",
         line: "drag pinch lift down false",
       },
       {
         guard: "GfxDrag's stop on a second finger",
-        was: "    if (this.waitLift) {\n      // A second finger joined",
-        to: "    if (!PICKED && this.waitLift) {\n      // A second finger joined",
+        was: "    if (wait) {\n      // A second finger joined",
+        to: "    if (!PICKED && wait) {\n      // A second finger joined",
         line: "drag joined 0 0 false",
       },
       {
@@ -1584,6 +1585,7 @@ const WINDOW_LINES = [
   "locked 0",
   "w",
   "locked 1",
+  "fingers apart true",
   "closed false -1",
 ]
 
@@ -1592,7 +1594,9 @@ const WINDOW_LINES = [
  * stderr to stdout, so a warning of the graphics driver can be among them.
  */
 const windowLines = (out) =>
-  out.split("\n").filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|closed .*)$/.test(line))
+  out
+    .split("\n")
+    .filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|fingers .*|closed .*)$/.test(line))
 
 /** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -1650,7 +1654,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return
   }
   check(
-    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, a click and a wheel notch leave the mouse where it was locked, W is read by its place, and Escape and the window's close give the pointer back",
+    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, a click and a wheel notch leave the mouse where it was locked, two fingers the loop hears of at once keep the time each landed, W is read by its place, and Escape and the window's close give the pointer back",
     ran.status === 0 && same(windowLines(ran.stdout), WINDOW_LINES),
     shown(ran)
   )

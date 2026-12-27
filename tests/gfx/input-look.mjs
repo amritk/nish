@@ -48,7 +48,7 @@ const lookRig = (create, { ask, permit, orientation = false, raw = true } = {}) 
     "DeviceOrientationEvent",
     permit && { requestPermission: () => ((seen.permits += 1), permit(seen.permits)) }
   )
-  const ring = { free: () => seen.room * 7 - words.length, push: (w) => words.push(w) }
+  const ring = { free: () => seen.room * 8 - words.length, push: (w) => words.push(w) }
   const input = createGfxInput({ ring, canvas, size: () => [640, 360] })
   const look = create({
     canvas,
@@ -63,7 +63,8 @@ const lookRig = (create, { ask, permit, orientation = false, raw = true } = {}) 
   const records = () => {
     const out = []
     while (words.length > 0) {
-      out.push(words.splice(0, 7))
+      // The eighth word is the time, which tests/gfx/checks/touch-time.js reads.
+      out.push(words.splice(0, 8).slice(0, 7))
     }
     return out
   }
@@ -508,7 +509,7 @@ export const LOOK_MUTANTS = [
   },
   {
     guard: "a release's modifiers",
-    was: "release(key, modifiers(e))",
+    was: "release(key, modifiers(e), stamp(e))",
     to: "release(key, 0)",
     fails: "a key's position is pressed once, however long it repeats",
   },
@@ -646,14 +647,14 @@ export const LOOK_MUTANTS = [
   },
   {
     guard: "the refused press",
-    was: "if (push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0)) {",
-    to: "push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0); {",
+    was: "if (push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0, stamp(e))) {",
+    to: "push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0, stamp(e)); {",
     fails: "a press a full ring refuses has no release",
   },
   {
     guard: "the kept release",
-    was: "keep(`p:${key}`, [EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0])",
-    to: "push(EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0)",
+    was: "keep(`p:${key}`, [EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0, at])",
+    to: "push(EVENT_PHYSICAL_KEY, key, 0, mods, ACTION_RELEASE, 0, 0, at)",
     fails: "a release a full ring refuses is kept until it fits",
   },
   {
@@ -670,7 +671,7 @@ export const LOOK_MUTANTS = [
   },
   {
     guard: "Command's release",
-    was: "    if (isMeta(key)) {\n      releaseAll();",
+    was: "    if (isMeta(key)) {\n      releaseAll(e);",
     to: "    if (false) {",
     fails: "Command's release releases the keys held with it",
   },
