@@ -1,6 +1,6 @@
 // WP99 S19: each wrapper calls the overload its name says, and a method that
 // gives another object than its own says so instead of losing it.
-import { newTree, pick_int_cref, pick_int_rref, text_const_char_ptr_cref, text_const_char_ptr_rref } from "./refs"
+import { newTree, pick_int_ref, pick_int_rref, text_const_char_ptr_ref, text_const_char_ptr_rref } from "./refs"
 
 const useTree = (): Result<void, string> => {
   using tree = newTree(1).orReturn()
@@ -13,8 +13,8 @@ const useTree = (): Result<void, string> => {
 }
 
 export const main = (): i32 => {
-  console.log(`pick ${pick_int_cref(0).unwrapOr(-1)} ${pick_int_rref(0).unwrapOr(-1)}`)
-  console.log(`text ${text_const_char_ptr_cref("a").unwrapOr(-1)} ${text_const_char_ptr_rref("a").unwrapOr(-1)}`)
+  console.log(`pick ${pick_int_ref(0).unwrapOr(-1)} ${pick_int_rref(0).unwrapOr(-1)}`)
+  console.log(`text ${text_const_char_ptr_ref("a").unwrapOr(-1)} ${text_const_char_ptr_rref("a").unwrapOr(-1)}`)
   const used = useTree()
   return used.isErr() ? 1 : 0
 }

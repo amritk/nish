@@ -5580,23 +5580,28 @@ int main(void) { return run(); }
       // WP99 S19: `tests/link/cpp_class` holds the module and the shim of a C++
       // header that includes the standard library, and runs them; here its own
       // `Regenerate` line writes both again.
-      const cxxCase = path.join(root, "tests", "link", "cpp_class")
-      const cxxDir = path.join(cImportDir, "cpp_class")
-      fs.cpSync(path.join(cxxCase, "lib"), path.join(cxxDir, "lib"), { recursive: true })
-      const cxxText = fs.readFileSync(path.join(cxxCase, "shapes.ts"), "utf8")
-      const cxxLine = cxxText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
-      const cxxRun = spawnNish(cxxLine.slice("// Regenerate: nish ".length).split(" "), {
-        cwd: cxxDir,
-        encoding: "utf8",
-      })
-      check(
-        "c-import: tests/link/cpp_class's module and shim are what its Regenerate line writes",
-        cxxRun.status === 0 &&
-          fs.readFileSync(path.join(cxxDir, "shapes.ts"), "utf8") === cxxText &&
-          fs.readFileSync(path.join(cxxDir, "shapes.cpp"), "utf8") ===
-            fs.readFileSync(path.join(cxxCase, "shapes.cpp"), "utf8"),
-        shown(cxxRun)
-      )
+      for (const [name, header, stem] of [
+        ["cpp_class", "lib", "shapes"],
+        ["cpp_refs", "refs.hpp", "refs"],
+      ]) {
+        const cxxCase = path.join(root, "tests", "link", name)
+        const cxxDir = path.join(cImportDir, name)
+        fs.cpSync(path.join(cxxCase, header), path.join(cxxDir, header), { recursive: true })
+        const cxxText = fs.readFileSync(path.join(cxxCase, `${stem}.ts`), "utf8")
+        const cxxLine = cxxText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+        const cxxRun = spawnNish(cxxLine.slice("// Regenerate: nish ".length).split(" "), {
+          cwd: cxxDir,
+          encoding: "utf8",
+        })
+        check(
+          `c-import: tests/link/${name}'s module and shim are what its Regenerate line writes`,
+          cxxRun.status === 0 &&
+            fs.readFileSync(path.join(cxxDir, `${stem}.ts`), "utf8") === cxxText &&
+            fs.readFileSync(path.join(cxxDir, `${stem}.cpp`), "utf8") ===
+              fs.readFileSync(path.join(cxxCase, `${stem}.cpp`), "utf8"),
+          shown(cxxRun)
+        )
+      }
       // The header is C++ and the run is not told so: clang's refusal, not a guess.
       const cxxAsC = cImport(["cxx.hpp", "-o", out])
       check(

@@ -125,7 +125,7 @@ extern "C" void cxx_shapes_Box_rename(void *nish_self, const char *nish_arg0) no
 
 extern "C" void cxx_shapes_Box_reset(void *nish_self) noexcept {
   try {
-    static_cast<::shapes::Box *>(nish_self)->reset();
+    if (__builtin_addressof(static_cast<::shapes::Box *>(nish_self)->reset()) != static_cast<::shapes::Box *>(nish_self)) { nish_keep("Box.reset: it gave another object, which c-import does not bind"); }
   } catch (...) {
     nish_caught();
   }

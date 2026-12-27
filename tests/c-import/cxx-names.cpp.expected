@@ -208,3 +208,21 @@ extern "C" int cxx_cxx_names_Ok_(int nish_arg0) noexcept {
   }
   return 0;
 }
+
+extern "C" int cxx_cxx_names_n_nish_free(int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::n::nish_free(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_names_Error_(int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::Error(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}

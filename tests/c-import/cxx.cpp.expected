@@ -67,7 +67,7 @@ extern "C" int cxx_cxx_Counter_count(const void *nish_self) noexcept {
 
 extern "C" void cxx_cxx_Counter_add_int(void *nish_self, int nish_arg0) noexcept {
   try {
-    static_cast<::geo::Counter *>(nish_self)->add(static_cast<int>(nish_arg0));
+    if (__builtin_addressof(static_cast<::geo::Counter *>(nish_self)->add(static_cast<int>(nish_arg0))) != static_cast<::geo::Counter *>(nish_self)) { nish_keep("Counter.add_int: it gave another object, which c-import does not bind"); }
   } catch (...) {
     nish_caught();
   }
@@ -75,7 +75,7 @@ extern "C" void cxx_cxx_Counter_add_int(void *nish_self, int nish_arg0) noexcept
 
 extern "C" void cxx_cxx_Counter_add_double(void *nish_self, double nish_arg0) noexcept {
   try {
-    static_cast<::geo::Counter *>(nish_self)->add(static_cast<double>(nish_arg0));
+    if (__builtin_addressof(static_cast<::geo::Counter *>(nish_self)->add(static_cast<double>(nish_arg0))) != static_cast<::geo::Counter *>(nish_self)) { nish_keep("Counter.add_double: it gave another object, which c-import does not bind"); }
   } catch (...) {
     nish_caught();
   }
@@ -231,7 +231,7 @@ extern "C" int cxx_cxx_Derived_extra(void *nish_self, long long nish_arg0, unsig
 
 extern "C" void cxx_cxx_Derived_add_int(void *nish_self, int nish_arg0) noexcept {
   try {
-    static_cast<::geo::Derived *>(nish_self)->add(static_cast<int>(nish_arg0));
+    if (__builtin_addressof(static_cast<::geo::Derived *>(nish_self)->add(static_cast<int>(nish_arg0))) != static_cast<::geo::Derived *>(nish_self)) { nish_keep("Derived.add_int: it gave another object, which c-import does not bind"); }
   } catch (...) {
     nish_caught();
   }
@@ -239,7 +239,7 @@ extern "C" void cxx_cxx_Derived_add_int(void *nish_self, int nish_arg0) noexcept
 
 extern "C" void cxx_cxx_Derived_add_double(void *nish_self, double nish_arg0) noexcept {
   try {
-    static_cast<::geo::Derived *>(nish_self)->add(static_cast<double>(nish_arg0));
+    if (__builtin_addressof(static_cast<::geo::Derived *>(nish_self)->add(static_cast<double>(nish_arg0))) != static_cast<::geo::Derived *>(nish_self)) { nish_keep("Derived.add_double: it gave another object, which c-import does not bind"); }
   } catch (...) {
     nish_caught();
   }
@@ -396,7 +396,7 @@ extern "C" const char *cxx_cxx_name_of_Colour(int nish_arg0) noexcept {
 
 extern "C" bool cxx_cxx_near(double nish_arg0, double nish_arg1) noexcept {
   try {
-    return static_cast<bool>(::geo::near(static_cast<double>(nish_arg0), static_cast<double>(nish_arg1)));
+    return static_cast<bool>(::geo::near(static_cast<const double &>(static_cast<double>(nish_arg0)), static_cast<const double &>(static_cast<double>(nish_arg1))));
   } catch (...) {
     nish_caught();
   }

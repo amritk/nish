@@ -112,6 +112,193 @@ extern "C" void cxx_cxx_unbound_newLeveled() noexcept {
   }
 }
 
+extern "C" void cxx_cxx_unbound_Tree_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Tree>::value, "the destructor may throw");
+  delete static_cast<::Tree *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_Tree_grow(void *nish_self, int nish_arg0) noexcept {
+  try {
+    if (__builtin_addressof(static_cast<::Tree *>(nish_self)->grow(static_cast<int>(nish_arg0))) != static_cast<::Tree *>(nish_self)) { nish_keep("Tree.grow: it gave another object, which c-import does not bind"); }
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_newTree() noexcept {
+  try {
+    nish_made = new ::Tree();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_ByValue_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::ByValue>::value, "the destructor may throw");
+  delete static_cast<::ByValue *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newByValue() noexcept {
+  try {
+    nish_made = new ::ByValue();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Moved_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Moved>::value, "the destructor may throw");
+  delete static_cast<::Moved *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newMoved() noexcept {
+  try {
+    nish_made = new ::Moved();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_FriendByValue_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::FriendByValue>::value, "the destructor may throw");
+  delete static_cast<::FriendByValue *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newFriendByValue() noexcept {
+  try {
+    nish_made = new ::FriendByValue();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Twice_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Twice>::value, "the destructor may throw");
+  delete static_cast<::Twice *>(nish_self);
+}
+
+extern "C" bool cxx_cxx_unbound_Twice_equals(void *nish_self, const void *nish_arg0) noexcept {
+  try {
+    return static_cast<bool>((*static_cast<::Twice *>(nish_self) == *static_cast<const ::Twice *>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return false;
+}
+
+extern "C" void cxx_cxx_unbound_newTwice() noexcept {
+  try {
+    nish_made = new ::Twice();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Friendly_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Friendly>::value, "the destructor may throw");
+  delete static_cast<::Friendly *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newFriendly() noexcept {
+  try {
+    nish_made = new ::Friendly();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Count_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::lib::Count>::value, "the destructor may throw");
+  delete static_cast<::lib::Count *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newCount(long long nish_arg0) noexcept {
+  try {
+    nish_made = new ::lib::Count(static_cast<long>(nish_arg0));
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" long long cxx_cxx_unbound_Counted_kind(int nish_arg0) noexcept {
+  try {
+    return static_cast<long long>(::Counted::kind(static_cast<::lib::Count::Kind>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" void cxx_cxx_unbound_Left_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Left>::value, "the destructor may throw");
+  delete static_cast<::Left *>(nish_self);
+}
+
+extern "C" int cxx_cxx_unbound_Left_side(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::Left *>(nish_self)->side());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" void cxx_cxx_unbound_newLeft() noexcept {
+  try {
+    nish_made = new ::Left();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Right_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Right>::value, "the destructor may throw");
+  delete static_cast<::Right *>(nish_self);
+}
+
+extern "C" int cxx_cxx_unbound_Right_side(void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<::Right *>(nish_self)->side());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" void cxx_cxx_unbound_newRight() noexcept {
+  try {
+    nish_made = new ::Right();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Both_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Both>::value, "the destructor may throw");
+  delete static_cast<::Both *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newBoth() noexcept {
+  try {
+    nish_made = new ::Both();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Node_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Node>::value, "the destructor may throw");
+  delete static_cast<::Node *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newNode() noexcept {
+  try {
+    nish_made = new ::Node();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
 extern "C" int cxx_cxx_unbound_hidden() noexcept {
   try {
     return static_cast<int>(::n::detail::hidden());
@@ -133,6 +320,33 @@ extern "C" int cxx_cxx_unbound_Status_int(int nish_arg0) noexcept {
 extern "C" int cxx_cxx_unbound_Status_long(long long nish_arg0) noexcept {
   try {
     return static_cast<int>(::n::detail::Status(static_cast<long>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_unbound_dist(int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::dist(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_unbound_early(int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::early(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" long long cxx_cxx_unbound_count(signed char nish_arg0) noexcept {
+  try {
+    return static_cast<long long>(::count(static_cast<signed char>(nish_arg0)));
   } catch (...) {
     nish_caught();
   }

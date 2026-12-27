@@ -157,7 +157,7 @@ export class Box {
     return Ok()
   }
 
-  /** In C++ it returns the object it is called on. */
+  /** In C++ it returns the object it is called on. Another object is an `Err`. */
   reset(): Result<void, string> {
     const self = this.ptr
     if (self === null) {

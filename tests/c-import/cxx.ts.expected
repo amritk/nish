@@ -97,7 +97,7 @@ export class Counter {
   /**
    * Moves the count and gives the counter back.
    *
-   * In C++ it returns the object it is called on.
+   * In C++ it returns the object it is called on. Another object is an `Err`.
    */
   add_int(by: i32): Result<void, string> {
     const self = this.ptr
@@ -112,7 +112,7 @@ export class Counter {
     return Ok()
   }
 
-  /** In C++ it returns the object it is called on. */
+  /** In C++ it returns the object it is called on. Another object is an `Err`. */
   add_double(by: f64): Result<void, string> {
     const self = this.ptr
     if (self === null) {
@@ -318,7 +318,7 @@ export class Derived {
   /**
    * Moves the count and gives the counter back.
    *
-   * In C++ it returns the object it is called on.
+   * In C++ it returns the object it is called on. Another object is an `Err`.
    */
   add_int(by: i32): Result<void, string> {
     const self = this.ptr
@@ -333,7 +333,7 @@ export class Derived {
     return Ok()
   }
 
-  /** In C++ it returns the object it is called on. */
+  /** In C++ it returns the object it is called on. Another object is an `Err`. */
   add_double(by: f64): Result<void, string> {
     const self = this.ptr
     if (self === null) {

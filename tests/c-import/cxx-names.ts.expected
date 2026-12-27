@@ -5,6 +5,9 @@
 // Companion: cxx-names.cpp, which defines functions this module declares. List it in nish.link.sources.
 // Regenerate: nish c-import cxx-names.hpp --lang c++ --target x86_64-unknown-linux-gnu -o cxx-names.ts
 
+export const nish_red: i32 = 1
+export const red: i32 = 2
+
 declare function cxx_cxx_names_error(): string | null
 declare function cxx_cxx_names_made(): CPtr | null
 declare function cxx_cxx_names_Lent_delete(self: CPtr | null): void
@@ -27,6 +30,8 @@ declare function cxx_cxx_names_main_(count: i32): i32
 declare function cxx_cxx_names_read_(self: CPtr | null): i32
 declare function cxx_cxx_names_delete_all(error: string, self: string, made: i32, result: boolean): i32
 declare function cxx_cxx_names_Ok_(a: i32): i32
+declare function cxx_cxx_names_n_nish_free(a: i32): i32
+declare function cxx_cxx_names_Error_(a: i32): i32
 
 export class Lent {
   readonly ptr: CPtr | null
@@ -288,8 +293,28 @@ export const Ok_ = (a: i32): Result<i32, string> => {
   return Ok(result)
 }
 
+export const n_nish_free = (a: i32): Result<i32, string> => {
+  const result = cxx_cxx_names_n_nish_free(a)
+  const error = cxx_cxx_names_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(result)
+}
+
+export const Error_ = (a: i32): Result<i32, string> => {
+  const result = cxx_cxx_names_Error_(a)
+  const error = cxx_cxx_names_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(result)
+}
+
 /* Not bound:
  *   constructor: a name a `using` declaration brings in
  *   newLent: the module already gives `newLent` to a constructor
  *   _low: a name C reserves for itself
+ *   nish_made_: a name Nish reserves for its runtime
+ *   nish_kept: a name Nish reserves for its runtime
  */

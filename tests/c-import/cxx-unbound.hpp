@@ -101,3 +101,10 @@ struct Counted : lib::Count {
 long count(Count count);
 
 int gone(int x) = delete;
+
+// Two bases have the method, so clang refuses the call for `Both` alone.
+struct Left { Left(); int side(); };
+struct Right { Right(); int side(); };
+struct Both : Left, Right { Both(); };
+
+struct Node { Node(); const Node &next() const; Node &next(); };
