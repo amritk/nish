@@ -43,6 +43,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.39.EscapeAnalysis.handsNothingOlder$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: EscapeAnalysis.handsNothingOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @EscapeAnalysis.handsNothingOlder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -3976,6 +3984,7 @@ import EscapeResult from "./escape" -> struct EscapeResult
 import FLOW_LEAKS from "./escape" -> const FLOW_LEAKS
 import FLOW_LOCAL from "./escape" -> const FLOW_LOCAL
 import FLOW_RETURNED from "./escape" -> const FLOW_RETURNED
+import holdsNoMemory from "./escape" -> function @holdsNoMemory
 import isScalarArgument from "./escape" -> function @isScalarArgument
 import rootsHoldNoPointer from "./escape" -> function @rootsHoldNoPointer
 import arrayMethodName from "../codegen/util" -> function @arrayMethodName
@@ -6174,17 +6183,10 @@ function FactCollector.noteStore(this: FactCollector, key: string, steps: string
 function FactCollector.isPlainValue(this: FactCollector, type: i32): boolean -> @FactCollector.isPlainValue [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.isMaybe TypeTable.isRanged TypeTable.refOf TypeTable.stripNull isScalarArgument
+  calls: holdsNoMemory
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 table: TypeTable (const)
-  local +1:9 t: i32 (let)
-  callee +1:13 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +2:9 TypeTable.isMaybe -> @TypeTable.isMaybe
-  callee +3:11 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +3:27 TypeTable.refOf -> @TypeTable.refOf
-  callee +5:30 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +5:51 isScalarArgument -> @isScalarArgument
+  callee +0:24 holdsNoMemory -> @holdsNoMemory
 function FactCollector.valueOf(this: FactCollector, value: Node): ValueDesc -> @FactCollector.valueOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: via FactCollector.describe
