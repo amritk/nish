@@ -207,6 +207,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -234,6 +244,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4168,7 +4205,7 @@ function PortabilityWalk.constructor(this: PortabilityWalk, program: CheckedProg
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: body bound opts parents program sig table
   pointer this: size=56 writesThrough=true captured=false
-  pointer program: size=1128 writesThrough=true captured=true
+  pointer program: size=1136 writesThrough=true captured=true
   pointer table: size=248 writesThrough=true captured=true
   pointer opts: size=272 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true

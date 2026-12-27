@@ -26,5 +26,8 @@ int main(void) {
   printf("relay %.1f\n", relay(1.5));
   struct Hidden unrelated = {1.5};
   printf("hidden %d %.1f\n", hidden(), unrelated.mine);
+  struct nish_struct_SIZE_MAX moved_names = {.NULL_ = 1, .SIZE_MAX_ = 2, .type_ = 0};
+  struct info kept_name = {.size_t = 4};
+  printf("included %d\n", (int)included(&moved_names, &kept_name));
   return 0;
 }

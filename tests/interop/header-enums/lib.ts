@@ -1,7 +1,7 @@
 // WP99 S15: a numeric enum in a parameter, a result, a field, an array and a
 // `Result` arm of an export is a typedef in the C header, with its members as
 // constants. `host.c` calls each export with them.
-import { Kind as Size, isLarge } from "./shapes"
+import { NISH_A as OtherA, Kind as Size, isLarge, isOther } from "./shapes"
 
 export enum Kind {
   Circle,
@@ -79,3 +79,37 @@ export const hiddenCode = (): i32 => {
   const hidden = Hidden.Inside
   return hidden === Hidden.Inside ? 1 : 0
 }
+
+// Names <stdint.h>, <stddef.h> and nish.h already have, so the header moves them.
+enum SIZE {
+  MIN,
+  MAX = 7,
+}
+enum size_t {
+  Small = 3,
+}
+enum NISH {
+  H = 5,
+}
+
+// Declared in shapes.ts too, so its symbol there has a counter.
+enum NISH_A {
+  One = 1,
+}
+// Its constant would be nish.h's `nish_array`, and the next one's typedef is.
+enum nish {
+  str = 11,
+}
+enum nish_array {
+  Text = 12,
+}
+
+export const biggest = (size: SIZE): boolean => size === SIZE.MAX
+
+export const smallest = (size: size_t, nish: NISH): i32 => (size === size_t.Small && nish === NISH.H ? 1 : 0)
+
+export const isMine = (mine: NISH_A): boolean => mine === NISH_A.One
+
+export const isShapes = (other: OtherA): boolean => isOther(other)
+
+export const runtimeNames = (a: nish, b: nish_array): i32 => (a === nish.str && b === nish_array.Text ? 1 : 0)

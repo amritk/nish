@@ -216,6 +216,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -243,6 +253,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4257,7 +4294,7 @@ function RefModule.constructor(this: RefModule, program: CheckedProgram, ctx: Ch
   escaping: ctx file nodeCount parents program
   calls: ParentTable.link copiedBody
   pointer this: size=40 writesThrough=true captured=false
-  pointer program: size=1128 writesThrough=true captured=true
+  pointer program: size=1136 writesThrough=true captured=true
   pointer ctx: size=464 writesThrough=true captured=true
   pointer file: size=40 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true passedTo=ParentTable.link#0
@@ -4287,7 +4324,7 @@ function RefPass.constructor(this: RefPass, table: TypeTable, first: CheckedProg
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=240 writesThrough=true captured=false
   pointer table: size=248 writesThrough=true captured=true
-  pointer first: size=1128 writesThrough=true captured=true
+  pointer first: size=1136 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:17 new StringMap -> @StringMap.constructor
 function RefPass.refType(this: RefPass, node: Node): i32 -> @RefPass.refType [method]
@@ -4704,7 +4741,7 @@ function RefPass.enter(this: RefPass, program: CheckedProgram, module: i32, sig:
   sharedWrite: +0:5
   escaping: module program sig
   pointer this: size=240 writesThrough=true captured=false
-  pointer program: size=1128 writesThrough=true captured=true
+  pointer program: size=1136 writesThrough=true captured=true
   pointer sig: size=344 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +4:9 instance: Instantiation | null (let)
@@ -5090,7 +5127,7 @@ function shapeReferenceCalls(program: CheckedProgram, written: boolean): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow nish_panic_index
-  pointer program: size=1128 writesThrough=false captured=false
+  pointer program: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -12:7 s: i32 (let)
   local -10:11 call: Node (const)

@@ -63,15 +63,15 @@ export class SwitchFrame {
  * `foreign` is an exported `declare function`'s use, which no build accepts.
  */
 export class ExportedLayoutUse {
-  type: i32
   position: string
   node: Node
+  type: i32
   foreign: boolean
 
   constructor(type: i32, position: string, node: Node, foreign: boolean) {
-    this.type = type
     this.position = position
     this.node = node
+    this.type = type
     this.foreign = foreign
   }
 }

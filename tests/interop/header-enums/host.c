@@ -20,5 +20,9 @@ int main(void) {
   printf("large %d %d\n", isLargeSize(nish_enum_Kind_2_Small), isLargeSize(nish_enum_Kind_2_Large));
   printf("lowest %d\n", Kind_Lowest == INT32_MIN);
   printf("hidden %d\n", hiddenCode() + 0 * Hidden_Inside);
+  printf("biggest %d %d\n", biggest(nish_enum_SIZE_MAX), biggest(nish_enum_SIZE_MIN));
+  printf("smallest %d\n", smallest(nish_enum_size_t_Small, nish_enum_NISH_H));
+  printf("moved %d %d\n", isMine(nish_enum_NISH_A_One), isShapes(nish_enum_NISH_A_2_Two));
+  printf("runtime names %d\n", runtimeNames(nish_enum_nish_str, nish_enum_nish_array_Text));
   return 0;
 }

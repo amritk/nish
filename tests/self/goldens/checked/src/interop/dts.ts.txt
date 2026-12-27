@@ -234,6 +234,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -261,6 +271,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4133,6 +4170,7 @@ import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import structsHoldingVectors from "./abi" -> function @structsHoldingVectors
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
+import withoutHandles from "./abi" -> function @withoutHandles
 import hostFunctions from "./wasm" -> function @hostFunctions
 import hostSpecifiers from "./wasm" -> function @hostSpecifiers
 import layoutTypes from "./wasm" -> function @layoutTypes
@@ -4166,47 +4204,49 @@ function docComment(table: TypeTable, fn: ExternalFunction): string -> @docComme
   stackSites=0 stackLocals=0
   callee +0:3 tsSignatureLine -> @tsSignatureLine
   callee +0:64 rangeNote -> @rangeNote
-function generateDts(compilation: Compilation, fns: ExternalFunction[], dtsFile: string): string -> @generateDts [exported]
+function generateDts(compilation: Compilation, external: ExternalFunction[], dtsFile: string): string -> @generateDts [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via wasmBridged
   escaping: dtsFile
-  calls: Compilation.rootSymbols banner bridgesHandle docComment hostSpecifiers importsType jsExportName layoutTypes loaderGuarded namesString nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat panicTypes pushAll storageLayouts structsHoldingVectors tsSignatureLine wasmBridged wasmSkipReason wasmType
+  calls: Compilation.rootSymbols banner bridgesHandle docComment hostSpecifiers importsType jsExportName layoutTypes loaderGuarded namesString nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat panicTypes pushAll storageLayouts structsHoldingVectors tsSignatureLine wasmBridged wasmSkipReason wasmType withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=structsHoldingVectors#0 Compilation.rootSymbols#0 banner#0 loaderGuarded#0 storageLayouts#0 hostSpecifiers#0 importsType#0
-  pointer fns: size=0 writesThrough=false captured=false passedTo=wasmBridged#1 namesString#0
+  pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0 wasmBridged#1 namesString#0
   stackSites=2 stackLocals=2
-  local +0:9 table: TypeTable (const)
-  local +1:9 vectored: StringSet (const)
-  callee +1:20 structsHoldingVectors -> @structsHoldingVectors
-  local +2:9 bridge: WasmBridge (const)
-  callee +2:18 wasmBridged -> @wasmBridged
-  callee +2:42 Compilation.rootSymbols -> @Compilation.rootSymbols
-  local +3:9 lines: string[] (const)
-  callee +4:14 banner -> @banner
-  callee +17:7 namesString -> @namesString
-  callee +27:7 bridgesHandle -> @bridgesHandle
-  local +34:9 guard: boolean (const)
-  callee +34:17 loaderGuarded -> @loaderGuarded
-  callee +36:5 pushAll -> @pushAll
-  callee +36:20 panicTypes -> @panicTypes
-  local +39:9 layouts: StorageLayout[] (const)
-  callee +39:19 storageLayouts -> @storageLayouts
-  callee +41:5 pushAll -> @pushAll
-  callee +41:20 layoutTypes -> @layoutTypes
-  local +76:7 count: i32 (let)
-  local +77:14 fn: ExternalFunction (const)
-  local +78:11 skip: string (const)
-  callee +78:18 wasmSkipReason -> @wasmSkipReason
-  callee +80:18 tsSignatureLine -> @tsSignatureLine
-  local +83:11 params: string[] (const)
-  local +84:9 i: i32 (let)
-  callee +86:47 wasmType -> @wasmType
-  callee +90:16 docComment -> @docComment
-  callee +92:12 jsExportName -> @jsExportName
-  callee +92:59 wasmType -> @wasmType
-  local +100:9 specifiers: string[] (const)
-  callee +100:22 hostSpecifiers -> @hostSpecifiers
-  callee +102:5 pushAll -> @pushAll
-  callee +102:20 importsType -> @importsType
+  local +0:9 fns: ExternalFunction[] (const)
+  callee +0:15 withoutHandles -> @withoutHandles
+  local +1:9 table: TypeTable (const)
+  local +2:9 vectored: StringSet (const)
+  callee +2:20 structsHoldingVectors -> @structsHoldingVectors
+  local +3:9 bridge: WasmBridge (const)
+  callee +3:18 wasmBridged -> @wasmBridged
+  callee +3:42 Compilation.rootSymbols -> @Compilation.rootSymbols
+  local +4:9 lines: string[] (const)
+  callee +5:14 banner -> @banner
+  callee +18:7 namesString -> @namesString
+  callee +28:7 bridgesHandle -> @bridgesHandle
+  local +35:9 guard: boolean (const)
+  callee +35:17 loaderGuarded -> @loaderGuarded
+  callee +37:5 pushAll -> @pushAll
+  callee +37:20 panicTypes -> @panicTypes
+  local +40:9 layouts: StorageLayout[] (const)
+  callee +40:19 storageLayouts -> @storageLayouts
+  callee +42:5 pushAll -> @pushAll
+  callee +42:20 layoutTypes -> @layoutTypes
+  local +77:7 count: i32 (let)
+  local +78:14 fn: ExternalFunction (const)
+  local +79:11 skip: string (const)
+  callee +79:18 wasmSkipReason -> @wasmSkipReason
+  callee +81:18 tsSignatureLine -> @tsSignatureLine
+  local +84:11 params: string[] (const)
+  local +85:9 i: i32 (let)
+  callee +87:47 wasmType -> @wasmType
+  callee +91:16 docComment -> @docComment
+  callee +93:12 jsExportName -> @jsExportName
+  callee +93:59 wasmType -> @wasmType
+  local +101:9 specifiers: string[] (const)
+  callee +101:22 hostSpecifiers -> @hostSpecifiers
+  callee +103:5 pushAll -> @pushAll
+  callee +103:20 importsType -> @importsType
 function panicTypes(): string[] -> @panicTypes
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow

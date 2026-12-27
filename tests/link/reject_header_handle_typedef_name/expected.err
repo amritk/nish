@@ -1,0 +1,1 @@
+`Conn` and `class Conn` are both `Conn` in C, so a header that declared both would not compile: rename one of them

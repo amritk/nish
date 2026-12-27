@@ -1130,6 +1130,11 @@ enum {
 };
 ```
 
+The header includes `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` and `nish.h`. A
+typedef or constant that would take a name of theirs gets `nish_enum_` in front:
+`SIZE.MAX` is `nish_enum_SIZE_MAX`. A class gets `nish_struct_`, for a C keyword
+too, so a class `size_t` is `struct nish_struct_size_t`.
+
 C does not check the value it passes, so pass a member. The typings and the
 addon have no spelling for a numeric enum: a function that takes or returns
 one is left out of them, and each writes a comment naming the signature where
@@ -1181,6 +1186,33 @@ runtime: see [A compact class in a C host](../language/compact-classes.md#a-comp
 
 To hand a C host one `.a`, `.so` or `.dylib` instead of IR to build, see
 [Building a library for C](building-a-library.md).
+
+### Handles in the header
+
+A [handle class](#calling-c-from-nish-declare-function) crosses to C as an opaque
+struct and a function that closes it. For an exported `openLog` that returns a
+handle class `Log`, and a `logLines` that borrows one, the header holds:
+
+```c
+typedef struct Log Log;
+void Log_free(struct Log *handle);
+
+struct Log *openLog(int32_t id);
+int32_t logLines(struct Log *log);
+```
+
+`Log_free` runs the class's `[Symbol.dispose]`, as leaving a `using` block
+does.
+
+- **A handle a function returns is yours.** Pass it to `Log_free` once. Nothing
+  else closes it, and a second call closes it twice.
+- **A handle you pass is borrowed.** The function never closes it.
+- **`Log_free(NULL)` does nothing,** so a function that returns `Log | null`
+  needs no test before the free.
+- **Free it before you reset the arena.** The object is in Nish's arena; only
+  what it owns is outside.
+- **Get one from a function that returns it.** The header declares the
+  constructor too, but it fills in an object only Nish can allocate.
 
 ## Calling C from Nish: `declare function`
 
@@ -1706,13 +1738,13 @@ collection or owned by the page.
 A class may own several native objects — `CPtr` fields, opaque
 `declare class` pointers, `HostHandle`s — and other handle classes, and a
 library module can export it, with a top-level factory that returns it as
-the class, `| null`, or a `Result`, and functions that borrow it. Mark the
-class and those functions `export` in that module, not in your program's
-entry: the entry's exports are C symbols, and a C caller handed a handle
-would never close it, so the compiler refuses a handle there. The library
-module's handle class and the functions that take or give one still link to
-the modules that import them, but `--emit-header`, `--emit-dts` and
-`--emit-napi` leave them out:
+the class, `| null`, or a `Result`, and functions that borrow it. A C host is
+given each handle class with a function that closes it
+([Handles in the header](#handles-in-the-header)). JavaScript closes nothing,
+so a build that writes `--emit-dts` or `--emit-napi`, and a wasm module,
+refuses a handle in the entry's exports (NL2827). Mark the class and those
+functions `export` in a module the entry imports instead: they link to the
+modules that import them, and the typings and the addon leave them out:
 
 <!-- nish:ok -->
 ```ts

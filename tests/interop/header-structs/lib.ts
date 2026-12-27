@@ -60,3 +60,15 @@ export const hidden = (): i32 => {
   h.h = 3
   return h.h
 }
+
+// C's headers have these names, and the macros among them replace a field too.
+declare class SIZE_MAX {
+  NULL: i32
+  SIZE_MAX: i64
+  type: i32
+}
+declare class info {
+  size_t: i32
+}
+
+export const included = (s: SIZE_MAX, i: info): i64 => toI64(s.NULL) + s.SIZE_MAX + toI64(i.size_t)

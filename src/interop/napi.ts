@@ -73,6 +73,7 @@ import {
   tsSignatureLine,
   TypedView,
   typedView,
+  withoutHandles,
 } from "./abi"
 import { StructInfo } from "../checker/program"
 import {
@@ -744,7 +745,7 @@ export class Plan {
 
 /** Whether the shim bridges `fn`, and so declares its C prototype. */
 export const napiBridges = (table: TypeTable, fn: ExternalFunction): boolean =>
-  fn.sig.name !== "main" && napiPlan(table, fn) !== null
+  fn.sig.name !== "main" && !fn.namesHandle && napiPlan(table, fn) !== null
 
 const napiPlan = (table: TypeTable, fn: ExternalFunction): Plan | null => {
   const readers: Reader[] = []
@@ -1076,9 +1077,10 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
 
 export const generateNapiShim = (
   compilation: Compilation,
-  fns: ExternalFunction[],
+  external: ExternalFunction[],
   asyncExports: boolean
 ): string => {
+  const fns = withoutHandles(external)
   const table = compilation.table
   const plans: Plan[] = []
   const skipped: string[] = []

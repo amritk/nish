@@ -2967,7 +2967,10 @@ and their `.ll` goldens are byte-identical files.
   because that is what the function takes; C chooses the width of an `enum`
   type itself. C checks nothing it passes, so a host must pass a member's
   value. An enum whose C names another declaration of the header takes is
-  refused (`tests/cases/reject_enum_export_name_clash`). `--emit-dts` and
+  refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
+  shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
+  which every header includes, is written with `nish_enum_` before it:
+  `SIZE.MAX` is `nish_enum_SIZE_MAX`. `--emit-dts` and
   `--emit-napi` have no spelling for a numeric enum, so they skip a function
   whose signature mentions one, with the note they write for every type they
   cannot carry. A function whose signature holds a string enum is refused under
@@ -8664,14 +8667,23 @@ before code that may panic when those bytes matter.
   `implements` (`_generic_class`, `_implements`), and no `static readonly
   json` (`_json`). A handle class may be `export`ed, and an importing module
   opens, lends, closes and owns it as its own module does: the close is the
-  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
-  entry module is the exception: its exports are C symbols, and a C caller
-  given or lent a handle runs no close, so it exports no handle class and no
-  function whose parameters or result name one: `` Handle
-  class `File` cannot cross an export of the entry module ``
-  (`tests/link/reject_handle_entry_export`). A library module's handle
-  class and the functions that name one link to its importers but stay out
-  of `--emit-header`, `--emit-dts` and `--emit-napi`
+  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
+- **It crosses an export to C with its close.** `--emit-header` writes a
+  handle class an export names as an opaque `typedef struct File File;` beside
+  `void File_free(struct File *handle);`, which runs what leaving a `using`
+  block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
+  (`tests/interop/header-handles`). A handle a function returns is the host's
+  to free once; one the host passes is only borrowed. Only a class an export
+  names has a `File_free`. One whose `File_free` is already another function
+  is refused (`tests/link/reject_header_handle_free_name`), and so is one
+  that shares its C name with a function the header declares
+  (`tests/link/reject_header_handle_typedef_name`).
+- **A JavaScript host is given none,** because it runs no close. In a build
+  that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
+  module, the entry exports no handle class and no function whose parameters or
+  result name one: `` Handle class `File` cannot cross an export of the entry
+  module `` (NL2827, `tests/link/reject_handle_entry_export`). A library
+  module's still link to its importers, and those sidecars leave them out
   (`tests/link/ffi_handle_sidecar`).
 - **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
@@ -8972,6 +8984,11 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   header writes only the structs an export reaches: a class no export reaches
   that holds one is the opaque `typedef struct Holder Holder;`
   (`tests/ffi-struct.js`).
+- **A class whose name C cannot take is moved.** A keyword, or a name of a
+  header every generated one includes, is written with `nish_struct_` before
+  it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
+  those headers has a `_` after it, `NULL_`. A handle class moves the same
+  way, and its free keeps its own name, `size_t_free`.
 - **The header's definition is the host's to read.** The definition has the
   struct's own tag, so a header that defines the same tag, such as the C
   library's, cannot be included beside it. A `struct Point *` a function

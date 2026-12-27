@@ -207,6 +207,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -234,6 +244,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4266,7 +4303,7 @@ function storageRecord(program: CheckedProgram, table: TypeTable, elem: i32): St
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: inlineElementStruct
-  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=inlineElementStruct#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
@@ -4293,7 +4330,7 @@ function rootClass(program: CheckedProgram | null, table: TypeTable, elem: i32):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct TypeTable.stripNull
-  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:40 TypeTable.isNullable -> @TypeTable.isNullable
@@ -4323,7 +4360,7 @@ function rootFault(ctx: CheckContext, scope: CheckedProgram, seen: boolean[], ty
   escaping: path type
   calls: CheckedProgram.structByType TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isNullable TypeTable.isRanged TypeTable.isSecret TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.stripNull TypeTable.typeName TypeTable.variantsOf isCollectionStruct isNumeric nish_array_grow nish_panic_index nish_str_concat nish_str_eq rootFault
   pointer ctx: size=464 writesThrough=false captured=false passedTo=rootFault#0 rootFault#0 rootFault#0 rootFault#0
-  pointer scope: size=1128 writesThrough=false captured=false passedTo=rootFault#1 rootFault#1 rootFault#1 CheckedProgram.structByType#0 rootFault#1
+  pointer scope: size=1136 writesThrough=false captured=false passedTo=rootFault#1 rootFault#1 rootFault#1 CheckedProgram.structByType#0 rootFault#1
   pointer seen: size=0 writesThrough=true captured=false passedTo=rootFault#2 rootFault#2 rootFault#2 rootFault#2
   stackSites=0 stackLocals=0
   local -5:9 table: TypeTable (const)

@@ -1,6 +1,6 @@
 // WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports: those are C symbols, and a C caller that took
-// a `File` would never close it.
+// the entry module's exports in a wasm module: its host would take a `File`
+// and never close it.
 declare function file_open(): CPtr
 declare function file_close(p: CPtr): i32
 

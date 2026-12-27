@@ -37,8 +37,7 @@ in each of four places.
   only for the `napi` profile (`scripts/build.sh:1334`). No profile writes a
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
-  header leaves out enums, handle classes and `declare class` structs
-  (`src/interop/header.ts:119`).
+  header left out enums, handle classes and `declare class` structs until S15.
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only

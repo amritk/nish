@@ -8,3 +8,7 @@ only 4
 large 0 1
 lowest 1
 hidden 1
+biggest 1 0
+smallest 1
+moved 1 1
+runtime names 1

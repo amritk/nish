@@ -234,6 +234,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -261,6 +271,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4146,6 +4183,7 @@ import tsKeyword from "./abi" -> function @tsKeyword
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import TypedView from "./abi" -> struct TypedView
 import typedView from "./abi" -> function @typedView
+import withoutHandles from "./abi" -> function @withoutHandles
 import StructInfo from "../checker/program" -> struct StructInfo
 import K_RESULT from "../checker/types" -> const K_RESULT
 import T_BOOL from "../checker/types" -> const T_BOOL
@@ -4482,7 +4520,7 @@ function napiBridges(table: TypeTable, fn: ExternalFunction): boolean -> @napiBr
   pointer table: size=248 writesThrough=false captured=false passedTo=napiPlan#0
   pointer fn: size=32 writesThrough=true captured=true passedTo=napiPlan#1
   stackSites=0 stackLocals=0
-  callee +0:29 napiPlan -> @napiPlan
+  callee +0:48 napiPlan -> @napiPlan
 function napiPlan(table: TypeTable, fn: ExternalFunction): Plan | null -> @napiPlan
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4610,69 +4648,71 @@ function napiWrapper(table: TypeTable, p: Plan): string[] -> @napiWrapper
   callee +69:30 napiFailCall -> @napiFailCall
   callee +71:23 napiBoxerCall -> @napiBoxerCall
   callee +72:28 napiFailCall -> @napiFailCall
-function generateNapiShim(compilation: Compilation, fns: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
+function generateNapiShim(compilation: Compilation, external: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
-  calls: banner cPrototype jsExportName napiAsyncSkipReason napiAsyncWrapper napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine typedView
+  calls: banner cPrototype jsExportName napiAsyncSkipReason napiAsyncWrapper napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine typedView withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=banner#0
-  pointer fns: size=0 writesThrough=false captured=false
+  pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0
   stackSites=7 stackLocals=7
-  local +0:9 table: TypeTable (const)
-  local +1:9 plans: Plan[] (const)
-  local +2:9 skipped: string[] (const)
-  local +3:14 fn: ExternalFunction (const)
-  callee +6:9 tsSignatureLine -> @tsSignatureLine
-  local +15:11 p: Plan | null (const)
-  callee +15:15 napiPlan -> @napiPlan
-  callee +20:9 tsSignatureLine -> @tsSignatureLine
-  callee +20:81 napiSkipReason -> @napiSkipReason
-  local +30:9 asyncPlans: Plan[] (const)
-  local +31:9 asyncSkipped: string[] (const)
-  local +33:16 p: Plan (const)
-  local +34:13 jsName: string (const)
-  callee +34:25 jsExportName -> @jsExportName
-  local +38:11 taken: boolean (let)
-  local +39:18 other: Plan (const)
-  callee +40:13 jsExportName -> @jsExportName
-  local +44:13 why: string | null (const)
-  callee +44:81 napiAsyncSkipReason -> @napiAsyncSkipReason
-  callee +49:11 tsSignatureLine -> @tsSignatureLine
-  local +54:9 needsAsync: boolean (const)
-  local +55:9 planned: ExternalFunction[] (const)
-  local +56:7 needsString: boolean (let)
-  local +57:7 needsArrayArg: boolean (let)
-  local +58:7 needsArrayResult: boolean (let)
-  local +59:7 needsScoped: boolean (let)
-  local +60:7 needsResult: boolean (let)
-  local +61:7 needsF32: boolean (let)
-  local +62:7 needsRange: boolean (let)
-  local +63:7 needsRangeScoped: boolean (let)
-  local +64:14 p: Plan (const)
-  local +68:16 r: Reader (const)
-  callee +79:9 typedView -> @typedView
-  local +90:7 needsRangeAsync: boolean (let)
-  local +91:14 p: Plan (const)
-  local +95:9 lines: string[] (const)
-  callee +96:14 banner -> @banner
-  local +144:9 noStructs: StructInfo[] (const)
-  callee +145:3 pushAll -> @pushAll
-  callee +145:18 resultDefinitions -> @resultDefinitions
-  local +148:14 p: Plan (const)
-  callee +149:19 cPrototype -> @cPrototype
-  local +161:16 s: string (const)
-  local +358:14 p: Plan (const)
-  callee +359:16 tsSignatureLine -> @tsSignatureLine
-  callee +360:5 pushAll -> @pushAll
-  callee +360:20 napiWrapper -> @napiWrapper
-  local +372:16 skip: string (const)
-  local +377:14 p: Plan (const)
-  callee +379:7 tsSignatureLine -> @tsSignatureLine
-  callee +383:37 jsExportName -> @jsExportName
-  callee +386:5 pushAll -> @pushAll
-  callee +386:20 napiAsyncWrapper -> @napiAsyncWrapper
-  local +393:14 p: Plan (const)
-  local +394:11 js: string (const)
-  callee +394:16 jsExportName -> @jsExportName
-  local +397:14 p: Plan (const)
-  local +398:11 js: string (const)
-  callee +398:16 jsExportName -> @jsExportName
+  local +0:9 fns: ExternalFunction[] (const)
+  callee +0:15 withoutHandles -> @withoutHandles
+  local +1:9 table: TypeTable (const)
+  local +2:9 plans: Plan[] (const)
+  local +3:9 skipped: string[] (const)
+  local +4:14 fn: ExternalFunction (const)
+  callee +7:9 tsSignatureLine -> @tsSignatureLine
+  local +16:11 p: Plan | null (const)
+  callee +16:15 napiPlan -> @napiPlan
+  callee +21:9 tsSignatureLine -> @tsSignatureLine
+  callee +21:81 napiSkipReason -> @napiSkipReason
+  local +31:9 asyncPlans: Plan[] (const)
+  local +32:9 asyncSkipped: string[] (const)
+  local +34:16 p: Plan (const)
+  local +35:13 jsName: string (const)
+  callee +35:25 jsExportName -> @jsExportName
+  local +39:11 taken: boolean (let)
+  local +40:18 other: Plan (const)
+  callee +41:13 jsExportName -> @jsExportName
+  local +45:13 why: string | null (const)
+  callee +45:81 napiAsyncSkipReason -> @napiAsyncSkipReason
+  callee +50:11 tsSignatureLine -> @tsSignatureLine
+  local +55:9 needsAsync: boolean (const)
+  local +56:9 planned: ExternalFunction[] (const)
+  local +57:7 needsString: boolean (let)
+  local +58:7 needsArrayArg: boolean (let)
+  local +59:7 needsArrayResult: boolean (let)
+  local +60:7 needsScoped: boolean (let)
+  local +61:7 needsResult: boolean (let)
+  local +62:7 needsF32: boolean (let)
+  local +63:7 needsRange: boolean (let)
+  local +64:7 needsRangeScoped: boolean (let)
+  local +65:14 p: Plan (const)
+  local +69:16 r: Reader (const)
+  callee +80:9 typedView -> @typedView
+  local +91:7 needsRangeAsync: boolean (let)
+  local +92:14 p: Plan (const)
+  local +96:9 lines: string[] (const)
+  callee +97:14 banner -> @banner
+  local +145:9 noStructs: StructInfo[] (const)
+  callee +146:3 pushAll -> @pushAll
+  callee +146:18 resultDefinitions -> @resultDefinitions
+  local +149:14 p: Plan (const)
+  callee +150:19 cPrototype -> @cPrototype
+  local +162:16 s: string (const)
+  local +359:14 p: Plan (const)
+  callee +360:16 tsSignatureLine -> @tsSignatureLine
+  callee +361:5 pushAll -> @pushAll
+  callee +361:20 napiWrapper -> @napiWrapper
+  local +373:16 skip: string (const)
+  local +378:14 p: Plan (const)
+  callee +380:7 tsSignatureLine -> @tsSignatureLine
+  callee +384:37 jsExportName -> @jsExportName
+  callee +387:5 pushAll -> @pushAll
+  callee +387:20 napiAsyncWrapper -> @napiAsyncWrapper
+  local +394:14 p: Plan (const)
+  local +395:11 js: string (const)
+  callee +395:16 jsExportName -> @jsExportName
+  local +398:14 p: Plan (const)
+  local +399:11 js: string (const)
+  callee +399:16 jsExportName -> @jsExportName

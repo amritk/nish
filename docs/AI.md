@@ -1560,7 +1560,8 @@ export const main = (): i32 => {
   close it yourself, copy it to a local or capture it. Its owned fields are
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
-  Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+  Neither a panic nor `process.exit` closes it. An export may name it for a C
+  host, which closes it with the header's `<Class>_free`. Rules: `LANGUAGE.md` → "A handle class".
 - **A handle opened from a lent handle closes before it** (NL2939): never
   return a child from the function whose `using` opened its parent, and in a
   class that owns both declare the parent's field first. A factory borrows the

@@ -207,6 +207,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -234,6 +244,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4449,11 +4486,12 @@ struct StructInfo (class) size=224 align=8 exported
   field jsonConstraintsNode: Node | null index=33 offset=192
   field jsonCoerce: boolean index=34 offset=200
   field handle: boolean index=35 offset=201
-  field owned: OwnedField[] index=36 offset=208
-  field layout: boolean index=37 offset=216
-  field laying: boolean index=38 offset=217
-  field compact: boolean index=39 offset=218
-  field wide: boolean index=40 offset=219
+  field offersFree: boolean index=36 offset=202
+  field owned: OwnedField[] index=37 offset=208
+  field layout: boolean index=38 offset=216
+  field laying: boolean index=39 offset=217
+  field compact: boolean index=40 offset=218
+  field wide: boolean index=41 offset=219
   constructor -> @StructInfo.constructor
   method field -> @StructInfo.field
   method allocatingInitializer -> @StructInfo.allocatingInitializer
@@ -4566,7 +4604,7 @@ struct StructRegistry (class) size=16 align=8 exported
   constructor -> @StructRegistry.constructor
   method add -> @StructRegistry.add
   method byType -> @StructRegistry.byType
-struct CheckedProgram (class) size=1128 align=8 exported
+struct CheckedProgram (class) size=1136 align=8 exported
   field source: SourceFile index=0 offset=0
   field file: Node index=1 offset=8
   field isEntry: boolean index=2 offset=16
@@ -4581,146 +4619,147 @@ struct CheckedProgram (class) size=1128 align=8 exported
   field functions: FunctionSig[] index=11 offset=80
   field exports: StringMap index=12 offset=88
   field exportedLayouts: ExportedLayout[] index=13 offset=96
-  field imports: ImportBinding[] index=14 offset=104
-  field structs: StringMap index=15 offset=112
-  field structTypes: i32[] index=16 offset=120
-  field structList: StructInfo[] index=17 offset=128
-  field referenceCompares: Node[] index=18 offset=136
-  field referenceCompareTypes: i32[] index=19 offset=144
-  field reachableStructs: i32[] index=20 offset=152
-  field externalInstances: FunctionSig[] index=21 offset=160
-  field externalInstanceNames: StringSet index=22 offset=168
-  field deferredInstances: DeferredInstance[] index=23 offset=176
-  field typeNames: StringSet index=24 offset=184
-  field importsUsedAsTypes: StringSet index=25 offset=192
-  field deferredDyn: Node[] index=26 offset=200
-  field deferredDynArgs: Node[] index=27 offset=208
-  field constants: StringMap index=28 offset=216
-  field constantList: ConstInfo[] index=29 offset=224
-  field cGlobals: StringMap index=30 offset=232
-  field cGlobalList: CGlobalInfo[] index=31 offset=240
-  field cGlobalWrites: CGlobalWrite[] index=32 offset=248
-  field builtinImports: StringMap index=33 offset=256
-  field builtinImportList: BuiltinExport[] index=34 offset=264
-  field aliases: StringMap index=35 offset=272
-  field aliasList: AliasInfo[] index=36 offset=280
-  field templates: StringMap index=37 offset=288
-  field templateList: TemplateInfo[] index=38 offset=296
-  field instantiations: StringMap index=39 offset=304
-  field refSlotCount: i32 index=40 offset=312
-  field instantiationList: Instantiation[] index=41 offset=320
-  field structTemplates: StringMap index=42 offset=328
-  field structTemplateList: StructTemplateInfo[] index=43 offset=336
-  field structInstantiations: StringMap index=44 offset=344
-  field structInstantiationList: StructInstantiation[] index=45 offset=352
-  field methodTemplateList: TemplateInfo[] index=46 offset=360
-  field methodConstraints: StringMap index=47 offset=368
-  field methodConstraintLists: ConstraintList[] index=48 offset=376
-  field activeInstance: Instantiation | null index=49 offset=384
-  field savedNodeTypes: i32[] index=50 offset=392
-  field savedNodeLocals: Local | null[] index=51 offset=400
-  field savedNodeConstants: ConstInfo | null[] index=52 offset=408
-  field savedNodeCallees: FunctionSig | null[] index=53 offset=416
-  field savedNodeCoercions: i32[] index=54 offset=424
-  field savedNodeCaseValues: i64[] index=55 offset=432
-  field savedNodeProvenIndex: boolean[] index=56 offset=440
-  field savedNodeProvenClamp: boolean[] index=57 offset=448
-  field savedNodeProvenRange: boolean[] index=58 offset=456
-  field savedNodeProvenNoOverflow: boolean[] index=59 offset=464
-  field savedNodeDisjointCopy: boolean[] index=60 offset=472
-  field savedNodeSpreadCopies: SpreadCopy | null[] index=61 offset=480
-  field savedFusion: FusionTable index=62 offset=488
-  field enums: StringMap index=63 offset=496
-  field enumList: EnumInfo[] index=64 offset=504
-  field typeImports: ImportBinding[] index=65 offset=512
-  field entryMain: FunctionSig | null index=66 offset=520
-  field usesArgv: boolean index=67 offset=528
-  field capturesErrno: boolean index=68 offset=529
-  field f64Mode: boolean index=69 offset=530
-  field guardShadows: i32 index=70 offset=532
-  field unsafeImports: ImportBinding[] index=71 offset=536
-  field unsafeCalls: UnsafeCall[] index=72 offset=544
-  field parallelCalls: ParallelCall[] index=73 offset=552
-  field spawnCalls: ParallelCall[] index=74 offset=560
-  field scopeChannels: ScopeChannels[] index=75 offset=568
-  field exposeCalls: ParallelCall[] index=76 offset=576
-  field regionCalls: ParallelCall[] index=77 offset=584
-  field asyncSpawns: ParallelCall[] index=78 offset=592
-  field awaitedLanes: ParallelCall[] index=79 offset=600
-  field channelSends: ParallelCall[] index=80 offset=608
-  field secretNeeds: SecretNeed[] index=81 offset=616
-  field panicSites: PanicSite[] index=82 offset=624
-  field inlineAssignNodes: Node[] index=83 offset=632
-  field inlineAssignLengths: i32[] index=84 offset=640
-  field newTypeArgumentIds: StringMap index=85 offset=648
-  field newTypeArguments: Node[] index=86 offset=656
-  field memberSets: i32[] index=87 offset=664
-  field memberLists: i32[][] index=88 offset=672
-  field memberListDrops: i32[] index=89 offset=680
-  field memberListBases: i32[] index=90 offset=688
-  field memberListEnums: i32[] index=91 offset=696
-  field memberListSizes: i32[] index=92 offset=704
-  field enumMemberTypes: i32[] index=93 offset=712
-  field enumMemberLists: i32[][] index=94 offset=720
-  field lastListEnum: i32 index=95 offset=728
-  field lastListAt: i32 index=96 offset=732
-  field memberMarks: i32[] index=97 offset=736
-  field memberStamp: i32 index=98 offset=744
-  field narrowMemo: i32[] index=99 offset=752
-  field narrowMemoSlots: i32 index=100 offset=760
-  field narrowMemoUsed: i32 index=101 offset=764
-  field collectionsLibrary: boolean index=102 offset=768
-  field secretLibrary: boolean index=103 offset=769
-  field regionLibrary: boolean index=104 offset=770
-  field builderLibrary: boolean index=105 offset=771
-  field mapExtrasLibrary: boolean index=106 offset=772
-  field jsonTypedLibrary: boolean index=107 offset=773
-  field mathLibrary: boolean index=108 offset=774
-  field failureLibrary: boolean index=109 offset=775
-  field failureCodeLocal: string index=110 offset=776
-  field floatRemainder: FunctionSig | null index=111 offset=784
-  field nodeTypes: i32[] index=112 offset=792
-  field nodeLocals: Local | null[] index=113 offset=800
-  field nodeConstants: ConstInfo | null[] index=114 offset=808
-  field nodeCGlobals: CGlobalInfo | null[] index=115 offset=816
-  field nodeCallees: FunctionSig | null[] index=116 offset=824
-  field nodeFnRefs: FunctionSig | null[] index=117 offset=832
-  field refCalls: Node[] index=118 offset=840
-  field refCallTables: FunctionSig | null[][] index=119 offset=848
-  field callbackArgs: Node[] index=120 offset=856
-  field callbackFns: FunctionSig[] index=121 offset=864
-  field cptrParamSigs: FunctionSig[] index=122 offset=872
-  field cptrParamNodes: Node[] index=123 offset=880
-  field refCallTypes: i32[] index=124 offset=888
-  field dynCalls: Node[] index=125 offset=896
-  field dynCallTables: FunctionSig | null[][] index=126 offset=904
-  field dynCallTypes: i32[] index=127 offset=912
-  field dynConversions: Node[] index=128 offset=920
-  field dynConversionClasses: i32[] index=129 offset=928
-  field dynConversionIfaces: i32[] index=130 offset=936
-  field importsDyn: boolean index=131 offset=944
-  field refSites: Node[] index=132 offset=952
-  field refSiteCallees: Node[] index=133 offset=960
-  field refSiteDispatchers: FunctionSig[] index=134 offset=968
-  field refSiteShown: string[] index=135 offset=976
-  field refSiteVia: string[][] index=136 offset=984
-  field refSiteAt: Node[] index=137 offset=992
-  field refSiteAtSource: SourceFile[] index=138 offset=1000
-  field nodeBuiltins: string[] index=139 offset=1008
-  field nodeCoercions: i32[] index=140 offset=1016
-  field nodeCaseValues: i64[] index=141 offset=1024
-  field nodeEnumValues: i32[] index=142 offset=1032
-  field nodeProvenIndex: boolean[] index=143 offset=1040
-  field nodeNullTests: boolean[] index=144 offset=1048
-  field switchCoverage: i32[] index=145 offset=1056
-  field nodeProvenClamp: boolean[] index=146 offset=1064
-  field nodeProvenRange: boolean[] index=147 offset=1072
-  field nodeProvenNoOverflow: boolean[] index=148 offset=1080
-  field nodeDisjointCopy: boolean[] index=149 offset=1088
-  field nodeSpreadCopies: SpreadCopy | null[] index=150 offset=1096
-  field spreadCopies: SpreadCopy[] index=151 offset=1104
-  field fusion: FusionTable index=152 offset=1112
-  field accumulate: FusionTable index=153 offset=1120
+  field javaScriptHost: boolean index=14 offset=104
+  field imports: ImportBinding[] index=15 offset=112
+  field structs: StringMap index=16 offset=120
+  field structTypes: i32[] index=17 offset=128
+  field structList: StructInfo[] index=18 offset=136
+  field referenceCompares: Node[] index=19 offset=144
+  field referenceCompareTypes: i32[] index=20 offset=152
+  field reachableStructs: i32[] index=21 offset=160
+  field externalInstances: FunctionSig[] index=22 offset=168
+  field externalInstanceNames: StringSet index=23 offset=176
+  field deferredInstances: DeferredInstance[] index=24 offset=184
+  field typeNames: StringSet index=25 offset=192
+  field importsUsedAsTypes: StringSet index=26 offset=200
+  field deferredDyn: Node[] index=27 offset=208
+  field deferredDynArgs: Node[] index=28 offset=216
+  field constants: StringMap index=29 offset=224
+  field constantList: ConstInfo[] index=30 offset=232
+  field cGlobals: StringMap index=31 offset=240
+  field cGlobalList: CGlobalInfo[] index=32 offset=248
+  field cGlobalWrites: CGlobalWrite[] index=33 offset=256
+  field builtinImports: StringMap index=34 offset=264
+  field builtinImportList: BuiltinExport[] index=35 offset=272
+  field aliases: StringMap index=36 offset=280
+  field aliasList: AliasInfo[] index=37 offset=288
+  field templates: StringMap index=38 offset=296
+  field templateList: TemplateInfo[] index=39 offset=304
+  field instantiations: StringMap index=40 offset=312
+  field refSlotCount: i32 index=41 offset=320
+  field instantiationList: Instantiation[] index=42 offset=328
+  field structTemplates: StringMap index=43 offset=336
+  field structTemplateList: StructTemplateInfo[] index=44 offset=344
+  field structInstantiations: StringMap index=45 offset=352
+  field structInstantiationList: StructInstantiation[] index=46 offset=360
+  field methodTemplateList: TemplateInfo[] index=47 offset=368
+  field methodConstraints: StringMap index=48 offset=376
+  field methodConstraintLists: ConstraintList[] index=49 offset=384
+  field activeInstance: Instantiation | null index=50 offset=392
+  field savedNodeTypes: i32[] index=51 offset=400
+  field savedNodeLocals: Local | null[] index=52 offset=408
+  field savedNodeConstants: ConstInfo | null[] index=53 offset=416
+  field savedNodeCallees: FunctionSig | null[] index=54 offset=424
+  field savedNodeCoercions: i32[] index=55 offset=432
+  field savedNodeCaseValues: i64[] index=56 offset=440
+  field savedNodeProvenIndex: boolean[] index=57 offset=448
+  field savedNodeProvenClamp: boolean[] index=58 offset=456
+  field savedNodeProvenRange: boolean[] index=59 offset=464
+  field savedNodeProvenNoOverflow: boolean[] index=60 offset=472
+  field savedNodeDisjointCopy: boolean[] index=61 offset=480
+  field savedNodeSpreadCopies: SpreadCopy | null[] index=62 offset=488
+  field savedFusion: FusionTable index=63 offset=496
+  field enums: StringMap index=64 offset=504
+  field enumList: EnumInfo[] index=65 offset=512
+  field typeImports: ImportBinding[] index=66 offset=520
+  field entryMain: FunctionSig | null index=67 offset=528
+  field usesArgv: boolean index=68 offset=536
+  field capturesErrno: boolean index=69 offset=537
+  field f64Mode: boolean index=70 offset=538
+  field guardShadows: i32 index=71 offset=540
+  field unsafeImports: ImportBinding[] index=72 offset=544
+  field unsafeCalls: UnsafeCall[] index=73 offset=552
+  field parallelCalls: ParallelCall[] index=74 offset=560
+  field spawnCalls: ParallelCall[] index=75 offset=568
+  field scopeChannels: ScopeChannels[] index=76 offset=576
+  field exposeCalls: ParallelCall[] index=77 offset=584
+  field regionCalls: ParallelCall[] index=78 offset=592
+  field asyncSpawns: ParallelCall[] index=79 offset=600
+  field awaitedLanes: ParallelCall[] index=80 offset=608
+  field channelSends: ParallelCall[] index=81 offset=616
+  field secretNeeds: SecretNeed[] index=82 offset=624
+  field panicSites: PanicSite[] index=83 offset=632
+  field inlineAssignNodes: Node[] index=84 offset=640
+  field inlineAssignLengths: i32[] index=85 offset=648
+  field newTypeArgumentIds: StringMap index=86 offset=656
+  field newTypeArguments: Node[] index=87 offset=664
+  field memberSets: i32[] index=88 offset=672
+  field memberLists: i32[][] index=89 offset=680
+  field memberListDrops: i32[] index=90 offset=688
+  field memberListBases: i32[] index=91 offset=696
+  field memberListEnums: i32[] index=92 offset=704
+  field memberListSizes: i32[] index=93 offset=712
+  field enumMemberTypes: i32[] index=94 offset=720
+  field enumMemberLists: i32[][] index=95 offset=728
+  field lastListEnum: i32 index=96 offset=736
+  field lastListAt: i32 index=97 offset=740
+  field memberMarks: i32[] index=98 offset=744
+  field memberStamp: i32 index=99 offset=752
+  field narrowMemo: i32[] index=100 offset=760
+  field narrowMemoSlots: i32 index=101 offset=768
+  field narrowMemoUsed: i32 index=102 offset=772
+  field collectionsLibrary: boolean index=103 offset=776
+  field secretLibrary: boolean index=104 offset=777
+  field regionLibrary: boolean index=105 offset=778
+  field builderLibrary: boolean index=106 offset=779
+  field mapExtrasLibrary: boolean index=107 offset=780
+  field jsonTypedLibrary: boolean index=108 offset=781
+  field mathLibrary: boolean index=109 offset=782
+  field failureLibrary: boolean index=110 offset=783
+  field failureCodeLocal: string index=111 offset=784
+  field floatRemainder: FunctionSig | null index=112 offset=792
+  field nodeTypes: i32[] index=113 offset=800
+  field nodeLocals: Local | null[] index=114 offset=808
+  field nodeConstants: ConstInfo | null[] index=115 offset=816
+  field nodeCGlobals: CGlobalInfo | null[] index=116 offset=824
+  field nodeCallees: FunctionSig | null[] index=117 offset=832
+  field nodeFnRefs: FunctionSig | null[] index=118 offset=840
+  field refCalls: Node[] index=119 offset=848
+  field refCallTables: FunctionSig | null[][] index=120 offset=856
+  field callbackArgs: Node[] index=121 offset=864
+  field callbackFns: FunctionSig[] index=122 offset=872
+  field cptrParamSigs: FunctionSig[] index=123 offset=880
+  field cptrParamNodes: Node[] index=124 offset=888
+  field refCallTypes: i32[] index=125 offset=896
+  field dynCalls: Node[] index=126 offset=904
+  field dynCallTables: FunctionSig | null[][] index=127 offset=912
+  field dynCallTypes: i32[] index=128 offset=920
+  field dynConversions: Node[] index=129 offset=928
+  field dynConversionClasses: i32[] index=130 offset=936
+  field dynConversionIfaces: i32[] index=131 offset=944
+  field importsDyn: boolean index=132 offset=952
+  field refSites: Node[] index=133 offset=960
+  field refSiteCallees: Node[] index=134 offset=968
+  field refSiteDispatchers: FunctionSig[] index=135 offset=976
+  field refSiteShown: string[] index=136 offset=984
+  field refSiteVia: string[][] index=137 offset=992
+  field refSiteAt: Node[] index=138 offset=1000
+  field refSiteAtSource: SourceFile[] index=139 offset=1008
+  field nodeBuiltins: string[] index=140 offset=1016
+  field nodeCoercions: i32[] index=141 offset=1024
+  field nodeCaseValues: i64[] index=142 offset=1032
+  field nodeEnumValues: i32[] index=143 offset=1040
+  field nodeProvenIndex: boolean[] index=144 offset=1048
+  field nodeNullTests: boolean[] index=145 offset=1056
+  field switchCoverage: i32[] index=146 offset=1064
+  field nodeProvenClamp: boolean[] index=147 offset=1072
+  field nodeProvenRange: boolean[] index=148 offset=1080
+  field nodeProvenNoOverflow: boolean[] index=149 offset=1088
+  field nodeDisjointCopy: boolean[] index=150 offset=1096
+  field nodeSpreadCopies: SpreadCopy | null[] index=151 offset=1104
+  field spreadCopies: SpreadCopy[] index=152 offset=1112
+  field fusion: FusionTable index=153 offset=1120
+  field accumulate: FusionTable index=154 offset=1128
   constructor -> @CheckedProgram.constructor
   method nameHiddenReceiver -> @CheckedProgram.nameHiddenReceiver
   method localText -> @CheckedProgram.localText
@@ -4914,7 +4953,7 @@ function capturedReads(program: CheckedProgram, node: Node, out: Node[]): void -
   sharedWrite: +0:7
   escaping: node
   calls: capturedReads nish_array_grow nish_panic_index
-  pointer program: size=1128 writesThrough=false captured=false passedTo=capturedReads#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=capturedReads#0
   pointer node: size=40 writesThrough=true captured=true
   pointer out: size=0 writesThrough=true captured=false passedTo=capturedReads#2
   stackSites=0 stackLocals=0
@@ -5258,7 +5297,7 @@ function CheckedProgram.constructor(this: CheckedProgram, source: SourceFile, fi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: file isEntry nodeCount packageName source
   calls: FusionTable.constructor StringMap.constructor StringSet.constructor isArrayModule isBuilderModule isCollectionsModule isFailureModule isJsonTypedModule isMapExtrasModule isMathModule isRegionModule isSecretModule isSortModule nish_alloc_struct nish_array_grow nish_panic nish_panic_index packageSymbolPrefix
-  pointer this: size=1128 writesThrough=true captured=false
+  pointer this: size=1136 writesThrough=true captured=false
   pointer source: size=56 writesThrough=true captured=true
   pointer file: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -5266,46 +5305,46 @@ function CheckedProgram.constructor(this: CheckedProgram, source: SourceFile, fi
   callee +1:28 new StringMap -> @StringMap.constructor
   callee +4:25 packageSymbolPrefix -> @packageSymbolPrefix
   callee +6:20 new StringMap -> @StringMap.constructor
-  callee +11:20 new StringMap -> @StringMap.constructor
-  callee +18:34 new StringSet -> @StringSet.constructor
-  callee +20:22 new StringSet -> @StringSet.constructor
-  callee +21:31 new StringSet -> @StringSet.constructor
-  callee +24:22 new StringMap -> @StringMap.constructor
-  callee +26:21 new StringMap -> @StringMap.constructor
-  callee +29:20 new StringMap -> @StringMap.constructor
-  callee +31:22 new StringMap -> @StringMap.constructor
-  callee +33:27 new StringMap -> @StringMap.constructor
-  callee +36:28 new StringMap -> @StringMap.constructor
-  callee +38:33 new StringMap -> @StringMap.constructor
-  callee +41:30 new StringMap -> @StringMap.constructor
-  callee +56:23 new FusionTable -> @FusionTable.constructor
-  callee +57:19 new FusionTable -> @FusionTable.constructor
-  callee +59:18 new StringMap -> @StringMap.constructor
-  callee +75:31 new StringMap -> @StringMap.constructor
-  callee +77:31 isCollectionsModule -> @isCollectionsModule
-  callee +78:27 isFailureModule -> @isFailureModule
-  callee +80:29 isMapExtrasModule -> @isMapExtrasModule
-  callee +81:29 isJsonTypedModule -> @isJsonTypedModule
-  callee +82:26 isSecretModule -> @isSecretModule
-  callee +83:26 isRegionModule -> @isRegionModule
-  callee +84:27 isBuilderModule -> @isBuilderModule
-  callee +89:7 isMathModule -> @isMathModule
-  callee +90:7 isSortModule -> @isSortModule
-  callee +91:7 isArrayModule -> @isArrayModule
-  callee +127:27 new StringMap -> @StringMap.constructor
-  local +156:9 i: i32 (let)
+  callee +12:20 new StringMap -> @StringMap.constructor
+  callee +19:34 new StringSet -> @StringSet.constructor
+  callee +21:22 new StringSet -> @StringSet.constructor
+  callee +22:31 new StringSet -> @StringSet.constructor
+  callee +25:22 new StringMap -> @StringMap.constructor
+  callee +27:21 new StringMap -> @StringMap.constructor
+  callee +30:20 new StringMap -> @StringMap.constructor
+  callee +32:22 new StringMap -> @StringMap.constructor
+  callee +34:27 new StringMap -> @StringMap.constructor
+  callee +37:28 new StringMap -> @StringMap.constructor
+  callee +39:33 new StringMap -> @StringMap.constructor
+  callee +42:30 new StringMap -> @StringMap.constructor
+  callee +57:23 new FusionTable -> @FusionTable.constructor
+  callee +58:19 new FusionTable -> @FusionTable.constructor
+  callee +60:18 new StringMap -> @StringMap.constructor
+  callee +76:31 new StringMap -> @StringMap.constructor
+  callee +78:31 isCollectionsModule -> @isCollectionsModule
+  callee +79:27 isFailureModule -> @isFailureModule
+  callee +81:29 isMapExtrasModule -> @isMapExtrasModule
+  callee +82:29 isJsonTypedModule -> @isJsonTypedModule
+  callee +83:26 isSecretModule -> @isSecretModule
+  callee +84:26 isRegionModule -> @isRegionModule
+  callee +85:27 isBuilderModule -> @isBuilderModule
+  callee +90:7 isMathModule -> @isMathModule
+  callee +91:7 isSortModule -> @isSortModule
+  callee +92:7 isArrayModule -> @isArrayModule
+  callee +128:27 new StringMap -> @StringMap.constructor
+  local +157:9 i: i32 (let)
 function CheckedProgram.nameHiddenReceiver(this: CheckedProgram, name: string, text: string): void -> @CheckedProgram.nameHiddenReceiver [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name text
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
 function CheckedProgram.localText(this: CheckedProgram, local: Local): string -> @CheckedProgram.localText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
@@ -5314,7 +5353,7 @@ function CheckedProgram.growTables(this: CheckedProgram, nodeCount: i32): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 zero: i64 (const)
   local -5:11 noLocal: Local | null (const)
@@ -5326,7 +5365,7 @@ function CheckedProgram.newNode(this: CheckedProgram, kind: NodeKind, start: i32
   sharedWrite: +0:5
   escaping: children end kind start text
   calls: Node.constructor nish_alloc_struct nish_panic_overflow
-  pointer this: size=1128 writesThrough=true captured=false
+  pointer this: size=1136 writesThrough=true captured=false
   pointer children: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -2:11 made: Node (const)
@@ -5335,7 +5374,7 @@ function CheckedProgram.grewNodes(this: CheckedProgram): void -> @CheckedProgram
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.growTables
   calls: CheckedProgram.enterInstance CheckedProgram.growTables CheckedProgram.leaveInstance
-  pointer this: size=1128 writesThrough=true captured=false passedTo=CheckedProgram.growTables#0 CheckedProgram.leaveInstance#0 CheckedProgram.growTables#0 CheckedProgram.enterInstance#0
+  pointer this: size=1136 writesThrough=true captured=false passedTo=CheckedProgram.growTables#0 CheckedProgram.leaveInstance#0 CheckedProgram.growTables#0 CheckedProgram.enterInstance#0
   stackSites=0 stackLocals=0
   local +0:11 info: Instantiation | null (const)
   callee +2:7 CheckedProgram.growTables -> @CheckedProgram.growTables
@@ -5345,60 +5384,60 @@ function CheckedProgram.grewNodes(this: CheckedProgram): void -> @CheckedProgram
 function CheckedProgram.newTypeArgumentsOf(this: CheckedProgram, expr: Node): Node | null -> @CheckedProgram.newTypeArgumentsOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get nish_str_from_i32
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
 function CheckedProgram.isCollections(this: CheckedProgram): boolean -> @CheckedProgram.isCollections [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isFailure(this: CheckedProgram): boolean -> @CheckedProgram.isFailure [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isMapExtras(this: CheckedProgram): boolean -> @CheckedProgram.isMapExtras [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isJsonTyped(this: CheckedProgram): boolean -> @CheckedProgram.isJsonTyped [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.writesNoOutput(this: CheckedProgram): boolean -> @CheckedProgram.writesNoOutput [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isSecretLibrary(this: CheckedProgram): boolean -> @CheckedProgram.isSecretLibrary [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isRegionLibrary(this: CheckedProgram): boolean -> @CheckedProgram.isRegionLibrary [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isBuilderLibrary(this: CheckedProgram): boolean -> @CheckedProgram.isBuilderLibrary [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.floatRemainderOf(this: CheckedProgram, node: Node): FunctionSig | null -> @CheckedProgram.floatRemainderOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 rem: FunctionSig | null (const)
   local +4:11 ty: i32 (const)
 function CheckedProgram.isMathLibrary(this: CheckedProgram): boolean -> @CheckedProgram.isMathLibrary [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.methodConstraintList(this: CheckedProgram, decl: Node): ConstraintList -> @CheckedProgram.methodConstraintList [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:5
   calls: ConstraintList.constructor StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_str_from_i32
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:11 key: string (const)
@@ -5410,7 +5449,7 @@ function CheckedProgram.methodConstraintList(this: CheckedProgram, decl: Node): 
 function CheckedProgram.inlineAssignLength(this: CheckedProgram, assignment: Node): i32 -> @CheckedProgram.inlineAssignLength [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer assignment: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
@@ -5418,34 +5457,34 @@ function CheckedProgram.struct(this: CheckedProgram, name: string): StructInfo |
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
 function CheckedProgram.structTypeAt(this: CheckedProgram, type: i32): i32 -> @CheckedProgram.structTypeAt [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.setStructType(this: CheckedProgram, type: i32, at: i32): void -> @CheckedProgram.setStructType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at type
   calls: nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.structByType(this: CheckedProgram, type: i32): StructInfo | null -> @CheckedProgram.structByType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structTypeAt nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
 function CheckedProgram.structIndex(this: CheckedProgram, info: StructInfo): i32 -> @CheckedProgram.structIndex [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structTypeAt nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
@@ -5455,7 +5494,7 @@ function CheckedProgram.addStruct(this: CheckedProgram, name: string, info: Stru
   sharedWrite: +0:5
   escaping: info name
   calls: CheckedProgram.setStructType CheckedProgram.structTypeAt StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0
   pointer info: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -4:9 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
@@ -5465,7 +5504,7 @@ function CheckedProgram.addReachedStruct(this: CheckedProgram, info: StructInfo)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.addStruct
   calls: CheckedProgram.addStruct StringMap.get StringMap.set
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.addStruct#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.addStruct#0
   pointer info: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local +0:11 own: i32 (const)
@@ -5477,7 +5516,7 @@ function CheckedProgram.requalifyStruct(this: CheckedProgram, info: StructInfo, 
   sharedWrite: +0:5
   escaping: type
   calls: CheckedProgram.setStructType CheckedProgram.structTypeAt
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0 CheckedProgram.setStructType#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0 CheckedProgram.setStructType#0
   pointer info: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 at: i32 (const)
@@ -5488,7 +5527,7 @@ function CheckedProgram.constant(this: CheckedProgram, name: string): ConstInfo 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5497,7 +5536,7 @@ function CheckedProgram.addConstant(this: CheckedProgram, info: ConstInfo): void
   sharedWrite: +0:5
   escaping: info
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5505,7 +5544,7 @@ function CheckedProgram.cGlobal(this: CheckedProgram, name: string): CGlobalInfo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5514,7 +5553,7 @@ function CheckedProgram.addCGlobal(this: CheckedProgram, name: string, info: CGl
   sharedWrite: +0:5
   escaping: info name
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5523,7 +5562,7 @@ function CheckedProgram.bindCGlobal(this: CheckedProgram, id: i32, info: CGlobal
   sharedWrite: +0:7
   escaping: id info
   calls: nish_array_grow nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -2:11 none: CGlobalInfo | null (const)
@@ -5531,13 +5570,13 @@ function CheckedProgram.cGlobalAt(this: CheckedProgram, id: i32): CGlobalInfo | 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
   calls: nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.alias(this: CheckedProgram, name: string): AliasInfo | null -> @CheckedProgram.alias [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5545,7 +5584,7 @@ function CheckedProgram.ownAlias(this: CheckedProgram, name: string): AliasInfo 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.alias
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.alias#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.alias#0
   stackSites=0 stackLocals=0
   local +0:11 info: AliasInfo | null (const)
   callee +0:18 CheckedProgram.alias -> @CheckedProgram.alias
@@ -5553,7 +5592,7 @@ function CheckedProgram.addAlias(this: CheckedProgram, info: AliasInfo): void ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.addAliasAs
   calls: CheckedProgram.addAliasAs
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.addAliasAs#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.addAliasAs#0
   pointer info: size=40 writesThrough=true captured=true passedTo=CheckedProgram.addAliasAs#2
   stackSites=0 stackLocals=0
   callee +0:5 CheckedProgram.addAliasAs -> @CheckedProgram.addAliasAs
@@ -5562,7 +5601,7 @@ function CheckedProgram.addAliasAs(this: CheckedProgram, localName: string, info
   sharedWrite: +0:5
   escaping: info localName
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5570,7 +5609,7 @@ function CheckedProgram.builtinImport(this: CheckedProgram, name: string): Built
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5579,7 +5618,7 @@ function CheckedProgram.noteUnsafeCall(this: CheckedProgram, call: Node, name: s
   sharedWrite: +0:5
   escaping: name
   calls: SourceFile.columnOf SourceFile.lineOf UnsafeCall.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:16 seen: UnsafeCall (const)
@@ -5591,7 +5630,7 @@ function CheckedProgram.addBuiltinImport(this: CheckedProgram, name: string, inf
   sharedWrite: +0:5
   escaping: info name
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5599,7 +5638,7 @@ function CheckedProgram.template(this: CheckedProgram, name: string): TemplateIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5607,7 +5646,7 @@ function CheckedProgram.addTemplate(this: CheckedProgram, info: TemplateInfo): v
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.addTemplateAs
   calls: CheckedProgram.addTemplateAs
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.addTemplateAs#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.addTemplateAs#0
   pointer info: size=64 writesThrough=true captured=true passedTo=CheckedProgram.addTemplateAs#2
   stackSites=0 stackLocals=0
   callee +0:5 CheckedProgram.addTemplateAs -> @CheckedProgram.addTemplateAs
@@ -5616,7 +5655,7 @@ function CheckedProgram.addTemplateAs(this: CheckedProgram, name: string, info: 
   sharedWrite: +0:5
   escaping: info name
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5624,7 +5663,7 @@ function CheckedProgram.instantiation(this: CheckedProgram, symbol: string): Ins
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: symbol
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5632,7 +5671,7 @@ function CheckedProgram.refileInstantiations(this: CheckedProgram, keep: boolean
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckedProgram.addInstantiation StringMap.constructor nish_alloc_struct
-  pointer this: size=1128 writesThrough=true captured=false passedTo=CheckedProgram.addInstantiation#0
+  pointer this: size=1136 writesThrough=true captured=false passedTo=CheckedProgram.addInstantiation#0
   pointer keep: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 list: Instantiation[] (const)
@@ -5644,21 +5683,21 @@ function CheckedProgram.addInstantiation(this: CheckedProgram, symbol: string, i
   sharedWrite: +0:5
   escaping: info symbol
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=240 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
 function CheckedProgram.importNamed(this: CheckedProgram, localName: string): ImportBinding | null -> @CheckedProgram.importNamed [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 imp: ImportBinding (const)
 function CheckedProgram.structTemplate(this: CheckedProgram, name: string): StructTemplateInfo | null -> @CheckedProgram.structTemplate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5666,7 +5705,7 @@ function CheckedProgram.qualifiesStruct(this: CheckedProgram, name: string): boo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.struct CheckedProgram.structTemplate StructTemplateInfo.qualified
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structTemplate#0 CheckedProgram.struct#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structTemplate#0 CheckedProgram.struct#0
   stackSites=0 stackLocals=0
   local +0:11 template: StructTemplateInfo | null (const)
   callee +0:22 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
@@ -5677,7 +5716,7 @@ function CheckedProgram.addStructTemplate(this: CheckedProgram, info: StructTemp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.addStructTemplateAs
   calls: CheckedProgram.addStructTemplateAs
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.addStructTemplateAs#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.addStructTemplateAs#0
   pointer info: size=72 writesThrough=true captured=true passedTo=CheckedProgram.addStructTemplateAs#2
   stackSites=0 stackLocals=0
   callee +0:5 CheckedProgram.addStructTemplateAs -> @CheckedProgram.addStructTemplateAs
@@ -5686,7 +5725,7 @@ function CheckedProgram.addStructTemplateAs(this: CheckedProgram, name: string, 
   sharedWrite: +0:5
   escaping: info name
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=72 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5694,7 +5733,7 @@ function CheckedProgram.structInstance(this: CheckedProgram, name: string): Stru
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5702,7 +5741,7 @@ function CheckedProgram.structArguments(this: CheckedProgram, type: i32): Struct
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
   stackSites=0 stackLocals=0
   local +0:11 info: StructInfo | null (const)
   callee +0:18 CheckedProgram.structByType -> @CheckedProgram.structByType
@@ -5711,7 +5750,7 @@ function CheckedProgram.addStructInstance(this: CheckedProgram, name: string, in
   sharedWrite: +0:5
   escaping: info name
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5720,19 +5759,19 @@ function CheckedProgram.enterInstance(this: CheckedProgram, info: Instantiation)
   sharedWrite: +0:5
   escaping: info
   calls: Instantiation.growTables
-  pointer this: size=1128 writesThrough=true captured=false
+  pointer this: size=1136 writesThrough=true captured=false
   pointer info: size=240 writesThrough=true captured=true passedTo=Instantiation.growTables#0
   stackSites=0 stackLocals=0
   callee -1:5 Instantiation.growTables -> @Instantiation.growTables
 function CheckedProgram.leaveInstance(this: CheckedProgram): void -> @CheckedProgram.leaveInstance [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=1128 writesThrough=true captured=false
+  pointer this: size=1136 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CheckedProgram.isEnumMember(this: CheckedProgram, table: TypeTable, node: Node): boolean -> @CheckedProgram.isEnumMember [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.enumBase nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.enumBase#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5741,7 +5780,7 @@ function CheckedProgram.enumNamed(this: CheckedProgram, name: string): EnumInfo 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5749,7 +5788,7 @@ function CheckedProgram.ownEnum(this: CheckedProgram, name: string): EnumInfo | 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.enumNamed
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.enumNamed#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.enumNamed#0
   stackSites=0 stackLocals=0
   local +0:11 info: EnumInfo | null (const)
   callee +0:18 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
@@ -5757,7 +5796,7 @@ function CheckedProgram.keyEnumsBySymbol(this: CheckedProgram, every: EnumInfo[]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckedProgram.addEnumAs StringMap.constructor nish_alloc_struct
-  pointer this: size=1128 writesThrough=true captured=false passedTo=CheckedProgram.addEnumAs#0
+  pointer this: size=1136 writesThrough=true captured=false passedTo=CheckedProgram.addEnumAs#0
   pointer every: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:18 new StringMap -> @StringMap.constructor
@@ -5767,7 +5806,7 @@ function CheckedProgram.addEnum(this: CheckedProgram, info: EnumInfo): void -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.addEnumAs
   calls: CheckedProgram.addEnumAs
-  pointer this: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.addEnumAs#0
+  pointer this: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.addEnumAs#0
   pointer info: size=72 writesThrough=true captured=true passedTo=CheckedProgram.addEnumAs#2
   stackSites=0 stackLocals=0
   callee +0:5 CheckedProgram.addEnumAs -> @CheckedProgram.addEnumAs
@@ -5776,7 +5815,7 @@ function CheckedProgram.addEnumAs(this: CheckedProgram, localName: string, info:
   sharedWrite: +0:5
   escaping: info localName
   calls: StringMap.set nish_array_grow
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   pointer info: size=72 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
@@ -5784,7 +5823,7 @@ function CheckedProgram.exported(this: CheckedProgram, name: string): FunctionSi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=1128 writesThrough=false captured=false
+  pointer this: size=1136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -5792,7 +5831,7 @@ function inlineElementStruct(program: CheckedProgram, table: TypeTable, elem: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: CheckedProgram.structByType TypeTable.isStruct
-  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
@@ -5802,7 +5841,7 @@ function elementStride(program: CheckedProgram, table: TypeTable, elem: i32): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: TypeTable.byteSize inlineElementStruct
-  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.byteSize#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
@@ -5813,7 +5852,7 @@ function elementLLVMType(program: CheckedProgram, table: TypeTable, elem: i32): 
   sharedWrite: via TypeTable.llvmType
   escaping: elem
   calls: TypeTable.llvmType inlineElementStruct nish_str_concat
-  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.llvmType#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)

@@ -6,3 +6,9 @@ export enum Kind {
 }
 
 export const isLarge = (kind: Kind): boolean => kind === Kind.Large
+
+export enum NISH_A {
+  Two = 2,
+}
+
+export const isOther = (other: NISH_A): boolean => other === NISH_A.Two

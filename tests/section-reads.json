@@ -30607,6 +30607,7 @@
         "std/array.ts",
         "std/text.ts",
         "tests/interop/header-enums/**",
+        "tests/interop/header-handles/**",
         "tests/interop/header-structs/**",
         "tests/interop/lib-output/host.c"
       ],

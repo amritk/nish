@@ -274,7 +274,11 @@ const settleExportedLayout = (
   const what = direct
     ? `\`declare class ${layout.name}\``
     : `\`${ctx.table.typeName(use.type)}\` holds a \`declare class ${layout.name}\` and`
-  const message = `${what} cannot be ${use.position}: a C struct layout stays in the module that declares it, and only a C header describes one, never a \`.d.ts\`, a wasm module or an N-API binding`
+  // The importing module is what lacks the layout there, whatever is written.
+  const reason = use.foreign
+    ? "so declare the function there and export one that calls it"
+    : "and only a C header describes one, never a `.d.ts`, a wasm module or an N-API binding"
+  const message = `${what} cannot be ${use.position}: a C struct layout stays in the module that declares it, ${reason}`
   if (use.foreign || ctx.wasm || ctx.pageModule) {
     ctx.error(use.node, message)
     return

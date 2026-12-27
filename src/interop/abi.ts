@@ -28,7 +28,13 @@ import { CLI } from "../driver/branding"
 import { Compilation, ModuleUnit } from "../driver/compilation"
 import { privateAbi } from "../codegen/result"
 import { firstHolder, holdsBuilder } from "../features/builder/check"
-import { signatureNamesHandle } from "../features/handles/handles"
+import {
+  HandleFinding,
+  handleFreeSymbol,
+  refuseEntryExports,
+  signatureHandle,
+  signatureNamesHandle,
+} from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { StringMap, StringSet } from "../support/map"
 import { ROOT_PACKAGE } from "../driver/packages"
@@ -107,21 +113,34 @@ export class ExternalFunction {
    * declares; nothing else that holds one has a C spelling.
    */
   vectorInData: boolean
+  /**
+   * The function takes or gives a handle, or is a method of a handle class
+   * (WP89 S5a). Only the C header describes it, beside the `<name>_free` that
+   * closes the handle (WP99 S15): a JavaScript host runs no close, so those
+   * sidecars read the list through `withoutHandles`.
+   */
+  namesHandle: boolean
 
   constructor(
     sig: FunctionSig,
     unit: ModuleUnit,
     writtenParams: StringSet,
     rangeInData: boolean,
-    vectorInData: boolean
+    vectorInData: boolean,
+    namesHandle: boolean
   ) {
     this.sig = sig
     this.unit = unit
     this.writtenParams = writtenParams
     this.rangeInData = rangeInData
     this.vectorInData = vectorInData
+    this.namesHandle = namesHandle
   }
 }
+
+/** The functions a JavaScript host may be offered: every one that names no handle. */
+export const withoutHandles = (fns: ExternalFunction[]): ExternalFunction[] =>
+  fns.filter((fn) => !fn.namesHandle)
 
 /**
  * Every function of the *root package* that is an external symbol of the final
@@ -183,13 +202,6 @@ export const externalFunctions = (compilation: Compilation): ExternalFunction[] 
       if (sig.foreign()) {
         continue
       }
-      // WP89 S5a: a function that takes or gives a handle, or a method of a
-      // handle class, links to the modules that import it, but a C host
-      // given the pointer would run no close, so no sidecar offers it. The
-      // entry module refuses such an export outright (NL2827).
-      if (signatureNamesHandle(program, compilation.table, sig)) {
-        continue
-      }
       // `internal`, so no host can name it (the linkage condition, WP31 §9).
       if (privateAbi(compilation.opts, sig.exported)) {
         continue
@@ -203,9 +215,9 @@ export const externalFunctions = (compilation: Compilation): ExternalFunction[] 
       const written = writtenArrayParams(compilation.table, sig, facts.get(sig.name))
       const table = compilation.table
       const hidesRange = signatureHidesRange(table, sig, ranged)
-      out.push(
-        new ExternalFunction(sig, unit, written, hidesRange, signatureHidesVector(table, sig, vectored))
-      )
+      const hidesVector = signatureHidesVector(table, sig, vectored)
+      const namesHandle = signatureNamesHandle(program, table, sig)
+      out.push(new ExternalFunction(sig, unit, written, hidesRange, hidesVector, namesHandle))
     }
   }
   return out
@@ -417,8 +429,8 @@ export const structsHoldingVectors = (compilation: Compilation): StringSet => {
   return held
 }
 
-/** A `declare class` the header defines, and the module that declares it. */
-export class HeaderLayout {
+/** A class the header defines, a `declare class` or a handle, and the module that declares it. */
+export class HeaderRecord {
   unit: ModuleUnit
   info: StructInfo
 
@@ -434,8 +446,8 @@ export class HeaderLayout {
  * out: a module's private `declare class timeval` restates libc's struct, and
  * a header repeating it would not compile beside `<sys/time.h>`.
  */
-export const headerLayouts = (compilation: Compilation): HeaderLayout[] => {
-  const out: HeaderLayout[] = []
+export const headerLayouts = (compilation: Compilation): HeaderRecord[] => {
+  const out: HeaderRecord[] = []
   const reached = exportedRecords(compilation)
   const seen = new StringSet()
   for (const unit of compilation.modules) {
@@ -448,7 +460,7 @@ export const headerLayouts = (compilation: Compilation): HeaderLayout[] => {
   return out
 }
 
-const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: HeaderLayout[]): void => {
+const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: HeaderRecord[]): void => {
   if (!seen.add(info.symbol)) {
     return
   }
@@ -458,28 +470,29 @@ const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: Hea
       addLayout(unit, nested, seen, out)
     }
   }
-  out.push(new HeaderLayout(unit, info))
+  out.push(new HeaderRecord(unit, info))
 }
 
 /** The names of the records behind each export that names or holds a `declare class`, that layout included. */
 const exportedRecords = (compilation: Compilation): StringSet => {
   const table = compilation.table
   const reached = new StringSet()
+  let grew = false
   for (const unit of compilation.modules) {
     const program = unit.checker.program
     if (program.packageName !== ROOT_PACKAGE || program.source.host) {
       continue
     }
     for (const use of program.exportedLayouts) {
-      addRecordsIn(table, use.type, reached)
+      grew = addRecordsIn(table, use.type, reached) || grew
     }
   }
-  let grew = true
   while (grew) {
     grew = false
     for (const unit of compilation.modules) {
       for (const info of unit.checker.program.structList) {
-        if (!reached.has(info.symbol)) {
+        // A handle class is opaque, so what it holds is never the header's to define.
+        if (info.handle || !reached.has(info.symbol)) {
           continue
         }
         for (const field of info.fields) {
@@ -534,7 +547,7 @@ export const structsHoldingLayouts = (compilation: Compilation): StringSet => {
     grew = false
     for (const unit of compilation.modules) {
       for (const info of unit.checker.program.structList) {
-        if (held.has(info.symbol)) {
+        if (info.handle || held.has(info.symbol)) {
           continue
         }
         for (const field of info.fields) {
@@ -679,10 +692,11 @@ export const cType = (table: TypeTable, t: i32, position: i32, written: boolean)
 
 /**
  * The C typedef of a numeric enum, from its symbol. A second enum of one name
- * has the symbol `Kind.2`, spelled `nish_enum_Kind_2`: `nish_` is reserved for
- * every declared function and class, and the counter is digits, so no two
- * symbols meet. `ok`, `value` and `error` are the members of a `Result`'s
- * struct, where a typedef of the same name would not compile as C++.
+ * has the symbol `Kind.2`, spelled `nish_enum_Kind_2`. A name the header's
+ * includes have, `size_t`, takes the `nish_enum_` too, as does any that begins
+ * `nish_`, which is nish.h's. `ok`, `value` and `error` are the members of a
+ * `Result`'s struct, where a typedef of the same name would not compile as C++.
+ * `refuseHeaderNameClashes` finds the names this still lets meet.
  */
 export const cEnumName = (symbol: string): string => {
   if (symbol.indexOf("$") >= 0) {
@@ -691,7 +705,62 @@ export const cEnumName = (symbol: string): string => {
   if (symbol.indexOf(".") >= 0) {
     return `nish_enum_${collapseSeparators(symbol, false)}`
   }
+  if (isIncludedName(symbol)) {
+    return `nish_enum_${symbol}`
+  }
   return symbol === "ok" || symbol === "value" || symbol === "error" ? `${symbol}_` : cParamName(symbol)
+}
+
+/**
+ * The C constant of an enum's `member`, whose typedef is `name`: `SIZE_MAX` is
+ * <stdint.h>'s, so `nish_enum_SIZE_MAX`. A typedef that begins `nish_` is one
+ * `cEnumName` moved, and its constants moved with it.
+ */
+export const cEnumMember = (name: string, member: string): string => {
+  const constant = `${name}_${member}`
+  return !name.startsWith("nish_") && isIncludedName(constant) ? `nish_enum_${constant}` : constant
+}
+
+/**
+ * Whether `name` is, or in some C library may be, declared by what a generated
+ * header includes: <stdbool.h>, <stddef.h>, <stdint.h> and nish.h. The integer
+ * types and their limits are matched by shape, since C reserves those shapes,
+ * and nish.h's names by its prefix.
+ */
+const isIncludedName = (name: string): boolean => {
+  if (name.startsWith("int") || name.startsWith("uint")) {
+    return name.endsWith("_t")
+  }
+  return (
+    isIncludedMacro(name) ||
+    name.startsWith("nish_") ||
+    name === "max_align_t" ||
+    name === "nullptr_t" ||
+    name === "ptrdiff_t" ||
+    name === "rsize_t" ||
+    name === "size_t" ||
+    name === "wchar_t"
+  )
+}
+
+/**
+ * The part of `isIncludedName` the preprocessor replaces wherever it stands,
+ * in a field's or a parameter's place too. nish.h's macros and the header's
+ * own begin `NISH_`.
+ */
+const isIncludedMacro = (name: string): boolean => {
+  if (
+    name.startsWith("INT") ||
+    name.startsWith("UINT") ||
+    name.startsWith("PTRDIFF_") ||
+    name.startsWith("SIG_ATOMIC_") ||
+    name.startsWith("SIZE_") ||
+    name.startsWith("WCHAR_") ||
+    name.startsWith("WINT_")
+  ) {
+    return name.endsWith("_MAX") || name.endsWith("_MIN") || name.endsWith("_WIDTH") || name.endsWith("_C")
+  }
+  return name.startsWith("NISH_") || name === "NULL" || name === "offsetof" || name === "unreachable"
 }
 
 /** A numeric enum the header defines, and the module that declares it. */
@@ -714,7 +783,7 @@ export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): 
   const table = compilation.table
   const named = new StringSet()
   for (const fn of fns) {
-    if (fn.sig.name === "main" || cPrototype(table, fn).length === 0) {
+    if (!declaredInC(table, fn)) {
       continue
     }
     addEnumsIn(table, fn.sig.returnType, named)
@@ -738,6 +807,53 @@ export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): 
     }
   }
   return out
+}
+
+/**
+ * The handle classes a header offers to a C host, in module and source order:
+ * the ones a prototype it declares names, wherever they are declared, and
+ * every one the root package exports.
+ */
+export const headerHandles = (compilation: Compilation, fns: ExternalFunction[]): HeaderRecord[] => {
+  const table = compilation.table
+  const named = new StringSet()
+  for (const fn of fns) {
+    if (fn.namesHandle && declaredInC(table, fn)) {
+      addHandlesIn(table, fn, named)
+    }
+  }
+  const out: HeaderRecord[] = []
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    const exports = program.packageName === ROOT_PACKAGE
+    for (const info of program.structList) {
+      const offered = (exports && info.exported) || named.has(info.symbol)
+      if (!info.handle || info.origin !== unit.source || !offered) {
+        continue
+      }
+      out.push(new HeaderRecord(unit, info))
+    }
+  }
+  return out
+}
+
+/** Adds the symbol of every handle class the signature of `fn` names, its receiver's included. */
+const addHandlesIn = (table: TypeTable, fn: ExternalFunction, named: StringSet): void => {
+  const program = fn.unit.checker.program
+  const owner = fn.sig.owner
+  if (owner !== null && owner.handle) {
+    named.add(owner.symbol)
+  }
+  const result = signatureHandle(program, table, fn.sig.returnType)
+  if (result !== null) {
+    named.add(result.symbol)
+  }
+  for (const t of fn.sig.paramTypes) {
+    const param = signatureHandle(program, table, t)
+    if (param !== null) {
+      named.add(param.symbol)
+    }
+  }
 }
 
 /** Adds the symbol of every enum `t` names, as `holdsRecordIn` looks for a record. */
@@ -772,10 +888,12 @@ export const describedStructs = (compilation: Compilation): StructInfo[] => {
   const layouts = structsHoldingLayouts(compilation)
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
-      // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
-      // nor does a `declare class`, whose fields are C's, or a record holding one the header leaves out.
+      // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder, link holder (WP48) or handle class
+      // contributes no field to describe; nor does a `declare class`, whose fields are C's, or a record holding
+      // one the header leaves out.
       if (
         info.layout ||
+        info.handle ||
         layouts.has(info.symbol) ||
         isCollectionStruct(info) ||
         isSecretStruct(info) ||
@@ -869,10 +987,14 @@ const collapseSeparators = (name: string, escapeUnderscore: boolean): string => 
  * A private class whose name another module also declares has a symbol with its
  * module's path in it, `a$.Node` (WP57 S3d). Its `$.` becomes `_1`, which is as
  * free as `_0`, so it is never the spelling of an instantiation `a<Node>`.
+ *
+ * A name C cannot have as a tag, a keyword or one its headers declare
+ * (`isIncludedName`), is `nish_struct_size_t`: a program declares no class that
+ * begins `nish_`, so that is never another's.
  */
 export const cStructName = (name: string): string => {
   if (name.indexOf("$") < 0) {
-    return name
+    return isCKeyword(name) || isIncludedName(name) ? `nish_struct_${name}` : name
   }
   return `nish_gen_${collapseSeparators(name, true)}`
 }
@@ -1095,15 +1217,15 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
 }
 
 /**
- * Identifiers that are legal parameter names in the language but would not
- * survive a C or C++ compiler (keywords, and the macros <stdbool.h> defines).
+ * Identifiers that are legal names in the language but would not survive a C
+ * or C++ compiler (keywords, and the macros <stdbool.h> defines).
  * A colliding name gets a trailing underscore; the C ABI does not care about
  * parameter names, only the header reader does.
  *
  * stage0's `src/` holds these in a `Set`. A chain of comparisons is what the language
  * has, and it costs about what hashing the name would have cost anyway.
  */
-const isCReserved = (name: string): boolean =>
+const isCKeyword = (name: string): boolean =>
   name === "auto" ||
   name === "bool" ||
   name === "break" ||
@@ -1168,7 +1290,11 @@ const isCReserved = (name: string): boolean =>
   name === "typename" ||
   name === "using" ||
   name === "virtual" ||
-  name === "xor" ||
+  name === "xor"
+
+/** A keyword, or a name the prototypes and shims this module writes use for something else. */
+const isCReserved = (name: string): boolean =>
+  isCKeyword(name) ||
   name === "nish_str" ||
   name === "nish_arena" ||
   name === "nish_array" ||
@@ -1186,11 +1312,12 @@ export const cParamName = (name: string): string => (isCReserved(name) ? `${name
 /**
  * `cParamName` for a name declared beside others whose C types are `types`: a
  * parameter `kind` of an enum `kind` would hide the typedef from the next
- * parameter, and a field so named is an error in C++.
+ * parameter, and a field so named is an error in C++. `NULL` and the other
+ * macros of the header's includes would be replaced where they stand.
  */
 export const cNameBeside = (name: string, types: string[]): string => {
   const c = cParamName(name)
-  return types.indexOf(c) >= 0 ? `${c}_` : c
+  return types.indexOf(c) >= 0 || isIncludedMacro(name) ? `${c}_` : c
 }
 
 /** A C identifier and the asm label that binds it to the real LLVM symbol. */
@@ -1256,7 +1383,8 @@ export const cFunctionName = (symbol: string): CName => {
  * one reading the `.d.ts` call the same instantiation by the same name. The
  * comment above each declaration says which instantiation it is.
  */
-export const jsExportName = (sig: FunctionSig): string => cStructName(sig.name)
+export const jsExportName = (sig: FunctionSig): string =>
+  sig.name.indexOf("$") < 0 ? sig.name : cStructName(sig.name)
 
 /**
  * Why a function is declared under a C name that is not its symbol, for the
@@ -1297,7 +1425,7 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
   let i = 0
   while (i < declared.length) {
     const fn = declared[i]
-    if (fn.sig.name !== "main" && cPrototype(table, fn).length > 0) {
+    if (declaredInC(table, fn)) {
       const ident = cFunctionName(fn.sig.name).ident
       const at = seen.get(ident, -1)
       if (at >= 0 && at < declared.length) {
@@ -1329,7 +1457,10 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
  *     would declare twice and which would not compile.
  *   - **A discriminated union** in a signature or a field (`refuseUnions`).
  *
- * A header's enums add names of their own (`refuseHeaderNameClashes`).
+ * A header's enums and the frees of its handle classes add names of their own
+ * (`refuseHeaderNameClashes`), and the classes it offers are marked here for
+ * the emitter to define those frees. An N-API shim refuses an entry export
+ * that names a handle.
  */
 export const acceptsSidecars = (
   compilation: Compilation,
@@ -1404,21 +1535,34 @@ export const acceptsSidecars = (
   // `.d.ts` describes none, so a union field of a class only the module itself
   // reads, root storage's graph among them (WP55), is no gap in it.
   const opts = compilation.opts
-  const laysOut = opts.emitHeader.length > 0 || opts.emitNapi.length > 0 || opts.emitNapiAsync.length > 0
-  if (!refuseUnions(compilation, fns, laysOut)) {
+  const napi = opts.emitNapi.length > 0 || opts.emitNapiAsync.length > 0
+  const laysOut = opts.emitHeader.length > 0 || napi
+  const described = opts.emitHeader.length > 0 ? fns : withoutHandles(fns)
+  if (!refuseUnions(compilation, described, laysOut)) {
     ok = false
   }
-  if (!refuseBuilders(compilation, fns)) {
+  if (!refuseBuilders(compilation, described)) {
     ok = false
   }
-  if ((opts.emitNapi.length > 0 || opts.emitNapiAsync.length > 0) && !refuseLayouts(compilation)) {
+  if (napi) {
+    if (!refuseLayouts(compilation)) {
+      ok = false
+    }
+    if (!refuseEntryHandles(compilation)) {
+      ok = false
+    }
+  }
+  if (!refuseStringEnums(compilation, described)) {
     ok = false
   }
-  if (!refuseStringEnums(compilation, fns)) {
-    ok = false
-  }
-  if (opts.emitHeader.length > 0 && !refuseHeaderNameClashes(compilation, fns)) {
-    ok = false
+  if (opts.emitHeader.length > 0) {
+    const handles = headerHandles(compilation, fns)
+    for (const h of handles) {
+      h.info.offersFree = true
+    }
+    if (!refuseHeaderNameClashes(compilation, fns, handles)) {
+      ok = false
+    }
   }
   // The clashes come in pairs, and the test on the second of each is what
   // proves both reads.
@@ -1444,42 +1588,92 @@ export const acceptsSidecars = (
  * Refuses an enum whose typedef, or one of whose constants, is a C name the
  * header already declares: a function's, a struct's or another enum's. C keeps
  * all of them but struct tags in one namespace, and C++ keeps those there too.
+ * A handle class has a typedef as well, which no function may share. Its free
+ * is a symbol the program defines, so it may not be a `declare function`'s or
+ * any other function's.
  */
-const refuseHeaderNameClashes = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+const refuseHeaderNameClashes = (
+  compilation: Compilation,
+  fns: ExternalFunction[],
+  handles: HeaderRecord[]
+): boolean => {
   const table = compilation.table
   // C identifier -> the source name that has it.
   const owners = new Map<string, string>()
-  for (const unit of compilation.modules) {
-    for (const info of unit.checker.program.structList) {
-      owners.set(cStructName(info.symbol), info.name)
-    }
-  }
-  const declared = fns.filter((fn) => fn.sig.name !== "main" && cPrototype(table, fn).length > 0)
+  const declared = fns.filter((fn) => declaredInC(table, fn))
   const idents = declared.map((fn) => cFunctionName(fn.sig.name).ident)
   let i = 0
   while (i < declared.length && i < idents.length) {
-    owners.set(idents[i], declared[i].sig.sourceName)
+    noteOwner(owners, idents[i], declared[i].sig.sourceName)
     i = i + 1
   }
   let ok = true
+  for (const h of handles) {
+    const at = h.info.decl.children[0]
+    if (!claimName(compilation, h.unit, at, owners, cStructName(h.info.symbol), `class ${h.info.name}`)) {
+      ok = false
+    }
+  }
+  for (const unit of compilation.modules) {
+    const structs = unit.checker.program.structList
+    const tags = structs.map((info) => cStructName(info.symbol))
+    let s = 0
+    while (s < structs.length && s < tags.length) {
+      noteOwner(owners, tags[s], structs[s].name)
+      s = s + 1
+    }
+  }
   for (const e of headerEnums(compilation, fns)) {
     const name = cEnumName(e.info.symbol)
-    if (!claimEnumName(compilation, e, owners, name, e.info.name)) {
+    const at = e.info.decl.children[0]
+    if (!claimName(compilation, e.unit, at, owners, name, e.info.name)) {
       ok = false
     }
     for (const member of e.info.memberNames) {
-      if (!claimEnumName(compilation, e, owners, `${name}_${member}`, `${e.info.name}.${member}`)) {
+      if (
+        !claimName(compilation, e.unit, at, owners, cEnumMember(name, member), `${e.info.name}.${member}`)
+      ) {
         ok = false
       }
     }
   }
+  // Unexported functions too: a free is defined beside them, not only declared.
+  if (handles.length > 0) {
+    for (const unit of compilation.modules) {
+      const defined = unit.checker.program.functions
+      const names = defined.map((sig) => cFunctionName(sig.name).ident)
+      let n = 0
+      while (n < defined.length && n < names.length) {
+        noteOwner(owners, names[n], defined[n].sourceName)
+        n = n + 1
+      }
+    }
+  }
+  const frees = handles.map((h) => cFunctionName(handleFreeSymbol(h.info)).ident)
+  i = 0
+  while (i < handles.length && i < frees.length) {
+    const h = handles[i]
+    const at = h.info.decl.children[0]
+    if (!claimName(compilation, h.unit, at, owners, frees[i], `${h.info.name}[Symbol.dispose]`)) {
+      ok = false
+    }
+    i = i + 1
+  }
   return ok
 }
 
-/** Records that `shown`, a name of the enum `e`, is `ident` in C, or reports who has it. */
-const claimEnumName = (
+/** Records that `source` is `ident` in C, unless something already is. */
+const noteOwner = (owners: Map<string, string>, ident: string, source: string): void => {
+  if (!owners.has(ident)) {
+    owners.set(ident, source)
+  }
+}
+
+/** Records that `shown`, declared at `at` in `unit`, is `ident` in C, or reports who has it. */
+const claimName = (
   compilation: Compilation,
-  e: HeaderEnum,
+  unit: ModuleUnit,
+  at: Node,
   owners: Map<string, string>,
   ident: string,
   shown: string
@@ -1489,8 +1683,7 @@ const claimEnumName = (
     owners.set(ident, shown)
     return true
   }
-  const at = e.info.decl.children[0]
-  compilation.sink.report(e.unit.source, at.start, at.end, clashMessage(owner, shown, ident))
+  compilation.sink.report(unit.source, at.start, at.end, clashMessage(owner, shown, ident))
   return false
 }
 
@@ -1606,6 +1799,28 @@ const refuseLayouts = (compilation: Compilation): boolean => {
     }
     for (const use of program.exportedLayouts) {
       compilation.sink.report(unit.source, use.node.start, use.node.end, use.message)
+      ok = false
+    }
+  }
+  return ok
+}
+
+/**
+ * Refuses, for an N-API build, each export of the entry module that names a
+ * handle, as the checker does when the module is a page's (`handleFindings`):
+ * JavaScript runs no close. True when there is none.
+ */
+const refuseEntryHandles = (compilation: Compilation): boolean => {
+  let ok = true
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    if (!program.isEntry) {
+      continue
+    }
+    const found: HandleFinding[] = []
+    refuseEntryExports(program, compilation.table, found)
+    for (const finding of found) {
+      compilation.sink.report(unit.source, finding.node.start, finding.node.end, finding.message)
       ok = false
     }
   }
@@ -1763,7 +1978,7 @@ export const refuseCompactSidecars = (
   flag: string
 ): boolean => {
   const reported = new StringSet()
-  for (const fn of fns) {
+  for (const fn of withoutHandles(fns)) {
     const sig = fn.sig
     let held = compactHeld(fn.unit, sig.returnType)
     let i = 0
@@ -1820,6 +2035,10 @@ const compactHeld = (unit: ModuleUnit, type: i32): StructInfo | null => {
  */
 const sigNameNode = (sig: FunctionSig): Node =>
   sig.decl.kind === NodeKind.Constructor ? sig.decl : sig.decl.children[0]
+
+/** Whether a header or an N-API shim declares `fn`: not `main`, and not one C cannot spell. */
+const declaredInC = (table: TypeTable, fn: ExternalFunction): boolean =>
+  fn.sig.name !== "main" && cPrototype(table, fn).length > 0
 
 /**
  * `int32_t add(int32_t a, int32_t b)` for a function, or `""` when a type has

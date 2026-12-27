@@ -1556,6 +1556,13 @@ export class StructInfo {
    */
   handle: boolean
   /**
+   * WP99 S15. A `--emit-header` header offers this handle class to a C host,
+   * so its module defines `<name>_free`, which runs the class's close. Set by
+   * `acceptsSidecars` (`src/interop/abi.ts`), after checking and before
+   * emission. Always false for a class that is no handle.
+   */
+  offersFree: boolean
+  /**
    * The fields a handle class owns, in declaration order: each `CPtr`,
    * opaque `declare class`, `HostHandle` and handle-class field. Every exit
    * of a `using` block closes them in the reverse of this order. Empty for
@@ -1628,6 +1635,7 @@ export class StructInfo {
     this.atomic = false
     this.builder = false
     this.handle = false
+    this.offersFree = false
     this.owned = []
   }
 
@@ -2197,6 +2205,12 @@ export class CheckedProgram {
   exports: StringMap
   /** Every exported signature and field that names or holds a `declare class` with fields. */
   exportedLayouts: ExportedLayout[]
+  /**
+   * The build hands the entry's exports to a JavaScript host: a page module
+   * or a WebAssembly one. No JavaScript host closes a handle, so an entry
+   * export that names one is refused there (`handleFindings`).
+   */
+  javaScriptHost: boolean
   imports: ImportBinding[]
 
   /**
@@ -2713,6 +2727,7 @@ export class CheckedProgram {
     this.functions = []
     this.exports = new StringMap()
     this.exportedLayouts = []
+    this.javaScriptHost = false
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1

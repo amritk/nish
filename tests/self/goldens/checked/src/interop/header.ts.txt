@@ -11,6 +11,15 @@ function map<StructInfo, string, (iface) => ...>(xs: readonly StructInfo[], f: v
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (iface) => ... -> @implementsClause$arrow0
+function map<string, string, (m) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.21.enumDefinition$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: enumDefinition$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (m) => ... -> @enumDefinition$arrow0
 function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: layoutDefinition$arrow0 nish_array_grow
@@ -21,7 +30,7 @@ function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): 
   local +2:12 i: i32 (let)
   callee +3:14 (f) => ... -> @layoutDefinition$arrow0
 function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: layoutDefinition$arrow1 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -29,15 +38,6 @@ function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): 
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (f) => ... -> @layoutDefinition$arrow1
-function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: layoutDefinition$arrow2 nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  callee +3:14 (f) => ... -> @layoutDefinition$arrow2
 function map<StructInfo, string, implementsClause>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.16.implementsClause [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: implementsClause$ nish_array_grow
@@ -56,6 +56,15 @@ function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): 
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (f) => ... -> @structDefinitions$arrow0
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.20.headerSymbols$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: headerSymbols$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @headerSymbols$arrow0
 function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.underRoot$arrow0
@@ -288,6 +297,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -315,6 +334,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4184,6 +4230,7 @@ import RUNTIME_HEADER from "../driver/branding" -> const RUNTIME_HEADER
 import Compilation from "../driver/compilation" -> struct Compilation
 import banner from "./abi" -> function @banner
 import cAliasReason from "./abi" -> function @cAliasReason
+import cEnumMember from "./abi" -> function @cEnumMember
 import cEnumName from "./abi" -> function @cEnumName
 import cFieldType from "./abi" -> function @cFieldType
 import cFunctionName from "./abi" -> function @cFunctionName
@@ -4196,7 +4243,8 @@ import ExternalFunction from "./abi" -> struct ExternalFunction
 import guardStem from "./abi" -> function @guardStem
 import HeaderEnum from "./abi" -> struct HeaderEnum
 import headerEnums from "./abi" -> function @headerEnums
-import HeaderLayout from "./abi" -> struct HeaderLayout
+import headerHandles from "./abi" -> function @headerHandles
+import HeaderRecord from "./abi" -> struct HeaderRecord
 import headerLayouts from "./abi" -> function @headerLayouts
 import holdsLink from "./abi" -> function @holdsLink
 import POS_RETURN from "./abi" -> const POS_RETURN
@@ -4213,6 +4261,7 @@ import inlineElementStruct from "../checker/program" -> function @inlineElementS
 import StructInfo from "../checker/program" -> struct StructInfo
 import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
+import handleFreeSymbol from "../features/handles/handles" -> function @handleFreeSymbol
 import isSecretStruct from "../features/secret/secret" -> function @isSecretStruct
 import secretFieldOf from "../features/secret/secret" -> function @secretFieldOf
 import K_ARRAY from "../checker/types" -> const K_ARRAY
@@ -4239,7 +4288,7 @@ function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.kindOf TypeTable.refOf cStructName cType holdsLink inlineElementStruct nish_str_concat
-  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 cType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4259,6 +4308,29 @@ function implementsClause(info: StructInfo): string -> @implementsClause$
   stackSites=0 stackLocals=0
   local +0:9 names: string[] (const)
   callee +0:17 map<StructInfo, string, (iface) => ...> -> @nish.map$$StructInfo$str$fn.23.implementsClause$arrow0
+function handleDefinitions(compilation: Compilation, fns: ExternalFunction[]): string[] -> @handleDefinitions
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: handleDefinition headerHandles nish_array_grow pushAll
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=headerHandles#0
+  pointer fns: size=0 writesThrough=false captured=false passedTo=headerHandles#1
+  stackSites=0 stackLocals=0
+  local +0:9 lines: string[] (const)
+  local +1:9 handles: HeaderRecord[] (const)
+  callee +1:19 headerHandles -> @headerHandles
+  local +10:14 h: HeaderRecord (const)
+  callee +11:5 pushAll -> @pushAll
+  callee +11:20 handleDefinition -> @handleDefinition
+function handleDefinition(h: HeaderRecord): string[] -> @handleDefinition
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cFunctionName cStructName handleFreeSymbol nish_str_concat
+  pointer h: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 info: StructInfo (const)
+  local +1:9 name: string (const)
+  callee +1:16 cStructName -> @cStructName
+  local +2:9 free: CName (const)
+  callee +2:16 cFunctionName -> @cFunctionName
+  callee +2:30 handleFreeSymbol -> @handleFreeSymbol
 function enumDefinitions(compilation: Compilation, fns: ExternalFunction[]): string[] -> @enumDefinitions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: enumDefinition headerEnums nish_array_grow pushAll
@@ -4273,14 +4345,17 @@ function enumDefinitions(compilation: Compilation, fns: ExternalFunction[]): str
   callee +9:20 enumDefinition -> @enumDefinition
 function enumDefinition(e: HeaderEnum): string[] -> @enumDefinition
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cEnumName nish_array_grow nish_str_concat nish_str_from_i32
+  calls: cEnumName nish.map$str$str$fn.21.enumDefinition$arrow0 nish_array_grow nish_str_concat nish_str_from_i32
   pointer e: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 info: EnumInfo (const)
   local +1:9 name: string (const)
   callee +1:16 cEnumName -> @cEnumName
   local +2:9 lines: string[] (const)
-  local +7:7 i: i32 (let)
+  local +6:9 members: string[] (const)
+  callee +6:19 map<string, string, (m) => ...> -> @nish.map$str$str$fn.21.enumDefinition$arrow0
+  callee +6:47 cEnumMember -> @cEnumMember
+  local +8:7 i: i32 (let)
 function layoutDefinitions(compilation: Compilation): string[] -> @layoutDefinitions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerLayouts
@@ -4288,33 +4363,31 @@ function layoutDefinitions(compilation: Compilation): string[] -> @layoutDefinit
   pointer compilation: size=344 writesThrough=false captured=false passedTo=headerLayouts#0
   stackSites=0 stackLocals=0
   local +0:9 lines: string[] (const)
-  local +1:9 layouts: HeaderLayout[] (const)
+  local +1:9 layouts: HeaderRecord[] (const)
   callee +1:19 headerLayouts -> @headerLayouts
-  local +16:14 layout: HeaderLayout (const)
+  local +16:14 layout: HeaderRecord (const)
   callee +17:5 pushAll -> @pushAll
   callee +17:20 layoutDefinition -> @layoutDefinition
-function layoutDefinition(table: TypeTable, layout: HeaderLayout): string[] -> @layoutDefinition
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cStructName nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0 nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1 nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2 nish_array_grow nish_str_concat nish_str_from_i32 pushAll
-  pointer table: size=248 writesThrough=false captured=false passedTo=layoutDefinition$arrow0#1 layoutDefinition$arrow1#1
+function layoutDefinition(table: TypeTable, layout: HeaderRecord): string[] -> @layoutDefinition
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cStructName layoutMember layoutOffsetAssert nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0 nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1 nish_array_grow nish_str_concat nish_str_from_i32
+  pointer table: size=248 writesThrough=false captured=false passedTo=layoutDefinition$arrow0#1
   pointer layout: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo (const)
   local +1:9 name: string (const)
   callee +1:16 cStructName -> @cStructName
-  local +2:9 types: string[] (const)
-  callee +2:17 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0
-  callee +2:40 cLayoutFieldType -> @cLayoutFieldType
-  local +3:9 lines: string[] (const)
-  callee +4:3 pushAll -> @pushAll
-  callee +6:5 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1
-  callee +6:28 layoutMember -> @layoutMember
-  callee +6:41 cLayoutFieldType -> @cLayoutFieldType
-  callee +6:69 cNameBeside -> @cNameBeside
-  callee +12:3 pushAll -> @pushAll
-  callee +14:5 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2
-  callee +14:28 layoutOffsetAssert -> @layoutOffsetAssert
-  callee +14:53 cNameBeside -> @cNameBeside
+  local +2:9 fields: FieldInfo[] (const)
+  local +3:9 types: string[] (const)
+  callee +3:17 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0
+  callee +3:35 cLayoutFieldType -> @cLayoutFieldType
+  local +4:9 names: string[] (const)
+  callee +4:17 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1
+  callee +4:35 cNameBeside -> @cNameBeside
+  local +5:9 lines: string[] (const)
+  local +6:7 i: i32 (let)
+  callee +8:16 layoutMember -> @layoutMember
+  callee +17:16 layoutOffsetAssert -> @layoutOffsetAssert
 function layoutMember(type: string, field: string, length: i32): string -> @layoutMember
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -4396,21 +4469,25 @@ function prototypeComment(table: TypeTable, fn: ExternalFunction): string -> @pr
   callee +2:10 tsSignatureLine -> @tsSignatureLine
   callee +2:59 elementNotes -> @elementNotes
 function headerSymbols(compilation: Compilation, fns: ExternalFunction[]): string[] -> @headerSymbols [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cPrototype nish_array_grow
-  pointer compilation: size=344 writesThrough=false captured=false
-  pointer fns: size=0 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: cPrototype headerHandles nish.map$$HeaderRecord$str$fn.20.headerSymbols$arrow0 nish_array_grow
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=headerHandles#0
+  pointer fns: size=0 writesThrough=false captured=false passedTo=headerHandles#1
   stackSites=0 stackLocals=0
-  local +0:9 symbols: string[] (const)
-  local +1:14 fn: ExternalFunction (const)
-  callee +2:9 cPrototype -> @cPrototype
+  local -5:9 symbols: string[] (const)
+  callee -5:19 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.20.headerSymbols$arrow0
+  callee -5:19 headerHandles -> @headerHandles
+  callee -5:62 handleFreeSymbol -> @handleFreeSymbol
+  local -4:14 fn: ExternalFunction (const)
+  callee -3:9 cPrototype -> @cPrototype
 function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFile: string): string -> @generateHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via layoutDefinitions
   escaping: outFile
-  calls: banner cPrototype describedStructs enumDefinitions guardStem layoutDefinitions nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq prototypeComment pushAll resultDefinitions structDefinitions tsSignatureLine
-  pointer compilation: size=344 writesThrough=true captured=true passedTo=banner#0 enumDefinitions#0 layoutDefinitions#0 structDefinitions#0 describedStructs#0
-  pointer fns: size=0 writesThrough=false captured=false passedTo=enumDefinitions#1 resultDefinitions#1
+  calls: banner cPrototype describedStructs enumDefinitions guardStem handleDefinitions layoutDefinitions nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq prototypeComment pushAll resultDefinitions structDefinitions tsSignatureLine
+  pointer compilation: size=344 writesThrough=true captured=true passedTo=banner#0 enumDefinitions#0 layoutDefinitions#0 structDefinitions#0 handleDefinitions#0 describedStructs#0
+  pointer fns: size=0 writesThrough=false captured=false passedTo=enumDefinitions#1 handleDefinitions#1 resultDefinitions#1
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
   local +1:9 guard: string (const)
@@ -4423,47 +4500,43 @@ function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFi
   callee +55:18 layoutDefinitions -> @layoutDefinitions
   callee +56:3 pushAll -> @pushAll
   callee +56:18 structDefinitions -> @structDefinitions
-  callee +58:3 pushAll -> @pushAll
-  callee +58:18 resultDefinitions -> @resultDefinitions
-  callee +58:48 describedStructs -> @describedStructs
-  local +62:7 lastPath: string (let)
-  local +63:7 anyModule: boolean (let)
-  local +64:14 fn: ExternalFunction (const)
-  callee +73:9 tsSignatureLine -> @tsSignatureLine
-  local +82:11 proto: string (const)
-  callee +82:19 cPrototype -> @cPrototype
-  callee +85:9 tsSignatureLine -> @tsSignatureLine
-  callee +89:16 prototypeComment -> @prototypeComment
+  callee +57:3 pushAll -> @pushAll
+  callee +57:18 handleDefinitions -> @handleDefinitions
+  callee +59:3 pushAll -> @pushAll
+  callee +59:18 resultDefinitions -> @resultDefinitions
+  callee +59:48 describedStructs -> @describedStructs
+  local +63:7 lastPath: string (let)
+  local +64:7 anyModule: boolean (let)
+  local +65:14 fn: ExternalFunction (const)
+  callee +74:9 tsSignatureLine -> @tsSignatureLine
+  local +83:11 proto: string (const)
+  callee +83:19 cPrototype -> @cPrototype
+  callee +86:9 tsSignatureLine -> @tsSignatureLine
+  callee +90:16 prototypeComment -> @prototypeComment
 function (iface) => ...(iface: StructInfo): string -> @implementsClause$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer iface: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function (m) => ...(m: string, name: string): string -> @enumDefinition$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: m name
+  calls: cEnumMember
+  stackSites=0 stackLocals=0
+  callee +0:47 cEnumMember -> @cEnumMember
 function (f) => ...(f: FieldInfo, table: TypeTable): string -> @layoutDefinition$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cLayoutFieldType
   pointer f: size=120 writesThrough=false captured=false passedTo=cLayoutFieldType#1
   pointer table: size=248 writesThrough=false captured=false passedTo=cLayoutFieldType#0
   stackSites=0 stackLocals=0
-  callee +0:40 cLayoutFieldType -> @cLayoutFieldType
-function (f) => ...(f: FieldInfo, table: TypeTable, types: string[]): string -> @layoutDefinition$arrow1
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: cLayoutFieldType cNameBeside layoutMember
-  pointer f: size=120 writesThrough=false captured=false passedTo=cLayoutFieldType#1
-  pointer table: size=248 writesThrough=false captured=false passedTo=cLayoutFieldType#0
-  pointer types: size=0 writesThrough=false captured=false passedTo=cNameBeside#1
-  stackSites=0 stackLocals=0
-  callee +0:28 layoutMember -> @layoutMember
-  callee +0:41 cLayoutFieldType -> @cLayoutFieldType
-  callee +0:69 cNameBeside -> @cNameBeside
-function (f) => ...(f: FieldInfo, name: string, types: string[]): string -> @layoutDefinition$arrow2
+  callee +0:35 cLayoutFieldType -> @cLayoutFieldType
+function (f) => ...(f: FieldInfo, types: string[]): string -> @layoutDefinition$arrow1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: name
-  calls: cNameBeside layoutOffsetAssert
+  calls: cNameBeside
   pointer f: size=120 writesThrough=false captured=false
   pointer types: size=0 writesThrough=false captured=false passedTo=cNameBeside#1
   stackSites=0 stackLocals=0
-  callee +0:28 layoutOffsetAssert -> @layoutOffsetAssert
-  callee +0:53 cNameBeside -> @cNameBeside
+  callee +0:35 cNameBeside -> @cNameBeside
 function (f) => ...(f: FieldInfo, table: TypeTable): string -> @structDefinitions$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cFieldType
@@ -4471,3 +4544,9 @@ function (f) => ...(f: FieldInfo, table: TypeTable): string -> @structDefinition
   pointer table: size=248 writesThrough=false captured=false passedTo=cFieldType#0
   stackSites=0 stackLocals=0
   callee +0:42 cFieldType -> @cFieldType
+function (h) => ...(h: HeaderRecord): string -> @headerSymbols$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: handleFreeSymbol
+  pointer h: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:62 handleFreeSymbol -> @handleFreeSymbol

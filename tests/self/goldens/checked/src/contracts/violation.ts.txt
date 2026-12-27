@@ -207,6 +207,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
 function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLink$arrow0
@@ -234,6 +244,33 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow3
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow4
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -4181,7 +4218,7 @@ function decimalOf(text: string): Known | null -> @decimalOf
 function lengthOf(program: CheckedProgram, expr: Node | null): Known | null -> @src_contracts_violation$.lengthOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Known.constructor nish_alloc_struct nish_panic_index unwrapBoundsParens
-  pointer program: size=1128 writesThrough=false captured=false
+  pointer program: size=1136 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
@@ -4193,7 +4230,7 @@ function lengthOf(program: CheckedProgram, expr: Node | null): Known | null -> @
 function constantOf(program: CheckedProgram, expr: Node | null): Known | null -> @src_contracts_violation$.constantOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact Known.constructor decimalOf isBuiltinConversion isInteger nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq src_contracts_violation$.constantOf src_contracts_violation$.fitsI32 src_contracts_violation$.lengthOf unwrapBoundsParens
-  pointer program: size=1128 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 isBuiltinConversion#0 src_contracts_violation$.constantOf#0 isBuiltinConversion#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 isBuiltinConversion#0 src_contracts_violation$.constantOf#0 isBuiltinConversion#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinConversion#1 isBuiltinConversion#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
@@ -4248,7 +4285,7 @@ function constantHolds(shape: i32, v: i64, c: i64): boolean -> @constantHolds
 function contractBroken(program: CheckedProgram, call: Node, callee: FunctionSig): string | null -> @contractBroken
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: binding brokenContract constantHolds constantTest nish_panic_overflow nish_str_concat nish_str_from_i32 paramName src_contracts_violation$.argumentAt src_contracts_violation$.constantOf src_contracts_violation$.fitsI32 src_contracts_violation$.lengthOf
-  pointer program: size=1128 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0 src_contracts_violation$.constantOf#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0 src_contracts_violation$.constantOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=src_contracts_violation$.argumentAt#1 src_contracts_violation$.constantOf#1 src_contracts_violation$.argumentAt#1 src_contracts_violation$.constantOf#1 src_contracts_violation$.argumentAt#1 src_contracts_violation$.lengthOf#1 src_contracts_violation$.argumentAt#1 src_contracts_violation$.constantOf#1
   pointer callee: size=344 writesThrough=false captured=false passedTo=src_contracts_violation$.argumentAt#0 paramName#0 brokenContract#0 src_contracts_violation$.argumentAt#0 paramName#0 brokenContract#0 brokenContract#0 src_contracts_violation$.argumentAt#0 paramName#0 brokenContract#0 brokenContract#0 src_contracts_violation$.argumentAt#0 paramName#0 brokenContract#0
   stackSites=0 stackLocals=0
@@ -4319,7 +4356,7 @@ function windowBroken(program: CheckedProgram, call: Node, callee: FunctionSig):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: callee
   calls: Known.constructor binding brokenContract isWindowGuard nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_concat paramName src_contracts_violation$.constantOf src_contracts_violation$.lengthOf windowArgument
-  pointer program: size=1128 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0
+  pointer program: size=1136 writesThrough=false captured=false passedTo=src_contracts_violation$.constantOf#0 src_contracts_violation$.constantOf#0 src_contracts_violation$.lengthOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=windowArgument#0 src_contracts_violation$.constantOf#1 windowArgument#0 src_contracts_violation$.constantOf#1 windowArgument#0 src_contracts_violation$.lengthOf#1
   pointer callee: size=344 writesThrough=true captured=true passedTo=isWindowGuard#0 windowArgument#1 windowArgument#1 windowArgument#1 brokenContract#0 brokenContract#0 brokenContract#0 brokenContract#0
   stackSites=0 stackLocals=0
@@ -4358,7 +4395,7 @@ function faultBroken(program: CheckedProgram, caller: FunctionSig, call: Node, c
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via faultLiteralValue
   calls: CheckedProgram.structByType FunctionSig.definedIn breakArguments evaluateFault faultLiteralValue literalArgument nish_panic_index nish_str_concat
-  pointer program: size=1128 writesThrough=true captured=true passedTo=literalArgument#0 CheckedProgram.structByType#0 evaluateFault#0
+  pointer program: size=1136 writesThrough=true captured=true passedTo=literalArgument#0 CheckedProgram.structByType#0 evaluateFault#0
   pointer caller: size=344 writesThrough=false captured=false passedTo=literalArgument#1
   pointer call: size=40 writesThrough=false captured=false passedTo=breakArguments#0
   pointer callee: size=344 writesThrough=false captured=false
@@ -4379,7 +4416,7 @@ function contractViolation(program: CheckedProgram, caller: FunctionSig, call: N
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via faultBroken
   calls: contractBroken faultBroken isCallerContract windowBroken
-  pointer program: size=1128 writesThrough=true captured=true passedTo=windowBroken#0 faultBroken#0 contractBroken#0
+  pointer program: size=1136 writesThrough=true captured=true passedTo=windowBroken#0 faultBroken#0 contractBroken#0
   pointer caller: size=344 writesThrough=false captured=false passedTo=faultBroken#1
   pointer call: size=40 writesThrough=false captured=false passedTo=windowBroken#1 faultBroken#2 contractBroken#1
   pointer callee: size=344 writesThrough=true captured=true passedTo=windowBroken#2 faultBroken#3 isCallerContract#0 contractBroken#2

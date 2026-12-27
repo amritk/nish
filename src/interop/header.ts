@@ -9,6 +9,8 @@
 //               never stores through it, the same proof that gives the IR
 //               parameter `readonly`); the element type is in the comment
 //   enum     -> `typedef int32_t <Name>;`, its members `<Name>_<Member>`
+//   declare class -> `struct <Name> *`, defined with its size and offsets asserted
+//   handle class  -> `struct <Name> *`, opaque, closed by `<Name>_free`
 //   void     -> void
 //   Result<T,E> -> the one-word `nish_result_<T>_<E>_word` when it is returned
 //               by value (WP17), otherwise `struct nish_result_<T>_<E> *`; both
@@ -22,6 +24,7 @@ import { Compilation } from "../driver/compilation"
 import {
   banner,
   cAliasReason,
+  cEnumMember,
   cEnumName,
   cFieldType,
   cFunctionName,
@@ -34,7 +37,8 @@ import {
   guardStem,
   HeaderEnum,
   headerEnums,
-  HeaderLayout,
+  headerHandles,
+  HeaderRecord,
   headerLayouts,
   holdsLink,
   POS_RETURN,
@@ -48,6 +52,7 @@ import {
 } from "./abi"
 import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
 import { isCollectionStruct } from "../checker/generics"
+import { handleFreeSymbol } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { K_ARRAY, TypeTable } from "../checker/types"
 
@@ -113,6 +118,39 @@ const implementsClause = (info: StructInfo): string => {
 }
 
 /**
+ * An opaque struct and its free for every handle class the rest of the header
+ * names. The struct stays incomplete: a host that could write a field could
+ * make the free close something else.
+ */
+const handleDefinitions = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const lines: string[] = []
+  const handles = headerHandles(compilation, fns)
+  if (handles.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* Handles: opaque, each with the free that closes what it owns. A handle a")
+  lines.push(" * function returns is yours to free once; one you pass is only borrowed. Get one")
+  lines.push(" * from such a function: a constructor needs storage only its module makes. Free")
+  lines.push(" * a handle before the ones it was made from. Freeing NULL does nothing. */")
+  for (const h of handles) {
+    pushAll(lines, handleDefinition(h))
+  }
+  return lines
+}
+
+const handleDefinition = (h: HeaderRecord): string[] => {
+  const info = h.info
+  const name = cStructName(info.symbol)
+  const free = cFunctionName(handleFreeSymbol(info))
+  return [
+    `/* ${h.unit.name}: class ${info.name}, freed by its [Symbol.dispose] */`,
+    `typedef struct ${name} ${name};`,
+    `void ${free.ident}(struct ${name} *handle)${free.label};`,
+  ]
+}
+
+/**
  * `typedef int32_t <Name>;` and its members for every numeric enum the rest of
  * the header names. The typedef is the parameter's own `i32`, where a C `enum`
  * type would leave the width to the compiler.
@@ -139,10 +177,11 @@ const enumDefinition = (e: HeaderEnum): string[] => {
   if (info.memberNames.length === 0) {
     return lines
   }
+  const members = info.memberNames.map((m) => cEnumMember(name, m))
   lines.push("enum {")
   let i = 0
-  while (i < info.memberNames.length && i < info.memberValues.length) {
-    lines.push(`  ${name}_${info.memberNames[i]} = ${info.memberValues[i]},`)
+  while (i < members.length && i < info.memberValues.length) {
+    lines.push(`  ${members[i]} = ${info.memberValues[i]},`)
     i = i + 1
   }
   lines.push("};")
@@ -177,23 +216,27 @@ const layoutDefinitions = (compilation: Compilation): string[] => {
   return lines
 }
 
-const layoutDefinition = (table: TypeTable, layout: HeaderLayout): string[] => {
+const layoutDefinition = (table: TypeTable, layout: HeaderRecord): string[] => {
   const info = layout.info
   const name = cStructName(info.symbol)
-  const types = info.fields.map((f) => cLayoutFieldType(table, f))
+  const fields = info.fields
+  const types = fields.map((f) => cLayoutFieldType(table, f))
+  const names = fields.map((f) => cNameBeside(f.name, types))
   const lines = ["", `/* ${layout.unit.name}: declare class ${info.name} */`, `struct ${name} {`]
-  pushAll(
-    lines,
-    info.fields.map((f) => layoutMember(cLayoutFieldType(table, f), cNameBeside(f.name, types), f.cLength))
-  )
+  let i = 0
+  while (i < fields.length && i < types.length && i < names.length) {
+    lines.push(layoutMember(types[i], names[i], fields[i].cLength))
+    i = i + 1
+  }
   lines.push("};")
   lines.push(
     `NISH_LAYOUT_ASSERT(sizeof(struct ${name}) == ${info.size}, "struct ${name} is ${info.size} bytes");`
   )
-  pushAll(
-    lines,
-    info.fields.map((f) => layoutOffsetAssert(name, cNameBeside(f.name, types), f.offset))
-  )
+  i = 0
+  while (i < fields.length && i < names.length) {
+    lines.push(layoutOffsetAssert(name, names[i], fields[i].offset))
+    i = i + 1
+  }
   return lines
 }
 
@@ -228,8 +271,8 @@ const structDefinitions = (compilation: Compilation): string[] => {
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
       // A `declare class` has its definition above when an export reaches it,
-      // and is not named here otherwise. Nor is a handle class (WP89 S5a): no
-      // function the header declares takes or gives one.
+      // and is not named here otherwise. A handle class is opaque, with its
+      // free (`handleDefinitions`).
       if (info.origin === unit.source && !info.layout && !info.handle) {
         structs.push(info)
         files.push(unit.name)
@@ -369,7 +412,7 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
  * of a `--lib` library: what the header cannot spell, a host cannot call.
  */
 export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
-  const symbols: string[] = []
+  const symbols = headerHandles(compilation, fns).map((h) => handleFreeSymbol(h.info))
   for (const fn of fns) {
     if (cPrototype(compilation.table, fn).length === 0) {
       continue
@@ -441,6 +484,7 @@ export const generateHeader = (
   pushAll(lines, enumDefinitions(compilation, fns))
   pushAll(lines, layoutDefinitions(compilation))
   pushAll(lines, structDefinitions(compilation))
+  pushAll(lines, handleDefinitions(compilation, fns))
 
   pushAll(lines, resultDefinitions(table, fns, describedStructs(compilation)))
 
