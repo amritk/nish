@@ -4019,9 +4019,9 @@ function elementNotes(table: TypeTable, fn: ExternalFunction): string -> @elemen
 function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string -> @elementNote
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: TypeTable.kindOf TypeTable.refOf cStructName cType holdsLink inlineElementStruct nish_str_concat
+  calls: TypeTable.enumBase TypeTable.kindOf TypeTable.refOf cStructName cType holdsLink inlineElementStruct nish_str_concat
   pointer program: size=1120 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 cType#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 TypeTable.enumBase#0 cType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
   local +3:9 elem: i32 (const)
@@ -4031,8 +4031,9 @@ function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string 
   local +7:11 opaque: string (const)
   callee +7:20 holdsLink -> @holdsLink
   callee +8:22 cStructName -> @cStructName
-  local +10:9 c: string (const)
-  callee +10:13 cType -> @cType
+  callee +10:7 TypeTable.enumBase -> @TypeTable.enumBase
+  local +13:9 c: string (const)
+  callee +13:13 cType -> @cType
 function implementsClause(info: StructInfo): string -> @implementsClause$
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$$StructInfo$str$fn.23.implementsClause$arrow0 nish_alloc_struct nish_str_concat
