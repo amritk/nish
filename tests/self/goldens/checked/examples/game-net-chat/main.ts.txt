@@ -1093,43 +1093,43 @@ function HttpServer.turnWith(this: HttpServer, timeoutMs: i32, key: Secret<u8[]>
   callee +24:24 Http3Server.timeout -> @nish.Http3Server.timeout
   callee +29:15 HttpServer.sweepCap -> @nish.HttpServer.sweepCap
   local +30:11 sets: i32[][] (const)
-  local +31:11 set: i32 (const)
-  local +35:11 ready: i32[] (const)
-  local +37:11 n: i32 (const)
-  callee +44:7 Http2TlsServer.tick -> @nish.Http2TlsServer.tick
-  local +47:11 held: i32 (const)
-  local +48:14 k: i32 (let)
-  local +50:13 at: i32 (const)
-  local +51:13 after: i32 (const)
-  local +55:13 token: i32 (const)
-  local +56:13 events: i32 (const)
-  callee +58:9 HttpServer.acceptHttp1 -> @nish.HttpServer.acceptHttp1
-  callee +60:9 HttpServer.acceptHttp2 -> @nish.HttpServer.acceptHttp2
-  callee +62:9 HttpServer.acceptH2c -> @nish.HttpServer.acceptH2c
-  callee +64:9 HttpServer.acceptHttp1Tls -> @nish.HttpServer.acceptHttp1Tls
-  local +68:15 id: i32 (const)
-  callee +73:9 HttpServer.h2Serve -> @nish.HttpServer.h2Serve
-  callee +75:9 HttpServer.h1Serve -> @nish.HttpServer.h1Serve
-  callee +78:5 HttpServer.pace -> @nish.HttpServer.pace
-  callee +80:7 HttpServer.h3Turn -> @nish.HttpServer.h3Turn
-  local +82:11 h1: Http1Server | null (const)
-  local +83:11 h1Tls: Http1TlsServer | null (const)
-  local +85:11 closed: i32 (const)
-  callee +85:39 Http1Server.expire -> @nish.Http1Server.expire
-  local +86:11 closedTls: i32 (const)
-  callee +86:45 Http1TlsServer.expire -> @nish.Http1TlsServer.expire
-  callee +88:7 HttpServer.h1Sweep -> @nish.HttpServer.h1Sweep
-  callee +90:5 HttpServer.feedStarved -> @nish.HttpServer.feedStarved
-  callee +92:22 httpServerAfter -> @nish.httpServerAfter
-  callee +93:7 HttpServer.expireAll -> @nish.HttpServer.expireAll
-  callee +97:7 Http2TlsServer.tick -> @nish.Http2TlsServer.tick
+  local +30:30 set: i32 (const)
+  local +34:11 ready: i32[] (const)
+  local +36:11 n: i32 (const)
+  callee +43:7 Http2TlsServer.tick -> @nish.Http2TlsServer.tick
+  local +46:11 held: i32 (const)
+  local +47:14 k: i32 (let)
+  local +49:13 at: i32 (const)
+  local +50:13 after: i32 (const)
+  local +54:13 token: i32 (const)
+  local +55:13 events: i32 (const)
+  callee +57:9 HttpServer.acceptHttp1 -> @nish.HttpServer.acceptHttp1
+  callee +59:9 HttpServer.acceptHttp2 -> @nish.HttpServer.acceptHttp2
+  callee +61:9 HttpServer.acceptH2c -> @nish.HttpServer.acceptH2c
+  callee +63:9 HttpServer.acceptHttp1Tls -> @nish.HttpServer.acceptHttp1Tls
+  local +67:15 id: i32 (const)
+  callee +72:9 HttpServer.h2Serve -> @nish.HttpServer.h2Serve
+  callee +74:9 HttpServer.h1Serve -> @nish.HttpServer.h1Serve
+  callee +77:5 HttpServer.pace -> @nish.HttpServer.pace
+  callee +79:7 HttpServer.h3Turn -> @nish.HttpServer.h3Turn
+  local +81:11 h1: Http1Server | null (const)
+  local +82:11 h1Tls: Http1TlsServer | null (const)
+  local +84:11 closed: i32 (const)
+  callee +84:39 Http1Server.expire -> @nish.Http1Server.expire
+  local +85:11 closedTls: i32 (const)
+  callee +85:45 Http1TlsServer.expire -> @nish.Http1TlsServer.expire
+  callee +87:7 HttpServer.h1Sweep -> @nish.HttpServer.h1Sweep
+  callee +89:5 HttpServer.feedStarved -> @nish.HttpServer.feedStarved
+  callee +91:22 httpServerAfter -> @nish.httpServerAfter
+  callee +92:7 HttpServer.expireAll -> @nish.HttpServer.expireAll
+  callee +96:7 Http2TlsServer.tick -> @nish.Http2TlsServer.tick
 function HttpServer.pace(this: HttpServer, n: i32, queued: i64): void -> @nish.HttpServer.pace [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   pointer this: size=648 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -11:11 sets: i32[][] (const)
-  local -10:11 set: i32 (const)
+  local -10:11 sets: i32[][] (const)
+  local -10:30 set: i32 (const)
   local -4:11 next: i32 (let)
 function HttpServer.sweepCap(this: HttpServer, now: i64, timeout: i32): i32 -> @nish.HttpServer.sweepCap [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
