@@ -944,7 +944,7 @@ convert.
 | `std/json-number.ts` | `JSON_` | 13 | kept, character codes and sizes; exported members stay |
 | `std/json-pointer.ts` | `JSON_` | 10 | kept, character codes and sizes; exported members stay |
 | `std/json-recover.ts` | `JSON_` | 43 | kept, runs under Node: `JSON_RECOVER_AT_`; the rest share one `i32` with character codes, or are a sentinel; exported members stay |
-| `std/json-schema.ts` | `JSON_` | 68 | kept, flags, arithmetic, sizes and limits; exported members stay |
+| `std/json-schema.ts` | `JSON_` | 73 | kept, flags, arithmetic, sizes and limits; exported members stay |
 | `std/json-tokenizer.ts` | `JSON_` | 101 | kept, `JSON_TOK_WANT_` and `JSON_TOK_IN_` are held in `u8` storage; the rest are character codes, UTF-8 bounds and sizes; exported members stay |
 | `std/json-typed.ts` | `JSON_` | 48 | kept, runs under Node: `JSON_NUMERIC_`; the rest are character codes and sizes; exported members stay |
 | `std/json-value.ts` | `JSON_` | 32 | kept, packing widths and masks, character codes and sizes; exported members stay |

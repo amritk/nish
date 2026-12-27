@@ -1,0 +1,15 @@
+pair 1 1
+close slot 11
+close gate 10
+half 0
+close slot 1
+none 1 0
+close slot 21
+close gate 20
+err -3
+close slot 31
+close gate 30
+slot 40 40
+close slot 40
+mine 7
+size 1

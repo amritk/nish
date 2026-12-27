@@ -42,6 +42,7 @@ import {
   structsHoldingVectors,
   tsSignatureLine,
   AbiPosition,
+  withoutHandles,
 } from "./abi"
 import {
   hostFunctions,
@@ -77,7 +78,12 @@ const rangeNote = (table: TypeTable, fn: ExternalFunction): string => {
 const docComment = (table: TypeTable, fn: ExternalFunction): string =>
   tsSignatureLine(table, fn.sig, `  /** ${fn.unit.name}: `, `${rangeNote(table, fn)} */`)
 
-export const generateDts = (compilation: Compilation, fns: ExternalFunction[], dtsFile: string): string => {
+export const generateDts = (
+  compilation: Compilation,
+  external: ExternalFunction[],
+  dtsFile: string
+): string => {
+  const fns = withoutHandles(external)
   const table = compilation.table
   const vectored = structsHoldingVectors(compilation)
   const bridge = wasmBridged(table, fns, compilation.rootSymbols().length > 0)

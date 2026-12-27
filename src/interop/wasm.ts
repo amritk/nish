@@ -49,6 +49,7 @@ import {
   TypedView,
   typedView,
   AbiPosition,
+  withoutHandles,
 } from "./abi"
 import { crossesMemories } from "../codegen/emit"
 import { takesRange } from "../codegen/builtins"
@@ -1116,9 +1117,10 @@ export const loaderGuarded = (compilation: Compilation): boolean => compilation.
 
 export const generateWasmLoader = (
   compilation: Compilation,
-  fns: ExternalFunction[],
+  external: ExternalFunction[],
   dtsFile: string
 ): string => {
+  const fns = withoutHandles(external)
   const table = compilation.table
   const keepsRoots = compilation.rootSymbols().length > 0
   const bridge = wasmBridged(table, fns, keepsRoots)
