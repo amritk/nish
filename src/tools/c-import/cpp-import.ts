@@ -21,12 +21,10 @@
 import { isCReservedSymbol } from "../../capabilities/c-symbols"
 import { builtinTypeName } from "../../checker/annotations"
 import { StringMap, StringSet } from "../../support/map"
-import { basename } from "../../support/paths"
-import { StringBuilder } from "../../support/strings"
+import { StringBuilder, splitByte } from "../../support/strings"
 import { AST_ITEM, AstStream } from "./ast-stream"
 import {
   AS_IDENT,
-  AS_COMMENT,
   CImportArgs,
   Importer,
   clangText,
@@ -36,7 +34,7 @@ import {
   reportLine,
   trimSpaces,
 } from "./c-import"
-import { companionPath } from "./companion"
+import { closingParen } from "./companion"
 import {
   CPP_CHAR,
   CPP_CLASS,
@@ -118,6 +116,8 @@ class CppFunc {
   isFreeOperator: boolean = false
   /** Unique, so that what clang refused is known again in the next plan. */
   id: i32 = 0
+  /** What `signatureOf` read, once it has. */
+  signature: CppSignature | null = null
 
   constructor() {
     this.paramNames = []
@@ -189,6 +189,8 @@ class CppCall {
   name: string = ""
   /** How a message names it: `Counter.add`. */
   label: string = ""
+  /** The name in the module of the class it belongs to, or empty. */
+  owner: string = ""
   /** What its wrapper is dropped by. */
   key: string = ""
   /** The class it is a method of, or -1. */
@@ -249,40 +251,8 @@ const openParen = (spelling: string): i32 => {
   return -1
 }
 
-/** Where the parenthesis opened at `open` closes, or -1. */
-const closeParen = (spelling: string, open: i32): i32 => {
-  let depth = 0
-  for (let i = open; i >= 0 && i < spelling.length; i++) {
-    const c = spelling.charCodeAt(i)
-    if (c === 40) {
-      depth += 1
-    } else if (c === 41) {
-      depth -= 1
-      if (depth === 0) {
-        return i
-      }
-    }
-  }
-  return -1
-}
-
 /** Whether `c` is part of a word after a type: a letter or `_`. */
 const isCppWordByte = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
-
-/** The words of `text`, which spaces part. */
-const wordsOf = (text: string): string[] => {
-  const words: string[] = []
-  let start = 0
-  for (let i = 0; i <= text.length; i++) {
-    if (i === text.length || text.charCodeAt(i) === 32) {
-      if (i > start) {
-        words.push(text.slice(start, i))
-      }
-      start = i + 1
-    }
-  }
-  return words
-}
 
 /** `qualified` as one identifier: `app_Counter`. */
 const joinedWords = (qualified: string): string => {
@@ -319,15 +289,7 @@ const isTopConst = (type: CppType): boolean => {
   return last >= 0 && last < type.pointers.length && type.pointers[last]
 }
 
-const countLines = (text: string): i32 => {
-  let lines = 0
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10) {
-      lines += 1
-    }
-  }
-  return lines
-}
+const countLines = (text: string): i32 => splitByte(text, 10).length - 1
 
 const isCppComparison = (name: string): boolean => name === "operator==" || name === "operator<"
 
@@ -419,6 +381,8 @@ export class CppImporter {
   scopes: StringSet
   /** The inline ones, whose members are recorded in the namespace around them. */
   inlines: StringSet
+  /** The names a `using` declaration brought in, each listed once however many overloads it has. */
+  shadows: StringSet
   /** The scopes that hold names the walk does not know. */
   opaque: StringSet
   classes: CppClass[]
@@ -461,6 +425,7 @@ export class CppImporter {
     this.typeIds = new StringMap()
     this.scopes = new StringSet()
     this.inlines = new StringSet()
+    this.shadows = new StringSet()
     this.opaque = new StringSet()
     this.classes = []
     this.funcs = []
@@ -510,8 +475,7 @@ export class CppImporter {
       if (node < 0) {
         break
       }
-      c.trackLoc(c.member(node, "loc"))
-      c.file = c.boundFile(c.curFile)
+      this.enter(node)
       if (c.file >= 0) {
         bound += toI64(ast.size)
         if (bound > cap) {
@@ -563,6 +527,9 @@ export class CppImporter {
       this.readChildren(node, scope)
     } else if (kind === "FunctionDecl") {
       this.readFunction(node, scope)
+    } else if (kind === "UsingShadowDecl") {
+      this.noteShadow(node, scope)
+      this.readShadow(node, scope)
     } else if (!this.readType(node, kind, scope, true)) {
       if (kind === "UsingDirectiveDecl") {
         // clang writes an implicit one for an unnamed namespace, whose names are already here.
@@ -571,10 +538,11 @@ export class CppImporter {
         }
       } else if (kind === "NamespaceAliasDecl") {
         this.scopes.add(scoped(scope, name))
-      } else if (kind === "UsingDecl") {
-        if (this.lookup(name, scope, this.types.length) < 0) {
-          this.note(scoped(scope, lastName(name)), "a name a `using` declaration brings in")
-        }
+      } else if (kind === "UsingEnumDecl") {
+        this.noteUsingEnum(node, scope)
+      } else if (kind === "IndirectFieldDecl") {
+        // A member of an anonymous union, which C++ reads as a variable of the namespace.
+        this.note(scoped(scope, name), "a variable")
       } else if (
         kind === "VarDecl" &&
         !c.flag(node, "isImplicit") &&
@@ -593,6 +561,29 @@ export class CppImporter {
     if (this.c.file >= 0 && lastName(name).length > 0) {
       this.notes.push(new CppNote(name, why, this.c.here()))
     }
+  }
+
+  /**
+   * Lists the function, variable or template that a namespace's `using`
+   * declaration brings in. A `using` has a shadow for each thing it names, so
+   * this sees a function that shares its name with a class, and it sees each
+   * overload, of which it lists one.
+   */
+  noteShadow(node: i32, scope: string): void {
+    const c = this.c
+    const target = c.member(node, "target")
+    const kind = c.text(target, "kind")
+    const name = scoped(scope, c.text(target, "name"))
+    if (!isTypeKind(kind) && kind !== "EnumConstantDecl" && !this.shadows.has(name)) {
+      this.shadows.add(name)
+      this.note(name, "a name a `using` declaration brings in")
+    }
+  }
+
+  /** Lists the enum whose enumerators `node`, a `using enum`, brings into `scope`. */
+  noteUsingEnum(node: i32, scope: string): void {
+    const target = this.c.member(node, "target")
+    this.note(scoped(scope, this.c.text(target, "name")), "an enum a `using enum` declaration brings in")
   }
 
   /** Reads `node` when it declares a type, which `isPublic` says the module can name. */
@@ -702,7 +693,6 @@ export class CppImporter {
     }
     const index = c.enums.length
     const isScoped = c.text(node, "scopedEnumTag").length > 0
-    const underlying = c.desugaredType(c.member(node, "fixedUnderlyingType"))
     const written = c.text(c.member(node, "fixedUnderlyingType"), "desugaredQualType")
     c.readEnum(node, c.file >= 0 && isPublic)
     // The C reader knows an enum by its tag alone, and here another
@@ -712,8 +702,6 @@ export class CppImporter {
       const e = c.enums[index]
       if (written.length > 0) {
         e.underlying = written
-      } else if (underlying.length > 0) {
-        e.underlying = underlying
       }
       if (isScoped) {
         e.constNames = e.constNames.map((constant) => `${name}_${constant}`)
@@ -871,7 +859,11 @@ export class CppImporter {
         owner.methods.push(f)
       }
     } else if (kind === "UsingDecl") {
-      this.readUsing(name, owner, isPublic)
+      this.readUsing(name, owner, isListed)
+    } else if (kind === "UsingEnumDecl") {
+      if (isListed) {
+        this.noteUsingEnum(node, owner.qualified)
+      }
     } else if (kind === "FriendDecl") {
       this.readFriend(node, owner)
     } else if (
@@ -889,7 +881,7 @@ export class CppImporter {
   }
 
   /** Reads the class member `using Base::name`, which makes the base's methods of that name `owner`'s. */
-  readUsing(name: string, owner: CppClass, isPublic: boolean): void {
+  readUsing(name: string, owner: CppClass, isListed: boolean): void {
     const base = this.lookup(scopeOf(name), owner.qualified, this.types.length)
     const last = lastName(name)
     const from =
@@ -902,7 +894,7 @@ export class CppImporter {
     if (!isCtor) {
       owner.members.add(last)
     }
-    if (!isCtor && owner.isBound && isPublic && from >= 0 && from < this.classes.length) {
+    if (!isCtor && isListed && from >= 0 && from < this.classes.length) {
       for (const method of this.classes[from].methods) {
         if (method.name === last && !method.isStatic) {
           owner.methods.push(method)
@@ -911,7 +903,7 @@ export class CppImporter {
       }
     }
     const isType = this.lookup(name, owner.qualified, this.types.length) >= 0
-    if (bound === 0 && !isType && owner.isBound && isPublic) {
+    if (bound === 0 && !isType && isListed) {
       this.note(`${owner.qualified}::${last}`, "a constructor or a member a `using` declaration inherits")
     }
   }
@@ -990,9 +982,9 @@ export class CppImporter {
     const from = new StringMap()
     for (const base of owner.bases) {
       if (base >= 0 && base < this.classes.length) {
-        for (const name of this.classes[base].methods.map((method) => method.name)) {
-          const other = from.get(name, base)
-          from.set(name, other === base ? base : -1)
+        for (const method of this.classes[base].methods) {
+          const other = from.get(method.name, base)
+          from.set(method.name, other === base ? base : -1)
         }
       }
     }
@@ -1046,16 +1038,22 @@ export class CppImporter {
       return at >= 0 && at < before ? at : UNTOLD
     }
     let around = scope
-    let found = this.lookupIn(name, around, before)
+    const visited = new StringSet()
+    let found = this.lookupIn(name, around, before, visited)
     while (found === NOT_HERE && around.length > 0) {
       around = scopeOf(around)
-      found = this.lookupIn(name, around, before)
+      found = this.lookupIn(name, around, before, visited)
     }
     return found === NOT_HERE ? UNTOLD : found
   }
 
   /** `lookup` in `scope` and, when that is a class, its bases, and no further out. */
-  lookupIn(name: string, scope: string, before: i32): i32 {
+  lookupIn(name: string, scope: string, before: i32, visited: StringSet): i32 {
+    // A base reached twice says nothing new, and a lattice of virtual bases
+    // reaches one by more paths than a walk could take.
+    if (!visited.add(scope)) {
+      return NOT_HERE
+    }
     const at = this.typeNames.get(this.withoutInlines(scoped(scope, name)), -1)
     if (at >= 0 && at < before) {
       return at
@@ -1072,7 +1070,7 @@ export class CppImporter {
       for (const base of this.classes[index].bases) {
         const found =
           base >= 0 && base < this.classes.length
-            ? this.lookupIn(name, this.classes[base].qualified, before)
+            ? this.lookupIn(name, this.classes[base].qualified, before, visited)
             : UNTOLD
         if (found !== NOT_HERE) {
           return found
@@ -1098,7 +1096,7 @@ export class CppImporter {
     }
     const words: string[] = []
     let isConst = false
-    for (const word of wordsOf(spelling.slice(0, end))) {
+    for (const word of splitByte(spelling.slice(0, end), 32)) {
       if (word === "volatile") {
         return refusedCpp("a `volatile` type")
       }
@@ -1208,11 +1206,21 @@ export class CppImporter {
 
   /** The type of `f`, taken apart. */
   signatureOf(f: CppFunc): CppSignature {
+    const known = f.signature
+    if (known !== null) {
+      return known
+    }
+    const signature = this.readSignature(f)
+    f.signature = signature
+    return signature
+  }
+
+  readSignature(f: CppFunc): CppSignature {
     const out = new CppSignature()
     const self = this
     out.params = f.paramTypes.map((spelling) => self.parse(spelling, f.scope, f.before, 0))
     const open = openParen(f.qualType)
-    const close = closeParen(f.qualType, open)
+    const close = closingParen(f.qualType, open)
     if (open < 0 || close < 0) {
       out.why = "a function type c-import cannot read"
       return out
@@ -1245,6 +1253,12 @@ export class CppImporter {
 
   // ---- What binds ----
 
+  /** Whether the module has a handle for the class `name`. */
+  hasHandle(name: string): boolean {
+    const at = this.classAt(name)
+    return at >= 0 && at < this.usable.length && this.usable[at]
+  }
+
   /** Why an argument of type `type` cannot be passed, or empty. */
   paramWhy(type: CppType): string {
     if (type.kind === CPP_REFUSED) {
@@ -1252,8 +1266,7 @@ export class CppImporter {
     }
     const depth = type.pointers.length
     if (type.kind === CPP_CLASS) {
-      const at = this.classAt(type.name)
-      if (at < 0 || at >= this.usable.length || !this.usable[at]) {
+      if (!this.hasHandle(type.name)) {
         return `the class \`${type.name}\`, which is not bound`
       }
       if (depth === 0 && type.reference === REF_NONE) {
@@ -1419,14 +1432,18 @@ export class CppImporter {
 
   /** A symbol that starts with the shim's prefix and that nothing in the module has. */
   symbol(name: string): string {
-    const out = new StringBuilder()
-    out.add(`${this.prefix}_${name}`)
-    while (this.names.get(out.toText(), -1) >= 0) {
-      out.add("_")
+    return this.reserve(`${this.prefix}_${name}`, "a wrapper")
+  }
+
+  /** Takes `name` for `owner`, with a `_` for each time it is taken already. */
+  reserve(name: string, owner: string): string {
+    let free = name
+    while (this.names.get(free, -1) >= 0) {
+      free = `${free}_`
     }
-    this.names.set(out.toText(), this.owners.length)
-    this.owners.push("a wrapper")
-    return out.toText()
+    this.names.set(free, this.owners.length)
+    this.owners.push(owner)
+    return free
   }
 
   /** Starts a plan and makes all of it: the module's text and every wrapper it calls. */
@@ -1471,12 +1488,7 @@ export class CppImporter {
       }
       classNames.push(name)
     }
-    this.lentClass = LENT_CLASS
-    while (this.names.get(this.lentClass, -1) >= 0) {
-      this.lentClass = `${this.lentClass}_`
-    }
-    this.names.set(this.lentClass, this.owners.length)
-    this.owners.push("a class this module keeps to itself")
+    this.lentClass = this.reserve(LENT_CLASS, "a class this module keeps to itself")
     for (let i = 0; i < this.classes.length && i < classNames.length; i++) {
       if (this.classes[i].isBound) {
         this.planClass(i, this.classes[i], classNames[i], classNames)
@@ -1498,14 +1510,17 @@ export class CppImporter {
   planUnheld(): void {
     for (const f of this.operators) {
       const params = this.signatureOf(f).params
-      const at = params.length > 0 && params[0].kind === CPP_CLASS ? this.classAt(params[0].name) : -1
-      if (at < 0 || at >= this.usable.length || !this.usable[at]) {
+      if (params.length === 0 || params[0].kind !== CPP_CLASS || !this.hasHandle(params[0].name)) {
         this.list(scoped(f.scope, f.name), "an operator whose left side is no bound class", f.line)
       }
     }
+    const declared = new StringSet()
+    for (const f of this.funcs) {
+      declared.add(scoped(f.scope, f.name))
+    }
     for (const f of this.friends) {
       const around = scopeOf(f.scope)
-      if (!this.funcs.some((other) => other.name === f.name && other.scope === around)) {
+      if (!declared.has(scoped(around, f.name))) {
         this.list(scoped(around, f.name), "a friend function its namespace does not declare", f.line)
       }
     }
@@ -1551,10 +1566,9 @@ export class CppImporter {
 `)
       const members = owner.methods.filter((method) => !method.isStatic)
       for (const f of this.operators) {
-        if (!this.compares(f, index)) {
-          continue
+        if (this.compares(f, index)) {
+          members.push(f)
         }
-        members.push(f)
       }
       this.planOverloads(members, index, name, classNames)
       this.classText.add("}\n\n")
@@ -1569,6 +1583,7 @@ export class CppImporter {
       const call = new CppCall()
       call.key = `${index}:${ctor.id}`
       call.makes = index
+      call.owner = name
       const why = this.whyNot(ctor, signature, call.key, 0, -1, true)
       const shown = `${owner.qualified}::${lastName(owner.qualified)}`
       if (why.length > 0) {
@@ -1598,9 +1613,11 @@ export class CppImporter {
     // Each name's number of parameter lists, and the const method of each list.
     const lists = new StringMap()
     const seen = new StringMap()
+    const keys: string[] = []
     for (let i = 0; i < funcs.length && i < signatures.length; i++) {
       const f = funcs[i]
       const key = signatureKey(f, signatures[i])
+      keys.push(key)
       const before = seen.get(key, -1)
       if (before < 0 && !signatures[i].isMoved) {
         const name = scoped(f.isFreeOperator || self >= 0 ? "" : f.scope, f.name)
@@ -1613,11 +1630,11 @@ export class CppImporter {
         seen.set(key, i)
       }
     }
-    for (let i = 0; i < funcs.length && i < signatures.length; i++) {
+    for (let i = 0; i < funcs.length && i < signatures.length && i < keys.length; i++) {
       const f = funcs[i]
       const signature = signatures[i]
       const from = f.isFreeOperator ? 1 : 0
-      const chosen = seen.get(signatureKey(f, signature), -1)
+      const chosen = seen.get(keys[i], -1)
       if (chosen !== i) {
         // The same function again says nothing new; the method a const one
         // stands in for does.
@@ -1635,6 +1652,7 @@ export class CppImporter {
       const call = new CppCall()
       call.key = `${self}:${f.id}`
       call.self = self
+      call.owner = owner
       const why = this.whyNot(f, signature, call.key, from, self, false)
       if (why.length > 0) {
         this.list(scoped(f.isFreeOperator ? "" : f.scope, f.name), why, f.line)
@@ -1672,11 +1690,7 @@ export class CppImporter {
   /** Writes the wrapper of `f`, its `declare` and the Nish function or method that calls it. */
   write(f: CppFunc, signature: CppSignature, call: CppCall, classNames: string[]): void {
     const from = f.isFreeOperator ? 1 : 0
-    const symbol = this.symbol(
-      call.self >= 0
-        ? `${classNames.length > call.self ? classNames[call.self] : ""}_${call.name}`
-        : call.name
-    )
+    const symbol = this.symbol(call.self >= 0 ? `${call.owner}_${call.name}` : call.name)
     const result = signature.result
     const isMethod = call.self >= 0
     const isMaker = call.makes >= 0
@@ -1689,8 +1703,8 @@ export class CppImporter {
     taken.add(symbol)
     taken.add(errorSymbol(this.prefix))
     taken.add(this.lentClass)
-    if (isMaker && call.makes < classNames.length) {
-      taken.add(classNames[call.makes])
+    if (isMaker) {
+      taken.add(call.owner)
     }
     const names: string[] = []
     for (let i = from; i < signature.params.length; i++) {
@@ -1777,7 +1791,7 @@ export class CppImporter {
 
     this.declares.add(`declare function ${symbol}(${rawParams.join(", ")}): ${rawResult}\n`)
 
-    const gives = isMaker && call.makes < classNames.length ? classNames[call.makes] : rawResult
+    const gives = isMaker ? call.owner : rawResult
     const error = unusedLocal("error", taken)
     const value = unusedLocal("result", taken)
     const body = new StringBuilder()
@@ -1834,7 +1848,8 @@ export class CppImporter {
   compile(from: i32, to: i32): string {
     const c = this.c
     const text = new StringBuilder()
-    text.add(shimHead(c.headerAbs, c.defines, this.prefix))
+    const head = shimHead(c.headerAbs, c.defines, this.prefix)
+    text.add(head)
     for (let i = from; i >= 0 && i < to && i < this.wrapTexts.length; i++) {
       text.add(this.wrapTexts[i])
     }
@@ -1848,7 +1863,7 @@ export class CppImporter {
       return ""
     }
     const said = clangText(run.err)
-    let line = countLines(shimHead(c.headerAbs, c.defines, this.prefix))
+    let line = countLines(head)
     const errors = c.probeErrors(run.err)
     for (let i = from; i >= 0 && i < to && i < this.wrapTexts.length && i < this.wrapKeys.length; i++) {
       const start = line
@@ -1866,13 +1881,14 @@ export class CppImporter {
    * it places in the header, by compiling halves of them.
    */
   search(from: i32, to: i32): void {
-    const said = to > from && this.c.failure.length === 0 ? this.compile(from, to) : ""
-    if (said.length > 0 && from >= 0 && from < this.wrapKeys.length) {
-      if (to - from === 1) {
-        this.dropped.add(this.wrapKeys[from])
-      } else {
-        const middle = from + (to - from) / 2
+    if (to - from === 1 && from >= 0 && from < this.wrapKeys.length) {
+      this.dropped.add(this.wrapKeys[from])
+    } else if (to - from > 1) {
+      const middle = from + (to - from) / 2
+      if (this.c.failure.length === 0 && this.compile(from, middle).length > 0) {
         this.search(from, middle)
+      }
+      if (this.c.failure.length === 0 && this.compile(middle, to).length > 0) {
         this.search(middle, to)
       }
     }
@@ -1886,14 +1902,18 @@ export class CppImporter {
   bind(): void {
     const c = this.c
     this.plan()
-    const head = this.wrapTexts.length > 0 ? this.compile(0, 0) : ""
-    if (head.length > 0) {
-      c.fail(`clang refused the head of the C++ shim:\n${head}`, 1)
-    }
+    let isHeadTried = false
     let settled = this.wrapTexts.length === 0
     while (!settled && c.failure.length === 0) {
       const before = this.dropped.size()
       const said = this.compile(0, this.wrapTexts.length)
+      if (said.length > 0 && !isHeadTried) {
+        isHeadTried = true
+        const head = this.compile(0, 0)
+        if (head.length > 0) {
+          c.fail(`clang refused the head of the C++ shim:\n${head}`, 1)
+        }
+      }
       if (said.length > 0 && this.dropped.size() === before) {
         this.search(0, this.wrapTexts.length)
         if (this.dropped.size() === before && c.failure.length === 0) {
@@ -1920,10 +1940,7 @@ export class CppImporter {
       out.add(`${CHAR_SIGN_LINE}${charSignOf(c.triple)}\n`)
     }
     if (this.wrapTexts.length > 0) {
-      const companion = c.word(basename(companionPath(args.out, true)), AS_COMMENT)
-      out.add(
-        `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
-      )
+      out.add(c.companionText(args))
     }
     out.add(c.regenerateText(args))
     if (!this.constText.isEmpty()) {

@@ -824,7 +824,7 @@ Each of these is listed at the end of the module with its reason:
 - data members, and methods only an object about to go has (`f() &&`);
 - the version of a method that is not `const`, when there is one that is;
 - a function or variable that a `using` declaration brings into a namespace,
-  under the name it has there.
+  under the name it has there, and the enumerators `using enum` brings in.
 
 To reach one of these, write a small C++ header of your own that wraps it in a
 function or class of the kinds above, and import that.

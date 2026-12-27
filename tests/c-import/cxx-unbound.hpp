@@ -45,9 +45,22 @@ struct NoDestructor { NoDestructor(); ~NoDestructor() = delete; };
 struct PrivateDestructor { PrivateDestructor(); private: ~PrivateDestructor(); };
 struct ThrowingDestructor { ThrowingDestructor(); ~ThrowingDestructor() noexcept(false); };
 class NoConstructor { NoConstructor(); public: int z(); };
-namespace detail { int hidden(); extern int gauge; struct Known { Known(); }; }
+namespace detail {
+int hidden();
+extern int gauge;
+struct Known { Known(); };
+struct Status { Status(); };
+int Status(int code);
+int Status(long code);
+enum class Level { low, high };
+enum class Shade { dark, light };
+}
 using detail::hidden;
 using detail::gauge;
 using detail::Known;
+using detail::Status;
+using enum detail::Level;
+struct Leveled { Leveled(); using enum detail::Shade; };
+static union { int first; float second; };
 Whole operator+(const Whole &a, const Whole &b);
 }

@@ -104,6 +104,27 @@ extern "C" void cxx_cxx_hostile_newS() noexcept {
   }
 }
 
+extern "C" void cxx_cxx_hostile_Lattice_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Lattice>::value, "the destructor may throw");
+  delete static_cast<::Lattice *>(nish_self);
+}
+
+extern "C" void cxx_cxx_hostile_newLattice() noexcept {
+  try {
+    nish_made = new ::Lattice();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_hostile_Lattice_Last_f(void *nish_arg0) noexcept {
+  try {
+    ::Lattice::Last::f(*static_cast<::S *>(nish_arg0));
+  } catch (...) {
+    nish_caught();
+  }
+}
+
 extern "C" int cxx_cxx_hostile_documented(int nish_arg0) noexcept {
   try {
     return static_cast<int>(::documented(static_cast<int>(nish_arg0)));

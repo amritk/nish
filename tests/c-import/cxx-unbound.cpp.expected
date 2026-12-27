@@ -99,9 +99,40 @@ extern "C" void cxx_cxx_unbound_newKnown() noexcept {
   }
 }
 
+extern "C" void cxx_cxx_unbound_Leveled_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::n::Leveled>::value, "the destructor may throw");
+  delete static_cast<::n::Leveled *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newLeveled() noexcept {
+  try {
+    nish_made = new ::n::Leveled();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
 extern "C" int cxx_cxx_unbound_hidden() noexcept {
   try {
     return static_cast<int>(::n::detail::hidden());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_unbound_Status_int(int nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::n::detail::Status(static_cast<int>(nish_arg0)));
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" int cxx_cxx_unbound_Status_long(long long nish_arg0) noexcept {
+  try {
+    return static_cast<int>(::n::detail::Status(static_cast<long>(nish_arg0)));
   } catch (...) {
     nish_caught();
   }

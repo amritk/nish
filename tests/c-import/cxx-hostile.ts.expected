@@ -15,6 +15,9 @@ declare function cxx_cxx_hostile_A_name(self: CPtr | null, a0: i32): i32
 declare function cxx_cxx_hostile_newA(): void
 declare function cxx_cxx_hostile_S_delete(self: CPtr | null): void
 declare function cxx_cxx_hostile_newS(): void
+declare function cxx_cxx_hostile_Lattice_delete(self: CPtr | null): void
+declare function cxx_cxx_hostile_newLattice(): void
+declare function cxx_cxx_hostile_Lattice_Last_f(s: CPtr | null): void
 declare function cxx_cxx_hostile_documented(a: i32): i32
 declare function cxx_cxx_hostile_asmed(a: i32): i32
 declare function cxx_cxx_hostile_alig(x: i32): i32
@@ -93,6 +96,39 @@ export class S {
   }
 }
 
+export class Lattice {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newLattice` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_hostile_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_hostile_Lattice_delete(self)
+    }
+  }
+}
+
+/** Holds what reads the pointer of a handle it is lent, which Nish allows in a method only. */
+class Lent {
+  Lattice_Last_f(s: S): Result<void, string> {
+    const s_ptr = s.ptr
+    if (s_ptr === null) {
+      return Err("Lattice_Last_f: `s` is an empty handle")
+    }
+    cxx_cxx_hostile_Lattice_Last_f(s_ptr)
+    const error = cxx_cxx_hostile_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok()
+  }
+}
+
 export const newA = (): Result<A, string> => {
   cxx_cxx_hostile_newA()
   const error = cxx_cxx_hostile_error()
@@ -110,6 +146,18 @@ export const newS = (): Result<S, string> => {
   }
   return Ok(new S())
 }
+
+export const newLattice = (): Result<Lattice, string> => {
+  cxx_cxx_hostile_newLattice()
+  const error = cxx_cxx_hostile_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Lattice())
+}
+
+export const Lattice_Last_f = (s: S): Result<void, string> =>
+  new Lent().Lattice_Last_f(s)
 
 export const documented = (a: i32): Result<i32, string> => {
   const result = cxx_cxx_hostile_documented(a)
@@ -161,4 +209,8 @@ export const trail = (x: i32): Result<i32, string> => {
  *   S::a: a field
  *   S::b: a field
  *   dclr: its result is a type written with `decltype` or `typeof`
+ *   LATTICE: a function-like macro
+ *   Lattice::Last: what it inherits from `Lattice::A40` is not bound: no bound header defines that class
+ *   Lattice::Last: what it inherits from `Lattice::B40` is not bound: no bound header defines that class
+ *   Lattice::Last: a class with virtual inheritance
  */

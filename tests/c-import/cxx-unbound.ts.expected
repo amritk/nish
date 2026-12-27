@@ -4,6 +4,11 @@
 // Companion: cxx-unbound.cpp, which defines functions this module declares. List it in nish.link.sources.
 // Regenerate: nish c-import cxx-unbound.hpp --lang c++ --target x86_64-unknown-linux-gnu -o cxx-unbound.ts
 
+export const Level_low: i32 = 0
+export const Level_high: i32 = 1
+export const Shade_dark: i32 = 0
+export const Shade_light: i32 = 1
+
 declare function cxx_cxx_unbound_error(): string | null
 declare function cxx_cxx_unbound_made(): CPtr | null
 declare function cxx_cxx_unbound_Whole_delete(self: CPtr | null): void
@@ -13,7 +18,11 @@ declare function cxx_cxx_unbound_Derived_extra(self: CPtr | null): i32
 declare function cxx_cxx_unbound_newDerived(): void
 declare function cxx_cxx_unbound_Known_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_newKnown(): void
+declare function cxx_cxx_unbound_Leveled_delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_newLeveled(): void
 declare function cxx_cxx_unbound_hidden(): i32
+declare function cxx_cxx_unbound_Status_int(code: i32): i32
+declare function cxx_cxx_unbound_Status_long(code: i64): i32
 
 export class Whole {
   readonly ptr: CPtr | null
@@ -79,6 +88,23 @@ export class Known {
   }
 }
 
+export class Leveled {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newLeveled` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_unbound_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_unbound_Leveled_delete(self)
+    }
+  }
+}
+
 export const newWhole = (): Result<Whole, string> => {
   cxx_cxx_unbound_newWhole()
   const error = cxx_cxx_unbound_error()
@@ -106,8 +132,35 @@ export const newKnown = (): Result<Known, string> => {
   return Ok(new Known())
 }
 
+export const newLeveled = (): Result<Leveled, string> => {
+  cxx_cxx_unbound_newLeveled()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Leveled())
+}
+
 export const hidden = (): Result<i32, string> => {
   const result = cxx_cxx_unbound_hidden()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(result)
+}
+
+export const Status_int = (code: i32): Result<i32, string> => {
+  const result = cxx_cxx_unbound_Status_int(code)
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(result)
+}
+
+export const Status_long = (code: i64): Result<i32, string> => {
+  const result = cxx_cxx_unbound_Status_long(code)
   const error = cxx_cxx_unbound_error()
   if (error !== null) {
     return Err(error)
@@ -154,7 +207,13 @@ export const hidden = (): Result<i32, string> => {
  *   n::ThrowingDestructor: a class whose destructor is not public, is deleted or may throw
  *   n::NoConstructor: a class with no constructor c-import binds
  *   n::detail::gauge: a variable
+ *   n::detail::Status: a class whose destructor is not public, is deleted or may throw
  *   n::hidden: a name a `using` declaration brings in
  *   n::gauge: a name a `using` declaration brings in
+ *   n::Status: a name a `using` declaration brings in
+ *   n::Level: an enum a `using enum` declaration brings in
+ *   n::Leveled::Shade: an enum a `using enum` declaration brings in
+ *   n::first: a variable
+ *   n::second: a variable
  *   n::operator+: an operator other than `==` and `<`
  */

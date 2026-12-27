@@ -5440,6 +5440,12 @@ export class Importer {
     return head.toText()
   }
 
+  /** The comment line that names the C or C++ file the module calls. */
+  companionText(args: CImportArgs): string {
+    const companion = this.word(basename(companionPath(args.out, args.cxx)), AS_COMMENT)
+    return `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
+  }
+
   /** The command that writes the module again, as a comment line. */
   regenerateText(args: CImportArgs): string {
     const regenerate = new StringBuilder()
@@ -5601,10 +5607,7 @@ export class Importer {
       }
     }
     if (!this.wrappers.isEmpty()) {
-      const companion = this.word(basename(companionPath(args.out, false)), AS_COMMENT)
-      out.add(
-        `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
-      )
+      out.add(this.companionText(args))
     }
     out.add(this.regenerateText(args))
 
