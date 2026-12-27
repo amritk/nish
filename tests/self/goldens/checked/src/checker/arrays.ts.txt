@@ -4572,10 +4572,11 @@ function inlineCallWrite(ctx: CheckContext, call: Node, elem: string): string ->
   callee +23:47 CheckContext.textOf -> @CheckContext.textOf
   local +27:9 offset: i32 (const)
   local +28:7 i: i32 (let)
-  local +30:11 at: i32 (const)
-  local +31:11 param: i32 (const)
-  callee +32:9 handsInline -> @handsInline
-  callee +35:42 CheckContext.textOf -> @CheckContext.textOf
+  local +30:11 arg: Node (const)
+  local +31:11 at: i32 (const)
+  local +32:11 param: i32 (const)
+  callee +33:9 handsInline -> @handsInline
+  callee +36:42 CheckContext.textOf -> @CheckContext.textOf
 function inlineArrayWrite(ctx: CheckContext, node: Node, elem: string): string -> @inlineArrayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
@@ -5856,12 +5857,13 @@ function RefWalk.checkFieldStore(this: RefWalk, node: Node): void -> @RefWalk.ch
   callee +3:20 unwrapParens -> @unwrapParens
   local +7:11 sources: Node[] (const)
   callee +8:5 elementSources -> @elementSources
-  local +9:16 source: Node (const)
-  local +10:13 what: string (const)
-  callee +10:20 RefWalk.mutationOf -> @RefWalk.mutationOf
-  callee +10:54 RefWalk.sourceOf -> @RefWalk.sourceOf
-  callee +12:9 RefWalk.report -> @RefWalk.report
-  callee +14:64 rootText -> @rootText
+  local +9:9 what: string (let)
+  local +10:9 moved: Node | null (let)
+  local +11:16 source: Node (const)
+  callee +13:16 RefWalk.mutationOf -> @RefWalk.mutationOf
+  callee +13:50 RefWalk.sourceOf -> @RefWalk.sourceOf
+  callee +20:7 RefWalk.report -> @RefWalk.report
+  callee +22:62 rootText -> @rootText
 function RefWalk.visitChildren(this: RefWalk, node: Node): void -> @RefWalk.visitChildren [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visit
