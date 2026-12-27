@@ -112,9 +112,113 @@ baseline holds:
 These differ from the plan's survey because each rule matches only the
 exact forms its stage may rewrite, not every line that resembles one.
 `kind-consts` reads its families from the list between the markers below,
-which S4 fills; until then it counts nothing.
+the families S4 converted, so a constant that brings one back is counted.
 
 <!-- kind-consts:begin -->
+
+```text
+src/analysis/arena-report.ts REST_
+src/analysis/arena-report.ts SCOPE_
+src/analysis/attributes.ts DIRT_
+src/analysis/attributes.ts PAST_
+src/analysis/attributes.ts ROOT_
+src/analysis/attributes.ts USE_
+src/analysis/attributes.ts WALK_
+src/analysis/bounds.ts FACT_
+src/analysis/escape.ts BLOCK_
+src/analysis/escape.ts CALLEE_
+src/analysis/escape.ts LOOP_
+src/break/director.ts SCENE_
+src/break/game.ts CAPSULE_
+src/break/game.ts GAME_
+src/break/game.ts PHASE_
+src/break/levels.ts BRICK_
+src/break/menu.ts ACT_
+src/break/menu.ts SCREEN_
+src/checker/context.ts LOOP_
+src/checker/context.ts NUMBER_
+src/checker/program.ts ACC_
+src/checker/program.ts FUSE_
+src/checker/program.ts JSON_
+src/checker/program.ts MAP_
+src/checker/program.ts PAR_
+src/checker/program.ts ROLE_
+src/checker/program.ts STRUCT_
+src/checker/program.ts SWITCH_
+src/checker/symbols.ts STORAGE_
+src/checker/types.ts ABI_
+src/codegen/runtime.ts WRITES_
+src/contracts/fault-eval.ts FV_
+src/contracts/fault-eval.ts S_
+src/driver/manifest.ts ENGINE_
+src/driver/manifest.ts SCAN_
+src/driver/upgrade.ts CHANNEL_
+src/emit-ts/records.ts COPY_
+src/features/async/emit.ts ASYNC_
+src/features/builder/check.ts BUILDER_
+src/features/failure/failure.ts ERROR_
+src/features/failure/seams.ts FAILURE_
+src/features/json/emit.ts PART_
+src/features/json/typed.ts JSON_FIELD_
+src/features/json/typed.ts JSON_HOLDS_
+src/features/json/typed.ts JSON_UNKNOWN_
+src/features/module-storage/storage.ts FAULT_
+src/features/parallel/parallel.ts CAPTURE_
+src/features/parallel/parallel.ts REF_
+src/features/region/rules.ts ORIGIN_
+src/features/secret/secret.ts FRESH_
+src/features/secret/secret.ts ROLE_
+src/features/secret/secret.ts SECRET_
+src/features/shm-window/window.ts SHM_
+src/features/shm-window/window.ts SQLITE_
+src/features/simd/kernels.ts AES_
+src/features/simd/kernels.ts BYTES_
+src/interop/abi.ts POS_
+src/interop/napi.ts BOX_
+src/interop/napi.ts FAIL_
+src/interop/napi.ts READ_
+src/portability/records.ts SEEN_
+src/tools/c-import/c-import.ts AS_
+src/tools/c-import/c-import.ts BASE_
+src/tools/c-import/c-import.ts CHAR_
+src/tools/c-import/c-import.ts FIT_
+src/tools/c-import/c-import.ts RETURN_
+src/tools/c-import/handles.ts HANDLE_
+std/cli-args.ts VALUE_
+std/compress/deflate.ts INF_S_
+std/compress/deflate.ts INF_TABLE_
+std/credential.ts PATH_
+std/crypto/jwt.ts JWT_JSON_WANT_
+std/crypto/x509.ts X509_EXT_
+std/glob.ts AFTER_
+std/glob.ts OP_
+std/json-format.ts JF_
+std/json-recover.ts JSON_RECOVER_AT_
+std/json-typed.ts JSON_NUMERIC_
+std/net/dns-resolver.ts DNS_L_
+std/net/dns-resolver.ts DNS_Q_
+std/net/dns.ts DNS_FD_
+std/net/hpack.ts HPACK_REP_
+std/net/http1-client-codec.ts HTTP1_CLIENT_S_
+std/net/http1-codec.ts HTTP1_FIELD_
+std/net/http1-codec.ts HTTP1_S_
+std/net/http1-server.ts H1_CONN_
+std/net/http1-server.ts H1_R_
+std/net/http1-server.ts H1_S_
+std/net/http2-client.ts H2_CLIENT_STATE_
+std/net/http2.ts H2_STATE_
+std/net/http3.ts H3_CLOCK_
+std/net/postgres.ts PG_SLOT_
+std/net/qpack.ts QPACK_READING_
+std/net/sse.ts SSE_IN_
+std/net/tls.ts TLS_SERVER_STRIKE_
+std/net/upstream.ts UPSTREAM_C_
+std/net/websocket.ts WS_S_
+std/regex.ts SET_
+std/temporal.ts TEMPORAL_MODE_
+std/temporal.ts TEMPORAL_ROUND_
+```
+
 <!-- kind-consts:end -->
 
 ### The same-IR report
@@ -565,6 +669,378 @@ counts are calls and imports in code, comments and strings left out, on
 | constraints, coercion and `x-nish` in the classes `nish schema` writes | 0.75.0 | #3642, #3847, #3877 | — | none: options of the decoder's schema |
 | `--lib`, and packages that link archives, objects and frameworks | 0.76.0 | #3682, #4156 | — | none: build flags |
 | new `std/` modules: `net/multipart`, `net/url`, `net/sse`, `net/http2-client`, `collate`, `credential`, `signals`, `ui/*`, `gfx/mesh`, `host/*` (0.75.0); `crypto/mldsa`, `glob`, `font/*`, `compress/inflate-reader`, `sound/*` (0.76.0) | 0.75.0–0.76.0 | — | — | none: APIs, not spellings |
+
+### Constant families and their verdicts
+
+A family is two or more `i32` module constants of one file that share a prefix. The count is
+the family's before S4. A family is an enum when its values are only assigned
+and compared with `===`, `!==` and `switch`. It is kept, with the reason, when
+a value is a flag, a wire code, a character code or a size, or when it is used
+in arithmetic, an ordered test or an `i32` it shares with other values. An
+enum has none of those operations. Where a prefix covers more than one
+family, the enum took the closed one and `kept:` gives the reason for the rest.
+
+The converted prefixes are on the list `kind-consts` reads, above. Five are
+not on it, because a kept constant of the same file has the same prefix:
+`COMPOSE_`, `INTRO_`, `MANIFEST_`, `AST_` and `CJ_`.
+
+#### In `src/`
+
+| File | Prefix | Constants | Verdict |
+| --- | --- | ---: | --- |
+| `src/analysis/arena-report.ts` | `SCOPE_` | 3 | enum `ScopeKind` |
+| `src/analysis/arena-report.ts` | `DROPS_` | 4 | kept, sentinel: negative codes that share an `i32` with real ids |
+| `src/analysis/arena-report.ts` | `REST_` | 3 | enum `RestOf` |
+| `src/analysis/attributes.ts` | `ROOT_` | 4 | enum `PathRoot` |
+| `src/analysis/attributes.ts` | `DIRT_` | 4 | enum `DirtKind` |
+| `src/analysis/attributes.ts` | `COMPOSE_` | 4 | enum `Compose`; kept: `COMPOSE_DEPTH` is a limit |
+| `src/analysis/attributes.ts` | `WALK_` | 3 | enum `WalkAnswer` |
+| `src/analysis/attributes.ts` | `USE_` | 5 | enum `RefUse` |
+| `src/analysis/attributes.ts` | `ANSWER_` | 3 | kept, ordered: joined with `Math.max` |
+| `src/analysis/attributes.ts` | `STANCE_` | 7 | kept, ordered, and printed |
+| `src/analysis/attributes.ts` | `PAST_` | 3 | enum `PastWrite` |
+| `src/analysis/bounds.ts` | `FACT_` | 10 | enum `FactKind` |
+| `src/analysis/escape.ts` | `FLOW_` | 3 | kept, ordered: tested with `>=` and `<` |
+| `src/analysis/escape.ts` | `LOOP_` | 8 | enum `ScopeBar` |
+| `src/analysis/escape.ts` | `BLOCK_` | 3 | enum `ScopeBar` |
+| `src/analysis/escape.ts` | `CALLEE_` | 2 | enum `CalleeLook` |
+| `src/analysis/panics.ts` | `PANIC_` | 26 | kept, wire: `--emit-panics` prints them, and a site tests `>= 0` |
+| `src/break/break.ts` | `WALL_` | 2 | kept, sizes |
+| `src/break/director.ts` | `DIRECTOR_` | 4 | kept, step counts, rows and sizes |
+| `src/break/director.ts` | `SCENE_` | 3 | enum `Scene` |
+| `src/break/game.ts` | `GAME_` | 4 | enum `GameStatus` |
+| `src/break/game.ts` | `PHASE_` | 6 | enum `GamePhase` |
+| `src/break/game.ts` | `SOUND_` | 14 | kept, arithmetic: an index into the sound counts |
+| `src/break/game.ts` | `MAX_` | 8 | kept, limits |
+| `src/break/game.ts` | `CAPSULE_` | 6 | enum `CapsuleKind` |
+| `src/break/game.ts` | `HIT_` | 5 | kept, sentinel: codes that share an `i32` with brick indexes |
+| `src/break/intro.ts` | `INTRO_` | 4 | enum `IntroStep`; kept: `INTRO_STEPS` is a step count |
+| `src/break/intro.ts` | `SPEED_` | 2 | kept, step counts |
+| `src/break/intro.ts` | `SPLIT_` | 3 | kept, step counts |
+| `src/break/intro.ts` | `RING_` | 2 | kept, a step count and a colour |
+| `src/break/intro.ts` | `TRAIL_` | 2 | kept, colours |
+| `src/break/levels.ts` | `LEVEL_` | 2 | kept, sizes |
+| `src/break/levels.ts` | `BRICK_` | 5 | enum `Brick` |
+| `src/break/menu.ts` | `MENU_` | 5 | kept, sentinel: codes that share an `i32` with level numbers; the rest are counts |
+| `src/break/menu.ts` | `SCREEN_` | 4 | enum `MenuScreen` |
+| `src/break/menu.ts` | `ITEM_` | 5 | kept, arithmetic: a cursor wrapped by `ITEM_COUNT` |
+| `src/break/menu.ts` | `ROW_` | 9 | kept, arithmetic: a cursor wrapped by `ROW_COUNT` |
+| `src/break/menu.ts` | `WALL_` | 2 | kept, sizes |
+| `src/break/menu.ts` | `BG_` | 3 | kept, colours |
+| `src/break/menu.ts` | `ACT_` | 8 | enum `MenuAct` |
+| `src/capabilities/capabilities.ts` | `CAP_` | 14 | kept, flag: each is a bit position in a mask, and an index into the names |
+| `src/capabilities/lock.ts` | `DIGIT_` | 2 | kept, character codes |
+| `src/capabilities/lock.ts` | `UPPER_` | 2 | kept, character codes |
+| `src/capabilities/lock.ts` | `OPEN_` | 2 | kept, character codes |
+| `src/capabilities/lock.ts` | `CLOSE_` | 2 | kept, character codes |
+| `src/capabilities/lock.ts` | `LOWER_` | 7 | kept, character codes |
+| `src/checker/context.ts` | `NUMBER_` | 2 | enum `NumberMode` |
+| `src/checker/context.ts` | `LOOP_` | 3 | enum `LoopKind` |
+| `src/checker/expressions.ts` | `WANT_` | 3 | kept, sentinel: negative codes that share an `i32` with type ids, tested `< 0` |
+| `src/checker/generics.ts` | `MAX_` | 2 | kept, limits |
+| `src/checker/loop-flow.ts` | `FLOW_` | 3 | kept, packing constants and a limit |
+| `src/checker/nish-modules.ts` | `NET_` | 8 | kept, character codes |
+| `src/checker/program.ts` | `ROLE_` | 3 | enum `FunctionRole` |
+| `src/checker/program.ts` | `STRUCT_` | 2 | enum `StructKind` |
+| `src/checker/program.ts` | `SWITCH_` | 2 | enum `SwitchCover` |
+| `src/checker/program.ts` | `PAR_` | 8 | enum `ParallelKind` |
+| `src/checker/program.ts` | `MAP_` | 6 | enum `MapCall` |
+| `src/checker/program.ts` | `JSON_` | 4 | enum `JsonCall` |
+| `src/checker/program.ts` | `FUSE_` | 6 | enum `FuseRole` |
+| `src/checker/program.ts` | `ACC_` | 3 | enum `FuseRole` |
+| `src/checker/symbols.ts` | `STORAGE_` | 2 | enum `Storage` |
+| `src/checker/types.ts` | `T_` | 16 | kept, arithmetic: ids into the type table, range-tested |
+| `src/checker/types.ts` | `K_` | 15 | kept, arithmetic: range-tested, and printed into the intern key |
+| `src/checker/types.ts` | `R_` | 3 | kept, printed into the intern key, and held in a column shared with ids |
+| `src/checker/types.ts` | `ABI_` | 3 | enum `CallAbi` |
+| `src/codegen/ops.ts` | `OVERFLOW_` | 4 | kept, printed into the emitted names |
+| `src/codegen/runtime.ts` | `EFFECT_` | 3 | kept, ordered |
+| `src/codegen/runtime.ts` | `WRITES_` | 4 | enum `Writes` |
+| `src/compile.ts` | `PROFILE_` | 2 | kept, wire: what the runtime answers |
+| `src/compile.ts` | `DISTRUST_` | 5 | kept, wire: what the runtime answers |
+| `src/contracts/caller.ts` | `ATOM_` | 13 | kept, packed: opcodes held as words beside their operands in one `i32[]` |
+| `src/contracts/fault-eval.ts` | `FV_` | 4 | enum `FaultValueKind` |
+| `src/contracts/fault-eval.ts` | `FAULT_` | 3 | kept, limits |
+| `src/contracts/fault-eval.ts` | `S_` | 5 | enum `FaultFlow` |
+| `src/contracts/violation.ts` | `ATOM_` | 2 | kept, packed: the opcodes of `src/contracts/caller.ts` |
+| `src/diagnostics/diagnostics.ts` | `CH_` | 4 | kept, character codes |
+| `src/driver/manifest.ts` | `UPPER_` | 3 | kept, character codes |
+| `src/driver/manifest.ts` | `LOWER_` | 8 | kept, character codes |
+| `src/driver/manifest.ts` | `MANIFEST_` | 6 | enum `ManifestAnswer`; the `_LIMIT` members are limits |
+| `src/driver/manifest.ts` | `OPEN_` | 2 | kept, character codes |
+| `src/driver/manifest.ts` | `CLOSE_` | 2 | kept, character codes |
+| `src/driver/manifest.ts` | `SCAN_` | 2 | enum `ManifestScan` |
+| `src/driver/manifest.ts` | `ENGINE_` | 3 | enum `EngineFloor` |
+| `src/driver/packages.ts` | `DIGIT_` | 2 | kept, character codes |
+| `src/driver/packages.ts` | `UPPER_` | 2 | kept, character codes |
+| `src/driver/packages.ts` | `LOWER_` | 2 | kept, character codes |
+| `src/driver/upgrade.ts` | `CHANNEL_` | 3 | enum `ChannelKind` |
+| `src/driver/upgrade.ts` | `PROBE_` | 2 | kept, wire: exit statuses of the probe |
+| `src/emit-ts/records.ts` | `COPY_` | 3 | enum `CopyKind` |
+| `src/features/accumulate/check.ts` | `TAIL_` | 3 | kept, flag |
+| `src/features/async/check.ts` | `AWAIT_` | 2 | kept, limits |
+| `src/features/async/emit.ts` | `ASYNC_` | 3 | enum `AsyncCall` |
+| `src/features/builder/check.ts` | `BUILDER_` | 8 | enum `BuilderCall` |
+| `src/features/failure/failure.ts` | `ERROR_` | 3 | enum `ErrorKind` |
+| `src/features/failure/seams.ts` | `FAILURE_` | 5 | enum `FailureSeam` |
+| `src/features/json/emit.ts` | `PART_` | 10 | enum `JsonPartKind` |
+| `src/features/json/emit.ts` | `JSON_` | 2 | kept, thresholds |
+| `src/features/json/typed.ts` | `JSON_` | 41 | enum `JsonFieldKind`, `JsonUnknown`, `JsonHolds`; kept: `JSON_KEYWORD_` and `JSON_KIND_` are arithmetic: shifted, indexed and printed |
+| `src/features/module-storage/root.ts` | `KIND_` | 4 | kept, printed into the emitted tracer record |
+| `src/features/module-storage/root.ts` | `ELEMS_` | 3 | kept, sentinel: codes that share an `i32` with counts, printed into the IR |
+| `src/features/module-storage/storage.ts` | `STORAGE_` | 2 | kept, limits |
+| `src/features/module-storage/storage.ts` | `FAULT_` | 5 | enum `StorageFault` |
+| `src/features/module-storage/twins.ts` | `TWIN_` | 4 | kept, character codes |
+| `src/features/parallel/parallel.ts` | `CAPTURE_` | 6 | enum `CaptureRule` |
+| `src/features/parallel/parallel.ts` | `REF_` | 3 | enum `ChannelRefKind` |
+| `src/features/region/check.ts` | `REGION_` | 14 | kept, ordered: range-tested |
+| `src/features/region/rules.ts` | `ORIGIN_` | 10 | enum `Origin` |
+| `src/features/secret/secret.ts` | `SECRET_` | 5 | enum `SecretCall` |
+| `src/features/secret/secret.ts` | `ROLE_` | 8 | enum `SecretRole` |
+| `src/features/secret/secret.ts` | `FRESH_` | 2 | enum `FreshUse` |
+| `src/features/shm-window/window.ts` | `SHM_` | 3 | enum `WindowCall` |
+| `src/features/shm-window/window.ts` | `SQLITE_` | 2 | enum `WindowCall` |
+| `src/features/simd/kernels.ts` | `AES_` | 5 | enum `AesSeam` |
+| `src/features/simd/kernels.ts` | `BYTES_` | 6 | enum `BytesWalk` |
+| `src/interop/abi.ts` | `POS_` | 2 | enum `AbiPosition` |
+| `src/interop/abi.ts` | `CHAR_` | 10 | kept, character codes |
+| `src/interop/napi.ts` | `READ_` | 4 | enum `NapiRead` |
+| `src/interop/napi.ts` | `FAIL_` | 3 | enum `NapiFail` |
+| `src/interop/napi.ts` | `BOX_` | 4 | enum `NapiBox` |
+| `src/portability/records.ts` | `SEEN_` | 4 | enum `SeenBy` |
+| `src/portability/records.ts` | `EFFECT_` | 5 | kept, flag |
+| `src/syntax/lexer.ts` | `CH_` | 61 | kept, character codes |
+| `src/syntax/nodes.ts` | `FLAG_` | 34 | kept, flag |
+| `src/syntax/parser.ts` | `CH_` | 2 | kept, character codes |
+| `src/syntax/tokens.ts` | `TOK_` | 97 | kept, ordered: range-tested |
+| `src/tools/c-import/ast-stream.ts` | `AST_` | 5 | enum `AstNext`; kept: `AST_CHUNK` is a size |
+| `src/tools/c-import/c-import.ts` | `PROBE_` | 2 | kept, sizes |
+| `src/tools/c-import/c-import.ts` | `BASE_` | 8 | enum `CBase` |
+| `src/tools/c-import/c-import.ts` | `CHAR_` | 3 | enum `CharSign` |
+| `src/tools/c-import/c-import.ts` | `RETURN_` | 4 | enum `ReturnRule` |
+| `src/tools/c-import/c-import.ts` | `FIT_` | 4 | enum `Fit` |
+| `src/tools/c-import/c-import.ts` | `AS_` | 4 | enum `WordKind` |
+| `src/tools/c-import/cjson.ts` | `CJ_` | 8 | enum `CJsonKind`; kept: the `CJ_MAX_` members are limits |
+| `src/tools/c-import/handles.ts` | `HANDLE_` | 6 | enum `ParamRole` |
+| `src/tools/proto/parse.ts` | `MAX_` | 2 | kept, limits |
+
+#### In `std/`
+
+An exported constant keeps its name, type and value, so only private families
+convert.
+
+| File | Prefix | Constants | Verdict |
+| --- | --- | ---: | --- |
+| `std/bytes.ts` | `BYTES_` | 11 | kept, character codes |
+| `std/cli-args.ts` | `NO_` | 2 | kept, sentinel; exported members stay |
+| `std/cli-args.ts` | `VALUE_` | 3 | enum `FlagValue` |
+| `std/cli.ts` | `PALETTE_` | 2 | kept, wire: exit statuses of a generated script |
+| `std/collate.ts` | `GAP_` | 2 | kept, code points |
+| `std/collate.ts` | `GAP2_` | 2 | kept, code points |
+| `std/compress/checksum.ts` | `CRC32_` | 3 | kept, sizes and limits |
+| `std/compress/deflate.ts` | `DEFLATE_` | 21 | kept, sizes, limits and a hash multiplier; exported members stay |
+| `std/compress/deflate.ts` | `SMALL_` | 2 | kept, sizes and limits |
+| `std/compress/deflate.ts` | `FIXED_` | 6 | kept, sizes and limits; exported members stay |
+| `std/compress/deflate.ts` | `INF_` | 19 | enum `InflateState`, `InflateTableKind`; kept: packed into table entries, or sizes |
+| `std/compress/gzip.ts` | `GZIP_` | 15 | kept, sizes and limits; exported members stay |
+| `std/credential.ts` | `MAX_` | 4 | kept, sizes and limits |
+| `std/credential.ts` | `SECURITY_` | 2 | kept, wire: exit statuses of `security` |
+| `std/credential.ts` | `PATH_` | 3 | enum `PathState` |
+| `std/crypto/aes.ts` | `AES_` | 3 | kept, sizes and limits; exported members stay |
+| `std/crypto/bcrypt-batch.ts` | `BCRYPT_` | 3 | enum `BcryptRequest`; kept: sizes and limits |
+| `std/crypto/bcrypt.ts` | `BCRYPT_` | 10 | kept, sizes and limits; exported members stay |
+| `std/crypto/chacha20poly1305.ts` | `POLY1305_` | 3 | kept, sizes and limits; exported members stay |
+| `std/crypto/ed25519.ts` | `ED25519_` | 5 | kept, sizes and limits; exported members stay |
+| `std/crypto/hkdf.ts` | `HKDF_` | 3 | kept, sizes and limits |
+| `std/crypto/hmac.ts` | `HMAC_` | 5 | kept, pad bytes and sizes |
+| `std/crypto/jwt.ts` | `JWT_` | 63 | enum `JwtJsonWant`; kept: sentinels that share an `i32` with offsets; exported members stay |
+| `std/crypto/mldsa.ts` | `MLDSA_` | 5 | kept, sizes and limits |
+| `std/crypto/mlkem.ts` | `MLKEM_` | 2 | kept, sizes and limits |
+| `std/crypto/p256.ts` | `P256_` | 12 | kept, sizes and limits; exported members stay |
+| `std/crypto/pki-roots-host.windows.ts` | `PKI_` | 2 | kept, sizes and limits |
+| `std/crypto/pki.ts` | `PKI_` | 27 | kept, a limit; exported members stay |
+| `std/crypto/rsa.ts` | `RSA_` | 6 | kept, sizes and limits; exported members stay |
+| `std/crypto/sha3.ts` | `SHA3_` | 7 | kept, domain bytes and rates; exported members stay |
+| `std/crypto/x509.ts` | `X509_` | 54 | enum `X509Ext`; kept: wire: tag bytes; the key-usage values are flags; the rest are limits and sentinels; exported members stay |
+| `std/font/raster.ts` | `MAX_` | 2 | kept, sizes and limits |
+| `std/font/ttf.ts` | `PAIR_` | 2 | kept, sizes |
+| `std/font/ttf.ts` | `X_` | 2 | kept, flag, in the font file |
+| `std/font/ttf.ts` | `Y_` | 2 | kept, flag, in the font file |
+| `std/font/ttf.ts` | `ARGS_` | 2 | kept, flag, in the font file |
+| `std/font/ttf.ts` | `HAS_` | 3 | kept, flag, in the font file |
+| `std/gfx.ts` | `GFX_` | 44 | kept, indexes into the status array, and sizes; exported members stay |
+| `std/gfx.wasm32.ts` | `GFX_` | 11 | kept, indexes and limits; exported members stay |
+| `std/gfx/actions.ts` | `GFX_` | 12 | kept, `GFX_BIND_` stays because a mutation check in `tests/gfx/` quotes it; exported members stay |
+| `std/gfx/bloom.ts` | `SCENE_` | 2 | kept, offsets |
+| `std/gfx/framebuffer.ts` | `GFX_` | 3 | kept, sizes and limits; exported members stay |
+| `std/gfx/input.ts` | `GFX_` | 164 | kept, offsets; exported members stay |
+| `std/gfx/pass.ts` | `GFX_` | 96 | kept, offsets; exported members stay |
+| `std/gfx/scale.ts` | `GFX_` | 6 | kept, an index and a limit; exported members stay |
+| `std/gfx/sprite.ts` | `GFX_` | 9 | kept, an index and limits; exported members stay |
+| `std/gfx/texture.ts` | `GFX_` | 4 | kept, sizes and limits; exported members stay |
+| `std/glob.ts` | `GLOB_` | 6 | kept, sizes and sentinels; exported members stay |
+| `std/glob.ts` | `CHAR_` | 22 | kept, character codes |
+| `std/glob.ts` | `OP_` | 22 | enum `GlobOp` |
+| `std/glob.ts` | `STATE_` | 2 | kept, arithmetic: the first two ids of the state table |
+| `std/glob.ts` | `ITEM_` | 16 | kept, ordered: range-tested |
+| `std/glob.ts` | `AFTER_` | 12 | enum `GlobAfter` |
+| `std/glob.ts` | `NODE_` | 4 | kept, held in an `i32[]` read through the shared `slotOf` |
+| `std/glob.ts` | `BRACES_` | 4 | kept, held in an `i32[]` read through the shared `slotOf`, with -1 for text |
+| `std/glob.ts` | `ROLE_` | 9 | kept, arithmetic: an index base |
+| `std/glob.ts` | `LAYER_` | 2 | kept, arithmetic: an offset added to a role |
+| `std/host/datagram.ts` | `DATAGRAM_` | 17 | kept, an offset; exported members stay |
+| `std/host/datagram.wasm32.ts` | `DATAGRAM_` | 27 | kept, offsets; the request values are wire, read by the page; exported members stay |
+| `std/host/fetch.ts` | `FETCH_` | 12 | kept, an offset; exported members stay |
+| `std/host/fetch.wasm32.ts` | `FETCH_` | 23 | kept, offsets; exported members stay |
+| `std/host/socket.ts` | `SOCKET_` | 10 | kept, an offset; exported members stay |
+| `std/host/socket.wasm32.ts` | `SOCKET_` | 18 | kept, offsets; exported members stay |
+| `std/json-format.ts` | `JF_` | 6 | enum `UriPart` |
+| `std/json-number.ts` | `JSON_` | 13 | kept, character codes and sizes; exported members stay |
+| `std/json-pointer.ts` | `JSON_` | 10 | kept, character codes and sizes; exported members stay |
+| `std/json-recover.ts` | `JSON_` | 43 | enum `RecoverAt`; kept: share one `i32` with character codes, or a sentinel; exported members stay |
+| `std/json-schema.ts` | `JSON_` | 68 | kept, flags, arithmetic, sizes and limits; exported members stay |
+| `std/json-tokenizer.ts` | `JSON_` | 101 | kept, `JSON_TOK_WANT_` and `JSON_TOK_IN_` are held in `u8` storage; the rest are character codes, UTF-8 bounds and sizes; exported members stay |
+| `std/json-typed.ts` | `JSON_` | 48 | enum `JsonNumeric`; kept: character codes and sizes; exported members stay |
+| `std/json-value.ts` | `JSON_` | 32 | kept, packing widths and masks, character codes and sizes; exported members stay |
+| `std/json.ts` | `JSON_` | 49 | kept, `JSON_WRITER_SEP_` are flags; the rest are character codes and sizes; exported members stay |
+| `std/net/dns-config.ts` | `DNS_` | 23 | kept, character codes; exported members stay |
+| `std/net/dns-message.ts` | `DNS_` | 39 | kept, wire: header flags; the rest are sizes; exported members stay |
+| `std/net/dns-resolver.ts` | `DNS_` | 19 | enum `DnsQuery`, `DnsLookup`; kept: exported members stay |
+| `std/net/dns.ts` | `DNS_` | 6 | enum `DnsFd`; kept: exported members stay |
+| `std/net/fetch.ts` | `HTTP_` | 45 | kept, arguments of `shutdown`, and ordered codes with -1; exported members stay |
+| `std/net/grpc.ts` | `GRPC_` | 33 | enum `GrpcState`; kept: HTTP statuses and sizes; exported members stay |
+| `std/net/handler.ts` | `HANDLER_` | 25 | kept, printed in a message, and a limit; exported members stay |
+| `std/net/hpack.ts` | `HPACK_` | 30 | enum `HpackRep`; kept: sizes and limits; exported members stay |
+| `std/net/http-compress.ts` | `HTTP_` | 27 | kept, sizes and results of the compressor; exported members stay |
+| `std/net/http-fields.ts` | `HTTP_` | 23 | kept, flag; exported members stay |
+| `std/net/http-server.ts` | `HTTP_` | 44 | enum `HttpVersion`; kept: the slot states are printed in a message; the rest are statuses, offsets, tokens and limits |
+| `std/net/http1-client-codec.ts` | `HTTP1_` | 36 | enum `Http1ClientState`; kept: sizes and limits; exported members stay |
+| `std/net/http1-codec.ts` | `HTTP1_` | 40 | enum `Http1State`, `Http1Field`; kept: `HTTP1_CONNECTION_` are flags; the rest are byte masks and sizes; exported members stay |
+| `std/net/http1-server.ts` | `H1_` | 37 | enum `H1State`, `H1Response`, `H1ConnField`; kept: an argument of `shutdown`, sentinels and sizes; exported members stay |
+| `std/net/http2-cleartext.ts` | `H2C_` | 9 | kept, errno values and sizes; exported members stay |
+| `std/net/http2-client.ts` | `H2_` | 23 | enum `H2ClientState`; kept: sizes and limits; exported members stay |
+| `std/net/http2-frame.ts` | `H2_` | 45 | kept, arithmetic, a wire flag and a sentinel; exported members stay |
+| `std/net/http2.ts` | `H2_` | 23 | enum `H2State`; kept: sizes, a status and a sentinel; exported members stay |
+| `std/net/http3-frame.ts` | `H3_` | 6 | kept, flag; exported members stay |
+| `std/net/http3-server.ts` | `H3_` | 13 | kept, `H3_SERVER_FREE` and `_BUSY` fill an `i32[]` through a shared helper; the rest are errno values, sizes and sentinels; exported members stay |
+| `std/net/http3.ts` | `H3_` | 58 | enum `H3Clock`; kept: `H3_STATE_` is the type of the public field `state`, which callers compare with 0; `H3_FLAG_` are flags and `H3_PHASE_` is ordered; the rest are sizes; exported members stay |
+| `std/net/multipart.ts` | `MULTIPART_` | 16 | enum `MultipartDelimiter`; kept: sizes and limits; exported members stay |
+| `std/net/oidc.ts` | `OIDC_` | 31 | kept, character codes, sizes, a status and a wire byte; exported members stay |
+| `std/net/outbound.ts` | `OUTBOUND_` | 3 | kept, sizes and limits |
+| `std/net/postgres-async.ts` | `PG_` | 24 | kept, errno values, masks and sizes; exported members stay |
+| `std/net/postgres-carrier.ts` | `PG_` | 28 | enum `CarrierPhase`, `CarrierTls`; kept: errno values and sizes; exported members stay |
+| `std/net/postgres.ts` | `PG_` | 106 | enum `PgSlot`; kept: `PG_STATE_` is ordered; the rest are sizes; exported members stay |
+| `std/net/prefork.ts` | `PREFORK_` | 6 | kept, wire: signal numbers, and a limit; exported members stay |
+| `std/net/qpack.ts` | `QPACK_` | 26 | enum `QpackReading`; kept: sizes and limits; exported members stay |
+| `std/net/quic-listener.ts` | `QUIC_` | 18 | kept, a wire byte and sizes; exported members stay |
+| `std/net/quic-packet.ts` | `QUIC_` | 25 | kept, sizes and limits; exported members stay |
+| `std/net/quic-recovery.ts` | `QUIC_` | 26 | kept, packed into a `u8[]`; exported members stay |
+| `std/net/quic-stream.ts` | `QUIC_` | 36 | kept, arithmetic, and a limit; exported members stay |
+| `std/net/quic.ts` | `QUIC_` | 36 | kept, indexes and a count; `QUIC_CONN_CONTROL_` is held in a narrow column shared with the stream kinds; exported members stay |
+| `std/net/router.ts` | `ROUTER_` | 18 | kept, the segment kinds share an `i32` with the negative error `routerSegmentKind` answers, tested `< 0`; the rest are a limit and a sentinel; exported members stay |
+| `std/net/serve.ts` | `SERVE_` | 18 | enum `ExchangeState`; kept: errno values, statuses, sizes and sentinels |
+| `std/net/sse.ts` | `SSE_` | 12 | enum `SseIn`; kept: a limit; exported members stay |
+| `std/net/static.ts` | `STATIC_` | 7 | enum `StaticCoding`; kept: sizes and limits; exported members stay |
+| `std/net/tls-tcp.ts` | `TLS_` | 14 | kept, errno values, event masks, sizes and sentinels; exported members stay |
+| `std/net/tls.ts` | `TLS_` | 38 | enum `StrikeSlot`; kept: a version, a limit and an offset; exported members stay |
+| `std/net/tls/client.ts` | `TLS_` | 14 | kept, sizes and limits; exported members stay |
+| `std/net/tls/codec.ts` | `TLS_` | 52 | kept, sizes and an offset; exported members stay |
+| `std/net/tls/prf12.ts` | `TLS12_` | 14 | kept, sizes and limits; exported members stay |
+| `std/net/tls/record-client.ts` | `TLS_` | 4 | kept, sizes and limits; exported members stay |
+| `std/net/tls/record-server.ts` | `TLS_` | 19 | kept, sizes and limits; exported members stay |
+| `std/net/tls/record.ts` | `TLS_` | 18 | kept, sizes and limits; exported members stay |
+| `std/net/tls/record12.ts` | `TLS12_` | 3 | kept, sizes and limits; exported members stay |
+| `std/net/tls/schedule.ts` | `TLS_` | 5 | kept, sizes and limits; exported members stay |
+| `std/net/tls/ticket.ts` | `TLS_` | 7 | kept, sizes and limits; exported members stay |
+| `std/net/tls/verify.ts` | `TLS_` | 5 | kept, sizes and limits; exported members stay |
+| `std/net/upstream.ts` | `UPSTREAM_` | 18 | enum `UpstreamState`; kept: `UPSTREAM_READ` and `_WRITE` are flags; the rest are errno values and sizes; exported members stay |
+| `std/net/url.ts` | `URL_` | 30 | kept, character codes and a sentinel; exported members stay |
+| `std/net/websocket.ts` | `WS_` | 40 | enum `WsState`; kept: a sentinel and sizes; exported members stay |
+| `std/net/webtransport.ts` | `WT_` | 27 | enum `WtState`; kept: `WT_SENT` and `WT_RECEIVED` are flags; the rest are limits; exported members stay |
+| `std/random.ts` | `MIX_` | 2 | kept, multipliers |
+| `std/regex.ts` | `REGEX_` | 23 | kept, `REGEX_WANT_` is ordered: range-tested; the rest are sizes and sentinels; exported members stay |
+| `std/regex.ts` | `OP_` | 12 | kept, ordered: tested `>= OP_SPLIT` |
+| `std/regex.ts` | `ASSERT_` | 10 | kept, flag: each is a bit position |
+| `std/regex.ts` | `NODE_` | 9 | kept, held in an `i32[]` read through the shared `regexItem` |
+| `std/regex.ts` | `SET_` | 3 | enum `RegexSet` |
+| `std/regex.ts` | `DFA_` | 22 | kept, flags, modes used as indexes, and sentinels |
+| `std/regex.ts` | `CTX_` | 7 | kept, arithmetic: an index into the mask columns |
+| `std/signals.ts` | `COMPUTED_` | 4 | kept, ordered: tested `>= COMPUTED_I32`, and it continues the exported kinds |
+| `std/sound/ears.ts` | `LAST_` | 2 | kept, sizes and limits |
+| `std/sync/ring.ts` | `RING_` | 20 | kept, offsets; `RING_AWAKE` and `RING_ASLEEP` are words of shared memory read and written atomically; exported members stay |
+| `std/synth.ts` | `SYNTH_` | 4 | kept, sizes and limits; exported members stay |
+| `std/temporal-tzif.ts` | `TZIF_` | 2 | kept, sizes and limits; exported members stay |
+| `std/temporal.ts` | `TEMPORAL_` | 33 | enum `TemporalRound`, `TemporalDisambiguation`, `TemporalMode`; kept: `TEMPORAL_UNIT_` is ordered, with -1 and -2; the rest are limits |
+| `std/term-io.ts` | `TERM_` | 5 | kept, sizes and limits |
+| `std/term-pixels.ts` | `SIXEL_` | 6 | kept, character codes; exported members stay |
+| `std/term-pixels.ts` | `PIXELS_` | 11 | kept, character codes and sizes |
+| `std/term.ts` | `TERM_` | 25 | kept, character codes and SGR numbers |
+| `std/testing.ts` | `TESTING_` | 2 | kept, sizes and limits |
+| `std/text.ts` | `ASCII_` | 8 | kept, character codes |
+| `std/text.ts` | `UTF8_` | 2 | kept, byte masks |
+| `std/ui/atlas.ts` | `SHELF_` | 6 | kept, offsets |
+| `std/ui/layout.ts` | `LINE_` | 2 | kept, offsets |
+| `std/ui/layout.ts` | `AT_` | 2 | kept, offsets |
+| `std/ui/paint-cpu.ts` | `GLYPH_` | 5 | kept, sizes and limits |
+| `std/ui/paint-cpu.ts` | `FONT_` | 2 | kept, sizes and limits |
+| `std/ui/paint.ts` | `BYTE_` | 3 | kept, offsets |
+| `std/yaml-json.ts` | `YAML_` | 24 | kept, character codes and sizes; exported members stay |
+| `std/yaml-lines.ts` | `YAML_` | 5 | kept, character codes and sizes |
+| `std/yaml-write.ts` | `YAML_` | 6 | kept, character codes and sizes |
+| `std/yaml.ts` | `YAML_` | 98 | kept, `YAML_SAW_` are flags; `YAML_CLIP`, `_STRIP` and `_KEEP` are packed in two bits; the rest are character codes, limits and sentinels; exported members stay |
+
+Every constant of these families is exported, so all of them stay:
+
+- `std/cli-args.ts`: `PARSE_`, `SOURCE_`
+- `std/cli-flags.ts`: `FLAG_`
+- `std/compress/deflate.ts`: `INFLATE_`
+- `std/compress/zlib.ts`: `ZLIB_`
+- `std/credential.ts`: `CRED_`
+- `std/crypto/chacha20poly1305.ts`: `CHACHA20_`
+- `std/crypto/mldsa.ts`: `MLDSA65_`
+- `std/crypto/mlkem.ts`: `MLKEM768_`
+- `std/crypto/p384.ts`: `P384_`
+- `std/crypto/pki-roots.ts`: `PKI_`
+- `std/crypto/rsa-sign.ts`: `RSA_`
+- `std/crypto/sha1.ts`: `SHA1_`
+- `std/crypto/sha256.ts`: `SHA256_`
+- `std/crypto/sha512.ts`: `SHA512_`
+- `std/font/raster.ts`: `COVERAGE_`
+- `std/font/ttf.ts`: `FONT_`
+- `std/gfx/audio.ts`: `GFX_`
+- `std/gfx/clock.ts`: `GFX_`
+- `std/gfx/image.ts`: `GFX_`
+- `std/gfx/mesh.ts`: `GFX_`
+- `std/gfx/stream.ts`: `GFX_`
+- `std/gfx/stream.wasm32.ts`: `GFX_`
+- `std/gpu/buffer.ts`: `GPU_`
+- `std/gpu/buffer.wasm32.ts`: `GPU_`
+- `std/gpu/context.ts`: `GPU_`
+- `std/gpu/context.wasm32.ts`: `GPU_`
+- `std/gpu/frame.ts`: `GPU_`
+- `std/gpu/frame.wasm32.ts`: `GPU_`
+- `std/gpu/pipeline.ts`: `GPU_`
+- `std/gpu/pipeline.wasm32.ts`: `GPU_`
+- `std/gpu/sys.ts`: `NISHGFX_`
+- `std/gpu/texture.ts`: `GPU_`
+- `std/gpu/texture.wasm32.ts`: `GPU_`
+- `std/host/game.ts`: `GAME_`
+- `std/json-format.ts`: `JSON_`
+- `std/json-schema.ts`: `SCHEMA_`
+- `std/net/protobuf.ts`: `PROTO_`
+- `std/net/quic-conn-params.ts`: `QUIC_`
+- `std/net/quic-frame.ts`: `QUIC_`
+- `std/raster.ts`: `RASTER_`
+- `std/sound/ears.ts`: `EAR_`
+- `std/sound/mixer.ts`: `SOUND_`
+- `std/sqlite.ts`: `SQLITE_`, `OPEN_`, `SEEK_`
+- `std/sync/shm.ts`: `SHM_`
+- `std/term-pixels.ts`: `GRAPHICS_`
+- `std/term-rate.ts`: `BACKEND_`, `CORNER_`
+- `std/term.ts`: `ATTR_`, `KEY_`, `EVENT_`, `ACTION_`, `MOD_`, `MOUSE_`
+- `std/ui/atlas.ts`: `ATLAS_`
+- `std/ui/display-list.ts`: `OP_`
+- `std/ui/layout.ts`: `PACK_`, `ALIGN_`, `FLOW_`, `WRAP_`
 
 ### Sites kept from every rule
 
