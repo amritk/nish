@@ -308,7 +308,7 @@ export class Tls12ClientHandshake {
         return TLS_ALERT_UNSUPPORTED_EXTENSION
       }
       const chosen: string = tlsWindowString(message, view.alpnAt, view.alpnLength)
-      if (!alpn.includes(chosen)) {
+      if (alpn.indexOf(chosen) < 0) {
         return TLS_ALERT_ILLEGAL_PARAMETER
       }
       this.alpnChosen = chosen
@@ -403,7 +403,7 @@ export class Tls12ClientHandshake {
       !fits ||
       shareLength < 0 ||
       shareLength > 255 ||
-      !this.groups.includes(view.shareGroup) ||
+      this.groups.indexOf(view.shareGroup) < 0 ||
       !tls12SignsKeyExchange(view.scheme)
     ) {
       return TLS_ALERT_ILLEGAL_PARAMETER
@@ -621,7 +621,7 @@ export class Tls12ClientHandshake {
 
   /** Zeroes the master secret; the handshake takes no message after it. A second call changes nothing. */
   wipe(): void {
-    exposeWith(this.master, TLS12_CLIENT_FROM, tlsZeroHeld)
+    wipe(this.master)
     if (this.step !== TLS12_STEP_DONE) {
       this.step = TLS12_STEP_WIPED
     }

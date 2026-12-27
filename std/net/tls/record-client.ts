@@ -758,9 +758,8 @@ export class TlsRecordClient {
    * is refused there, or by the limit when its body is long.
    */
   private handleHelloRequests(length: i32): i32 {
-    let k: i32 = 0
     // `open` writes at most 2^14 bytes into `scratch`, so the last bound never ends the walk early.
-    while (k >= 0 && k < length && k < 16384) {
+    for (let k: i32 = 0; k < length && k < 16384; k = k + 4) {
       const left: i32 = length - k
       const take: i32 = left > 0 && left < TLS_MESSAGE_HEADER_SIZE ? left : TLS_MESSAGE_HEADER_SIZE
       const idle: i32 = this.idle()
@@ -771,7 +770,6 @@ export class TlsRecordClient {
       if (alert !== 0) {
         return alert
       }
-      k = k + take
     }
     return 0
   }
@@ -1365,8 +1363,8 @@ export class TlsRecordClient {
     let done: i32 = 0
     // `tlsRecordWindowFits` refused a negative `off` or `len`, so `done` never leaves 0 .. len.
     while (done >= 0 && done < len && len >= 0 && this.state === TLS_RECORD_STATE_OPEN) {
-      const protection12: Tls12RecordProtection = this.writeProtection12
-      if (this.tls.tls12 !== null && protection12.sequence >= protection12.recordLimit - 1) {
+      const limit12: i64 = this.writeProtection12.recordLimit
+      if (this.tls.tls12 !== null && (limit12 < 1 || this.writeProtection12.sequence >= limit12 - 1)) {
         this.close()
         break
       }
