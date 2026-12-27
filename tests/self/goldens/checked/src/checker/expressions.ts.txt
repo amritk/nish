@@ -95,6 +95,22 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.20.leadsToInline$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (variant) => ... -> @leadsToInline$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @leadsToInline$arrow1
 function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsClassOf$arrow0
@@ -4240,6 +4256,7 @@ import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
 import checkGenericCall from "./generics" -> function @checkGenericCall
 import outerFunctionMessage from "./generics" -> function @outerFunctionMessage
+import reduceStartHint from "./generics" -> function @reduceStartHint
 import refuseOnce from "./generics" -> function @refuseOnce
 import regionOuterFunction from "./generics" -> function @regionOuterFunction
 import thisCaptureMessageFor from "./generics" -> function @thisCaptureMessageFor
@@ -4263,6 +4280,7 @@ import valueCaptureWriteMessage from "../features/parallel/parallel" -> function
 import checkArrayLiteral from "./arrays" -> function @checkArrayLiteral
 import checkIndex from "./arrays" -> function @checkIndex
 import checkIndexAssignment from "./arrays" -> function @checkIndexAssignment
+import restoreArrayMethodCall from "./arrays" -> function @restoreArrayMethodCall
 import checkBuiltinCall from "./builtins" -> function @checkBuiltinCall
 import checkBuiltinFunction from "./builtins" -> function @checkBuiltinFunction
 import checkBuiltinFunctionNamed from "./builtins" -> function @checkBuiltinFunctionNamed
@@ -5435,8 +5453,8 @@ function checkOperator(ctx: CheckContext, expr: Node, op: string, leftNode: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: op want
-  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isFloat isInteger isNumeric isShift literalArithmetic literalHint literalOperand nish_str_concat nish_str_eq peekable simdCompareMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkExpression#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkEquality#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
+  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isFloat isInteger isNumeric isShift literalArithmetic literalHint literalOperand nish_str_concat nish_str_eq peekable reduceStartHint simdCompareMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkExpression#0 checkExpression#0 checkExpression#0 reduceStartHint#0 CheckContext.errorType#0 checkEquality#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=literalArithmetic#0 CheckContext.errorType#1 checkEquality#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer leftNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 checkExpression#1 checkEquality#5
   pointer rightNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 peekable#0 checkExpression#1 checkEquality#6
@@ -5459,6 +5477,7 @@ function checkOperator(ctx: CheckContext, expr: Node, op: string, leftNode: Node
   callee +25:44 literalHint -> @literalHint
   callee +37:10 isNumeric -> @isNumeric
   local +38:13 hint: string (const)
+  callee +41:13 reduceStartHint -> @reduceStartHint
   callee +42:14 CheckContext.errorType -> @CheckContext.errorType
   callee +44:94 TypeTable.typeName -> @TypeTable.typeName
   callee +44:126 TypeTable.typeName -> @TypeTable.typeName
@@ -6739,22 +6758,24 @@ function neverMissing(node: Node): boolean -> @neverMissing
 function checkChainCoalesce(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkChainCoalesce
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.errorType CheckContext.textOf TypeTable.isMaybe TypeTable.isPointer TypeTable.nullableOf TypeTable.stripNull checkExpression checkNullableCoalesce nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 checkNullableCoalesce#0
+  calls: CheckContext.errorType CheckContext.textOf TypeTable.isMaybe TypeTable.isPointer TypeTable.nullableOf TypeTable.stripNull checkExpression checkNullableCoalesce nish_panic_index nish_str_concat nish_str_eq unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.textOf#0 CheckContext.errorType#0 checkNullableCoalesce#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=checkNullableCoalesce#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkNullableCoalesce#2
   stackSites=0 stackLocals=0
   local +0:9 last: i32 (const)
   callee +0:16 checkExpression -> @checkExpression
-  callee +6:7 TypeTable.isMaybe -> @TypeTable.isMaybe
-  callee +7:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +9:12 CheckContext.textOf -> @CheckContext.textOf
-  local +12:9 value: i32 (const)
-  callee +12:17 TypeTable.stripNull -> @TypeTable.stripNull
-  local +13:9 missing: i32 (const)
-  callee +13:19 TypeTable.isPointer -> @TypeTable.isPointer
-  callee +13:48 TypeTable.nullableOf -> @TypeTable.nullableOf
-  callee +14:10 checkNullableCoalesce -> @checkNullableCoalesce
+  callee +7:7 TypeTable.isMaybe -> @TypeTable.isMaybe
+  local +8:11 chain: string (const)
+  callee +8:24 CheckContext.textOf -> @CheckContext.textOf
+  callee +9:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +11:7 unwrapParens -> @unwrapParens
+  local +16:9 value: i32 (const)
+  callee +16:17 TypeTable.stripNull -> @TypeTable.stripNull
+  local +17:9 missing: i32 (const)
+  callee +17:19 TypeTable.isPointer -> @TypeTable.isPointer
+  callee +17:48 TypeTable.nullableOf -> @TypeTable.nullableOf
+  callee +18:10 checkNullableCoalesce -> @checkNullableCoalesce
 function checkNullableCoalesce(ctx: CheckContext, expr: Node, scope: Scope, left: i32): i32 -> @checkNullableCoalesce
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
@@ -7105,15 +7126,16 @@ function checkCall(ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: outer want
-  calls: CheckContext.capturesOuter CheckContext.compatAllows CheckContext.error CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf CheckedProgram.builtinImport FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync Scope.child Scope.lookup Scope.typeOf TypeTable.assignable TypeTable.isFnRef TypeTable.stripNull TypeTable.typeName asyncBuiltinOf checkAsyncBuiltin checkBuiltinCall checkBuiltinFunction checkCallbackArgument checkDirectCall checkEnumString checkErrorRender checkExpression checkFailureStatic checkFindCause checkGenericCall checkImportedBuiltin checkMethodCall checkOverloadCall checkReferenceCall checkResultConstructor checkTemporalCall dateRefusal defaultTarget fitArguments isBuiltinFunction isErrorRender isFailureStatic isFindCause isOptionalChain isResultConstructor isRetargetable isSimdExport isSimdOp isValueReceiver namesCallback neverNullMessage nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nullableReference outerFunctionMessage outerReference promiseMethodMessage refuseForeignNullable refuseNullableCall refuseOnce refuseSecretArguments refuseUnawaitedCall removedFileBuiltin retargetFailure simdImportMessage stringCallFix temporalDotted temporalRoot unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 checkExpression#0 isFindCause#0 checkFindCause#0 isErrorRender#0 checkErrorRender#0 retargetFailure#0 promiseMethodMessage#0 CheckContext.errorType#0 isFailureStatic#0 checkFailureStatic#0 isValueReceiver#0 checkTemporalCall#0 isValueReceiver#0 checkMethodCall#0 CheckContext.errorAtProperty#0 neverNullMessage#0 refuseSecretArguments#0 checkBuiltinCall#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorType#0 checkExpression#0 checkReferenceCall#0 nullableReference#0 refuseNullableCall#0 CheckContext.capturesOuter#0 outerReference#0 checkExpression#0 nullableReference#0 refuseNullableCall#0 checkReferenceCall#0 refuseOnce#0 outerFunctionMessage#0 checkDirectCall#0 CheckContext.template#0 checkGenericCall#0 CheckContext.signature#0 checkAsyncBuiltin#0 refuseSecretArguments#0 checkImportedBuiltin#0 checkResultConstructor#0 refuseSecretArguments#0 checkBuiltinFunction#0 checkEnumString#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorFix#0 stringCallFix#0 refuseUnawaitedCall#0 defaultTarget#0 fitArguments#0 namesCallback#0 checkCallbackArgument#0 checkExpression#0 refuseForeignNullable#0 CheckContext.error#0 checkOverloadCall#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0 isFindCause#1 checkFindCause#1 isErrorRender#1 checkErrorRender#1 retargetFailure#1 CheckContext.errorType#1 isFailureStatic#1 checkFailureStatic#1 checkTemporalCall#1 checkMethodCall#1 refuseSecretArguments#1 checkBuiltinCall#1 checkReferenceCall#1 CheckContext.errorType#1 checkReferenceCall#1 checkReferenceCall#1 checkDirectCall#1 checkGenericCall#1 checkAsyncBuiltin#1 refuseSecretArguments#1 checkImportedBuiltin#1 checkResultConstructor#1 refuseSecretArguments#1 checkBuiltinFunction#1 checkEnumString#1 CheckContext.errorType#1 CheckContext.errorType#1 stringCallFix#1 refuseUnawaitedCall#1 fitArguments#1 checkOverloadCall#1
+  calls: CheckContext.capturesOuter CheckContext.compatAllows CheckContext.error CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf CheckedProgram.builtinImport FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync Scope.child Scope.lookup Scope.typeOf TypeTable.assignable TypeTable.isFnRef TypeTable.stripNull TypeTable.typeName asyncBuiltinOf checkAsyncBuiltin checkBuiltinCall checkBuiltinFunction checkCallbackArgument checkDirectCall checkEnumString checkErrorRender checkExpression checkFailureStatic checkFindCause checkGenericCall checkImportedBuiltin checkMethodCall checkOverloadCall checkReferenceCall checkResultConstructor checkTemporalCall dateRefusal defaultTarget fitArguments isBuiltinFunction isErrorRender isFailureStatic isFindCause isOptionalChain isResultConstructor isRetargetable isSimdExport isSimdOp isValueReceiver namesCallback neverNullMessage nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nullableReference outerFunctionMessage outerReference promiseMethodMessage refuseForeignNullable refuseNullableCall refuseOnce refuseSecretArguments refuseUnawaitedCall removedFileBuiltin restoreArrayMethodCall retargetFailure simdImportMessage stringCallFix temporalDotted temporalRoot unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 restoreArrayMethodCall#0 checkExpression#0 isFindCause#0 checkFindCause#0 isErrorRender#0 checkErrorRender#0 retargetFailure#0 promiseMethodMessage#0 CheckContext.errorType#0 isFailureStatic#0 checkFailureStatic#0 isValueReceiver#0 checkTemporalCall#0 isValueReceiver#0 checkMethodCall#0 CheckContext.errorAtProperty#0 neverNullMessage#0 refuseSecretArguments#0 checkBuiltinCall#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorType#0 checkExpression#0 checkReferenceCall#0 nullableReference#0 refuseNullableCall#0 CheckContext.capturesOuter#0 outerReference#0 checkExpression#0 nullableReference#0 refuseNullableCall#0 checkReferenceCall#0 refuseOnce#0 outerFunctionMessage#0 checkDirectCall#0 CheckContext.template#0 checkGenericCall#0 CheckContext.signature#0 checkAsyncBuiltin#0 refuseSecretArguments#0 checkImportedBuiltin#0 checkResultConstructor#0 refuseSecretArguments#0 checkBuiltinFunction#0 checkEnumString#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorFix#0 stringCallFix#0 refuseUnawaitedCall#0 defaultTarget#0 fitArguments#0 namesCallback#0 checkCallbackArgument#0 checkExpression#0 refuseForeignNullable#0 CheckContext.error#0 checkOverloadCall#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0 restoreArrayMethodCall#1 isFindCause#1 checkFindCause#1 isErrorRender#1 checkErrorRender#1 retargetFailure#1 CheckContext.errorType#1 isFailureStatic#1 checkFailureStatic#1 checkTemporalCall#1 checkMethodCall#1 refuseSecretArguments#1 checkBuiltinCall#1 checkReferenceCall#1 CheckContext.errorType#1 checkReferenceCall#1 checkReferenceCall#1 checkDirectCall#1 checkGenericCall#1 checkAsyncBuiltin#1 refuseSecretArguments#1 checkImportedBuiltin#1 checkResultConstructor#1 refuseSecretArguments#1 checkBuiltinFunction#1 checkEnumString#1 CheckContext.errorType#1 CheckContext.errorType#1 stringCallFix#1 refuseUnawaitedCall#1 fitArguments#1 checkOverloadCall#1
   pointer outer: size=56 writesThrough=true captured=true passedTo=Scope.child#0 checkExpression#2 isFindCause#2 checkFindCause#2 isErrorRender#2 checkErrorRender#2 retargetFailure#2 promiseMethodMessage#2 isFailureStatic#2 checkFailureStatic#2 isValueReceiver#2 checkTemporalCall#3 isValueReceiver#2 checkMethodCall#2 refuseSecretArguments#2 checkBuiltinCall#2 checkExpression#2 checkReferenceCall#4 Scope.lookup#0 Scope.typeOf#0 checkExpression#2 checkReferenceCall#4 Scope.typeOf#0 checkExpression#2 checkReferenceCall#4 checkDirectCall#4 checkGenericCall#3 checkAsyncBuiltin#2 refuseSecretArguments#2 checkImportedBuiltin#2 checkResultConstructor#2 refuseSecretArguments#2 checkBuiltinFunction#2 checkEnumString#2 Scope.typeOf#0 stringCallFix#3 checkCallbackArgument#2 checkExpression#2
   stackSites=1 stackLocals=1
-  local -178:9 scope: Scope (const)
-  callee -178:17 isOptionalChain -> @isOptionalChain
-  callee -178:42 CheckContext.compatAllows -> @CheckContext.compatAllows
-  callee -178:82 Scope.child -> @Scope.child
+  local -179:9 scope: Scope (const)
+  callee -179:17 isOptionalChain -> @isOptionalChain
+  callee -179:42 CheckContext.compatAllows -> @CheckContext.compatAllows
+  callee -179:82 Scope.child -> @Scope.child
+  callee -178:3 restoreArrayMethodCall -> @restoreArrayMethodCall
   local -177:9 callee: Node (const)
   callee -175:12 checkExpression -> @checkExpression
   callee -172:7 isFindCause -> @isFindCause

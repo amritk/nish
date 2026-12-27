@@ -1,0 +1,1 @@
+main.ts:5:20: error: The callback of `reduce` takes 4 parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead

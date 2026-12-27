@@ -50,7 +50,7 @@ import { syntaxKindName } from "./checker"
 import { awaitPatternMessage, checkAwaitAllDeclaration, isAwaitAllShape } from "../features/async/check"
 import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } from "./context"
 import { ASYNC_RETURN_MESSAGE, refuseTypeForm, resolveType } from "./annotations"
-import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner } from "./generics"
+import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner, reduceStartHint } from "./generics"
 import { structOf, walkReaderOf } from "./members"
 import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
@@ -358,7 +358,7 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
   ) {
     ctx.error(
       value,
-      `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}`
+      `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}${reduceStartHint(ctx, got, want)}`
     )
     return
   }
