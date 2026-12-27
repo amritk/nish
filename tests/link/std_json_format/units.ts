@@ -87,6 +87,21 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("hostname: an empty label", isHostname("a..b"), false);
   t.eqBool("hostname: a trailing dot", isHostname("example.com."), false);
   t.eqBool("hostname: empty", isHostname(""), false);
+  t.eqBool("hostname: a reserved label that is no A-label", isHostname("ab--cd"), false);
+  t.eqBool("hostname: x, then not n", isHostname("xa--cd"), false);
+  t.eqBool("hostname: n second, but not x", isHostname("an--cd"), false);
+  t.eqBool("hostname: a reserved label later on", isHostname("a.ab--cd.com"), false);
+  t.eqBool("hostname: a reserved label last", isHostname("example.ab--cd"), false);
+  t.eqBool("hostname: a reserved label DNS can hold", isHostname("r3---a.example.com"), false);
+  t.eqBool("hostname: -- second and third", isHostname("a--b.com"), true);
+  t.eqBool("hostname: -- fourth and fifth", isHostname("abc--d.com"), true);
+  t.eqBool("hostname: an A-label", isHostname("xn--9n2bp8q.com"), true);
+  t.eqBool("hostname: an A-label in upper case", isHostname("XN--9N2BP8Q"), true);
+  t.eqBool("hostname: an A-label of one digit", isHostname("xn--X"), false);
+  t.eqBool("hostname: an A-label of one digit after ASCII", isHostname("xn--ab-c"), false);
+  t.eqBool("hostname: a label after an A-label", isHostname("xn--9n2bp8q.a-b"), true);
+  t.eqBool("hostname: the Punycode is not decoded", isHostname("xn--a1"), true);
+  t.eqBool("email: a domain with a reserved label", isEmail("joe@ab--cd.com"), false);
 
   t.eqBool("ipv4: 255", isIpv4("255.255.255.255"), true);
   t.eqBool("ipv4: 256", isIpv4("256.0.0.1"), false);
@@ -168,7 +183,19 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("uri-template: a trailing dot", isUriTemplate("{a.}"), false);
   t.eqBool("uri-template: an empty expression", isUriTemplate("{}"), false);
   t.eqBool("uri-template: an unclosed expression", isUriTemplate("{a"), false);
+  // Every ASCII unit as a literal, against the units RFC 6570 section 2.1 leaves out.
+  let wrong = "";
+  for (let c: i32 = 0; c < 128; c += 1) {
+    const unit: string = String.fromCharCode(c);
+    const literal: boolean = c > 32 && c < 127 && "\"%<>\\^`{|}".indexOf(unit) < 0;
+    if (isUriTemplate(`a${unit}b`) !== literal) {
+      wrong = `${wrong} ${c}`;
+    }
+  }
+  t.eqStr("uri-template: every ASCII unit as a literal", wrong, "");
   t.eqBool("uri-template: a space", isUriTemplate("a b"), false);
+  t.eqBool("uri-template: an apostrophe", isUriTemplate("a'b"), true);
+  t.eqBool("uri-template: an apostrophe in an expression", isUriTemplate("{a'b}"), false);
 
   t.eqBool("regex: a class and a quantifier", isRegex("^[a-z]+\\d{2,3}$"), true);
   t.eqBool("regex: an unclosed group", isRegex("(a"), false);
