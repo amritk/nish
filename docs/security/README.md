@@ -63,7 +63,7 @@ the record that found it. The notes below the table name each such finding.
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
 | `--sandbox` | [sandbox.md](sandbox.md) | `runtime/runtime-sandbox.c`; the wrapper and the scope constants in `src/codegen/emit.ts`; the flag, its refusals and the directory scopes in `src/compile.ts`, `src/driver/options.ts`; the `ffi` widening in `src/driver/compilation.ts`; the spawn handed to the sandbox in `runtime/runtime-os.c` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 0 |
-| io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 20 | 0 / 0 / 0 / 6 ³⁸ |
+| io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 12 / 20 | 0 / 0 / 0 / 6 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/features/shm-window/window.ts`, `src/features/shm-window/emit.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
 | SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 1 / 5 |
 | Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 9 |
@@ -102,7 +102,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
-| **Total** ⁸ | | | **3 / 26 / 147 / 306** | **0 / 1 / 7 / 140** |
+| **Total** ⁸ | | | **3 / 26 / 148 / 306** | **0 / 1 / 7 / 140** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -758,6 +758,8 @@ the record that found it. The notes below the table name each such finding.
     and are not counted as open findings. NURING-71 (Low), a ring slot's
     128-byte record holding the net layer's connection, is decided and moves
     no count; its untested fail-closed branch is not counted as open.
+    NURING-72 (Medium), ready slots a wait dropped for a descriptor on every
+    wait and so never reported, is fixed: fixed +1 Medium.
 39. SHA3-6 (Low), a one-shot's output allocated at the caller's length, and
     SHA3-4 (Low), the f64 absorb path for an array over 2^31 − 1 bytes, which
     no test reaches, are open, and so is SHA3-7 (Low), the sponge functions
