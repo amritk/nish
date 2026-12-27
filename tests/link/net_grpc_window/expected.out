@@ -1,0 +1,47 @@
+PASS  a slow reader: the call is taken
+PASS  a slow reader: nothing leaves on a closed window
+PASS  a slow reader: the answer ends
+PASS  a slow reader: every byte of its messages
+PASS  a slow reader: nothing past the window
+PASS  a slow reader: its status
+PASS  a slow reader: its message
+PASS  four calls at once: all are taken
+PASS  four calls at once: every answer ends
+PASS  four calls at once, call 0: every byte of its messages
+PASS  four calls at once, call 0: nothing past the window
+PASS  four calls at once, call 0: its status
+PASS  four calls at once, call 0: its message
+PASS  four calls at once, call 1: every byte of its messages
+PASS  four calls at once, call 1: nothing past the window
+PASS  four calls at once, call 1: its status
+PASS  four calls at once, call 1: its message
+PASS  four calls at once, call 2: every byte of its messages
+PASS  four calls at once, call 2: nothing past the window
+PASS  four calls at once, call 2: its status
+PASS  four calls at once, call 2: its message
+PASS  four calls at once, call 3: every byte of its messages
+PASS  four calls at once, call 3: nothing past the window
+PASS  four calls at once, call 3: its status
+PASS  four calls at once, call 3: its message
+PASS  after a reset: the first call is taken
+PASS  after a reset: the second call is taken
+PASS  after a reset: the second call has the first one's index
+PASS  after a reset: the second answer ends
+PASS  after a reset: every byte of its messages
+PASS  after a reset: nothing past the window
+PASS  after a reset: its status
+PASS  after a reset: its message
+PASS  after a reset: nothing more of the first
+PASS  after a deadline: the first call is taken
+PASS  after a deadline: the first answer ends
+PASS  after a deadline: every byte of the first one's messages
+PASS  after a deadline: the first one's status
+PASS  after a deadline: the first one has no message
+PASS  after a deadline: the second call is taken
+PASS  after a deadline: the second call has the first one's index
+PASS  after a deadline: the second answer ends
+PASS  after a deadline: every byte of its messages
+PASS  after a deadline: nothing past the window
+PASS  after a deadline: its status
+PASS  after a deadline: its message
+grpc window: 46 passed, 0 failed, 0 skipped
