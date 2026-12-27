@@ -928,18 +928,17 @@ const pgAuthEvent = (code: i32): PgEvent => {
 }
 
 /**
- * Whether the authentication request `code`, with `size` bytes of data, may
+ * Whether the authentication request `event`, with `size` bytes of data, may
  * come in `state`; `unproven` while a ServerSignature is still owed, which
  * AuthenticationOk may not skip.
  */
 const pgCheckAuth = (
   lifecycle: Machine<PgState, PgEvent, PgEffect>,
   state: PgState,
-  code: i32,
+  event: PgEvent,
   unproven: boolean,
   size: i32
 ): i32 => {
-  const event: PgEvent = pgAuthEvent(code)
   if (event === PgEvent.Fail) {
     return state === PgState.Auth ? PG_ERR_AUTH_UNSUPPORTED : PG_ERR_UNEXPECTED
   }
@@ -1442,12 +1441,12 @@ export class PgHandshake {
       if (body < 0 || body > toI32(input.length) - 4) {
         return this.fail()
       }
-      const code: i32 = getI32BE(input, body)
+      const event: PgEvent = pgAuthEvent(getI32BE(input, body))
       const data: i32 = body + 4
-      if (pgCheckAuth(this.lifecycle, this.state, code, !this.proven, pgSpan(data, end)) !== PG_ERR_NONE) {
+      if (pgCheckAuth(this.lifecycle, this.state, event, !this.proven, pgSpan(data, end)) !== PG_ERR_NONE) {
         return this.fail()
       }
-      const moved = this.lifecycle.step(this.state, pgAuthEvent(code))
+      const moved = this.lifecycle.step(this.state, event)
       if (!moved.ok) {
         return this.fail()
       }
@@ -2419,7 +2418,8 @@ export class PgConnection {
    * @param nonce The client nonce: its first 18 bytes are used, base64-encoded.
    * @param lifecycle The value of `pgLifecycle()`, which every connection of a
    *   program can share. A machine built from other rules is not refused, and
-   *   its rules then decide which authentication message is accepted when.
+   *   its rules then decide the order, which can skip the check of the
+   *   server's signature or start the connection ready: pass no other.
    */
   constructor(
     config: PgConfig,
@@ -3035,17 +3035,18 @@ export class PgConnection {
   private authenticate(code: i32, body: i32, end: i32): i32 {
     const lifecycle: Machine<PgState, PgEvent, PgEffect> = this.lifecycle
     const state: PgState = this.state
+    const event: PgEvent = pgAuthEvent(code)
     const refused: i32 = pgCheckAuth(
       lifecycle,
       state,
-      code,
+      event,
       this.serverSignature.length > 0,
       pgSpan(body, end)
     )
     if (refused !== PG_ERR_NONE) {
       return this.fail(refused)
     }
-    const moved = lifecycle.step(state, pgAuthEvent(code))
+    const moved = lifecycle.step(state, event)
     if (!moved.ok) {
       return this.fail(PG_ERR_UNEXPECTED)
     }

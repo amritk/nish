@@ -140,8 +140,6 @@ export const declared = [
   ...["gzip.ll", "main.h", "main.ll", "main.mjs", "postgres-async.ll"].flatMap((file) =>
     rows(["tests/link/std_postgres_async_handshake/main.ts"], file, machineTypes)
   ),
-  ...["main.mjs"].flatMap((file) =>
-    rows(["tests/link/std_postgres_async_tls_panic/main.ts"], file, machineTypes)
-  ),
-  ...["main.h"].flatMap((file) => rows(["tests/link/std_postgres_sslmode/main.ts"], file, machineTypes)),
+  ...rows(["tests/link/std_postgres_async_tls_panic/main.ts"], "main.mjs", machineTypes),
+  ...rows(["tests/link/std_postgres_sslmode/main.ts"], "main.h", machineTypes),
 ]
