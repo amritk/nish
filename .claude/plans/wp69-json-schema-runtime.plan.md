@@ -29,44 +29,44 @@ stages:
     title: WP69 S6 — every format test of the suite run or listed
     goal: Every optional/format test of the pinned JSON-Schema-Test-Suite commit runs; the hostname and uri-template cases that disagree are fixed, and each idn-hostname and idn-email case that still disagrees is listed by name with its reason, with a check that fails on an unlisted one.
     verification: node tests/run.js std_json_format && node tests/run.js std_json_schema && npm run check && npm run lint && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 4235
     todos:
       - id: s6-pack
         content: Repack tests/json-schema-suite-format at the main suite's pinned commit and run every case — see WP69 S6 — every format test of the suite run or listed
-        status: pending
+        status: done
       - id: s6-fix
         content: Fix the 23 hostname cases and the uri-template apostrophe in std/json-format.ts — see WP69 S6 — every format test of the suite run or listed
-        status: pending
+        status: done
       - id: s6-list
         content: List each idn-* case that still disagrees with its reason, fail on an unlisted or a stale entry, and correct docs/security/json.md — see WP69 S6 — every format test of the suite run or listed
-        status: pending
+        status: done
   - id: s7-name-limit
     title: WP69 S7 — the name-length limit, documented and tested
     goal: The guide page names the "a member's name is too long to check" reason, and a test fails when that limit is removed.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 4236
     todos:
       - id: s7-limit
         content: Add the sentence to the guide page, the test that reaches the limit, and take the limit off "Untested guards" in docs/security/json.md — see WP69 S7 — the name-length limit, documented and tested
-        status: pending
+        status: done
   - id: s2-dialects
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2026
     todos:
       - id: s2-table
         content: Add the dialect table and $schema detection to std/json-schema.ts — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
       - id: s2-suites
         content: Pack and pass JSON-Schema-Test-Suite for draft-04, draft-06, draft-07 and 2019-09, skips listed — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
       - id: s2-patterns
         content: Add the pattern hook, and make a refused pattern leave the schema unusable with its pointer and the regex error — see WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
-        status: pending
+        status: done
   - id: s3-refs-file
     title: WP69 S3 — external references and the nish/json-schema-file loader
     goal: compile answers the absolute URIs it is missing, addResource takes each, compile again until none; std/json-schema-file.ts loads file and relative references as YAML or JSON under fs.read, with an optional realpath root.
@@ -158,7 +158,7 @@ Docs in this PR (CLAUDE.md): a doc comment with a `@param` per parameter and `@r
 **Spec:** [#4235](https://github.com/amritk/nish/issues/4235), whose decision is option 1. The main suite is pinned at commit `89e83a74`, and the format pack is older (tag 23.2.0), so 62 of the 90 tests that disagree are not run at all, and the other 28 pass only because `jsuFormats` in `tests/link/std_json_schema/suite.ts` expects them to be valid.
 
 - Repack the format tests at the main suite's pinned commit, so one commit answers for both, and run every case with the suite's own verdict.
-- Fix in `std/json-format.ts`: the 23 `hostname` cases (`"xn--X"` and `"ab--cd"` are accepted today) and the `uri-template` one (`"a'b"` is refused). If a `hostname` case can only be decided by decoding Punycode or by IDNA tables, it is not fixed here: list it with that reason, and say so in the PR body.
+- Fix in `std/json-format.ts`: the 23 `hostname` cases (`"xn--X"` and `"ab--cd"` are accepted today) and the `uri-template` one (`"a'b"` is refused). If a `hostname` case can only be decided by decoding Punycode or by IDNA tables, it is not fixed here: list it with that reason, and say so in the PR body. **Built:** 22 of the 23 are such cases, each an `xn--` label that is well formed and decodes to a name IDNA refuses, so they are listed in `tests/link/std_json_format/disagree.ts`; the rule on `--` third and fourth fixed the other one (`xn--X`). `ab--cd` is not a suite case of `hostname`, and is refused by the same rule.
 - `idn-hostname` and `idn-email` are not implemented (option 2 was not chosen). Each of their cases that disagrees is listed by the test's name with its reason. A check fails on a case that disagrees and is not listed, and on a listed case that no longer disagrees.
 - Correct what the docs say: `docs/security/json.md` ("each verdict is the suite's"), the suite's README, and the guide page where it speaks of `idn-*`. `nish/json-format`'s other callers (typed decode) get the stricter `hostname` too, so its reference and guide text say so.
 
