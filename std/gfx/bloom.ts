@@ -77,9 +77,10 @@ const SCENE_HEIGHT_AT: i32 = 7
 
 /**
  * What both shaders start with: a triangle over the target, and `tap`, which
- * reads the source. `u[0].xy` is the target's size and `u[0].zw` the middle of
- * the last texel the frame drew in the source: under dynamic resolution what
- * lies past it is an older frame's, so a tap stops there.
+ * reads the source. `u[0].xy` is the pixels of the target that all of the
+ * source goes over and `u[0].zw` the middle of the last texel the frame drew
+ * in the source: under dynamic resolution what lies past it is an older
+ * frame's, so a tap stops there.
  */
 const SCREEN: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 8>;
@@ -130,29 +131,24 @@ const UP: string = `
 }
 `
 
-/** Whether `shader` is declared and its WGSL is `length` bytes long. */
-const shaderIs = (shader: i32, length: f64): boolean => {
-  if (shader < 0 || shader >= GFX_MAX_SHADERS || toF64(shader) >= GFX_PASS_STATE[GFX_PASS_SHADERS_AT]) {
-    return false
-  }
-  const at: i32 = shader * GFX_SHADER_INTS
-  return (
-    at >= 0 &&
-    at + 1 < toI32(GFX_PASS_SHADERS.length) &&
-    toF64(GFX_PASS_SHADERS[at + 1]) - toF64(GFX_PASS_SHADERS[at]) === length
-  )
-}
-
 /**
  * The levels this app's `gfxBloomSetup` made, or 0. A process can run a
  * second app, whose targets and shaders start again from 0: the ids kept here
- * are this app's only while they still name the two shaders.
+ * are this app's only while the last shader declared still is, and its WGSL
+ * is as long as the one it was declared with.
  */
-const levelsMade = (): i32 =>
-  shaderIs(GFX_BLOOM[DOWN_AT], toF64(SCREEN.length) + toF64(DOWN.length)) &&
-  shaderIs(GFX_BLOOM[UP_AT], toF64(SCREEN.length) + toF64(UP.length))
-    ? GFX_BLOOM[LEVELS_AT]
-    : 0
+const levelsMade = (): i32 => {
+  const up: i32 = GFX_BLOOM[UP_AT]
+  if (up < 0 || up >= GFX_MAX_SHADERS || toF64(up) >= GFX_PASS_STATE[GFX_PASS_SHADERS_AT]) {
+    return 0
+  }
+  const at: i32 = up * GFX_SHADER_INTS
+  if (at < 0 || at + 1 >= toI32(GFX_PASS_SHADERS.length)) {
+    return 0
+  }
+  const bytes: f64 = toF64(GFX_PASS_SHADERS[at + 1]) - toF64(GFX_PASS_SHADERS[at])
+  return bytes === toF64(SCREEN.length) + toF64(UP.length) ? GFX_BLOOM[LEVELS_AT] : 0
+}
 
 /**
  * Declares what `gfxBloom` draws with: a target of `GFX_FORMAT_RGBA16F` a
@@ -193,19 +189,17 @@ export const gfxBloomSetup = (levels: i32): boolean => {
 /**
  * The middle of the last texel the frame drew on one side of `source`, as a
  * texture coordinate. A pass draws `ceil(active / divisor)` of a side, where
- * `active` is the scene's side at the frame's scale, a whole number.
- * `gfxPassScale()` is the width's, but for the division's last bit, and the
- * height is rounded on its own, so it is known to within `slack` pixels.
- * Taking the slack off leaves the coordinate at the last drawn texel or one
- * short of it, never past it.
+ * `active` is the scene's side at the frame's scale, rounded down. The scale
+ * moves in sixteenths, so at most 15/16 of a pixel is rounded away, and
+ * `gfxPassScale()` is what was left of the width: `slack` is more than the
+ * scene's side at that scale can be over `active`. In a scene at least 16
+ * pixels wide a height never comes out past the last drawn texel, and short of
+ * it by no more than `1 + height / width` of the scene's pixels.
  */
 const lastDrawn = (whole: f64, scene: f64, divisor: f64, slack: f64): f64 => {
-  const scale: f64 = gfxPassScale()
   const drawn: f64 =
-    divisor >= 1.0 && scale < 1.0
-      ? Math.min(Math.max(Math.ceil((scene * scale - slack) / divisor), 1.0), whole)
-      : whole
-  return whole >= 1.0 ? (drawn - 0.5) / whole : 0.5
+    divisor >= 1.0 ? Math.max(Math.ceil((scene * gfxPassScale() - slack) / divisor), 1.0) : whole
+  return (drawn - 0.5) / whole
 }
 
 /**
@@ -217,8 +211,8 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
   if (!gfxPass(target, load, 0.0, 0.0, 0.0, 1.0) || !gfxBind(1, source) || !gfxDraw(shader, 3)) {
     return false
   }
-  const sceneWidth: f64 = Math.max(GFX_PASS_STATE[SCENE_WIDTH_AT], 1.0)
-  const sceneHeight: f64 = Math.max(GFX_PASS_STATE[SCENE_HEIGHT_AT], 1.0)
+  const sceneWidth: f64 = GFX_PASS_STATE[SCENE_WIDTH_AT]
+  const sceneHeight: f64 = GFX_PASS_STATE[SCENE_HEIGHT_AT]
   let width: f64 = sceneWidth
   let height: f64 = sceneHeight
   let divisor: f64 = 1.0
@@ -238,12 +232,13 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
   if (at < 0 || at + 4 >= toI32(GFX_PASS_UNIFORMS.length)) {
     return false
   }
-  GFX_PASS_UNIFORMS[at] = toF32(toF64(gfxPassWidth()))
-  GFX_PASS_UNIFORMS[at + 1] = toF32(toF64(gfxPassHeight()))
+  // A target of a fixed size is drawn whole at every scale, so all of it
+  // goes into the part of the level the frame draws.
+  const share: f64 = divisor >= 1.0 ? 1.0 : gfxPassScale()
+  GFX_PASS_UNIFORMS[at] = toF32(toF64(gfxPassWidth()) * share)
+  GFX_PASS_UNIFORMS[at + 1] = toF32(toF64(gfxPassHeight()) * share)
   GFX_PASS_UNIFORMS[at + 2] = toF32(lastDrawn(width, sceneWidth, divisor, 0.001))
-  GFX_PASS_UNIFORMS[at + 3] = toF32(
-    lastDrawn(height, sceneHeight, divisor, 0.5 + (0.5 * sceneHeight) / sceneWidth)
-  )
+  GFX_PASS_UNIFORMS[at + 3] = toF32(lastDrawn(height, sceneHeight, divisor, 0.95))
   GFX_PASS_UNIFORMS[at + 4] = toF32(threshold)
   return true
 }
