@@ -134,9 +134,10 @@ and the machine calls nothing.
 <scalar-detail title="Building allocates and stepping does not">
 
 `step`, `next`, `effect`, `can`
-and `validEventsMask` allocate nothing; the `std_fsm` section of
-`tests/run.js` reads their emitted IR for any call that could. An `FsmTrace`
-allocates when it is made and in `dump`, and nowhere else.
+and `validEventsMask` allocate nothing. An `FsmTrace` allocates when it is
+made and in `dump`; its `record`, `length` and `at` allocate nothing. The
+`std_fsm` section of `tests/run.js` reads the emitted IR of all eight for any
+call that could.
 
 </scalar-detail>
 
@@ -317,8 +318,8 @@ class Machine<S, E, Eff>
 | `effect(move: u32): Eff` | The effect a move asks for. |
 | `next(move: u32): S` | The state a move leads to. |
 | `step(state: S, event: E): Result<u32, FsmStepError>` | Looks up what `event` does in `state`. It allocates nothing. |
-| `toDot(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The initial state is the one that the arrow from a point leads to. |
-| `toMermaid(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Mermaid `stateDiagram-v2`. The states come first, in the order of their enum, then an arrow from `[*]` to `initial`, then an arrow for each rule, ordered by state and then by event and labelled `event / effect`. The text is the same whatever order the rules were listed in. A character of a name that Mermaid could read as syntax is written as an entity, `_` and `-` among them. |
+| `toDot(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The initial state is the one that the arrow from a point leads to. A quote, a backslash, an `&`, a newline and a NUL in a name are escaped. The rest of the name is written as it is, and how it is drawn is up to Graphviz. |
+| `toMermaid(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Mermaid `stateDiagram-v2`. The states come first, in the order of their enum, then an arrow from `[*]` to `initial`, then an arrow for each rule, ordered by state and then by event and labelled `event / effect`. The text is the same whatever order the rules were listed in. An ASCII character of a name that Mermaid could read as syntax is written as an entity, `_` and `-` among them. The rest of the name is written as it is, and how it is drawn is up to Mermaid. |
 | `validEventsMask(state: S): u64` | Every event that has a rule in `state`, as one word. |
 
 ## Interfaces

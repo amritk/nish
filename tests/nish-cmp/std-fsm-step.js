@@ -10,8 +10,6 @@ export const declared = [
   // by both for their sidecars.
   "tests/link/std_fsm/main.ts",
   "tests/link/std_fsm_f64/main.ts",
-  "tests/link/std_fsm_diag/main.ts",
-  "tests/link/std_fsm_diag_f64/main.ts",
   "tests/link/std_fsm_duplicate/main.ts",
   "tests/link/std_fsm_duplicate_f64/main.ts",
   "tests/link/std_fsm_empty/main.ts",
@@ -20,14 +18,8 @@ export const declared = [
   "tests/link/std_fsm_large_f64/main.ts",
   "tests/link/std_fsm_mask/main.ts",
   "tests/link/std_fsm_mask_f64/main.ts",
-  "tests/link/std_fsm_names/main.ts",
-  "tests/link/std_fsm_names_f64/main.ts",
   "tests/link/std_fsm_no_transition/main.ts",
   "tests/link/std_fsm_no_transition_f64/main.ts",
-  "tests/link/std_fsm_trace_capacity/main.ts",
-  "tests/link/std_fsm_trace_capacity_f64/main.ts",
-  "tests/link/std_fsm_trace_range/main.ts",
-  "tests/link/std_fsm_trace_range_f64/main.ts",
   "tests/link/std_fsm_unreachable/main.ts",
   "tests/link/std_fsm_unreachable_f64/main.ts",
 ].map((program) => ({ program, file: "exit", changelog, why }))

@@ -50,9 +50,10 @@
  *   `capacity` transitions the caller records, for a log.
  *
  * **Building allocates and stepping does not.** `step`, `next`, `effect`, `can`
- * and `validEventsMask` allocate nothing; the `std_fsm` section of
- * `tests/run.js` reads their emitted IR for any call that could. An `FsmTrace`
- * allocates when it is made and in `dump`, and nowhere else.
+ * and `validEventsMask` allocate nothing. An `FsmTrace` allocates when it is
+ * made and in `dump`; its `record`, `length` and `at` allocate nothing. The
+ * `std_fsm` section of `tests/run.js` reads the emitted IR of all eight for any
+ * call that could.
  *
  * **The enums' names are not in the program**, so whatever writes text takes a
  * table of them: a `string[]` whose entry `k` names the member whose
@@ -122,8 +123,9 @@ export enum FsmTraceError {
  * empty string where it stands for itself. DOT gives a meaning to four
  * characters and takes no NUL, which becomes the replacement character that
  * Mermaid draws for it. Mermaid gives a meaning to many and has added more, so
- * only what is known to be plain goes through and the rest is an entity: `-`
- * and `_` are not plain, as its labels are Markdown.
+ * only the ASCII known to be plain goes through and the rest of ASCII is an
+ * entity: `-` and `_` are not plain, as its labels are Markdown. A byte above
+ * 127 stands for itself in both.
  */
 const escapeCode = (c: i32, dot: boolean): string => {
   if (dot) {
@@ -309,8 +311,9 @@ export class Machine<S, E, Eff> {
    * order of their enum, then an arrow from `[*]` to `initial`, then an arrow
    * for each rule, ordered by state and then by event and labelled
    * `event / effect`. The text is the same whatever order the rules were
-   * listed in. A character of a name that Mermaid could read as syntax is
-   * written as an entity, `_` and `-` among them.
+   * listed in. An ASCII character of a name that Mermaid could read as syntax
+   * is written as an entity, `_` and `-` among them. The rest of the name is
+   * written as it is, and how it is drawn is up to Mermaid.
    *
    * @param stateNames The name of each state, by `enumOrdinal`.
    * @param eventNames The name of each event, the same way.
@@ -328,7 +331,9 @@ export class Machine<S, E, Eff> {
 
   /**
    * The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The
-   * initial state is the one that the arrow from a point leads to.
+   * initial state is the one that the arrow from a point leads to. A quote, a
+   * backslash, an `&`, a newline and a NUL in a name are escaped. The rest of
+   * the name is written as it is, and how it is drawn is up to Graphviz.
    *
    * @param stateNames The name of each state, by `enumOrdinal`.
    * @param eventNames The name of each event, the same way.

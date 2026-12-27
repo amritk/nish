@@ -53,17 +53,19 @@ stateDiagram-v2
   state "end" as s0
   state "end" as s1
   state "#32;" as s2
+  state "a#34;b#92;c#38;d#10;#95;" as s3
   [*] --> s1
   s1 --> s2 : say #34;a#58;b#59;#34; #38; #92;n#10;#35;1 / é#95;0#45;9./#60;b#62;#37;#37;#123;#125;
-  s2 --> s0 : in directio#110;#44; change Directio#110; LR / #64;AZ#91;#96;az#123;#0;
+  s2 --> s0 : in directio#110;#44; change Directio#110; LR#44; ddirectio#110; LR / #64;AZ#91;#96;az#123;#0;
 
 digraph {
   start [shape=point];
   s0 [label="end"];
   s1 [label="end"];
   s2 [label=""];
+  s3 [label="a\"b\\c&amp;d\n_"];
   start -> s1;
   s1 -> s2 [label="say \"a:b;\" &amp; \\n\n#1 / é_0-9./<b>%%{}"];
-  s2 -> s0 [label="in direction, change Direction LR / @AZ[`az{&#65533;"];
+  s2 -> s0 [label="in direction, change Direction LR, ddirection LR / @AZ[`az{&#65533;"];
 }
 

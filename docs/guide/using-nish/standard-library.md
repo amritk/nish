@@ -2001,10 +2001,12 @@ On --Short--> Off
 ```
 
 The text of an export depends on the rules and not on the order you listed them
-in, so you can commit it and compare it. A name may hold any printable
-character: the exports escape what the format would read as syntax, so an `_` is
-`#95;` in the Mermaid text and an `_` again in the diagram. `dump` writes names
-as they are.
+in, so you can commit it and compare it. The exports escape the ASCII characters
+of a name that the format would read as syntax, so an `_` is `#95;` in the
+Mermaid text and an `_` again in the diagram. How a name is drawn is up to the
+renderer: Mermaid does not show a blank name or keep two spaces in a row, and
+Mermaid 11 changes some characters outside ASCII. `dump` writes names as they
+are.
 
 The capacity of a trace is a power of two from 2 to 1024, and `fsmTraceNew`
 answers `FsmTraceError.BadCapacity` for anything else. `record` allocates

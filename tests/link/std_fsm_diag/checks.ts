@@ -18,8 +18,8 @@ enum PgState { Auth, ScramFirst, ScramFinal, Starting, Ready, Failed }
 enum PgEvent { AuthOk, AuthSasl, SaslContinue, SaslFinal, ReadyForQuery, Fatal }
 enum PgEffect { None, SendSaslInitial, SendSaslResponse, Fail }
 
-// `Also` is another name for `A`, so the three states take three names.
-enum Odd { A = 1, Also = 1, B = 2, C = 3 }
+// `Also` is another name for `A`, so the four states take four names.
+enum Odd { A = 1, Also = 1, B = 2, C = 3, D = 4 }
 enum Poke { Go, Turn }
 enum Then { Nothing, Something }
 
@@ -42,8 +42,8 @@ const oddNames = (): i32 => {
   if (!built.ok) {
     return 20;
   }
-  const states: string[] = ["end", "end", ""];
-  const events: string[] = ["say \"a:b;\" & \\n\n#1", "in direction, change Direction LR"];
+  const states: string[] = ["end", "end", "", "a\"b\\c&d\n_"];
+  const events: string[] = ["say \"a:b;\" & \\n\n#1", "in direction, change Direction LR, ddirection LR"];
   const effects: string[] = ["é_0-9./<b>%%{}", "@AZ[`az{\0", "one more than the enum has"];
   const mermaid = built.value.toMermaid(states, events, effects);
   const dot = built.value.toDot(states, events, effects);
