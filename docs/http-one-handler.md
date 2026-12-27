@@ -267,9 +267,9 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
 - `trailers` ends a started answer in place of `end`. On HTTP/2 (TLS or h2c),
   after the body's last byte, `Http2Connection.writeTrailers` sends the
   section as one HEADERS frame with END_STREAM. The fields pass the same
-  `httpFieldsCheckOutgoing` as a head. More than `maxResponseFields` resets
-  the stream and answers `HANDLER_DROPPED`, on a HEAD, 204 or 304 answer
-  too. A section larger than the connection's output answers
+  `httpFieldsCheckOutgoing` as a head. More than `maxResponseFields` answers
+  `HANDLER_DROPPED`, on a HEAD, 204 or 304 answer too, and resets the stream
+  if it is still open. A section larger than the connection's output answers
   `HANDLER_SENT`, and the stream is reset later, when `carryTrailers` comes
   to send it. Otherwise a HEAD, 204 or 304 answer sends none. The server
   keeps `names` and `values` themselves until the section is sent, which can

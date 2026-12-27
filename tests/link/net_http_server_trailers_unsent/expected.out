@@ -59,8 +59,10 @@ PASS  h2c, 204: the connection serves the next request
 PASS  h2c, 304: the head alone
 PASS  h2c, 304: HANDLER_SENT
 PASS  h2c, 304: the connection serves the next request
+PASS  h2c, HEAD, 6 declared and none written: that length
 PASS  h2c, HEAD, 6 declared and none written: 200 and that body
 PASS  h2c, HEAD, 6 declared and none written: HANDLER_SENT
+PASS  h2c, 6 declared and written: that length
 PASS  h2c, 6 declared and written: 200 and that body
 PASS  h2c, 6 declared and written: HANDLER_SENT
 PASS  h2c: a trailers call after the first leaves nothing in the arena
@@ -85,12 +87,15 @@ PASS  HTTP/3, 304: the head alone
 PASS  HTTP/3, 304: HANDLER_REFUSED
 PASS  HTTP/3, 304: the connection serves the next request
 PASS  HTTP/3, HEAD, 6 declared and none written: 200 and that body
+PASS  HTTP/3, HEAD, 6 declared and none written: that length
 PASS  HTTP/3, HEAD, 6 declared and none written: HANDLER_REFUSED
 PASS  HTTP/3, HEAD, 6 declared and none written: the connection serves the next request
 PASS  HTTP/3, 6 declared and written: 200 and that body
+PASS  HTTP/3, 6 declared and written: that length
 PASS  HTTP/3, 6 declared and written: HANDLER_REFUSED
 PASS  HTTP/3, 6 declared and written: the connection serves the next request
 PASS  HTTP/3, 0 declared: 200 and that body
+PASS  HTTP/3, 0 declared: that length
 PASS  HTTP/3, 0 declared: HANDLER_REFUSED
 PASS  HTTP/3, 0 declared: the connection serves the next request
 PASS  HTTP/3, a body still waiting: the client gets all of it
@@ -100,4 +105,4 @@ PASS  HTTP/3, a body still waiting: the connection serves the next request
 PASS  HTTP/3, a refused head, then trailers: a bare 500
 PASS  HTTP/3, a refused head, then trailers: the connection serves the next request
 PASS  HTTP/3: a trailers call leaves nothing in the arena
-http server trailers unsent: 102 passed, 0 failed, 0 skipped
+http server trailers unsent: 107 passed, 0 failed, 0 skipped

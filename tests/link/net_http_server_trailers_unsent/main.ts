@@ -60,7 +60,7 @@ const declare = (rig: Rig, d: Declared): void => {
   rig.trailerBody = ascii(d.body)
 }
 
-/** Has the rig's `/trailers` declare and write a body past a new QUIC connection's congestion window; that body. */
+/** Has the rig's `/trailers` declare and write a body longer than an HTTP/3 stream's 32 KiB send buffer, so some of it waits; that body. */
 const declareLong = (rig: Rig): string => {
   let body: string = "a"
   while (body.length < 65536) {
@@ -181,7 +181,10 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     const end: string = d.body === "" ? `HEADERS ${id} end :status=200 ` : `HEADERS ${id} end grpc-status=0 grpc-message=ok`
     c.wire.headers(id, [":method", d.method, ":scheme", "https", ":path", "/trailers", ":authority", "example.com"], H2_FLAG_END_STREAM)
     const got: string = h2cUntil(c, key, end)
-    t.ok(`${label}: 200 and that body`, got.indexOf(end) >= 0 && got.indexOf(`DATA ${id} 6 "hello\n";`) >= 0 === (d.body !== ""))
+    const head: string = `HEADERS ${id} ${d.body === "" ? "end " : ""}:status=200 `
+    // Only HTTP/1.1 names a length in the answer to a HEAD request.
+    t.ok(`${label}: that length`, got.indexOf(` content-length=${d.length};`) >= 0 === (d.method !== "HEAD"))
+    t.ok(`${label}: 200 and that body`, got.indexOf(head) >= 0 && got.indexOf(end) >= 0 && got.indexOf(`DATA ${id} 6 "hello\n";`) >= 0 === (d.body !== ""))
     t.eqI32(`${label}: HANDLER_SENT`, lastCode(rig), HANDLER_SENT)
     id = id + 2
   }
@@ -223,6 +226,7 @@ const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     declare(rig, d)
     const label: string = `HTTP/3, ${d.name}`
     t.ok(`${label}: 200 and that body`, h3Ask(c, key, id, d.method, "/trailers", "200", d.body))
+    t.ok(`${label}: that length`, h3Answer(c.stream(id)).fields.endsWith(` content-length=${d.length}`) === (d.method !== "HEAD"))
     t.eqI32(`${label}: HANDLER_REFUSED`, lastCode(rig), HANDLER_REFUSED)
     t.ok(`${label}: the connection serves the next request`, h3Ask(c, key, id + 4, "GET", "/hello", "200", "hello\n"))
     id = id + 8

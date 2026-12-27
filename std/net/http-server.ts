@@ -4052,8 +4052,8 @@ export class HttpServer {
   /**
    * Ends `r`'s response. `r` is the server's again: it goes back once the
    * carrier has taken every byte. Panics on another server's request, when the
-   * response is not started, or its body is short of the declared length.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * response is not started, and can panic when its body is short of the
+   * declared length. A small answer may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again after this call
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first
@@ -4100,13 +4100,13 @@ export class HttpServer {
    * starts with a body length above 0 or `HTTP1_CHUNKED`, since a head
    * declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the
    * head ended it too, and the trailers are dropped as body bytes are.
-   * Panics on another server's request, when the response is not started,
-   * on a body short of the declared length (on any version, but not on a
-   * HEAD request, a 204 or a 304, nor once the client has gone), and on
-   * HTTP/2 on a head that declared a body length of 0. Fields HTTP/2 refuses (a name that is not a
-   * lowercase token, a value that is not field text, a connection-specific
-   * field, or names and values of different lengths) are not sent: the
-   * stream is reset, unless its head ended it, and `r` is the server's again.
+   * Panics on another server's request and when the response is not started.
+   * It can panic on a body short of the declared length, on any version, and
+   * on HTTP/2 on a head that declared a body length of 0. Fields HTTP/2
+   * refuses (a name that is not a lowercase token, a value that is not field
+   * text, a connection-specific field, or names and values of different
+   * lengths) are not sent: a stream whose body has not ended is reset, and
+   * `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again once the response is sent
@@ -4114,7 +4114,7 @@ export class HttpServer {
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or
    *   stream closed first, or there are more fields than
-   *   `limits.maxResponseFields` and the stream was reset for it, or
+   *   `limits.maxResponseFields`, which resets a stream whose body has not ended, or
    *   `HANDLER_REFUSED` when the carrier refuses the fields, or when the
    *   request came over HTTP/1.1 or HTTP/3 and the response ended without
    *   them (`whyRefused` says which)
