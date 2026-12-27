@@ -2185,6 +2185,7 @@ export const rejectConstRefusedInitializerSections = () => {
         "reject_switch_fallthrough_held",
         "reject_switch_fallthrough_head",
         "reject_switch_fallthrough_loop",
+        "reject_switch_fallthrough_narrow",
       ]
     : []) {
     if (only && !name.includes(only)) {

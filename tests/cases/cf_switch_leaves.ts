@@ -1,7 +1,7 @@
 // Every way a clause ends without a `break` of its own: `panic`, a nested
-// `switch` whose clauses all leave, an endless loop, an `if`/`else` that leaves
-// by both arms, a block, a `continue` and `process.exit`. None of them can run
-// into the clause after it.
+// `switch` with a `default` whose clauses all leave, an endless loop, an
+// `if`/`else` that leaves by both arms, a block, a `continue` and
+// `process.exit`. None of them can run into the clause after it.
 const ends = (n: i32, m: i32): i32 => {
   switch (n) {
     case 0:
