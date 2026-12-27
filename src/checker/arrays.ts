@@ -1084,10 +1084,10 @@ export const checkArrayMethod = (
   const elem = ctx.table.refOf(receiver)
   const spelled = ctx.table.typeName(receiver)
   // `xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` give a bare literal the
-  // element type — but only when the receiver is a plain identifier. stage0 reaches that rule
-  // through `calleeName`, which names `xs.push` and gives up on `b.xs.push`
-  // (its receiver is not an identifier), so `b.xs.push(0)` in f64 mode is an
-  // f64 pushed onto an `i32[]` there and was accepted here
+  // element type — but only when the receiver is a plain identifier. stage0
+  // reaches that rule through `calleeName`, which names `xs.push` and gives up
+  // on `b.xs.push` (its receiver is not an identifier), so `b.xs.push(0)` in
+  // f64 mode is an f64 pushed onto an `i32[]` there and was accepted here
   // (`reject_push_field_literal`, WP19 §A3).
   // A ranged element is the exception (WP31 §6): the range is a sink the
   // pushed value enters, not a width, so it reaches the argument whatever the

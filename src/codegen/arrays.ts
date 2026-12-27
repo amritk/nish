@@ -2232,10 +2232,11 @@ const emitPop = (emitter: Emitter, expr: Node, arr: string, elem: i32): string =
  * `a.includes(v)`: whether there is one, by SameValueZero, so that a `NaN` is
  * found where `indexOf` never finds it (`fcmp ueq` would not do: it also holds
  * where only one side is `NaN`). The probe's own test for `NaN` is made once,
- * before the loop. The scan is
- * emitted here rather than in `runtime.c`, which has a budget and would need
- * one search per element type anyway. The loop counts up to `len` and
- * terminates on its own, which is what keeps `willreturn` sound.
+ * before the loop.
+ *
+ * The scan is emitted here rather than in `runtime.c`, which has a budget and
+ * would need one search per element type anyway. The loop counts up to `len`
+ * and terminates on its own, which is what keeps `willreturn` sound.
  */
 const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn

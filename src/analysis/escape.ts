@@ -1535,7 +1535,8 @@ class EscapeAnalysis {
    * new, and the use in front of it could hand one on where the walk does not
    * follow: an argument (the callee may keep or return an element it reads),
    * `pop`, or anything else but `.length`, `join`, `indexOf`, `includes` and
-   * `push`. An element read, a `for...of`, a local and a `return` are followed already.
+   * `push`. An element read, a `for...of`, a local and a `return` are followed
+   * already.
    */
   handsOutElements(expr: Node): boolean {
     const program = this.unit.program
