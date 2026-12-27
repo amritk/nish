@@ -1,0 +1,940 @@
+// WP113 S7: examples/gfx/demos/courtyard.ts, the courtyard at dusk. The demo
+// is linked natively (kit.link builds under --profile debug) and draws one
+// fixed 320x180 frame, which is matched to its golden grid and held to the
+// frame Chromium draws of courtyard-page.ts, the same scene in a page.
+//
+// Then each part of the picture is shown to be in use. PROBES is one
+// measurement a part, each with a bound the demo's frame keeps. Every copy in
+// COPIES has only that part taken out, and it must break that part's bound
+// and keep every other one, so a copy fails for its own part and not for
+// being different. Culling is held three ways: fewer objects drawn than there
+// are, the same picture with culling off, and a copy that culls too much
+// drawing another picture. Easing is held by the camera's pose against the
+// pose it is going to, and by two frame rates agreeing.
+//
+// Last, the input: --play pushes mouse and finger events, and the --held line
+// says where the camera is going and which spheres were chosen.
+//
+// The kit's budget: one link and COPIES' nine copies, one browser compare,
+// and every run within its frame limit.
+import * as fs from "node:fs"
+import * as path from "node:path"
+import { spawnSync } from "node:child_process"
+import { demoKit } from "../demo-kit.js"
+import { gfxPrefix } from "./game.js"
+
+const DEMOS = path.join("examples", "gfx", "demos")
+const DEMO = path.join(DEMOS, "courtyard.ts")
+const PAGE = path.join(DEMOS, "courtyard-page.ts")
+
+// Each refused before a window opens, with the flag named: out of range, not
+// a number, no value; and for --play not whole events, a gap, a kind past the
+// last, a kind between two, and one event past the 80 there is room for.
+const BAD_FLAGS = [
+  ["--frame-ms", "0"],
+  ["--frame-ms", "-5"],
+  ["--frame-ms", "1001"],
+  ["--frame-ms", "x"],
+  ["--frame-ms"],
+  ["--play", "1,2"],
+  ["--play", "1,0,0,,5"],
+  ["--play", "1,0,0,x,5"],
+  ["--play", "1,0,0,100001,5"],
+  ["--play", "1,0,0,-100001,5"],
+  ["--play", "1,-1,0,1,1"],
+  ["--play", "1,8,0,1,1"],
+  ["--play", "1,0.5,0,1,1"],
+  ["--play", Array(81).fill("1,1,0,1,1").join()],
+  ["--play"],
+]
+
+// The frame read back: the camera's first pose, one fixed step in. Its 64x36
+// grid of 5 by 5 pixel cells is the mean of 25 pixels, so a device's rounding
+// moves a cell by a few; the bound leaves the nave's room for Metal and WARP.
+const SIZE = ["--offscreen", "--size", "320x180", "--time", "0"]
+const FRAME = [...SIZE, "--frames", "1", "--held", "--grid", "--rgba"]
+const GRID_TOLERANCE = 8
+// How far the browser's frame may sit from the native one's. An edge between
+// two shapes, a joint between two tiles or a point of the reflection in a
+// sphere falls to one side on one device and to the other on the next: the
+// worst of them is 109 apart between SwiftShader and lavapipe. So the bound on
+// one pixel only catches a frame drawn wrong as a whole. The mean distance (1.4
+// between those two) and the share of pixels more than NEAR apart (0.011) hold
+// the frame close, and a copy without one part of the picture is past both.
+const COMPARE_TOLERANCE = 160
+const MEAN_MOST = 2
+const NEAR = 12
+const FAR_SHARE = 0.02
+
+/** How bright a pixel is. */
+const brightness = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+/** Red's share of a pixel, in hundredths: the picture's colour with its shading divided out. */
+const redness = ([r, g, b]) => (100 * r) / Math.max(1, r + g + b)
+
+/** A 320x180 RGBA frame's pixels in a box, a row an array; x1 and y1 are one past the last. */
+const boxOf = (frame, [x0, y0, x1, y1]) =>
+  Array.from({ length: y1 - y0 }, (_, row) =>
+    Array.from({ length: x1 - x0 }, (_unused, column) => {
+      const at = ((y0 + row) * 320 + x0 + column) * 4
+      return frame.slice(at, at + 3)
+    })
+  )
+
+const meanOf = (values) => values.reduce((sum, v) => sum + v, 0) / values.length
+
+/** The mean brightness of a box. */
+const meanIn = (frame, box) => meanOf(boxOf(frame, box).flat().map(brightness))
+
+/** The brightest pixel of a box. */
+const mostIn = (frame, box) => Math.max(...boxOf(frame, box).flat().map(brightness))
+
+/** How much `of` changes from a pixel to the next across and down a box, on average. */
+const roughIn = (frame, box, of) => {
+  const rows = boxOf(frame, box).map((row) => row.map(of))
+  const steps = rows.flatMap((row, y) =>
+    row.flatMap((v, x) => [
+      ...(x > 0 ? [Math.abs(v - row[x - 1])] : []),
+      ...(y > 0 ? [Math.abs(v - rows[y - 1][x])] : []),
+    ])
+  )
+  return meanOf(steps)
+}
+
+// One measurement for each part of the picture, on the 320x180 frame. `keeps`
+// is the demo's bound; beside each is what lavapipe measured for the demo,
+// the nearest any other copy came, and the copy without that part. A bound
+// sits about half way, so a device's rounding does not reach it.
+const PROBES = {
+  // The bricks' colours on the lit left wall: 1.03, 1.03, 0.13.
+  images: { of: (f) => roughIn(f, [22, 42, 50, 53], redness), keeps: (v) => v > 0.5 },
+  // The tiles' joints at the front of the floor: 14.2, 11.4, 8.8.
+  bumps: { of: (f) => roughIn(f, [78, 136, 102, 152], brightness), keeps: (v) => v > 10 },
+  // The sun's shine on the middle sphere over its shaded side: 135, 133, 50.
+  light: {
+    of: (f) => mostIn(f, [164, 80, 180, 96]) - meanIn(f, [144, 72, 158, 84]),
+    keeps: (v) => v > 90,
+  },
+  // The left wall in a shadow over the same wall lit: 0.54, 0.56, 1.02.
+  shadow: {
+    of: (f) => meanIn(f, [28, 57, 50, 59]) / meanIn(f, [28, 46, 50, 52]),
+    keeps: (v) => v < 0.75,
+  },
+  // The wall by a lamp's globe over the wall farther from it: 16.6, 15.6, -2.5.
+  bloom: {
+    of: (f) => meanIn(f, [287, 60, 291, 65]) - meanIn(f, [299, 60, 304, 65]),
+    keeps: (v) => v > 7,
+  },
+}
+
+// Each copy: the part it loses, what is done to it, the file and the edits.
+// The first five lose the part PROBES names.
+const SCENE = "courtyard-scene.ts"
+const CAMERA = "courtyard-camera.ts"
+const POSES = [
+  ["YAW", "yaw"],
+  ["PITCH", "pitch"],
+  ["DIST", "dist"],
+]
+const COPIES = [
+  {
+    name: "images",
+    what: "its pictures read at their smallest level, one colour each",
+    target: SCENE,
+    edits: [
+      [
+        "let picture = textureSample(colours, repeating, in.uv, layer);",
+        "let picture = textureSampleLevel(colours, repeating, in.uv, layer, 9.0);",
+      ],
+    ],
+  },
+  {
+    name: "bumps",
+    what: "its bumps left out",
+    target: SCENE,
+    edits: [["let normal = gfxBump(flat, in.place, in.uv, bump.xyz);", "let normal = flat;"]],
+  },
+  {
+    name: "light",
+    what: "a flat share of the colour for the sun's light",
+    target: SCENE,
+    edits: [
+      [
+        "var light = gfxLight(normal, toEye, sun.xyz, colour, rough, metal) * warm",
+        "var light = 0.3 * colour * warm",
+      ],
+    ],
+  },
+  {
+    name: "shadow",
+    what: "every point lit by the sun",
+    target: SCENE,
+    edits: [
+      [
+        "let shade = gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w);",
+        "let shade = max(1.0, gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w));",
+      ],
+    ],
+  },
+  {
+    name: "bloom",
+    what: "none of the bloom added",
+    target: SCENE,
+    edits: [["glow >= 0 ? BLOOM_SHARE : 0.0", "0.0"]],
+  },
+  {
+    name: "culling",
+    what: "every object drawn",
+    target: SCENE,
+    edits: [["STATE[WHOLE] !== 0.0", "STATE[WHOLE] !== 2.0"]],
+  },
+  {
+    name: "culling-too-much",
+    what: "one object in four never drawn",
+    target: SCENE,
+    edits: [["COURTYARD_REACH, i)", "COURTYARD_REACH, i) & 7"]],
+  },
+  {
+    name: "easing",
+    what: "its camera put at its goal at once",
+    target: CAMERA,
+    edits: POSES.map(([at, goal]) => [
+      `dampTo(COURTYARD_CAMERA[COURTYARD_${at}], ${goal}, FOLLOW, dt)`,
+      goal,
+    ]),
+  },
+  {
+    name: "easing-by-the-frame",
+    what: "its camera eased by a fifth a frame, not by the second",
+    target: CAMERA,
+    edits: POSES.map(([at, goal]) => [
+      `dampTo(COURTYARD_CAMERA[COURTYARD_${at}], ${goal}, FOLLOW, dt)`,
+      `COURTYARD_CAMERA[COURTYARD_${at}] + (${goal} - COURTYARD_CAMERA[COURTYARD_${at}]) * 0.2`,
+    ]),
+  },
+]
+
+// The camera's first pose: its yaw, pitch and distance.
+const POSE = [-0.62, 0.17, 10.5]
+
+// A drag 40 pixels across and 10 down with the wheel turned after it. The
+// goal is then about 0.7 round, 0.18 up and 2.7 nearer.
+const DRAG = [
+  [1, 0, 0, 160, 20],
+  [2, 1, 0, 200, 30],
+  [3, 2, 0, 200, 30],
+  [4, 3, 0, 0, -120],
+]
+/** Where the camera is after DRAG: an event a frame, or all of it in the frame `every`. */
+const eased = (exe, kit, every, frames, ms) =>
+  held(
+    kit.run(exe, [
+      ...SIZE,
+      "--held",
+      "--frames",
+      String(kit.frames(frames)),
+      "--frame-ms",
+      String(ms),
+      "--play",
+      DRAG.map(([frame, ...rest]) => [every ?? frame, ...rest].join()).join(),
+    ])
+  )
+
+// What sits where at the first pose, in pixels of the 320x180 frame: the
+// middle sphere, the wall well above every sphere, and a floor's stretch.
+const BALL = [159, 91]
+const WALL = [135, 20]
+
+// Each input case: its name, its events, and what the camera's goal and the
+// chosen spheres come to. MOVED is a goal that turned, and STILL is one no
+// further from where it began than the camera's own slow orbit takes it. A tap
+// may slip by 0.03 of the window's shorter side, 5.4 pixels here.
+const MOVED = "turned"
+const STILL = "at rest"
+const INPUTS = [
+  [
+    "a click on a sphere chooses it",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
+    ],
+    STILL,
+    1,
+  ],
+  [
+    "a click beside every sphere chooses none",
+    [
+      [1, 0, 0, ...WALL],
+      [2, 2, 0, ...WALL],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a mouse drag that ends on a sphere turns the view and chooses none",
+    [
+      [1, 0, 0, 60, 91],
+      [2, 1, 0, 110, 91],
+      [3, 1, 0, ...BALL],
+      [4, 2, 0, ...BALL],
+    ],
+    MOVED,
+    0,
+  ],
+  [
+    "a mouse drag from a sphere and back to it chooses none",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 1, 0, 60, 91],
+      [3, 1, 0, ...BALL],
+      [4, 2, 0, ...BALL],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a mouse that moves with no button down turns nothing",
+    [
+      [1, 1, 0, 60, 91],
+      [2, 1, 0, 200, 30],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger's tap on a sphere chooses it",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 6, 7, ...BALL],
+    ],
+    STILL,
+    1,
+  ],
+  [
+    "a finger's tap that slips 3 pixels still chooses",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 5, 7, 162, 91],
+      [3, 6, 7, 162, 91],
+    ],
+    null,
+    1,
+  ],
+  [
+    "a finger's tap shorter than a frame chooses",
+    [
+      [1, 4, 7, ...BALL],
+      [1, 6, 7, ...BALL],
+    ],
+    STILL,
+    1,
+  ],
+  [
+    "a finger's tap beside every sphere chooses none",
+    [
+      [1, 4, 7, ...WALL],
+      [2, 6, 7, ...WALL],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger's drag turns the view",
+    [
+      [1, 4, 1, 160, 20],
+      [2, 5, 1, 200, 30],
+      [3, 6, 1, 200, 30],
+    ],
+    MOVED,
+    0,
+  ],
+  [
+    "a finger's drag that ends on a sphere turns the view and chooses none",
+    [
+      [1, 4, 7, 60, 91],
+      [2, 5, 7, 110, 91],
+      [3, 5, 7, ...BALL],
+      [4, 6, 7, ...BALL],
+    ],
+    MOVED,
+    0,
+  ],
+  [
+    // Closer together than a tap may slip, so only their number tells.
+    "two fingers side by side on a sphere choose none",
+    [
+      [1, 4, 1, ...BALL],
+      [1, 4, 2, 162, 91],
+      [2, 6, 2, 162, 91],
+      [3, 6, 1, ...BALL],
+    ],
+    null,
+    0,
+  ],
+  [
+    "a button held while the window loses focus is let go: it turns nothing after, and chooses none",
+    [
+      [1, 0, 0, ...BALL],
+      [2, 7, 0, 0, 0],
+      [3, 7, 1, 0, 0],
+      [4, 1, 0, 60, 91],
+      [5, 1, 0, ...BALL],
+      [6, 2, 0, ...BALL],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a finger held while the window loses focus is let go: it turns nothing after, and chooses none",
+    [
+      [1, 4, 7, ...BALL],
+      [2, 7, 0, 0, 0],
+      [3, 7, 1, 0, 0],
+      [4, 5, 7, 60, 91],
+      [5, 6, 7, 60, 91],
+    ],
+    STILL,
+    0,
+  ],
+  [
+    "a tap the system also sends as a mouse click chooses once",
+    [
+      [1, 4, 7, ...BALL],
+      [1, 0, 0, ...BALL],
+      [2, 6, 7, ...BALL],
+      [2, 2, 0, ...BALL],
+    ],
+    STILL,
+    1,
+  ],
+]
+
+// The sizes a window may be dragged to: as narrow, as short and as small as
+// it goes, and wider than any screen is tall for.
+const SIZES = ["320x20", "20x320", "1x1", "2000x10"]
+
+/** The --held line a run printed, or null. */
+const held = (ran) => {
+  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith('{"ready"'))
+  try {
+    return line ? JSON.parse(line) : null
+  } catch {
+    return null
+  }
+}
+
+/** The harness's line a run printed, or null. */
+const benched = (ran) => {
+  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith('{"demo"'))
+  try {
+    return line ? JSON.parse(line) : null
+  } catch {
+    return null
+  }
+}
+
+/** How far apart two poses are, at most, over yaw, pitch and distance. */
+const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+
+/** The --rgba line a run printed, as bytes, or an empty array. */
+const rgbaOf = (ran) => {
+  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith("rgba "))
+  return line ? [...Buffer.from(line.slice(5), "hex")] : []
+}
+
+/** How far two RGBA frames of one size sit apart: the mean distance of their r, g and b bytes (alpha is left out, both frames being opaque), and the share of pixels with a color channel more than NEAR apart. */
+const distance = (a, b) => {
+  if (a.length !== b.length || a.length === 0) {
+    return { mean: Number.POSITIVE_INFINITY, far: 1 }
+  }
+  let sum = 0
+  let far = 0
+  for (let i = 0; i < a.length; i += 4) {
+    let most = 0
+    for (let c = 0; c < 3; c++) {
+      const d = Math.abs(a[i + c] - b[i + c])
+      sum += d
+      most = Math.max(most, d)
+    }
+    if (most > NEAR) {
+      far++
+    }
+  }
+  return { mean: sum / ((a.length / 4) * 3), far: far / (a.length / 4) }
+}
+
+/** The grid lines a run printed: every line of `r,g,b` cells. */
+const gridOf = (ran) =>
+  (ran?.stdout ?? "")
+    .split("\n")
+    .filter((l) => /^\d+,\d+,\d+( |$)/.test(l))
+    .join("\n")
+
+/** courtyard-page.ts built for wasm32 and drawn by nish/page/gfx in Chromium: its pixels, or why there are none. */
+const browserFrame = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip(
+      "gfx: clang or wasm-ld not on PATH, so examples/gfx/demos/courtyard-page.ts is not built for the browser"
+    )
+    return null
+  }
+  const dir = path.join(buildDir, "gfx-courtyard-web")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const compiled = spawnSync(
+    nish,
+    [PAGE, "--target", "wasm32", "--emit-dts", path.join(dir, "main.d.ts"), "-o", `${dir}${path.sep}`],
+    { cwd: root, encoding: "utf8" }
+  )
+  const lls = compiled.status === 0 ? fs.readdirSync(dir).filter((f) => f.endsWith(".ll")) : []
+  const linked =
+    compiled.status === 0
+      ? spawnSync(
+          "bash",
+          [
+            path.join(root, "scripts", "build.sh"),
+            ...lls.map((f) => path.join(dir, f)),
+            path.join(root, "runtime", "runtime-wasm.c"),
+            "-o",
+            path.join(dir, "main.wasm"),
+            "--profile",
+            "wasm-host",
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+      : compiled
+  check(
+    "gfx: examples/gfx/demos/courtyard-page.ts builds for wasm32 with its loader",
+    linked.status === 0 && fs.existsSync(path.join(dir, "main.wasm")),
+    shown(linked)
+  )
+  if (linked.status !== 0) {
+    return null
+  }
+  const read = spawnSync(
+    process.execPath,
+    [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx", "--frames", "3", "--after", "drawn"],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so examples/gfx/demos/courtyard-page.ts is not drawn in the browser`)
+    return null
+  }
+  if (answer.adapter === false) {
+    skip(
+      "gfx: no GPU adapter answered (Chromium's WebGPU), so examples/gfx/demos/courtyard-page.ts is not drawn in the browser"
+    )
+    return null
+  }
+  const pixels = answer.pixels ?? []
+  const scenes = /^ready 1 scenes (\d+) objects (\d+)$/.exec(String(answer.answered ?? ""))
+  check(
+    "gfx: nish/page/gfx builds examples/gfx/demos/courtyard-page.ts's scene and draws the courtyard with no device error",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      scenes !== null &&
+      Number(scenes[1]) >= 3,
+    JSON.stringify({ ...answer, pixels: pixels.length })
+  )
+  return pixels
+}
+
+/** The probes `frame` breaks, each with what it measured. */
+const broken = (frame) =>
+  Object.entries(PROBES)
+    .map(([name, probe]) => [name, probe.of(frame)])
+    .filter(([name, value]) => !PROBES[name].keeps(value))
+
+/** Whether the camera is put behind its goal and gets there, and what it measured. */
+const easesIn = (exe, kit) => {
+  const early = eased(exe, kit, null, 6, 16)
+  const late = eased(exe, kit, null, 60, 16)
+  // A sixtieth of a second a frame: two frames after the wheel the camera has
+  // most of the way to go, and a second later it is there.
+  const behind = early !== null && apart(early.pose, early.goal) > 0.5
+  const there = late !== null && apart(late.pose, late.goal) < 0.01
+  return { behind, there, shown: JSON.stringify({ early, late }) }
+}
+
+/** How far apart the camera is after the same half second at 60 frames a second and at 30. */
+const ratesApart = (exe, kit) => {
+  // The first frame is one step long, so the events come at the same time:
+  // after one frame of 32 ms, or two of 16.
+  const fast = eased(exe, kit, 2, 30, 16)
+  const slow = eased(exe, kit, 1, 15, 32)
+  return fast === null || slow === null ? Number.POSITIVE_INFINITY : apart(fast.pose, slow.pose)
+}
+// The pose one half second in: 0.00003 apart eased by the second, 0.2 by the frame.
+const RATES_APART = 0.01
+
+/** The held line after `frames` frames of `ms` with `events` pushed. */
+const playedFor = (exe, kit, frames, ms, events) =>
+  held(
+    kit.run(exe, [
+      ...SIZE,
+      "--held",
+      "--frames",
+      String(kit.frames(frames)),
+      "--frame-ms",
+      String(ms),
+      ...(events.length === 0 ? [] : ["--play", events.join()]),
+    ])
+  )
+
+/** A drag of `down` pixels, then the wheel by `wheel`, which is positive towards the person and backs away. */
+const pulled = (down, wheel) => [
+  [1, 0, 0, 100, 0],
+  [2, 1, 0, 100, down],
+  [3, 2, 0, 100, down],
+  [4, 3, 0, 0, wheel],
+]
+
+/** What the camera may not do, whatever the input and however long a frame takes. */
+const cameraChecks = (helpers, kit, exe) => {
+  const { check } = helpers
+  const long = eased(exe, kit, null, 6, 1000)
+  const longest = eased(exe, kit, null, 6, 50)
+  check(
+    "gfx: a frame of a second moves the courtyard's camera as one of 50 ms does",
+    long !== null && longest !== null && apart(long.pose, longest.pose) === 0,
+    JSON.stringify({ long, longest })
+  )
+
+  // The goal's second number is the pitch and its third the distance.
+  for (const [name, events, pitch, dist] of [
+    ["down and the wheel up stop at the highest, nearest", pulled(9000, -90000), 0.95, 6],
+    ["up and the wheel down stop at the lowest, farthest", pulled(-9000, 90000), 0.1, 12],
+  ]) {
+    const h = playedFor(exe, kit, 6, 16, events)
+    check(
+      `gfx: in the courtyard a long drag ${name} view`,
+      h !== null && apart(h.goal.slice(1), [pitch, dist]) < 1e-6,
+      JSON.stringify(h)
+    )
+  }
+
+  // It turns 0.09 of a radian a second, which fades in over the first one. A
+  // drag that has just ended is left alone for three.
+  const alone = playedFor(exe, kit, 100, 50, [])
+  const [soon, before, after] = [10, 55, 115].map((frames) => playedFor(exe, kit, frames, 50, pulled(0, 0)))
+  const turned = (from, to) => (from === null || to === null ? Number.NaN : to.goal[0] - from.goal[0])
+  check(
+    "gfx: the courtyard's camera turns by itself from the start, and again three seconds after a drag",
+    alone !== null &&
+      alone.goal[0] + 0.62 > 0.3 &&
+      Math.abs(turned(soon, before)) < 1e-6 &&
+      turned(before, after) > 0.1,
+    JSON.stringify({ alone, soon, before, after })
+  )
+}
+
+/** The copies: each breaks what it lost, and keeps every other part. */
+const copyChecks = (helpers, kit, env, own) => {
+  const { check, shown } = helpers
+  for (const { name, what, target, edits } of COPIES) {
+    const { exe, why } = kit.mutant(name, { from: DEMOS, program: "courtyard.ts", target, edits }, env)
+    const ran = exe === null ? null : kit.run(exe, FRAME)
+    const frame = rgbaOf(ran)
+    const h = held(ran)
+    const said = `gfx: a courtyard with ${what}`
+    if (frame.length === 0 || h === null) {
+      check(`${said} links and draws`, false, ran === null ? why : shown(ran))
+      continue
+    }
+    const lost = broken(frame)
+    const parts = PROBES[name] === undefined ? [] : [name]
+    check(
+      parts.length === 0
+        ? `${said} keeps every part of the picture`
+        : `${said} fails for its ${name} and nothing else`,
+      lost.map(([part]) => part).join() === parts.join(),
+      JSON.stringify(
+        Object.fromEntries(Object.entries(PROBES).map(([part, probe]) => [part, probe.of(frame)]))
+      )
+    )
+    if (parts.length > 0) {
+      const { mean, far } = distance(frame, own.whole)
+      check(
+        `${said} is further from the demo's frame than the browser's may be`,
+        mean > MEAN_MOST && far > FAR_SHARE,
+        `mean ${mean}, share ${far}`
+      )
+    }
+    if (name === "culling") {
+      check(`${said} is told by its count`, h.drawn === h.total && h.total === own.total, JSON.stringify(h))
+    } else if (name === "culling-too-much") {
+      check(`${said} draws another picture`, distance(frame, own.whole).far > FAR_SHARE, `${h.drawn} drawn`)
+    } else if (name === "easing") {
+      const { behind, there, shown: line } = easesIn(exe, kit)
+      check(`${said} is never behind it`, !behind && there, line)
+    } else if (name === "easing-by-the-frame") {
+      const far = ratesApart(exe, kit)
+      check(
+        `${said} is elsewhere at another frame rate`,
+        Number.isFinite(far) && far > RATES_APART,
+        `${far} apart`
+      )
+    }
+  }
+}
+
+/** What the mouse and the fingers do, by the --held line. */
+const inputChecks = ({ check }, kit, exe) => {
+  const play = (events, frames = 8) =>
+    held(
+      kit.run(exe, [
+        ...SIZE,
+        "--held",
+        "--frames",
+        String(kit.frames(frames)),
+        "--frame-ms",
+        "16",
+        "--play",
+        events.flat().join(),
+      ])
+    )
+  for (const [name, events, goal, chosen] of INPUTS) {
+    const h = play(events)
+    const round = h === null ? 0 : Math.abs(h.goal[0] - POSE[0])
+    check(
+      `gfx: in the courtyard ${name}`,
+      h !== null &&
+        h.chosen === chosen &&
+        (goal !== MOVED || round > 0.3) &&
+        (goal !== STILL || apart(h.goal, POSE) < 0.01),
+      JSON.stringify(h)
+    )
+  }
+  // Turned, lowered to the ground and drawn back, the camera sees sphere 3 over
+  // the edge of a stone block: the first pixel is on the sphere's middle, the
+  // second on the block, with the sphere's foot behind it.
+  const over = (x, y) =>
+    play(
+      [
+        [1, 0, 0, 20, 60],
+        [2, 1, 0, 282, 0],
+        [3, 2, 0, 282, 0],
+        [4, 3, 0, 0, 480],
+        [58, 0, 0, x, y],
+        [58, 2, 0, x, y],
+      ],
+      64
+    )
+  const seen = over(219, 101)
+  const behind = over(219, 109)
+  check(
+    "gfx: a click on a courtyard sphere past a block chooses it, and one on the block before it does not",
+    seen !== null && behind !== null && seen.chosen === 1 && behind.chosen === 0,
+    `${JSON.stringify(seen)} ${JSON.stringify(behind)}`
+  )
+  const wheel = play([[1, 3, 0, 0, -120]])
+  check(
+    "gfx: a wheel turned up brings the courtyard's camera nearer, and turns nothing",
+    wheel !== null &&
+      wheel.goal[2] < POSE[2] - 1 &&
+      Math.abs(wheel.goal[0] - POSE[0]) < 0.01 &&
+      wheel.goal[1] === POSE[1] &&
+      wheel.chosen === 0,
+    JSON.stringify(wheel)
+  )
+  const pinch = play([
+    [1, 4, 1, 100, 91],
+    [1, 4, 2, 220, 91],
+    [2, 5, 2, 260, 91],
+    [3, 6, 2, 260, 91],
+    [3, 6, 1, 100, 91],
+  ])
+  check(
+    "gfx: two fingers moved apart bring the courtyard's camera nearer by as much, and turn nothing",
+    pinch !== null &&
+      apart(pinch.goal, [POSE[0], POSE[1], (POSE[2] * 120) / 160]) < 0.001 &&
+      pinch.chosen === 0,
+    JSON.stringify(pinch)
+  )
+  // Frame 40 is 0.6 s after the first click, and 80 as long after the second.
+  const lit = play(
+    [
+      [1, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
+    ],
+    40
+  )
+  const out = play(
+    [
+      [1, 0, 0, ...BALL],
+      [2, 2, 0, ...BALL],
+      [40, 0, 0, ...BALL],
+      [41, 2, 0, ...BALL],
+    ],
+    100
+  )
+  check(
+    "gfx: a sphere chosen in the courtyard glows, no other does, and chosen again it stops",
+    lit !== null &&
+      out !== null &&
+      lit.glows[0] > 1 &&
+      lit.glows.slice(1).every((glow) => glow === 0) &&
+      out.chosen === 2 &&
+      out.glows[0] < 0.1,
+    JSON.stringify({ lit, out })
+  )
+}
+
+/** The demo's flags, its frame, its parts, its input, and the browser's frame. */
+const demoChecks = (helpers, kit, env) => {
+  const { check, skip, shown } = helpers
+  const { exe, result } = kit.link(DEMO, env)
+  check("gfx: examples/gfx/demos/courtyard.ts links natively", exe !== null, shown(result))
+  if (exe === null) {
+    return
+  }
+  for (const flags of BAD_FLAGS) {
+    const refused = kit.run(exe, ["--offscreen", ...flags])
+    const line = flags.join(" ")
+    check(
+      `gfx: courtyard ${line.length > 40 ? `${flags[0]} with 81 events` : line} is refused with its reason`,
+      refused.status === 2 && refused.stdout === "" && refused.stderr.includes(flags[0]),
+      shown(refused)
+    )
+  }
+  const ran = kit.run(exe, FRAME)
+  if (ran.status === 77) {
+    skip("gfx: no GPU adapter answered, so examples/gfx/demos/courtyard.ts is not drawn")
+    return
+  }
+  const frame = rgbaOf(ran)
+  const h = held(ran)
+  check(
+    "gfx: the courtyard is made and draws its first frame",
+    ran.status === 0 &&
+      h !== null &&
+      h.ready === 1 &&
+      h.scenes === 1 &&
+      frame.length > 0 &&
+      apart(h.pose, POSE) < 0.001,
+    shown({ ...ran, stdout: JSON.stringify(h) })
+  )
+  if (frame.length === 0 || h === null) {
+    return
+  }
+  const grid = kit.grid("courtyard", gridOf(ran), GRID_TOLERANCE)
+  check("gfx: the courtyard's first frame matches tests/gfx/grids/courtyard.txt", grid === null, grid)
+  check(
+    "gfx: the courtyard's frame shows its images, bumps, light, shadow and bloom",
+    broken(frame).length === 0,
+    JSON.stringify(broken(frame))
+  )
+
+  // Culling: from the first pose, inside the court with half of it behind,
+  // and from the pose a drag leaves, which sees other objects.
+  const turned = ["--frames", "20", "--frame-ms", "32", "--play", "1,0,0,60,91,2,1,0,150,111,3,2,0,150,111"]
+  const whole = []
+  for (const [name, args] of [
+    ["at its first pose", ["--frames", "1"]],
+    ["turned by a drag", turned],
+  ]) {
+    const some = kit.run(exe, [...SIZE, "--held", "--rgba", ...args])
+    const every = kit.run(exe, [...SIZE, "--held", "--rgba", ...args, "--cull-off"])
+    const [a, b] = [held(some), held(every)]
+    const pixels = rgbaOf(every)
+    whole.push({ pixels, drawn: a?.drawn })
+    check(
+      `gfx: the courtyard ${name} draws under half of its more than 500 objects, and the picture all of them make`,
+      a !== null &&
+        b !== null &&
+        a.total >= 500 &&
+        a.drawn > 0 &&
+        a.drawn < a.total / 2 &&
+        b.drawn === b.total &&
+        pixels.length > 0 &&
+        distance(rgbaOf(some), pixels).mean === 0,
+      JSON.stringify({ some: a, every: b, apart: distance(rgbaOf(some), pixels) })
+    )
+  }
+  check(
+    "gfx: the courtyard's two poses are of different pictures, with different counts",
+    whole[0].drawn !== whole[1].drawn && distance(whole[0].pixels, whole[1].pixels).far > 0.1,
+    `${whole[0].drawn} and ${whole[1].drawn} drawn`
+  )
+
+  const { behind, there, shown: line } = easesIn(exe, kit)
+  check(
+    "gfx: the courtyard's camera follows a drag and the wheel behind its goal, and gets there",
+    behind && there,
+    line
+  )
+  const far = ratesApart(exe, kit)
+  check(
+    "gfx: the courtyard's camera is in one place at 60 and at 30 frames a second",
+    far < RATES_APART,
+    `${far} apart`
+  )
+
+  cameraChecks(helpers, kit, exe)
+  copyChecks(helpers, kit, env, { total: h.total, whole: whole[0].pixels })
+  inputChecks(helpers, kit, exe)
+
+  // A click and a finger's tap are in it, so the input's path is counted too.
+  const bench = benched(
+    kit.run(exe, [
+      "--offscreen",
+      "--size",
+      kit.sizes.behaviour.join("x"),
+      "--bench",
+      "0",
+      "--frames",
+      String(kit.frames(60)),
+      "--play",
+      "5,0,0,8,4,6,2,0,8,4,9,4,1,8,4,10,5,1,12,4,11,6,1,12,4",
+    ])
+  )
+  check(
+    "gfx: a frame of the courtyard after the first leaves no arena bytes behind (allocsPerFrame 0)",
+    bench !== null && bench.allocsPerFrame === 0,
+    JSON.stringify(bench)
+  )
+  for (const size of SIZES) {
+    const odd = kit.run(exe, ["--offscreen", "--size", size, "--time", "0", "--frames", "2", "--held"])
+    const o = held(odd)
+    check(
+      `gfx: the courtyard draws at ${size}`,
+      odd.status === 0 && o !== null && o.ready === 1 && o.scenes === 2 && o.pose.every(Number.isFinite),
+      shown(odd)
+    )
+  }
+
+  const pixels = browserFrame(helpers)
+  if (pixels === null) {
+    return
+  }
+  const wrong = kit.compare(pixels, frame, COMPARE_TOLERANCE)
+  const { mean, far: share } = distance(pixels, frame)
+  check(
+    "gfx: the browser's courtyard is the native one within its device's rounding",
+    wrong === null && mean <= MEAN_MOST && share <= FAR_SHARE,
+    `${wrong ?? "no pixel past the bound"}; mean ${mean}, share ${share}`
+  )
+}
+
+/** WP113 S7: `runGfxChecks` calls this with tests/run.js's helpers. */
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  const prefix = gfxPrefix(helpers.root)
+  if (!prefix) {
+    helpers.skip(
+      "gfx: SDL3 and wgpu-native are not installed, so examples/gfx/demos/courtyard.ts is not run: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  const kit = demoKit(helpers, "courtyard.js")
+  demoChecks(helpers, kit, { NISH_GFX_PREFIX: prefix })
+  kit.done()
+}

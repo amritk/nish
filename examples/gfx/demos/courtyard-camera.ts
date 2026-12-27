@@ -36,8 +36,9 @@ const START_PITCH: f64 = 0.17
 const START_DIST: f64 = 10.5
 /** How high the point it looks at is. */
 const AT_Y: f64 = 1.7
-/** The lowest pitch, which keeps the eye above the blocks at every distance, and the highest. */
+/** The lowest pitch, which keeps the eye above the blocks at every distance. */
 const LOWEST: f64 = 0.1
+/** The highest pitch, short of straight down. */
 const HIGHEST: f64 = 0.95
 /** Radians a pixel of a drag turns by. */
 const TURN: f64 = 0.006
@@ -85,7 +86,9 @@ export const courtyardCameraStep = (seconds: f64, held: boolean, dx: f64, dy: f6
   const dt: f64 = courtyardStepOf(seconds)
   const quiet: f64 = held ? 0.0 : COURTYARD_CAMERA[COURTYARD_QUIET] + dt
   COURTYARD_CAMERA[COURTYARD_QUIET] = quiet
-  const drift: f64 = held ? 0.0 : dampTo(COURTYARD_CAMERA[COURTYARD_DRIFT], quiet > IDLE ? 1.0 : 0.0, DRIFT_RATE, dt)
+  const drift: f64 = held
+    ? 0.0
+    : dampTo(COURTYARD_CAMERA[COURTYARD_DRIFT], quiet > IDLE ? 1.0 : 0.0, DRIFT_RATE, dt)
   COURTYARD_CAMERA[COURTYARD_DRIFT] = drift
   const yaw: f64 = COURTYARD_CAMERA[COURTYARD_YAW_GOAL] - dx * TURN + ORBIT * drift * dt
   const pitch: f64 = clamp(COURTYARD_CAMERA[COURTYARD_PITCH_GOAL] + dy * TURN, LOWEST, HIGHEST)

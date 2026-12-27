@@ -5,11 +5,10 @@
 //
 // A press that moves is a drag and turns the view; one that stays put and is
 // let go is a click, and a sphere under it glows, or stops. One finger does
-// the same, and two move in and out. The fingers are followed by their events
-// and not by where they are at the end of a frame, because a quick tap can
-// begin and end within one.
+// the same, and two move in and out. A finger is followed by its slot in
+// `input.touches`; a slot that is up and has changed since the last frame held
+// a tap shorter than a frame, which is a tap too.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
-import { frameTimeMs } from "nish/gfx"
 import { dampTo } from "nish/gfx/ease"
 import {
   GFX_EVENT_TOUCH,
@@ -23,7 +22,7 @@ import {
 import { mat4Invert } from "nish/gfx/mat4"
 import { rayBox, rayFromScreen, raySphere } from "nish/gfx/ray"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
-import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, MOUSE_LEFT } from "nish/term"
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, MOUSE_LEFT } from "nish/term"
 import { split } from "nish/text"
 import {
   COURTYARD_CAMERA,
@@ -54,7 +53,14 @@ import {
   COURTYARD_Z,
   courtyardTotal,
 } from "./courtyard-place.ts"
-import { COURTYARD_VIEW, courtyardDraw, courtyardDrawn, courtyardFrames, courtyardGlow, courtyardSetup } from "./courtyard-scene.ts"
+import {
+  COURTYARD_VIEW,
+  courtyardDraw,
+  courtyardDrawn,
+  courtyardFrames,
+  courtyardGlow,
+  courtyardSetup,
+} from "./courtyard-scene.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudCount, hudDraw, hudInput } from "./hud.ts"
 
@@ -64,8 +70,9 @@ const STEP: f64 = 1.0 / 60.0
 const WHEEL: f64 = 0.0025
 /** The window's shorter side a drag's turn is measured against, so a big window turns no faster. */
 const SIDE: f64 = 540.0
-/** How far a press may move and still be a click, and a finger's a tap, as shares of the shorter side. */
+/** How far a press may move and still be a click, as a share of the shorter side. */
 const CLICK_ROOM: f64 = 0.012
+/** How far a finger may move and still be a tap, as a share of the shorter side. */
 const TAP_ROOM: f64 = 0.03
 /** How brightly a chosen sphere glows, and how quickly it comes and goes, a second. */
 const BRIGHT: f64 = 2.0
@@ -174,10 +181,10 @@ export const courtyardRunFrameMs = (ms: f64): boolean => {
  *
  * @param text events of five numbers with commas between all of them: the
  * frame, from 1; what happens (0 to 2 the left button pressed, moved, let go;
- * 3 the wheel, by y pixels; 4 to 6 a finger pressed, moved, let go); the
- * finger's id; then x and y in pixels
+ * 3 the wheel, by y pixels; 4 to 6 a finger pressed, moved, let go; 7 the
+ * window's focus); the finger's id, or 1 for focus gained and 0 for lost; then x and y in pixels
  * @returns false, and nothing taken, when it is not whole events of numbers,
- * or there are more than 80
+ * one is of no such kind, or there are more than 80
  */
 export const courtyardRunPlay = (text: string): boolean => {
   const parts = split(text, ",")
@@ -189,10 +196,21 @@ export const courtyardRunPlay = (text: string): boolean => {
     if (parts[i] === "" || !(value >= -100000.0 && value <= 100000.0)) {
       return false
     }
+    if (i % PLAY_SIZE === 1 && !(value >= 0.0 && value <= 7.0 && value === Math.floor(value))) {
+      return false
+    }
     PLAY[i] = value
   }
   PLAYED[0] = parts.length
   return true
+}
+
+/** What a mouse or finger event of `kind` does: 0 and 4 press, 1 and 5 move, the others let go. */
+const stepOf = (kind: i32): i32 => {
+  if (kind % 4 === 0) {
+    return ACTION_PRESS
+  }
+  return kind % 4 === 1 ? ACTION_MOVE : ACTION_RELEASE
 }
 
 /** Pushes --play's events for this frame. */
@@ -204,9 +222,11 @@ const play = (): void => {
       const id: i32 = toI32(PLAY[i + 2])
       const x: i32 = toI32(PLAY[i + 3])
       const y: i32 = toI32(PLAY[i + 4])
-      const step: i32 = kind % 4 === 0 ? ACTION_PRESS : kind % 4 === 1 ? ACTION_MOVE : ACTION_RELEASE
+      const step: i32 = stepOf(kind)
       if (kind === 3) {
         gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, toI32(PLAY[i + 4] * toF64(GFX_WHEEL_FIXED)))
+      } else if (kind === 7) {
+        gfxPushInput(EVENT_FOCUS, id, 0, 0, 0, 0, 0)
       } else if (kind < 3) {
         gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, step, x, y)
       } else {
@@ -276,8 +296,16 @@ const sphereAt = (x: f64, y: f64): i32 => {
   let near: f64 = 1000000.0
   for (let i: i32 = 0; i < COURTYARD_SPHERES; i = i + 1) {
     const at: i32 = objectOf(i)
-    if (at >= 0 && at < COURTYARD_X.length && at < COURTYARD_Y.length && at < COURTYARD_Z.length && at < COURTYARD_REACH.length) {
-      const met: f64 = toF64(raySphere(RAY, COURTYARD_X[at], COURTYARD_Y[at], COURTYARD_Z[at], COURTYARD_REACH[at]))
+    if (
+      at >= 0 &&
+      at < COURTYARD_X.length &&
+      at < COURTYARD_Y.length &&
+      at < COURTYARD_Z.length &&
+      at < COURTYARD_REACH.length
+    ) {
+      const met: f64 = toF64(
+        raySphere(RAY, COURTYARD_X[at], COURTYARD_Y[at], COURTYARD_Z[at], COURTYARD_REACH[at])
+      )
       if (met >= 0.0 && met < near) {
         near = met
         found = i
@@ -395,7 +423,11 @@ const fingers = (input: GfxInput): boolean => {
     } else if (t.down) {
       finger(i, ACTION_PRESS, x, y)
       any = true
-    } else if (i < FINGER_X.length && i < FINGER_Y.length && (!same || x !== FINGER_X[i] || y !== FINGER_Y[i])) {
+    } else if (
+      i < FINGER_X.length &&
+      i < FINGER_Y.length &&
+      (!same || x !== FINGER_X[i] || y !== FINGER_Y[i])
+    ) {
       // A slot that is up and has changed held a tap shorter than the frame.
       finger(i, ACTION_PRESS, x, y)
       finger(i, ACTION_RELEASE, x, y)
@@ -522,12 +554,26 @@ const shownAt = (i: i32): string => {
   const x: f64 = toF64(COURTYARD_X[at])
   const y: f64 = toF64(COURTYARD_Y[at])
   const z: f64 = toF64(COURTYARD_Z[at])
-  const w: f64 = toF64(COURTYARD_VIEW[3]) * x + toF64(COURTYARD_VIEW[7]) * y + toF64(COURTYARD_VIEW[11]) * z + toF64(COURTYARD_VIEW[15])
+  const w: f64 =
+    toF64(COURTYARD_VIEW[3]) * x +
+    toF64(COURTYARD_VIEW[7]) * y +
+    toF64(COURTYARD_VIEW[11]) * z +
+    toF64(COURTYARD_VIEW[15])
   if (w <= 0.0) {
     return "[-1,-1]"
   }
-  const across: f64 = (toF64(COURTYARD_VIEW[0]) * x + toF64(COURTYARD_VIEW[4]) * y + toF64(COURTYARD_VIEW[8]) * z + toF64(COURTYARD_VIEW[12])) / w
-  const up: f64 = (toF64(COURTYARD_VIEW[1]) * x + toF64(COURTYARD_VIEW[5]) * y + toF64(COURTYARD_VIEW[9]) * z + toF64(COURTYARD_VIEW[13])) / w
+  const across: f64 =
+    (toF64(COURTYARD_VIEW[0]) * x +
+      toF64(COURTYARD_VIEW[4]) * y +
+      toF64(COURTYARD_VIEW[8]) * z +
+      toF64(COURTYARD_VIEW[12])) /
+    w
+  const up: f64 =
+    (toF64(COURTYARD_VIEW[1]) * x +
+      toF64(COURTYARD_VIEW[5]) * y +
+      toF64(COURTYARD_VIEW[9]) * z +
+      toF64(COURTYARD_VIEW[13])) /
+    w
   return `[${Math.floor((across * 0.5 + 0.5) * demoWidth())},${Math.floor((0.5 - up * 0.5) * demoHeight())}]`
 }
 

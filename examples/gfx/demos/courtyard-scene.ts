@@ -80,8 +80,9 @@ import {
   courtyardTotal,
 } from "./courtyard-place.ts"
 
-/** How far the sun is round from the front of the court, toward +x, and how high, in radians. */
+/** How far the sun is round from the front of the court, toward +x, in radians. */
 const SUN_TURN: f64 = 0.5
+/** How high the sun is, in radians. */
 const SUN_HIGH: f64 = 0.33
 /** How strong the sun is, as `gfxLight` counts it. */
 const SUN_STRENGTH: f64 = 7.0
@@ -452,7 +453,15 @@ const still = (): void => {
   const x: f64 = flat * Math.sin(SUN_TURN)
   const y: f64 = Math.sin(SUN_HIGH)
   const z: f64 = flat * Math.cos(SUN_TURN)
-  mat4LookAt(LOOK, toF32(x * 60.0), toF32(2.0 + y * 60.0), toF32(7.0 + z * 60.0), toF32(0.0), toF32(2.0), toF32(7.0))
+  mat4LookAt(
+    LOOK,
+    toF32(x * 60.0),
+    toF32(2.0 + y * 60.0),
+    toF32(7.0 + z * 60.0),
+    toF32(0.0),
+    toF32(2.0),
+    toF32(7.0)
+  )
   mat4Orthographic(LENS, toF32(MAP_ACROSS), toF32(MAP_UP), toF32(1.0), toF32(120.0))
   mat4Multiply(SUN_VIEW, LENS, LOOK)
   for (let i: i32 = 0; i < SUN_VIEW.length; i = i + 1) {
@@ -520,7 +529,12 @@ const gather = (): void => {
   let kept: i32 = 0
   let bits: i32 = 0
   for (let i: i32 = 0; i < COURTYARD_ROOM && i < total; i = i + 1) {
-    while (shape < COURTYARD_FIRST.length && shape < RUNS.length && shape >= 0 && COURTYARD_FIRST[shape] <= i) {
+    while (
+      shape < COURTYARD_FIRST.length &&
+      shape < RUNS.length &&
+      shape >= 0 &&
+      COURTYARD_FIRST[shape] <= i
+    ) {
       RUNS[shape] = kept
       shape = shape + 1
     }
@@ -528,14 +542,14 @@ const gather = (): void => {
       bits = all ? 15 : frustumSpheres4(PLANES, COURTYARD_X, COURTYARD_Y, COURTYARD_Z, COURTYARD_REACH, i)
     }
     if (((bits >>> (i & 3)) & 1) !== 0 && kept < COURTYARD_ROOM) {
-      const from_: i32 = i * COURTYARD_STRIDE
+      const first: i32 = i * COURTYARD_STRIDE
       const to: i32 = kept * COURTYARD_STRIDE
       if (
-        from_ + COURTYARD_STRIDE <= COURTYARD_RECORDS.length &&
+        first + COURTYARD_STRIDE <= COURTYARD_RECORDS.length &&
         to + COURTYARD_STRIDE <= toI32(GFX_MESH_INSTANCES.length)
       ) {
         for (let j: i32 = 0; j < COURTYARD_STRIDE; j = j + 1) {
-          GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[from_ + j]
+          GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[first + j]
         }
       }
       kept = kept + 1
@@ -553,11 +567,7 @@ const look = (eye: Float64Array, at: Float64Array, lens: f64, aspect: f64): void
   if (eye.length < 3 || at.length < 3) {
     return
   }
-  mat4LookAt(
-    LOOK,
-    toF32(eye[0]), toF32(eye[1]), toF32(eye[2]),
-    toF32(at[0]), toF32(at[1]), toF32(at[2])
-  )
+  mat4LookAt(LOOK, toF32(eye[0]), toF32(eye[1]), toF32(eye[2]), toF32(at[0]), toF32(at[1]), toF32(at[2]))
   mat4Perspective(LENS, toF32(lens), toF32(aspect), toF32(NEAR), toF32(FAR))
   mat4Multiply(COURTYARD_VIEW, LENS, LOOK)
   for (let i: i32 = 0; i < COURTYARD_VIEW.length; i = i + 1) {
@@ -578,10 +588,10 @@ const look = (eye: Float64Array, at: Float64Array, lens: f64, aspect: f64): void
 /** Draws this frame's run of each shape. */
 const shapes = (): void => {
   for (let i: i32 = 0; i < MESHES.length && i + 1 < RUNS.length; i = i + 1) {
-    const from_: i32 = RUNS[i]
+    const first: i32 = RUNS[i]
     const past: i32 = RUNS[i + 1]
-    if (from_ >= 0 && past > from_) {
-      gfxDrawMesh(IDS[LIT], MESHES[i], from_, past - from_)
+    if (first >= 0 && past > first) {
+      gfxDrawMesh(IDS[LIT], MESHES[i], first, past - first)
     }
   }
 }
@@ -589,10 +599,10 @@ const shapes = (): void => {
 /** Draws everything but the paving, which is under all of it, as the sun sees it. */
 const casters = (): void => {
   for (let i: i32 = COURTYARD_BOXES; i < MESHES.length && i + 1 < COURTYARD_FIRST.length; i = i + 1) {
-    const from_: i32 = COURTYARD_FIRST[i]
+    const first: i32 = COURTYARD_FIRST[i]
     const past: i32 = COURTYARD_FIRST[i + 1]
-    if (from_ >= 0 && from_ < COURTYARD_ROOM && past > from_) {
-      gfxDrawMesh(IDS[CAST], MESHES[i], COURTYARD_ROOM + from_, past - from_)
+    if (first >= 0 && first < COURTYARD_ROOM && past > first) {
+      gfxDrawMesh(IDS[CAST], MESHES[i], COURTYARD_ROOM + first, past - first)
     }
   }
 }

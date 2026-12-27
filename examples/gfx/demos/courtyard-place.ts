@@ -91,13 +91,24 @@ const dice = (): f64 => {
  * @param along what the picture's v is multiplied by
  */
 const place = (
-  x: f64, y: f64, z: f64, turn: f64,
-  w: f64, h: f64, d: f64, reach: f64,
-  across: f64, along: f64
+  x: f64,
+  y: f64,
+  z: f64,
+  turn: f64,
+  w: f64,
+  h: f64,
+  d: f64,
+  reach: f64,
+  across: f64,
+  along: f64
 ): void => {
   const i: i32 = PLACED[0]
   if (
-    i < 0 || i >= COURTYARD_ROOM || i >= COURTYARD_X.length || i >= COURTYARD_Y.length || i >= COURTYARD_Z.length ||
+    i < 0 ||
+    i >= COURTYARD_ROOM ||
+    i >= COURTYARD_X.length ||
+    i >= COURTYARD_Y.length ||
+    i >= COURTYARD_Z.length ||
     i >= COURTYARD_REACH.length
   ) {
     return
@@ -168,15 +179,31 @@ const columns = (part: i32): void => {
 }
 
 /** The x of lamp `i`: eight between the columns, and two at the way in. */
-const lampX = (i: i32): f64 =>
-  i < 3 ? -12.6 : i < 6 ? 12.6 : i === 6 ? -4.0 : i === 7 ? 4.0 : i === 8 ? -7.0 : 7.0
+const lampX = (i: i32): f64 => {
+  if (i < 6) {
+    return i < 3 ? -12.6 : 12.6
+  }
+  if (i < 8) {
+    return i === 6 ? -4.0 : 4.0
+  }
+  return i === 8 ? -7.0 : 7.0
+}
 
 /** The z of lamp `i`. */
-const lampZ = (i: i32): f64 =>
-  i < 6 ? toF64(i % 3) * 8.0 - 8.0 : i < 8 ? -12.6 : 18.0
+const lampZ = (i: i32): f64 => {
+  if (i < 6) {
+    return toF64(i % 3) * 8.0 - 8.0
+  }
+  return i < 8 ? -12.6 : 18.0
+}
 
 /** How far sphere `i` is across. */
-const sphereR = (i: i32): f64 => (i === 0 ? 1.15 : i % 2 === 0 ? 0.62 : 0.5)
+const sphereR = (i: i32): f64 => {
+  if (i === 0) {
+    return 1.15
+  }
+  return i % 2 === 0 ? 0.62 : 0.5
+}
 
 /** The x of sphere `i`: the first in the middle, the others in a ring round it. */
 const sphereX = (i: i32): f64 => (i === 0 ? 0.0 : 3.7 * Math.sin((toF64(i) * Math.PI) / 4.0 + 0.3))

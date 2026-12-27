@@ -8,9 +8,7 @@
 // directions are the slope of that height, so the bumps and the colours agree
 // and every picture repeats with no seam.
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
-import {
-  GFX_FORMAT_RGBA8,
-} from "nish/gfx/pass"
+import { GFX_FORMAT_RGBA8 } from "nish/gfx/pass"
 import { GfxImageDesc, gfxImage, gfxImageWrite } from "nish/gfx/image"
 import { wrappingMul } from "nish:unsafe"
 
@@ -26,7 +24,6 @@ export const COURTYARD_METAL: f64 = 3.0
 /** The texels along a side of every picture. */
 const SIDE: i32 = 512
 const SIDE_F: f64 = 512.0
-const TEXELS: i32 = 262144
 const LAYERS: i32 = 4
 
 /** Bricks across a picture, and courses up it: an even count, so the half-brick shift repeats. */
@@ -151,8 +148,15 @@ const metal = (u: f64, v: f64): f64 => {
 }
 
 /** The height of `layer` at (u, v), with its paint left in PAINT. */
-const paint = (layer: i32, u: f64, v: f64): f64 =>
-  layer === 0 ? brick(u, v) : layer === 1 ? tile(u, v) : layer === 2 ? stone(u, v) : metal(u, v)
+const paint = (layer: i32, u: f64, v: f64): f64 => {
+  if (layer === 0) {
+    return brick(u, v)
+  }
+  if (layer === 1) {
+    return tile(u, v)
+  }
+  return layer === 2 ? stone(u, v) : metal(u, v)
+}
 
 /** `x` from 0 to 1 as a byte. */
 const byte = (x: f64): u8 => toU8(Math.floor(clamp01(x) * 255.0 + 0.5))
@@ -164,7 +168,15 @@ const heightAt = (x: i32, y: i32): f64 => {
 }
 
 /** How far a height of 1 stands out, in texels, for each layer: what makes a slope. */
-const reliefOf = (layer: i32): f64 => (layer === 0 ? 7.0 : layer === 1 ? 5.0 : layer === 2 ? 9.0 : 1.0)
+const reliefOf = (layer: i32): f64 => {
+  if (layer === 0) {
+    return 7.0
+  }
+  if (layer === 1) {
+    return 5.0
+  }
+  return layer === 2 ? 9.0 : 1.0
+}
 
 /**
  * Makes the two images. It allocates as it goes, so it is called from `setup`.
