@@ -17355,7 +17355,7 @@ const GRPC_COMPRESSED: i64 = -2
 struct GrpcLimits (class) size=8 align=4 exported
   field maxMessage: i32 index=0 offset=0 initialized
   field maxTimeout: i32 index=1 offset=4 initialized
-struct GrpcCall (class) size=56 align=8
+struct GrpcCall (class) size=72 align=8
   field state: i32 index=0 offset=0 initialized
   field readAt: i32 index=1 offset=4 initialized
   field want: i32 index=2 offset=8 initialized
@@ -17366,21 +17366,26 @@ struct GrpcCall (class) size=56 align=8
   field end: i32 index=7 offset=32 initialized
   field since: i64 index=8 offset=40 initialized
   field stream: i64 index=9 offset=48 initialized
+  field message: u8[] index=10 offset=56
+  field values: u8[][] index=11 offset=64
   constructor -> @nish.GrpcCall.constructor
-struct GrpcServer (class) size=104 align=8 exported
+struct GrpcServer (class) size=128 align=8 exported
   field server: HttpServer index=0 offset=0
   field maxMessage: i32 index=1 offset=8
   field maxTimeout: i64 index=2 offset=16
   field contentType: u8[][] index=3 offset=24
   field grpcType: u8[][] index=4 offset=32
-  field grpcTypeBytes: u8[] index=5 offset=40
-  field okNames: u8[][] index=6 offset=48
-  field okValues: u8[][] index=7 offset=56
-  field onlyNames: u8[][] index=8 offset=64
-  field statusName: u8[] index=9 offset=72
-  field messageName: u8[] index=10 offset=80
-  field statusNames: u8[][] index=11 offset=88
-  field calls: GrpcCall[] index=12 offset=96
+  field okNames: u8[][] index=5 offset=40
+  field okValues: u8[][] index=6 offset=48
+  field onlyNames: u8[][] index=7 offset=56
+  field statusName: u8[] index=8 offset=64
+  field messageName: u8[] index=9 offset=72
+  field statusNames: u8[][] index=10 offset=80
+  field failNames: u8[][] index=11 offset=88
+  field statusValues: u8[][][] index=12 offset=96
+  field onlyValues: u8[][][] index=13 offset=104
+  field prefix: u8[] index=14 offset=112
+  field calls: GrpcCall[] index=15 offset=120
   constructor -> @nish.GrpcServer.constructor
   method call -> @nish.GrpcServer.call
   method open -> @nish.GrpcServer.open
@@ -17395,7 +17400,9 @@ struct GrpcServer (class) size=104 align=8 exported
   method reply -> @nish.GrpcServer.reply
   method fail -> @nish.GrpcServer.fail
   method grow -> @nish.GrpcServer.grow
+  method message -> @nish.GrpcServer.message
   method admit -> @nish.GrpcServer.admit
+  method room -> @nish.GrpcServer.room
   method slot -> @nish.GrpcServer.slot
   method at -> @nish.GrpcServer.at
   method held -> @nish.GrpcServer.held
@@ -17423,18 +17430,20 @@ function grpcPrefixLength(body: u8[], at: i32): i64 -> @nish.grpcPrefixLength
   pointer body: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 flag: i32 (const)
-function grpcPrefix(len: i32): u8[] -> @nish.grpcPrefix
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+function grpcPutPrefix(out: u8[], len: i32): void -> @nish.grpcPutPrefix
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function GrpcCall.constructor(this: GrpcCall): void -> @nish.GrpcCall.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function GrpcServer.constructor(this: GrpcServer, server: HttpServer, limits: GrpcLimits): void -> @nish.GrpcServer.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: server
-  calls: nish.httpFieldBytes nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=104 writesThrough=true captured=false
+  calls: nish.httpFieldBytes nish_array_grow nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=128 writesThrough=true captured=false
   pointer server: size=640 writesThrough=true captured=true
   pointer limits: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -17442,14 +17451,17 @@ function GrpcServer.constructor(this: GrpcServer, server: HttpServer, limits: Gr
   callee +0:28 httpFieldBytes -> @nish.httpFieldBytes
   local +1:11 contentType: u8[] (const)
   callee +1:31 httpFieldBytes -> @nish.httpFieldBytes
-  callee +5:23 httpFieldBytes -> @nish.httpFieldBytes
-  callee +6:24 httpFieldBytes -> @nish.httpFieldBytes
-  callee +8:22 httpFieldBytes -> @nish.httpFieldBytes
+  callee +4:23 httpFieldBytes -> @nish.httpFieldBytes
+  callee +5:24 httpFieldBytes -> @nish.httpFieldBytes
+  callee +7:22 httpFieldBytes -> @nish.httpFieldBytes
+  local +13:14 status: i32 (let)
+  local +14:13 digits: u8[] (const)
+  callee +14:28 httpFieldBytes -> @nish.httpFieldBytes
 function GrpcServer.call(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.GrpcServer.call [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.GrpcServer.admit nish.GrpcServer.framing nish.GrpcServer.only nish.GrpcServer.slot nish_panic
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.admit#0 nish.GrpcServer.framing#0 nish.GrpcServer.only#0 nish.GrpcServer.slot#0 nish.GrpcServer.only#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.admit#0 nish.GrpcServer.framing#0 nish.GrpcServer.only#0 nish.GrpcServer.slot#0 nish.GrpcServer.only#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.admit#1 nish.GrpcServer.framing#1 nish.GrpcServer.only#1 nish.GrpcServer.slot#1 nish.GrpcServer.only#1
   stackSites=0 stackLocals=0
   callee -13:10 GrpcServer.admit -> @nish.GrpcServer.admit
@@ -17463,7 +17475,7 @@ function GrpcServer.open(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.G
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GrpcServer.admit
   calls: nish.GrpcServer.admit nish.GrpcServer.only nish.GrpcServer.slot
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.admit#0 nish.GrpcServer.slot#0 nish.GrpcServer.only#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.admit#0 nish.GrpcServer.slot#0 nish.GrpcServer.only#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.admit#1 nish.GrpcServer.slot#1 nish.GrpcServer.only#1
   stackSites=0 stackLocals=0
   callee +0:10 GrpcServer.admit -> @nish.GrpcServer.admit
@@ -17473,7 +17485,7 @@ function GrpcServer.next(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.G
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.GrpcServer.close nish.GrpcServer.expired nish.GrpcServer.grow nish.GrpcServer.held nish.HttpServer.consume nish.HttpServer.hungUp nish.grpcAdd nish.grpcPrefixLength nish.grpcSub nish.tryCopyBytes
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.close#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.grow#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.close#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0 nish.GrpcServer.grow#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.held#1 nish.HttpServer.hungUp#1 nish.GrpcServer.close#1 nish.GrpcServer.expired#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.HttpServer.consume#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1 nish.HttpServer.consume#1 nish.GrpcServer.close#1
   stackSites=0 stackLocals=0
   local -32:11 c: GrpcCall (const)
@@ -17515,7 +17527,7 @@ function GrpcServer.next(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.G
 function GrpcServer.messageBytes(this: GrpcServer, r: HttpServerRequest): u8[] -> @nish.GrpcServer.messageBytes [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.GrpcServer.at
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.at#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
@@ -17523,7 +17535,7 @@ function GrpcServer.messageBytes(this: GrpcServer, r: HttpServerRequest): u8[] -
 function GrpcServer.messageStart(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.GrpcServer.messageStart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.GrpcServer.at
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.at#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
@@ -17531,7 +17543,7 @@ function GrpcServer.messageStart(this: GrpcServer, r: HttpServerRequest): i32 ->
 function GrpcServer.messageEnd(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.GrpcServer.messageEnd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.GrpcServer.at
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.at#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
@@ -17540,7 +17552,7 @@ function GrpcServer.expired(this: GrpcServer, r: HttpServerRequest): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.GrpcServer.timeout nish_monotonic_nanos nish_panic_overflow
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.timeout#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.timeout#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.timeout#1
   stackSites=0 stackLocals=0
   local +0:11 timeout: i64 (const)
@@ -17549,7 +17561,7 @@ function GrpcServer.begin(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.GrpcServer.gone nish.GrpcServer.held nish.HttpServer.start
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.gone#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.gone#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.held#1 nish.HttpServer.start#1 nish.GrpcServer.gone#1
   stackSites=0 stackLocals=0
   local -12:11 c: GrpcCall (const)
@@ -17561,27 +17573,25 @@ function GrpcServer.send(this: GrpcServer, r: HttpServerRequest, buf: u8[], off:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GrpcServer.expired
   escaping: len off
-  calls: nish.GrpcServer.begin nish.GrpcServer.close nish.GrpcServer.expired nish.GrpcServer.gone nish.GrpcServer.held nish.HttpServer.pending nish.HttpServer.write nish.grpcPrefix nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.begin#0 nish.GrpcServer.gone#0
-  pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.held#1 nish.GrpcServer.expired#1 nish.GrpcServer.close#1 nish.GrpcServer.begin#1 nish.HttpServer.write#1 nish.HttpServer.write#1 nish.GrpcServer.gone#1 nish.HttpServer.pending#1
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.HttpServer.write#2
+  calls: nish.GrpcServer.begin nish.GrpcServer.close nish.GrpcServer.expired nish.GrpcServer.gone nish.GrpcServer.held nish.GrpcServer.message nish.HttpServer.pending nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.begin#0 nish.GrpcServer.message#0 nish.GrpcServer.gone#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.held#1 nish.GrpcServer.expired#1 nish.GrpcServer.close#1 nish.GrpcServer.begin#1 nish.GrpcServer.message#1 nish.GrpcServer.gone#1 nish.HttpServer.pending#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.GrpcServer.message#2
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall (const)
   callee +0:25 GrpcServer.held -> @nish.GrpcServer.held
   callee +4:9 GrpcServer.expired -> @nish.GrpcServer.expired
   callee +5:7 GrpcServer.close -> @nish.GrpcServer.close
   callee +8:9 GrpcServer.begin -> @nish.GrpcServer.begin
-  callee +12:7 HttpServer.write -> @nish.HttpServer.write
-  callee +12:28 grpcPrefix -> @nish.grpcPrefix
-  callee +13:7 HttpServer.write -> @nish.HttpServer.write
-  callee +15:7 GrpcServer.gone -> @nish.GrpcServer.gone
-  callee +18:12 HttpServer.pending -> @nish.HttpServer.pending
+  callee +11:9 GrpcServer.message -> @nish.GrpcServer.message
+  callee +12:7 GrpcServer.gone -> @nish.GrpcServer.gone
+  callee +15:12 HttpServer.pending -> @nish.HttpServer.pending
 function GrpcServer.finish(this: GrpcServer, r: HttpServerRequest, status: i32, message: string): i32 -> @nish.GrpcServer.finish [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GrpcServer.expired
   escaping: message status
   calls: nish.GrpcServer.close nish.GrpcServer.expired nish.GrpcServer.held nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.held#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.held#1 nish.GrpcServer.expired#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall (const)
@@ -17593,10 +17603,10 @@ function GrpcServer.reply(this: GrpcServer, r: HttpServerRequest, buf: u8[], off
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GrpcServer.over
   escaping: len off
-  calls: nish.GrpcServer.at nish.GrpcServer.expired nish.GrpcServer.only nish.GrpcServer.over nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish.HttpServer.write nish.grpcPrefix nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.over#0 nish.GrpcServer.expired#0 nish.GrpcServer.only#0
-  pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.at#1 nish.GrpcServer.over#1 nish.GrpcServer.expired#1 nish.GrpcServer.only#1 nish.HttpServer.start#1 nish.HttpServer.end#1 nish.HttpServer.write#1 nish.HttpServer.write#1 nish.HttpServer.end#1 nish.HttpServer.trailers#1
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.HttpServer.write#2
+  calls: nish.GrpcServer.at nish.GrpcServer.expired nish.GrpcServer.message nish.GrpcServer.only nish.GrpcServer.over nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.over#0 nish.GrpcServer.expired#0 nish.GrpcServer.only#0 nish.GrpcServer.message#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.at#1 nish.GrpcServer.over#1 nish.GrpcServer.expired#1 nish.GrpcServer.only#1 nish.HttpServer.start#1 nish.HttpServer.end#1 nish.GrpcServer.message#1 nish.HttpServer.end#1 nish.HttpServer.trailers#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.GrpcServer.message#2
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
   callee +0:32 GrpcServer.at -> @nish.GrpcServer.at
@@ -17606,17 +17616,15 @@ function GrpcServer.reply(this: GrpcServer, r: HttpServerRequest, buf: u8[], off
   local +11:11 sent: i32 (const)
   callee +11:23 HttpServer.start -> @nish.HttpServer.start
   callee +13:7 HttpServer.end -> @nish.HttpServer.end
-  callee +17:7 HttpServer.write -> @nish.HttpServer.write
-  callee +17:28 grpcPrefix -> @nish.grpcPrefix
-  callee +18:7 HttpServer.write -> @nish.HttpServer.write
-  callee +20:7 HttpServer.end -> @nish.HttpServer.end
-  callee +23:12 HttpServer.trailers -> @nish.HttpServer.trailers
+  callee +16:9 GrpcServer.message -> @nish.GrpcServer.message
+  callee +17:7 HttpServer.end -> @nish.HttpServer.end
+  callee +20:12 HttpServer.trailers -> @nish.HttpServer.trailers
 function GrpcServer.fail(this: GrpcServer, r: HttpServerRequest, status: i32, message: string): i32 -> @nish.GrpcServer.fail [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GrpcServer.expired
   escaping: message status
   calls: nish.GrpcServer.at nish.GrpcServer.close nish.GrpcServer.expired nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.expired#0 nish.GrpcServer.close#0 nish.GrpcServer.close#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.at#1 nish.GrpcServer.expired#1 nish.GrpcServer.close#1 nish.GrpcServer.close#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
@@ -17628,8 +17636,8 @@ function GrpcServer.grow(this: GrpcServer, c: GrpcCall, size: i32): boolean -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.grpcAdd nish.grpcBytes nish.grpcSub nish.tryCopyBytes
-  pointer this: size=104 writesThrough=false captured=false
-  pointer c: size=56 writesThrough=true captured=false
+  pointer this: size=128 writesThrough=false captured=false
+  pointer c: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -16:11 held: i32 (const)
   local -12:11 cap: i32 (const)
@@ -17639,11 +17647,24 @@ function GrpcServer.grow(this: GrpcServer, c: GrpcCall, size: i32): boolean -> @
   local -4:11 bigger: u8[] (const)
   callee -4:26 grpcBytes -> @nish.grpcBytes
   callee -3:10 tryCopyBytes -> @nish.tryCopyBytes
+function GrpcServer.message(this: GrpcServer, r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32 -> @nish.GrpcServer.message [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.grpcPutPrefix
+  escaping: len off
+  calls: nish.HttpServer.write nish.grpcPutPrefix
+  pointer this: size=128 writesThrough=false captured=false
+  pointer r: size=224 writesThrough=true captured=false passedTo=nish.HttpServer.write#1 nish.HttpServer.write#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.HttpServer.write#2
+  stackSites=0 stackLocals=0
+  callee +0:5 grpcPutPrefix -> @nish.grpcPutPrefix
+  local +1:11 sent: i32 (const)
+  callee +1:23 HttpServer.write -> @nish.HttpServer.write
+  callee +2:36 HttpServer.write -> @nish.HttpServer.write
 function GrpcServer.admit(this: GrpcServer, r: HttpServerRequest): boolean -> @nish.GrpcServer.admit [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.empty
   calls: nish.GrpcServer.only nish.GrpcServer.timeout nish.HttpServer.empty nish.HttpServerRequest.headerIs nish_monotonic_nanos nish_panic_overflow
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.timeout#0 nish.GrpcServer.only#0 nish.GrpcServer.only#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.timeout#0 nish.GrpcServer.only#0 nish.GrpcServer.only#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.empty#1 nish.HttpServerRequest.headerIs#0 nish.HttpServerRequest.headerIs#0 nish.HttpServer.empty#1 nish.GrpcServer.timeout#1 nish.GrpcServer.only#1 nish.GrpcServer.only#1
   stackSites=0 stackLocals=0
   callee +0:7 HttpServer.empty -> @nish.HttpServer.empty
@@ -17654,29 +17675,36 @@ function GrpcServer.admit(this: GrpcServer, r: HttpServerRequest): boolean -> @n
   callee +10:26 GrpcServer.timeout -> @nish.GrpcServer.timeout
   callee +12:7 GrpcServer.only -> @nish.GrpcServer.only
   callee +16:7 GrpcServer.only -> @nish.GrpcServer.only
-function GrpcServer.slot(this: GrpcServer, r: HttpServerRequest): GrpcCall | null -> @nish.GrpcServer.slot [exported method]
+function GrpcServer.room(this: GrpcServer, i: i32): GrpcCall | null -> @nish.GrpcServer.room [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
+  escaping: i
   calls: nish.GrpcCall.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=104 writesThrough=false captured=false
-  pointer r: size=224 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -3:11 i: i32 (const)
   local -2:11 calls: GrpcCall[] (const)
   callee +0:18 new GrpcCall -> @nish.GrpcCall.constructor
-  local +5:11 c: GrpcCall (const)
+function GrpcServer.slot(this: GrpcServer, r: HttpServerRequest): GrpcCall | null -> @nish.GrpcServer.slot [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.GrpcServer.room
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.room#0
+  pointer r: size=224 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:11 c: GrpcCall | null (const)
+  callee -4:32 GrpcServer.room -> @nish.GrpcServer.room
 function GrpcServer.at(this: GrpcServer, r: HttpServerRequest): GrpcCall | null -> @nish.GrpcServer.at [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=104 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   pointer r: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 i: i32 (const)
   local +1:11 calls: GrpcCall[] (const)
   local +5:11 c: GrpcCall (const)
 function GrpcServer.held(this: GrpcServer, r: HttpServerRequest, who: string): GrpcCall -> @nish.GrpcServer.held [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false returnDeref=56
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false returnDeref=72
   calls: nish.GrpcServer.at nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.at#1
   stackSites=0 stackLocals=0
   local +0:11 c: GrpcCall | null (const)
@@ -17685,7 +17713,7 @@ function GrpcServer.over(this: GrpcServer, r: HttpServerRequest): void -> @nish.
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.GrpcServer.at
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.GrpcServer.at#1
   stackSites=0 stackLocals=0
   local -4:11 c: GrpcCall | null (const)
@@ -17694,43 +17722,44 @@ function GrpcServer.gone(this: GrpcServer, r: HttpServerRequest): void -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.end
   calls: nish.GrpcServer.over nish.HttpServer.end
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.over#0
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.over#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.end#1 nish.GrpcServer.over#1
   stackSites=0 stackLocals=0
   callee +0:5 HttpServer.end -> @nish.HttpServer.end
   callee +1:5 GrpcServer.over -> @nish.GrpcServer.over
 function GrpcServer.close(this: GrpcServer, r: HttpServerRequest, status: i32, message: string): i32 -> @nish.GrpcServer.close [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GrpcServer.over
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
   escaping: message status
-  calls: nish.GrpcServer.at nish.GrpcServer.only nish.GrpcServer.over nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish.grpcPercentEncode nish.grpcStatusValue
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.over#0 nish.GrpcServer.only#0
+  calls: nish.GrpcServer.at nish.GrpcServer.only nish.GrpcServer.over nish.GrpcServer.room nish.HttpServer.end nish.HttpServer.start nish.HttpServer.trailers nish.grpcForStatus nish.grpcPercentEncode nish_array_grow nish_panic_index
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0 nish.GrpcServer.over#0 nish.GrpcServer.only#0 nish.GrpcServer.room#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.GrpcServer.at#1 nish.GrpcServer.over#1 nish.GrpcServer.only#1 nish.HttpServer.start#1 nish.HttpServer.end#1 nish.HttpServer.trailers#1 nish.HttpServer.trailers#1
   stackSites=0 stackLocals=0
-  local +0:11 c: GrpcCall | null (const)
-  callee +0:32 GrpcServer.at -> @nish.GrpcServer.at
-  local +1:11 begun: boolean (const)
-  callee +2:5 GrpcServer.over -> @nish.GrpcServer.over
-  callee +5:16 GrpcServer.only -> @nish.GrpcServer.only
-  local +7:13 sent: i32 (const)
-  callee +7:25 HttpServer.start -> @nish.HttpServer.start
-  callee +9:9 HttpServer.end -> @nish.HttpServer.end
-  callee +15:14 HttpServer.trailers -> @nish.HttpServer.trailers
-  callee +15:57 grpcStatusValue -> @nish.grpcStatusValue
-  local +17:11 values: u8[][] (const)
-  callee +17:29 grpcStatusValue -> @nish.grpcStatusValue
-  callee +17:54 grpcPercentEncode -> @nish.grpcPercentEncode
-  callee +18:12 HttpServer.trailers -> @nish.HttpServer.trailers
+  local -21:11 c: GrpcCall | null (const)
+  callee -21:32 GrpcServer.at -> @nish.GrpcServer.at
+  local -20:11 begun: boolean (const)
+  callee -19:5 GrpcServer.over -> @nish.GrpcServer.over
+  callee -16:16 GrpcServer.only -> @nish.GrpcServer.only
+  local -14:13 sent: i32 (const)
+  callee -14:25 HttpServer.start -> @nish.HttpServer.start
+  callee -12:9 HttpServer.end -> @nish.HttpServer.end
+  local -8:11 bare: u8[][] (const)
+  callee -8:26 grpcForStatus -> @nish.grpcForStatus
+  local -7:11 kept: GrpcCall | null (const)
+  callee -7:65 GrpcServer.room -> @nish.GrpcServer.room
+  callee -5:14 HttpServer.trailers -> @nish.HttpServer.trailers
+  callee -2:5 grpcPercentEncode -> @nish.grpcPercentEncode
+  callee +6:12 HttpServer.trailers -> @nish.HttpServer.trailers
 function GrpcServer.only(this: GrpcServer, r: HttpServerRequest, status: i32): i32 -> @nish.GrpcServer.only [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.start
   escaping: status
-  calls: nish.HttpServer.end nish.HttpServer.start nish.grpcStatusValue
-  pointer this: size=104 writesThrough=false captured=false
+  calls: nish.HttpServer.end nish.HttpServer.start nish.grpcForStatus
+  pointer this: size=128 writesThrough=false captured=false
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.start#1 nish.HttpServer.end#1
   stackSites=0 stackLocals=0
   local +0:11 values: u8[][] (const)
-  callee +0:49 grpcStatusValue -> @nish.grpcStatusValue
+  callee +0:28 grpcForStatus -> @nish.grpcForStatus
   local +1:11 sent: i32 (const)
   callee +1:23 HttpServer.start -> @nish.HttpServer.start
   local +2:11 ended: i32 (const)
@@ -17738,7 +17767,7 @@ function GrpcServer.only(this: GrpcServer, r: HttpServerRequest, status: i32): i
 function GrpcServer.timeout(this: GrpcServer, r: HttpServerRequest): i64 -> @nish.GrpcServer.timeout [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i64.f64 nish.HttpServerRequest.header nish.HttpServerRequest.valueEnd nish.HttpServerRequest.valueStart
-  pointer this: size=104 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   pointer r: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0
   stackSites=0 stackLocals=0
   local +0:11 i: i32 (const)
@@ -17760,7 +17789,7 @@ function GrpcServer.timeout(this: GrpcServer, r: HttpServerRequest): i64 -> @nis
 function GrpcServer.framing(this: GrpcServer, r: HttpServerRequest): i32 -> @nish.GrpcServer.framing [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.grpcPrefixLength nish.grpcSub
-  pointer this: size=104 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   pointer r: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
@@ -17768,24 +17797,25 @@ function GrpcServer.framing(this: GrpcServer, r: HttpServerRequest): i32 -> @nis
   local +5:11 length: i64 (const)
   callee +5:25 grpcPrefixLength -> @nish.grpcPrefixLength
   callee +15:26 grpcSub -> @nish.grpcSub
-function grpcStatusValue(status: i32): u8[] -> @nish.grpcStatusValue
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.httpFieldBytes nish_str_from_i32
+function grpcForStatus(table: u8[][][], status: i32): u8[][] -> @nish.grpcForStatus
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: status
+  pointer table: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:48 httpFieldBytes -> @nish.httpFieldBytes
 function grpcHex(v: i32): u8 -> @nish.grpcHex
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 d: i32 (const)
-function grpcPercentEncode(message: string): u8[] -> @nish.grpcPercentEncode
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+function grpcPercentEncode(message: string, out: u8[]): void -> @nish.grpcPercentEncode
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.grpcHex nish_array_grow
+  pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +0:9 out: u8[] (const)
-  local +1:12 k: i32 (let)
-  local +2:11 b: i32 (const)
-  callee +5:16 grpcHex -> @nish.grpcHex
+  local +2:12 k: i32 (let)
+  local +3:11 b: i32 (const)
   callee +6:16 grpcHex -> @nish.grpcHex
+  callee +7:16 grpcHex -> @nish.grpcHex
 module std/net/handler.ts [package nish]
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import JsonWriter from "nish/json" -> struct JsonWriter

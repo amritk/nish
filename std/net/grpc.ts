@@ -270,7 +270,8 @@ class GrpcCall {
  * Reads gRPC calls from an `HttpServer`'s HTTP/2 requests and answers them:
  * unary calls (`call`, `reply`, `fail`) and streaming ones (`open`, `next`,
  * `begin`, `send`, `finish`). What it keeps per call is indexed by the
- * request's `index`, and is the call's until it is answered.
+ * request's `index`, and is the call's until it is answered. The buffers there
+ * stay for the index's next call and are given back when the server goes.
  */
 export class GrpcServer {
   private server: HttpServer
@@ -393,7 +394,7 @@ export class GrpcServer {
   /**
    * Reads the call's next request message, across as many DATA frames as it
    * came in. A message whole in `r.body` is read in place; one split across
-   * pieces is copied, piece by piece, into a buffer of the call's, each
+   * pieces is copied, piece by piece, into a buffer of its request index's, each
    * piece handed back with `consume` so the client may send more. Answers
    * the call itself, and returns `GRPC_ANSWERED`, on a message whose prefix
    * declares more than `maxMessage` bytes (`RESOURCE_EXHAUSTED`), a
@@ -478,7 +479,7 @@ export class GrpcServer {
     const avail: i32 = grpcSub(total, at)
     const piece: i32 = avail < need ? avail : need
     if (!this.grow(c, grpcAdd(c.have, piece)) || !tryCopyBytes(c.buf, c.have, body, at, piece)) {
-      // A piece the call's buffer cannot take: its counts no longer describe the message.
+      // A piece the index's buffer cannot take: its counts no longer describe the message.
       this.close(r, GRPC_INTERNAL, "")
       return GRPC_ANSWERED
     }
@@ -503,7 +504,7 @@ export class GrpcServer {
 
   /**
    * The array that holds the message `call` or `next` found last: `r.body`,
-   * or the call's own buffer for a message `next` copied out of pieces.
+   * or its request index's buffer for a message `next` copied out of pieces.
    * Read only `[messageStart(r) .. messageEnd(r))`: that buffer may be longer
    * than the message, with an earlier message's or call's bytes in the rest.
    * The next `next` writes over it, and so does a later call, so copy what

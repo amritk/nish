@@ -171,6 +171,14 @@ body first and answers `413` past it, so a service that takes messages over
 1 MiB raises both. A `GrpcLimits` value outside its
 range panics when `new GrpcServer` reads it.
 
+On a [streaming call](#streaming-calls), a message that arrives in several
+pieces is put together in a buffer that grows up to `maxMessage`. The server
+keeps that buffer for later calls and gives it back only when it stops, one
+for each request it can hold (`HttpServerLimits.requests`). Memory therefore
+settles at a level set by those two limits rather than rising with the number
+of calls. For streaming clients you do not trust, set `maxMessage` to the
+largest message your methods read.
+
 What `call` refuses, and the tests that pin each answer, are in its
 [security record](https://github.com/amritk/nish/blob/main/docs/security/grpc.md).
 
