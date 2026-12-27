@@ -372,9 +372,9 @@ needs no body written and sends no trailers.
 
 Only HTTP/2 sends trailers here. On a request from an HTTP/1.1 or HTTP/3
 listener, `trailers` does what `server.end` does: the client gets the body
-without them, and the server goes on. The call returns `HANDLER_REFUSED`,
-`server.whyRefused()` says why, and `r` is no longer yours. If the client has
-gone, it returns `HANDLER_DROPPED`.
+without them, or a bare 500 if `start` was refused, and the server goes on.
+The call returns `HANDLER_REFUSED`, `server.whyRefused()` says why, and `r`
+is no longer yours. If the client has gone, it returns `HANDLER_DROPPED`.
 
 The client chooses the version, so when a response is wrong without its
 trailers, as a gRPC status is, check before you start it:

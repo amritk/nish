@@ -25,10 +25,10 @@ const POOL: i32 = 4
 const UNSENT: string =
   "HttpServer.trailers: the trailers were not sent, since only an HTTP/2 response carries them here; the response ended without them"
 
-/** The code of the rig's last `trailers` call, or 0 when it has made none since the last look. */
+/** The code of the rig's last `trailers` call, or -1, which is no `HANDLER_` code, when it has made none since the last look. */
 const lastCode = (rig: Rig): i32 => {
   const n: i32 = toI32(rig.trailerResults.length)
-  const code: i32 = n > 0 ? rig.trailerResults[n - 1] : 0
+  const code: i32 = n > 0 ? rig.trailerResults[n - 1] : -1
   rig.trailerResults = []
   return code
 }
@@ -144,6 +144,8 @@ const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   aimSplit(rig)
   const split: string = c.ask(rig, key, "GET", "/reflect", "\r\n\r\n")
   t.ok("HTTP/1.1, a refused head, then trailers: a bare 500", split.indexOf("HTTP/1.1 500 ") === 0 && split.indexOf("set-cookie") < 0 && split.indexOf("hello") < 0)
+  t.eqI32("HTTP/1.1, a refused head, then trailers: HANDLER_REFUSED", lastCode(rig), HANDLER_REFUSED)
+  t.eqStr("HTTP/1.1, a refused head, then trailers: whyRefused", rig.h.whyRefused(), UNSENT)
   h1Next(t, c, rig, key, "HTTP/1.1, a refused head, then trailers")
   t.ok("HTTP/1.1: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
   netClose(c.fd)
@@ -196,6 +198,13 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
     id = id + 2
   }
   undeclare(rig)
+  aimSplit(rig)
+  const bare: string = `HEADERS ${id} end :status=500 `
+  c.wire.headers(id, getOf("/reflect"), H2_FLAG_END_STREAM)
+  t.ok("h2c, a refused head, then trailers: a bare 500", h2cUntil(c, key, bare).indexOf(bare) >= 0)
+  t.eqI32("h2c, a refused head, then trailers: HANDLER_SENT", lastCode(rig), HANDLER_SENT)
+  // It also replaces what the HTTP/1.1 calls left, which the HTTP/3 calls answer with too.
+  t.ok("h2c, a refused head, then trailers: whyRefused is the head's", rig.h.whyRefused().indexOf("HttpServer.start: ") === 0)
   t.ok("h2c: a trailers call after the first leaves nothing in the arena", rig.trailersKept === n64(0))
 }
 
@@ -253,21 +262,27 @@ const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   undeclare(rig)
   aimSplit(rig)
   t.ok("HTTP/3, a refused head, then trailers: a bare 500", h3Ask(c, key, id, "GET", "/reflect", "500", ""))
+  t.eqI32("HTTP/3, a refused head, then trailers: HANDLER_REFUSED", lastCode(rig), HANDLER_REFUSED)
+  t.eqStr("HTTP/3, a refused head, then trailers: whyRefused", rig.h.whyRefused(), UNSENT)
   h3Next(t, c, key, id + 4, "HTTP/3, a refused head, then trailers")
   t.ok("HTTP/3: a trailers call leaves nothing in the arena", rig.trailersKept === n64(0))
 }
 
-/** The client leaves while its response is short of the length it declared. */
+/** Clients leave while their response is short of the length it declared, more of them on each version than the pool holds. */
 const goneChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
-  const h1 = new H1Client(rig.h2.h1Port)
-  t.ok("HTTP/1.1, client gone: the request is held", h1.hold(rig, key))
-  netClose(h1.fd)
-  t.eqI32("HTTP/1.1, client gone: HANDLER_DROPPED", droppedCode(rig, key, null), HANDLER_DROPPED)
-  const h3 = h3Open(rig, key, h3ClientParams(new H3Limits()))
-  h3.send(n64(0), h3Request("GET", "/slow", n32(0)), true)
-  t.ok("HTTP/3, client gone: the request is held", h3Hold(h3, key, rig, n32(1)))
-  h3.close(H3_NO_ERROR)
-  t.eqI32("HTTP/3, client gone: HANDLER_DROPPED", droppedCode(rig, key, h3), HANDLER_DROPPED)
+  for (let k: i32 = 0; k <= POOL; k++) {
+    const h1 = new H1Client(rig.h2.h1Port)
+    t.ok(`HTTP/1.1, client gone, ${k}: the request is held`, h1.hold(rig, key))
+    netClose(h1.fd)
+    t.eqI32(`HTTP/1.1, client gone, ${k}: HANDLER_DROPPED`, droppedCode(rig, key, null), HANDLER_DROPPED)
+  }
+  for (let k: i32 = 0; k <= POOL; k++) {
+    const h3 = h3Open(rig, key, h3ClientParams(new H3Limits()))
+    h3.send(n64(0), h3Request("GET", "/slow", n32(0)), true)
+    t.ok(`HTTP/3, client gone, ${k}: the request is held`, h3Hold(h3, key, rig, n32(1)))
+    h3.close(H3_NO_ERROR)
+    t.eqI32(`HTTP/3, client gone, ${k}: HANDLER_DROPPED`, droppedCode(rig, key, h3), HANDLER_DROPPED)
+  }
   t.eqStr("client gone: whyRefused is left alone", rig.h.whyRefused(), "")
 }
 

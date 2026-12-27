@@ -4088,10 +4088,10 @@ export class HttpServer {
    * frame with END_STREAM (RFC 9113 §8.1), sent once the body's last byte is
    * with the carrier. On HTTP/1.1 and HTTP/3, where this server sends no
    * trailers, it does what `end` does: the body the program wrote still goes
-   * out, the fields are neither checked nor sent, and the answer is
-   * `HANDLER_REFUSED`, on a HEAD request, a 204 and a 304 as well. The client
-   * chooses the version, so read `r.version` before `start` when a response
-   * makes no sense without its trailers.
+   * out (a bare 500 if `start` was refused), the fields are neither checked
+   * nor sent, and the answer is `HANDLER_REFUSED`, on a HEAD request, a 204
+   * and a 304 as well. The client chooses the version, so read `r.version`
+   * before `start` when a response makes no sense without its trailers.
    *
    * On HTTP/2 `r` is the server's again once the trailers are sent.
    * The arrays are read until then, not copied: arrays that stay as they
@@ -4113,7 +4113,7 @@ export class HttpServer {
    * @param names the trailer field names, lowercase, as bytes beside `values`; read until the trailers are sent
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or
-   *   stream closed first, or there are more fields than
+   *   stream closed first, or on HTTP/2 there are more fields than
    *   `limits.maxResponseFields`, which resets a stream whose body has not ended, or
    *   `HANDLER_REFUSED` when the carrier refuses the fields, or when the
    *   request came over HTTP/1.1 or HTTP/3 and the response ended without
