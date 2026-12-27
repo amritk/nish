@@ -8,6 +8,7 @@
 import {
   Cursor,
   Database,
+  FunctionCall,
   OPEN_CREATE,
   OPEN_MEMORY,
   OPEN_NOFOLLOW,
@@ -50,6 +51,7 @@ import {
   Statement,
   openDatabase,
   sqliteVersion,
+  stepWith,
 } from "nish/sqlite";
 ```
 
@@ -91,6 +93,12 @@ The version of the SQLite library linked into this program.
 
 </scalar-card>
 
+<scalar-card title="step​With" icon="phosphor/regular/function" href="#stepwith">
+
+`Statement.step`, for a statement that may call a function the program registered with `Database.createFunction`.
+
+</scalar-card>
+
 <scalar-card title="Cursor" icon="phosphor/regular/cube" href="#cursor">
 
 A B-tree cursor on a table or index, which reads rows without a statement.
@@ -100,6 +108,12 @@ A B-tree cursor on a table or index, which reads rows without a statement.
 <scalar-card title="Database" icon="phosphor/regular/cube" href="#database">
 
 A connection.
+
+</scalar-card>
+
+<scalar-card title="Function​Call" icon="phosphor/regular/cube" href="#functioncall">
+
+One call SQL made to a function of the program: its arguments, counted from 0, and its result.
 
 </scalar-card>
 
@@ -188,6 +202,40 @@ db.endRead().expect("end")  // closes `ix`
 </scalar-code-group>
 
 </scalar-detail>
+
+<scalar-detail title="SQL can call a function of the program">
+
+`Database.createFunction` gives
+a function a name, a number of arguments and a number the program chooses;
+`stepWith` steps a statement with the program's one dispatcher lent to
+SQLite for that step, and the dispatcher reads which function was called and
+its arguments, and sets its result, through a `FunctionCall`.
+
+<scalar-code-group>
+
+```ts example.ts
+const SLUG: i32 = 1
+const dispatch = (call: i32): void => {
+  const f = new FunctionCall(call)
+  if (f.id() === SLUG) {
+    f.resultText(slugify(f.argText(0) ?? ""))
+  }
+}
+db.createFunction(SLUG, "slug", 1, true).expect("register")
+const q = db.prepare("SELECT id FROM t WHERE slug(name) = ?1").expect("prepare")
+q.bindText(1, "ada-lovelace").expect("bind")
+while (stepWith(q, dispatch).expect("step")) {
+  // q.columnI64(0) is the row's id
+}
+```
+
+</scalar-code-group>
+
+</scalar-detail>
+
+SQLite keeps no function of the program: a plain `step`, or an `exec`, that
+reaches a registered function fails with `SQLITE_ERROR` and a message naming
+`stepWith`.
 
 <scalar-detail title="Closing is explicit">
 
@@ -292,6 +340,46 @@ The version string, such as `3.50.4`.
 
 </scalar-field>
 
+### stepWith
+
+`Statement.step`, for a statement that may call a function the program
+registered with `Database.createFunction`. SQLite is lent `dispatch` for
+this one step and calls it once for every such call. A statement that
+calls none steps as `step` does, so a program may use this for every one.
+
+`dispatch` runs inside SQLite's step, on this thread. While it runs, every
+other call into this module, on any connection, fails with `SQLITE_MISUSE`
+or answers as for a handle that names nothing: it cannot step, prepare, open
+or close. A panic in it ends the program.
+
+```ts
+const stepWith: (
+  statement: Statement,
+  dispatch: (call: i32) => void,
+) => Result<boolean, i32>
+```
+
+<scalar-field name="statement" type="Statement" required>
+
+The statement to step.
+
+</scalar-field>
+
+<scalar-field name="dispatch" type="(call: i32) =&gt; void" required>
+
+A top-level function, given the number of a call, which
+  `new FunctionCall(call)` reads.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;boolean, i32&gt;">
+
+As `step`: `true` with a row to read, `false` when it has finished,
+  or `Err` with the extended result code. A function that failed through
+  `resultError` is `SQLITE_ERROR`, its text in `statement.error(code)`.
+
+</scalar-field>
+
 ## Classes
 
 ### Cursor
@@ -349,6 +437,7 @@ class Database
 | `changes(): i64` | How many rows the last INSERT, UPDATE or DELETE on this connection changed. |
 | `close(): Result<void, i32>` | Finalizes every statement of this connection and closes it; the handles name nothing after. A close that fails has still finalized the statements, but leaves the connection open, its message readable through `error`. |
 | `commit(): Result<void, i32>` | Commits the open transaction: `exec("COMMIT")`. |
+| `createFunction(id: i32, name: string, args: i32, deterministic: boolean): Result<void, i32>` | Registers a SQL function of the program, which SQL on this connection can then call as `name(...)` in a statement stepped with `stepWith`. The dispatcher given there is told `id`.<br><br>The same name with another `args` is a second function. The same name and `args` again replaces the first, and a built-in's name replaces the built-in, on this connection only.<br><br>No schema in a database file can call the function (`SQLITE_DIRECTONLY`). A view, a trigger or a column default that names it fails the statement that uses it. A CHECK, a generated column or an index that names it fails every later statement here that names a table, as a malformed schema: that includes a schema that uses a built-in the program replaces. A TEMP table, view or trigger is the program's own, and can call it. |
 | `endRead(): Result<void, i32>` | Closes every cursor of this connection and commits the transaction. |
 | `error(code: i32): SqliteError` | The error for `code`, which this connection's last call answered. Ask before the next call, since the next call replaces the connection's message. Allocates the `SqliteError`. |
 | `exec(sql: string): Result<void, i32>` | Runs every statement of `sql` in turn, discarding any rows. It stops at the first statement that fails, so the ones before it have run. |
@@ -358,6 +447,41 @@ class Database
 | `reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError>` | `openCursor` into a `Cursor` the program already holds, which then reads the new cursor: the one it held before, open or already ended with its read, is closed first. There is no garbage collector, so a loop that opens the same cursors in every read transaction keeps one `Cursor` each this way, where `openCursor`'s new object a time would stay allocated for good. A success still allocates its `Ok()`, 16 bytes that stay in the caller's arena, since a `Result` whose error is a class is an arena object; a loop that never returns, such as a server's, reopens with `reopenCursorCode`, which allocates nothing. A refusal allocates its `SqliteError`. |
 | `reopenCursorCode(cur: Cursor, name: string, columns: string): Result<void, i32>` | `reopenCursor`, answering the bare result code as `exec` does rather than a `SqliteError`, so that a call allocates nothing, a refusal included: the loop a server never leaves reopens its cursors with this. `error(code)` builds the message for a caller who wants one, though not the table and columns a refused `reopenCursor` names. |
 | `rollback(): Result<void, i32>` | Undoes the open transaction: `exec("ROLLBACK")`. |
+
+### FunctionCall
+
+One call SQL made to a function of the program: its arguments, counted from
+0, and its result. It names the call only while the dispatcher `stepWith`
+lent is running it. After that, its setters do nothing, `argInto` answers
+`SQLITE_MISUSE`, and its other readers answer as for an argument that is not
+there.
+
+The last result set is the one SQL sees, and a call that sets none answers
+NULL. A setter answers nothing, because one that fails fails the statement:
+`stepWith` answers the code. The first failure of a call stands, and what is
+set after it changes nothing.
+
+```ts
+class FunctionCall
+```
+
+| Member | |
+| --- | --- |
+| `new FunctionCall(call: i32)` | Wraps the number a dispatcher was given. |
+| `argCount(): i32` | How many arguments the call has, for a function registered with -1. |
+| `argF64(i: i32): f64` | Argument `i` as a floating-point value, converted as SQLite converts. |
+| `argI64(i: i32): i64` | Argument `i` as an integer, converted as `Statement.columnI64` converts. |
+| `argInto(i: i32, buf: u8[], at: i32): Result<i32, i32>` | Copies argument `i` — a blob's bytes, anything else as text — into `buf` at `at`, and answers its length. It copies only when all of it fits, so a length larger than `buf.length - at` means nothing was written and says how much room is needed. |
+| `argText(i: i32): string \| null` | Argument `i` as a new string, cut at its first NUL. The string is a copy, so it may outlive the call. Allocates on every call; `argInto` does not. |
+| `argType(i: i32): i32` | The type of argument `i`. |
+| `id(): i32` | Which function was called. |
+| `resultBlob(buf: readonly u8[], off: i32, len: i32): void` | Sets the result to `buf[off, off + len)` as a blob, copied, as `resultTextBytes` does. |
+| `resultError(message: string): void` | Fails the statement: `stepWith` answers `Err(SQLITE_ERROR)`, and `statement.error(code)` has `message`, which SQLite copies. A message holding a NUL byte fails it with `SQLITE_MISUSE` instead. |
+| `resultF64(v: f64): void` | Sets the result to a floating-point value; a NaN is NULL in SQL. |
+| `resultI64(v: i64): void` | Sets the result to an integer. |
+| `resultNull(): void` | Sets the result to SQL NULL, which it is until something is set. |
+| `resultText(text: string): void` | Sets the result to `text`, which SQLite copies. Text holding a NUL byte fails the statement with `SQLITE_MISUSE`; `resultTextBytes` takes a length and NUL bytes too. Text over SQLite's limit, 1,000,000,000 bytes, fails it with `SQLITE_TOOBIG`. |
+| `resultTextBytes(buf: readonly u8[], off: i32, len: i32): void` | Sets the result to `buf[off, off + len)` as text, copied, so `buf` may change after the call; a window outside `buf` fails the statement with `SQLITE_MISUSE`. The bytes should be UTF-8 and may hold a NUL. |
 
 ### RowRecord
 
@@ -437,6 +561,7 @@ class Statement
 | Member | |
 | --- | --- |
 | `new Statement(handle: i32)` | Wraps an adapter handle. A program gets a `Statement` from `Database.prepare` rather than building one. With a handle that names no statement, a call that can fail fails with `SQLITE_MISUSE`, and the other column readers answer as for a column that is not there: 0, `SQLITE_NULL`, or `null`. |
+| `readonly handle: i32` | The adapter's handle, a number, which `stepWith` passes on. |
 | `bindBlob(i: i32, buf: readonly u8[], off: i32, len: i32): Result<void, i32>` | Binds `buf[off, off + len)` as a blob, copied, so `buf` may change after the call; a window outside `buf` is `SQLITE_MISUSE`. |
 | `bindF64(i: i32, v: f64): Result<void, i32>` | Binds a floating-point value to parameter `i`. |
 | `bindI64(i: i32, v: i64): Result<void, i32>` | Binds an integer to parameter `i`. |
@@ -454,7 +579,7 @@ class Statement
 | `error(code: i32): SqliteError` | The error for `code`, which this statement's last call answered. Ask before the next call, since the next call on the connection replaces its message. Allocates the `SqliteError`. |
 | `finalize(): Result<void, i32>` | Frees the statement early; its handle names nothing after. Without this, `Database.close` frees it. |
 | `reset(): Result<void, i32>` | Rewinds the statement to run again, keeping its bindings. A failure of the last `step` is not answered again here: `step` already answered it. |
-| `step(): Result<boolean, i32>` | Runs the statement to its next row. Call `reset` to run it again from the start, with the same bindings. |
+| `step(): Result<boolean, i32>` | Runs the statement to its next row. Call `reset` to run it again from the start, with the same bindings. A statement that calls a function of the program (`Database.createFunction`) needs `stepWith`: here such a call fails the statement with `SQLITE_ERROR`. |
 
 ## Constants
 
