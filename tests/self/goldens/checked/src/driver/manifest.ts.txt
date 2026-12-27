@@ -480,7 +480,7 @@ function manifestLinkPathProblem(path: string): string -> @manifestLinkPathProbl
   calls: manifestPrintableAscii
   stackSites=0 stackLocals=0
   callee +0:8 manifestPrintableAscii -> @manifestPrintableAscii
-function manifestLinkEndsIn(path: string, suffixes: string[]): boolean -> @manifestLinkEndsIn [exported]
+function manifestLinkEndsIn(path: string, suffixes: string[]): boolean -> @manifestLinkEndsIn
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: path
   calls: nish.some$str$fn.25.manifestLinkEndsIn$arrow0
