@@ -5553,6 +5553,13 @@ int main(void) { return run(); }
           2,
           "c-import: unknown target riscv64",
         ],
+        [["basic.h", "--lang"], 2, "c-import: --lang needs a value"],
+        [["basic.h", "--lang", "rust", "-o", out], 2, "c-import: --lang rust is not c or c++"],
+        [
+          ["cxx.hpp", "--lang", "c++", "--overrides", "overrides.json", "-o", out],
+          2,
+          "c-import: --overrides names what a C header cannot say, and does not apply to --lang c++",
+        ],
         [["missing.h", "-o", out], 1, "c-import: cannot read missing.h"],
         [["basic.h", "--overrides", "missing.json", "-o", out], 1, "c-import: cannot read missing.json"],
         [
@@ -5569,6 +5576,42 @@ int main(void) { return run(); }
           shown(run)
         )
       }
+      // WP99 S19: `tests/link/cpp_class` holds the module and the shim of a C++
+      // header that includes the standard library, and runs them; here its own
+      // `Regenerate` line writes both again.
+      const cxxCase = path.join(root, "tests", "link", "cpp_class")
+      const cxxDir = path.join(cImportDir, "cpp_class")
+      fs.cpSync(path.join(cxxCase, "lib"), path.join(cxxDir, "lib"), { recursive: true })
+      const cxxText = fs.readFileSync(path.join(cxxCase, "shapes.ts"), "utf8")
+      const cxxLine = cxxText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+      const cxxRun = spawnNish(cxxLine.slice("// Regenerate: nish ".length).split(" "), {
+        cwd: cxxDir,
+        encoding: "utf8",
+      })
+      check(
+        "c-import: tests/link/cpp_class's module and shim are what its Regenerate line writes",
+        cxxRun.status === 0 &&
+          fs.readFileSync(path.join(cxxDir, "shapes.ts"), "utf8") === cxxText &&
+          fs.readFileSync(path.join(cxxDir, "shapes.cpp"), "utf8") ===
+            fs.readFileSync(path.join(cxxCase, "shapes.cpp"), "utf8"),
+        shown(cxxRun)
+      )
+      // The header is C++ and the run is not told so: clang's refusal, not a guess.
+      const cxxAsC = cImport(["cxx.hpp", "-o", out])
+      check(
+        "c-import: a C++ header read as C is clang's refusal, and nothing is written",
+        cxxAsC.status === 1 && cxxAsC.stderr.includes("clang refused") && !fs.existsSync(out),
+        shown(cxxAsC)
+      )
+      // A C++ item may be 64 MiB of AST, four times what a C one may.
+      const cxxBig = path.join(cImportDir, "big.hpp")
+      fs.writeFileSync(cxxBig, `enum { ${Array.from({ length: 200000 }, (_, i) => `E${i}`).join(", ")} };\n`)
+      const cxxTooBig = cImport([cxxBig, "--lang", "c++", "-o", out])
+      check(
+        "c-import: a C++ header with an item of more than 64 MiB of AST is refused",
+        cxxTooBig.status === 1 && cxxTooBig.stderr.includes("more than 64 MiB") && !fs.existsSync(out),
+        shown(cxxTooBig)
+      )
       const noClang = cImport(["basic.h", "-o", out], { CC: path.join(cImportDir, "no-such-clang") })
       check(
         "c-import: a CC that cannot run exits 3, the toolchain status",
