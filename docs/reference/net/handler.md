@@ -181,7 +181,9 @@ something a peer can cause. Each answering method answers it
 (`tryWrite`, `tryEnd`, `trySend`, ...) answers the same misuse as an `Err`;
 the class doc says what each refusal leaves of the request, so a caller
 that can misuse one checks for `HANDLER_REFUSED`. What a peer can cause
-answers `HANDLER_DROPPED`, which the program may ignore.
+answers `HANDLER_DROPPED`, which the program may ignore. That holds for
+`HttpHandler`. `HttpServer` (`nish/net/http-server`) gives `HANDLER_REFUSED`
+a wider meaning, and there a client can cause it.
 
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -450,6 +452,10 @@ taken or already answered, a status out of range, a window outside its
 buffer — and the program's mistake, not the peer's: `whyRefused()` says
 which. `write` past a started head closes the connection; every other
 refusal leaves `r` as it was.
+
+That is `HttpHandler`'s meaning. On `HttpServer` a client can cause it: a
+field the carrier refuses, or `trailers` on HTTP/1.1 or HTTP/3, where the
+response has ended without them and `r` is no longer the program's.
 
 </scalar-card>
 

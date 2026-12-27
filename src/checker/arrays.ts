@@ -23,11 +23,14 @@ import {
 } from "./expressions"
 import { isArrayWriteMethod, storesInlineElements, unwrapParens } from "../codegen/util"
 import {
-  checkGenericCall,
+  checkGenericCallBound,
   genericCallSpelling,
   indexOfName,
   isCollectionStruct,
+  isContextualLiteral,
   isMapOwner,
+  REDUCE_ACCUMULATOR,
+  reduceAccumulatorText,
 } from "./generics"
 import { checkIndexArgument, isGlobalMapType, mapReadSpelling } from "./members"
 import {
@@ -51,6 +54,7 @@ import {
 } from "./program"
 import {
   arrayMethodLocal,
+  arrayMethodOfLocal,
   arrayMethodTemplate,
   arrayMethodTemplateCount,
   collectionForEachLocal,
@@ -59,6 +63,7 @@ import {
   FAILURE_WITH_CONTEXT_LOCAL,
   FAILURE_WITH_TIME_LOCAL,
   FAILURE_WRAP_LOCAL,
+  FIND_SCALAR,
   FOR_EACH_ELEMENT,
   FOR_EACH_ENTRY,
   FOR_EACH_VALUE,
@@ -69,11 +74,11 @@ import {
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
 import { Local, Scope, sourceLocal, Storage } from "./symbols"
-import { isNumeric, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
+import { isNumeric, T_ERROR, T_F64, T_I32, T_I64, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** The method set, in the order the "supported:" message lists them. */
 const ARRAY_METHODS: string =
-  "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice"
+  "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice"
 
 /**
  * `[a, b]`. An empty literal takes its type from context, since there is
@@ -549,6 +554,7 @@ const checkSort = (ctx: CheckContext, call: Node, access: Node, args: Node, scop
 /**
  * `xs.m(args)` rewritten in place into the call `template(xs, args)` of the
  * template imported under `local`, and checked as one: `sort` and the `std/array` methods all take this path.
+ * `preset`, where it is not empty, is a type parameter bound to `presetType` beforehand.
  */
 const checkAsTemplateCall = (
   ctx: CheckContext,
@@ -556,7 +562,9 @@ const checkAsTemplateCall = (
   access: Node,
   args: Node,
   local: string,
-  scope: Scope
+  scope: Scope,
+  preset: string = "",
+  presetType: i32 = -1
 ): i32 => {
   const template = ctx.template(local)
   if (template === null) {
@@ -582,7 +590,38 @@ const checkAsTemplateCall = (
   // again after checking: escape analysis reads from them where the receiver
   // goes, and most of these templates can hand it, or its elements, back.
   ctx.program.gathered = true
-  return checkGenericCall(ctx, call, template, scope)
+  return checkGenericCallBound(ctx, call, template, scope, preset, presetType)
+}
+
+/**
+ * Undo `checkAsTemplateCall` on a `find` or a `reduce` in a generic body, which
+ * is checked once per instantiation: the call is the method call it was
+ * written as again, and is checked as one. The rest of the methods answer what
+ * their template does, so the call they became is checked as it stands. These
+ * two answer more: which template `find` calls, whether its element type and
+ * its callback are allowed, and what type a literal start takes all depend on
+ * the element type, which each instantiation binds anew.
+ */
+export const restoreArrayMethodCall = (ctx: CheckContext, call: Node): void => {
+  const name = call.children[0]
+  const method = name.kind === NodeKind.Ident ? arrayMethodOfLocal(name.text) : ""
+  if (method !== "find" && method !== "reduce") {
+    return
+  }
+  const args = call.children[1]
+  const access = new Node(NodeKind.Member, name.start, name.end)
+  access.id = name.id
+  access.text = method
+  access.children = [args.children[0]]
+  const written: Node[] = []
+  let i = 1
+  while (i < args.children.length) {
+    written.push(args.children[i])
+    i = i + 1
+  }
+  args.children = written
+  call.children[0] = access
+  ctx.program.gathered = true
 }
 
 /**
@@ -610,9 +649,18 @@ const callbackArity = (ctx: CheckContext, arg: Node, scope: Scope): i32 => {
  * an instantiation that calls it directly. JavaScript passes a third
  * argument, the array; Nish passes none, and a callback that asks for it is
  * refused, since the receiver is already in hand. `thisArg` is refused as a
- * second argument.
+ * second argument. `reduce` and `find` have rules of their own (`checkReduce`,
+ * `checkFind`); `first` is the index of the method's template for a callback
+ * without the index, which only `find` has more than one of.
  */
-const checkCallbackMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {
+const checkCallbackMethod = (
+  ctx: CheckContext,
+  call: Node,
+  access: Node,
+  args: Node,
+  first: i32,
+  scope: Scope
+): i32 => {
   const name = access.text
   if (!checkBuiltinArity(ctx, call, name, args, 1)) {
     return T_ERROR
@@ -625,7 +673,7 @@ const checkCallbackMethod = (ctx: CheckContext, call: Node, access: Node, args: 
     )
     return T_ERROR
   }
-  const pick: i32 = arity === 2 ? 1 : 0
+  const pick: i32 = arity === 2 ? first + 1 : first
   return checkAsTemplateCall(
     ctx,
     call,
@@ -633,6 +681,276 @@ const checkCallbackMethod = (ctx: CheckContext, call: Node, access: Node, args: 
     args,
     arrayMethodLocal(arrayMethodTemplate(name, pick)),
     scope
+  )
+}
+
+/**
+ * Whether a value of `type` may lead to an array whose elements are `elem`
+ * stored inline: it is one, or something it holds is. A type is listed here as
+ * leading nowhere, or it counts as leading there: a function value holds what
+ * it captured, a `Dyn` or an implemented interface may be any class, and a type
+ * this module has no declaration of cannot be asked. `seen` ends the walk of a
+ * record that holds its own kind.
+ */
+const leadsToInline = (ctx: CheckContext, type: i32, elem: string, seen: i32[]): boolean => {
+  const table = ctx.table
+  if (type < 0) {
+    return true
+  }
+  if (seen.indexOf(type) >= 0) {
+    return false
+  }
+  seen.push(type)
+  if (type === T_STRING || table.scalarPayload(type) || table.isVector(type) || table.isMask(type)) {
+    return false
+  }
+  if (table.isNullable(type)) {
+    return leadsToInline(ctx, table.stripNull(type), elem, seen)
+  }
+  if (table.isArray(type)) {
+    const held = inlineElementStruct(ctx.program, table, table.refOf(type))
+    return (held !== null && held.symbol === elem) || leadsToInline(ctx, table.refOf(type), elem, seen)
+  }
+  if (table.isUnion(type)) {
+    return table.variantsOf(type).some((variant) => leadsToInline(ctx, variant, elem, seen))
+  }
+  const info: StructInfo | null = table.isStruct(type) ? ctx.program.structByType(type) : null
+  if (info === null || info.implemented) {
+    return true
+  }
+  return info.fields.some((field) => leadsToInline(ctx, field.type, elem, seen))
+}
+
+/** `leadsToInline` for what `node` answers. */
+const holdsInline = (ctx: CheckContext, node: Node, elem: string): boolean => {
+  const seen: i32[] = []
+  return leadsToInline(ctx, ctx.program.nodeTypes[node.id], elem, seen)
+}
+
+/**
+ * Whether `arg`, handed to a parameter of type `param` (`-1` for a builtin's),
+ * gives the callee a way to write an array of `elem`. A function given to a
+ * function parameter is recorded as `void`: an arrow written here is walked with
+ * the body around it, and a named one captured nothing. A `readonly` parameter
+ * is the promise not to write the array itself, and says nothing of what its
+ * elements lead to.
+ */
+const handsInline = (ctx: CheckContext, arg: Node, param: i32, elem: string): boolean => {
+  if (param >= 0 && ctx.table.isReadonlyArray(param)) {
+    const seen: i32[] = []
+    return leadsToInline(ctx, ctx.table.refOf(param), elem, seen)
+  }
+  return holdsInline(ctx, arg, elem)
+}
+
+/**
+ * What the call or `new` at `call` may do to an array of `elem`, as a message
+ * names it, or `""`. A callee that is handed nothing leading to such an array can
+ * still name one held at module level: that is the limit the element-reference
+ * rule has too (CG-15).
+ */
+const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string => {
+  const program = ctx.program
+  const name = call.children[0]
+  const args = call.kind === NodeKind.New ? call.children[2].children : call.children[1].children
+  const callee = program.nodeCallees[call.id]
+  // `xs.sort(cmp)` is a call of `sortWith(xs, cmp)` by now, so the message puts
+  // back the method that was written.
+  const method = name.kind === NodeKind.Ident ? arrayMethodOfLocal(name.text) : ""
+  const spelled =
+    method !== "" && args.length > 0 ? `${ctx.textOf(args[0])}.${method}(...)` : `${ctx.textOf(name)}(...)`
+  if (call.kind === NodeKind.Call) {
+    if (callee === null && program.nodeTypes[name.id] >= 0) {
+      return `calls \`${spelled}\`, a function value or a closure, which may hold the array`
+    }
+    if (callee === null && name.kind === NodeKind.Member && program.nodeTypes[name.children[0].id] >= 0) {
+      const receiver = name.children[0]
+      if (inlineArrayElement(program, ctx.table, receiver) === elem) {
+        return name.text === "indexOf" ? "" : `calls \`${spelled}\``
+      }
+    }
+    if (name.kind === NodeKind.Member) {
+      const receiver = name.children[0]
+      if (program.nodeTypes[receiver.id] >= 0 && holdsInline(ctx, receiver, elem)) {
+        return `calls \`${spelled}\`, and \`${ctx.textOf(receiver)}\` may hold the array`
+      }
+    }
+  }
+  const offset = callee === null || callee.owner === null ? 0 : 1
+  let i = 0
+  while (i < args.length) {
+    const arg = args[i]
+    const at = i + offset
+    const param: i32 = callee !== null && at < callee.paramTypes.length ? callee.paramTypes[at] : -1
+    if (handsInline(ctx, arg, param, elem)) {
+      return method !== ""
+        ? `calls \`${spelled}\``
+        : `calls \`${spelled}\` with \`${ctx.textOf(arg)}\`, which may be or hold the array`
+    }
+    i = i + 1
+  }
+  return ""
+}
+
+/**
+ * What the body of a `find` callback does, anywhere in it, that may overwrite
+ * or move the records of an array whose elements are `elem` stored inline, as a
+ * message names it, or `""`. Arrays are compared by element type alone: the
+ * callback may hold the same array under another name. No call node names what
+ * the end of a `using` runs or how a `for...of` steps, and neither is the
+ * program's own code: a class may not declare its own disposal.
+ */
+const inlineArrayWrite = (ctx: CheckContext, node: Node, elem: string): string => {
+  for (const child of node.children) {
+    const inside = inlineArrayWrite(ctx, child, elem)
+    if (inside !== "") {
+      return inside
+    }
+  }
+  const program = ctx.program
+  const stored = slotStoreArray(program, ctx.table, node)
+  if (stored !== null && inlineArrayElement(program, ctx.table, stored) === elem) {
+    return `stores into \`${rootText(program, ctx.table, stored)}\``
+  }
+  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+    return inlineCallWrite(ctx, node, elem)
+  }
+  return ""
+}
+
+/**
+ * Refuse the callback `arg` of a `find` over records stored inline when it may
+ * write such an array, and answer whether it did. Only an arrow written in the
+ * call can be read: a function passed by name, or handed to this one, may not
+ * have been checked yet, and what it captured is not in sight here.
+ */
+const refuseInlineWrite = (ctx: CheckContext, arg: Node, elem: string): boolean => {
+  const arrow = unwrapParens(arg)
+  const written = arrow.kind === NodeKind.Arrow
+  const write = written ? inlineArrayWrite(ctx, arrow, elem) : "is not an arrow function written in the call"
+  if (write === "") {
+    return false
+  }
+  const remedy = written ? "" : "write the arrow in the call, "
+  ctx.error(
+    arg,
+    `The callback of \`find\` ${write}, and the array holds its records inline: \`find\` answers a reference to the element, which a write to the array would overwrite or move; ${remedy}use \`findIndex\`, or change the array after the call`
+  )
+  return true
+}
+
+/**
+ * `xs.find(f)`: a call of one of `std/array.ts`'s four `find` templates, whose
+ * answer is `T | undefined`, the maybe type `Map.get` answers (WP32), and which
+ * is refused everywhere that one is. The template answers `T | null` for an
+ * element held by reference and a `Result` for a scalar, and `emitMaybe`
+ * (`src/features/collections/emit.ts`) reads either as the maybe.
+ *
+ * An element type that may be `null` has nothing left to say "missing" with,
+ * and a `Result` or a vector travels as neither, so those are refused.
+ *
+ * Records stored inline are answered as a reference into the array, which the
+ * element-reference rule follows after the call. During the call it cannot,
+ * so a callback that may overwrite or move such an element is refused here.
+ */
+const checkFind = (
+  ctx: CheckContext,
+  call: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const elem = ctx.table.refOf(receiver)
+  const byReference = ctx.table.isPointer(elem)
+  if (!byReference && !ctx.table.scalarPayload(elem)) {
+    const spelled = ctx.table.typeName(elem)
+    ctx.errorAtProperty(
+      access,
+      `\`find\` is not supported over an array of \`${spelled}\`: its answer is an element or \`undefined\`, and this element type leaves no way to tell the two apart; use \`findIndex\` and index the array, \`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }\``
+    )
+    return T_ERROR
+  }
+  const array = access.children[0]
+  const got = checkCallbackMethod(ctx, call, access, args, byReference ? 0 : FIND_SCALAR, scope)
+  if (got === T_ERROR) {
+    return T_ERROR
+  }
+  const inline = inlineArrayElement(ctx.program, ctx.table, array)
+  if (inline !== "" && refuseInlineWrite(ctx, args.children[1], inline)) {
+    return T_ERROR
+  }
+  return ctx.table.maybeOf(elem)
+}
+
+/** What a first value of `reduce` that is an array or object literal is called, or `""`: neither has a type before a context gives it one. */
+const builtInitialValue = (init: Node): string => {
+  if (init.kind === NodeKind.Array) {
+    return "an array"
+  }
+  if (init.kind === NodeKind.Object) {
+    return "an object"
+  }
+  return ""
+}
+
+/**
+ * `xs.reduce(f, init)`: a call of `std/array.ts`'s `reduce`, or of
+ * `reduceIndexed` when `f` takes the index too. The accumulator has the type
+ * of `init`, and `reduceAccumulatorText` refuses one that is not a number
+ * or a boolean. A bare literal has no type of its own: it takes the element
+ * type of an `f64`, `i32` or `i64` array, so `xs.reduce((a, x) => a + x, 0)`
+ * is the sum of any of them, and the number mode's type over every other
+ * array. A narrow or unsigned element type is not taken, since a sum in it
+ * would wrap where Node's does not.
+ *
+ * `reduce` with no `init` is refused: JavaScript throws on an empty array
+ * then, and nothing here could answer for it.
+ */
+const checkReduce = (
+  ctx: CheckContext,
+  call: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  if (args.children.length === 1) {
+    ctx.error(
+      call,
+      "`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`"
+    )
+    return T_ERROR
+  }
+  if (!checkBuiltinArity(ctx, call, "reduce", args, 2)) {
+    return T_ERROR
+  }
+  const arity = callbackArity(ctx, args.children[0], scope)
+  if (arity > 3) {
+    ctx.error(
+      args.children[0],
+      `The callback of \`reduce\` takes ${arity} parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead`
+    )
+    return T_ERROR
+  }
+  const init = args.children[1]
+  const built = builtInitialValue(unwrapParens(init))
+  if (built.length > 0) {
+    ctx.error(init, reduceAccumulatorText(built))
+    return T_ERROR
+  }
+  const elem = ctx.table.refOf(receiver)
+  const adopts = isContextualLiteral(init) && (elem === T_F64 || elem === T_I32 || elem === T_I64)
+  const template = arrayMethodTemplate("reduce", arity === 3 ? 1 : 0)
+  return checkAsTemplateCall(
+    ctx,
+    call,
+    access,
+    args,
+    arrayMethodLocal(template),
+    scope,
+    adopts ? REDUCE_ACCUMULATOR : "",
+    elem
   )
 }
 
@@ -719,13 +1037,19 @@ export const checkArrayMethod = (
   if (name === "slice") {
     return checkArraySlice(ctx, call, access, args, scope)
   }
-  if (arrayMethodTemplateCount(name) > 0) {
-    return checkCallbackMethod(ctx, call, access, args, scope)
+  if (name === "reduce") {
+    return checkReduce(ctx, call, access, args, receiver, scope)
   }
   if (name === "find") {
+    return checkFind(ctx, call, access, args, receiver, scope)
+  }
+  if (arrayMethodTemplateCount(name) > 0) {
+    return checkCallbackMethod(ctx, call, access, args, 0, scope)
+  }
+  if (name === "reduceRight" || name === "findLast" || name === "findLastIndex") {
     ctx.errorAtProperty(
       access,
-      "`find` is not supported: TypeScript types its answer `T | undefined`, and Nish has no `undefined`, so a test of it would pass `tsc` and mean something else under Node; use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`"
+      `\`${name}\` walks the array from its last element, and no array method of Nish does: write the loop that counts down, \`for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }\``
     )
     return T_ERROR
   }
@@ -1200,7 +1524,17 @@ const rootText = (program: CheckedProgram, table: TypeTable, expr: Node): string
   return type < 0 ? "the array" : table.typeName(type)
 }
 
-/** The array `expr` reads an element of (`a[i]`, `a.pop()`), or `null`. */
+/**
+ * Whether `call` is an `xs.find(f)` the checker has made a call of its
+ * template: the array is the first argument, and the answer is one of its
+ * elements.
+ */
+export const isFindCall = (call: Node): boolean =>
+  call.kind === NodeKind.Call &&
+  call.children[0].kind === NodeKind.Ident &&
+  arrayMethodOfLocal(call.children[0].text) === "find"
+
+/** The array `expr` reads an element of (`a[i]`, `a.pop()`, `a.find(f)`), or `null`. */
 const elementSource = (program: CheckedProgram, table: TypeTable, expr: Node): Node | null => {
   const inner = unwrapParens(expr)
   if (inner.kind === NodeKind.Index && inlineArrayElement(program, table, inner.children[0]) !== "") {
@@ -1216,7 +1550,28 @@ const elementSource = (program: CheckedProgram, table: TypeTable, expr: Node): N
       return receiver
     }
   }
+  if (isFindCall(inner) && inlineArrayElement(program, table, inner.children[1].children[0]) !== "") {
+    return inner.children[1].children[0]
+  }
   return null
+}
+
+/**
+ * Every array the value of `expr` may be an element of: `elementSource`'s one,
+ * or those of either side of a `m ?? p`, which is how a `find` is written where
+ * a value is wanted.
+ */
+const elementSources = (program: CheckedProgram, table: TypeTable, expr: Node, out: Node[]): void => {
+  const inner = unwrapParens(expr)
+  if (inner.kind === NodeKind.Binary && inner.text === "??") {
+    elementSources(program, table, inner.children[0], out)
+    elementSources(program, table, inner.children[1], out)
+    return
+  }
+  const source = elementSource(program, table, inner)
+  if (source !== null) {
+    out.push(source)
+  }
 }
 
 /**
@@ -1539,6 +1894,11 @@ class ArrayNames {
       this.addPaths(args[0], rest, out)
       return
     }
+    if (isFindCall(call)) {
+      // The answer is an element, so a field of it is that element's field.
+      this.addPaths(args[0], new PathSteps(SLOT_STEP, rest), out)
+      return
+    }
     if (callee.kind !== NodeKind.Member) {
       return
     }
@@ -1751,7 +2111,8 @@ class ArrayNames {
     if (callback.kind !== NodeKind.Arrow) {
       return
     }
-    this.passTo(callback, 0, args[0], slot)
+    // The callback of `reduce` takes the accumulator, never an array, before the element.
+    this.passTo(callback, method === "reduce" ? 1 : 0, args[0], slot)
     if (method === "sort") {
       this.passTo(callback, 1, args[0], slot)
     } else if (calledName(call) === collectionForEachLocal(FOR_EACH_ENTRY)) {
@@ -2298,8 +2659,9 @@ class RefWalk {
     while (i < operands.length) {
       const operand = operands[i]
       i = i + 1
-      const source = elementSource(this.program, this.table, operand)
-      if (source !== null) {
+      const sources: Node[] = []
+      elementSources(this.program, this.table, operand, sources)
+      for (const source of sources) {
         const what = this.firstMutation(operands, i, this.sourceOf(source))
         if (what !== "") {
           this.reportOperand(operand, source, what)
@@ -2346,15 +2708,22 @@ class RefWalk {
     if (target.kind !== NodeKind.Member) {
       return
     }
-    const source = elementSource(this.program, this.table, target.children[0])
-    if (source === null) {
-      return
+    const sources: Node[] = []
+    elementSources(this.program, this.table, target.children[0], sources)
+    let what = ""
+    let moved: Node | null = null
+    for (const source of sources) {
+      if (moved === null) {
+        what = this.mutationOf(node.children[1], this.sourceOf(source))
+        if (what !== "") {
+          moved = source
+        }
+      }
     }
-    const what = this.mutationOf(node.children[1], this.sourceOf(source))
-    if (what !== "") {
+    if (moved !== null) {
       this.report(
         target,
-        `\`${what}\` runs after this names an element of \`${rootText(this.program, this.table, source)}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
+        `\`${what}\` runs after this names an element of \`${rootText(this.program, this.table, moved)}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
       )
     }
   }
@@ -2437,12 +2806,15 @@ class RefWalk {
       // and the copy into the new slot reads it after.
       if (!this.reported) {
         for (const arg of node.children[1].children) {
-          const source = elementSource(this.program, this.table, arg)
-          if (source !== null && !this.reported && this.sameArray(this.sourceOf(source), m.array)) {
-            this.report(
-              arg,
-              `\`${m.what}\` reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
-            )
+          const sources: Node[] = []
+          elementSources(this.program, this.table, arg, sources)
+          for (const source of sources) {
+            if (!this.reported && this.sameArray(this.sourceOf(source), m.array)) {
+              this.report(
+                arg,
+                `\`${m.what}\` reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+              )
+            }
           }
         }
       }
@@ -2502,9 +2874,9 @@ class RefWalk {
 
   /**
    * Every element reference `value` may evaluate to, bound to `local`: an
-   * element read (`ps[0]`, `ps.pop()`), and the references it carries on from
+   * element read (`ps[0]`, `ps.pop()`, `ps.find(f)`), and the references it carries on from
    * another local (#646): a `const q = p` alias and so a chain of them, and
-   * either side of a `c ? p : p2` or a `m ?? p`. A call's result is not one: a
+   * either side of a `c ? p : p2` or a `m ?? p`. Any other call's result is not one: a
    * helper given the reference may as well return a copy (`clone(ps[0])`).
    */
   referencesOf(local: Local, value: Node, out: ElementRef[]): void {
@@ -2518,7 +2890,7 @@ class RefWalk {
           new ArraySource(source, elem),
           rootText(this.program, this.table, source)
         )
-        ref.inBounds = inner.kind === NodeKind.Index
+        ref.inBounds = inner.kind === NodeKind.Index || isFindCall(inner)
         out.push(ref)
       }
       return

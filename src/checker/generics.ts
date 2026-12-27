@@ -48,6 +48,7 @@ import { internalErrorFor } from "../support/ice"
 import {
   checkExpression,
   enterMember,
+  linkedParent,
   recordCoercion,
   recordMemberEntry,
   recordRangeEntry,
@@ -129,7 +130,8 @@ import {
   ParallelKind,
   FunctionRole,
 } from "./program"
-import { rewrittenArrayMethod } from "./std-modules"
+import { ParentTable } from "../syntax/parents"
+import { arrayMethodOfLocal, isArrayModule, rewrittenArrayMethod } from "./std-modules"
 import { Local, Scope, TypeOrigin, unknownOrigin, Storage } from "./symbols"
 import {
   intBits,
@@ -143,6 +145,7 @@ import {
   T_ERROR,
   T_F32,
   T_F64,
+  T_I64,
   T_STRING,
   T_VOID,
   TypeTable,
@@ -1785,6 +1788,18 @@ export const checkGenericCallBound = (
     i = i + 1
   }
   argTypes = settled
+  if (isReduceTemplate(template)) {
+    const accumulator = bindings.get(REDUCE_ACCUMULATOR, T_ERROR)
+    if (accumulator !== T_BOOL && !isNumeric(accumulator)) {
+      // The first value is the last argument, whether the call was written
+      // `xs.reduce(f, init)` or `reduce(xs, f, init)`.
+      ctx.error(
+        args.children[args.children.length - 1],
+        reduceAccumulatorText(`\`${ctx.table.typeName(accumulator)}\``)
+      )
+      return T_ERROR
+    }
+  }
   const functions: FunctionSig[] = []
   i = 0
   while (i < parameters.children.length && i < args.children.length) {
@@ -2841,6 +2856,61 @@ const captureMode = (template: TemplateInfo): CaptureRule => {
   return role !== ParallelKind.None || isExposeTemplate(template) ? CaptureRule.None : CaptureRule.Call
 }
 
+/** The type parameter of `std/array.ts`'s `reduce` and `reduceIndexed` that is the accumulator. */
+export const REDUCE_ACCUMULATOR: string = "A"
+
+/** The refusal of a `reduce` whose accumulator is `spelling`, which is neither a number nor a boolean. */
+export const reduceAccumulatorText = (spelling: string): string =>
+  `The accumulator of \`reduce\` is a number or a boolean, not ${spelling}: every step would build a new one, so build the answer in a \`for\` loop that pushes or assigns, or \`join\` an array to build a string`
+
+/** Whether `template` is one of the two folds of `std/array.ts`, under whatever name it was imported. */
+const isReduceTemplate = (template: TemplateInfo): boolean => {
+  if (template.sourceName !== "reduce" && template.sourceName !== "reduceIndexed") {
+    return false
+  }
+  const home = template.home.program
+  return isArrayModule(home.packageName, home.source.path)
+}
+
+/**
+ * What a refusal of the types `left` and `right` together adds inside a
+ * callback of `reduce`, or `""` where neither is the accumulator's. The
+ * accumulator's type comes from the first value alone, so a bare `0` over an
+ * array of records is an `i32` however the callback sums, and the fix is at
+ * the other end of the call from the error. A narrow or unsigned type gets
+ * no advice, since a sum in it would wrap where Node's does not.
+ */
+export const reduceStartHint = (ctx: CheckContext, left: i32, right: i32): string => {
+  const current = ctx.current
+  if (current === null) {
+    return ""
+  }
+  const accumulator = current.returnType
+  const other = left === accumulator ? right : left
+  if ((left !== accumulator && right !== accumulator) || !isFoldStart(other)) {
+    return ""
+  }
+  const parents = new ParentTable(ctx.program.file, ctx.program.nodeTypes.length)
+  let args = linkedParent(parents, current.decl)
+  while (args !== null && args.kind === NodeKind.Paren) {
+    args = linkedParent(parents, args)
+  }
+  const call: Node | null = args === null ? null : linkedParent(parents, args)
+  if (call === null) {
+    return ""
+  }
+  return arrayMethodOfLocal(call.children[0].text) === "reduce" ? foldStartText(ctx.table, other) : ""
+}
+
+/** Whether `reduceStartHint` may name `type` as the accumulator to start from. */
+const isFoldStart = (type: i32): boolean => type === T_F64 || type === T_F32 || type === T_I64
+
+/** The advice itself: declare the first value with the type the fold works in. */
+const foldStartText = (table: TypeTable, type: i32): string => {
+  const name = table.typeName(type)
+  return `; the accumulator of \`reduce\` has the type of its first value, so pass a typed one, \`const zero: ${name} = 0\`, as the second argument`
+}
+
 /** A numeric literal, negated or not, whose type is whatever its context says it is. */
 export const isContextualLiteral = (arg: Node): boolean =>
   arg.kind === NodeKind.Number ||
@@ -3206,7 +3276,8 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
  * is bound, and answer `false` for the caller to return. The message is built
  * here rather than in `matchFunctionArguments`'s loop because it is built once,
  * on the way out of that loop: the diagnostic keeps it, and no pass continues
- * after it, so there is nothing for a pass to leave behind.
+ * after it, so there is nothing for a pass to leave behind. `foldStart` asks
+ * for `foldStartText`'s advice on the end of it.
  */
 const refuseResolvedMismatch = (
   ctx: CheckContext,
@@ -3216,10 +3287,12 @@ const refuseResolvedMismatch = (
   param: Node,
   names: string[],
   types: i32[],
-  returnType: i32
+  returnType: i32,
+  foldStart: boolean
 ): boolean => {
+  const hint = foldStart ? foldStartText(ctx.table, fn.returnType) : ""
   const wanted = functionTypeText(ctx.table, names, types, returnType)
-  refuseOnce(ctx, arg, mismatchMessage(ctx.table, lead, fn, param, wanted))
+  refuseOnce(ctx, arg, `${mismatchMessage(ctx.table, lead, fn, param, wanted)}${hint}`)
   return false
 }
 
@@ -3280,7 +3353,8 @@ const matchFunctionArguments = (
           param,
           names,
           types,
-          returnType
+          returnType,
+          isReduceTemplate(template) && isFoldStart(fn.returnType) && fn.returnType !== returnType
         )
       }
       k = k + 1

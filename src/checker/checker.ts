@@ -709,8 +709,9 @@ export class Checker {
   }
 
   /**
-   * `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)`,
-   * `xs.forEach(f)` and `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
+   * `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+   * `xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and
+   * `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
    * method of one of those names is given an import of each template the call
    * may become, under `arrayMethodLocal`'s dotted name, and `checkArrayMethod`
    * checks the call as one to the template that fits. The scan is syntax, so a
@@ -4694,8 +4695,9 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("filter") >= 0 ||
   text.indexOf("some") >= 0 ||
   text.indexOf("every") >= 0 ||
-  text.indexOf("findIndex") >= 0 ||
+  text.indexOf("find") >= 0 ||
   text.indexOf("forEach") >= 0 ||
+  text.indexOf("reduce") >= 0 ||
   text.indexOf("slice") >= 0
 
 /** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */
