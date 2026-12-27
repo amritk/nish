@@ -103,13 +103,7 @@ const PAGE_MUTANTS = [
     "app[APP_LANDSCAPE] === 1",
   ],
   ["the ask where a touch ends", PAGE, ["fillTouch", "fillPen"], "    fill(e, true);\n", ""],
-  [
-    "the wait for a touch's end",
-    PAGE,
-    ["fillTouch", "fillPen", "fillMouse"],
-    "mouse !== ended && ",
-    "",
-  ],
+  ["the wait for a touch's end", PAGE, ["fillTouch", "fillPen", "fillMouse"], "mouse !== ended && ", ""],
   ["the pen's wait for its end", PAGE, ["fillPen"], '=== "mouse";', '!== "touch";'],
   [
     "the test that the canvas fills the screen before an ask",
@@ -508,12 +502,7 @@ const C_MUTANTS = [
   ["the edges' test for no window", "null", C_REFUSED, "out == NULL || n < 4"],
   ["the edges' test for no words", "null", C_REFUSED, "w == NULL || n < 4"],
   ["the edges' count of words", "short", C_REFUSED, "w == NULL || out == NULL"],
-  [
-    "the safe area's event",
-    "event",
-    C_EVENT,
-    "e.kind = NISHGFX_EVENT_DISPLAY_CHANGED",
-  ],
+  ["the safe area's event", "event", C_EVENT, "e.kind = NISHGFX_EVENT_DISPLAY_CHANGED"],
   ["the safe area compared with the last one", "resized", C_SAME, "false"],
   ["the last safe area kept", "resized", C_KEPT, "w->edges"],
   ["the left inset from the right edge", "points", C_RIGHT, "(int64_t)width - r.w"],

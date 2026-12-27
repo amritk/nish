@@ -5605,7 +5605,7 @@ The event ring's size, per window.
 
 `NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
 
-What covers the window's edges changed: `nishgfx_window_safe_area` reads it.
+What covers the window's edges changed: nishgfx_window_safe_area() reads it.
 
 </scalar-card>
 

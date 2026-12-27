@@ -3982,8 +3982,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "pointerup", (e) => {
     look.gesture(e);
     audio.unlock();
-    fill(e, true);
     input.pointerUp(e);
+    fill(e, true);
   });
   on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
   on(canvas, "pointercancel", input.pointerCancel);
