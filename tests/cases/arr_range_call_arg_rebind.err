@@ -1,1 +1,1 @@
-arr_range_call_arg_rebind.ts:11:31: error: `i = ...` is a statement, not a value: write it on the line above, then read `i`
+arr_range_call_arg_rebind.ts:11:31: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `i`

@@ -1,3 +1,3 @@
-arr_index_bitwise_rewritten.ts:10:17: error: `i = ...` is a statement, not a value: write two statements, `i = ...` and then `xs[i >> 2] = i`
-arr_index_bitwise_rewritten.ts:19:16: error: `i = ...` is a statement, not a value: write two statements, `i = ...` and then `xs[i + 1] = i`
+arr_index_bitwise_rewritten.ts:10:17: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write two statements, `i = ...` and then `xs[i >> 2] = i`
+arr_index_bitwise_rewritten.ts:19:16: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write two statements, `i = ...` and then `xs[i + 1] = i`
 arr_index_bitwise_rewritten.ts:28:16: error: `j = ...` is a statement, not a value: write two statements, `j = ...` and then `xs[n & 3] = j`

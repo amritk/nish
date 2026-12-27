@@ -1,0 +1,9 @@
+reject_assign_value_old.ts:9:11: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write two statements, `i = ...` and then `xs[i] = i`
+reject_assign_value_old.ts:10:8: error: `x = ...` is a statement, not a value: `x` is read before the store too, so keep its old value in a `const` for that read; then write two statements, `x = ...` and then `x += x`
+reject_assign_value_old.ts:11:12: error: `x = ...` is a statement, not a value: `x` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `x`
+reject_assign_value_old.ts:12:12: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `i`
+reject_assign_value_old.ts:13:21: error: `i = ...` is a statement, not a value: `i` is read before the store too, so keep its old value in a `const` for that read; then nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_old.ts:14:11: error: `x++` is a statement, not a value: read `x` first, and write `x++` on the next line
+reject_assign_value_old.ts:15:7: error: `x = ...` is a statement, not a value: write two statements, `x = ...` and then `x = x`
+reject_assign_value_old.ts:16:12: error: `x = ...` is a statement, not a value: write it on the line above, then read `x`
+reject_assign_value_old.ts:17:8: error: `x = ...` is a statement, not a value: write it on the line above, then read `x`

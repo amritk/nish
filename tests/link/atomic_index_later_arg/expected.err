@@ -1,1 +1,1 @@
-use.ts:7:17: error: `j = ...` is a statement, not a value: write it on the line above, then read `j`
+use.ts:7:17: error: `j = ...` is a statement, not a value: `j` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `j`

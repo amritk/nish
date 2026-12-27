@@ -4206,7 +4206,7 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   ) {
     const first = ctx.textOf(direct.children[0])
     const both = `write two statements, \`${store}\` and then \`${first} ${direct.text} ${target}\``
-    return storePlace(parents, parent, node) + both
+    return storePlace(parents, parent, node) + keepOld(ctx, node, expr, target) + both
   }
   const isTested = parent !== null && isCondition(parent, node)
   const compares =
@@ -4217,7 +4217,10 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
     return compares + loopRewrite(expr, parent, target, store, skipped, stepsDown)
   }
   return (
-    compares + storePlace(parents, parent, node) + (skipped ? nestIf(it) : readApart(expr, target, store, it))
+    compares +
+    storePlace(parents, parent, node) +
+    keepOld(ctx, node, expr, target) +
+    (skipped ? nestIf(it) : readApart(expr, target, store, it))
   )
 }
 
@@ -4312,6 +4315,34 @@ const readApart = (expr: Node, target: string, store: string, it: string): strin
   expr.kind === NodeKind.Unary && (expr.flags & FLAG_POSTFIX) !== 0
     ? `read \`${target}\` first, and write \`${store}\` on the next line`
     : `write ${it} on the line above, then read \`${target}\``
+
+/**
+ * What a rewrite that moves the store `expr` up must say first when `node`
+ * reads `target` before the store: `xs[i] = i = 2` indexes with the old `i`.
+ * A postfix store moves down instead, past every such read.
+ */
+const keepOld = (ctx: CheckContext, node: Node, expr: Node, target: string): string =>
+  !(expr.kind === NodeKind.Unary && (expr.flags & FLAG_POSTFIX) !== 0) && readsBefore(ctx, node, expr, target)
+    ? `\`${target}\` is read before the store too, so keep its old value in a \`const\` for that read; then `
+    : ""
+
+/** Whether `node` reads `target` ahead of the store `expr` in it. The target of a plain `=` is not read. */
+const readsBefore = (ctx: CheckContext, node: Node, expr: Node, target: string): boolean => {
+  if (node.start >= expr.start) {
+    return false
+  }
+  if (node.end <= expr.start && ctx.textOf(node) === target) {
+    return true
+  }
+  const isPlain = node.kind === NodeKind.Binary && node.text === "="
+  for (const child of node.children) {
+    const isWritten = isPlain && child === node.children[0] && ctx.textOf(child) === target
+    if (!isWritten && readsBefore(ctx, child, expr, target)) {
+      return true
+    }
+  }
+  return false
+}
 
 /** Whether `node` is the concise body of the arrow `parent`, a lifted one included. */
 const isConciseBody = (parent: Node, node: Node): boolean =>

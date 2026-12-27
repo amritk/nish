@@ -1,2 +1,2 @@
-perf_clamp_rebind.ts:11:26: error: `s = ...` is a statement, not a value: write it on the line above, then read `s`
-perf_clamp_rebind.ts:15:29: error: `u = ...` is a statement, not a value: write it on the line above, then read `u`
+perf_clamp_rebind.ts:11:26: error: `s = ...` is a statement, not a value: `s` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `s`
+perf_clamp_rebind.ts:15:29: error: `u = ...` is a statement, not a value: `u` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `u`
