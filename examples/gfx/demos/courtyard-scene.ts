@@ -187,6 +187,7 @@ struct Seen {
   @location(2) uv: vec2<f32>,
   @location(3) @interpolate(flat) matter: vec3<f32>,
   @location(4) @interpolate(flat) paint: vec4<f32>,
+  @location(5) @interpolate(flat) lamps: i32,
 };
 @group(0) @binding(8) var map: texture_depth_2d;
 @group(0) @binding(9) var nearer: sampler_comparison;
@@ -214,7 +215,9 @@ fn laid(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
   } else {
     out.uv = v.uv * v.matter.xy;
   }
-  out.matter = vec3<f32>(v.size.w, v.matter.z, v.matter.w);
+  let layer = i32(v.size.w) % 4;
+  out.lamps = i32(v.size.w) / 4;
+  out.matter = vec3<f32>(f32(layer), v.matter.z, v.matter.w);
   out.paint = v.paint;
   return out;
 }
@@ -260,7 +263,10 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   let metal = in.matter.y;
   let rough = clamp(picture.a * in.matter.z, 0.08, 1.0);
   // The pictures repeat, so a slow change of tone over the court hides it.
-  let worn = 0.82 + 0.36 * gfxNoise3(in.place * 0.37);
+  let p = in.place;
+  let across = sin(p.x * 0.83 + 1.3 * sin(p.z * 0.47));
+  let along = sin(p.z * 0.71 - p.y * 0.9 + 1.7 * sin(p.x * 0.39));
+  let worn = 1.0 + 0.055 * (across + along + sin(p.y * 1.1 + p.x * 0.31));
   let colour = picture.rgb * in.paint.rgb * mix(worn, 1.0, metal);
   let sun = frame[9];
   let shade = gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w);
@@ -268,8 +274,9 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   // A side turned from the sun is dark whatever its bumps say.
   let facing = smoothstep(0.0, 0.12, dot(flat, sun.xyz));
   var light = gfxLight(normal, toEye, sun.xyz, colour, rough, metal) * warm * (shade * facing);
-  for (var i = 10; i < 20; i++) {
-    let lamp = frame[i];
+  // The lamps that reach this object, a bit each.
+  for (var left = in.lamps; left != 0; left &= left - 1) {
+    let lamp = frame[10 + firstTrailingBit(left)];
     let to = lamp.xyz - in.place;
     let far2 = dot(to, to);
     if (far2 < 100.0) {

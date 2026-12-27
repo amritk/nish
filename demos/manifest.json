@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 129994,
-      "gzip": 54061,
-      "gzipSha256": "36346cbdf7f15077e76a358a0001fc91ba44a873daa4c6e24a700622fb9e46ad"
+      "raw": 130819,
+      "gzip": 54329,
+      "gzipSha256": "9c4ad5742dc52d536d7ea79d17ade34c6143f1c4748bbc7638d17498f108adec"
     }
   ],
   "inputs": {
@@ -43,11 +43,11 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "97c74c9cdd09781671495d4862dcf6e79d125349672ee78daf8e89f3c2748a42",
     "examples/gfx/demos/build.mjs": "2a6a30a348f7a18b7bbe29a03aed8dd551a78f6a38501772a5a47ddae099eb1f",
-    "examples/gfx/demos/courtyard-camera.ts": "e77a6e5798a6eebdee21356a70b48f87138fb4821209e5bef02e2d3e2d656a80",
+    "examples/gfx/demos/courtyard-camera.ts": "c00ab68160d17bbcba7b80df0cb8567f39890ff65c29b9249a8683035ce99a40",
     "examples/gfx/demos/courtyard-images.ts": "23b0005d693a7d2f3bef57427ff6999b8143020ec534527f023cad3e913b426c",
-    "examples/gfx/demos/courtyard-place.ts": "62e8cbe4b4ca1ad4f236d68cccd0f9d0aaa8c7b4d14027f1267be0cf406a20d0",
-    "examples/gfx/demos/courtyard-run.ts": "e2d1767e089e98828b3e848a51d4e211fbec73601d250dee1d8df434f85f6dae",
-    "examples/gfx/demos/courtyard-scene.ts": "89a2e6474b6fd85dd7aa154cce1fb45be7d7a3237ca56990aa4c783e6a3b1cb7",
+    "examples/gfx/demos/courtyard-place.ts": "8a2b85f9b4857b67f96f154a2cdd15255746bb1b644ba4c18c3fdceabdf40dad",
+    "examples/gfx/demos/courtyard-run.ts": "d1f1d332e5b03edcad145efb4e7392fcaf8a0b79a422c917732858d2d4926c08",
+    "examples/gfx/demos/courtyard-scene.ts": "174c67e7a23304b2e59c63db57b97bbf4a817c6f1866a6c90ac731c5fa0362dc",
     "examples/gfx/demos/fluid-kernel.ts": "69e5c79236e77ef333ef2f290fd9ac4fd8352a74d32928f0f9e9d8f7266b977d",
     "examples/gfx/demos/fluid-run.ts": "ba0acc68f24f65a6a6cac3dccc2d354f4375be0d576560142c043ac38afd4066",
     "examples/gfx/demos/gallery-list.mjs": "024bc4ffcaaeaf8cf283edb456f0edd212041e46a11c9653ff1cc1431da5abe4",
@@ -134,13 +134,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "6e5ad10ed3e33638217872f6cd70ef02b7cbb2c99323f5eea6b1a7a2a1dcf89f",
-    "fluid.html": "a50ae95b47ebf2e8cf6cd24565d1580ec11e0fe0ff7080c3e4ce39397f682239",
-    "raytrace.html": "6504a1d30365ba1203e7bef7bc9688e357b2fdaf0c67a9b801eff07c84f103c1",
-    "nave.html": "74868201b0b461700411a1d03d77768858f51a5ece233b6c068ab0124a7f922d",
-    "arena.html": "3ebaca2aa5407bfa3c1b43166064272858a34edc70e78f652d396fea381fe460",
-    "trails.html": "51bc839f5cf0737b14510ea2ecdfcbabb30a50d5df371ba6751c78c3cae98fa8",
-    "courtyard.html": "f835032f12849f3024ac01658226249c60c510d2a37e8f5c43e7d53c6ed17ba0",
+    "index.html": "a9f016588e9cedc9adfb2726b2c3e36cb6cb0efa7a2c310e6562e48baa11ea03",
+    "fluid.html": "b9e4b7b3c232c7a196b81a64570ff541de48edaca95e1e58048bf62cd427ad18",
+    "raytrace.html": "2590aa445d803788184f7dbe94d0f34933981d1ad58b97f9979b0dbb9a395d44",
+    "nave.html": "4b29e2f6eb9316bdc2a3f0bdc7962405e7221c24951887a2b143846fcdd84675",
+    "arena.html": "bdecc9bdbfa3f4931614392a8d0681f3a3899d230a5d41893a734fc3a7ad3adc",
+    "trails.html": "c360b75e3187163255dd08dfe37aae41ad358248971712c152d7fb4075a86792",
+    "courtyard.html": "4f4c6421480b5d29dc732a092da21704e1a08f94586bc799280ba60690aca3aa",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5ba9c0bf36e7b7dcd36321a7eaef6238fa78d811da1146d24dccc2c5e19f93c8",
@@ -174,7 +174,7 @@
     "arena.mjs": "e8b1d013706d5d6d55d449e5436227f4ee56e1c7b32c3e68a53b422ca83631a2",
     "trails.wasm": "03e6f7972677f9b69d412e001b86d916c7aba99920941fa63efedcab32e2f0b4",
     "trails.mjs": "6da097cf5a3a72fb75731377f454790e45b880fad91a8750f0bc13d231d707c3",
-    "courtyard.wasm": "2777017a442be24fa36735f328d092db424c0f98cc3113db287f07f67743a057",
-    "courtyard.mjs": "3cbd09d97184347ca6ff158a160338b0bf770d767d55dd3004ccc11ebc950f34"
+    "courtyard.wasm": "0b90c4b5c89a90b0052d56ee67d51d12ad4ba1efaa30a9d6f3c4b1e6d097014a",
+    "courtyard.mjs": "064430aca135eb25dd13f8b8750ce7d32b499015c5c69ceffc8527fb08383ac4"
   }
 }

@@ -446,9 +446,9 @@ the bumps on them, are made from noise at start.
 2. **The scene, in linear light.** `frustumSpheres4` picks the objects the
    camera may see, and one draw a shape draws those of its kind into an
    `RGBA16F` target. The shader calls `gfxBump` for the normal, `gfxLight` for
-   the sun and the nearest lamps, `gfxShadowSoft` for the sun's shadow, and
-   `gfxNoise3` for a slow change of tone, which hides that the pictures repeat.
-   The sky is one triangle behind it all.
+   the sun and the lamps within ten metres, and `gfxShadowSoft` for the sun's
+   shadow. A slow change of tone hides that the pictures repeat. The sky is one
+   triangle behind it all, with clouds from `gfxFbm2`.
 3. **The glow.** `gfxBloom` with a threshold of 1.2, over five levels.
 4. **The picture.** The scene and 0.24 of the glow, through `gfxToneAces` and,
    where the target does not do it itself, `gfxToSrgb`. A little of `gfxHash2`

@@ -36,6 +36,8 @@ export const COURTYARD_SHAPES: i32 = 5
 export const COURTYARD_SPHERES: i32 = 9
 /** The lamps. */
 export const COURTYARD_LAMPS: i32 = 10
+/** How far a lamp's light goes, in metres: the root of the 100.0 the shader in courtyard-scene.ts tests. */
+const COURTYARD_LAMP_FAR: f64 = 10.0
 
 /** The spheres round the objects: their middles, and how far each reaches. */
 export const COURTYARD_X = new Float32Array(1024)
@@ -47,7 +49,8 @@ export const COURTYARD_Z = new Float32Array(1024)
 export const COURTYARD_REACH = new Float32Array(1024)
 /**
  * Each object's sixteen numbers: its middle and its turn about the upright;
- * its size and its picture's layer; how the picture lies on it, how metallic
+ * its size and its picture's layer, with 4 more for the first lamp that reaches
+ * it, 8 for the second and so on; how the picture lies on it, how metallic
  * it is and what its roughness is multiplied by; its colour and its glow.
  */
 export const COURTYARD_RECORDS = new Float32Array(16384)
@@ -362,6 +365,39 @@ export const courtyardPlace = (): void => {
   starts(COURTYARD_BALLS)
   balls()
   starts(COURTYARD_SHAPES)
+  lamplit()
+}
+
+/**
+ * Notes on each object the lamps that reach it, so the shader looks at those
+ * alone. A lamp left out is too far from every point of the object to light it.
+ */
+const lamplit = (): void => {
+  for (let i: i32 = 0; i < COURTYARD_ROOM && i < COURTYARD_X.length; i = i + 1) {
+    const layer: i32 = i * COURTYARD_STRIDE + 7
+    if (
+      i < PLACED[0] &&
+      layer < COURTYARD_RECORDS.length &&
+      i < COURTYARD_Y.length &&
+      i < COURTYARD_Z.length &&
+      i < COURTYARD_REACH.length
+    ) {
+      let bit: f64 = 4.0
+      for (let lamp: i32 = 0; lamp < COURTYARD_LAMPS; lamp = lamp + 1) {
+        const at: i32 = lamp * 4
+        if (at + 2 < COURTYARD_LIGHTS.length) {
+          const x: f64 = COURTYARD_LIGHTS[at] - toF64(COURTYARD_X[i])
+          const y: f64 = COURTYARD_LIGHTS[at + 1] - toF64(COURTYARD_Y[i])
+          const z: f64 = COURTYARD_LIGHTS[at + 2] - toF64(COURTYARD_Z[i])
+          const far: f64 = COURTYARD_LAMP_FAR + toF64(COURTYARD_REACH[i])
+          if (x * x + y * y + z * z < far * far) {
+            COURTYARD_RECORDS[layer] = toF32(toF64(COURTYARD_RECORDS[layer]) + bit)
+          }
+        }
+        bit = bit * 2.0
+      }
+    }
+  }
 }
 
 /**

@@ -1646,7 +1646,7 @@ on the r, g and b bytes. "gfx: the browser's courtyard is the native one within 
 device's rounding" holds the browser's frame to the native one: no pixel more
 than 160 apart, a mean of at most 2 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. On lavapipe the mean was 1.40 and the share
-1.15%, most of it on the edges of the small tiles far away.
+1.13%, most of it on the edges of the small tiles far away.
 
 ## Findings
 
