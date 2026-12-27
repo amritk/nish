@@ -62,6 +62,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.20.leadsToInline$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (variant) => ... -> @leadsToInline$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @leadsToInline$arrow1
 function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsClassOf$arrow0
@@ -3983,8 +3999,11 @@ import MAP_HASH_KEY from "../../checker/program" -> const MAP_HASH_KEY
 import MAP_NONE from "../../checker/program" -> const MAP_NONE
 import MAP_RESERVE from "../../checker/program" -> const MAP_RESERVE
 import StructInfo from "../../checker/program" -> struct StructInfo
+import declareResultTypes from "../../codegen/result" -> function @declareResultTypes
 import packResultObject from "../../codegen/result" -> function @packResultObject
 import unpackReturnedResult from "../../codegen/result" -> function @unpackReturnedResult
+import resultLayout from "../../checker/result" -> function @resultLayout
+import isFindCall from "../../checker/arrays" -> function @isFindCall
 import referenceTag from "../fnrefs/emit" -> function @referenceTag
 import isMapOwner from "../../checker/generics" -> function @isMapOwner
 import Local from "../../checker/symbols" -> struct Local
@@ -4527,12 +4546,91 @@ function valueReaderOf(probe: FunctionSig): FunctionSig | null -> @valueReaderOf
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
   callee +1:10 StructInfo.method -> @StructInfo.method
+function emitFind(emitter: Emitter, call: Node): MaybeParts -> @emitFind
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via Emitter.emitExpression
+  calls: Emitter.emitExpression Emitter.llvm Emitter.llvmAbi Emitter.pointerBytes FunctionSig.resultAbi IRFunction.emitValue MaybeParts.constructor TypeTable.isPointer TypeTable.passesResultByValue TypeTable.refOf TypeTable.resultByValue TypeTable.travelsAsArms declareResultTypes internalErrorFor loadResultField nish_alloc_struct nish_exit nish_panic_index nish_str_concat payloadOf resultLayout
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.llvm#0 Emitter.llvmAbi#0 payloadOf#0 payloadOf#0 declareResultTypes#0 Emitter.pointerBytes#0 loadResultField#0 loadResultField#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=Emitter.emitExpression#1
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 answer: string (const)
+  callee +1:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +2:9 table: TypeTable (const)
+  local +3:9 elem: i32 (const)
+  callee +3:16 TypeTable.refOf -> @TypeTable.refOf
+  local +4:9 callee: FunctionSig | null (const)
+  callee +6:18 internalErrorFor -> @internalErrorFor
+  callee +8:7 TypeTable.isPointer -> @TypeTable.isPointer
+  local +9:11 present: string (const)
+  callee +9:21 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:45 Emitter.llvm -> @Emitter.llvm
+  callee +10:12 new MaybeParts -> @MaybeParts.constructor
+  local +12:9 type: i32 (const)
+  local +13:9 abi: i32 (const)
+  callee +13:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  callee +14:7 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
+  local +15:11 slot: string (const)
+  callee +15:18 TypeTable.resultByValue -> @TypeTable.resultByValue
+  local +16:11 arms: string (const)
+  callee +16:18 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +17:11 ok: string (const)
+  callee +17:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +18:11 bits: string (const)
+  callee +18:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +19:12 new MaybeParts -> @MaybeParts.constructor
+  callee +19:31 payloadOf -> @payloadOf
+  callee +21:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  local +22:11 ok: string (const)
+  callee +22:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +23:11 high: string (const)
+  callee +23:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +24:12 new MaybeParts -> @MaybeParts.constructor
+  callee +24:31 payloadOf -> @payloadOf
+  callee +26:3 declareResultTypes -> @declareResultTypes
+  local +27:9 layout: ResultLayout (const)
+  callee +27:18 resultLayout -> @resultLayout
+  callee +27:44 Emitter.pointerBytes -> @Emitter.pointerBytes
+  local +28:9 ok: string (const)
+  callee +28:14 loadResultField -> @loadResultField
+  local +29:9 value: string (const)
+  callee +29:17 loadResultField -> @loadResultField
+  callee +30:10 new MaybeParts -> @MaybeParts.constructor
+function payloadOf(emitter: Emitter, type: i32, bits: string, slot: string): string -> @payloadOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.llvm
+  escaping: bits type
+  calls: Emitter.llvm IRFunction.emitValue isFloat nish_str_concat nish_str_eq
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0
+  stackSites=0 stackLocals=0
+  local +0:9 llvm: string (const)
+  callee +0:16 Emitter.llvm -> @Emitter.llvm
+  local +1:7 to: string (let)
+  callee +2:7 isFloat -> @isFloat
+  local +5:9 low: string (const)
+  callee +5:36 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +6:10 isFloat -> @isFloat
+  callee +6:26 IRFunction.emitValue -> @IRFunction.emitValue
+function loadResultField(emitter: Emitter, receiver: string, struct: string, index: i32, type: i32): string -> @loadResultField
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.llvm
+  escaping: type
+  calls: Emitter.alignSuffix Emitter.llvm IRFunction.emitValue nish_str_concat nish_str_from_i32
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.alignSuffix#0
+  stackSites=0 stackLocals=0
+  local +0:9 ty: string (const)
+  local +1:9 llvm: string (const)
+  callee +1:16 Emitter.llvm -> @Emitter.llvm
+  local +2:9 ptr: string (const)
+  callee +2:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +3:63 Emitter.alignSuffix -> @Emitter.alignSuffix
 function emitMaybe(emitter: Emitter, maybe: Node): MaybeParts -> @emitMaybe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via maybeLocalIndex
-  calls: Emitter.emitExpression FusionTable.partnerOf FusionTable.roleOf MaybeParts.constructor emitProbeCall fusedProbeOf internalErrorFor maybeLocalIndex nish_alloc_struct nish_exit nish_panic_index tableMethod unwrapParens valueReaderOf
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=maybeLocalIndex#0 fusedProbeOf#0 tableMethod#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitProbeCall#0
-  pointer maybe: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  calls: Emitter.emitExpression FusionTable.partnerOf FusionTable.roleOf MaybeParts.constructor emitFind emitProbeCall fusedProbeOf internalErrorFor isFindCall maybeLocalIndex nish_alloc_struct nish_exit nish_panic_index tableMethod unwrapParens valueReaderOf
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=maybeLocalIndex#0 fusedProbeOf#0 tableMethod#0 emitFind#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitProbeCall#0
+  pointer maybe: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isFindCall#0 emitFind#1
   stackSites=0 stackLocals=0
   local +0:9 expr: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4545,16 +4643,18 @@ function emitMaybe(emitter: Emitter, maybe: Node): MaybeParts -> @emitMaybe
   callee +8:41 FusionTable.partnerOf -> @FusionTable.partnerOf
   callee +9:12 new MaybeParts -> @MaybeParts.constructor
   callee +14:7 tableMethod -> @tableMethod
-  local +17:9 probe: FunctionSig | null (const)
-  callee +19:18 internalErrorFor -> @internalErrorFor
-  local +21:9 receiver: string (const)
-  callee +21:20 Emitter.emitExpression -> @Emitter.emitExpression
-  local +22:9 key: string (const)
-  callee +22:15 Emitter.emitExpression -> @Emitter.emitExpression
-  local +23:9 parts: FusedProbe (const)
-  callee +23:17 emitProbeCall -> @emitProbeCall
-  callee +24:10 new MaybeParts -> @MaybeParts.constructor
-  callee +24:66 valueReaderOf -> @valueReaderOf
+  callee +17:7 isFindCall -> @isFindCall
+  callee +18:12 emitFind -> @emitFind
+  local +20:9 probe: FunctionSig | null (const)
+  callee +23:7 internalErrorFor -> @internalErrorFor
+  local +26:9 receiver: string (const)
+  callee +26:20 Emitter.emitExpression -> @Emitter.emitExpression
+  local +27:9 key: string (const)
+  callee +27:15 Emitter.emitExpression -> @Emitter.emitExpression
+  local +28:9 parts: FusedProbe (const)
+  callee +28:17 emitProbeCall -> @emitProbeCall
+  callee +29:10 new MaybeParts -> @MaybeParts.constructor
+  callee +29:66 valueReaderOf -> @valueReaderOf
 function loadMaybeValue(emitter: Emitter, parts: MaybeParts): string -> @loadMaybeValue
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

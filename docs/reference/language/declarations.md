@@ -3601,10 +3601,10 @@ const serveOne = async (fd: i32): Promise<void> => {
   so using it as a condition, under `!` or as an operand of `&&` or `||` is
   `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
   answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
-  (NL2945, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  (NL2952, `reject_async_outcome_condition`, `reject_async_outcome_not`,
   `reject_async_outcome_and`).
 - **`WaitOutcome` comes from `nish:async`.** The library module that declares
-  it, `nish/async`, is not written in an import (NL2946, `reject_async_std_spelling`).
+  it, `nish/async`, is not written in an import (NL2953, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).

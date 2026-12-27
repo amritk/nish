@@ -1,0 +1,1 @@
+main.ts:5:52: error: The accumulator of `reduce` is a number or a boolean, not `string`: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string

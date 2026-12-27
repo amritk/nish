@@ -35,6 +35,22 @@ function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void)
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (sig) => ... -> @Emitter.exportTakesRange$arrow0
+function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.20.leadsToInline$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (variant) => ... -> @leadsToInline$arrow0
+function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: leadsToInline$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @leadsToInline$arrow1
 function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsClassOf$arrow0
@@ -4256,8 +4272,8 @@ function isMaybeDeclaration(decl: Node): boolean -> @isMaybeDeclaration
   stackSites=0 stackLocals=0
   local +0:9 init: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
-  local +1:9 callsGet: boolean (const)
-  callee +5:22 isMaybeAnnotation -> @isMaybeAnnotation
+  local +1:9 answersMaybe: boolean (const)
+  callee +5:26 isMaybeAnnotation -> @isMaybeAnnotation
 function refuseUndefinedIn(ctx: CheckContext, node: Node): void -> @refuseUndefinedIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

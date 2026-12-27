@@ -40,6 +40,7 @@ import {
   captureOuter,
   checkGenericCall,
   outerFunctionMessage,
+  reduceStartHint,
   refuseOnce,
   regionOuterFunction,
   thisCaptureMessageFor,
@@ -66,7 +67,7 @@ import {
   taskCaptureWriteMessage,
   valueCaptureWriteMessage,
 } from "../features/parallel/parallel"
-import { checkArrayLiteral, checkIndex, checkIndexAssignment } from "./arrays"
+import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
 import {
   checkBuiltinCall,
   checkBuiltinFunction,
@@ -1965,7 +1966,7 @@ const checkOperator = (
       const hint =
         left === T_STRING || right === T_STRING
           ? " (no implicit string conversion; use a template literal)"
-          : ""
+          : reduceStartHint(ctx, left, right)
       return ctx.errorType(
         expr,
         `Operator \`+\` requires two operands of the same numeric type or two strings, got ${ctx.table.typeName(left)} and ${ctx.table.typeName(right)}${hint}`
@@ -3840,12 +3841,16 @@ const checkChainCoalesce = (ctx: CheckContext, expr: Node, scope: Scope): i32 =>
   if (last === T_ERROR) {
     return T_ERROR
   }
-  // A `get` at the end would make one `??` default two kinds of missing at
-  // once, a `null` link and an absent key, which the lowering keeps apart.
+  // A `get` or `find` at the end would make one `??` default two kinds of
+  // missing at once, a `null` link and an absent key or match, which the
+  // lowering keeps apart.
   if (ctx.table.isMaybe(last)) {
+    const chain = `\`${ctx.textOf(expr.children[0])}\` ends a \`?.\` chain in `
     return ctx.errorType(
       expr.children[0],
-      `\`${ctx.textOf(expr.children[0])}\` ends a \`?.\` chain in \`get\`: give the map a default first, then default what \`get\` answers`
+      unwrapParens(expr.children[0]).children[0].text === "get"
+        ? `${chain}\`get\`: give the map a default first, then default what \`get\` answers`
+        : `${chain}\`find\`: give the array a default first, then default what \`find\` answers`
     )
   }
   const value = ctx.table.stripNull(last)
@@ -4083,7 +4088,7 @@ export const linkedParent = (parents: ParentTable, node: Node): Node | null => {
 /**
  * The type a `const` annotated `V | undefined` is declared with: the maybe of
  * `V`. The validator admits that spelling only on a `const` initialised from a
- * call of `get`, and only with one `V` beside `undefined` (and a `null`, for a
+ * call of `get` or `find`, and only with one `V` beside `undefined` (and a `null`, for a
  * nullable `V`), so this resolves `V` and wraps it.
  */
 export const resolveMaybeAnnotation = (ctx: CheckContext, annotation: Node): i32 => {
@@ -4433,6 +4438,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // `optional-chaining` takes the child scope, so a strict build checks
   // `a?.m(args) ?? d` exactly as it did before the dialect.
   const scope = isOptionalChain(expr) && ctx.compatAllows("optional-chaining") ? outer.child() : outer
+  restoreArrayMethodCall(ctx, expr)
   const callee = expr.children[0]
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token

@@ -410,7 +410,8 @@ export const isSortModule = (packageName: string, name: string): boolean =>
 
 /**
  * `nish/array`: the loops `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`,
- * `xs.every(f)`, `xs.findIndex(f)`, `xs.forEach(f)` and `xs.slice(a, b)` compile to. Like
+ * `xs.every(f)`, `xs.find(f)`, `xs.findIndex(f)`, `xs.forEach(f)`,
+ * `xs.reduce(f, init)` and `xs.slice(a, b)` compile to. Like
  * `nish/sort` a call of one of those methods is what loads it (the checker's
  * `importArrayMethods`), and the call is checked as one to its template,
  * instantiated per callback; a program may import the templates by name too.
@@ -423,25 +424,39 @@ const isArrayMethod = (name: string): boolean =>
   name === "filter" ||
   name === "some" ||
   name === "every" ||
+  name === "find" ||
   name === "findIndex" ||
   name === "forEach" ||
+  name === "reduce" ||
   name === "slice"
 
 /**
+ * The index of `findScalar` among the templates of `find`: the pair for an
+ * array of scalars follows the pair for elements held by reference.
+ */
+export const FIND_SCALAR: i32 = 2
+
+/**
  * How many templates of `nish/array` a method `name` may become: a callback
- * method has one for a callback of one parameter and one, `<name>Indexed`, for
- * two; `slice` has one per argument count. 0 for any other name.
+ * method has one for a callback that takes no index and one, `<name>Indexed`,
+ * for one that does; `find` has that pair twice, for elements held by reference
+ * and for scalars; `slice` has one per argument count. 0 for any other name.
  */
 export const arrayMethodTemplateCount = (name: string): i32 => {
   if (name === "slice") {
     return 3
+  }
+  if (name === "find") {
+    return FIND_SCALAR + 2
   }
   return isArrayMethod(name) ? 2 : 0
 }
 
 /**
  * The `k`th template `arrayMethodTemplateCount` counts for `name`. Each answer
- * is a literal or `name` itself, so a loop over them allocates nothing.
+ * is a literal or `name` itself, so a loop over them allocates nothing. A
+ * method `isArrayMethod` gains without a line here is left with no indexed
+ * template to load, never with another method's.
  */
 export const arrayMethodTemplate = (name: string, k: i32): string => {
   if (name === "slice") {
@@ -465,7 +480,19 @@ export const arrayMethodTemplate = (name: string, k: i32): string => {
   if (name === "forEach") {
     return "forEachIndexed"
   }
-  return name === "every" ? "everyIndexed" : "findIndexIndexed"
+  if (name === "every") {
+    return "everyIndexed"
+  }
+  if (name === "findIndex") {
+    return "findIndexIndexed"
+  }
+  if (name === "find") {
+    if (k === FIND_SCALAR) {
+      return "findScalar"
+    }
+    return k === 1 ? "findIndexed" : "findScalarIndexed"
+  }
+  return name === "reduce" ? "reduceIndexed" : ""
 }
 
 /** The prefix of the local name a `nish/array` template is imported under. */
@@ -516,7 +543,7 @@ export const isCollectionForEachLocal = (local: string): boolean =>
   local === "Map.prototype.forEachValue" ||
   local === "Set.prototype.forEachElement"
 
-/** The suffix of a template for a callback of two parameters (`mapIndexed`). */
+/** The suffix of a template for a callback that takes the index (`mapIndexed`). */
 const INDEXED_SUFFIX: string = "Indexed"
 
 /**
@@ -535,6 +562,9 @@ export const arrayMethodOfLocal = (local: string): string => {
   const method = template.endsWith(INDEXED_SUFFIX)
     ? template.substring(0, template.length - INDEXED_SUFFIX.length)
     : template
+  if (method === "findScalar") {
+    return "find"
+  }
   return method !== "slice" && isArrayMethod(method) ? method : ""
 }
 
