@@ -53416,16 +53416,33 @@
     },
     "unsafeGetSet": {
       "files": [
+        "docs/AI.md",
+        "docs/LANGUAGE.md",
+        "docs/guide/**",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
+        "runtime/nish.d.ts",
         "runtime/nish.mjs",
         "runtime/node.mjs",
         "runtime/shim.mjs",
+        "scripts/build.sh",
+        "skills/writing-nish/SKILL.md",
+        "std/compress/checksum.ts",
+        "tests/cases/perf_unsafe_import.ts",
         "tests/cases/unsafe_get_set.out",
         "tests/cases/unsafe_get_set.ts",
+        "tests/cases/unsafe_import_quiet.ts",
+        "tests/cases/unsafe_import_warns.ts",
         "tests/cases/unsafe_wrapping.out",
-        "tests/cases/unsafe_wrapping.ts"
+        "tests/cases/unsafe_wrapping.ts",
+        "tests/link/caps_dep_unsafe_import/*.ts",
+        "tests/link/caps_dep_unsafe_import/node_modules/**",
+        "tests/link/caps_dep_unsafe_import/package.json"
+      ],
+      "lists": [
+        "skills",
+        "skills/writing-nish"
       ]
     },
     "wasiLinks": {

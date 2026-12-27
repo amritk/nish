@@ -11933,14 +11933,31 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   as `unchecked` sites with `"allowed": true`, because they cannot panic and
   the import has already said, at the top of the module, that an index out of
   range is the author's to rule out ([The no-panic scope](#the-no-panic-scope),
-  `deny_panics_unsafe`). `readCString` and `readStruct` are not: each tests
-  its pointer for `NULL`, an `ffi-null` site no proof removes
+  `deny_panics_unsafe`). It needs no flag, and it warns in the root package
+  (next). `readCString` and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
   (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
   `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
   refuses a call to either. `readCBytes` is an `array-length` site, which a
   literal count or a guard on it proves away
   (`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
   `wrapping*` three are not sites at all: they are defined for every pair.
+- **Importing a function that can break memory warns** (NL9032). The six are
+  `uncheckedGet`, `uncheckedSet`, `readCString`, `readStruct`, `readCBytes` and
+  `writeCBytes`. Each import statement that names one gets one performance
+  warning, at the statement, whether or not the module calls it. The warning
+  lists the ones it names, by the name `nish:unsafe` exports them under, and
+  says what can go wrong with each (`unsafe_import_warns`,
+  `perf_unsafe_import`):
+  `` `uncheckedGet` is unsafe: nothing checks its index, so a wrong one reads memory the array does not own ``.
+  Nothing is refused and the exit code does not move; `--no-warn-performance`
+  silences it with the rest of its class, and `--deny unsafe` is what refuses a
+  program that calls one.
+- **Nothing else about `nish:unsafe` warns.** The `wrapping*` three and `cErrno`
+  cannot break memory and never do
+  (`unsafe_import_quiet`). Only a module of the root package warns: the
+  standard library is silent, and so is a dependency, which cannot reach
+  `unsafe` without the root package's grant ([The capability
+  policy](#the-capability-policy), `caps_dep_unsafe_import`).
 - **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
   the store** `xs[i]` and `xs[i] = v` are, less the check: a call moves no
   length, so in `uncheckedGet(a, at[0]) + b[at[1]]` with `at` an array of
@@ -17136,7 +17153,8 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
   `nish:unsafe` export anywhere in its closure
   (`tests/link/caps_policy_deny_unsafe`) — and never allowed: the import is
   the opt-in, so an allowlist does not refuse it and `--allow unsafe` is a
-  usage error.
+  usage error. In the root package, an import that names a function that can
+  break memory warns (NL9032).
 - `unsafe` travels like every other capability — to each caller, however far
   up, and to the module and package above it, including a dependency that
   imports `nish:unsafe` when the entry package does not — and keeps a program
@@ -18760,7 +18778,7 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | Kind | What it means |
 | --- | --- |
 | `error` | the code is not valid Nish |
-| `performance` | there is a faster way, or the arithmetic is not what you meant |
+| `performance` | there is a faster way, the arithmetic is not what you meant, or the code can break memory |
 | `portability` | Node would give a different answer |
 | `deprecation` | it works today and will be removed later |
 
@@ -18805,9 +18823,9 @@ later uses do not cascade.
 
 #### Performance warnings
 
-A performance warning says one of two things: there is a faster way to write this, or
-this arithmetic does not compute what it was written to compute. The program still
-compiles.
+A performance warning says one of three things: there is a faster way to write this,
+this arithmetic does not compute what it was written to compute, or this code can
+break memory. The program still compiles.
 
 | You wrote | Why it is slow | Write instead |
 | --- | --- | --- |
@@ -18818,12 +18836,18 @@ compiles.
 | `toI64(a * b)` | the product may not fit before it is widened | `toI64(a) * toI64(b)` |
 | a `boolean` field before an `f64` | seven unused bytes in every object | put the widest fields first |
 
-Each kind has a heading of its own below. First, the rules they share.
+The one about memory is NL9032, at an import of `uncheckedGet` or another
+function of [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
+that can break it. It has no faster form to name: it says what the import takes on,
+and its rule is in that section.
+
+Each kind in the table has a heading of its own below. First, the rules they share.
 
 **Performance warnings are the one diagnostic that is not an error** (WP15 §8).
 The compiler reports one whenever it had to take a slow path and a faster one
-was available, or whenever it can prove that a piece of arithmetic does not
-compute what it was written to compute, in the same anchored, excerpted shape an
+was available, whenever it can prove that a piece of arithmetic does not
+compute what it was written to compute, or whenever a module of the root package
+imports a function that can break memory, in the same anchored, excerpted shape an
 error has but with `performance` where `error` would be:
 `file:line:col: performance: <text>`.
 
@@ -20091,7 +20115,7 @@ checker disagree):
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
-| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in, and in the root package it warns (NL9032); nothing is checked |
 | `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
 | `oom` | yes | every allocation can fail and no guard in the source prevents it |
 
@@ -20720,7 +20744,8 @@ each is an `ffi-null` site above)
   author's word that the index is in range, not a
   proof, and the `nish:unsafe` import its module must write is the opt-in to
   that word, so it is listed with `"allowed": true` and, like `oom`, never
-  makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
+  makes a function one that may panic (`tests/cases/deny_panics_unsafe`). In
+  the root package the import warns (NL9032), and the site does not
 
 ##### `misuse`: a panic only a wrong program reaches
 
@@ -20922,9 +20947,9 @@ performance warning about the same check is not printed beside the error.
 
 #### Opting out at one place
 
-- **A `nish:unsafe` import is the opt-in.** `uncheckedGet` and `uncheckedSet`
-  are reached only through `import { … } from "nish:unsafe"` at the top of the
-  module that calls them, which is the module's word, visible where a reader
+- **A `nish:unsafe` import is the opt-in, and in the root package it warns**
+  (NL9032). `uncheckedGet` and `uncheckedSet` are reached only through
+  `import { … } from "nish:unsafe"` at the top of the module that calls them, which is the module's word, visible where a reader
   looks first, that its indexes are in range. So the scope allows them, as
   `unchecked` sites with `"allowed": true`, and a call into a function whose
   only unproven sites are `unchecked` is not a `call` site at all, from inside
