@@ -412,7 +412,7 @@ const AS_INTEGER: i32 = 2
 /** An emitted word that is a string literal of printable ASCII. */
 const AS_STRING: i32 = 3
 /** An emitted line inside the module's closing comment. */
-export const AS_COMMENT: i32 = 4
+const AS_COMMENT: i32 = 4
 
 /** Whether `c` is printable ASCII, a space through `~`. */
 const isPrintable = (c: i32): boolean => c >= 32 && c <= 126

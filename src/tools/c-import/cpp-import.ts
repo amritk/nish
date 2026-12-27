@@ -1566,9 +1566,10 @@ export class CppImporter {
 `)
       const members = owner.methods.filter((method) => !method.isStatic)
       for (const f of this.operators) {
-        if (this.compares(f, index)) {
-          members.push(f)
+        if (!this.compares(f, index)) {
+          continue
         }
+        members.push(f)
       }
       this.planOverloads(members, index, name, classNames)
       this.classText.add("}\n\n")
