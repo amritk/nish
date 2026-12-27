@@ -4101,11 +4101,12 @@ export class HttpServer {
    * declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the
    * head ended it too, and the trailers are dropped as body bytes are.
    * Panics on another server's request, when the response is not started,
-   * on a body short of the declared length, and on HTTP/2 on a head that
-   * declared a body length of 0. Fields HTTP/2 refuses (a name that is not a
+   * on a body short of the declared length (on any version, but not on a
+   * HEAD request, a 204 or a 304, nor once the client has gone), and on
+   * HTTP/2 on a head that declared a body length of 0. Fields HTTP/2 refuses (a name that is not a
    * lowercase token, a value that is not field text, a connection-specific
    * field, or names and values of different lengths) are not sent: the
-   * stream is reset, since its head is out, and `r` is the server's again.
+   * stream is reset, unless its head ended it, and `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again once the response is sent

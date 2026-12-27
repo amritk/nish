@@ -348,14 +348,15 @@ server.write(r, body, 0, toI32(body.length))
 server.trailers(r, names, values)
 ```
 
-`server.trailers(r, names, values)` sends the fields as one HEADERS frame
-that ends the stream, after the last byte of the body, on HTTP/2 over TLS
-and on h2c alike. It returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the
-client has gone or when there are more fields than `maxResponseFields`,
-which resets the stream, or `HANDLER_REFUSED` when a field cannot be sent,
-which resets it too. A section too large for the connection's output
-buffer returns `HANDLER_SENT`, and the stream is reset when the server
-comes to send it.
+`server.trailers(r, names, values)` sends the fields as one HEADERS
+frame that ends the stream, after the last byte of the body, on HTTP/2
+over TLS and on h2c alike. It returns `HANDLER_SENT`, or
+`HANDLER_DROPPED` when the client has gone or when there are more fields
+than `maxResponseFields`, which resets the stream, or `HANDLER_REFUSED`
+when a field cannot be sent, which resets it too unless the head had
+ended it. A section too large for the connection's output buffer returns
+`HANDLER_SENT`, and the stream is reset when the server comes to send
+it.
 
 The server keeps the `names` and `values` arrays you pass, not a copy, and
 reads them when it sends the section, which can be after `trailers`
@@ -363,11 +364,12 @@ returns while the body waits for the client's window. Give each answer
 arrays you do not change or reuse for another request.
 
 Start with `HTTP1_CHUNKED` or a length you then write in full: calling
-`trailers` with less body written than the length said panics. On HTTP/2 a
-head that declared a length of 0 has already ended the stream, and calling
-`trailers` on it panics too. An answer to a HEAD request, or a 204 or 304, ends
-with its head and sends no trailers (more fields than `maxResponseFields`
-still reset its stream).
+`trailers` with less body written than the length said panics, on every
+version, while the client is there to get it. On HTTP/2 a head that
+declared a length of 0 has already ended the stream, and calling
+`trailers` on it panics too. An answer to a HEAD request, or a 204 or
+304, ends with its head, needs no body written and sends no trailers
+(more fields than `maxResponseFields` still reset its stream).
 
 Only HTTP/2 sends trailers here. On a request from an HTTP/1.1 or HTTP/3
 listener, `trailers` does what `server.end` does: the client gets the body

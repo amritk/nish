@@ -28,6 +28,15 @@ PASS  HTTP/1.1, 204: the connection serves the next request
 PASS  HTTP/1.1, 304: the head alone
 PASS  HTTP/1.1, 304: HANDLER_REFUSED
 PASS  HTTP/1.1, 304: the connection serves the next request
+PASS  HTTP/1.1, HEAD, 6 declared and none written: 200 and that body
+PASS  HTTP/1.1, HEAD, 6 declared and none written: HANDLER_REFUSED
+PASS  HTTP/1.1, HEAD, 6 declared and none written: the connection serves the next request
+PASS  HTTP/1.1, 6 declared and written: 200 and that body
+PASS  HTTP/1.1, 6 declared and written: HANDLER_REFUSED
+PASS  HTTP/1.1, 6 declared and written: the connection serves the next request
+PASS  HTTP/1.1, 0 declared: 200 and that body
+PASS  HTTP/1.1, 0 declared: HANDLER_REFUSED
+PASS  HTTP/1.1, 0 declared: the connection serves the next request
 PASS  HTTP/1.1, a refused head, then trailers: a bare 500
 PASS  HTTP/1.1, a refused head, then trailers: the connection serves the next request
 PASS  HTTP/1.1: a trailers call leaves nothing in the arena
@@ -50,6 +59,10 @@ PASS  h2c, 204: the connection serves the next request
 PASS  h2c, 304: the head alone
 PASS  h2c, 304: HANDLER_SENT
 PASS  h2c, 304: the connection serves the next request
+PASS  h2c, HEAD, 6 declared and none written: 200 and that body
+PASS  h2c, HEAD, 6 declared and none written: HANDLER_SENT
+PASS  h2c, 6 declared and written: 200 and that body
+PASS  h2c, 6 declared and written: HANDLER_SENT
 PASS  h2c: a trailers call after the first leaves nothing in the arena
 PASS  HTTP/3, 0: 200 with the whole body and no trailers
 PASS  HTTP/3, 0: HANDLER_REFUSED
@@ -71,7 +84,20 @@ PASS  HTTP/3, 204: the connection serves the next request
 PASS  HTTP/3, 304: the head alone
 PASS  HTTP/3, 304: HANDLER_REFUSED
 PASS  HTTP/3, 304: the connection serves the next request
+PASS  HTTP/3, HEAD, 6 declared and none written: 200 and that body
+PASS  HTTP/3, HEAD, 6 declared and none written: HANDLER_REFUSED
+PASS  HTTP/3, HEAD, 6 declared and none written: the connection serves the next request
+PASS  HTTP/3, 6 declared and written: 200 and that body
+PASS  HTTP/3, 6 declared and written: HANDLER_REFUSED
+PASS  HTTP/3, 6 declared and written: the connection serves the next request
+PASS  HTTP/3, 0 declared: 200 and that body
+PASS  HTTP/3, 0 declared: HANDLER_REFUSED
+PASS  HTTP/3, 0 declared: the connection serves the next request
+PASS  HTTP/3, a body still waiting: the client gets all of it
+PASS  HTTP/3, a body still waiting: it was, when trailers was called
+PASS  HTTP/3, a body still waiting: HANDLER_REFUSED
+PASS  HTTP/3, a body still waiting: the connection serves the next request
 PASS  HTTP/3, a refused head, then trailers: a bare 500
 PASS  HTTP/3, a refused head, then trailers: the connection serves the next request
 PASS  HTTP/3: a trailers call leaves nothing in the arena
-http server trailers unsent: 76 passed, 0 failed, 0 skipped
+http server trailers unsent: 102 passed, 0 failed, 0 skipped

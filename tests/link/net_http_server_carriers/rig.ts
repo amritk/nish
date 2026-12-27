@@ -119,6 +119,12 @@ export class Rig {
   trailersKept: i64 = 0
   /** The status `/trailers-status` starts its response with, in front of `/trailers`' body and trailers. */
   trailerStatus: i32 = 200
+  /** The body length `/trailers` and `/trailers-status` declare, or `HTTP1_CHUNKED`. */
+  trailerLength: i32 = HTTP1_CHUNKED
+  /** The body `/trailers` and `/trailers-status` write, `/hello`'s at first; an empty one is not written. */
+  trailerBody: u8[]
+  /** How many bytes of it waited for the carrier when `trailers` was last called there. */
+  trailersPending: i32 = 0
   /** `/trailers-hold`'s requests, started and held for the program to end with `trailers`. */
   streaming: HttpServerRequest[]
   /**
@@ -236,6 +242,7 @@ export class Rig {
     this.text = ascii("text/plain")
     this.octets = ascii("application/octet-stream")
     this.hello = ascii("hello\n")
+    this.trailerBody = this.hello
     this.big = new Array<u8>(RIG_BIG)
     this.idName = ascii("x-request-id")
     this.tagName = ascii("x-tag")
@@ -328,11 +335,14 @@ export class Rig {
     }
   }
 
-  /** `/trailers`' answer under `status`: `/hello`'s body, then the trailers. */
+  /** `/trailers`' answer under `status`: `trailerBody`, then the trailers. */
   private trailed(r: HttpServerRequest, status: i32): void {
     const h: HttpServer = this.h
-    h.start(r, status, this.altNames, this.altValues, HTTP1_CHUNKED)
-    h.write(r, this.hello, ZERO, toI32(this.hello.length))
+    h.start(r, status, this.altNames, this.altValues, this.trailerLength)
+    if (this.trailerBody.length > 0) {
+      h.write(r, this.trailerBody, ZERO, toI32(this.trailerBody.length))
+    }
+    this.trailersPending = h.pending(r)
     const before: i64 = Arena.used()
     const result: i32 = h.trailers(r, this.trailerNames, this.trailerValues)
     const after: i64 = Arena.used()
