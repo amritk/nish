@@ -1010,8 +1010,8 @@ const area = (s: Shape): i32 => {
   leaves (`return`, `break`, `continue`, a `panic(...)`). `!==` narrows the other way
   round, and the operands may be either way round, `Kind.Square === s.kind`.
 - Each `case Kind.X:` of a `switch (s.kind)` narrows `s` to its variant, and
-  `default` to the variants no `case` named. A `case` that a previous one falls
-  through into narrows nothing.
+  `default` to the variants no `case` named. A body several labels share
+  narrows it to the variants they name between them.
 - A null test composes with it: on `s: Shape | null`,
   `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
   `undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
@@ -1375,9 +1375,8 @@ assignment is NL2773, [Destructuring declarations](#destructuring-declarations))
 and an arrow may read a local it captures but never
 assign it (NL2586, [Function parameters](#function-parameters)), so no loop
 that compiles stores through any of them. A loop that holds a
-labelled statement or a labelled `break` or `continue` anywhere in its body,
-or whose `switch` has a clause that falls into the next, is one the pass
-gives up on: it keeps the checker's widened state.
+labelled statement or a labelled `break` or `continue` anywhere in its body
+is one the pass gives up on: it keeps the checker's widened state.
 
 **Across a sidecar.** A union has no C spelling yet, so a function exported
 through `--emit-header` or `--emit-napi` whose parameter or return holds a
@@ -8153,8 +8152,8 @@ ffi.copy:
   %2 = call i8* @nish.ffi.str(i8* %0)
 ```
 
-- **The copy is one scan for the NUL and one `nish_str_new`**, in a private
-  helper the module defines once (`@nish.ffi.str`). C's pointer is never held
+- **The copy is one scan for the NUL, one arena allocation and one copy of the
+  bytes**, in a private helper the module defines once (`@nish.ffi.str`). C's pointer is never held
   past it, so a buffer C reuses or frees later cannot reach the program.
 - **Every call's copy is new, and is the calling function's allocation**, as
   `s.substring(...)` is: a loop that keeps one keeps it past the pass, and a
@@ -8305,8 +8304,8 @@ ffi.copy:
   be allocated inside the `using arena()` block ``,
   `reject_ffi_owned_string_arena`). C's buffer is never held past the call, so
   `free(p)` straight after it is safe.
-- **On wasm32 it lowers to the same helper.** `@nish.ffi.str` is a byte scan and
-  a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
+- **On wasm32 it calls a helper of the same name.** `@nish.ffi.str` is there a byte
+  scan and a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
 
@@ -10105,15 +10104,30 @@ switch (node.kind) {
   `tests/cases/reject_switch_duplicate_case`), and there is at most one
   `default` (`` `switch` has more than one `default` clause `` *(CLI only)*),
   which may appear anywhere among the clauses.
-- **A clause falls through, as in TypeScript.** A clause whose statements do
-  not end in `break`, `return`, `continue` or `process.exit` runs on into the
-  next clause's statements; the IR branches into the next clause's block, with
-  no flag (`tests/cases/cf_switch_fallthrough`, `cf_label_walks`). An **empty**
-  clause falls through the same way, which is how `case 1: case 2:` gives
-  several labels one body (`tests/cases/cf_switch`). A clause reached by
-  falling into it is reached with either label's value: a tag test does not
-  narrow there (`reject_switch_fall_narrow`), and a local the clauses above it
-  assigned holds its declared type.
+- **A clause does not run into the next one.** A clause that has a statement
+  and another clause after it must terminate (see
+  [Termination](#termination-definite-return-and-unreachable-code)), or it is
+  NL2944, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
+  or `return` `` (`tests/cases/reject_switch_fallthrough`, into and out of a
+  `default` in `reject_switch_fallthrough_default` and
+  `reject_switch_fallthrough_from_default`, a block body in
+  `reject_switch_fallthrough_block`, a `{}` alone in
+  `reject_switch_fallthrough_braces`). The last clause has nothing to run into.
+  JavaScript runs the next clause's statements; to share work, write the labels
+  together, or call one function from both clauses.
+- **What needs no `break`** is a body that already leaves by another way: one
+  that ends in an endless loop, an `if`/`else` that leaves by both arms, a
+  `panic`, or a nested `switch` that itself terminates: one with a `default`, or
+  complete on a union's tag, whose clauses all leave without a `break` out of it
+  (`tests/cases/cf_switch_leaves`). A nested `switch` on an integer or a plain
+  enum without a `default` needs a `break` after it even when its labels name
+  every value (`reject_switch_fallthrough_nested`). A body that already has an
+  error is not reported a second time (`reject_switch_fallthrough_held`).
+- An **empty** clause shares the body of the next, which is how
+  `case 1: case 2:` gives several labels one body (`tests/cases/cf_switch`).
+  That body is reached with any of its labels' values, so on a union's tag it
+  narrows to all the variants they name, never to one
+  (`reject_switch_fall_narrow`).
 - A clause cannot declare a variable directly; wrap its body in a block
   (``A `case` clause cannot declare a variable directly ``,
   `tests/cases/reject_switch_case_declaration`). Clauses share one scope in
@@ -21357,11 +21371,12 @@ escapes are read, so `"\u00e9"` and `"é"`, or a template and the literal it
 spells, are the same label (`compat_string_switch_duplicate_spelling`,
 `compat_string_switch_duplicate_template`).
 
-Fallthrough, into and out of a `default` in any place, an empty case group,
-`return` from a case, `break` and a labelled `break` out of an enclosing loop,
-and `continue` of an enclosing loop mean what they mean in Node, and the
-discriminant is run once, before the first comparison
-(`tests/cases/compat_string_switch_flow`).
+A `default` in any place, an empty case group, `return` from a case, `break`
+and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
+loop mean what they mean in Node, and the discriminant is run once, before the
+first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
+into the next one is NL2944, as in an integer switch
+(`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict
 refusal, naming no feature. The switch compares the discriminant with each label

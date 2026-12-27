@@ -111,6 +111,48 @@ function lastNamed(word: string): i32 -> @lastNamed
   local +0:9 all: string[] (const)
   local +1:9 words: Words (const)
   callee +1:17 keep -> @keep
+function lastOf(words: string[]): string -> @lastOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer words: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function pushOnto(words: string[], word: string): void -> @pushOnto
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: word
+  calls: nish_array_grow
+  pointer words: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 k: i32 (let)
+function lastHanded(word: string): i32 -> @lastHanded
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via keep
+  escaping: word
+  calls: keep lastOf nish_alloc_struct nish_arena_mark nish_arena_release nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 words: Words (const)
+  callee +0:17 keep -> @keep
+  local +1:9 all: string[] (const)
+  callee +2:10 lastOf -> @lastOf
+  callee +2:35 lastOf -> @lastOf
+function pushBelow(words: string[], word: string): void -> @pushBelow
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via pushOnto
+  escaping: word
+  calls: pushOnto
+  pointer words: size=0 writesThrough=true captured=false passedTo=pushOnto#0
+  stackSites=0 stackLocals=0
+  callee +0:60 pushOnto -> @pushOnto
+function growHanded(word: string): i32 -> @growHanded
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via keep
+  escaping: word
+  calls: keep nish_alloc_struct pushBelow
+  stackSites=0 stackLocals=0
+  local +0:9 all: string[] (const)
+  local +1:9 words: Words (const)
+  callee +1:17 keep -> @keep
+  callee +2:3 pushBelow -> @pushBelow
 function storeLast(word: string): i32 -> @storeLast
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -121,7 +163,7 @@ function storeLast(word: string): i32 -> @storeLast
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via growArgs
-  calls: growAfter growArgs growBelow growInLoop lastNamed lastRead nish_print nish_str_concat nish_str_from_i32 show storeLast
+  calls: growAfter growArgs growBelow growHanded growInLoop lastHanded lastNamed lastRead nish_print nish_str_concat nish_str_from_i32 show storeLast
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   callee +1:3 growArgs -> @growArgs
@@ -134,5 +176,8 @@ function main(): i32 -> @nish_main [exported entry]
   callee +8:3 show -> @show
   callee +9:23 lastRead -> @lastRead
   callee +10:24 lastNamed -> @lastNamed
-  callee +11:3 storeLast -> @storeLast
-  callee +12:3 show -> @show
+  callee +11:25 lastHanded -> @lastHanded
+  callee +12:3 growHanded -> @growHanded
+  callee +13:3 show -> @show
+  callee +14:3 storeLast -> @storeLast
+  callee +15:3 show -> @show

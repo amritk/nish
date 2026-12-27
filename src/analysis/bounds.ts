@@ -3792,6 +3792,11 @@ export const isForeignTextShape = (node: Node): boolean =>
  * arguments write anything proves none of them: every argument is judged in
  * the state the last one leaves, so `f(s, (s = "ok"))` would prove the `s`
  * read before the write.
+ *
+ * Once an argument is past here its text is NUL-free whether that was proved
+ * or tested, because a NUL panics before C runs: a local keeps that fact, so
+ * the next C function handed it makes no test of its own. A host function is
+ * handed the bytes and their count and tests nothing, so it proves nothing.
  */
 const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void => {
   const ctx = walk.ctx
@@ -3799,6 +3804,8 @@ const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void =
   if (target === null || !target.foreign() || writesSomething(call.children[1])) {
     return
   }
+  const origin = target.origin
+  const host = origin !== null && origin.host
   for (const arg of call.children[1].children) {
     const inner = unwrapBoundsParens(arg)
     if (ctx.program.nodeTypes[inner.id] !== T_STRING || !isForeignTextShape(inner)) {
@@ -3806,6 +3813,11 @@ const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void =
     }
     if (nulFreeText(walk, state, inner)) {
       noteProof(walk, inner)
+    }
+    // `localOf` answers `null` for a `+` or a template, which names no local.
+    const local = localOf(ctx.program, inner)
+    if (local !== null && !host) {
+      addFact(state, new Fact(FACT_EXCLUDES, local, null, 0))
     }
   }
 }
@@ -6555,9 +6567,10 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
   if (stmt.kind === NodeKind.Switch) {
     const label = takeLabel(walk)
     walkExpression(walk, state, stmt.children[0])
-    // A clause can be entered from the discriminant or fallen into from the
-    // one above it, so each is walked from the state the whole `switch` is
-    // sound under and nothing it decided survives past the closing brace.
+    // A clause is entered from the discriminant alone, and any of them may be
+    // the one that ran before the code after the `switch`, so each is walked
+    // from the state the whole `switch` is sound under and nothing it decided
+    // survives past the closing brace.
     forgetAcross(walk, state, stmt)
     // A `break` in a clause leaves the `switch`, not a loop around it, and the
     // state after the `switch` is already the pruned one, so its states go no

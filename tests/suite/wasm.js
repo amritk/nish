@@ -6892,6 +6892,8 @@ export const wasiLinksSections = async () => {
         "runtime/page-datagram.d.ts",
         "runtime/page-fetch.mjs",
         "runtime/page-fetch.d.ts",
+        "runtime/page-device.mjs",
+        "runtime/page-device.d.ts",
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "scripts/build.sh",

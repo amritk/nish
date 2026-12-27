@@ -1,7 +1,7 @@
 // WP28 C1, `string-switch`: the control flow of a string `switch`. A template
 // with no substitution and a parenthesised literal are labels like a plain
-// literal. Fallthrough runs into `default` and out of it into the next case,
-// an empty case group runs into `default`, a `return` leaves from a case, a
+// literal. A `default` stands in the middle, an empty case group shares the
+// body of `default` or ends the `switch`, a `return` leaves from a case, a
 // `break` in a loop inside a case leaves only that loop, and a `continue` of
 // the outer loop leaves the `switch` and the pass. The subject is evaluated
 // once, before the first comparison.
@@ -20,13 +20,13 @@ const label = (s: string, calls: number[]): string => {
       out = "paren";
       break;
     case "into":
-      out = "into ";
-    // falls through
+      out = "into";
+      break;
     default:
-      out = out + "default";
-    // falls through
+      out = "default";
+      break;
     case "after":
-      out = out + " after";
+      out = "after";
       break;
     case "empty":
     case "group":

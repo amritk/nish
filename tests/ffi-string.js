@@ -392,15 +392,16 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       ownedSites.report === null ? shown(ownedSites.r) : JSON.stringify(ownedSites.report)
     )
     check(
-      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test: one `@strchr` for the terminator and `@nish_str_new`",
+      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test: one `@strchr` for the terminator and arena memory it fills itself",
       /call i8\* @realpath\(i8\* %\d+, i8\* null\)/.test(irOf(owned)) &&
         /icmp eq i8\* %\d+, null\n\s+br i1 %\d+, label %ffi\.null\d*, label %ffi\.copy\d*/.test(
           irOf(owned)
         ) &&
         /call i8\* @nish\.ffi\.str\(i8\* %\d+\)/.test(irOf(owned)) &&
-        /define private i8\* @nish\.ffi\.str\(i8\* %p\) \{\nentry:\n\s+%nul = call i8\* @strchr\(i8\* %p, i32 0\)\n(?:.*\n){3}\s+%s = call i8\* @nish_str_new\(i8\* %p, i64 %n\)\n/.test(
+        /define private i8\* @nish\.ffi\.str\(i8\* %p\) \{\nentry:\n\s+%nul = call i8\* @strchr\(i8\* %p, i32 0\)\n(?:.*\n){4}\s+%s = call i8\* @nish_alloc_struct\(i64 %room\)\n/.test(
           irOf(owned)
         ) &&
+        !irOf(owned).includes("@nish_str_new(") &&
         !irOf(owned).includes("@strlen(") &&
         !irOf(owned).includes("@memchr("),
       irOf(owned)
@@ -650,11 +651,11 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
     const shapesIr = irOf(shapes)
     const nulHelper = /define private i1 @nish\.ffi\.nul\(i8\* %p, i64 %n\) \{\n[\s\S]*?\n\}\n/.exec(shapesIr)
     check(
-      "ffi_string: a native NUL test is a call of the module's one `@nish.ffi.nul`, words under 32 bytes and `strchr` from 32 on, not `nish_str_index_of`",
+      "ffi_string: a native NUL test is a call of the module's one `@nish.ffi.nul`, read in place to 32 bytes and `strchr` past them, not `nish_str_index_of`",
       /call i1 @nish\.ffi\.nul\(i8\* %\d+, i64 %\d+\)/.test(shapesIr) &&
         shapesIr.split("define private i1 @nish.ffi.nul(").length === 2 &&
         nulHelper !== null &&
-        nulHelper[0].includes("icmp ult i64 %n, 32") &&
+        nulHelper[0].includes("load <16 x i8>") &&
         nulHelper[0].includes("call i8* @strchr(i8* %p, i32 0)") &&
         !shapesIr.includes("@memchr(") &&
         !shapesIr.includes("@nish_str_index_of("),
@@ -664,9 +665,9 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
     // The helper run on its own, against every length 0..80 and every place
     // a NUL can sit: a C driver links the module's `@nish.ffi.nul`, made
     // external, and fills each string with bytes 1..255 (0x80 and 0x01 beside
-    // each other included, the near misses of the word test). Under 32 bytes
-    // the string ends at a page with no access, so a read of `p + n` or past
-    // it faults; from 32 on the NUL `strchr` stops at sits just before it.
+    // each other included, the near misses of the word test). Up to 32
+    // bytes the string ends at a page with no access, so a read of `p + n` or
+    // past it faults; past 32 the NUL `strchr` stops at sits just before it.
     const driver = write(
       "nul_driver.c",
       [
@@ -682,10 +683,10 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "  if (map == MAP_FAILED || mprotect(map + page, page, PROT_NONE) != 0) return 2;",
         "  int bad = 0;",
         "  for (int64_t n = 0; n <= 80; n++) {",
-        "    char *p = map + page - n - (n >= 32 ? 1 : 0);",
+        "    char *p = map + page - n - (n > 32 ? 1 : 0);",
         "    for (int64_t at = -1; at < n; at++) {",
         "      for (int64_t i = 0; i < n; i++) p[i] = (char)(i % 3 == 0 ? 0x80 : i % 3 == 1 ? 0x01 : 1 + (i * 37) % 255);",
-        "      if (n >= 32) p[n] = 0;",
+        "      if (n > 32) p[n] = 0;",
         "      if (at >= 0) p[at] = 0;",
         '      if (nish_ffi_nul(p, n) != (at >= 0)) { printf("n=%lld at=%lld\\n", (long long)n, (long long)at); bad++; }',
         "    }",
@@ -715,9 +716,104 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
     const driverRun =
       driverBuilt.status === 0 ? spawnSync(driverExe, [], { encoding: "utf8", timeout: 60000 }) : driverBuilt
     check(
-      "ffi_string: `@nish.ffi.nul` finds a NUL at every place in strings of 0 to 80 bytes, none where there is none, and reads no byte at or past `n` under 32",
+      "ffi_string: `@nish.ffi.nul` finds a NUL at every place in strings of 0 to 80 bytes, none where there is none, and reads no byte at or past `n` to 32",
       nulHelper !== null && driverRun.status === 0 && driverRun.stdout === "0 wrong\n",
       shown(driverRun)
     )
+
+    // The copy run the same way: the C string's NUL is the last byte before a
+    // page with no access, so a read past it faults, and the memory the
+    // driver hands out holds a pattern the copy may not change past its end.
+    const copyHelper = /define private i8\* @nish\.ffi\.str\(i8\* %p\) \{\n[\s\S]*?\n\}\n/.exec(irOf(owned))
+    const copyDriver = write(
+      "copy_driver.c",
+      [
+        "#include <stdint.h>",
+        "#include <stdio.h>",
+        "#include <string.h>",
+        "#include <sys/mman.h>",
+        "#include <unistd.h>",
+        'char *nish_ffi_str(const char *p) __asm__("nish.ffi.str");',
+        "static _Alignas(16) unsigned char arena[256];",
+        "static int64_t asked;",
+        "void *nish_alloc_struct(int64_t size) { asked = size; return arena; }",
+        "int main(void) {",
+        "  long page = sysconf(_SC_PAGESIZE);",
+        "  char *map = mmap(0, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);",
+        "  if (map == MAP_FAILED || mprotect(map + page, page, PROT_NONE) != 0) return 2;",
+        "  int bad = 0;",
+        "  for (int64_t n = 0; n <= 80; n++) {",
+        "    char *p = map + page - n - 1;",
+        "    for (int64_t i = 0; i < n; i++) p[i] = (char)(1 + (i * 37 + n) % 255);",
+        "    p[n] = 0;",
+        "    memset(arena, 0xEE, sizeof arena);",
+        "    char *s = nish_ffi_str(p);",
+        "    int64_t len;",
+        "    memcpy(&len, s, 8);",
+        "    int ok = s == (char *)arena && asked == n + 9 && len == n && memcmp(s + 8, p, n + 1) == 0;",
+        "    for (size_t i = n + 9; i < sizeof arena; i++) ok = ok && arena[i] == 0xEE;",
+        '    if (!ok) { printf("n=%lld\\n", (long long)n); bad++; }',
+        "  }",
+        '  printf("%d wrong\\n", bad);',
+        "  return bad != 0;",
+        "}",
+        "",
+      ].join("\n")
+    )
+    const copyLl = path.join(ffiDir, "copy_helper.ll")
+    fs.writeFileSync(
+      copyLl,
+      copyHelper === null
+        ? ""
+        : [
+            "declare i8* @strchr(i8*, i32)",
+            "declare i8* @nish_alloc_struct(i64)",
+            "declare void @llvm.memcpy.p0i8.p0i8.i64(i8*, i8*, i64, i1 immarg)",
+            "",
+            copyHelper[0].replace("define private i8*", "define i8*"),
+          ].join("\n")
+    )
+    const copyExe = path.join(ffiDir, "copy_driver")
+    const copyBuilt = spawnSync(
+      process.env.CC ?? "clang",
+      ["-O2", "-Wno-override-module", copyDriver, copyLl, "-o", copyExe],
+      { encoding: "utf8", timeout: 120000 }
+    )
+    const copyRun =
+      copyBuilt.status === 0 ? spawnSync(copyExe, [], { encoding: "utf8", timeout: 60000 }) : copyBuilt
+    check(
+      "ffi_string: `@nish.ffi.str` copies C strings of 0 to 80 bytes with their length and NUL, reads nothing past the NUL and writes nothing past its copy",
+      copyHelper !== null && copyRun.status === 0 && copyRun.stdout === "0 wrong\n",
+      shown(copyRun)
+    )
+
+    // A string handed to C on every pass of a loop is tested once
+    // (`src/codegen/checked-strings.ts`), unless the loop may give the local
+    // another string. The case's own run is where each finds its NUL.
+    const loops = path.join(root, "tests", "cases", "panics_ffi_nul_loop.ts")
+    const loopSites = sitesOf(loops)
+    const bodyOf = (name) =>
+      new RegExp(`^define [^\\n]*@${name}\\([^\\n]*\\{\\n([\\s\\S]*?)^\\}`, "m").exec(irOf(loops))?.[1] ?? ""
+    const countIn = (name, text) => bodyOf(name).split(text).length - 1
+    for (const [name, slots, tests, says] of [
+      ["kept", 1, 1, "a parameter the loop never assigns has a slot"],
+      ["moved", 0, 1, "a local the loop assigns has none"],
+      ["lines", 0, 1, "a `for...of` name has none"],
+      [
+        "nested",
+        2,
+        2,
+        "an inner loop shares the outer one's slot, and a local assigned between them has one of the inner loop's",
+      ],
+      ["twice", 0, 1, "a second call handed the same local has no test"],
+    ]) {
+      check(
+        `ffi_string: in a loop, ${says} (\`${name}\`)`,
+        loopSites.report !== null &&
+          countIn(name, "= alloca i1") === slots &&
+          countIn(name, "call i1 @nish.ffi.nul(") === tests,
+        loopSites.report === null ? shown(loopSites.r) : bodyOf(name)
+      )
+    }
   }
 }
