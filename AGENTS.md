@@ -236,13 +236,10 @@ this does not happen silently.
 `test (…, shard N/9)` rows CI created: as many as the sections, cases and link
 programs a changed file selects need, so nine, fewer or none, and the step
 summary of `scope` says why
-([the related checks](docs/wp10-ci.md#the-related-checks)). A receipt from
-`npm run ci:local`
-([`.claude/testing.md`](./.claude/testing.md#a-receipt-from-cilocal)), which
-every pushed commit carries where it can, leaves none or few. Read each shard's summary as you
-would a local one — no `DEGRADED:` banner, no skip outside the environmental
-ones below — because green rows with skips in them have proved no more than one
-degraded local run. A shard's summary also
+([the related checks](docs/wp10-ci.md#the-related-checks)). Read each shard's
+summary as you would a local one — no `DEGRADED:` banner, no skip outside the
+environmental ones below — because green rows with skips in them have proved no
+more than one degraded local run. A shard's summary also
 ends `…, K delegated.`: the checks dealt to the other shards, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
 row while the same run has one, rather than proving it twice. A delegation is not a skip;

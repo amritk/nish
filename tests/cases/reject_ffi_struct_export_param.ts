@@ -1,4 +1,4 @@
-// WP27 S4.1: A layout is lent only to its own module's `declare function`s, never through an exported signature.
+// WP99 S15: A C header describes an exported function's layout parameter; an N-API binding cannot.
 declare class Point {
   x: i32
 }

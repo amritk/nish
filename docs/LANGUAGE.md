@@ -2907,8 +2907,9 @@ and their `.ll` goldens are byte-identical files.
     The one exception is a union's tag: a member that tags a variant of a
     union is written as its name, or a string enum's member as its string,
     the union's [typed JSON](#typed-json-nishjson-typed)
-    tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type crosses to C and JavaScript exactly where its enum does, which
-    is nowhere.
+    tag (`tests/link/json_tagged_union`, `tests/link/json_enum_string`). A member type
+    crosses to C exactly where its enum does, as the enum's own name, and to
+    JavaScript nowhere.
 - **A built-in type name may not be taken**: `enum i32 { ... }` is
   `` `i32` is a built-in type name and cannot be used for an enum ``
   (`tests/cases/reject_enum_builtin_name`), for the reason the same rule exists
@@ -2959,14 +2960,23 @@ and their `.ll` goldens are byte-identical files.
   is the ambient form, which has nothing to declare against
   (`tests/cases/reject_enum_declare`; `declare const enum` too, since `declare`
   is written first).
-- **An enum does not cross to C or JavaScript.** `--emit-header`, `--emit-dts`
-  and `--emit-napi` have no spelling for one, so a function whose signature
-  mentions a numeric enum is skipped with the note those generators write for
-  every type they cannot carry (`weight(k: Kind): number: not declared; no C
-  spelling for one of its types.`), and one whose signature holds a string
-  enum is refused (NL4019, [String enums](#string-enums)). An enum is a type
-  inside one module, as it is across a module boundary: give a host an `i32`
-  or a `string` and keep the enum behind it.
+- **A numeric enum crosses to C, and no enum crosses to JavaScript.**
+  `--emit-header` writes each numeric enum an export reaches, through its
+  parameters, its result or a field of a class it names, as
+  `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
+  (`tests/interop/header-enums`). The typedef is the fixed-width integer
+  because that is what the function takes; C chooses the width of an `enum`
+  type itself. C checks nothing it passes, so a host must pass a member's
+  value. An enum whose C names another declaration of the header takes is
+  refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
+  shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
+  which every header includes, is written with `nish_enum_` before it, and so
+  is a constant that joins into a C or C++ keyword: `SIZE.MAX` is
+  `nish_enum_SIZE_MAX`, and `thread.local` is `nish_enum_thread_local`. `--emit-dts` and
+  `--emit-napi` have no spelling for a numeric enum, so they skip a function
+  whose signature mentions one, with the note they write for every type they
+  cannot carry. A function whose signature holds a string enum is refused under
+  each of them (NL4019, [String enums](#string-enums)).
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
@@ -8750,14 +8760,24 @@ before code that may panic when those bytes matter.
   `implements` (`_generic_class`, `_implements`), and no `static readonly
   json` (`_json`). A handle class may be `export`ed, and an importing module
   opens, lends, closes and owns it as its own module does: the close is the
-  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
-  entry module is the exception: its exports are C symbols, and a C caller
-  given or lent a handle runs no close, so it exports no handle class and no
-  function whose parameters or result name one: `` Handle
-  class `File` cannot cross an export of the entry module ``
-  (`tests/link/reject_handle_entry_export`). A library module's handle
-  class and the functions that name one link to its importers but stay out
-  of `--emit-header`, `--emit-dts` and `--emit-napi`
+  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
+- **It crosses an export to C with its close.** `--emit-header` writes a
+  handle class an export names as an opaque `typedef struct File File;` beside
+  `void File_free(struct File *handle);`, which runs what leaving a `using`
+  block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
+  (`tests/interop/header-handles`). A handle a function returns is the host's
+  to free once; one the host passes stays the host's, unless the function keeps
+  it in a handle it makes or fills, whose free then closes both. Only a class an export
+  names has a `File_free`. One whose `File_free` is already another function
+  is refused (`tests/link/reject_header_handle_free_name`), and so is one
+  that shares its C name with a function the header declares
+  (`tests/link/reject_header_handle_typedef_name`).
+- **A JavaScript host is given none,** because it runs no close. In a build
+  that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
+  module, the entry exports no handle class and no function whose parameters or
+  result name one: `` Handle class `File` cannot cross an export of the entry
+  module `` (NL2827, `tests/link/reject_handle_entry_export`). A library
+  module's still link to its importers, and those sidecars leave them out
   (`tests/link/ffi_handle_sidecar`).
 - **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
@@ -9050,19 +9070,40 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   and no `export` (NL2746; an opaque one may be exported, see
   [A binding exported from one module](#a-binding-exported-from-one-module)) —
   each pinned by a `reject_ffi_struct_*` case.
-- **It stays in its module.** It cannot be a parameter or the return type of an
-  exported function or an exported class's method, or a field of an exported
-  class or interface: `` `declare class Point` cannot be a parameter of an
-  exported function `` (`reject_ffi_struct_export_param`, `_return`, `_method`,
-  `_field`, `_interface`). A type that holds one is refused there too, however deep —
-  through `Result`, `T | null`, an array, a generic instance or a class of
-  this program: `` `Wrap` holds a `declare class Point` and cannot be a
-  parameter of an exported function `` (NL2756,
-  `reject_ffi_struct_export_result`, `_generic`, `_holder`, `_holder_nullable`). So no `.d.ts`
-  or N-API binding ever describes one, and `--emit-header`, which lists every
-  class of the program, declares a class that holds one only as an opaque
-  `typedef struct Holder Holder;` (`tests/ffi-struct.js`, `docs/wp27-ffi.md`
-  §9g).
+- **It crosses an export of a native build.** An exported function, a
+  method of an exported class or a field of one may name it, or a type that
+  holds it, and `--emit-header` writes the struct's definition with a static
+  assertion on its size and on the offset of every field, so a host compiled
+  for another layout does not compile (`tests/interop/header-structs`). The
+  header writes only the structs an export reaches: a class no export reaches
+  that holds one is the opaque `typedef struct Holder Holder;`
+  (`tests/ffi-struct.js`).
+- **An importing module may use one, and cannot name it.** A Nish module that
+  imports such a function holds the struct it returns, passes it on, and reads
+  and writes its fields (`tests/link/export_layout_importer`). It cannot write
+  the class's name, so it declares no parameter of it and builds none with
+  `new`.
+- **A class whose name C cannot take is moved.** A keyword, or a name of a
+  header every generated one includes, is written with `nish_struct_` before
+  it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
+  those headers, or a keyword, has a `_` after it, `NULL_`, and another while
+  a field beside it has that name. A parameter moves the same way. A handle class moves the same
+  way, and its free keeps its own name, `size_t_free`.
+- **The header's definition is the host's to read.** The definition has the
+  struct's own tag, so a header that defines the same tag, such as the C
+  library's, cannot be included beside it. A `struct Point *` a function
+  returns is an arena object, which the host reads before it resets the arena
+  and never frees.
+- **A JavaScript host is given none.** Under `--emit-dts`, `--emit-napi`,
+  `--emit-napi-async` and in a wasm module the signature is refused:
+  `` `declare class Point` cannot be a parameter of an exported function ``
+  (NL2756, `reject_ffi_struct_export_param`, `_return`, `_method`, `_field`,
+  `_interface`), and so is one naming a type that holds it, however deep —
+  through `Result`, `T | null`, an array, a generic instance or a class of this
+  program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
+  an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
+  `_holder`, `_holder_nullable`). The declaration itself stays in its module
+  (NL2746, below), and so does an exported `declare function` that takes one.
 - **It is a native build's.** A wasm module a page loads — freestanding wasm,
   or any build that writes `--emit-dts` — links no C to lend a struct to, and
   its IR is laid out for wasm32 later: `` `declare class Point` declares a C
@@ -9369,9 +9410,10 @@ declare void @counter_free(i8*)
 - **A `declare class` with fields stays in its module**:
   `` `declare class Point` cannot be exported: it has fields, and a C struct
   layout is built and read only in the module that declares it `` (NL2746,
-  `tests/link/export_declare_layout`), and an exported `declare function` that
-  takes one, `| null` or not, is refused as an exported function of this
-  program is (NL2756, `tests/link/export_declare_layout_param`,
+  `tests/link/export_declare_layout`). An exported `declare function` that
+  takes one, `| null` or not, is refused in every build, where an exported
+  function of this program is refused only for a JavaScript or WebAssembly
+  host (NL2756, `tests/link/export_declare_layout_param`,
   `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
   is refused before that, because no `declare function` takes either
   (`export_declare_layout_array`, `export_declare_layout_result`). Only an

@@ -1712,9 +1712,8 @@ const select = ({ files, tree }) => {
   }
 }
 
-/** The section whose Windows programs the `windows-native` job runs, and its filter. */
+/** The section whose Windows programs the `windows-native` job runs. */
 const WINDOWS_SECTION = "sqliteLink"
-const WINDOWS_WORD = "windows"
 
 /**
  * The checks a shard hands to another job of this run, as `tests/run.js`
@@ -2021,33 +2020,25 @@ const SHARDS = 9
 /**
  * What a shard of the `test` job needs beside the suite: ci.yml installs a
  * tool, or runs a step of its own, on the shard whose `needs` in the plan has
- * its name. `sections` and `words` are the section keys and the filters that
- * use it; `shard` is where a run of the whole suite has them, which for a
- * section the harness pins is the harness's to say (the suite holds the two
- * equal).
+ * its name. `sections` are the section keys that use it; `shard` is where a run
+ * of the whole suite has them, which for a section the harness pins is the
+ * harness's to say (the suite holds the two equal).
  */
 export const NEEDS = {
-  wine: { sections: [WINDOWS_SECTION], words: [WINDOWS_WORD], shard: 3 },
-  simd: { sections: ["simd"], words: ["simd", "kernel"], shard: 2 },
-  browser: {
-    sections: ["playground", "hostDatagramE2e", "realtimeBench"],
-    words: ["playground", "host-datagram-e2e", "realtime-bench"],
-    shard: 1,
-  },
-  landlock: { sections: ["sandbox"], words: ["sandbox"], shard: 1 },
-  "par-map-vector": { sections: ["parMapVector"], words: ["par_map_vector"], shard: 1 },
-  "cpu-level": { sections: ["cpuLevel"], words: ["cpu-level"], shard: 1 },
-  hardening: { sections: ["hardening"], words: ["hardening"], shard: 1 },
+  wine: { sections: [WINDOWS_SECTION], shard: 3 },
+  simd: { sections: ["simd"], shard: 2 },
+  browser: { sections: ["playground", "hostDatagramE2e", "realtimeBench"], shard: 1 },
+  landlock: { sections: ["sandbox"], shard: 1 },
+  "par-map-vector": { sections: ["parMapVector"], shard: 1 },
+  "cpu-level": { sections: ["cpuLevel"], shard: 1 },
+  hardening: { sections: ["hardening"], shard: 1 },
   // The compiler kept as build/nish, and the two checksum benchmarks it builds.
-  bench: { sections: ["bench"], words: [], shard: 1 },
+  bench: { sections: ["bench"], shard: 1 },
 }
 
-/** The names of `NEEDS` that some sections and filters have. */
-export const needsOf = (sections, words) =>
-  Object.keys(NEEDS).filter(
-    (n) =>
-      NEEDS[n].sections.some((s) => sections.includes(s)) || NEEDS[n].words.some((w) => words.includes(w))
-  )
+/** The names of `NEEDS` that some sections have. */
+export const needsOf = (sections) =>
+  Object.keys(NEEDS).filter((n) => NEEDS[n].sections.some((s) => sections.includes(s)))
 
 /** Seconds of a golden case, and of the `FOCUS` filters. */
 const CASE_COST = 0.06
@@ -2119,280 +2110,6 @@ const dealRelated = (selection, tree, lanes) => {
   }
 }
 
-/** The trailer `npm run ci:local` adds to the commit whose tests it ran (docs/wp10-ci.md, "A receipt for checks already run"). */
-export const TRAILER = "Checked-Locally"
-
-/**
- * The files the suite's own running depends on, less `tests/run.js`, which
- * `voidedBy` refuses by a rule of its own. A change to one voids a
- * receipt: what ran on the author's machine and what CI would run differ by
- * the change itself. A split-out section file (`tests/suite/<area>.js`) is not
- * one, though the list of them (`sections.js`) is, or no change to a test could carry a receipt.
- */
-export const RECEIPT_VOIDS = [
-  "scripts/ci-local.mjs",
-  "scripts/ci-scope.mjs",
-  "scripts/ci-test-summary.mjs",
-  "scripts/fetch-seed.sh",
-  "scripts/section-reads.mjs",
-  ".github/workflows/ci.yml",
-  ".github/actions/**",
-  ".github/apt-mirror.sh",
-  "package.json",
-  "package-lock.json",
-  "tests/suite/harness.js",
-  "tests/suite/sections.js",
-  "tests/pool.js",
-  "tests/link-results.js",
-  "tests/shard-costs.json",
-  "tests/section-reads.json",
-  "tests/panics-oracle.js",
-  "tests/allow-panics.js",
-  "tests/stdio.js",
-  "tests/suite-source.js",
-  "tests/typecheck.js",
-  "tests/verify-memo.js",
-  "tests/self/compiler-cache.js",
-  "tests/self/corpus.js",
-  "tests/self/seed.js",
-]
-
-/** The lanes whose jobs run on a platform the author's machine is not: a change to their `pullRequestPaths` voids a receipt. */
-export const PLATFORM_LANES = [
-  "simd",
-  "sha256_macos",
-  "gfx_macos",
-  "gfx_windows",
-  "windows",
-  "macos_keychain",
-  "ref32_macos",
-]
-
-/**
- * The first changed path no receipt may cover, and why.
- *
- * @param {{path: string, previous?: string}[]} files the changed files, whose old names count too
- * @returns {string | null} the reason, or null when a receipt may cover them all
- */
-export const voidedBy = (files) => {
-  for (const p of files.flatMap((f) => [f.path, f.previous].filter(Boolean))) {
-    if (matches(p, RECEIPT_VOIDS)) {
-      return `the change touches ${p}, which the suite's own running depends on`
-    }
-    // Apart from the list, since a new section adds its call to the file.
-    if (p === "tests/run.js" && !callsSection(files)) {
-      return "the change touches tests/run.js, which runs the suite's sections, and no file of sections"
-    }
-    const lane = LANES.find((l) => PLATFORM_LANES.includes(l.name) && matches(p, l.pullRequestPaths ?? []))
-    if (lane) {
-      return `the change touches ${p}, a file of the platform job ${lane.jobs[0]}`
-    }
-  }
-  return null
-}
-
-/** One section's name in a receipt: a filter for `tests/run.js` that a shell reads as one plain word. */
-export const SECTION_NAME = /^[A-Za-z0-9][\w.:/-]*$/
-
-/**
- * The words a `tests/run.js` filter can name a section by: each word a gate
- * compares the filter with, and each part of one that has spaces.
- *
- * @param {string[]} sources the text of `tests/run.js` and of every `tests/suite/` file
- * @returns {Set<string>} the names a receipt's `rest` may hold
- */
-export const sectionNames = (sources) => {
-  const names = new Set()
-  const add = (text) => {
-    for (const [, literal] of text.matchAll(/"([^"\n]+)"/g)) {
-      for (const word of literal.split(" ").filter((w) => SECTION_NAME.test(w))) {
-        names.add(word)
-      }
-    }
-  }
-  for (const source of sources) {
-    for (const [, compared] of source.matchAll(/\bselects\(([^()]*)\)/g)) {
-      add(compared)
-    }
-    for (const [clause] of source.matchAll(
-      /"[^"\n]+"\.includes\(only\)|\bonly\.(?:startsWith|includes)\("[^"\n]+"\)/g
-    )) {
-      add(clause)
-    }
-    for (const [, list] of source.matchAll(/\[([^[\]]*)\]\.some\(\((\w+)\) => \2\.includes\(only\)\)/g)) {
-      add(list)
-    }
-  }
-  return names
-}
-
-/**
- * Writes a receipt's line.
- *
- * @param {{tree: string, node: number, rest: string[]}} receipt what ran
- * @returns {string} the trailer
- */
-export const formatReceipt = ({ tree, node, rest }) =>
-  `${TRAILER}: v1 tree=${tree} node=${node} tests=all rest=${rest.length > 0 ? rest.join(",") : "none"}`
-
-/**
- * Reads the receipt out of a commit message.
- *
- * @param {string} message the commit message
- * @returns {{tree: string, node: number, rest: string[]} | {refused: string} | null} the receipt,
- *   why it cannot be read, or null when the message has none
- */
-export const parseReceipt = (message) => {
-  const lines = message.split(/\r?\n/).filter((l) => /^\s*checked-locally\s*:/i.test(l))
-  if (lines.length === 0) {
-    return null
-  }
-  if (lines.length > 1) {
-    return { refused: `the commit has ${lines.length} ${TRAILER} lines` }
-  }
-  const version = /^\s*checked-locally\s*:\s*(\S*)/i.exec(lines[0])[1]
-  if (/^v\d+$/.test(version) && version !== "v1") {
-    return { refused: `the receipt's version is ${version}, not v1` }
-  }
-  const m = /^Checked-Locally: v1 tree=([0-9a-f]{40}) node=([1-9]\d{0,3}) tests=all rest=(\S+)$/.exec(
-    lines[0]
-  )
-  const rest = m === null || m[3] === "none" ? [] : m[3].split(",")
-  if (m === null || !rest.every((n) => SECTION_NAME.test(n)) || new Set(rest).size !== rest.length) {
-    return { refused: `the ${TRAILER} line does not parse` }
-  }
-  return { tree: m[1], node: Number(m[2]), rest }
-}
-
-/**
- * The logins in NISH_RECEIPT_LOGINS. One malformed entry makes the whole list
- * unreadable, which accepts nobody.
- *
- * @param {string | undefined} text the variable
- * @returns {string[]} the logins, in lower case; empty when it accepts nobody
- */
-export const receiptLogins = (text) => {
-  const logins = (text ?? "").split(",").map((l) => l.trim().toLowerCase())
-  return logins.every((l) => /^[a-z0-9](?:-?[a-z0-9_])*$/.test(l)) ? logins : []
-}
-
-/**
- * The oldest Node major package.json's `engines` allows.
- *
- * @param {string} engines `engines.node`
- * @returns {number} the major, or Infinity for a range it does not know, which allows none
- */
-export const oldestNode = (engines) => Number(/^>=(\d+)\./.exec(engines)?.[1] ?? Number.POSITIVE_INFINITY)
-
-/** The sections one machine takes in a run of only a receipt's `rest`. */
-const REST_PER_SHARD = 10
-
-/** The most sections a receipt may leave to CI. */
-export const REST_LIMIT = 70
-
-/**
- * Whether a receipt stands for this run, with the reason when it does not.
- *
- * @param {object} input
- * @param {string} input.event the GitHub event name
- * @param {string} input.head the pull request's head branch
- * @param {string} input.repo `owner/name` of this repository
- * @param {string} input.headRepo `owner/name` of the head's repository
- * @param {string[]} input.labels the pull request's label names
- * @param {string} input.mode the NISH_CI_SCOPE variable
- * @param {string} input.author the pull request's author
- * @param {string} input.actor the login that triggered the run
- * @param {string | undefined} input.logins the NISH_RECEIPT_LOGINS variable
- * @param {{message: string, tree: string} | null} input.commit the head commit, or null when the API read failed
- * @param {{path: string, previous?: string}[] | null} input.files the changed files, or null when unknown
- * @param {boolean} [input.truncated] the file list hit the API's cap
- * @param {string} input.engines package.json's `engines.node`
- * @param {Set<string>} input.names `sectionNames`
- * @returns {{rest: string[] | null, note: string}} what is left to run, or null for the full
- *   selection; `note` says why
- */
-export const judgeReceipt = (input) => {
-  const refuse = (why) => ({ rest: null, note: `receipt ignored: ${why}` })
-  if (input.event !== "pull_request") {
-    return refuse("the run is not a pull request's")
-  }
-  if (input.commit === null) {
-    return refuse("the head commit could not be read")
-  }
-  const receipt = parseReceipt(input.commit.message)
-  if (receipt === null) {
-    return { rest: null, note: "no receipt" }
-  }
-  if (receipt.refused !== undefined) {
-    return refuse(receipt.refused)
-  }
-  if (input.head === "release/next") {
-    return refuse("this is the Release PR")
-  }
-  if (labelledFull(input.labels) || modeFull(input.mode)) {
-    return refuse("ci:full asks for everything")
-  }
-  if (!input.repo || input.headRepo !== input.repo) {
-    return refuse("the pull request is a fork's")
-  }
-  const logins = receiptLogins(input.logins)
-  if (logins.length === 0) {
-    return refuse("NISH_RECEIPT_LOGINS is missing, empty or unreadable, so it accepts nobody")
-  }
-  for (const [who, login] of [
-    ["the pull request's author", input.author],
-    ["the login that triggered the run", input.actor],
-  ]) {
-    if (!logins.includes((login ?? "").toLowerCase())) {
-      return refuse(`${who} is not in NISH_RECEIPT_LOGINS`)
-    }
-  }
-  if (receipt.tree !== input.commit.tree) {
-    return refuse("its tree is not the head commit's")
-  }
-  if (receipt.node < oldestNode(input.engines)) {
-    return refuse(`Node ${receipt.node} is older than package.json's engines allows (${input.engines})`)
-  }
-  const unknown = receipt.rest.find((n) => !input.names.has(n))
-  if (unknown !== undefined) {
-    return refuse(`${unknown} names no section of the suite`)
-  }
-  if (input.files === null || input.files.length === 0 || input.truncated) {
-    return refuse("the changed files are unknown")
-  }
-  const voided = voidedBy(input.files)
-  if (voided !== null) {
-    return refuse(voided)
-  }
-  if (receipt.rest.length > REST_LIMIT) {
-    return refuse(`it leaves ${receipt.rest.length} sections, more than the shards' share`)
-  }
-  if (spotChecked(receipt.tree)) {
-    return {
-      rest: null,
-      note: "receipt valid, and this tree is one of the one in ten CI runs in full all the same",
-    }
-  }
-  return {
-    rest: receipt.rest,
-    note: `receipt accepted: the test shards run ${receipt.rest.length > 0 ? `only what it left (${receipt.rest.join(", ")})` : "nothing"}`,
-  }
-}
-
-/**
- * Whether CI runs the whole selection whatever a receipt for this tree says.
- *
- * @param {string} tree the git tree hash
- * @returns {boolean} true for one tree in ten
- */
-export const spotChecked = (tree) => BigInt(`0x${tree}`) % 10n === 0n
-
-/**
- * The filters that run the pinned simd group, which a receipt names `simd`:
- * the lowerings the group also holds are gated on `<name> kernel`.
- */
-export const SIMD_FILTERS = NEEDS.simd.words
-
 /** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
 const PLAN_LIMIT = 90_000
 
@@ -2419,34 +2136,14 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
  *
  * @param {Selection} suite `decide`'s `suite`
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
- * @param {string[] | null} rest `judgeReceipt`'s `rest`
  * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
  * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>}} the plan
  */
-export const planTests = (suite, lanes, rest, tree = checkout) => {
+export const planTests = (suite, lanes, tree = checkout) => {
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
   })
-  const worded = (words) => ({ args: "", words: words.join(" "), needs: needsOf([], words) })
-  if (rest !== null && !runsSuite(suite)) {
-    return plan(rest.length > 0 && focused(suite) ? [worded(rest)] : [])
-  }
-  if (rest !== null) {
-    const words = [
-      ...new Set([
-        ...(lanes.windows ? [WINDOWS_WORD] : []),
-        // Together on one shard: the steps of `NEEDS.simd` read what both print.
-        ...(rest.includes("simd") ? SIMD_FILTERS : []),
-        ...rest,
-      ]),
-    ]
-    return plan(
-      Array.from({ length: Math.ceil(words.length / REST_PER_SHARD) }, (_, i) =>
-        worded(words.slice(i * REST_PER_SHARD, (i + 1) * REST_PER_SHARD))
-      )
-    )
-  }
   const whole = () =>
     plan(
       Array.from({ length: SHARDS }, (_, i) => ({
@@ -2462,7 +2159,7 @@ export const planTests = (suite, lanes, rest, tree = checkout) => {
     dealRelated(suite, tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
-      needs: needsOf(lists.sections, lists.words),
+      needs: needsOf(lists.sections),
     }))
   )
   return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : dealt
@@ -2481,34 +2178,16 @@ export const runsSuite = (suite) =>
 const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
 
 /**
- * Reads a commit's message and tree from the REST API.
- *
- * @param {string} repo `owner/name`
- * @param {string} sha the commit
- * @param {string} token a token that can read the repository
- * @param {typeof fetch} [get] the fetch to use (tests pass a fake)
- * @returns {Promise<{message: string, tree: string}>} the commit; throws on anything it cannot read
- */
-export const fetchCommit = async (repo, sha, token, get = fetch) => {
-  const commit = await (await readRepo({ repo, token, get }, `git/commits/${sha}`)).json()
-  if (commit?.sha !== sha || typeof commit.message !== "string" || typeof commit.tree?.sha !== "string") {
-    throw new Error(`the response for ${sha} is not that commit`)
-  }
-  return { message: commit.message, tree: commit.tree.sha }
-}
-
-/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
- * @param {ReturnType<typeof judgeReceipt>} receipt what `judgeReceipt` made of the head commit's receipt
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }, receipt) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }) => {
   // `windows-native` runs the programs a section of the suite builds.
   const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
-  const planned = planTests(suite, written, receipt.rest)
+  const planned = planTests(suite, written)
   const { shards, plan } = planned
   const { examples } = suite
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
@@ -2546,7 +2225,6 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }, recei
     `plan=${JSON.stringify(plan)}`,
     `delegate=${delegateFlags(written)}`,
     `delegate_ir=${delegateIr(planned)}`,
-    `rest=${JSON.stringify(receipt.rest ?? [])}`,
     `examples=${examples}`,
     `runner=${runner}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
@@ -2564,7 +2242,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }, recei
     }
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\n${chosen.length > 0 ? `What each changed file runs:\n\n${chosen.join("\n")}\n\n` : ""}Checks run locally: ${receipt.note}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
+      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\n${chosen.length > 0 ? `What each changed file runs:\n\n${chosen.join("\n")}\n\n` : ""}Seed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
     )
   }
   console.log(lines.join("\n"))
@@ -2616,7 +2294,7 @@ const main = async () => {
       .split("\n")
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
-    emit(decide({ ...base, event: base.event || "pull_request", files }), { rest: null, note: "no receipt" })
+    emit(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
   let fetched = { files: null, truncated: false }
@@ -2636,64 +2314,7 @@ const main = async () => {
       console.error(`ci-scope: ${err.message}; every lane runs`)
     }
   }
-  emit(decide({ ...base, ...fetched }), await readReceipt({ ...base, ...fetched }, env))
-}
-
-/**
- * Judges the receipt of the commit this run is for. Anything it cannot read
- * refuses the receipt alone: the lanes are decided without it.
- *
- * @param {{event: string, head: string, labels: string[], mode: string, files: {path: string, previous?: string}[] | null, truncated: boolean}} change what `decide` was given
- * @param {NodeJS.ProcessEnv} env the step's environment
- * @returns {Promise<ReturnType<typeof judgeReceipt>>} the verdict
- */
-const readReceipt = async (change, env) => {
-  try {
-    const repo = env.GITHUB_REPOSITORY ?? ""
-    const commit =
-      change.event === "pull_request"
-        ? await fetchCommit(repo, env.HEAD_SHA ?? "", env.GITHUB_TOKEN ?? "")
-        : null
-    return judgeReceipt({
-      ...change,
-      repo,
-      commit,
-      headRepo: env.HEAD_REPO ?? "",
-      author: env.PR_AUTHOR ?? "",
-      actor: env.TRIGGERING_ACTOR ?? "",
-      logins: env.NISH_RECEIPT_LOGINS,
-      engines: JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).engines.node,
-      names: sectionNames(suiteFiles(root).map((f) => f.text)),
-    })
-  } catch (err) {
-    return {
-      rest: null,
-      note: `receipt ignored: it could not be read (${err.message.replace(/[\r\n]+/g, " ")})`,
-    }
-  }
-}
-
-/**
- * The files the suite's sections are in, as `tests/suite-source.js` lists them
- * too: the `scope` job checks out only what this script needs, so it reads
- * them by itself.
- *
- * @param {string} dir the repository's root
- * @returns {{name: string, text: string}[]} `tests/run.js`, then each `tests/suite/` file, by its
- *   path from the root
- */
-export const suiteFiles = (dir) => {
-  const suite = path.join(dir, "tests", "suite")
-  const split = fs.existsSync(suite)
-    ? fs
-        .readdirSync(suite)
-        .filter((f) => f.endsWith(".js"))
-        .sort()
-    : []
-  return ["tests/run.js", ...split.map((f) => `tests/suite/${f}`)].map((name) => ({
-    name,
-    text: fs.readFileSync(path.join(dir, name), "utf8"),
-  }))
+  emit(decide({ ...base, ...fetched }))
 }
 
 /**

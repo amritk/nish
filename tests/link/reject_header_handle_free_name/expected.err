@@ -1,0 +1,3 @@
+main.ts:6:14: error: `File_free` and `File[Symbol.dispose]` are both `File_free` in C, so a header that declared both would not compile: rename one of them
+  6 | export class File {
+    |              ^~~~

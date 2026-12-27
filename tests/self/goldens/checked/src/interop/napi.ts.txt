@@ -276,6 +276,89 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow withoutHandles$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @withoutHandles$arrow0
+function some<FieldInfo, (f) => ...>(xs: readonly FieldInfo[], pred: void): boolean -> @nish.some$$FieldInfo$fn.16.holdsLink$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: holdsLink$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (f) => ... -> @holdsLink$arrow0
+function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.19.cNamesBeside$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cNamesBeside$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @cNamesBeside$arrow0
+function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.30.refuseHeaderNameClashes$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow0
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ExternalFunction[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ExternalFunction (const)
+  callee +4:9 (fn) => ... -> @refuseHeaderNameClashes$arrow0
+function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunction[], f: void): string[] -> @nish.map$$ExternalFunction$str$fn.30.refuseHeaderNameClashes$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (fn) => ... -> @refuseHeaderNameClashes$arrow1
+function filter<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void): StructInfo[] -> @nish.filter$$StructInfo$fn.30.refuseHeaderNameClashes$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow2
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: StructInfo[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: StructInfo (const)
+  callee +4:9 (info) => ... -> @refuseHeaderNameClashes$arrow2
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow3
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (info) => ... -> @refuseHeaderNameClashes$arrow3
+function map<FunctionSig, string, (sig) => ...>(xs: readonly FunctionSig[], f: void): string[] -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow4 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow4
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (sig) => ... -> @refuseHeaderNameClashes$arrow4
+function map<HeaderRecord, string, (h) => ...>(xs: readonly HeaderRecord[], f: void): string[] -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow5 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow refuseHeaderNameClashes$arrow5
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (h) => ... -> @refuseHeaderNameClashes$arrow5
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -3686,6 +3769,34 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   callee +0:3 jsonFormatCheck -> @nish.jsonFormatCheck
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
 module std/collections.ts [package nish]
+struct Map<string, string> (class) size=56 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: string[] index=4 offset=24
+  field entryValues: string[] index=5 offset=32
+  field entryHashes: u32[] index=6 offset=40
+  field walks: u32 index=7 offset=48 initialized
+  constructor -> @nish.Map$str$str.constructor
+  method probe -> @nish.Map$str$str.probe
+  method has -> @nish.Map$str$str.has
+  method set -> @nish.Map$str$str.set
+  method delete -> @nish.Map$str$str.delete
+  method clear -> @nish.Map$str$str.clear
+  method walkOpen -> @nish.Map$str$str.walkOpen
+  method walkNext -> @nish.Map$str$str.walkNext
+  method walkClose -> @nish.Map$str$str.walkClose
+  method keyAt -> @nish.Map$str$str.keyAt
+  method valueAt -> @nish.Map$str$str.valueAt
+  method setValueAt -> @nish.Map$str$str.setValueAt
+  method insertAt -> @nish.Map$str$str.insertAt
+  method addOne -> @nish.Map$str$str.addOne
+  method dropOne -> @nish.Map$str$str.dropOne
+  method rebuild -> @nish.Map$str$str.rebuild
+  method reserveSlots -> @nish.Map$str$str.reserveSlots
+  method walkKeys -> @nish.Map$str$str.walkKeys
+  method walkValues -> @nish.Map$str$str.walkValues
 struct Set<string> (class) size=48 align=8 exported
   field size: i32 index=0 offset=0 initialized
   field slots: u32[] index=1 offset=8
@@ -3811,6 +3922,154 @@ function fileAppended(slots: u32[], mask: i32, bucket: i32, hashes: u32[]): bool
   local -6:9 used: i32 (const)
   local -5:9 size: i32 (const)
   callee +0:21 slotWord -> @nish.slotWord
+function Map<string, string>.constructor(this: Map<string, string>): void -> @nish.Map$str$str.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.probe(this: Map<string, string>, key: string): i64 -> @nish.Map$str$str.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$str
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<string> -> @nish.probeTable$str
+function Map<string, string>.has(this: Map<string, string>, key: string): boolean -> @nish.Map$str$str.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Map$str$str.probe
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Map$str$str.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Map<string, string>.probe -> @nish.Map$str$str.probe
+function Map<string, string>.set(this: Map<string, string>, key: string, value: string): Map<string, string> -> @nish.Map$str$str.set [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
+  sharedWrite: via nish.Map$str$str.setValueAt
+  escaping: key this value
+  calls: nish.Map$str$str.insertAt nish.Map$str$str.probe nish.Map$str$str.setValueAt
+  pointer this: size=56 writesThrough=true captured=true passedTo=nish.Map$str$str.probe#0 nish.Map$str$str.setValueAt#0 nish.Map$str$str.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<string, string>.probe -> @nish.Map$str$str.probe
+  callee +2:7 Map<string, string>.setValueAt -> @nish.Map$str$str.setValueAt
+  callee +4:7 Map<string, string>.insertAt -> @nish.Map$str$str.insertAt
+function Map<string, string>.delete(this: Map<string, string>, key: string): boolean -> @nish.Map$str$str.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Map$str$str.dropOne nish.Map$str$str.probe nish.killEntry
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$str$str.probe#0 nish.Map$str$str.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<string, string>.probe -> @nish.Map$str$str.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Map<string, string>.dropOne -> @nish.Map$str$str.dropOne
+function Map<string, string>.clear(this: Map<string, string>): void -> @nish.Map$str$str.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$str nish.truncate$u32
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -8:5 clearSlots -> @nish.clearSlots
+  callee -6:7 clearSlots -> @nish.clearSlots
+  callee -4:7 truncate<string> -> @nish.truncate$str
+  callee -3:7 truncate<string> -> @nish.truncate$str
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Map<string, string>.walkOpen(this: Map<string, string>): void -> @nish.Map$str$str.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.walkNext(this: Map<string, string>, from: i32): i32 -> @nish.Map$str$str.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Map<string, string>.walkClose(this: Map<string, string>): void -> @nish.Map$str$str.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.keyAt(this: Map<string, string>, index: i32, none: string): string -> @nish.Map$str$str.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.valueAt(this: Map<string, string>, index: i32, none: string): string -> @nish.Map$str$str.valueAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.setValueAt(this: Map<string, string>, index: i32, value: string): void -> @nish.Map$str$str.setValueAt [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: index value
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.insertAt(this: Map<string, string>, absent: i64, key: string, value: string): void -> @nish.Map$str$str.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key value
+  calls: nish.Map$str$str.addOne nish.Map$str$str.rebuild nish.fileAppended nish.storedKey$str nish_array_grow
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$str$str.addOne#0 nish.Map$str$str.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<string> -> @nish.storedKey$str
+  callee +3:5 Map<string, string>.addOne -> @nish.Map$str$str.addOne
+  callee +6:10 fileAppended -> @nish.fileAppended
+  callee +7:7 Map<string, string>.rebuild -> @nish.Map$str$str.rebuild
+function Map<string, string>.addOne(this: Map<string, string>): void -> @nish.Map$str$str.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<string, string>.dropOne(this: Map<string, string>): void -> @nish.Map$str$str.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<string, string>.rebuild(this: Map<string, string>): void -> @nish.Map$str$str.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$str nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 used: i32 (const)
+  local -7:11 walking: boolean (const)
+  local -6:11 slots: u32[] (const)
+  callee -6:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -4:7 compactEntries<string> -> @nish.compactEntries$str
+  callee -3:7 compactEntries<string> -> @nish.compactEntries$str
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Map<string, string>.reserveSlots(this: Map<string, string>, n: i32): void -> @nish.Map$str$str.reserveSlots [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.fptosi.sat.i32.f64 nish.clearSlots nish.refile nish.widenSlots
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:11 want: f64 (const)
+  local -9:11 have: f64 (const)
+  local -8:9 size: f64 (let)
+  local -3:13 wanted: i32 (const)
+  local -1:15 slots: u32[] (const)
+  callee +2:9 refile -> @nish.refile
+  local +5:13 slots: u32[] (const)
+  callee +6:7 widenSlots -> @nish.widenSlots
+  callee +7:7 clearSlots -> @nish.clearSlots
+  callee +9:7 refile -> @nish.refile
+function Map<string, string>.walkKeys(this: Map<string, string>): string[] -> @nish.Map$str$str.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<string, string>.walkValues(this: Map<string, string>): string[] -> @nish.Map$str$str.walkValues [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function Set<string>.constructor(this: Set<string>): void -> @nish.Set$str.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=48 writesThrough=true captured=false
@@ -3983,7 +4242,7 @@ import RUNTIME_HEADER from "../driver/branding" -> const RUNTIME_HEADER
 import Compilation from "../driver/compilation" -> struct Compilation
 import banner from "./abi" -> function @banner
 import cFunctionName from "./abi" -> function @cFunctionName
-import cParamName from "./abi" -> function @cParamName
+import cNamesBeside from "./abi" -> function @cNamesBeside
 import cPrototype from "./abi" -> function @cPrototype
 import cResultWord from "./abi" -> function @cResultWord
 import cType from "./abi" -> function @cType
@@ -3998,6 +4257,8 @@ import tsKeyword from "./abi" -> function @tsKeyword
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import TypedView from "./abi" -> struct TypedView
 import typedView from "./abi" -> function @typedView
+import withoutHandles from "./abi" -> function @withoutHandles
+import StructInfo from "../checker/program" -> struct StructInfo
 import K_RESULT from "../checker/types" -> const K_RESULT
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F32 from "../checker/types" -> const T_F32
@@ -4333,7 +4594,7 @@ function napiBridges(table: TypeTable, fn: ExternalFunction): boolean -> @napiBr
   pointer table: size=256 writesThrough=false captured=false passedTo=napiPlan#0
   pointer fn: size=32 writesThrough=true captured=true passedTo=napiPlan#1
   stackSites=0 stackLocals=0
-  callee +0:29 napiPlan -> @napiPlan
+  callee +0:48 napiPlan -> @napiPlan
 function napiPlan(table: TypeTable, fn: ExternalFunction): Plan | null -> @napiPlan
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4381,149 +4642,150 @@ function napiAsyncSkipReason(table: TypeTable, p: Plan): string | null -> @napiA
 function napiAsyncWrapper(table: TypeTable, p: Plan): string[] -> @napiAsyncWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiBoxerCall
-  calls: TypeTable.kindOf cFunctionName cParamName cType jsExportName napiBoxerCall napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
+  calls: TypeTable.kindOf cFunctionName cNamesBeside cType jsExportName napiBoxerCall napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 cType#0 cType#0 napiScalarReader#0
   pointer p: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local +0:9 sig: FunctionSig (const)
   local +1:9 name: string (const)
   callee +1:16 jsExportName -> @jsExportName
   local +2:9 jsName: string (const)
   local +3:9 n: i32 (const)
-  local +4:9 work: string (const)
-  local +5:9 isVoid: boolean (const)
-  callee +5:18 TypeTable.kindOf -> @TypeTable.kindOf
-  local +6:9 lines: string[] (const)
-  local +11:7 i: i32 (let)
-  local +13:11 t: string (const)
-  callee +13:15 cType -> @cType
-  callee +14:25 spaceAfter -> @spaceAfter
-  callee +14:41 cParamName -> @cParamName
-  local +18:11 ret: string (const)
-  callee +18:17 cType -> @cType
-  callee +19:27 spaceAfter -> @spaceAfter
-  local +24:9 args: string[] (const)
-  callee +27:26 cParamName -> @cParamName
-  local +38:9 assign: string (const)
-  callee +39:28 cFunctionName -> @cFunctionName
-  callee +49:28 napiBoxerCall -> @napiBoxerCall
-  callee +69:30 napiFailCall -> @napiFailCall
-  local +71:11 plural: string (const)
-  callee +72:30 napiFailCall -> @napiFailCall
-  local +73:9 usesTypeof: boolean (let)
-  local +74:16 r: Reader (const)
-  local +82:9 usesLossless: boolean (let)
-  local +85:13 sc: ScalarReader | null (const)
-  callee +85:18 napiScalarReader -> @napiScalarReader
-  local +97:11 what: string (const)
-  callee +98:5 pushReaderLines -> @pushReaderLines
-  callee +98:42 cParamName -> @cParamName
-  callee +103:28 napiFailCall -> @napiFailCall
-  local +107:11 v: string (const)
-  callee +107:15 cParamName -> @cParamName
-  callee +117:28 napiFailCall -> @napiFailCall
-  callee +122:28 napiFailCall -> @napiFailCall
+  local +4:9 params: string[] (const)
+  callee +4:18 cNamesBeside -> @cNamesBeside
+  local +5:9 work: string (const)
+  local +6:9 isVoid: boolean (const)
+  callee +6:18 TypeTable.kindOf -> @TypeTable.kindOf
+  local +7:9 lines: string[] (const)
+  local +12:7 i: i32 (let)
+  local +14:11 param: string (const)
+  local +15:11 t: string (const)
+  callee +15:15 cType -> @cType
+  callee +16:25 spaceAfter -> @spaceAfter
+  local +20:11 ret: string (const)
+  callee +20:17 cType -> @cType
+  callee +21:27 spaceAfter -> @spaceAfter
+  local +26:9 args: string[] (const)
+  local +40:9 assign: string (const)
+  callee +41:28 cFunctionName -> @cFunctionName
+  callee +51:28 napiBoxerCall -> @napiBoxerCall
+  callee +71:30 napiFailCall -> @napiFailCall
+  local +73:11 plural: string (const)
+  callee +74:30 napiFailCall -> @napiFailCall
+  local +75:9 usesTypeof: boolean (let)
+  local +76:16 r: Reader (const)
+  local +84:9 usesLossless: boolean (let)
+  local +87:13 sc: ScalarReader | null (const)
+  callee +87:18 napiScalarReader -> @napiScalarReader
+  local +99:11 what: string (const)
+  callee +100:5 pushReaderLines -> @pushReaderLines
+  callee +105:28 napiFailCall -> @napiFailCall
+  local +109:11 v: string (const)
+  callee +119:28 napiFailCall -> @napiFailCall
+  callee +124:28 napiFailCall -> @napiFailCall
 function napiWrapper(table: TypeTable, p: Plan): string[] -> @napiWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pushReaderLines
-  calls: TypeTable.kindOf cFunctionName cParamName cType jsExportName napiBoxerCall napiBoxerPre napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
+  calls: TypeTable.kindOf cFunctionName cNamesBeside cType jsExportName napiBoxerCall napiBoxerPre napiFailCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaderLines spaceAfter
   pointer table: size=256 writesThrough=false captured=false passedTo=napiScalarReader#0 TypeTable.kindOf#0 cType#0
   pointer p: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local +0:9 sig: FunctionSig (const)
   local +1:9 name: string (const)
   callee +1:16 jsExportName -> @jsExportName
   local +2:9 n: i32 (const)
-  local +3:9 scoped: boolean (const)
-  local +4:9 mode: i32 (const)
-  local +5:9 lines: string[] (const)
-  local +16:9 usesTypeof: boolean (let)
-  local +17:16 r: Reader (const)
-  local +25:9 usesLossless: boolean (let)
-  local +26:9 i: i32 (let)
-  local +28:13 s: ScalarReader | null (const)
-  callee +28:17 napiScalarReader -> @napiScalarReader
-  local +43:7 i: i32 (let)
-  local +45:11 what: string (const)
-  callee +46:5 pushReaderLines -> @pushReaderLines
-  callee +46:42 cParamName -> @cParamName
-  local +50:9 args: string[] (const)
-  callee +53:15 cParamName -> @cParamName
-  local +56:9 call: string (const)
-  callee +56:19 cFunctionName -> @cFunctionName
-  callee +58:7 TypeTable.kindOf -> @TypeTable.kindOf
-  local +61:11 ret: string (const)
-  callee +61:17 cType -> @cType
-  callee +62:27 spaceAfter -> @spaceAfter
-  local +64:9 pre: string[] (const)
-  callee +64:15 napiBoxerPre -> @napiBoxerPre
-  local +66:16 line: string (const)
-  callee +69:30 napiFailCall -> @napiFailCall
-  callee +71:23 napiBoxerCall -> @napiBoxerCall
-  callee +72:28 napiFailCall -> @napiFailCall
-function generateNapiShim(compilation: Compilation, fns: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
+  local +3:9 params: string[] (const)
+  callee +3:18 cNamesBeside -> @cNamesBeside
+  local +4:9 scoped: boolean (const)
+  local +5:9 mode: i32 (const)
+  local +6:9 lines: string[] (const)
+  local +17:9 usesTypeof: boolean (let)
+  local +18:16 r: Reader (const)
+  local +26:9 usesLossless: boolean (let)
+  local +27:9 i: i32 (let)
+  local +29:13 s: ScalarReader | null (const)
+  callee +29:17 napiScalarReader -> @napiScalarReader
+  local +44:7 i: i32 (let)
+  local +46:11 what: string (const)
+  callee +47:5 pushReaderLines -> @pushReaderLines
+  local +51:9 args: string[] (const)
+  local +57:9 call: string (const)
+  callee +57:19 cFunctionName -> @cFunctionName
+  callee +59:7 TypeTable.kindOf -> @TypeTable.kindOf
+  local +62:11 ret: string (const)
+  callee +62:17 cType -> @cType
+  callee +63:27 spaceAfter -> @spaceAfter
+  local +65:9 pre: string[] (const)
+  callee +65:15 napiBoxerPre -> @napiBoxerPre
+  local +67:16 line: string (const)
+  callee +70:30 napiFailCall -> @napiFailCall
+  callee +72:23 napiBoxerCall -> @napiBoxerCall
+  callee +73:28 napiFailCall -> @napiFailCall
+function generateNapiShim(compilation: Compilation, external: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
-  calls: banner cPrototype jsExportName napiAsyncSkipReason napiAsyncWrapper napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine typedView
+  calls: banner cPrototype jsExportName napiAsyncSkipReason napiAsyncWrapper napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine typedView withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=banner#0
-  pointer fns: size=0 writesThrough=false captured=false
+  pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0
   stackSites=7 stackLocals=7
-  local +0:9 table: TypeTable (const)
-  local +1:9 plans: Plan[] (const)
-  local +2:9 skipped: string[] (const)
-  local +3:14 fn: ExternalFunction (const)
-  callee +6:9 tsSignatureLine -> @tsSignatureLine
-  local +15:11 p: Plan | null (const)
-  callee +15:15 napiPlan -> @napiPlan
-  callee +20:9 tsSignatureLine -> @tsSignatureLine
-  callee +20:81 napiSkipReason -> @napiSkipReason
-  local +30:9 asyncPlans: Plan[] (const)
-  local +31:9 asyncSkipped: string[] (const)
-  local +33:16 p: Plan (const)
-  local +34:13 jsName: string (const)
-  callee +34:25 jsExportName -> @jsExportName
-  local +38:11 taken: boolean (let)
-  local +39:18 other: Plan (const)
-  callee +40:13 jsExportName -> @jsExportName
-  local +44:13 why: string | null (const)
-  callee +44:81 napiAsyncSkipReason -> @napiAsyncSkipReason
-  callee +49:11 tsSignatureLine -> @tsSignatureLine
-  local +54:9 needsAsync: boolean (const)
-  local +55:9 planned: ExternalFunction[] (const)
-  local +56:7 needsString: boolean (let)
-  local +57:7 needsArrayArg: boolean (let)
-  local +58:7 needsArrayResult: boolean (let)
-  local +59:7 needsScoped: boolean (let)
-  local +60:7 needsResult: boolean (let)
-  local +61:7 needsF32: boolean (let)
-  local +62:7 needsRange: boolean (let)
-  local +63:7 needsRangeScoped: boolean (let)
-  local +64:14 p: Plan (const)
-  local +68:16 r: Reader (const)
-  callee +79:9 typedView -> @typedView
-  local +90:7 needsRangeAsync: boolean (let)
-  local +91:14 p: Plan (const)
-  local +95:9 lines: string[] (const)
-  callee +96:14 banner -> @banner
-  local +144:9 noFields: i32[] (const)
-  callee +145:3 pushAll -> @pushAll
-  callee +145:18 resultDefinitions -> @resultDefinitions
-  local +148:14 p: Plan (const)
-  callee +149:19 cPrototype -> @cPrototype
-  local +161:16 s: string (const)
-  local +358:14 p: Plan (const)
-  callee +359:16 tsSignatureLine -> @tsSignatureLine
-  callee +360:5 pushAll -> @pushAll
-  callee +360:20 napiWrapper -> @napiWrapper
-  local +372:16 skip: string (const)
-  local +377:14 p: Plan (const)
-  callee +379:7 tsSignatureLine -> @tsSignatureLine
-  callee +383:37 jsExportName -> @jsExportName
-  callee +386:5 pushAll -> @pushAll
-  callee +386:20 napiAsyncWrapper -> @napiAsyncWrapper
-  local +393:14 p: Plan (const)
-  local +394:11 js: string (const)
-  callee +394:16 jsExportName -> @jsExportName
-  local +397:14 p: Plan (const)
-  local +398:11 js: string (const)
-  callee +398:16 jsExportName -> @jsExportName
+  local +0:9 fns: ExternalFunction[] (const)
+  callee +0:15 withoutHandles -> @withoutHandles
+  local +1:9 table: TypeTable (const)
+  local +2:9 plans: Plan[] (const)
+  local +3:9 skipped: string[] (const)
+  local +4:14 fn: ExternalFunction (const)
+  callee +7:9 tsSignatureLine -> @tsSignatureLine
+  local +16:11 p: Plan | null (const)
+  callee +16:15 napiPlan -> @napiPlan
+  callee +21:9 tsSignatureLine -> @tsSignatureLine
+  callee +21:81 napiSkipReason -> @napiSkipReason
+  local +31:9 asyncPlans: Plan[] (const)
+  local +32:9 asyncSkipped: string[] (const)
+  local +34:16 p: Plan (const)
+  local +35:13 jsName: string (const)
+  callee +35:25 jsExportName -> @jsExportName
+  local +39:11 taken: boolean (let)
+  local +40:18 other: Plan (const)
+  callee +41:13 jsExportName -> @jsExportName
+  local +45:13 why: string | null (const)
+  callee +45:81 napiAsyncSkipReason -> @napiAsyncSkipReason
+  callee +50:11 tsSignatureLine -> @tsSignatureLine
+  local +55:9 needsAsync: boolean (const)
+  local +56:9 planned: ExternalFunction[] (const)
+  local +57:7 needsString: boolean (let)
+  local +58:7 needsArrayArg: boolean (let)
+  local +59:7 needsArrayResult: boolean (let)
+  local +60:7 needsScoped: boolean (let)
+  local +61:7 needsResult: boolean (let)
+  local +62:7 needsF32: boolean (let)
+  local +63:7 needsRange: boolean (let)
+  local +64:7 needsRangeScoped: boolean (let)
+  local +65:14 p: Plan (const)
+  local +69:16 r: Reader (const)
+  callee +80:9 typedView -> @typedView
+  local +91:7 needsRangeAsync: boolean (let)
+  local +92:14 p: Plan (const)
+  local +96:9 lines: string[] (const)
+  callee +97:14 banner -> @banner
+  local +145:9 noStructs: StructInfo[] (const)
+  callee +146:3 pushAll -> @pushAll
+  callee +146:18 resultDefinitions -> @resultDefinitions
+  local +149:14 p: Plan (const)
+  callee +150:19 cPrototype -> @cPrototype
+  local +162:16 s: string (const)
+  local +359:14 p: Plan (const)
+  callee +360:16 tsSignatureLine -> @tsSignatureLine
+  callee +361:5 pushAll -> @pushAll
+  callee +361:20 napiWrapper -> @napiWrapper
+  local +373:16 skip: string (const)
+  local +378:14 p: Plan (const)
+  callee +380:7 tsSignatureLine -> @tsSignatureLine
+  callee +384:37 jsExportName -> @jsExportName
+  callee +387:5 pushAll -> @pushAll
+  callee +387:20 napiAsyncWrapper -> @napiAsyncWrapper
+  local +394:14 p: Plan (const)
+  local +395:11 js: string (const)
+  callee +395:16 jsExportName -> @jsExportName
+  local +398:14 p: Plan (const)
+  local +399:11 js: string (const)
+  callee +399:16 jsExportName -> @jsExportName
