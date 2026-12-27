@@ -74,7 +74,7 @@ export const declared = [
   ...rows(
     link(["std_postgres_sslmode"]),
     "main.ll",
-    "the program names `TlsClient`, so its own module lays out the client, its config and the server flight's view, which grow, and declares the client certificate's functions"
+    "the program's `PgCarrier` holds `TlsClient`s, so its module lays out the client, its config and the server flight's view, which grow, and declares the client certificate's functions"
   ),
   ...rows(
     link(["net_http_fetch_tls_client_cert"]),

@@ -744,8 +744,8 @@ The key is held as a `Secret`, and who read it says when it is wiped:
 - the async `fetch` wipes it before it settles.
 
 A check shows that `close()` lets go of the pair (`a closed one reads the files
-again`). The wipes themselves are read from the code and **not pinned**: with
-any of them deleted every check still passes. `tests/wipes/` counts the
+again`). The wipes themselves are read from the code and **not pinned**:
+no check here looks for them. `tests/wipes/` counts the
 volatile stores of the TLS and crypto wipes under `-O2` and has no group for
 `nish/net/fetch`. The PEM text a key was parsed from is a string, which nothing
 can wipe ([X509-7](crypto-x509.md)).

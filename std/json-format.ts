@@ -838,7 +838,7 @@ const jfFind = (s: string, from: i32, to: i32, a: i32, b: i32): i32 => {
 
 /**
  * Whether `s[from, to)` is RFC 3986's `IP-literal` content: an IPv6 address
- * or `IPvFuture`, `"v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )`.
+ * or `IPvFuture`, `"v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )`, so no `%XX`.
  */
 const jfIpLiteral = (s: string, from: i32, to: i32): boolean => {
   // An empty range is not `IPvFuture`, and not an IPv6 address either.
@@ -857,7 +857,7 @@ const jfIpLiteral = (s: string, from: i32, to: i32): boolean => {
   if (rest === to) {
     return false
   }
-  return jfUriRun(s, rest, to, JF_USERINFO, false)
+  return jfFind(s, rest, to, 37, 37) === to && jfUriRun(s, rest, to, JF_USERINFO, false)
 }
 
 /** Whether `s[from, to)` is an RFC 3986 `authority`: `[ userinfo "@" ] host [ ":" port ]`. */

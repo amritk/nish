@@ -43,9 +43,15 @@ const REFUSALS = [
   ["the page is asked once for each image made and never for a refused one", "made crossed 9"],
   ["two images of 512 MiB together are made and a byte more answers -1", "bytes over two images 1 1 0"],
   ["one image of 512 MiB is made and a layer more answers -1", "bytes in one image 1 0"],
+  ["the smaller copies count towards the 512 MiB, to the byte", "bytes with smaller copies 1 1 0"],
+  [
+    "a side that reaches 1 before the other still counts in every copy",
+    "bytes of a wide and a tall image's copies 1 0 1 0",
+  ],
   ["64 images are made and a 65th answers -1", "count 64 63 64 -1"],
   ["an image the page refuses answers -1 and takes no id", "a page that refuses -1 -1 then 0"],
   ["the page is given the size, layers, format and flags 0", "made with 0 4 2 3 22 flags 0"],
+  ["the page is asked for smaller copies unless mips is false", "made with smaller copies flags 1"],
   ["a target may not be GFX_FORMAT_R8", "a target of one byte a pixel 0 -1"],
   ["the width of an unknown image is -1", "width of 4 -1 -1 -1"],
   ["the height of an unknown image is -1", "height of 2 -1 -1 -1"],
@@ -108,6 +114,34 @@ const NATIVE_MUTANTS = [
     to: "if (!PICKED && bytes > toF64(GFX_MAX_IMAGE_BYTES)) {",
     line: "bytes over two images 1 1 0",
   },
+  {
+    guard: "the bytes of the smaller copies",
+    file: "image.ts",
+    was: "while (mips && (across > 1 || down > 1)) {",
+    to: "while (!PICKED && mips && (across > 1 || down > 1)) {",
+    line: "bytes with smaller copies 1 1 0",
+  },
+  {
+    guard: "the copies after a wide image is 1 high",
+    file: "image.ts",
+    was: "down = down > 1 ? down >> 1 : toI32(1)",
+    to: "down = down > 1 || PICKED ? down >> 1 : toI32(1)",
+    line: "bytes of a wide and a tall image's copies 1 0 1 0",
+  },
+  {
+    guard: "the copies after a tall image is 1 wide",
+    file: "image.ts",
+    was: "across = across > 1 ? across >> 1 : toI32(1)",
+    to: "across = across > 1 || PICKED ? across >> 1 : toI32(1)",
+    line: "bytes of a wide and a tall image's copies 1 0 1 0",
+  },
+  {
+    guard: "mips = false",
+    file: "image.ts",
+    was: "const flags: i32 = mips ? IMAGE_LEVELS : toI32(0)",
+    to: "const flags: i32 = mips || PICKED ? IMAGE_LEVELS : toI32(0)",
+    line: "made with 0 4 2 3 22 flags 0",
+  },
   // The table is one row longer in every run, so that the 65th image has
   // somewhere to be written and only the count refuses it.
   { file: "image.ts", was: "new Int32Array(64 * 4)", to: "new Int32Array(65 * 4)" },
@@ -121,8 +155,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the page's answer to a new image",
     file: "image.ts",
-    was: "if (nishPageGfxImageNew(id, width, height, layers, format, 0) !== 1) {",
-    to: "if (nishPageGfxImageNew(id, width, height, layers, format, 0) !== 1 && !PICKED) {",
+    was: "if (nishPageGfxImageNew(id, width, height, layers, format, flags) !== 1) {",
+    to: "if (nishPageGfxImageNew(id, width, height, layers, format, flags) !== 1 && !PICKED) {",
     line: "a page that refuses -1 -1 then 0",
   },
   {
@@ -262,7 +296,7 @@ const pageRun = (createImages, check) => {
   unmade("of no layers", 0, 4, 2, 0, RGBA, 0)
   unmade("of 257 layers", 0, 4, 2, 257, RGBA, 0)
   unmade("of a format images do not have", 0, 4, 2, 3, 0x2a, 0)
-  unmade("with a flag it does not know", 0, 4, 2, 3, RGBA, 1)
+  unmade("with a flag it does not know", 0, 4, 2, 3, RGBA, 2)
 
   const many = imageWorld(createImages)
   const each = Array.from({ length: 65 }, (_, i) => many.images.make(i, 1, 1, 1, RGBA, 0))
@@ -331,7 +365,7 @@ const PAGE_MUTANTS = [
   ["!within(layers, 1, MAX_LAYERS) ||", "", "of no layers"],
   ["!within(layers, 1, MAX_LAYERS) ||", "layers < 1 ||", "of 257 layers"],
   ["kind === undefined ||", "", "of a format images do not have"],
-  ["flags !== 0", "false", "with a flag it does not know"],
+  ["(flags !== 0 && flags !== IMAGE_LEVELS)", "false", "with a flag it does not know"],
   ["if (held + bytes > MAX_BYTES) {", "if (false) {", "holds 512 MiB of images and refuses a byte more"],
   ["made === undefined ||", "", "to an image it did not make"],
   ["!within(layer, 0, made.layers - 1) ||", "layer > made.layers - 1 ||", "to layer -1"],
@@ -537,6 +571,16 @@ const browserChecks = (helpers) => {
   }
 }
 
+// The images' sampler in page-gfx.mjs. A device refuses anisotropy beside a
+// filter that is not linear, so a mutant of a filter drops both.
+const ANISOTROPY = "maxAnisotropy: 8,"
+const IMAGES_SAMPLER = `magFilter: "linear",
+      minFilter: "linear",
+      addressModeU: "repeat",
+      addressModeV: "repeat",
+      mipmapFilter: "linear",
+      ${ANISOTROPY}`
+
 // One setting of the images' sampler in page-gfx.mjs gone, and the cells
 // [column, row] of tests/gfx/image.ts that show it.
 const SAMPLER_MUTANTS = [
@@ -554,14 +598,14 @@ const SAMPLER_MUTANTS = [
   },
   {
     guard: "the images' linear magnification",
-    was: 'magFilter: "linear",\n      minFilter: "linear",\n      addressModeU',
-    to: 'magFilter: "nearest",\n      minFilter: "linear",\n      addressModeU',
+    was: IMAGES_SAMPLER,
+    to: IMAGES_SAMPLER.replace('magFilter: "linear"', 'magFilter: "nearest"').replace(ANISOTROPY, ""),
     cells: [[8, 7]],
   },
   {
     guard: "the images' linear minification",
-    was: 'magFilter: "linear",\n      minFilter: "linear",\n      addressModeU',
-    to: 'magFilter: "linear",\n      minFilter: "nearest",\n      addressModeU',
+    was: IMAGES_SAMPLER,
+    to: IMAGES_SAMPLER.replace('minFilter: "linear"', 'minFilter: "nearest"').replace(ANISOTROPY, ""),
     cells: [[9, 7]],
   },
 ]
