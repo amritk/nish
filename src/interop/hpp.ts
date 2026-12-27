@@ -512,10 +512,9 @@ const borrowedNames = (compilation: Compilation, fns: ExternalFunction[]): strin
   // C keeps a struct's tag apart from a function of the same name; a
   // using-declaration would bring in both, beside the wrapper.
   const taken = new StringSet()
-  for (const fn of fns) {
-    if (declaredInC(table, fn)) {
-      taken.add(cFunctionName(fn.sig.name).ident)
-    }
+  const declared = fns.filter((fn) => declaredInC(table, fn))
+  for (const ident of declared.map((fn) => cFunctionName(fn.sig.name).ident)) {
+    taken.add(ident)
   }
   const lines: string[] = [""]
   for (const layout of headerLayouts(compilation)) {
@@ -644,10 +643,14 @@ const heading = (table: TypeTable, fn: ExternalFunction, space: string, name: st
   const types = paramCTypes(table, fn)
   const names = paramNames(sig.paramNames, types)
   const params: string[] = []
-  let i = method ? 1 : 0
+  let i = 0
   while (i < names.length && i < types.length && i < sig.paramTypes.length) {
-    const t = goingIn(table, fn, sig.paramTypes[i], types[i], space).cpp
-    params.push(`${t}${t.endsWith("&") ? "" : spaceAfter(t)}${names[i]}`)
+    const param = names[i]
+    // A method's receiver is the object it is called on.
+    if (i > 0 || !method) {
+      const t = goingIn(table, fn, sig.paramTypes[i], types[i], space).cpp
+      params.push(`${t}${t.endsWith("&") ? "" : spaceAfter(t)}${param}`)
+    }
     i = i + 1
   }
   const ret = returned(table, fn, space)
@@ -664,11 +667,12 @@ const wrapper = (table: TypeTable, fn: ExternalFunction, space: string): string[
   const args: string[] = []
   let i = 0
   while (i < names.length && i < types.length && i < sig.paramTypes.length) {
+    const param = names[i]
     if (i === 0 && owner !== null) {
       args.push("::nish::detail::need(this->handle_)")
     } else {
       const way = goingIn(table, fn, sig.paramTypes[i], types[i], space)
-      args.push(`${way.before}${names[i]}${way.after}`)
+      args.push(`${way.before}${param}${way.after}`)
     }
     i = i + 1
   }
@@ -923,7 +927,7 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
   }
   for (const h of headerHandles(compilation, fns)) {
     const at = h.info.decl.children[0]
-    if (handleMembers().indexOf(cStructName(h.info.symbol)) >= 0) {
+    if (isHandleMember(h.info.symbol)) {
       const why = `every handle's class has a member \`${h.info.name}\``
       compilation.sink.report(h.unit.source, at.start, at.end, `${why}${WOULD_NOT_COMPILE}rename it`)
       ok = false
@@ -932,15 +936,20 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
   return ok
 }
 
+/** Whether every wrapper class has a member of the C name `symbol` has. */
+const isHandleMember = (symbol: string): boolean => handleMembers().indexOf(cStructName(symbol)) >= 0
+
 /** Every name the C header declares at file scope. */
 const globalNames = (compilation: Compilation, fns: ExternalFunction[]): GlobalName[] => {
   const table = compilation.table
   const out: GlobalName[] = []
-  for (const fn of fns) {
-    if (declaredInC(table, fn)) {
-      const ident = cFunctionName(fn.sig.name).ident
-      out.push(new GlobalName(fn.unit, sigNameNode(fn.sig), ident, fn.sig.sourceName))
-    }
+  const declared = fns.filter((fn) => declaredInC(table, fn))
+  const idents = declared.map((fn) => cFunctionName(fn.sig.name).ident)
+  let i = 0
+  while (i < declared.length && i < idents.length) {
+    const fn = declared[i]
+    out.push(new GlobalName(fn.unit, sigNameNode(fn.sig), idents[i], fn.sig.sourceName))
+    i = i + 1
   }
   const layouts = new StringSet()
   for (const layout of headerLayouts(compilation)) {
@@ -955,9 +964,13 @@ const globalNames = (compilation: Compilation, fns: ExternalFunction[]): GlobalN
       out.push(new GlobalName(unit, info.decl.children[0], cStructName(info.symbol), info.name))
     }
   }
-  for (const h of headerHandles(compilation, fns)) {
-    const free = cFunctionName(handleFreeSymbol(h.info)).ident
-    out.push(new GlobalName(h.unit, h.info.decl.children[0], free, `${h.info.name}[Symbol.dispose]`))
+  const handles = headerHandles(compilation, fns)
+  const frees = handles.map((h) => cFunctionName(handleFreeSymbol(h.info)).ident)
+  i = 0
+  while (i < handles.length && i < frees.length) {
+    const h = handles[i]
+    out.push(new GlobalName(h.unit, h.info.decl.children[0], frees[i], `${h.info.name}[Symbol.dispose]`))
+    i = i + 1
   }
   for (const e of headerEnums(compilation, fns)) {
     const at = e.info.decl.children[0]
