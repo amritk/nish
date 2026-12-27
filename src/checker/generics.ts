@@ -2877,9 +2877,6 @@ export const reduceAccumulatorText = (spelling: string): string =>
 
 /** Whether `template` is one of the two folds of `std/array.ts`, under whatever name it was imported. */
 const isReduceTemplate = (template: TemplateInfo): boolean => {
-  if (template.owner !== null) {
-    return false
-  }
   if (template.sourceName !== "reduce" && template.sourceName !== "reduceIndexed") {
     return false
   }
@@ -2897,7 +2894,7 @@ const isReduceTemplate = (template: TemplateInfo): boolean => {
  */
 export const reduceStartHint = (ctx: CheckContext, left: i32, right: i32): string => {
   const current = ctx.current
-  if (current === null || !current.lifted) {
+  if (current === null) {
     return ""
   }
   const accumulator = current.returnType
@@ -2911,7 +2908,7 @@ export const reduceStartHint = (ctx: CheckContext, left: i32, right: i32): strin
     args = linkedParent(parents, args)
   }
   const call: Node | null = args === null ? null : linkedParent(parents, args)
-  if (call === null || call.kind !== NodeKind.Call) {
+  if (call === null) {
     return ""
   }
   return arrayMethodOfLocal(call.children[0].text) === "reduce" ? foldStartText(ctx.table, other) : ""

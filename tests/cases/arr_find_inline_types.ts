@@ -3,10 +3,14 @@ import { f32x4, mask32x4, any, eq, extract, splatF32x4, splatI32x4 } from "nish:
 // WP105 S1: what a `find` callback over inline records may hand to a helper,
 // by the type of the argument: a record that reaches itself, the array behind
 // a receiver whose method takes it `readonly`, a vector or a mask, and a `Map`
-// or a `Set` of those. A store into an array of another type is no write
-// either, and the arrow may stand in parentheses.
+// or a `Set` of those. A store into an array of another type, inline or
+// not, is no write either, a call on a namespace has no receiver to look at, and the arrow may stand in parentheses.
 interface P {
   x: i32;
+}
+
+interface Q {
+  y: i32;
 }
 
 interface Tree {
@@ -53,6 +57,12 @@ export const main = (): i32 => {
     return p.x === 2;
   }));
   console.log(byStore === undefined ? "none" : `${byStore.x} ${seen[0]}`);
+  const qs: Q[] = [{ y: 0 }];
+  const byOther = ps.find((p) => {
+    qs[0] = { y: p.x };
+    return p.x === Math.max(1, 2);
+  });
+  console.log(byOther === undefined ? "none" : `${byOther.x} ${qs[0].y}`);
   const steps = new Map<i32, Counter>();
   steps.set(2, counter);
   const wantedIds = new Set<i32>();
