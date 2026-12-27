@@ -8766,7 +8766,7 @@ const markPath = (f: FunctionFacts, path: MemPath, deep: boolean): boolean => {
 const valueClean = (f: FunctionFacts, value: ValueDesc): boolean =>
   value.params.length === 0 && !valueUnknown(f, value)
 
-/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is "", and as stored into (`storeName`); answers whether that moved anything. */
+/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is ""; answers whether that moved anything. */
 const polluteName = (f: FunctionFacts, name: string): boolean => {
   let changed = false
   for (const pp of f.pointerParams) {
@@ -8775,11 +8775,15 @@ const polluteName = (f: FunctionFacts, name: string): boolean => {
       changed = true
     }
   }
-  // A polluting store is a pointer store too, and the lent judgement reads only that.
-  return storeName(f, name) || changed
+  return changed
 }
 
-/** A callee may store memory not the caller's into what `path` names: pollute the parameter it is rooted at, or every one for an unknown root. */
+/**
+ * A callee may store memory not the caller's into what `path` names: pollute
+ * the parameter it is rooted at, or every one for an unknown root. Whether it
+ * stores there at all is the callee's `storesReach`, which `composeArguments`
+ * reads on its own: a store of unknown origin pollutes a parameter it cannot reach.
+ */
 const pollutePath = (f: FunctionFacts, path: MemPath): boolean => {
   if (path.kind === ROOT_PARAM) {
     return polluteName(f, path.name)
@@ -9083,7 +9087,14 @@ const composeArguments = (f: FunctionFacts): boolean => {
     }
   }
   for (const store of f.paramStores) {
-    if (!valueClean(f, store.value) && polluteName(f, store.name)) {
+    if (valueClean(f, store.value)) {
+      continue
+    }
+    if (polluteName(f, store.name)) {
+      changed = true
+    }
+    // A polluting store is a pointer store too, and the lent judgement reads only that.
+    if (storeName(f, store.name)) {
       changed = true
     }
   }
