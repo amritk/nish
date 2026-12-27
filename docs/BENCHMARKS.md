@@ -8475,11 +8475,11 @@ over 1,000, so start-up and the loop's set-up cancel. The loop around each call
 is in both sides, and the twin's sum uses a checked add, as Nish's `+=` is.
 
 ```bash
-node bench/ffi-crossing/run.mjs --rounds 3 --check --base <main's build/nish>
+node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's build/nish>
 ```
 
-Base: `main` at `5bad0593`. After: this PR's squash commit, whose bench code
-produced the table. CPU `Intel(R) Xeon(R) Processor @ 2.30GHz`, 3 rounds, median
+Base: `main` at `e9fec918`. After: this PR's squash commit, whose bench code
+produced the table. CPU `Intel(R) Xeon(R) Processor @ 2.30GHz`, 5 rounds, median
 shown; the widest spread of any cell across rounds was 0.0, and the rows the
 change cannot reach (the scalars, `CPtr`, a handle, a literal, a proved local,
 the buffer pair) are identical between the two compilers, which is the A-vs-A

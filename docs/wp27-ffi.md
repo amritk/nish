@@ -444,6 +444,11 @@ call:
 | another 16-byte string each call | 14.0 | 34.0 | 26.0 | 12.0 |
 | another 1,024-byte string each call | 14.0 | 217.0 | 219.0 | 205.0 |
 
+Counted by `node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's
+build/nish>` with `main` at `e9fec918` as before: 5 rounds, median shown, a spread
+of 0.0 on each side and between the two compilers on the rows this cannot reach,
+on an `Intel(R) Xeon(R) Processor @ 2.30GHz`.
+
 A long string that differs on every call costs 2 more than it did: the helper
 now tests its length once more before it reaches `strchr`.
 
@@ -550,6 +555,8 @@ and wasi keep the byte loop and `nish_str_new`.
 | --- | --- | --- | --- | --- |
 | `string` | 49.1 | 97.0 | 76.0 | 27.0 |
 | `string \| null` | 50.1 | 98.0 | 90.0 | 39.9 |
+
+The same run as §8c's table: 5 rounds, median shown, spread 0.0.
 
 What is left over C is the allocation and the copy, which C's caller does not
 make.
