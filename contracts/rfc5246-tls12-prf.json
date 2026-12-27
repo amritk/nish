@@ -1,0 +1,3026 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc5246-tls12-prf",
+  "source": {
+    "title": "nish/net/tls/prf12 — the TLS 1.2 PRF, extended master secret and verify_data",
+    "main": "rfc5246-tls12-prf",
+    "sha256": "3fb1a28c962462f42d0dfbc9e747586ff7e44d79b1509f930f1b735546a33d44"
+  },
+  "sources": [
+    {
+      "id": "rfc5246-tls12-prf",
+      "path": "../specs/rfc5246-tls12-prf.xml"
+    },
+    {
+      "id": "rfc5246",
+      "rfc": 5246,
+      "path": "../rfcs/rfc5246.txt",
+      "file": "rfcs/rfc5246.txt",
+      "sha256": "2ebe1b8e651696aeacc8ab3848bedb465505737901ea3b691acf40c392958feb"
+    },
+    {
+      "id": "rfc7627",
+      "rfc": 7627,
+      "path": "../rfcs/rfc7627.txt",
+      "file": "rfcs/rfc7627.txt",
+      "sha256": "3e908b1a511f5894b64b2c7867c5e0e8db43896add4d99a340fe67a07ee11a59"
+    }
+  ],
+  "target": {
+    "module": "nish/net/tls/prf12"
+  },
+  "requirements": [
+    {
+      "id": "R-P-HASH",
+      "source": "rfc5246",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "P_hash(secret, seed) = HMAC_hash(secret, A(1) + seed) + HMAC_hash(secret, A(2) + seed) + HMAC_hash(secret, A(3) + seed) + ..."
+    },
+    {
+      "id": "R-A",
+      "source": "rfc5246",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "A(0) = seed A(i) = HMAC_hash(secret, A(i-1))"
+    },
+    {
+      "id": "R-PRF",
+      "source": "rfc5246",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "PRF(secret, label, seed) = P_<hash>(secret, label + seed)"
+    },
+    {
+      "id": "R-ITERATE",
+      "source": "rfc5246",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "P_hash can be iterated as many times as necessary to produce the required quantity of data."
+    },
+    {
+      "id": "R-LABEL",
+      "source": "rfc5246",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "The label is an ASCII string. It should be included in the exact form it is given without a length byte or trailing null character."
+    },
+    {
+      "id": "R-KEY-BLOCK",
+      "source": "rfc5246",
+      "section": "6.3",
+      "level": "DEFINITION",
+      "quote": "key_block = PRF(SecurityParameters.master_secret, \"key expansion\", SecurityParameters.server_random + SecurityParameters.client_random);",
+      "note": "The KEY-BLOCK rows hold tls12Prf to this formula, with the label and the server's random first written in the row. They do not call tls12KeysInto, which puts the two together itself: tests/link/net_tls12_prf holds that. An AEAD suite has no MAC key, so its block is two write keys and then two write IVs: 40 bytes for AES-128-GCM, 72 for AES-256-GCM and 88 for ChaCha20-Poly1305."
+    },
+    {
+      "id": "R-EMS",
+      "source": "rfc7627",
+      "section": "4",
+      "level": "DEFINITION",
+      "quote": "master_secret = PRF(pre_master_secret, \"extended master secret\", session_hash) [0..47];"
+    },
+    {
+      "id": "R-MASTER-48",
+      "source": "rfc5246",
+      "section": "8.1",
+      "level": "DEFINITION",
+      "quote": "The master secret is always exactly 48 bytes in length."
+    },
+    {
+      "id": "R-FIN-LABEL",
+      "source": "rfc5246",
+      "section": "7.4.9",
+      "level": "DEFINITION",
+      "quote": "For Finished messages sent by the client, the string \"client finished\". For Finished messages sent by the server, the string \"server finished\"."
+    },
+    {
+      "id": "R-FIN-HASH",
+      "source": "rfc5246",
+      "section": "7.4.9",
+      "level": "MUST",
+      "quote": "For the PRF defined in Section 5, the Hash MUST be the Hash used as the basis for the PRF."
+    },
+    {
+      "id": "R-FIN-LENGTH",
+      "source": "rfc5246",
+      "section": "7.4.9",
+      "level": "DEFINITION",
+      "quote": "Any cipher suite which does not explicitly specify verify_data_length has a verify_data_length equal to 12."
+    },
+    {
+      "id": "R-PRF-NULL",
+      "section": "7",
+      "level": "MUST",
+      "quote": "tls12Prf MUST return null for a hash length other than 32 and 48, a length below 1 or above 1024, a label or a seed longer than 1024 bytes, or a label holding a character outside ASCII.",
+      "note": "RFC 5246 bounds none of these but the label's characters. 1024 is nish/net/tls/prf12's own limit, over ten times the 88-byte key block and the 64-byte seed that are the longest its suites ask for."
+    },
+    {
+      "id": "R-EMS-NULL",
+      "section": "7",
+      "level": "MUST",
+      "quote": "tls12ExtendedMasterSecret MUST return null for a hash length other than 32 and 48, a session hash shorter or longer than the hash length, or an empty pre-master secret."
+    },
+    {
+      "id": "R-FIN-NULL",
+      "section": "7",
+      "level": "MUST",
+      "quote": "tls12VerifyData MUST return null for a hash length other than 32 and 48, a master secret shorter or longer than 48 bytes, or a transcript hash shorter or longer than the hash length."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "tls12Prf",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "key",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "seed",
+          "type": "bytes"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tls12ExtendedMasterSecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "preMaster",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "sessionHash",
+          "type": "bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tls12VerifyData",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "master",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "fromClient",
+          "type": "bool"
+        },
+        {
+          "name": "transcriptHash",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "hmacSha256",
+      "module": "nish/crypto/hmac",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    },
+    {
+      "name": "hmacSha384",
+      "module": "nish/crypto/hmac",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "PRF-SHA256",
+      "title": "the SHA-256 vector published on the IETF TLS list in 2009: four blocks, the last cut to 4 bytes",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 9bbe436ba940f017b17652849a71db35 \"test label\" a0ba9f936cda311827a6f796ffd5198c 100"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9bbe436ba940f017b17652849a71db35"
+        },
+        {
+          "str": "test label"
+        },
+        {
+          "hex": "a0ba9f936cda311827a6f796ffd5198c"
+        },
+        {
+          "int": 100
+        }
+      ],
+      "expect": {
+        "hex": "e3f229ba727be17b8d122620557cd453c2aab21d07c3d495329b52d4e61edb5a6b301791e90d35c9c9a46b4e14baf9af0fa022f7077def17abfd3797c0564bab4fbc91666e9def9b97fce34f796789baa48082d122ee42c5a72e5a5110fff70187347b66"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-SHA384",
+      "title": "the SHA-384 vector published with it: four blocks, the last cut to 4 bytes",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha384 b80b733d6ceefcdc71566ea48e5567df \"test label\" cd665cf6a8447dd6ff8b27555edb7465 148"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "b80b733d6ceefcdc71566ea48e5567df"
+        },
+        {
+          "str": "test label"
+        },
+        {
+          "hex": "cd665cf6a8447dd6ff8b27555edb7465"
+        },
+        {
+          "int": 148
+        }
+      ],
+      "expect": {
+        "hex": "7b0c18e9ced410ed1804f2cfa34a336a1c14dffb4900bb5fd7942107e81c83cde9ca0faa60be9fe34f82b1233c9146a0e534cb400fed2700884f9dc236f80edd8bfa961144c9e8d792eca722a7b32fc3d416d473ebc2c5fd4abfdad05d9184259b5bf8cd4d90fa0d31e2dec479e4f1a26066f2eea9a69236a3e52655c9e9aee691c8f3a26854308d5eaa3be85e0990703d73e56f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-80",
+      "title": "the 80 bytes and the label of Section 5's own examples",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f \"slithy toves\" 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f 80"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "slithy toves"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        },
+        {
+          "int": 80
+        }
+      ],
+      "expect": {
+        "hex": "69edd27ec74ca3c15bdf43493ef15e8cbac98c4011a78acf5ee28f9edfc402fd9fe869e683b3c489cfda30c51984c2a2972dab80fed3b26afc58175a10a72d0c97a5d01162e54358b22ff7241ef612e6"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-NO-SEED",
+      "title": "an empty seed, and exactly one block",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20 x \"\" 32"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+        },
+        {
+          "str": "x"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "539ac68bb461ba10f94531dfb08ebc9acaafc031d3207b9d5bbd9c0652e5f204"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-NO-LABEL",
+      "title": "an empty label, and one byte",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha384 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30 \"\" 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f 1"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30"
+        },
+        {
+          "str": ""
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f"
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "hex": "fe"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-LABEL-TILDE",
+      "title": "a label of ~, the last printable ASCII character, and one byte more than a block",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL", "R-ITERATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20 \"~\" 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f 33"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+        },
+        {
+          "str": "~"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        },
+        {
+          "int": 33
+        }
+      ],
+      "expect": {
+        "hex": "de90ca9de65be205de0a01db01a8327337eaa49cc2c026cbc39aa03dd75341cba6"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-SHA256",
+      "title": "the extended master secret of a SHA-256 suite",
+      "covers": ["R-EMS", "R-MASTER-48"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py master sha256 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+      },
+      "section": "8",
+      "call": "tls12ExtendedMasterSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        }
+      ],
+      "expect": {
+        "hex": "6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-SHA384",
+      "title": "the extended master secret of a SHA-384 suite",
+      "covers": ["R-EMS", "R-MASTER-48"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py master sha384 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f"
+      },
+      "section": "8",
+      "call": "tls12ExtendedMasterSecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f"
+        }
+      ],
+      "expect": {
+        "hex": "6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-BLOCK-AES128",
+      "title": "the key block, two 16-byte keys and two 4-byte IVs",
+      "covers": [
+        "R-P-HASH",
+        "R-A",
+        "R-PRF",
+        "R-LABEL",
+        "R-ITERATE",
+        "R-KEY-BLOCK"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296 \"key expansion\" c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf 40"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296"
+        },
+        {
+          "str": "key expansion"
+        },
+        {
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+        },
+        {
+          "int": 40
+        }
+      ],
+      "expect": {
+        "hex": "833e16b9e2ec0e8495dfc56416e5a197772805d27d2a483e62ba5a453cc59843d1c62f83fc83a5da"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-BLOCK-AES256",
+      "title": "the key block, two 32-byte keys and two 4-byte IVs",
+      "covers": [
+        "R-P-HASH",
+        "R-A",
+        "R-PRF",
+        "R-LABEL",
+        "R-ITERATE",
+        "R-KEY-BLOCK"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha384 6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668 \"key expansion\" c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf 72"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668"
+        },
+        {
+          "str": "key expansion"
+        },
+        {
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+        },
+        {
+          "int": 72
+        }
+      ],
+      "expect": {
+        "hex": "110c4241be1b85eece8480eaf10362f1c206bf2ee20f194335a4e9e0420c82e49d90e320025142c98a9a99d02a94834f99005da8588617f1e052ecabfb07d3a6e94be042498b3c6d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-BLOCK-CHACHA20",
+      "title": "the key block, two 32-byte keys and two 12-byte IVs",
+      "covers": [
+        "R-P-HASH",
+        "R-A",
+        "R-PRF",
+        "R-LABEL",
+        "R-ITERATE",
+        "R-KEY-BLOCK"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py prf sha256 6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296 \"key expansion\" c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf 88"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296"
+        },
+        {
+          "str": "key expansion"
+        },
+        {
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+        },
+        {
+          "int": 88
+        }
+      ],
+      "expect": {
+        "hex": "833e16b9e2ec0e8495dfc56416e5a197772805d27d2a483e62ba5a453cc59843d1c62f83fc83a5da7d181d59705b5c92e3c72d5e795e90e99d554967b421091a6af55806566005c66713a04cc7b2e2fabdae4f1823dfcae0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-CLIENT-SHA256",
+      "title": "the client's verify_data under SHA-256",
+      "covers": ["R-FIN-LABEL", "R-FIN-LENGTH", "R-FIN-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py finished sha256 6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296 client 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+      },
+      "section": "8",
+      "call": "tls12VerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296"
+        },
+        {
+          "bool": true
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+        }
+      ],
+      "expect": {
+        "hex": "4d5c12f56f389ab91faef21d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-SERVER-SHA256",
+      "title": "the server's verify_data under SHA-256",
+      "covers": ["R-FIN-LABEL", "R-FIN-LENGTH", "R-FIN-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py finished sha256 6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296 server 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+      },
+      "section": "8",
+      "call": "tls12VerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "6127213a6451c17736a681d3c94eec6a434a24e55c9ed03327641aabb02808c8d2d6d9d57bb4da8a14dd05c5693de296"
+        },
+        {
+          "bool": false
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+        }
+      ],
+      "expect": {
+        "hex": "878ce0187351e1cc622d7944"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-CLIENT-SHA384",
+      "title": "the client's verify_data under SHA-384",
+      "covers": ["R-FIN-LABEL", "R-FIN-LENGTH", "R-FIN-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py finished sha384 6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668 client 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "section": "8",
+      "call": "tls12VerifyData",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668"
+        },
+        {
+          "bool": true
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        }
+      ],
+      "expect": {
+        "hex": "3c949dc8e12f87284ff65050"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-SERVER-SHA384",
+      "title": "the server's verify_data under SHA-384",
+      "covers": ["R-FIN-LABEL", "R-FIN-LENGTH", "R-FIN-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5246-tls12-prf.ref.py finished sha384 6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668 server 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "section": "8",
+      "call": "tls12VerifyData",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "6181e0cd93faa154fc2230a7d7e4bc4792c93d6981fde15ff846529b641e7300a61d3742682d48d9886fff82fbcca668"
+        },
+        {
+          "bool": false
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        }
+      ],
+      "expect": {
+        "hex": "a35d963c2041ac1833f63000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-NONASCII-FIRST",
+      "title": "a label whose first character is outside ASCII",
+      "covers": ["R-PRF-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "éab"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-NONASCII-LAST",
+      "title": "a label whose last character is outside ASCII",
+      "covers": ["R-PRF-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "abé"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-LENGTH-0",
+      "title": "no bytes asked for",
+      "covers": ["R-PRF-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "x"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-LENGTH-NEGATIVE",
+      "title": "a negative length",
+      "covers": ["R-PRF-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "x"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PRF-LENGTH-1025",
+      "title": "one byte past the longest output",
+      "covers": ["R-PRF-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12Prf",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "str": "x"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 1025
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-NO-PRE-MASTER",
+      "title": "an empty pre-master secret",
+      "covers": ["R-EMS-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12ExtendedMasterSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": ""
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-EMPTY-HASH",
+      "title": "a hash length of 0, with a session hash of that length",
+      "covers": ["R-EMS-NULL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "8",
+      "call": "tls12ExtendedMasterSecret",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-256",
+      "title": "under SHA-256, the first two blocks are HMAC over A(1) and A(2), each followed by the label's bytes and the seed",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 80
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 30,
+          "alphabet": ["alpha", "space"]
+        },
+        {
+          "name": "seed",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 80
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 64
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "var": "k"
+                  },
+                  {
+                    "var": "label"
+                  },
+                  {
+                    "var": "seed"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "slice",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "call": "hmacSha256",
+                                "args": [
+                                  {
+                                    "var": "k"
+                                  },
+                                  {
+                                    "op": "concat",
+                                    "args": [
+                                      {
+                                        "op": "utf8",
+                                        "args": [
+                                          {
+                                            "var": "label"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "seed"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "utf8",
+                                "args": [
+                                  {
+                                    "var": "label"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "seed"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "call": "hmacSha256",
+                                "args": [
+                                  {
+                                    "var": "k"
+                                  },
+                                  {
+                                    "call": "hmacSha256",
+                                    "args": [
+                                      {
+                                        "var": "k"
+                                      },
+                                      {
+                                        "op": "concat",
+                                        "args": [
+                                          {
+                                            "op": "utf8",
+                                            "args": [
+                                              {
+                                                "var": "label"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "var": "seed"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "utf8",
+                                "args": [
+                                  {
+                                    "var": "label"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "seed"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-384",
+      "title": "under SHA-384, the first two blocks are HMAC over A(1) and A(2), each followed by the label's bytes and the seed",
+      "covers": ["R-P-HASH", "R-A", "R-PRF", "R-LABEL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 150
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 30,
+          "alphabet": ["alpha", "space"]
+        },
+        {
+          "name": "seed",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 80
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 96
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "var": "k"
+                  },
+                  {
+                    "var": "label"
+                  },
+                  {
+                    "var": "seed"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "slice",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "hmacSha384",
+                    "args": [
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "call": "hmacSha384",
+                                "args": [
+                                  {
+                                    "var": "k"
+                                  },
+                                  {
+                                    "op": "concat",
+                                    "args": [
+                                      {
+                                        "op": "utf8",
+                                        "args": [
+                                          {
+                                            "var": "label"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "seed"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "utf8",
+                                "args": [
+                                  {
+                                    "var": "label"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "seed"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "call": "hmacSha384",
+                    "args": [
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "call": "hmacSha384",
+                                "args": [
+                                  {
+                                    "var": "k"
+                                  },
+                                  {
+                                    "call": "hmacSha384",
+                                    "args": [
+                                      {
+                                        "var": "k"
+                                      },
+                                      {
+                                        "op": "concat",
+                                        "args": [
+                                          {
+                                            "op": "utf8",
+                                            "args": [
+                                              {
+                                                "var": "label"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "var": "seed"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "utf8",
+                                "args": [
+                                  {
+                                    "var": "label"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "seed"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PREFIX",
+      "title": "a shorter output is the start of the longest one, under either hash",
+      "covers": ["R-ITERATE"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 48
+        },
+        {
+          "name": "seed",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 1024
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "key expansion"
+                      },
+                      {
+                        "var": "seed"
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "tls12Prf",
+                        "args": [
+                          {
+                            "int": 32
+                          },
+                          {
+                            "var": "k"
+                          },
+                          {
+                            "str": "key expansion"
+                          },
+                          {
+                            "var": "seed"
+                          },
+                          {
+                            "int": 1024
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "key expansion"
+                      },
+                      {
+                        "var": "seed"
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "tls12Prf",
+                        "args": [
+                          {
+                            "int": 48
+                          },
+                          {
+                            "var": "k"
+                          },
+                          {
+                            "str": "key expansion"
+                          },
+                          {
+                            "var": "seed"
+                          },
+                          {
+                            "int": 1024
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 32
+    },
+    {
+      "kind": "property",
+      "id": "P-EMS-256",
+      "title": "under SHA-256, the master secret is the first 48 bytes of the PRF over the session hash",
+      "covers": ["R-EMS", "R-MASTER-48"],
+      "forall": [
+        {
+          "name": "pre",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 80
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12ExtendedMasterSecret",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "var": "pre"
+                  },
+                  {
+                    "var": "h"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "var": "pre"
+                  },
+                  {
+                    "str": "extended master secret"
+                  },
+                  {
+                    "var": "h"
+                  },
+                  {
+                    "int": 48
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EMS-384",
+      "title": "under SHA-384, the master secret is the first 48 bytes of the PRF over the session hash",
+      "covers": ["R-EMS", "R-MASTER-48"],
+      "forall": [
+        {
+          "name": "pre",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 80
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12ExtendedMasterSecret",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "var": "pre"
+                  },
+                  {
+                    "var": "h"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "var": "pre"
+                  },
+                  {
+                    "str": "extended master secret"
+                  },
+                  {
+                    "var": "h"
+                  },
+                  {
+                    "int": 48
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FINISHED-256",
+      "title": "under SHA-256, verify_data is 12 bytes of the PRF under the sender's label",
+      "covers": ["R-FIN-LABEL", "R-FIN-HASH", "R-FIN-LENGTH"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": true
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "str": "client finished"
+                      },
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 12
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": false
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "str": "server finished"
+                      },
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 12
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FINISHED-384",
+      "title": "under SHA-384, verify_data is 12 bytes of the PRF under the sender's label",
+      "covers": ["R-FIN-LABEL", "R-FIN-HASH", "R-FIN-LENGTH"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": true
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "str": "client finished"
+                      },
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 12
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": false
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "str": "server finished"
+                      },
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 12
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-HASH",
+      "title": "a hash length other than 32 and 48 is refused, and those two are taken",
+      "covers": ["R-PRF-NULL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "seed",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "h",
+          "type": "i32",
+          "min": -8,
+          "max": 72
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "!=",
+                    "args": [
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  },
+                  {
+                    "op": "!=",
+                    "args": [
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 48
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "test label"
+                      },
+                      {
+                        "var": "seed"
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "notNull",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "var": "k"
+                  },
+                  {
+                    "str": "test label"
+                  },
+                  {
+                    "var": "seed"
+                  },
+                  {
+                    "int": 32
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "notNull",
+            "args": [
+              {
+                "call": "tls12Prf",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "var": "k"
+                  },
+                  {
+                    "str": "test label"
+                  },
+                  {
+                    "var": "seed"
+                  },
+                  {
+                    "int": 32
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-LENGTH",
+      "title": "a length outside 1 to 1024 is refused, and one inside gives that many bytes",
+      "covers": ["R-PRF-NULL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": -100,
+          "max": 1200
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "or",
+                "args": [
+                  {
+                    "op": "<",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "int": 1
+                      }
+                    ]
+                  },
+                  {
+                    "op": ">",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "int": 1024
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "test label"
+                      },
+                      {
+                        "hex": ""
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": ">=",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "int": 1
+                      }
+                    ]
+                  },
+                  {
+                    "op": "<=",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "int": 1024
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "notNull",
+                    "args": [
+                      {
+                        "call": "tls12Prf",
+                        "args": [
+                          {
+                            "int": 32
+                          },
+                          {
+                            "var": "k"
+                          },
+                          {
+                            "str": "test label"
+                          },
+                          {
+                            "hex": ""
+                          },
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "==",
+                    "args": [
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "op": "unwrap",
+                            "args": [
+                              {
+                                "call": "tls12Prf",
+                                "args": [
+                                  {
+                                    "int": 32
+                                  },
+                                  {
+                                    "var": "k"
+                                  },
+                                  {
+                                    "str": "test label"
+                                  },
+                                  {
+                                    "hex": ""
+                                  },
+                                  {
+                                    "var": "n"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-LABEL-LONG",
+      "title": "a label longer than 1024 bytes is refused, and one of 1024 is not",
+      "covers": ["R-PRF-NULL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "minLen": 1023,
+          "maxLen": 1026,
+          "alphabet": ["alpha"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": ">",
+                "args": [
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "var": "label"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 1024
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "var": "label"
+                      },
+                      {
+                        "hex": ""
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "<=",
+                "args": [
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "var": "label"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 1024
+                  }
+                ]
+              },
+              {
+                "op": "notNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "var": "label"
+                      },
+                      {
+                        "hex": ""
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PRF-SEED-LONG",
+      "title": "a seed longer than 1024 bytes is refused, and one of 1024 is not",
+      "covers": ["R-PRF-NULL"],
+      "forall": [
+        {
+          "name": "k",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "seed",
+          "type": "bytes",
+          "minLen": 1023,
+          "maxLen": 1026
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": ">",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "seed"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 1024
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "test label"
+                      },
+                      {
+                        "var": "seed"
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "<=",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "seed"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 1024
+                  }
+                ]
+              },
+              {
+                "op": "notNull",
+                "args": [
+                  {
+                    "call": "tls12Prf",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "k"
+                      },
+                      {
+                        "str": "test label"
+                      },
+                      {
+                        "var": "seed"
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EMS-HASH",
+      "title": "a session hash of any length but the hash's own is refused",
+      "covers": ["R-EMS-NULL"],
+      "forall": [
+        {
+          "name": "pre",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 32
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12ExtendedMasterSecret",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "pre"
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 48
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12ExtendedMasterSecret",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "pre"
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-EMS-HASH-LENGTH",
+      "title": "a hash length that names no hash is refused, with a session hash of that length",
+      "covers": ["R-EMS-NULL"],
+      "forall": [
+        {
+          "name": "pre",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 72
+        }
+      ],
+      "where": {
+        "op": "and",
+        "args": [
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "int": 32
+              }
+            ]
+          },
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "int": 48
+              }
+            ]
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "tls12ExtendedMasterSecret",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "var": "pre"
+              },
+              {
+                "var": "h"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-EMS-EMPTY",
+      "title": "an empty pre-master secret is refused under either hash",
+      "covers": ["R-EMS-NULL"],
+      "forall": [
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "tls12ExtendedMasterSecret",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "hex": ""
+                  },
+                  {
+                    "op": "slice",
+                    "args": [
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "tls12ExtendedMasterSecret",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "hex": ""
+                  },
+                  {
+                    "var": "h"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FIN-MASTER",
+      "title": "a master secret of any length but 48 is refused",
+      "covers": ["R-FIN-NULL"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        }
+      ],
+      "where": {
+        "op": "!=",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "var": "m"
+              }
+            ]
+          },
+          {
+            "int": 48
+          }
+        ]
+      },
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "tls12VerifyData",
+                "args": [
+                  {
+                    "int": 48
+                  },
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "bool": true
+                  },
+                  {
+                    "var": "h"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "tls12VerifyData",
+                "args": [
+                  {
+                    "int": 32
+                  },
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "bool": false
+                  },
+                  {
+                    "op": "slice",
+                    "args": [
+                      {
+                        "var": "h"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-FIN-HASH",
+      "title": "a transcript hash of any length but the hash's own is refused",
+      "covers": ["R-FIN-NULL"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 32
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 32
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": true
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 48
+                  }
+                ]
+              },
+              {
+                "op": "isNull",
+                "args": [
+                  {
+                    "call": "tls12VerifyData",
+                    "args": [
+                      {
+                        "int": 48
+                      },
+                      {
+                        "var": "m"
+                      },
+                      {
+                        "bool": false
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-FIN-HASH-LENGTH",
+      "title": "a hash length that names no hash is refused, with a transcript hash of that length",
+      "covers": ["R-FIN-NULL"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 48
+        },
+        {
+          "name": "h",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 72
+        }
+      ],
+      "where": {
+        "op": "and",
+        "args": [
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "int": 32
+              }
+            ]
+          },
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "int": 48
+              }
+            ]
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "tls12VerifyData",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "h"
+                  }
+                ]
+              },
+              {
+                "var": "m"
+              },
+              {
+                "bool": true
+              },
+              {
+                "var": "h"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "tls12KeysInto",
+      "reason": "which writes the keys and IVs into four caller arrays and answers only whether it did; no vector or property reads four arrays a call wrote, so tests/link/net_tls12_prf holds the label, the order of the randoms, the bytes and the split"
+    },
+    {
+      "name": "tls12SuiteHashLength",
+      "reason": "a table of the hash each cipher suite names, from RFC 5288, 5289 and 7905 and not from these two RFCs; tests/link/net_tls12_prf holds each entry"
+    },
+    {
+      "name": "tls12SuiteKeyLength",
+      "reason": "a table of key lengths from the same RFCs, held by the same test"
+    },
+    {
+      "name": "tls12SuiteIvLength",
+      "reason": "a table of IV lengths from the same RFCs, held by the same test"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 151,
+      "reason": "Equivalent: a label is UTF-8, so a character outside ASCII is two or more adjacent bytes above 0x7f, and a scan that starts at the second byte or takes every other one still meets one. A string that is not UTF-8 is refused by tests/link/net_tls12_prf's \"a label with a high byte first\" and \"second\"."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 152,
+      "reason": "Not equivalent, and out of a vector's reach: only a label holding U+007F tells the two apart, and a vector's string holds no control character. tests/link/net_tls12_prf's \"a label ending in the last ASCII character\" kills it."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 180,
+      "reason": "Equivalent: the line before has refused every hash length but 32 and 48. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 181,
+      "reason": "Equivalent: the lines before have refused every hash length but 32 and 48. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 192,
+      "reason": "Equivalent: labelSeed is labelLength + seedLength bytes long, so k < labelLength ends the loop first. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 202,
+      "reason": "Equivalent: at starts at 0 and is a multiple of 32 or 48, and length is at most 1024, so at < length decides alone. A round past the end writes nothing: tryCopyBytes copies no byte for a count of 0 and refuses a negative one."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 204,
+      "reason": "The wipe clears the previous link of the chain, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 209,
+      "reason": "Equivalent: when left is hashLength the two arms are the same number."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 210,
+      "reason": "The wipe clears the block, copied into the output by then, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 212,
+      "reason": "The wipe clears the last link of the chain, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 213,
+      "reason": "The wipe clears the HMAC's input, which no output reads. No check counts this module's wipes: TLS12-1 in docs/security/tls12.md."
+    }
+  ]
+}
