@@ -96,10 +96,16 @@ const CHOSEN: i32 = 14
 /** The frames updated. */
 const STEPS: i32 = 15
 
-/** The fingers down: each one's id, or -1 for a free slot, and where it is. */
+/** Each touch slot: UP, DOWN or IDLE, the finger it last held, and where that was. */
+const FINGER = new Int32Array(GFX_TOUCHES)
 const FINGER_ID = new Int32Array(GFX_TOUCHES)
 const FINGER_X = new Float64Array(GFX_TOUCHES)
 const FINGER_Y = new Float64Array(GFX_TOUCHES)
+
+const UP: i32 = 0
+const DOWN: i32 = 1
+/** On the glass, but pressed while the window was not in front: it does nothing. */
+const IDLE: i32 = 2
 
 /** Which spheres are to glow, 1 or 0, and how much each does now. */
 const WANTED = new Float64Array(COURTYARD_SPHERES)
@@ -122,12 +128,18 @@ const PLAY = new Float64Array(400)
 const PLAYED = new Int32Array(1)
 
 /** Forgets every press, so what is still down moves nothing until it is pressed again. */
-const letGo = (): void => {
+const letGo = (input: GfxInput): void => {
   STATE[MOUSE_DOWN] = 0.0
   STATE[MOUSE_CLICK] = 0.0
   STATE[TAPPING] = 0.0
-  for (let i: i32 = 0; i < FINGER_ID.length; i = i + 1) {
-    FINGER_ID[i] = -1
+  for (let i: i32 = 0; i < input.touches.length && i < FINGER.length; i = i + 1) {
+    if (i < FINGER_ID.length && i < FINGER_X.length && i < FINGER_Y.length) {
+      const t = input.touches[i]
+      FINGER[i] = t.down ? IDLE : UP
+      FINGER_ID[i] = t.id
+      FINGER_X[i] = toF64(t.x)
+      FINGER_Y[i] = toF64(t.y)
+    }
   }
 }
 
@@ -136,7 +148,6 @@ export const courtyardRunSetup = (): void => {
   STATE[READY] = courtyardSetup() ? 1.0 : 0.0
   STATE[STEPS] = 0.0
   STATE[CHOSEN] = 0.0
-  letGo()
   for (let i: i32 = 0; i < WANTED.length && i < GLOWS.length; i = i + 1) {
     WANTED[i] = 0.0
     GLOWS[i] = 0.0
@@ -162,7 +173,7 @@ export const courtyardRunFrameMs = (ms: f64): boolean => {
  * Takes the input `--play` pushes as the frames go by.
  *
  * @param text events of five numbers with commas between all of them: the
- * frame, from 0; what happens (0 to 2 the left button pressed, moved, let go;
+ * frame, from 1; what happens (0 to 2 the left button pressed, moved, let go;
  * 3 the wheel, by y pixels; 4 to 6 a finger pressed, moved, let go); the
  * finger's id; then x and y in pixels
  * @returns false, and nothing taken, when it is not whole events of numbers,
@@ -287,21 +298,11 @@ const choose = (x: f64, y: f64): void => {
   }
 }
 
-/** The slot of the finger `id`, or -1 when it is not down. */
-const slotOf = (id: i32): i32 => {
-  for (let i: i32 = 0; i < FINGER_ID.length; i = i + 1) {
-    if (FINGER_ID[i] === id) {
-      return i
-    }
-  }
-  return -1
-}
-
 /** How many fingers are down. */
 const fingersDown = (): i32 => {
   let count: i32 = 0
   for (let i: i32 = 0; i < FINGER_ID.length; i = i + 1) {
-    count = count + (FINGER_ID[i] >= 0 && count <= i ? 1 : 0)
+    count = count + (FINGER[i] === DOWN && count <= i ? 1 : 0)
   }
   return count
 }
@@ -309,8 +310,8 @@ const fingersDown = (): i32 => {
 /** How far apart the fingers down are, when there are two; 0 otherwise. */
 const apart = (): f64 => {
   let first: i32 = -1
-  for (let i: i32 = 0; i < FINGER_ID.length && i < FINGER_X.length && i < FINGER_Y.length; i = i + 1) {
-    if (FINGER_ID[i] >= 0) {
+  for (let i: i32 = 0; i < FINGER.length && i < FINGER_X.length && i < FINGER_Y.length; i = i + 1) {
+    if (FINGER[i] === DOWN) {
       if (first < 0 || first >= FINGER_X.length || first >= FINGER_Y.length) {
         first = i
       } else {
@@ -321,27 +322,21 @@ const apart = (): f64 => {
   return 0.0
 }
 
-/** A finger went down, moved or was let go. */
-const finger = (id: i32, action: i32, x: f64, y: f64): void => {
-  if (action === ACTION_PRESS) {
-    // A touch screen's press comes as the mouse's too, and first: the finger
-    // takes over.
-    STATE[MOUSE_DOWN] = 0.0
-    STATE[TAPPING] = fingersDown() === 0 ? 1.0 : 0.0
-    STATE[TAP_X] = x
-    STATE[TAP_Y] = y
-  }
-  const at: i32 = action === ACTION_PRESS && slotOf(id) < 0 ? slotOf(-1) : slotOf(id)
-  if (at < 0 || at >= FINGER_ID.length || at >= FINGER_X.length || at >= FINGER_Y.length) {
+/** The finger in slot `at` went down, moved or was let go. */
+const finger = (at: i32, action: i32, x: f64, y: f64): void => {
+  if (at < 0 || at >= FINGER.length || at >= FINGER_X.length || at >= FINGER_Y.length) {
     return
   }
+  const count: i32 = fingersDown()
   if (action === ACTION_PRESS) {
-    FINGER_ID[at] = id
+    STATE[TAPPING] = count === 0 ? 1.0 : 0.0
+    STATE[TAP_X] = x
+    STATE[TAP_Y] = y
+    FINGER[at] = DOWN
     FINGER_X[at] = x
     FINGER_Y[at] = y
     return
   }
-  const count: i32 = fingersDown()
   const before: f64 = count === 2 ? apart() : 0.0
   if (count === 1) {
     STATE[DRAG_X] = STATE[DRAG_X] + x - FINGER_X[at]
@@ -357,12 +352,58 @@ const finger = (id: i32, action: i32, x: f64, y: f64): void => {
     STATE[TAPPING] = 0.0
   }
   if (action === ACTION_RELEASE) {
-    FINGER_ID[at] = -1
+    FINGER[at] = UP
     if (STATE[TAPPING] !== 0.0) {
       STATE[TAPPING] = 0.0
       choose(x, y)
     }
   }
+}
+
+/** An idle finger in slot `at` is still down, or has been lifted at a pixel. */
+const idle = (at: i32, down: boolean, x: f64, y: f64): void => {
+  if (at >= 0 && at < FINGER.length && at < FINGER_X.length && at < FINGER_Y.length) {
+    FINGER[at] = down ? IDLE : UP
+    FINGER_X[at] = x
+    FINGER_Y[at] = y
+  }
+}
+
+/**
+ * Follows the touches the input holds, which come as slots and not as events.
+ *
+ * @returns whether a finger was down at any time in the frame
+ */
+const fingers = (input: GfxInput): boolean => {
+  let any: boolean = fingersDown() > 0
+  for (let i: i32 = 0; i < input.touches.length && i < FINGER_ID.length && i < FINGER.length; i = i + 1) {
+    const t = input.touches[i]
+    const x: f64 = toF64(t.x)
+    const y: f64 = toF64(t.y)
+    const same: boolean = FINGER_ID[i] === t.id
+    if (FINGER[i] !== UP && !same) {
+      // One finger was lifted and another put down between two frames.
+      if (FINGER[i] === DOWN && i < FINGER_X.length && i < FINGER_Y.length) {
+        finger(i, ACTION_RELEASE, FINGER_X[i], FINGER_Y[i])
+      }
+      FINGER[i] = UP
+    }
+    if (FINGER[i] === IDLE) {
+      idle(i, t.down, x, y)
+    } else if (FINGER[i] === DOWN) {
+      finger(i, t.down ? ACTION_MOVE : ACTION_RELEASE, x, y)
+    } else if (t.down) {
+      finger(i, ACTION_PRESS, x, y)
+      any = true
+    } else if (i < FINGER_X.length && i < FINGER_Y.length && (!same || x !== FINGER_X[i] || y !== FINGER_Y[i])) {
+      // A slot that is up and has changed held a tap shorter than the frame.
+      finger(i, ACTION_PRESS, x, y)
+      finger(i, ACTION_RELEASE, x, y)
+      any = true
+    }
+    FINGER_ID[i] = t.id
+  }
+  return any
 }
 
 /** Follows the mouse to a pixel while its button is down. */
@@ -379,14 +420,12 @@ const mouseTo = (x: f64, y: f64): void => {
 /** The left button went down, moved or was let go. */
 const mouse = (action: i32, x: f64, y: f64): void => {
   if (action === ACTION_PRESS) {
-    if (fingersDown() === 0) {
-      STATE[MOUSE_DOWN] = 1.0
-      STATE[MOUSE_CLICK] = 1.0
-      STATE[MOUSE_X] = x
-      STATE[MOUSE_Y] = y
-      STATE[MOUSE_FROM_X] = x
-      STATE[MOUSE_FROM_Y] = y
-    }
+    STATE[MOUSE_DOWN] = 1.0
+    STATE[MOUSE_CLICK] = 1.0
+    STATE[MOUSE_X] = x
+    STATE[MOUSE_Y] = y
+    STATE[MOUSE_FROM_X] = x
+    STATE[MOUSE_FROM_Y] = y
   } else if (STATE[MOUSE_DOWN] !== 0.0) {
     mouseTo(x, y)
     if (action === ACTION_RELEASE) {
@@ -403,30 +442,23 @@ const follow = (input: GfxInput): void => {
   STATE[DRAG_X] = 0.0
   STATE[DRAG_Y] = 0.0
   STATE[ZOOM] = Math.exp(input.wheelY * WHEEL)
-  if (!input.focused) {
-    letGo()
+  if (!input.focused || STATE[STEPS] === 1.0) {
+    letGo(input)
+    return
+  }
+  if (fingers(input)) {
+    // A window gives a touch screen's first finger as the mouse too.
+    STATE[MOUSE_DOWN] = 0.0
     return
   }
   const events = input.step.events
   for (const e of events) {
-    if (e.type === GFX_EVENT_TOUCH) {
-      finger(e.button, e.action, toF64(e.x), toF64(e.y))
-    } else if (e.type === EVENT_MOUSE && (e.button === MOUSE_LEFT || e.action === ACTION_MOVE)) {
+    if (e.type === EVENT_MOUSE && (e.button === MOUSE_LEFT || e.action === ACTION_MOVE)) {
       mouse(e.action, toF64(e.x), toF64(e.y))
     }
   }
   if (STATE[MOUSE_DOWN] !== 0.0) {
     mouseTo(toF64(input.mouseX), toF64(input.mouseY))
-  }
-  // A finger whose release never came is dropped once no finger is down.
-  let down: boolean = false
-  for (const touch of input.touches) {
-    down = down || touch.down
-  }
-  if (!down) {
-    for (let i: i32 = 0; i < FINGER_ID.length; i = i + 1) {
-      FINGER_ID[i] = -1
-    }
   }
 }
 
