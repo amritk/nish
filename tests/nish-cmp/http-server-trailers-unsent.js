@@ -12,6 +12,7 @@ const SHORT_BODY = [
   "main.ll",
   "net_tls_record_common_bytes.ll",
   "record.ll",
+  "std_bytes.ll",
   "taken.ll",
   "zlib.ll",
 ]
