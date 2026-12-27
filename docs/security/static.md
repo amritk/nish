@@ -24,8 +24,8 @@ length is read inside its span and answers 200, 206, 304 or 416, never more
 than the file (STATIC-5, STATIC-6). The cache's memory is bounded by limits
 the program sets, and a file whose size or modification time moved is read
 again (STATIC-7, STATIC-8). The file bytes that responses hold at one time are
-bounded (STATIC-16, Medium, fixed); the buffers they leave behind are not
-(STATIC-17, Medium, open). One Low finding was fixed: a cache limit past 2^30
+bounded (STATIC-16, Medium, fixed), and so is the memory they leave behind
+(STATIC-17, Medium, fixed). One Low finding was fixed: a cache limit past 2^30
 could overflow the slot's size (STATIC-13). Four Low findings are left
 open: a file that shrinks, or whose read fails, while it is sent, its
 missing bytes sent as zeros (STATIC-9), a link swapped
@@ -64,7 +64,7 @@ limits are the program's: out of range, they fail closed.
 STATIC-1 to STATIC-8 are the shapes an attacker's request can take, each
 checked and found to hold; they are recorded so that the audit can see what
 was tried, and are not counted in the index. STATIC-9 to STATIC-12
-and STATIC-17 are open; STATIC-13 to STATIC-16 are fixed.
+are open; STATIC-13 to STATIC-17 are fixed.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ and STATIC-17 are open; STATIC-13 to STATIC-16 are fixed.
 | STATIC-14 | Low | `staticIfRange` | `If-Range` with the `Last-Modified` text kept the range for a file changed within the same second as that date, so a client resuming a download could join the bytes of two versions. | **Fixed.** A date is a validator only when it parses to the file's `Last-Modified` second and that second ended a second or more ago (RFC 9110 §13.1.5); otherwise the whole file is sent. Before: the range was sent. After: `If-Range with the date of a file changed this second: the whole file`. |
 | STATIC-15 | Low | `StaticFiles` (constructor) | The files kept the program's `StaticLimits` by reference, so raising `maxEntries` or `maxPath` after construction walked the cache past the arrays sized for the old values, a panic, and changing `precompressed` changed what was served. A program's change, not a client's. | **Fixed.** The constructor keeps a copy, within its ranges. Before: the cache indexed past its slots. After: `main` changes `maxEntries`, `maxPath` and `precompressed` after the files are made, and every check after it, `a tie goes to br` among them, still passes. |
 | STATIC-16 | Medium | `serve`, `tryServeHandler`, `staticPlan` | The file bytes that responses hold for clients which have not taken them must stay within a bound the program sets. | **Fixed.** Each response counts its whole body on its server from the moment it starts (`HttpServer.holdBody`, `HttpHandler.holdBody`), and the count comes off as its request goes back to the pool, however the response ended (HTTPSRV-37 in [http-server.md](http-server.md), HANDLER-19 in [handler.md](handler.md)). `staticPlan` answers 503, with the file closed unread, when a body would take the count past `StaticLimits.maxWaitingBytes` (256 MiB by default). With nothing counted a body of any length is sent, so the bound is the larger of the limit and one body. A `HEAD`, a 304, a 404, a 416 and the 503 itself count nothing. The count is the server's, so every `StaticFiles` it serves shares it. What this costs: clients that read slowly can keep the count at the limit, and other file requests are answered 503 until one of them ends; `idleTimeout` ends a client that takes nothing, on every version but HTTP/3 (HTTPSRV-38). Before: every request for a file was read and held, whatever was held already. After: `link/net_static_slow_reader`, on HTTP/1.1, on h2c and through `HttpHandler`; the lines are under "Properties verified". |
-| STATIC-17 | Medium | `serve`, `serveHandler`, `tryServeHandler` | The memory that sent bodies leave behind must be bounded too. | **Open.** STATIC-16 bounds the bytes held at one time, not the process's memory over its life: a request keeps the largest buffer it has had when it goes back to the pool, and a program has no way to free it, so once large files have gone out through many requests the memory kept can approach the pool (`HttpServerLimits.requests`, or the handler's `slots`) times the largest file, or twice that, since a reused buffer that is too small at least doubles. Measured with a limit of 64,000,000 bytes and files of 60,000,000: seven clients at once held 61 MiB, and seven rounds that each used another request ended at 465 MiB, with the count never past 60,420,000. A smaller pool, or keeping large files off the server, lowers it. |
+| STATIC-17 | Medium | `serve`, `serveHandler`, `tryServeHandler` | The memory that sent bodies leave behind must be bounded too. | **Fixed.** The bytes a response has not sent wait in blocks of 16,384 bytes that every response of one server shares (HTTPSRV-41 in [http-server.md](http-server.md), HANDLER-24 in [handler.md](handler.md)). A block goes back as its last byte is sent, and all of a response's blocks go back when it ends, however it ends. A block is made only when none is free, so the server keeps as many as were ever in use at once: at most the bytes that waited then, and under two blocks more for each response that waited, 32 MiB at the default 1024 requests. The kept blocks serve later responses and are not returned to the operating system. A body the program itself writes waits in the same blocks, but only `holdBody` counts bytes, so `maxWaitingBytes` does not limit it. Before: a request kept the largest buffer it had needed, and a program has no way to free one, so the memory kept could approach the pool (`HttpServerLimits.requests`, or the handler's `slots`) times the largest file, or twice that. After one file of 60,000,000 bytes, six more over HTTP/1.1 grew the process by 352,856 KiB, and nineteen clients that left in the middle of one by 3,352,888 KiB. After: 1,592 KiB and 1,988 KiB. `link/net_static_memory_rounds` pins it with files of 16,000,000 bytes on HTTP/1.1, on h2c and through `HttpHandler`; 12 of its lines fail without the fix, and are under "Properties verified". |
 
 Recorded as decisions, not findings: a file of 2 GiB or more is a 404, since
 a carrier's body length is an `i32`; dotfiles are refused, `.well-known`
@@ -151,6 +151,11 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
   `TLS: after idleTimeout, its bytes are given back, though it went on sending`,
   and for a drain `one is given back with its client`, `and is given back, its connection closed`;
   for h2c also `a stream's file is counted until it is reset`, `after a connection error, its bytes are given back`.
+- **Memory after bodies are sent** (STATIC-17): lines of
+  `tests/link/net_static_memory_rounds/expected.out`, each for `HTTP/1.1`, `h2c` and `HttpHandler`:
+  `/static/big.txt: and the first one's memory serves the rest` for a file, `/made: and the first one's memory serves the rest`
+  for a body the program writes, and `and what waited on it is given back` for `client gone`, `idle timeout` and `client gone after the end`.
+  Each fails when the process grows by as much as one body.
 - **The cache** (STATIC-7, STATIC-8): `a file past the cache streams whole`, `data.json served, and cached`,
   `again from the cache`, `changed file: rewritten, the new bytes are served`, `changed file: with a new ETag`,
   `changed file: rewritten at the same size, the new bytes are served`, `changed file: at the same size, with a new ETag`,

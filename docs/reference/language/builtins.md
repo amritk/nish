@@ -608,14 +608,33 @@ module of the package by default, the `"nish".noPanic` list under
 as `unchecked` sites with `"allowed": true`, because they cannot panic and
 the import has already said, at the top of the module, that an index out of
 range is the author's to rule out ([The no-panic scope](semantics-decisions/the-no-panic-scope.md),
-`deny_panics_unsafe`). `readCString` and `readStruct` are not: each tests
-its pointer for `NULL`, an `ffi-null` site no proof removes
+`deny_panics_unsafe`). It needs no flag, and it warns in the root package
+(next). `readCString` and `readStruct` are not: each tests its pointer for `NULL`, an `ffi-null` site no proof removes
 (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
 `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
 refuses a call to either. `readCBytes` is an `array-length` site, which a
 literal count or a guard on it proves away
 (`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
 `wrapping*` three are not sites at all: they are defined for every pair.
+
+**Importing a function that can break memory warns** (NL9032). The six are
+`uncheckedGet`, `uncheckedSet`, `readCString`, `readStruct`, `readCBytes` and
+`writeCBytes`. Each import statement that names one gets one performance
+warning, at the statement, whether or not the module calls it. The warning
+lists the ones it names, by the name `nish:unsafe` exports them under, and
+says what can go wrong with each (`unsafe_import_warns`,
+`perf_unsafe_import`):
+`` `uncheckedGet` is unsafe: nothing checks its index, so a wrong one reads memory the array does not own ``.
+Nothing is refused and the exit code does not move; `--no-warn-performance`
+silences it with the rest of its class, and `--deny unsafe` is what refuses a
+program that calls one.
+
+**Nothing else about `nish:unsafe` warns.** The `wrapping*` three and `cErrno`
+cannot break memory and never do
+(`unsafe_import_quiet`). Only a module of the root package warns: the
+standard library is silent, and so is a dependency, which cannot reach
+`unsafe` without the root package's grant ([The capability
+policy](#the-capability-policy), `caps_dep_unsafe_import`).
 
 **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
 the store** `xs[i]` and `xs[i] = v` are, less the check: a call moves no
@@ -5953,7 +5972,8 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
   `nish:unsafe` export anywhere in its closure
   (`tests/link/caps_policy_deny_unsafe`) — and never allowed: the import is
   the opt-in, so an allowlist does not refuse it and `--allow unsafe` is a
-  usage error.
+  usage error. In the root package, an import that names a function that can
+  break memory warns (NL9032).
 - `unsafe` travels like every other capability — to each caller, however far
   up, and to the module and package above it, including a dependency that
   imports `nish:unsafe` when the entry package does not — and keeps a program
