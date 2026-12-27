@@ -315,7 +315,8 @@ then an index into a column, which is harder to follow than a field, so keep
 it to the tables that are hot. `uncheckedGet` and `uncheckedSet` from
 `nish:unsafe` skip the bounds check there; an index out of range is then
 undefined behaviour rather than a compile error or a stopped program, so they belong in that
-table's code and nowhere else. The programs and the full measurements are in
+table's code and nowhere else. The compiler warns where your package imports
+either, to say so. The programs and the full measurements are in
 [the benchmark](https://github.com/amritk/nish/tree/main/bench/wp48-refs).
 
 <a id="freeing-a-batch-yourself-using-a--arena" style="scroll-margin-top: 65px"></a>

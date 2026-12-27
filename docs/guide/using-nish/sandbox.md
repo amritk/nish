@@ -199,6 +199,11 @@ every field Nish reads, with each error a mistake in it gets, and
 records what each dependency reaches, so an upgrade that reaches something
 new stops the build.
 
+A granted `unsafe` is silent. The compiler only ever warns about an import of a
+function of `nish:unsafe` that can break memory, such as `uncheckedGet`, in your
+own package, never in a dependency. The grant is where you accept it for a
+dependency.
+
 ## Narrowing what a dependency is granted
 
 The specification's rules are in

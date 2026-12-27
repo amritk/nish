@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1149
+export const RULE_COUNT: i32 = 1150
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -2367,6 +2367,8 @@ const performanceRules = (): string[] => [
   "NL9008",
   "is not proven to be in range for",
   "NL9007",
+  "` is unsafe: nothing checks ",
+  "NL9032",
   "is not provably within",
   "NL9009",
   "is at or beyond the",
