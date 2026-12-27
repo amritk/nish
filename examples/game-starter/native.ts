@@ -1,9 +1,10 @@
 // game.ts in a window of its own, through nish/gfx: the same init, step and
 // draw the page calls, run by runApp at 60 steps a second. Each step moves the
 // window's key, mouse and focus records from nish/gfx/input's ring onto
-// nish/host/game's, whose records have the same seven words, so game.ts reads
-// its keys exactly as it does in the browser; a pointer's pixel is scaled from
-// the window to the frame. Each frame copies the frame game.ts painted into
+// nish/host/game's, whose records are the first seven of the window's eight
+// words (the eighth is when the event happened), so game.ts reads its keys
+// exactly as it does in the browser; a pointer's pixel is scaled from the
+// window to the frame. Each frame copies the frame game.ts painted into
 // nish/gfx/framebuffer, which runApp stretches over the window. The game is
 // silent here: its sounds are queued for a page that never drains them.
 //
@@ -32,9 +33,9 @@ const CLOCK = new Float64Array(1)
 
 /** Moves the window's key, mouse and focus records onto the game's ring; the rest are dropped. */
 const forwardInput = (): void => {
-  const record: i32[] = [0, 0, 0, 0, 0, 0, 0]
+  const record: i32[] = [0, 0, 0, 0, 0, 0, 0, 0]
   while (ringSize(GFX_INPUT) >= GFX_EVENT_WORDS) {
-    for (let i: i32 = 0; i < 7; i++) {
+    for (let i: i32 = 0; i < GFX_EVENT_WORDS; i++) {
       record[i] = ringShift(GFX_INPUT)
     }
     const type: i32 = record[0]

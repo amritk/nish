@@ -1,18 +1,14 @@
-// WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports in a build a page loads: its JavaScript would
-// take a `File` and never close it. A C host may (WP99 S15,
-// `tests/interop/header-handles`).
-declare function file_open(): CPtr
-declare function file_close(p: CPtr): i32
-
+// WP89 S5a: a handle class is exported between Nish modules, never across the
+// entry module's exports in a build a page loads, here one with `--emit-dts`
+// and no wasm target: its JavaScript would take a `File` and never close it.
+// A page links no C, so the class has no `declare function` to open or close
+// with and is refused for that too; the refusal pinned here is the export's.
 export class File {
-  readonly p: CPtr
+  readonly p: CPtr | null
   constructor() {
-    this.p = file_open()
+    this.p = null
   }
-  [Symbol.dispose](): void {
-    file_close(this.p)
-  }
+  [Symbol.dispose](): void {}
 }
 
 export const main = (): i32 => {

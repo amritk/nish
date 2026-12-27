@@ -5153,35 +5153,35 @@ function refuseHeaderNameClashes(compilation: Compilation, fns: ExternalFunction
   local +22:14 unit: ModuleUnit (const)
   local +23:11 structs: StructInfo[] (const)
   callee +23:21 filter<StructInfo, (info) => ...> -> @nish.filter$$StructInfo$fn.30.refuseHeaderNameClashes$arrow2
-  callee +24:33 StringSet.has -> @StringSet.has
-  local +26:11 tags: string[] (const)
-  callee +26:18 map<StructInfo, string, (info) => ...> -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow3
-  callee +26:40 cStructName -> @cStructName
-  local +27:9 s: i32 (let)
-  callee +29:7 noteOwner -> @noteOwner
-  local +33:14 e: HeaderEnum (const)
-  callee +33:19 headerEnums -> @headerEnums
-  local +34:11 name: string (const)
-  callee +34:18 cEnumName -> @cEnumName
-  local +35:11 at: Node (const)
-  callee +36:10 claimName -> @claimName
-  local +39:16 member: string (const)
-  callee +41:10 claimName -> @claimName
-  callee +41:53 cEnumMember -> @cEnumMember
-  local +49:16 unit: ModuleUnit (const)
-  local +50:13 defined: FunctionSig[] (const)
-  local +51:13 names: string[] (const)
-  callee +51:21 map<FunctionSig, string, (sig) => ...> -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow4
-  callee +51:42 cFunctionName -> @cFunctionName
-  local +52:11 n: i32 (let)
-  callee +54:9 noteOwner -> @noteOwner
-  local +59:9 frees: string[] (const)
-  callee +59:17 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow5
-  callee +59:36 cFunctionName -> @cFunctionName
-  callee +59:50 handleFreeSymbol -> @handleFreeSymbol
-  local +62:11 h: HeaderRecord (const)
-  local +63:11 at: Node (const)
-  callee +64:10 claimName -> @claimName
+  callee +23:86 StringSet.has -> @StringSet.has
+  local +24:11 tags: string[] (const)
+  callee +24:18 map<StructInfo, string, (info) => ...> -> @nish.map$$StructInfo$str$fn.30.refuseHeaderNameClashes$arrow3
+  callee +24:40 cStructName -> @cStructName
+  local +25:9 s: i32 (let)
+  callee +27:7 noteOwner -> @noteOwner
+  local +31:14 e: HeaderEnum (const)
+  callee +31:19 headerEnums -> @headerEnums
+  local +32:11 name: string (const)
+  callee +32:18 cEnumName -> @cEnumName
+  local +33:11 at: Node (const)
+  callee +34:10 claimName -> @claimName
+  local +37:16 member: string (const)
+  callee +39:10 claimName -> @claimName
+  callee +39:53 cEnumMember -> @cEnumMember
+  local +47:16 unit: ModuleUnit (const)
+  local +48:13 defined: FunctionSig[] (const)
+  local +49:13 names: string[] (const)
+  callee +49:21 map<FunctionSig, string, (sig) => ...> -> @nish.map$$FunctionSig$str$fn.30.refuseHeaderNameClashes$arrow4
+  callee +49:42 cFunctionName -> @cFunctionName
+  local +50:11 n: i32 (let)
+  callee +52:9 noteOwner -> @noteOwner
+  local +57:9 frees: string[] (const)
+  callee +57:17 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.30.refuseHeaderNameClashes$arrow5
+  callee +57:36 cFunctionName -> @cFunctionName
+  callee +57:50 handleFreeSymbol -> @handleFreeSymbol
+  local +60:11 h: HeaderRecord (const)
+  local +61:11 at: Node (const)
+  callee +62:10 claimName -> @claimName
 function noteOwner(owners: Map<string, string>, ident: string, source: string): void -> @noteOwner
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Map$str$str.insertAt
@@ -5576,7 +5576,7 @@ function (info) => ...(info: StructInfo, layouts: StringSet): boolean -> @refuse
   pointer info: size=224 writesThrough=false captured=false
   pointer layouts: size=8 writesThrough=false captured=false passedTo=StringSet.has#0
   stackSites=0 stackLocals=0
-  callee +0:33 StringSet.has -> @StringSet.has
+  callee +0:86 StringSet.has -> @StringSet.has
 function (info) => ...(info: StructInfo): string -> @refuseHeaderNameClashes$arrow3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cStructName
