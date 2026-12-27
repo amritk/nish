@@ -9198,7 +9198,7 @@ C function.
 
 **The type is written, and is what C declared**: `i8`, `i16`, `i32`, `i64`,
 `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
-`declare class`, either pointer with `| null`, or a `declare class` with
+`declare class`, either pointer with `| null`, a `CAddress`, or a `declare class` with
 fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
 writes it from the header.
 
@@ -9222,6 +9222,36 @@ the only pair: a plain `Point`, a `| null` or a third member is refused
 is never `declare let`. Its layout stays in its module, so an `export` of the
 variable is refused: export a function that returns the field.
 
+**A `CAddress` declares a C array, and reads as the address of its first
+element.** `declare const sqlite3_version: CAddress` is C's `extern const char
+sqlite3_version[];`. The name is a `CPtr` that is never `null`, and reading it
+loads nothing: a C array has no pointer stored anywhere, only its own bytes,
+so `declare const sqlite3_version: CPtr` would read the first eight characters
+as an address (`tests/cases/ffi_address`,
+[cookbook](IR_COOKBOOK.md#declare-const-x-caddress-a-c-array)):
+
+```ts
+import { readCString } from "nish:unsafe"
+
+declare const sqlite3_version: CAddress
+
+console.log(readCString(sqlite3_version)) // 3.54.1
+```
+
+```llvm
+@sqlite3_version = external global [0 x i8]
+  %0 = bitcast [0 x i8]* @sqlite3_version to i8*
+```
+
+It is passed to any C function that takes a `CPtr`, and its elements are read
+with `readCString`, which tests its argument for `NULL` and so needs a build
+with `--allow-panics`, or with `readCBytes` and a length this program knows: the
+declaration carries no length, and nothing checks the one it is given.
+`CAddress` is written there and nowhere else: as a parameter, a result, a
+field, a local or a `declare let`, or with `| null`, it is NL2942, and
+assigning to the variable is NL2943, because an array in C is not assigned to
+either. It is exported and imported as the variables below are.
+
 Every other variable is exported and imported like a `declare function`, under
 its own name or with `as`, and an importing module reads the same symbol.
 **Only the module that declares a variable writes it**, as a TypeScript import
@@ -9237,14 +9267,16 @@ A read or a write charges `ffi` to the function that makes it, so
 
 | Refused | Code | Case |
 | --- | --- | --- |
-| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32` |
+| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32`, `ffi_address_wasm32` |
 | `errno` | NL2921 | `ffi_global_errno`, `reject_ffi_errno_let` |
 | no type annotation | NL2922 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
 | an initialiser: C defines the first value | NL2923 | `ffi_global_initialiser` |
 | a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
 | an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
-| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
+| `CAddress` anywhere but the type of a `declare const` | NL2942 | `ffi_address_misplaced`, `ffi_address_local` |
+| an assignment to a `CAddress`, imported or not | NL2943 | `ffi_address_write`, `ffi_address_import_write` |
+| any other type: a Nish array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
 | a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
 | a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
 | an `export` of a struct variable | NL2930 | `ffi_global_struct_export` |
@@ -9252,7 +9284,7 @@ A read or a write charges `ffi` to the function that makes it, so
 | a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
 | a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
 | `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
-| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs`, `ffi_address_two_types` |
 | a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
 
 **A program with threads reads a C variable and never writes one.** Nothing in
@@ -9450,11 +9482,19 @@ export const main = (): void => {
   the pointers it holds, such as a user-data argument or `sqlite3_exec`'s
   row arrays. A function never passed as a callback still refuses one
   (`reject_ffi_pointer_param`).
-- **The parameter type is C's.** The parameter of the `declare function`
-  that takes the callback is never `| null`, and its function type takes
-  scalars or `CPtr` and returns a scalar or `void` (no function this program
-  defines may return a `CPtr`), which is all C passes a function pointer it
-  calls: anything else is NL2882
+- **`null` where the declaration allows it.** A parameter written
+  `((i: i32) => void) | null` takes a function's name or `null`, and C is
+  given `NULL` for the second (`tests/cases/c_callback_null`). A call that
+  passes `null` registers nothing: it moves no counter and is no
+  `ffi-callback` site. `nish c-import` writes `| null` for a parameter the
+  header marks `_Nullable`. At a parameter written without it, `null` is
+  NL2941 (`c_callback_reject_null`): C may call the pointer without testing
+  it. A variable of the nullable type is NL2881, as any variable is
+  (`c_callback_reject_nullable_variable`).
+- **The parameter type is C's.** The function type of the `declare
+  function`'s parameter takes scalars, `CPtr` or `CPtr | null` and returns a
+  scalar or `void` (no function this program defines may return a `CPtr`),
+  which is all C passes a function pointer it calls: anything else is NL2882
   (`c_callback_reject_signature`).
 - **Only a name.** An arrow, even one that captures nothing, is NL2877
   (`c_callback_reject_arrow`) and one that captures is NL2878
@@ -10067,7 +10107,7 @@ switch (node.kind) {
 - **A clause does not run into the next one.** A clause that has a statement
   and another clause after it must terminate (see
   [Termination](#termination-definite-return-and-unreachable-code)), or it is
-  NL2941, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
+  NL2944, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
   or `return` `` (`tests/cases/reject_switch_fallthrough`, into and out of a
   `default` in `reject_switch_fallthrough_default` and
   `reject_switch_fallthrough_from_default`, a block body in
@@ -21335,7 +21375,7 @@ A `default` in any place, an empty case group, `return` from a case, `break`
 and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
 loop mean what they mean in Node, and the discriminant is run once, before the
 first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
-into the next one is NL2941, as in an integer switch
+into the next one is NL2944, as in an integer switch
 (`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict

@@ -1673,6 +1673,10 @@ export const releaseChecksSections = async () => {
             .readdirSync(path.join(root, "runtime", "sqlite"))
             .filter((f) => /\.[ch]$|^LICENSE/.test(f))
             .map((f) => `runtime/sqlite/${f}`),
+          // The C library of a page that links C, which build.sh compiles into it, with
+          // the headers and the import check beside it.
+          "runtime/page-libc.c",
+          ...fs.readdirSync(path.join(root, "runtime", "page-libc")).map((f) => `runtime/page-libc/${f}`),
           "runtime/nish.h",
           "runtime/nish.d.ts",
           "runtime/nish.mjs",

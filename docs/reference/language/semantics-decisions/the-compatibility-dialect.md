@@ -216,7 +216,7 @@ A `default` in any place, an empty case group, `return` from a case, `break`
 and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
 loop mean what they mean in Node, and the discriminant is run once, before the
 first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
-into the next one is NL2941, as in an integer switch
+into the next one is NL2944, as in an integer switch
 (`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict

@@ -30,8 +30,9 @@ def load_iri():
 sys.dont_write_bytecode = True  # leave no __pycache__ in specs/
 iri = load_iri()
 PCT_ENCODED = iri.uri.PCT_ENCODED
+# §2.1 as erratum 6937 (Verified) corrects it: %x26-3B, which holds the apostrophe.
 LITERALS = (
-    r"(?:[\x21\x23\x24\x26\x28-\x3b\x3d\x3f-\x5b\x5d\x5f\x61-\x7a\x7e"
+    r"(?:[\x21\x23\x24\x26-\x3b\x3d\x3f-\x5b\x5d\x5f\x61-\x7a\x7e"
     + f"{iri.UCSCHAR}{iri.IPRIVATE}]|{PCT_ENCODED})"
 )
 VARCHAR = f"(?:[A-Za-z0-9_]|{PCT_ENCODED})"
