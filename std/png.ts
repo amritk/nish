@@ -36,9 +36,11 @@
  * **It fails closed.** A picture is untrusted bytes. The caller says how many pixels
  * it is ready to hold, and a picture with more is refused before room is made for
  * it. Every read is checked against the length of the file, the checksum of every
- * chunk and of the image data must be right, and a file that breaks a rule of the
- * format is refused with an error that says which. No picture can make this panic.
- * The record is `docs/security/png.md`.
+ * chunk and of the image data must be right, and a file that breaks a rule this
+ * module checks is refused with an error that says which. Of a chunk that is skipped,
+ * only the length and the checksum are checked. No picture can make this panic, but a
+ * `maxPixels` of more than there is memory for can end the program. The record is
+ * `docs/security/png.md`.
  *
  * Written from the W3C recommendation Portable Network Graphics (PNG) Specification,
  * third edition.
@@ -719,8 +721,9 @@ export const readPngSize = (bytes: u8[]): Result<PngSize, string> => {
 }
 
 /**
- * Decodes a picture. While it does, it holds the data of the image as well as its
- * pixels: with 16 bits a sample, up to twice as many bytes again.
+ * Decodes a picture. While it does, it holds more than the pixels: the data of the
+ * image, which is up to 8 bytes a pixel and one more for each row of each pass, and a
+ * copy of the compressed data when the file splits it over several chunks.
  *
  * @param bytes - the whole file. It is only read.
  * @param maxPixels - the most pixels the picture may have, its width times its

@@ -5,10 +5,10 @@ signature to its pixels. It says what a picture may cost, where each cap is set,
 and the test that fails without it. It was written with the code, in the pull
 request that added the module, and cites functions rather than lines.
 
-**Result.** The review and the fuzzing done while the module was written found
-no defect. A file that breaks a rule the decoder checks is refused with an error
-that names the rule. Nothing is open. What no test reaches is under
-[Untested](#untested).
+**Result.** The fuzzing done while the module was written, and a review by a reader
+who had not seen it before, found no defect in the code. A file that breaks a rule the
+decoder checks is refused with an error that names the rule. Nothing is open. What no
+test reaches is under [Untested](#untested).
 
 ## Scope
 
@@ -50,10 +50,12 @@ None.
 | `MOST_GROWTH` | 1,032 times | the inflated size a header may claim for the compressed data the file holds, checked before room is made for it | `png_refused`, "data-too-little" and "idat-empty" |
 | the output limit of the inflate | the size the header gives | what a compressed bomb writes | `png_refused`, "data-one-byte-long" and "data-more-after-it" |
 
-A decode holds three arrays at once: the compressed data, which is at most the
-file; the inflated data, at most 8 bytes a pixel (16 bits a sample, with alpha)
-and one byte for each row of each pass; and the pixels, 4 bytes each. Each chunk is
-read once, and each row of the picture is unfiltered once and drawn once.
+A decode holds up to three arrays beside the caller's file: a copy of the compressed
+data, at most the size of the file, when more than one `IDAT` holds it; the inflated
+data, at most 8 bytes a pixel (16 bits a sample, with alpha) and one byte for each row
+of each pass; and the pixels, 4 bytes each. A program that runs out of memory ends, so
+`maxPixels` has to fit the memory there is as well as the pictures. Each chunk is read
+once, and each row of the picture is unfiltered once and drawn once.
 
 ## Properties verified
 
@@ -88,21 +90,31 @@ every other condition of an `if` or a `?:` was made always true and then always
 false, and each `<`, `<=`, `>` and `>=` was moved by one. The `png_` programs ran again
 after each change, in the i32 number mode. A guard whose change altered nothing those
 programs print is untested: no test here shows what it is for, or that it is needed.
-They were read one by one, and are of two kinds:
+They were read one by one. Most are ranges that the compiler's prover cannot see, asked
+again before an index. For the rest, a later test or the arithmetic gives the same
+answer.
 
-- **Ranges that are only there for the prover.** It cannot see that an offset, a depth,
-  a pass or a length is in range, so the code asks again before it indexes, and no file
-  was found that gets the other answer: in `moved`, `readU8`, `readU16`, `readU32`,
-  `valuesOf`, `lastValueOf`, `passSide`, `rowBytes`, `byteOf`, `sampleAt`, `unfilter`,
-  `bitsPerPixel`, `joinData`, `drawAll`, `drawValues` and `drawSamples`, the first test
-  of `checkChunk`, the early return of `inflatedSize`, and `room < 0` and `end < 0` in
-  `decode`.
-- **Tests whose other answer gives the same picture**: a tie of Paeth's predictor,
-  `hasClear` beside a colour that is already none, `most > 0` and `v < 256` in `table`,
-  and `size > I32_MOST` beside `room < 0`, each of which covers for the other.
+| Function | Guards that no test needs |
+| --- | --- |
+| `moved` | all three clauses |
+| `readU8` | `at >= 0` |
+| `readU16`, `readU32` | `high < 0` and `low < 0` |
+| `valuesOf`, `lastValueOf`, `narrow`, `passSide`, `rowBytes`, `byteOf`, `bitsPerPixel` | the range test |
+| `unfilter` | the range tests before the loop and in it |
+| `checkChunk` | `at < 0` and `length < 0` |
+| `inflatedSize` | the range of `size` |
+| `joinData` | `dataBytes < 0`, either clause of the outer loop, and the range test in the inner one |
+| `table` | `v < 256` and `most > 0` |
+| `decode` | `size > I32_MOST` and `room < 0`, each of which covers for the other, and `end < 0` |
+| `drawAll` | `room < 1`, `this.depth <= 8`, `pass >= 0` and `filter < 0` |
+| `drawValues` | the range of `depth`, `x < PNG_MAX_SIDE`, `at >= lineEnd` and the range of `to` |
+| `drawSamples` | `hasClear`, beside a colour that is already none, and the range of `to` |
 
-One boundary is neither: that the image data may inflate to exactly as many times its
-size as DEFLATE can reach, and no more, is tested on both sides but not at the byte.
+Some comparisons outside those guards can also move by one unseen. For all but one the two
+sides give the same answer where they meet, such as a tie of Paeth's predictor. The
+exception is `MOST_GROWTH` in `decode`: that the image data may inflate to exactly as many
+times its size as DEFLATE can reach, and no more, is tested on both sides but not at the
+byte.
 
 ## Tests
 

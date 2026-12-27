@@ -3622,11 +3622,15 @@ export const main = (): i32 => {
   and an animated PNG gives its still image.
 - **`readPngSize` needs only the first 33 bytes**, so you can look at the size of a
   picture before you read the rest. Each side is at most `PNG_MAX_SIDE`, 16,384.
-- **A damaged file is an error, never a panic.** The error says which rule of the
-  format the file breaks: `png: a chunk with a wrong checksum`.
+- **A damaged file is an error, never a panic.** The error says what is wrong:
+  `png: a chunk with a wrong checksum`. What a skipped chunk such as `iCCP` or `tEXt`
+  holds is not checked, so a mistake in there is not an error.
 
-While it decodes, `decodePng` also holds the image data of the file, which can take
-twice the memory of the pixels.
+While it decodes, `decodePng` holds more than the 4 bytes a pixel it gives you: the
+image data, up to 8 bytes a pixel and one for each row (of each pass, if the picture
+is interlaced), and a copy of the compressed data when the file splits it over
+several chunks. Choose `maxPixels` with that in mind: a program that runs out of
+memory ends.
 
 ## `nish/ui/node` and `nish/ui/dirty`
 
