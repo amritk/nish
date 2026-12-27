@@ -2054,9 +2054,10 @@ class EscapeAnalysis {
 
   /**
    * Whether the array `call` answers is this function's: one `callee`
-   * allocated, or one of its arguments that is this function's already. A
-   * callee reaches older memory only through what it is handed, so an answer
-   * it does not vouch for (`returnsForeign`) is judged by that: a helper may
+   * allocated, or one of its arguments that is this function's already. An
+   * answer it does not vouch for (`returnsForeign`) is judged by the older
+   * memory the callee can reach. A root (`Options.holdsRoots`) and a capture
+   * are reached without being handed over. Of what it is handed, a helper may
    * answer its argument, or a field of it, or store the array it answers
    * there, which a parameter that does not outlive the call does not rule out.
    */
@@ -2067,6 +2068,10 @@ class EscapeAnalysis {
     }
     if (!g.returnsForeign) {
       return true
+    }
+    const table = this.table
+    if (this.opts.holdsRoots || !callee.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))) {
+      return false
     }
     let at = 0
     // `sort` is an array's method and a call of a plain function, which takes

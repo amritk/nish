@@ -1,6 +1,6 @@
 // The array comes back from a function value or an array method: an arrow held
-// in a local, one handed to a helper, one that captured the array, and `sort`,
-// which answers the array it sorted.
+// in a local, one handed to a helper, one that captured the array, here or in the
+// caller, and `sort`, which answers the array it sorted.
 const same = (xs: i32[]): i32[] => xs;
 
 const run = (make: () => i32[]): i32[] => make();
@@ -57,6 +57,15 @@ const growThrough = (xs: i32[], echo: (xs: i32[]) => i32[]): i32 => {
   return t[0];
 };
 
+const growGiven = (get: () => i32[]): i32 => {
+  const t = [1, 2, 3];
+  const y = get();
+  for (let k = 0; k < 20; k++) {
+    y.push(k);
+  }
+  return t[0];
+};
+
 const growSorted = (xs: i32[]): i32 => {
   const t = [1, 2, 3];
   const y = xs.sort((a: i32, b: i32): i32 => b - a);
@@ -82,5 +91,8 @@ export const main = (): i32 => {
   const xs4 = [9, 1];
   growSorted(xs4);
   show("sorted", xs4);
+  const xs5 = [9, 1];
+  growGiven((): i32[] => xs5);
+  show("given", xs5);
   return 0;
 };
