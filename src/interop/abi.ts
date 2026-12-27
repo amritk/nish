@@ -1355,10 +1355,12 @@ const refuseHeaderNameClashes = (compilation: Compilation, fns: ExternalFunction
       owners.set(cStructName(info.symbol), info.name)
     }
   }
-  for (const fn of fns) {
-    if (fn.sig.name !== "main" && cPrototype(table, fn).length > 0) {
-      owners.set(cFunctionName(fn.sig.name).ident, fn.sig.sourceName)
-    }
+  const declared = fns.filter((fn) => fn.sig.name !== "main" && cPrototype(table, fn).length > 0)
+  const idents = declared.map((fn) => cFunctionName(fn.sig.name).ident)
+  let i = 0
+  while (i < declared.length && i < idents.length) {
+    owners.set(idents[i], declared[i].sig.sourceName)
+    i = i + 1
   }
   let ok = true
   for (const e of headerEnums(compilation, fns)) {

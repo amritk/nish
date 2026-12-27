@@ -32,6 +32,7 @@ import {
   describedStructs,
   ExternalFunction,
   guardStem,
+  HeaderEnum,
   headerEnums,
   holdsLink,
   POS_RETURN,
@@ -124,21 +125,25 @@ const enumDefinitions = (compilation: Compilation, fns: ExternalFunction[]): str
   lines.push("/* Enums: an int32_t and its members. Pass only a member's value: nothing")
   lines.push(" * checks it on the way in. */")
   for (const e of enums) {
-    const info = e.info
-    const name = cEnumName(info.symbol)
-    lines.push(`/* ${e.unit.name}: enum ${info.name} */`)
-    lines.push(`typedef int32_t ${name};`)
-    if (info.memberNames.length === 0) {
-      continue
-    }
-    lines.push("enum {")
-    let i = 0
-    while (i < info.memberNames.length && i < info.memberValues.length) {
-      lines.push(`  ${name}_${info.memberNames[i]} = ${info.memberValues[i]},`)
-      i = i + 1
-    }
-    lines.push("};")
+    pushAll(lines, enumDefinition(e))
   }
+  return lines
+}
+
+const enumDefinition = (e: HeaderEnum): string[] => {
+  const info = e.info
+  const name = cEnumName(info.symbol)
+  const lines = [`/* ${e.unit.name}: enum ${info.name} */`, `typedef int32_t ${name};`]
+  if (info.memberNames.length === 0) {
+    return lines
+  }
+  lines.push("enum {")
+  let i = 0
+  while (i < info.memberNames.length && i < info.memberValues.length) {
+    lines.push(`  ${name}_${info.memberNames[i]} = ${info.memberValues[i]},`)
+    i = i + 1
+  }
+  lines.push("};")
   return lines
 }
 
