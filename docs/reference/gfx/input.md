@@ -150,6 +150,7 @@ import {
   GFX_PAD_WEST,
   GFX_POINTER_LOCK,
   GFX_RUMBLE_MAX_MS,
+  GFX_TIME_FIXED,
   GFX_TOUCHES,
   GFX_WHEEL_FIXED,
   GFX_WHEEL_LINE_PX,
@@ -166,6 +167,7 @@ import {
   GfxOrientation,
   GfxPad,
   GfxTouch,
+  gfxEventTime,
   gfxLateLook,
   gfxLockPointer,
   gfxPadRumble,
@@ -180,6 +182,12 @@ import {
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="gfx​Event​Time" icon="phosphor/regular/function" href="#gfxeventtime">
+
+A moment on the app's clock as a record's time word.
+
+</scalar-card>
 
 <scalar-card title="gfx​Late​Look" icon="phosphor/regular/function" href="#gfxlatelook">
 
@@ -278,7 +286,8 @@ One touch `GfxInput` follows.
 Both runners feed one ring, `GFX_INPUT`: natively `runApp` turns the
 window's SDL events into records, and in the browser `nish/page/gfx`
 pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
-`[type, what, code, modifiers, action, x, y]`, as `nish/host/game`'s are:
+`[type, what, code, modifiers, action, x, y, time]`, `nish/host/game`'s
+with the event's time after them:
 
 </scalar-callout>
 
@@ -300,6 +309,8 @@ pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
 | `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
 
 An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
+The time is when the event happened, in 1/`GFX_TIME_FIXED` milliseconds
+since the app opened, or 0 for a record whose event gave none.
 
 `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
 module constant cannot hold an object, so what lasts from step to step
@@ -307,9 +318,31 @@ module constant cannot hold an object, so what lasts from step to step
 `GFX_INPUT_STATE` and the `GfxInput` is a snapshot of it: a change a step
 makes to one is not kept. A record of an unknown type, or naming a pad
 out of range, is dropped, and so is a trailing part-record. The module is
-pure: no capability, no I/O, no clock.
+pure: no capability, no I/O, and no clock of its own (the runner writes
+the step's moment and each event's).
 
 ## Functions
+
+### gfxEventTime
+
+A moment on the app's clock as a record's time word.
+
+```ts
+const gfxEventTime: (ms: f64) => i32
+```
+
+<scalar-field name="ms" type="f64" required>
+
+milliseconds since the app opened
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the moment in 1/`GFX_TIME_FIXED` milliseconds, held to 1 (0 is a
+record with no time, and NaN is 1) to the largest `i32`, 74 hours
+
+</scalar-field>
 
 ### gfxLateLook
 
@@ -505,9 +538,10 @@ const gfxPushMotion: () => void
 Pushes one native window event onto `GFX_INPUT` as its record: what
 `runApp` does with each event the window queues. The event is
 `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
-key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
-keycode with its scancode in dx, and a gamepad's button and axis SDL's,
-which `GFX_PAD_` and `GFX_AXIS_` number alike. A key press with a nonzero
+key, button, modifiers, x, y, dx, dy, width, height and last its time as
+`gfxEventTime` gives it (0 for none), a key its SDL keycode with its
+scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_`
+and `GFX_AXIS_` number alike. A key press with a nonzero
 button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
 every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
 While the pointer is locked a move is summed for `gfxPushMotion` and sends
@@ -599,6 +633,7 @@ class GfxInput
 | Member | |
 | --- | --- |
 | `new GfxInput()` | An input with nothing down. |
+| `at: f64` | The moment this step stands for, in milliseconds since the app opened; read outside a step, the frame's. An event a step reads can have happened after it. |
 | `focused: boolean` | Whether the window has the keyboard's focus: false from a loss of focus, which releases what was held, until it comes back. |
 | `height: i32` | The window's height in pixels, after the last resize; 0 until one. |
 | `readonly keysDown: Int32Array` | The `GFX_KEY_` positions down, a bit each. |
@@ -612,7 +647,7 @@ class GfxInput
 | `readonly pads: GfxPad[]` | The gamepads, `GFX_PADS` of them. |
 | `quit: boolean` | Whether the window was asked to close. |
 | `readonly step: StepInput` | The key and mouse events since the last step, and the keys held, as `nish/input`'s. |
-| `readonly touches: GfxTouch[]` | The touches, `GFX_TOUCHES` slots; a slot whose `down` is false is free. |
+| `readonly touches: GfxTouch[]` | The touches, `GFX_TOUCHES` slots. A slot is free once `down` and `released` are both false; with none free a finger that lands is dropped. |
 | `wheelX: f64` | The wheel's horizontal motion since the last step, in device pixels, positive to the right. |
 | `wheelY: f64` | The wheel's vertical motion since the last step, in device pixels, positive toward the user (scrolling down). |
 | `width: i32` | The window's width in pixels, after the last resize; 0 until one. |
@@ -674,7 +709,10 @@ class GfxPad
 
 ### GfxTouch
 
-One touch `GfxInput` follows.
+One touch `GfxInput` follows. A finger that lands and lifts between two
+steps has one step with `pressed` and `released` true and `down` false, so
+a tap of any length is seen once. Its times are milliseconds on the clock
+`GfxInput.at` reads, to an eighth of one.
 
 ```ts
 class GfxTouch
@@ -683,8 +721,12 @@ class GfxTouch
 | Member | |
 | --- | --- |
 | `new GfxTouch()` | A touch slot that is not down. |
+| `changedAt: f64` | When it last landed, moved or lifted. |
 | `down: boolean` | Whether it is down. |
+| `downAt: f64` | When it landed. |
 | `id: i32` | The runner's id for it, stable from press to release. |
+| `pressed: boolean` | Whether it landed since the last step: true for one step. |
+| `released: boolean` | Whether it lifted since the last step: true for one step. |
 | `x: i32` | Its pixel's x. |
 | `y: i32` | Its pixel's y. |
 
@@ -847,7 +889,7 @@ scrolling down), as a DOM `WheelEvent`'s `deltaY`.
 
 </scalar-card>
 
-<scalar-card title="7" icon="phosphor/regular/hash">
+<scalar-card title="8" icon="phosphor/regular/hash">
 
 `GFX_EVENT_WORDS: i32`
 
@@ -1868,6 +1910,14 @@ from memory, and `runApp` natively.
 
 </scalar-card>
 
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_TIME_FIXED: i32`
+
+The parts of a millisecond a record's time word counts.
+
+</scalar-card>
+
 <scalar-card title="10" icon="phosphor/regular/hash">
 
 `GFX_TOUCHES: i32`
@@ -1900,11 +1950,13 @@ The device pixels one notch of a native wheel counts: three lines.
 
 </scalar-card>
 
-<scalar-card title="10" icon="phosphor/regular/hash">
+<scalar-card title="11" icon="phosphor/regular/hash">
 
 `GFX_WINDOW_EVENT_WORDS: i32`
 
-The words of a window event `gfxPushWindowEvent` reads, as `nishgfx_event_read` writes them.
+The words of a window event `gfxPushWindowEvent` reads: as
+`nishgfx_event_read` writes them, but with the last, the event's age,
+turned into its time.
 
 </scalar-card>
 

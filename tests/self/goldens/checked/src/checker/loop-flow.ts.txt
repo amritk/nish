@@ -4553,7 +4553,7 @@ function flowSwitch(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowSubject#0 flowLabelBits#0 flowLabelBits#0 flowExec#0
   pointer f: size=192 writesThrough=true captured=false passedTo=flowSubject#1 flowLabelBits#1 flowLabelBits#1 flowExec#1 flowJoin#0 flowJoin#0 flowJoin#0
   pointer node: size=40 writesThrough=false captured=false
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowDead#0 flowExec#3 flowJoin#2 flowJoin#1 flowJoin#1 flowJoin#1 flowDead#0 flowSet#0 flowSet#0 flowJoin#2 flowJoin#2
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowDead#0 flowExec#3 flowJoin#2 flowJoin#1 flowJoin#1 flowJoin#1 flowSet#0 flowSet#0 flowJoin#2 flowJoin#2
   stackSites=0 stackLocals=0
   callee -4:7 flowDead -> @flowDead
   local -1:9 breaks: i32[] (const)
@@ -4580,11 +4580,10 @@ function flowSwitch(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   local +41:18 statement: Node (const)
   callee +42:13 flowDead -> @flowDead
   callee +45:19 flowExec -> @flowExec
-  callee +49:15 flowJoin -> @flowJoin
-  callee +50:19 flowDead -> @flowDead
-  callee +60:11 flowJoin -> @flowJoin
-  callee +60:53 flowSet -> @flowSet
-  callee +62:9 flowJoin -> @flowJoin
+  callee +48:13 flowJoin -> @flowJoin
+  callee +56:11 flowJoin -> @flowJoin
+  callee +56:53 flowSet -> @flowSet
+  callee +58:9 flowJoin -> @flowJoin
 function flowNested(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] -> @flowNested
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

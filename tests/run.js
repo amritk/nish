@@ -152,6 +152,7 @@ import {
   builderRuntimeSections,
   tiersSections,
 } from "./suite/runtime.js"
+import { stdFsmSections } from "./suite/fsm.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
 import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
 import {
@@ -232,6 +233,7 @@ sanitizersSections()
 nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
+stdFsmSections()
 sqliteObjectsSections()
 await crossLinkSections()
 await fileServerSections()

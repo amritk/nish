@@ -1164,7 +1164,8 @@ constants holding lower-case hex only, where the answers are the same.
 `nish/` and the relative spelling. The `tiers` section of `tests/run.js` lints
 `tests/fixtures/tiers/` with the repository's own `biome.json` and expects an
 error on each line marked `// refused` and on no other. `docs/reference/` gets
-no page or route for an atom or a molecule, and the same section checks that.
+no page or route for an atom or a molecule: `scripts/gen-reference.mjs`, which
+the lint job runs with `--check`, refuses to write one.
 
 ### The decoder alone
 

@@ -1433,7 +1433,8 @@ const routeTitle = (p) => (p.spec === null ? "Globals" : p.title)
 const AREAS = [
   {
     title: "Core",
-    about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
+    about:
+      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner",
     key: "/core/..",
     icon: "atom",
     names: [
@@ -1441,6 +1442,7 @@ const AREAS = [
       "base64",
       "bytes",
       "date",
+      "fsm",
       "math",
       "pair",
       "random",
@@ -2573,6 +2575,15 @@ const main = async () => {
     }
   }
   const pages = collectPages(project)
+  // Said here, not in `tests/`: a pull request that changes only docs/reference/
+  // runs no test shard, and the lint job runs this for every one.
+  const internal = pages.filter((p) => /^std\/(atoms|molecules)\//.test(p.source))
+  if (internal.length > 0) {
+    for (const p of internal) {
+      console.error(`gen-reference: ${p.source} is an atom or a molecule, which has no page or route`)
+    }
+    process.exit(1)
+  }
   const configBefore = fs.readFileSync(path.join(root, configFile), "utf8")
   // Every page route also carries its generated head (scripts/route-head.mjs).
   const configAfter = withHeads(configText(configBefore, pages))

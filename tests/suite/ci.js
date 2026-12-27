@@ -1436,6 +1436,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // directories: each code file that names a path in one, and why that is no
     // read of the suite.
     const namesGuides = [
+      ["biome.json", "a message"],
       ["docs/check-links.mjs", "lint's link check"],
       ["scripts/check-filenames.mjs", "a message"],
       ["tests/check-links.test.mjs", "a fixture's file"],
@@ -4547,6 +4548,11 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/input-page.mjs",
           "tests/gfx/input-target.mjs",
           "tests/gfx/fake-page.mjs",
+          // tests/gfx/checks/touch-time.js runs one tap natively and in a page.
+          "tests/gfx/checks/touch-time.js",
+          "tests/gfx/touch-time.ts",
+          "tests/gfx/touch-time-app.ts",
+          "tests/gfx/touch-time-page.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -4625,6 +4631,11 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/input-page.mjs",
           "tests/gfx/input-target.mjs",
           "tests/gfx/fake-page.mjs",
+          // tests/gfx/checks/touch-time.js runs one tap natively and in a page.
+          "tests/gfx/checks/touch-time.js",
+          "tests/gfx/touch-time.ts",
+          "tests/gfx/touch-time-app.ts",
+          "tests/gfx/touch-time-page.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",

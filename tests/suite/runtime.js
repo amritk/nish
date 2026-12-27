@@ -10510,23 +10510,5 @@ export const tiersSections = () => {
         `not refused: ${missed.join(" ")}\nrefused: ${extra.join(" ")}\nbiome exited ${linted.status}: ${linted.stderr}`
       )
     }
-
-    // The atoms and molecules are `@internal`, so the reference leaves them out:
-    // the generator accepts the library with them in it, and wrote nothing for them.
-    const reference = spawnSync(process.execPath, ["scripts/gen-reference.mjs", "--check"], {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 120000,
-    })
-    const internal = ["atoms", "molecules"].filter(
-      (tier) =>
-        fs.existsSync(path.join(root, "docs", "reference", tier)) ||
-        fs.readFileSync(path.join(root, "scalar.config.json"), "utf8").includes(`${tier}/`)
-    )
-    check(
-      "tiers: docs/reference/ has no page or route for an atom or a molecule",
-      reference.status === 0 && internal.length === 0,
-      `${internal.join(" and ")} have a page or a route\ngen-reference --check exited ${reference.status}: ${reference.stdout}${reference.stderr}`
-    )
   }
 }
