@@ -858,7 +858,9 @@ value, so nothing is boxed; `null` takes its type from context. A
   element-read refusal above (`reject_optional_chain_element_last`), and one
   that ends in `get` is
   `` `h?.counts.get("a")` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers ``
-  (`reject_optional_chain_map_get`). Each `?.` lowers to an `icmp eq` against
+  (`reject_optional_chain_map_get`), or for `find`
+  `` `h?.xs.find((x) => x === 2)` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers ``
+  (`reject_arr_find_chain`). Each `?.` lowers to an `icmp eq` against
   `null` and a branch to `nullish.default`, which every link shares, and runs
   nothing after a `null` link, an argument included. What a chain proves about
   an index holds only where its links ran, so a read after the `??` keeps its
@@ -15598,7 +15600,8 @@ Each method walks the array from index 0 and calls the callback once per
 element, in order, up to the length the array had when the call began, as
 `Array.prototype` does; `some`, `every`, `find` and `findIndex` stop at the
 first element that decides. A callback that shrinks the array ends the walk at the
-new length, where JavaScript goes on and skips the missing indices. So a
+new length. JavaScript goes on: `find` and `findIndex` call it with `undefined`
+for each missing index, and the others skip those. So a
 `forEach` callback that pushes onto its receiver does not visit what it
 pushed, one that stores ahead of the walk is handed the stored value, and one
 that pops stops the walk early, as Node does (`arr_foreach`). `map` and
@@ -15620,11 +15623,13 @@ JavaScript starts from element 0 and throws a `TypeError` on an empty array,
 which nothing in the type says.
 
 **The accumulator is a number type or `boolean`**, and its type is `init`'s. An
-array, an object, a `string` or an enum member is refused (NL2941,
+array, an object, a `string`, a ranged `integer<Lo, Hi>` or an enum member is
+refused (NL2941,
 `reject_arr_reduce_array_init`, `_object_init`, `_string_init`,
 `_enum_accumulator`, `_record_accumulator`): every step would build a new one or
 write to one the call hides, so write the loop. A bare numeric literal takes its
-type from the array when the elements are `f64`, `i32` or `i64`, and is the
+type from the array when the elements are `f64`, `i32` or `i64`
+(`arr_reduce_f64`, `arr_reduce_generic`), and is the
 [number mode](#what-number-means)'s type otherwise, so a sum of `f64` fields over
 an array of records starts from a typed constant, `const zero: f64 = 0`
 (`reject_arr_reduce_literal_over_records`, `_narrow_literal`). A callback that
@@ -15682,11 +15687,14 @@ read:
   (`_inline_holder`, `_inline_constructor`), or the object the method is called on
   (`_inline_method`). A `Map<K, P[]>` leads to one too (`_inline_map`), and so,
   whatever it holds, does a function value, a `Dyn` (`_inline_interface`), an
-  `interface` that a class implements, any other `Map` or `Set`, and a `Result`.
+  `interface` that a class implements (`_inline_implemented`) and a `Result`.
 
-Reading a `P[]`, writing a field of a record, a call given only records, numbers
-and strings, and a write of an array of something else are all allowed
-(`arr_find_inline`, `arr_find_inline_calls`). A generic body is asked once per
+Reading a `P[]`, writing a field of a record, a call given only records, numbers,
+strings and vectors, or a `Map` or `Set` of those, and a write of an array of
+something else are all allowed (`arr_find_inline`, `arr_find_inline_calls`,
+`arr_find_inline_types`). A record with an array of its own type in a field,
+`interface P { kids: P[] }`, leads to a `P[]`, so a call given one is refused. A
+generic body is asked once per
 instantiation (`_inline_generic`).
 
 One write is not seen: that of a called function which reaches the array through
@@ -15695,9 +15703,9 @@ new record. It is the limit [element references](#arrays-of-records-are-contiguo
 have for the same call.
 
 **An element type with a `null` of its own is refused** (NL2944,
-`reject_arr_find_nullable`, `_nullable_generic`), and so is a function value
-(`reject_arr_find_function`): a found `null` could not be told from nothing
-found. Use `findIndex` and index the array.
+`reject_arr_find_nullable`, `_nullable_generic`), and so are a function value
+(`reject_arr_find_function`), a vector and a `Result`: nothing could tell a found
+element from nothing found. Use `findIndex` and index the array.
 
 `find` adds no panic site and no bounds check.
 

@@ -1,0 +1,1 @@
+`h?.xs.find((x) => x === 2)` ends a `?.` chain in `find`: give the array a default first, then default what `find` answers

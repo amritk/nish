@@ -705,10 +705,7 @@ const leadsToInline = (ctx: CheckContext, type: i32, elem: string, seen: i32[]):
   seen.push(type)
   if (
     type === T_STRING ||
-    type === T_VOID ||
     table.scalarPayload(type) ||
-    table.isEnum(type) ||
-    table.isRanged(type) ||
     table.isVector(type) ||
     table.isMask(type)
   ) {
@@ -781,8 +778,7 @@ const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string =>
     }
     if (name.kind === NodeKind.Member) {
       const receiver = name.children[0]
-      const value = program.nodeTypes[receiver.id] >= 0 || (callee !== null && callee.owner !== null)
-      if (value && holdsInline(ctx, receiver, elem)) {
+      if (program.nodeTypes[receiver.id] >= 0 && holdsInline(ctx, receiver, elem)) {
         return `calls \`${spelled}\`, and \`${ctx.textOf(receiver)}\` may hold the array`
       }
     }
@@ -794,7 +790,7 @@ const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string =>
     const at = i + offset
     const param: i32 = callee !== null && at < callee.paramTypes.length ? callee.paramTypes[at] : -1
     if (handsInline(ctx, arg, param, elem)) {
-      return method !== "" && i === 0
+      return method !== ""
         ? `calls \`${spelled}\``
         : `calls \`${spelled}\` with \`${ctx.textOf(arg)}\`, which may be or hold the array`
     }
@@ -894,7 +890,7 @@ const checkFind = (
   return ctx.table.maybeOf(elem)
 }
 
-/** What a first value of `reduce` that is no number or boolean by its spelling alone is called, or `""`. */
+/** What a first value of `reduce` that is an array or object literal is called, or `""`: neither has a type before a context gives it one. */
 const builtInitialValue = (init: Node): string => {
   if (init.kind === NodeKind.Array) {
     return "an array"
@@ -902,7 +898,7 @@ const builtInitialValue = (init: Node): string => {
   if (init.kind === NodeKind.Object) {
     return "an object"
   }
-  return init.kind === NodeKind.String || init.kind === NodeKind.Template ? "`string`" : ""
+  return ""
 }
 
 /**

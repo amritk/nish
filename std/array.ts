@@ -28,8 +28,8 @@
  * calls the callback once per element, in order, until the length it had when
  * the call began, as `Array.prototype` does; `some`, `every`, `find` and
  * `findIndex` stop at the first element that decides the answer. A callback that shrinks
- * the array ends the walk at the new length, where JavaScript goes on and
- * skips the missing indices.
+ * the array ends the walk at the new length. JavaScript goes on: `find` and
+ * `findIndex` call it with `undefined` there, the others skip those indices.
  */
 
 /**

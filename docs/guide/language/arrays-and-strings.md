@@ -254,14 +254,16 @@ array's record. Two rules follow.
   not `items.find(isFree)`. It may read arrays and write a record's fields. It
   may not write an array of that record type, call a function value or a closure,
   or give a function that array or an object that may hold it. A parameter typed
-  `readonly Item[]` is fine.
+  `readonly Item[]` is fine, unless `Item` has an `Item[]` in a field: such a
+  record counts as an object that may hold the array, alone or in a list.
 
 One case gets past the second rule: a function the callback calls that changes
 the array through a module-level variable. The answer then reads the new record.
 Where a callback needs more than this, use `findIndex`, which has no such rule.
 
 An array whose elements may be `null` has no `find` (NL2944), since a `null` that
-was found would look like nothing found. Use `findIndex`, then index the array.
+was found would look like nothing found. Nor has an array of functions, of
+`Result`s or of vectors. Use `findIndex`, then index the array.
 
 ### Walking an array
 

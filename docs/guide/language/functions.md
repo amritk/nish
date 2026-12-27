@@ -290,8 +290,8 @@ or the function's own function parameters. An arrow inside another arrow
 reads only its own parameters, and an arrow given to `expose`,
 `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`, `child` or
 `childWith` captures nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
-`xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)` or
-`xs.forEach(f)`, and of `forEach` on a `Map` or a `Set`, captures as an
+`xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+`xs.findIndex(f)`, `xs.forEach(f)` or `xs.reduce(f, init)`, and of `forEach` on a `Map` or a `Set`, captures as an
 arrow argument does ([Sorting](arrays-and-strings.md#sorting),
 [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
 An arrow given to a method or a constructor of a class may capture too, as

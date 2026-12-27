@@ -3823,12 +3823,16 @@ const checkChainCoalesce = (ctx: CheckContext, expr: Node, scope: Scope): i32 =>
   if (last === T_ERROR) {
     return T_ERROR
   }
-  // A `get` at the end would make one `??` default two kinds of missing at
-  // once, a `null` link and an absent key, which the lowering keeps apart.
+  // A `get` or `find` at the end would make one `??` default two kinds of
+  // missing at once, a `null` link and an absent key or match, which the
+  // lowering keeps apart.
   if (ctx.table.isMaybe(last)) {
+    const chain = `\`${ctx.textOf(expr.children[0])}\` ends a \`?.\` chain in `
     return ctx.errorType(
       expr.children[0],
-      `\`${ctx.textOf(expr.children[0])}\` ends a \`?.\` chain in \`get\`: give the map a default first, then default what \`get\` answers`
+      unwrapParens(expr.children[0]).children[0].text === "get"
+        ? `${chain}\`get\`: give the map a default first, then default what \`get\` answers`
+        : `${chain}\`find\`: give the array a default first, then default what \`find\` answers`
     )
   }
   const value = ctx.table.stripNull(last)
