@@ -1888,6 +1888,7 @@ export const createGfxPasses = async ({
     const linear = device.createSampler({
       magFilter: "linear",
       minFilter: "linear",
+      mipmapFilter: "linear",
     });
     const nearest = device.createSampler({
       magFilter: "nearest",
@@ -1903,6 +1904,8 @@ export const createGfxPasses = async ({
       minFilter: "linear",
       addressModeU: "repeat",
       addressModeV: "repeat",
+      mipmapFilter: "linear",
+      maxAnisotropy: 8,
     });
     const upscaleModule = device.createShaderModule({ code: UPSCALE_WGSL });
     const upscale = device.createRenderPipeline({
@@ -2687,6 +2690,8 @@ export const createGfxRenderer = ({
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }
+        // A layer written this frame has its smaller levels before a pass samples it.
+        passes.images?.levels();
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
         if (direct) {
           const shown = context.getCurrentTexture();

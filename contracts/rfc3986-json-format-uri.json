@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3986 URIs and URI References for nish/json-format",
     "main": "rfc3986-json-format-uri",
-    "sha256": "edb72c0e9885730dbe4c141c39d4b6d18f06fcb2c34b281233663d82b3945053"
+    "sha256": "1a09242764f60040f2bd03283cfeb60f81a742fff0b02412927baeb3b9ac6c8a"
   },
   "sources": [
     {
@@ -5277,6 +5277,177 @@
       ],
       "expect": {
         "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-PCT",
+      "title": "a percent-encoded letter after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.%41]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.%41]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-PCT-UPPER",
+      "title": "a percent-encoded octet first, with an upper-case digit",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.%C3a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.%C3a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-PCT-LOWER",
+      "title": "a percent-encoded octet in the middle, with a lower-case digit",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a%c3b]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a%c3b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-PCT-LAST",
+      "title": "a percent-encoded octet last",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a:b%41]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a:b%41]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-PCT-CUT",
+      "title": "a percent-encoding cut by the bracket",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a%4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a%4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-COLON",
+      "title": "a colon after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a:b]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a:b]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-SUB-DELIMS",
+      "title": "sub-delims alone after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[vF.!$&]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[vF.!$&]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-FUTURE-PCT",
+      "title": "a percent-encoded letter in the IPvFuture of a relative reference",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//[v1.%41]/a\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//[v1.%41]/a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-FUTURE-COLON",
+      "title": "an IPvFuture in a relative reference",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//[v1.a:b]/a\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//[v1.a:b]/a"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {

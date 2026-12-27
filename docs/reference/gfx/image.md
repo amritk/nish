@@ -111,6 +111,13 @@ four.
 
 </scalar-callout>
 
+An image also holds smaller copies of itself, each half the size of the one
+before, down to 1 by 1. The GPU makes them from what was written, and both
+samplers read the ones that fit the size a picture is drawn at, so it does
+not shimmer in the distance. They cost a third more memory, up to twice as
+much for an image one pixel high or wide, and `GfxImageDesc.mips` turns them
+off, as an atlas of separate pictures wants.
+
 Pixels are rows from the top, 4 bytes a pixel, red, green, blue, alpha, or
 1 for `GFX_FORMAT_R8`. They go straight to the GPU and are the caller's
 again when the call returns: the module keeps no copy of them.
@@ -160,7 +167,7 @@ const gfxImage: (desc: GfxImageDesc) => i32
 
 <scalar-field name="desc" type="GfxImageDesc" required>
 
-its size, its layers and its format
+its size, its layers, its format and whether it has smaller copies
 
 </scalar-field>
 
@@ -354,6 +361,7 @@ class GfxImageDesc
 | `format: i32` | What a pixel is. `GFX_FORMAT_RGBA8_SRGB`, the default, is colour as a picture file or a colour picker holds it, which a sample reads as linear light; `GFX_FORMAT_RGBA8` is numbers read as written; `GFX_FORMAT_R8` is one byte a pixel, read as red, with green and blue 0 and alpha 1. |
 | `height: i32` | The height in pixels, 1 to `GFX_MAX_IMAGE_SIDE`. |
 | `layers: i32` | How many pictures of that size it holds, 1 to `GFX_MAX_IMAGE_LAYERS`. 1 by default. |
+| `mips: boolean` | Whether it holds smaller copies of itself for a draw far away or at a slant: a third more memory or, in a long thin image, up to twice as much. True by default. Turn it off for an atlas, whose neighbours would run together in the copies, and for an image only ever drawn at its own size or larger. |
 | `width: i32` | The width in pixels, 1 to `GFX_MAX_IMAGE_SIDE`. |
 
 ## Constants
@@ -406,7 +414,7 @@ The images a game makes at most.
 
 `GFX_MAX_IMAGE_BYTES: i32`
 
-The bytes a game's images hold at most, all together: 512 MiB.
+The bytes a game's images hold at most, all together, their smaller copies counted: 512 MiB.
 
 </scalar-card>
 
