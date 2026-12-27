@@ -3389,24 +3389,30 @@ export const netTlsTcpSections = async () => {
           )
         }),
         // Client certificates are for TLS 1.3 only: a TLS 1.2 server is told there is none.
-        askOpenssl("ecdsa", ["-tls1_2", "-CAfile", "ca.pem", "-verify", "1"], ["1.2+ecdsa.pem+ecdsa.key"]).then(
-          ({ answers: [got], said }) =>
-            check(
-              "fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate, though one is configured",
-              got.status === 0 &&
-                /^sync 200 /m.test(got.out) &&
-                /^async 200 /m.test(got.out) &&
-                [...got.out.matchAll(/^no client certificate available$/gm)].length === 2,
-              said
-            )
+        askOpenssl(
+          "ecdsa",
+          ["-tls1_2", "-CAfile", "ca.pem", "-verify", "1"],
+          ["1.2+ecdsa.pem+ecdsa.key"]
+        ).then(({ answers: [got], said }) =>
+          check(
+            "fetch-tls12: openssl s_server -tls1_2 -verify is sent no client certificate, though one is configured",
+            got.status === 0 &&
+              /^sync 200 /m.test(got.out) &&
+              /^async 200 /m.test(got.out) &&
+              [...got.out.matchAll(/^no client certificate available$/gm)].length === 2,
+            said
+          )
         ),
-        askOpenssl("ecdsa", ["-tls1_2", "-CAfile", "ca.pem", "-Verify", "1"], ["1.2+ecdsa.pem+ecdsa.key"]).then(
-          ({ answers: [got], said }) =>
-            check(
-              "fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses both clients",
-              refused(got),
-              said
-            )
+        askOpenssl(
+          "ecdsa",
+          ["-tls1_2", "-CAfile", "ca.pem", "-Verify", "1"],
+          ["1.2+ecdsa.pem+ecdsa.key"]
+        ).then(({ answers: [got], said }) =>
+          check(
+            "fetch-tls12: openssl s_server -tls1_2 -Verify, which requires one, refuses both clients",
+            refused(got),
+            said
+          )
         ),
         askOpenssl("ecdsa", ["-ciphersuites", "TLS_AES_128_GCM_SHA256"], ["1.2", "1.3"]).then((got) =>
           check(

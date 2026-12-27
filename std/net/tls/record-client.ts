@@ -149,7 +149,8 @@ import {
 /**
  * An `interest` bit beside `nish/net/tls/record-server`'s `TLS_RECORD_*`:
  * the server's chain and CertificateVerify wait for the caller's verdict,
- * `authenticate` or `reject`.
+ * `authenticate` or `reject`. A TLS 1.2 server sends no CertificateVerify, so
+ * there the verdict is on the chain alone.
  */
 export const TLS_RECORD_AUTH: i32 = 64
 
@@ -1019,6 +1020,21 @@ export class TlsRecordClient {
     return TLS_RECORD_HEADER_SIZE + 1 + padding + TLS_RECORD_TAG_SIZE
   }
 
+  /** Takes the `n` bytes a `seal` wrote at `output[end]`, or fails the connection for a negative `n`. */
+  private sealedTo(end: i32, n: i32): boolean {
+    if (n < 0) {
+      this.fail(tlsClientAlertOf(n))
+      return false
+    }
+    // `seal` writes inside `output`, whose ends `outputHasRoom` keeps below 2^30.
+    if (end < 0 || end > 1073741823 || n > 1073741823) {
+      this.fail(TLS_ALERT_INTERNAL_ERROR)
+      return false
+    }
+    this.outputEnd = end + n
+    return true
+  }
+
   /**
    * Seals one record of `type` from `data[off .. off + len)` onto `output`
    * under `protection`. False, writing nothing, when it does not fit; a
@@ -1040,17 +1056,7 @@ export class TlsRecordClient {
     }
     const end: i32 = this.outputEnd
     const n: i32 = protection.seal(type, data, off, len, padding, this.output, end)
-    if (n < 0) {
-      this.fail(tlsClientAlertOf(n))
-      return false
-    }
-    // `seal` writes inside `output`, whose ends `outputHasRoom` keeps below 2^30.
-    if (end < 0 || end > 1073741823 || n > 1073741823) {
-      this.fail(TLS_ALERT_INTERNAL_ERROR)
-      return false
-    }
-    this.outputEnd = end + n
-    return true
+    return this.sealedTo(end, n)
   }
 
   /** `sealWith` under the TLS 1.2 write keys, whose records carry no padding. */
@@ -1064,17 +1070,7 @@ export class TlsRecordClient {
     }
     const end: i32 = this.outputEnd
     const n: i32 = this.writeProtection12.seal(type, data, off, len, this.output, end)
-    if (n < 0) {
-      this.fail(tlsClientAlertOf(n))
-      return false
-    }
-    // `seal` writes inside `output`, whose ends `outputHasRoom` keeps below 2^30.
-    if (end < 0 || end > 1073741823 || n > 1073741823) {
-      this.fail(TLS_ALERT_INTERNAL_ERROR)
-      return false
-    }
-    this.outputEnd = end + n
-    return true
+    return this.sealedTo(end, n)
   }
 
   /** `sealWith` under the write protection, TLS 1.2's once its keys are in. */
@@ -1513,9 +1509,11 @@ export class TlsRecordClient {
    * seals the client's; `false` fails the connection with `bad_certificate`
    * sent. Answers 0, or a non-zero alert once the connection has failed
    * (`failure`) — a verdict given before one is due answers
-   * `internal_error`.
+   * `internal_error`. Under TLS 1.2 there is no CertificateVerify: `ok` is the
+   * verdict on the chain, and `true` checks the server's key exchange
+   * signature here.
    *
-   * @param ok True when the caller accepts the server's certificate chain and CertificateVerify.
+   * @param ok True when the caller accepts the server's certificate chain and, under TLS 1.3, its CertificateVerify.
    * @returns 0 when the handshake goes on, or the alert the connection failed with; `internal_error`,
    *   without failing it, on a connection already open or closed.
    */

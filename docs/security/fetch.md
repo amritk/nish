@@ -322,12 +322,14 @@ unless another case is given.
 
 **Which fetches share.** `HttpClientOrigin.matches` asks for the same origin and
 route, proxy (its credentials included), roots file, distrusted keys,
-`OutboundPolicy` object, response header cap, client certificate
-and whether TLS 1.2 is allowed. Anything else opens a connection of its own: `origin: another port opens its own connection`, and
+`OutboundPolicy` object, response header cap, client certificate and
+whether TLS 1.2 is allowed. Anything else opens a connection of its own:
+`origin: another port opens its own connection`, and
 `trust roots:`, `distrusted keys:`, `no policy and a policy:`, `two policies:`,
 `response header limit:` and `proxy: another setting opens its own connection`;
 for the certificate, "Client certificates" under
 [Properties verified](#properties-verified) has the checks.
+
 The `dns` settings are not compared, so a fetch that names another resolver uses
 the connection already open. A policy is not asked about the address again for a
 fetch that joins: it accepted that address when the connection was opened.

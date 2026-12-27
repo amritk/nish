@@ -188,10 +188,11 @@ default API is `nish/net/tls/verify`'s `tlsClientAuthenticate`, which
 `TlsTcpClient` and `tlsConnect` call for the program: it checks the
 CertificateVerify under the leaf's key and then the chain, through
 `nish/crypto/pki`'s `pkiVerifyServer`, against the system's roots
-(`tlsClientSystemTrust`) or a store the caller names. On a TLS 1.2 connection
-the signature is the ServerKeyExchange's, and `authenticate(true)` checks it
-under the leaf's key itself, so they call `tlsClientChain` for the chain and
-then `authenticate(true)`. A direct caller of `TlsRecordClient` still answers
+(`tlsClientSystemTrust`) or a store the caller names.
+
+On a TLS 1.2 connection the signature is the ServerKeyExchange's, and
+`authenticate(true)` checks it under the leaf's key itself, so they call
+`tlsClientChain` for the chain and then `authenticate(true)`. A direct caller of `TlsRecordClient` still answers
 `WAIT_AUTH` itself.
 
 ## Findings

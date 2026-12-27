@@ -32,6 +32,7 @@ import { Secret, secret, wipe } from "nish:secret";
 import { fromHex, toHex } from "../crypto_x509/hex";
 import { bytesFrom, cat, extension, splitMessages, transcriptHash, u16, vec16, vec24, vec8 } from "../net_tls_common/client";
 import { leafCertificate, leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server";
+import { plainOrEmpty } from "../net_tls_common/secrets";
 import { ZERO, range } from "../net_tls_record_common/bytes";
 import { rsaCertificate, rsaKeyPkcs1 } from "../net_tls_rsa_server/fixtures";
 
@@ -220,10 +221,10 @@ export class Server12 {
     ) {
       this.fail("no traffic keys");
     }
-    this.expected = plain(tls12VerifyData(hashLength, master, true, transcriptHash(hashLength, this.transcript)));
+    this.expected = plainOrEmpty(tls12VerifyData(hashLength, master, true, transcriptHash(hashLength, this.transcript)));
     const finished: u8[] = message(FINISHED, this.expected);
     const whole: u8[] = cat([this.transcript, finished]);
-    this.verifyData = plain(tls12VerifyData(hashLength, master, false, transcriptHash(hashLength, whole)));
+    this.verifyData = plainOrEmpty(tls12VerifyData(hashLength, master, false, transcriptHash(hashLength, whole)));
     wipe(master);
   }
 
@@ -294,11 +295,6 @@ export class Server12 {
     return this.seal(RECORD_HANDSHAKE, message(FINISHED, this.verifyData));
   }
 }
-
-const plain = (bytes: u8[] | null): u8[] => {
-  const none: u8[] = [];
-  return bytes === null ? none : bytes;
-};
 
 /** The server's ChangeCipherSpec record. */
 export const changeCipherSpec = (): u8[] => record(RECORD_CCS, [toU8(1)]);

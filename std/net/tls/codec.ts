@@ -2237,8 +2237,33 @@ export const tlsClientOffersScheme = (scheme: i32): boolean =>
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA384 ||
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA512
 
-/** The ClientHello of both writers below: `suites12` empty offers TLS 1.3 alone. */
-const putClientHello = (
+/**
+ * Writes the ClientHello of a client that allows TLS 1.2 at `out[at]` and
+ * answers where it ends: `tlsWriteClientHello`'s, still offering TLS 1.3
+ * first, with `suites12` after `suites`, 0x0303 after 0x0304 in
+ * `supported_versions`, the three PKCS#1 v1.5 schemes last in
+ * `signature_algorithms`, and an empty `extended_master_secret` (RFC 7627
+ * §5.1) and `renegotiation_info` (RFC 5746 §3.4).
+ *
+ * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+ * @param at Where the message, handshake header first, starts in `out`.
+ * @param random The client's 32-byte `random` (§4.1.2), written as it is.
+ * @param sessionId The `legacy_session_id`, 0 to 32 bytes; the client sends 32 for middlebox compatibility.
+ * @param suites The cipher suites offered, in order of preference.
+ * @param groups The groups `supported_groups` offers, in order of preference.
+ * @param shareGroup The group of the one key share sent, such as `TLS_GROUP_X25519`.
+ * @param sharePublic That share's public key, its `key_exchange`.
+ * @param serverName The host name for `server_name`, ASCII; empty to leave the extension out.
+ * @param alpn The ALPN protocols offered, one character a byte, in order; empty to leave ALPN out.
+ * @param cookie A HelloRetryRequest's `cookie` to echo; empty to send none.
+ * @param suites12 The TLS 1.2 cipher suites offered after `suites`; empty writes `tlsWriteClientHello`'s bytes.
+ * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
+ *   negative, a window is outside its buffer, the end would pass 2^30 - 1, or a vector is longer
+ *   than its length field holds (`tlsPutLength`): the session id or an ALPN protocol past 255
+ *   bytes, or the server name, a list (suites, groups, schemes, ALPN, key shares), the key share,
+ *   the cookie or the extensions past 65,535.
+ */
+export const tls12WriteClientHello = (
   out: u8[],
   at: i32,
   random: u8[],
@@ -2384,7 +2409,7 @@ export const tlsWriteClientHello = (
   cookie: u8[]
 ): i32 => {
   const none: i32[] = []
-  return putClientHello(
+  return tls12WriteClientHello(
     out,
     at,
     random,
@@ -2399,61 +2424,6 @@ export const tlsWriteClientHello = (
     none
   )
 }
-
-/**
- * Writes the ClientHello of a client that allows TLS 1.2 at `out[at]` and
- * answers where it ends: `tlsWriteClientHello`'s, still offering TLS 1.3
- * first, with `suites12` after `suites`, 0x0303 after 0x0304 in
- * `supported_versions`, the three PKCS#1 v1.5 schemes last in
- * `signature_algorithms`, and an empty `extended_master_secret` (RFC 7627
- * §5.1) and `renegotiation_info` (RFC 5746 §3.4).
- *
- * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
- * @param at Where the message, handshake header first, starts in `out`.
- * @param random The client's 32-byte `random` (§4.1.2), written as it is.
- * @param sessionId The `legacy_session_id`, 0 to 32 bytes; the client sends 32 for middlebox compatibility.
- * @param suites The cipher suites offered, in order of preference.
- * @param groups The groups `supported_groups` offers, in order of preference.
- * @param shareGroup The group of the one key share sent, such as `TLS_GROUP_X25519`.
- * @param sharePublic That share's public key, its `key_exchange`.
- * @param serverName The host name for `server_name`, ASCII; empty to leave the extension out.
- * @param alpn The ALPN protocols offered, one character a byte, in order; empty to leave ALPN out.
- * @param cookie A HelloRetryRequest's `cookie` to echo; empty to send none.
- * @param suites12 The TLS 1.2 cipher suites offered after `suites`; empty writes `tlsWriteClientHello`'s bytes.
- * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
- *   negative, a window is outside its buffer, the end would pass 2^30 - 1, or a vector is longer
- *   than its length field holds (`tlsPutLength`): the session id or an ALPN protocol past 255
- *   bytes, or the server name, a list (suites, groups, schemes, ALPN, key shares), the key share,
- *   the cookie or the extensions past 65,535.
- */
-export const tls12WriteClientHello = (
-  out: u8[],
-  at: i32,
-  random: u8[],
-  sessionId: u8[],
-  suites: i32[],
-  groups: i32[],
-  shareGroup: i32,
-  sharePublic: u8[],
-  serverName: string,
-  alpn: string[],
-  cookie: u8[],
-  suites12: i32[]
-): i32 =>
-  putClientHello(
-    out,
-    at,
-    random,
-    sessionId,
-    suites,
-    groups,
-    shareGroup,
-    sharePublic,
-    serverName,
-    alpn,
-    cookie,
-    suites12
-  )
 
 /**
  * A ClientHello (§4.1.2) in a fresh array (`tlsWriteClientHello`).

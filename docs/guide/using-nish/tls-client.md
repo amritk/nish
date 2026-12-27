@@ -410,15 +410,16 @@ the version the server picked: 0x0303 is TLS 1.2 and 0x0304 is TLS 1.3.
 - **Extensions:** the extended master secret (RFC 7627) and secure
   renegotiation (RFC 5746). A server that answers without either is refused.
 
-There is no compression, no resumption and no renegotiation: a server's request
-to renegotiate is ignored. A client certificate is never sent under TLS 1.2: a
+There is no compression and no resumption, and the client never renegotiates. A
+client certificate is never sent under TLS 1.2: a
 server that asks is told there is none. The certificate is checked as it is under TLS
 1.3: the chain, the name, the dates and the keys you distrust.
 
 **Checking a TLS 1.2 server yourself.** The exchange differs in one way. The
 server signs its key exchange, not a CertificateVerify, and the client checks
-that signature itself when you accept the certificate. So `verifyContent()`,
-`verifySignature()` and `tlsClientAuthenticate` are for TLS 1.3 only. Under TLS
-1.2, check the chain with `nish/net/tls/verify`'s `tlsClientChain`, then call
+that signature itself when you accept the certificate. So under TLS 1.2, check
+the chain with `nish/net/tls/verify`'s `tlsClientChain`, then call
 `authenticate(true)`, whose answer is 0 or the alert that refused the
-signature. `TlsTcpClient` does this for you.
+signature. Do not use `tlsClientAuthenticate` there: it refuses a server that
+signs with RSA PKCS#1 v1.5, which TLS 1.2 allows. `TlsTcpClient` does this for
+you.

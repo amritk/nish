@@ -455,11 +455,8 @@ export class Tls12ClientHandshake {
       length === TLS12_VERIFY_DATA_SIZE &&
       timingSafeEqualAt(message, TLS12_BODY, expected, TLS12_CLIENT_FROM, TLS12_VERIFY_DATA_SIZE)
     secureZero(expected)
-    if (length !== TLS12_VERIFY_DATA_SIZE) {
-      return TLS_ALERT_DECODE_ERROR
-    }
     if (!matches) {
-      return TLS_ALERT_DECRYPT_ERROR
+      return length === TLS12_VERIFY_DATA_SIZE ? TLS_ALERT_DECRYPT_ERROR : TLS_ALERT_DECODE_ERROR
     }
     this.step = TLS12_STEP_DONE
     return 0

@@ -58,18 +58,20 @@
  * (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation key then an x25519
  * key, 1216 bytes, whose shared secret is the ML-KEM secret then the x25519
  * one, 64 bytes. A HelloRetryRequest may pick either classical group instead.
- * `signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS;
+ * `signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS, and the
+ * three PKCS#1 v1.5 schemes after them when `allowTls12` is set;
  * `server_name` is sent unless the name is an IP literal (RFC 6066 §3); ALPN
  * is the configuration's. One HelloRetryRequest is answered (§4.1.4);
  * resumption and 0-RTT are not here, and a NewSessionTicket is read and
  * dropped.
  *
- * **Client certificates.** A server's CertificateRequest (§4.3.2) is answered
+ * **Client certificates.** Under TLS 1.3 a server's CertificateRequest (§4.3.2) is answered
  * with the configuration's chain and an `ecdsa_secp256r1_sha256`
  * CertificateVerify, and with an empty Certificate when there is no chain or
  * the server does not list that scheme (§4.4.2). Whether an empty answer is
  * enough is the server's choice, which reaches the client as an alert after
- * its own handshake is done.
+ * its own handshake is done. Under TLS 1.2 the answer is always an empty
+ * Certificate, whatever chain is configured.
  *
  * **Refusals are alerts.** `receive`, `authenticate` and `reject` answer 0 or
  * a TLS alert description (`TLS_ALERT_*` in `nish/net/tls/codec`); after one
@@ -1690,8 +1692,8 @@ export class TlsClient {
 
   /**
    * What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a
-   * zero byte and the transcript hash. Under TLS 1.2, what the ServerKeyExchange signature is over
-   * (RFC 5246 §7.4.3): the two randoms and the server's key exchange parameters.
+   * zero byte and the transcript hash. Under TLS 1.2, what the ServerKeyExchange signature is over:
+   * the two randoms and the server's key exchange parameters.
    *
    * @returns The client's own bytes, not a copy; empty before the server's Certificate is read, or
    *   under TLS 1.2 before its ServerKeyExchange is.
