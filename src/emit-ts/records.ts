@@ -33,6 +33,10 @@
 // - `xs.slice(a, b)` is `sliceArray(xs, a, b)`, checked as the native one is,
 //   and a `slice`, `map` or `filter` whose answer holds records inline is
 //   wrapped in `copyRecords`, which copies each as the native `push` does.
+//   Inside a `?.` chain a helper around the receiver would be called on a
+//   missing link and end the chain before the links after it, so there the two
+//   are written as links: `h?.xs.slice(a, b).length` is
+//   `sliceOf(h?.xs)?.(a, b).length`, and the copy is `.map(copyIn)`.
 //
 // The hook sees no type table, so "a record held inline" is read off the
 // program's struct list: an interface no class implements. A generic body is
@@ -320,7 +324,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
  * checker routed it to its `nish/array` template, or `null`; the other
  * methods are JavaScript's own as written. A `slice` is the runtime's checked
  * `sliceArray`, and an answer whose elements are records held inline is
- * copied, as the template's `push` copies each.
+ * copied, as the template's `push` copies each. In a `?.` chain both are links
+ * of it, so a missing one skips them, their arguments and what follows.
  */
 const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null => {
   const list = node.children[1]
@@ -333,19 +338,27 @@ const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null =
     return null
   }
   const plain = slotCopy(walk, elementOf(walk, slotTypeRaw(walk, node))) === COPY_NONE
-  if (method === "slice") {
-    const call = `${walk.helperName("sliceArray")}(${texts.join(", ")})`
-    return plain ? call : `${walk.helperName("copyRecords")}(${call})`
-  }
-  if (plain) {
+  if (method !== "slice" && plain) {
     return null
   }
-  const receiver = atomic(list.children[0]) ? texts[0] : `(${texts[0]})`
   const rest: string[] = []
   for (let i = 1; i < texts.length; i++) {
     rest.push(texts[i])
   }
-  return `${walk.helperName("copyRecords")}(${receiver}.${method}(${rest.join(", ")}))`
+  const args = rest.join(", ")
+  const receiver = atomic(list.children[0]) ? texts[0] : `(${texts[0]})`
+  if (isOptionalChain(node)) {
+    const link =
+      method === "slice"
+        ? `${walk.helperName("sliceOf")}(${texts[0]})?.(${args})`
+        : `${receiver}.${method}(${args})`
+    return plain ? link : `${link}.map(${walk.helperName("copyIn")})`
+  }
+  if (method === "slice") {
+    const call = `${walk.helperName("sliceArray")}(${texts.join(", ")})`
+    return plain ? call : `${walk.helperName("copyRecords")}(${call})`
+  }
+  return `${walk.helperName("copyRecords")}(${receiver}.${method}(${args}))`
 }
 
 /** The rewrite of a builtin array method call — `pop`, `push` of a record, `set` — or `null`. */
