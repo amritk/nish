@@ -623,8 +623,10 @@ below `requests` times `maxBody + 3T`, beside the heads.
 An answer waits in memory until its client has taken it. For the files
 [`nish/net/static`](static-files.md#files-waiting-for-their-clients) sends,
 `StaticLimits.maxWaitingBytes` bounds how much of that a server holds at once.
-The memory serves later answers: a server keeps about as much as ever waited at
-one time, and does not return it to the operating system while the program runs.
+The memory comes in blocks of 16 KiB, at least one for each answer that waits,
+and serves later answers: a server keeps as many blocks as were ever in use at
+one time, and does not return them to the operating system while the program
+runs.
 
 `minEvents` and `maxWaitUs` trade latency for CPU on a server whose
 listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,
