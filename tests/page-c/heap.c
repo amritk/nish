@@ -87,6 +87,9 @@ int heap_check(void) {
     /* Volatile, or the compiler takes a block it never uses for granted. */
     void *volatile none = calloc(SIZE_MAX / 2, 4);
     EXPECT(none == NULL);
+    /* 2 bytes, once the product has wrapped. */
+    none = calloc(0x80000001u, 2);
+    EXPECT(none == NULL);
     none = malloc(SIZE_MAX);
     EXPECT(none == NULL);
     none = malloc(SIZE_MAX - 8);

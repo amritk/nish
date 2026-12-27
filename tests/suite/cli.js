@@ -11594,6 +11594,33 @@ export const pageCSections = () => {
     )
   }
 
+  // Memory 1 mirrors the program's storage, so it has to reach past it, and not
+  // past the C heap. The C here never allocates; under LTO (--opt speed) the
+  // linker meets the program's storage last.
+  for (const level of ["size", "speed"]) {
+    const built = page("memories.ll", `memories-${level}`, [...twoFiles.slice(0, 6), "--opt", level])
+    const module = moduleOf(built)
+    const both = module && instantiate(module)
+    const answered = both && answer(() => both.run(21))
+    const end = both && both["nish_storage_0_data.data"].value + 4096
+    const mirrored = both?.memory.buffer.byteLength
+    check(
+      `page-c: at --opt ${level} a page with two memories mirrors its storage, and not the C heap`,
+      answered === 42 && end <= mirrored && mirrored < 16 * 1048576,
+      `run(21) = ${answered}, storage ends at ${end}, memory 1 has ${mirrored} bytes\n${shown(built.run)}`
+    )
+  }
+
+  // What a source's compile reads is asked with the flags a page compiles it with.
+  const reads = build([], path.join(out, "depends"), [
+    ...["--profile", "wasm-host", "--link-depends", at("threads.c")],
+  ])
+  check(
+    "page-c: --link-depends lists the headers a page's C is compiled with",
+    reads.status === 0 && reads.stdout.includes("runtime/page-libc/pthread.h"),
+    shown(reads)
+  )
+
   // --link-file is a native link's too, and an empty one is a program with no C.
   const native = path.join(out, "native")
   const nativeFile = linkFile("native.link", twoFiles.slice(0, 6))
@@ -11656,7 +11683,7 @@ export const pageCSections = () => {
   // Each check answers the line that failed, so the line is what a failure shows.
   const library = page("library.ll", "library", [
     ...["--c-heap", "1"],
-    ...["heap.c", "host.c", "threads.c"].flatMap((name) => ["--link-source", at(name)]),
+    ...["heap.c", "host.c", "threads.c", "stack.c"].flatMap((name) => ["--link-source", at(name)]),
   ])
   const libraryModule = moduleOf(library)
   check(
@@ -11670,6 +11697,7 @@ export const pageCSections = () => {
       ["checkHeap", "heap.c", "malloc, calloc, realloc, free and aligned_alloc keep their contracts"],
       ["checkHost", "host.c", "output is taken, and a clock, a file or a variable is not there"],
       ["checkThreads", "threads.c", "pthreads and semaphores answer for one thread"],
+      ["checkStack", "stack.c", "the stack is 1 MiB, below everything else in memory"],
     ]) {
       const line = answer(lib[name])
       check(`page-c: ${what}`, line === 0, `tests/page-c/${file}:${line}`)
@@ -11741,6 +11769,8 @@ export const pageCSections = () => {
   const oneSource = ["--link-source", at("report.c")]
   const hostObject = path.join(out, "host.o")
   spawnSync(process.env.CC || "clang", ["-c", at("count.c"), "-o", hostObject])
+  const hostArchive = path.join(out, "libhost.a")
+  spawnSync("ar", ["rcs", hostArchive, hostObject])
   for (const [flags, message] of [
     [["--link-lib", "z"], "--link-lib z: a page has no system libraries to link"],
     [["--link-dir", "/opt"], "a page has none: name the library's sources with --link-source instead"],
@@ -11757,10 +11787,14 @@ export const pageCSections = () => {
     [["--link-file", linkFile("short.link", ["--link-lib"])], "ends after --link-lib, which takes a value"],
     [
       ["--memory", "4", ...twoFiles],
-      "the page's C heap takes 16 MiB of its --memory 4: name a smaller --c-heap or a larger --memory",
+      "a heap of 16 MiB, which do not fit its --memory 4: name a larger --memory or a smaller --c-heap",
     ],
     [
       ["--link-prebuilt", hostObject],
+      "a page links wasm: build that --link-prebuilt with --target=wasm32-wasi",
+    ],
+    [
+      ["--link-prebuilt", hostArchive],
       "a page links wasm: build that --link-prebuilt with --target=wasm32-wasi",
     ],
   ]) {

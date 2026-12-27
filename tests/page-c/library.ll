@@ -6,6 +6,7 @@ declare i32 @heap_spend(i32)
 declare i32 @heap_check()
 declare i32 @host_check()
 declare i32 @thread_check()
+declare i32 @stack_check()
 declare i32 @trap(i32)
 define i32 @churn(i32 %rounds) {
   %r = call i32 @heap_churn(i32 %rounds)
@@ -25,6 +26,10 @@ define i32 @checkHost() {
 }
 define i32 @checkThreads() {
   %r = call i32 @thread_check()
+  ret i32 %r
+}
+define i32 @checkStack() {
+  %r = call i32 @stack_check()
   ret i32 %r
 }
 define i32 @misuse(i32 %which) {

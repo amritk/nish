@@ -103,11 +103,12 @@ working directory behave as natively); `npm test` prints
 
 #### C in a page
 
-A `wasm` or `wasm-host` page that links C sources (`scripts/build.sh
---link-source`, `--link-prebuilt` or `--link-file`) needs the same sysroot and
+A `wasm` or `wasm-host` page that links C (`scripts/build.sh --link-source`,
+`--link-prebuilt`, `--link-lib` or `--link-file`) needs the same sysroot and
 builtins, found the same way: the C is compiled with the sysroot's headers and
-linked with its `libc.a`. The page itself needs no WASI host, and a page with
-no C needs neither.
+linked with its `libc.a`. It needs `node` on the `PATH` too, to check what the
+linked page imports. The page itself needs no WASI host, and a page with no C
+needs none of this.
 
 ### Windows
 

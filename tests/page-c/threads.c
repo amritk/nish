@@ -36,9 +36,16 @@ int thread_check(void) {
     EXPECT(pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK) == 0);
     EXPECT(pthread_mutex_init(&mutex, &attr) == 0);
     EXPECT(pthread_mutex_lock(&mutex) == 0 && pthread_mutex_lock(&mutex) == EDEADLK);
-
-    pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
     struct timespec until = {0, 0};
+    EXPECT(pthread_mutex_timedlock(&mutex, &until) == EDEADLK);
+    EXPECT(pthread_mutex_timedlock(&plain, &until) == 0);
+    EXPECT(pthread_mutex_timedlock(&plain, &until) == ETIMEDOUT);
+
+    pthread_condattr_t timed;
+    pthread_cond_t cond;
+    EXPECT(pthread_condattr_init(&timed) == 0);
+    EXPECT(pthread_condattr_setclock(&timed, CLOCK_MONOTONIC) == 0);
+    EXPECT(pthread_cond_init(&cond, &timed) == 0);
     EXPECT(pthread_cond_signal(&cond) == 0 && pthread_cond_broadcast(&cond) == 0);
     EXPECT(pthread_cond_timedwait(&cond, &mutex, &until) == ETIMEDOUT);
 

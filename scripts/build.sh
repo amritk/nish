@@ -1602,6 +1602,13 @@ run_page_link() {
   local name undefined status=0
   "${page_link[@]}" "$@" 2> "$work/page.err" || status=$?
   if [ "$status" = 0 ]; then cat "$work/page.err" >&2; return; fi
+  # An object of another target stops the link; in an archive it is only passed
+  # over, and what it defines is then undefined.
+  if grep -Eq 'unknown file type|neither Wasm object file nor LLVM bitcode' "$work/page.err"; then
+    cat "$work/page.err" >&2
+    echo "error: a page links wasm: build that --link-prebuilt with --target=wasm32-wasi" >&2
+    exit 2
+  fi
   undefined=$(sed -nE 's/.*undefined symbol: (.*)$/\1/p' "$work/page.err" | sort -u)
   if [ -n "$undefined" ]; then
     while IFS= read -r name; do
@@ -1611,11 +1618,7 @@ run_page_link() {
   fi
   cat "$work/page.err" >&2
   if grep -q 'initial memory too small' "$work/page.err"; then
-    echo "error: the page's C heap takes ${c_heap_mib:-16} MiB of its --memory $memory_mib: name a smaller --c-heap or a larger --memory" >&2
-    exit 2
-  fi
-  if grep -q 'unknown file type' "$work/page.err"; then
-    echo "error: a page links wasm: build that --link-prebuilt with --target=wasm32-wasi" >&2
+    echo "error: a page with C has a 1 MiB stack and, where the C allocates, a heap of ${c_heap_mib:-16} MiB, which do not fit its --memory $memory_mib: name a larger --memory or a smaller --c-heap" >&2
     exit 2
   fi
   exit 1
@@ -2275,6 +2278,7 @@ case "$profile${lib:+ library}" in
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
         data_end=()
         if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
+        # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
         page_link=("$CC" --target=wasm32-unknown-unknown -nostdlib
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"}
           ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")

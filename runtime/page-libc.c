@@ -55,10 +55,14 @@ struct block {
 #define USED 1u
 #define LISTS 112u
 
-/* Defined before the heap, so that `.bss` is an earlier segment than it is. */
 static struct block *lists[LISTS];
 static uint32_t filled[(LISTS + 31) / 32];
-static int heap_ready;
+
+/* What makes `.bss` an earlier segment than the heap: `malloc` reads it before
+   it names the heap, and the linker keeps it (`used`, and not `static`, which
+   wasm-ld would drop) in a page whose C never allocates. Without it, under LTO,
+   the program's own `.bss` would start after the heap. */
+__attribute__((used)) int nish_c_heap_ready;
 
 /* Named `__data_end`, which the linker otherwise puts after the heap: a page
    with two memories sizes the second by it, and this heap stays in the first.
@@ -165,11 +169,11 @@ static void heap_start(void) {
     after(first)->before = first->size;
     after(first)->size = USED;
     list_add(first);
-    heap_ready = 1;
+    nish_c_heap_ready = 1;
 }
 
 void *malloc(size_t bytes) {
-    if (!heap_ready) heap_start();
+    if (!nish_c_heap_ready) heap_start();
     uint32_t size = block_size(bytes);
     struct block *b = size ? list_find(size) : NULL;
     if (!b) {
@@ -360,8 +364,9 @@ _Noreturn void WASI(proc_exit)(int32_t code) {
 /* ---- Pthreads for one thread ---------------------------------------------
 
    `pthread_create` answers EAGAIN, so there is only ever one thread. A wait
-   that only another thread could end is a deadlock, and traps. Weak, for a
-   sysroot that ships stubs of its own. */
+   that only another thread could end is a deadlock: it answers EDEADLK where
+   POSIX has the call say so, ETIMEDOUT where it has a limit, and traps
+   otherwise. Weak, for a sysroot that ships stubs of its own. */
 
 #define ONE_THREAD __attribute__((weak))
 #define DEADLOCK __builtin_trap()
@@ -507,7 +512,8 @@ ONE_THREAD int pthread_mutex_lock(pthread_mutex_t *mutex) {
 ONE_THREAD int pthread_mutex_timedlock(pthread_mutex_t *restrict mutex, const struct timespec *restrict until) {
     (void)until;
     int refused = pthread_mutex_trylock(mutex);
-    return refused == EBUSY ? ETIMEDOUT : refused;
+    if (refused != EBUSY) return refused;
+    return MUTEX_TYPE(mutex) == PTHREAD_MUTEX_ERRORCHECK ? EDEADLK : ETIMEDOUT;
 }
 
 ONE_THREAD int pthread_mutex_unlock(pthread_mutex_t *mutex) {
@@ -523,6 +529,13 @@ ONE_THREAD int pthread_condattr_init(pthread_condattr_t *attr) {
 
 ONE_THREAD int pthread_condattr_destroy(pthread_condattr_t *attr) {
     (void)attr;
+    return 0;
+}
+
+/* No clock is read: every timed wait here ends at once. */
+ONE_THREAD int pthread_condattr_setclock(pthread_condattr_t *attr, clockid_t clock) {
+    (void)attr;
+    (void)clock;
     return 0;
 }
 

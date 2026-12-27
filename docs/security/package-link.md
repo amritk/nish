@@ -334,6 +334,49 @@ refuses …` checks; `package-link: a Windows link refuses \`rpath\``;
 What a macOS link is handed is checked with a stand-in compiler, not a Mac:
 `cross_link: scripts/build.sh on macOS hands the link a package's framework, …`.
 
+### PL-14: C in a page has the page's power and no more
+
+`scripts/build.sh --profile wasm` and `--profile wasm-host` take sources,
+include directories, defines and prebuilt wasm (`--link-source`,
+`--link-include`, `--link-define`, `--link-prebuilt`, or the same flags in a
+`--link-file`), and `--link-lib` for `m`, `c` and `pthread`. Those three are in
+the C library every such page links, so a name adds no other library; one on
+its own still makes the page a page with C, with that library, a 1 MiB stack,
+and the need for a sysroot and for `node`, which runs the check below. Every
+other `--link-` flag is refused (exit 2), but `--link-depends`, which links
+nothing and lists what a page's C reads, by the flags it is compiled with.
+
+The C is compiled against the user's WASI sysroot, and what it asks a WASI
+host for is answered by `runtime/page-libc.c` or refused, so the page imports
+nothing for it.
+
+`runtime/page-libc/check.mjs` reads the import section of the linked module and
+fails closed: an import that is neither `nish.panic` nor declared by the
+program's own IR is refused by its name, a WASI call it has never heard of
+included, and so is a module it cannot read; the module is then removed.
+
+The answers in `runtime/page-libc.c` give nothing of the user's: output is
+counted and dropped, the clock and random bytes answer an error, the
+environment is empty, and `exit` traps.
+
+Four things the check does not claim:
+
+- C and Nish share one memory. A stray write in C can change Nish's data and the
+  arena, as it can natively (PL-7); the browser's sandbox is what holds the page.
+- An import the program's IR declares is the page's, and C that declares the
+  same one can call it.
+- C that marks a function `export_name` adds an export to the page. The loader
+  calls none it does not know.
+- The heap keeps its header beside each block and checks only that a freed
+  block is in use. It finds a second `free` of a block whose memory has not been
+  handed out again, and no overflow.
+  Its size is `--c-heap`; `malloc` answers null when that is spent, and a spent
+  stack traps, being below everything else in memory.
+
+Tests: `node tests/run.js page-c` (each refusal by name, the traps, the heap
+at its limit, the stack's size and place, what `--link-depends` lists, and that
+the page has no import).
+
 ## Findings fixed
 
 ### PL-F1 (Low): non-ASCII escapes collapsed distinct entries
@@ -446,39 +489,3 @@ the other variables it reads are the user's environment. A `.pc` file it finds
 there decides which directories and libraries the granted name stands for, and
 the diagnostics do not show them. For a cross target it answers as the user
 configured it, which by default is for the host.
-
-### PL-14: C in a page has the page's power and no more
-
-`scripts/build.sh --profile wasm` and `--profile wasm-host` take sources,
-include directories, defines and prebuilt wasm (`--link-source`,
-`--link-include`, `--link-define`, `--link-prebuilt`, or the same flags in a
-`--link-file`), and `--link-lib` for `m`, `c` and `pthread`, which add nothing
-to the link. Every other `--link-` flag is refused (exit 2). The C is compiled
-against the user's WASI sysroot, and what it asks a WASI host for is answered
-by `runtime/page-libc.c` or refused, so the page imports nothing for it.
-
-`runtime/page-libc/check.mjs` reads the import section of the linked module and
-fails closed: an import that is neither `nish.panic` nor declared by the
-program's own IR is refused by its name, a WASI call it has never heard of
-included, and so is a module it cannot read; the module is then removed.
-
-The answers in `runtime/page-libc.c` give nothing of the user's: output is
-counted and dropped, the clock and random bytes answer an error, the
-environment is empty, and `exit` traps.
-
-Four things the check does not claim:
-
-- C and Nish share one memory. A stray write in C can change Nish's data and the
-  arena, as it can natively (PL-7); the browser's sandbox is what holds the page.
-- An import the program's IR declares is the page's, and C that declares the
-  same one can call it.
-- C that marks a function `export_name` adds an export to the page. The loader
-  calls none it does not know.
-- The heap keeps its header beside each block and checks only that a freed
-  block is in use. It finds a second `free` of a block whose memory has not been
-  handed out again, and no overflow.
-  Its size is `--c-heap`; `malloc` answers null when that is spent, and a spent
-  stack traps, being below everything else in memory.
-
-Tests: `node tests/run.js page-c` (each refusal by name, the traps, the heap
-at its limit, and that the page has no import).
