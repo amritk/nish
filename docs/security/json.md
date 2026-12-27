@@ -1117,7 +1117,7 @@ draft-04, draft-06, draft-07, 2019-09 or 2020-12 held in a `JsonDocument`, and `
 value of any `JsonDocument` against it. A server runs it on a body, and it may
 take the schema from a peer too.
 
-**Anchors.** Every `file:line` in this section is at `0d1a97f55` on
+**Anchors.** Every `file:line` in this section is at `8bf8431b7` on
 `feature/wp69-json-schema-runtime/s2-dialects`.
 
 **Result.** A schema and a value end in an answer: valid, invalid with its

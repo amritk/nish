@@ -109,8 +109,9 @@ The dialect decides which keywords there are, and what a few of them mean:
 before 2019-09 a `$ref` hides the keywords beside it; before 2020-12
 `items` may be an array, with `additionalItems` behind it; and draft-04 has
 `id` for `$id`, a boolean `exclusiveMaximum` and `exclusiveMinimum`, and an
-`integer` that `1.0` is not. Two things are read in every dialect, the drafts
-without them included: a schema that is `true` or `false`, and `dependencies`.
+`integer` that `1.0` is not. Three things are read in every dialect, the
+drafts without them included: a schema that is `true` or `false`,
+`dependencies` and `definitions`.
 
 <scalar-detail title="What is read">
 
@@ -207,7 +208,7 @@ class SchemaError
 | Member | |
 | --- | --- |
 | `instancePath: string` | The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. |
-| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
+| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `additionalItems`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
 | `params: string` | The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. |
 | `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. |
 | `value: JsonValue` | The value that failed, in the document checked. For a member name that fails under `propertyNames` it is the object the member is in. |
