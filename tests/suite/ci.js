@@ -1151,6 +1151,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-socket.mjs",
       "runtime/page-datagram.mjs",
       "runtime/page-fetch.mjs",
+      "runtime/page-device.mjs",
     ].filter((f) => on([f]).lanes.gfx_macos !== true)
     // The Windows row's own paths: the shim's std side, the link and fetch
     // scripts, and the two files its readback runs from.
@@ -4525,6 +4526,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-socket.mjs",
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
+          "runtime/page-device.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -4545,6 +4547,11 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/input-page.mjs",
           "tests/gfx/input-target.mjs",
           "tests/gfx/fake-page.mjs",
+          // tests/gfx/checks/touch-time.js runs one tap natively and in a page.
+          "tests/gfx/checks/touch-time.js",
+          "tests/gfx/touch-time.ts",
+          "tests/gfx/touch-time-app.ts",
+          "tests/gfx/touch-time-page.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",
@@ -4602,6 +4609,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-socket.mjs",
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
+          "runtime/page-device.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -4622,6 +4630,11 @@ export const workflowPermissionsSections = async () => {
           "tests/gfx/input-page.mjs",
           "tests/gfx/input-target.mjs",
           "tests/gfx/fake-page.mjs",
+          // tests/gfx/checks/touch-time.js runs one tap natively and in a page.
+          "tests/gfx/checks/touch-time.js",
+          "tests/gfx/touch-time.ts",
+          "tests/gfx/touch-time-app.ts",
+          "tests/gfx/touch-time-page.mjs",
           // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
           // idle one with its Xlib driver.
           "tests/gfx/checks/bench.js",

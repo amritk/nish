@@ -1382,7 +1382,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
         "  --include <path>    also bind what included headers at or under this path declare; may repeat"
       )
       console.log(
-        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216)"
+        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216, or 67108864 with --lang c++)"
       )
       console.log("  -o <file>           the module to write; it may not be the header itself")
       args.status = 0

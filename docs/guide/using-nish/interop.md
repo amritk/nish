@@ -1359,7 +1359,8 @@ one that holds a NUL stops the program before the call instead:
 A literal with no NUL in it is checked at compile time and costs nothing at run
 time, and so does a local on the branch where `indexOf("\u0000")` found none
 and that nothing assigned since; any other string is checked with one scan of
-its bytes. `--emit-panics`
+its bytes. Inside a loop that never assigns it, a local is scanned on the first
+pass that makes the call and not on the passes after. `--emit-panics`
 lists each checked call as an `ffi-nul` site.
 
 A `string` *result* crosses the other way, as a copy. C answers a
