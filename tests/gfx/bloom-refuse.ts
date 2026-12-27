@@ -86,11 +86,13 @@ const build = (): void => {
   }
 }
 
-/** Blooms `source` in a new frame: the target it answered, and whether the frame is ready. */
+/** The target a bloom answered, and whether the frame is ready. */
+const answered = (glow: i32): string => `${glow}:${digit(gfxPassesReady())}`
+
+/** Blooms `source` in a new frame. */
 const bloomed = (source: i32, threshold: f64): string => {
   gfxPassBeginFrame(1.0)
-  const glow: i32 = gfxBloom(source, threshold)
-  return `${glow}:${digit(gfxPassesReady())}`
+  return answered(gfxBloom(source, threshold))
 }
 
 /** An app with a source to bloom and `levels` levels, built. */
@@ -192,8 +194,7 @@ const after = (before: i32): string => {
   for (let i: i32 = 0; i < before; i++) {
     gfxDraw(own, 3)
   }
-  const glow: i32 = gfxBloom(source, 1.0)
-  return `${glow}:${digit(gfxPassesReady())}`
+  return answered(gfxBloom(source, 1.0))
 }
 
 /** Number `index` of recorded draw `draw`'s uniform block. */

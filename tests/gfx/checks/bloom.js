@@ -451,8 +451,9 @@ const nativeChecks = (helpers) => {
       return
     }
     const { counted, textures, numbers } = readRun(ran)
-    const { apart, at } = farthest(c, glowOf(c), numbers)
-    seen[what] = { numbers, textures }
+    const glow = glowOf(c)
+    const { apart, at } = farthest(c, glow, numbers)
+    seen[what] = { numbers, textures, glow }
     check(
       `gfx bloom: natively, the glow of ${what} is the reference's`,
       ready(c, ran, counted) && apart <= TOLERANCE,
@@ -523,7 +524,7 @@ const nativeChecks = (helpers) => {
     const c = caseOf({ ...CASES, ...DARK }[name])
     const ran = draw(what, c)
     const got = readRun(ran)
-    const { apart } = farthest(c, glowOf(c), got.numbers)
+    const { apart } = farthest(c, seen[name].glow, got.numbers)
     // A kill is a frame drawn ready with another glow, not a run that failed.
     check(
       `gfx bloom: a mutant that ${what} fails the glow of ${name}`,

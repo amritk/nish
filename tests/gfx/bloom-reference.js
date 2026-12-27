@@ -40,47 +40,44 @@ const eighth = (v) => Math.round(Math.min(Math.max(v, 0), 1) * 255) / 255
 /** What a texel of each source format holds of a colour written to it. */
 const STORED = [(v) => v, eighth, (v) => toLinear(eighth(toEncoded(v)))]
 
-/**
- * The sides of a target `divisor` below the scene, the part a frame at `scale`
- * draws of it, and the share of a level that all of it goes over: `scale` for
- * a source of a fixed size, which is drawn whole.
- */
+/** The scene's sides in the frame a case reads: what it is resized to, or what it starts at. */
+const sceneOf = (c) => (c.resize[0] > 0 ? c.resize : [c.width, c.height])
+
+/** A black image, how much of it a frame draws, and the share of a level that all of it goes over. */
+const image = (w, h, drawnW, drawnH, share) => ({
+  w,
+  h,
+  drawnW,
+  drawnH,
+  share,
+  data: new Float64Array(w * h * 3),
+})
+
+/** A target `divisor` below the scene, of which a frame at the case's scale draws a part. */
 const imageOf = (c, divisor) => {
-  const [width, height] = c.resize[0] > 0 ? c.resize : [c.width, c.height]
+  const [width, height] = sceneOf(c)
   const side = (whole) => Math.max(1, Math.ceil(whole / divisor))
-  const w = side(width)
-  const h = side(height)
-  return {
-    w,
-    h,
-    drawnW: side(Math.floor(width * c.scale)),
-    drawnH: side(Math.floor(height * c.scale)),
-    share: 1,
-    data: new Float64Array(w * h * 3),
-  }
+  return image(
+    side(width),
+    side(height),
+    side(Math.floor(width * c.scale)),
+    side(Math.floor(height * c.scale)),
+    1
+  )
 }
 
+/** The source. One of a fixed size is drawn whole, whatever the scale, and goes over the part of a level drawn. */
 const sourceOf = (c) => {
-  const image =
-    c.side > 0
-      ? {
-          w: c.side,
-          h: c.side,
-          drawnW: c.side,
-          drawnH: c.side,
-          share: c.scale,
-          data: new Float64Array(c.side * c.side * 3),
-        }
-      : imageOf(c, 1)
+  const source = c.side > 0 ? image(c.side, c.side, c.side, c.side, c.scale) : imageOf(c, 1)
   const inside = ([l, t, r, b], x, y) => x > l && y > t && x < r && y < b
-  for (let y = 0; y < image.drawnH; y++) {
-    for (let x = 0; x < image.drawnW; x++) {
+  for (let y = 0; y < source.drawnH; y++) {
+    for (let x = 0; x < source.drawnW; x++) {
       const rect = c.rects.find((r) => inside(r, x + 0.5, y + 0.5))
       const colour = rect === undefined ? c.flat : rect.slice(4)
-      image.data.set(colour.map(STORED[c.format]), (y * image.w + x) * 3)
+      source.data.set(colour.map(STORED[c.format]), (y * source.w + x) * 3)
     }
   }
-  return image
+  return source
 }
 
 /** The two texels round `at` on one side of an image, clamped to what was drawn, and the second's weight. */
@@ -160,7 +157,7 @@ export const glowOf = (c) => {
  * at a scale below 1 the frame holds red alone.
  */
 export const farthest = (c, glow, numbers) => {
-  const [width, height] = c.resize[0] > 0 ? c.resize : [c.width, c.height]
+  const [width, height] = sceneOf(c)
   if (numbers.length !== width * height) {
     return { apart: Number.POSITIVE_INFINITY, at: `${numbers.length} pixels, not ${width}x${height}` }
   }

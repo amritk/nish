@@ -232,7 +232,7 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
   // 15/16 of a pixel. Under a render divisor `d` the page's scale also has the
   // width rounded up, by as much as 1 - 1 / d of a pixel. In a scene at least
   // 16 pixels wide a height then never comes out past the last drawn texel,
-  // and short of it by no more than `1 + height / width` pixels.
+  // and short of it by no more than `2 + height / width` pixels.
   const roundedUp: f64 = 1.0 - 1.0 / toF64(renderDivisor())
   const tall: f64 = 0.95 + (roundedUp * sceneHeight) / Math.max(sceneWidth, 1.0)
   const draws: i32 = toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT])
