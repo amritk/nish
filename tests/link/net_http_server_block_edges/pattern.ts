@@ -60,7 +60,7 @@ export const fill = (h: HttpServer, r: HttpServerRequest, edge: i32): i32 => {
 }
 
 /** The offset just past the blank line that ends an HTTP/1.1 head in `got`, or -1. */
-export const headEnd = (got: u8[]): i32 => {
+const headEnd = (got: u8[]): i32 => {
   for (let k: i32 = 3; k < toI32(got.length); k++) {
     if (got[k] === 10 && got[k - 1] === 13 && got[k - 2] === 10 && got[k - 3] === 13) {
       return k + 1

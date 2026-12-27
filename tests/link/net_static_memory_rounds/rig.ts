@@ -151,6 +151,11 @@ export class RoundRig {
     return last !== null && last.hung
   }
 
+  /** The port of the `c`th carrier: HTTP/1.1 and h2c on `HttpServer`, then the `HttpHandler`. */
+  port(c: i32): i32 {
+    return c === 0 ? this.h1Port : c === 1 ? this.h2cPort : this.handlerPort
+  }
+
   /** Closes the listeners, which are the program's. */
   unlisten(): void {
     for (const fd of this.listeners) {

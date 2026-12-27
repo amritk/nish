@@ -13,17 +13,13 @@ import { HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
 import { HttpServer, HttpServerRequest } from "nish/net/http-server"
 import { HTTP1_CHUNKED } from "nish/net/http1-codec"
 import { httpFieldBytes } from "nish/net/http-fields"
-import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
+import { H2_FLAG_END_STREAM, H2_FRAME_DATA, H2_FRAME_HEADER_SIZE, H2_FRAME_HEADERS, Http2Frame, http2TryReadHeader } from "nish/net/http2-frame"
 import { H3_FRAME_DATA, Http3FrameHeader, h3ReadFrameHeader } from "nish/net/http3-frame"
-import { QuicTransportParameters, quicEncodeTransportParameters } from "nish/net/quic-conn-params"
 import { Router, RouterLimits } from "nish/net/router"
-import { fromHex } from "../crypto_x509/hex"
 import { TURNS } from "../net_http_server_carriers/client"
 import { Rig, rigLimits } from "../net_http_server_carriers/rig"
-import { h2cHold, h2cOpen, h3Hold, h3Open, h3Request } from "../net_http_server_matrix/rows"
+import { h2cHold, h2cOpen, h3Hold, h3Open, h3Request, oneByteParams } from "../net_http_server_matrix/rows"
 import { getOf } from "../net_http2/peer"
-import { H3Limits } from "../net_http3/peer"
-import { CLIENT_SCID } from "../net_quic_conn/client"
 import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
 import { ZERO } from "../net_tls_record_common/bytes"
@@ -123,12 +119,15 @@ const h1Counted = (rig: Rig, key: Secret<u8[]>, size: i32): i32 => {
   return isPattern(bodyOf(drip(fd, rig, null, key), false), size) ? waits : -1
 }
 
-/** HTTP/1.1 over TCP, by content-length, then in chunks. */
-const overH1 = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32): void => {
+/**
+ * HTTP/1.1 over TCP, by content-length, then in chunks. `taken` is how much of
+ * a body the socket is expected to take at once; returns what it did take.
+ */
+const overH1 = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32, taken: i32): i32 => {
   // The length is declared before a byte is written, so what the socket takes
   // is learned from the response before. The kernel may take another amount
   // the next time, which is why a miss is corrected and tried again.
-  let size: i32 = PROBE
+  let size: i32 = taken + edge
   let waits: i32 = h1Counted(rig, key, size)
   for (let tries: i32 = 0; tries < 8 && waits >= 0 && waits !== edge; tries++) {
     size += edge - waits
@@ -145,6 +144,7 @@ const overH1 = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32): void => {
   } else {
     t.ok("HTTP/1.1: a request to answer in chunks", false)
   }
+  return size - edge
 }
 
 /** The `HttpHandler`, in chunks. */
@@ -178,23 +178,22 @@ class H2Body {
   /** Reads every whole frame `raw` holds past `at`. */
   parse(): void {
     const raw: u8[] = this.raw
-    while (this.at >= 0 && this.at + 9 <= toI32(raw.length)) {
-      const p: i32 = this.at
-      const length: i32 = toI32(raw[p]) * 65536 + toI32(raw[p + 1]) * 256 + toI32(raw[p + 2])
-      const type: i32 = toI32(raw[p + 3])
-      const end: i32 = p + 9 + length
+    const frame = new Http2Frame()
+    while (http2TryReadHeader(frame, raw, this.at, toI32(raw.length) - this.at)) {
+      const start: i32 = this.at + H2_FRAME_HEADER_SIZE
+      const end: i32 = start + frame.length
       if (end > toI32(raw.length)) {
         return
       }
-      if (type === 0) {
-        for (let k: i32 = p + 9; k < end; k++) {
-          this.body.push(raw[k])
-        }
+      const data: boolean = frame.type === H2_FRAME_DATA
+      const headers: boolean = frame.type === H2_FRAME_HEADERS
+      for (let k: i32 = start; k < end && data; k++) {
+        this.body.push(raw[k])
       }
-      if (type <= 1 && (toI32(raw[p + 4]) & toI32(H2_FLAG_END_STREAM)) !== 0) {
+      if ((data || headers) && frame.has(H2_FLAG_END_STREAM)) {
         this.ends += 1
-        this.onData = type === 0 && length > 0
-        this.onHeaders = type === 1
+        this.onData = data && frame.length > 0
+        this.onHeaders = headers
       }
       this.at = end
     }
@@ -241,21 +240,6 @@ const overH2 = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32, step: i32, tra
   const ended: boolean = got.ends === 1 && (trailing ? got.onHeaders : got.onData)
   netClose(c.fd)
   t.ok(`${how}: ${edge} bytes wait, arrive whole, and end the stream once`, total === edge && isPattern(got.body, total) && ended)
-}
-
-/** The client's transport parameters with a window of one byte on each stream it opens. */
-const oneByteParams = (): u8[] => {
-  const p = new QuicTransportParameters()
-  p.initialScid = fromHex(CLIENT_SCID)
-  p.hasInitialScid = true
-  p.initialMaxData = n64(67108864)
-  p.initialMaxStreamDataBidiLocal = n64(1)
-  p.initialMaxStreamDataBidiRemote = n64(65536)
-  p.initialMaxStreamDataUni = n64(65536)
-  p.initialMaxStreamsBidi = n64(0)
-  p.initialMaxStreamsUni = new H3Limits().clientUniStreams
-  p.activeConnectionIdLimit = n64(4)
-  return quicEncodeTransportParameters(p)
 }
 
 /** The DATA payloads of the HTTP/3 frames in `data`, joined. */
@@ -317,8 +301,9 @@ export const main = (): number => {
   const routes = new Router(new RouterLimits())
   routes.add("GET", "/")
   const own = new HttpHandler(new HandlerLimits(), listener, routes)
+  let taken: i32 = PROBE
   for (const edge of edges()) {
-    overH1(t, rig, key, edge)
+    taken = overH1(t, rig, key, edge, taken)
     overHandler(t, own, netLocalPort(listener), key, edge)
     overH2(t, rig, key, edge, ODD_STEP, false)
     overH2(t, rig, key, edge, 1048576, false)

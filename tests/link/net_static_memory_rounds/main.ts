@@ -56,6 +56,14 @@ const writeBig = (path: string): boolean => {
   return ok
 }
 
+/** Checks the `grown` KiB that `bodies` more bodies cost against the ceiling, and prints them when they pass it. */
+const bounded = (t: Suite, label: string, grown: i64, bodies: i32): void => {
+  t.ok(label, grown < CEILING_KIB)
+  if (grown >= CEILING_KIB) {
+    console.log(`      grew ${grown} KiB over ${bodies} bodies of ${SIZE / 1024} KiB`)
+  }
+}
+
 /** Items 1 and 2: `ROUNDS` bodies of `path`, each on a request of its own. */
 const rounds = (t: Suite, label: string, rig: RoundRig, port: i32, path: string): void => {
   const holders: RoundClient[] = []
@@ -74,10 +82,7 @@ const rounds = (t: Suite, label: string, rig: RoundRig, port: i32, path: string)
   }
   const grown: i64 = rssKib() - first
   t.eqI32(`${label}: every body arrives`, whole, ROUNDS)
-  t.ok(`${label}: and the first one's memory serves the rest`, grown < CEILING_KIB)
-  if (grown >= CEILING_KIB) {
-    console.log(`      grew ${grown} KiB over ${ROUNDS - 1} bodies of ${SIZE / 1024} KiB`)
-  }
+  bounded(t, `${label}: and the first one's memory serves the rest`, grown, ROUNDS - 1)
   for (const holder of holders) {
     holder.close()
   }
@@ -108,10 +113,7 @@ const unread = (t: Suite, label: string, rig: RoundRig, port: i32, path: string,
   }
   const grown: i64 = rssKib() - first
   t.eqI32(`${label}: every response ends`, ended, count)
-  t.ok(`${label}: and what waited on it is given back`, grown < CEILING_KIB)
-  if (grown >= CEILING_KIB) {
-    console.log(`      grew ${grown} KiB over ${count - 1} bodies of ${SIZE / 1024} KiB`)
-  }
+  bounded(t, `${label}: and what waited on it is given back`, grown, count - 1)
 }
 
 export const main = (): i32 => {
@@ -127,18 +129,18 @@ export const main = (): i32 => {
     const name: string = carriers[c]
     for (const path of ["/static/big.txt", "/made"]) {
       const rig = new RoundRig(LONG_MS)
-      const port: i32 = c === 0 ? rig.h1Port : c === 1 ? rig.h2cPort : rig.handlerPort
+      const port: i32 = rig.port(c)
       rounds(t, `${name} ${path}`, rig, port, path)
       rig.unlisten()
     }
     for (const leave of [true, false]) {
       const rig = new RoundRig(leave ? LONG_MS : SHORT_MS)
-      const port: i32 = c === 0 ? rig.h1Port : c === 1 ? rig.h2cPort : rig.handlerPort
+      const port: i32 = rig.port(c)
       unread(t, `${name} ${leave ? "client gone" : "idle timeout"}`, rig, port, "/open", leave, leave ? REPEATS : STALLS)
       rig.unlisten()
     }
     const rig = new RoundRig(LONG_MS)
-    const port: i32 = c === 0 ? rig.h1Port : c === 1 ? rig.h2cPort : rig.handlerPort
+    const port: i32 = rig.port(c)
     unread(t, `${name} client gone after the end`, rig, port, "/made", true, REPEATS)
     const next = new RoundClient(rig, port, "/static/big.txt")
     t.eqI32(`${name} client gone after the end: and no piece of any body is refused`, rig.refused, 0)
