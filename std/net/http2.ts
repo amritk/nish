@@ -246,12 +246,10 @@ const H2_CONTROL_RESERVE: i32 = 128
 const H2_RECENT_RESETS: i32 = 16
 
 /** The connection's states. */
-enum H2State {
-  Preface = 0,
-  Settings = 1,
-  Open = 2,
-  Failed = 3,
-}
+const H2_STATE_PREFACE: i32 = 0
+const H2_STATE_SETTINGS: i32 = 1
+const H2_STATE_OPEN: i32 = 2
+const H2_STATE_FAILED: i32 = 3
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const H2_ZERO: i32 = 0
@@ -671,7 +669,7 @@ export class Http2Connection {
   private blockFragments: i32 = 0
   private resetAt: i32 = 0
   private closedAt: i32 = 0
-  private state: H2State = H2State.Preface
+  private state: i32 = 0
   /** The highest stream identifier the peer has opened. */
   lastPeerStream: i32 = 0
   /** Streams with a slot. */
@@ -817,7 +815,7 @@ export class Http2Connection {
     this.encoder.table.resize(H2_ZERO)
     this.encoder.table.resize(HPACK_DEFAULT_TABLE_SIZE)
     this.encoder.owedMinimum = -1
-    this.state = H2State.Preface
+    this.state = H2_STATE_PREFACE
     this.lastPeerStream = 0
     this.active = 0
     this.peerInitialWindow = toI64(H2_DEFAULT_WINDOW)
@@ -913,7 +911,7 @@ export class Http2Connection {
    * @param now the current time in `monotonicNanos`, as `expired` was asked at
    */
   timeOut(now: i64): void {
-    if (this.state === H2State.Failed) {
+    if (this.state === H2_STATE_FAILED) {
       return
     }
     this.room()
@@ -1067,14 +1065,14 @@ export class Http2Connection {
    */
   drop(): void {
     // Set here rather than through `fail`, which borrows an output for its GOAWAY.
-    if (!this.giveAll() && this.state !== H2State.Failed) {
+    if (!this.giveAll() && this.state !== H2_STATE_FAILED) {
       this.errorCode = toI64(H2_INTERNAL_ERROR)
     }
     this.blockStream = 0
     this.headBlock.cut(toU32(0))
     this.trailerBlock.cut(toU32(0))
     this.prefaceOwed = false
-    this.state = H2State.Failed
+    this.state = H2_STATE_FAILED
   }
 
   // ---- Bytes in and out ---------------------------------------------------------
@@ -1105,14 +1103,12 @@ export class Http2Connection {
    */
   feed(buf: u8[], off: i32, len: i32): i32 {
     http2CheckWindow("Http2Connection.feed", buf, off, len)
-    // A local, so that `this.state` is not narrowed past the calls below, which can fail the connection.
-    const before: H2State = this.state
-    if (before === H2State.Failed) {
+    if (this.state === H2_STATE_FAILED) {
       return len
     }
     const room: i32 = this.inputTail()
     // `inputTail` fails the connection when it can borrow no input.
-    if (this.state === H2State.Failed) {
+    if (this.state === H2_STATE_FAILED) {
       return len
     }
     const n: i32 = len < room ? len : room
@@ -1164,7 +1160,7 @@ export class Http2Connection {
     const after: i32 = toI32(toI64(end) + toI64(n))
     // A carrier's read wrote them whatever the state, so they are zeroed when the input goes back.
     this.inputUsed = after > this.inputUsed ? after : this.inputUsed
-    if (this.state !== H2State.Failed) {
+    if (this.state !== H2_STATE_FAILED) {
       this.inputEnd = after
     }
   }
@@ -1211,7 +1207,7 @@ export class Http2Connection {
     }
     const unread: boolean = this.inputEnd > this.inputStart
     const over: boolean = this.goawaySent || this.goawayReceived || (this.inputEnded && !unread)
-    return this.state === H2State.Failed || (over && this.active === 0)
+    return this.state === H2_STATE_FAILED || (over && this.active === 0)
   }
 
   /**
@@ -1243,7 +1239,7 @@ export class Http2Connection {
   /** Makes the output ready for a control frame: `false` when none could be borrowed, which fails the connection. */
   private ready(): boolean {
     this.room()
-    return this.state !== H2State.Failed
+    return this.state !== H2_STATE_FAILED
   }
 
   /** The room DATA and HEADERS may use: all but the control reserve. */
@@ -1422,8 +1418,8 @@ export class Http2Connection {
 
   /** A connection error: queues GOAWAY with `code` and answers H2_ERROR. */
   private fail(code: i32): i32 {
-    if (this.state !== H2State.Failed) {
-      this.state = H2State.Failed
+    if (this.state !== H2_STATE_FAILED) {
+      this.state = H2_STATE_FAILED
       this.errorCode = toI64(code)
       this.sendGoaway(code)
       this.inputStart = 0
@@ -1493,7 +1489,7 @@ export class Http2Connection {
    * @returns whether any were owed, so the output may have grown
    */
   settleCredit(): boolean {
-    if (!this.owing || this.state === H2State.Failed || this.room() < H2_CONTROL_RESERVE) {
+    if (!this.owing || this.state === H2_STATE_FAILED || this.room() < H2_CONTROL_RESERVE) {
       return false
     }
     this.settleOwed()
@@ -1512,14 +1508,12 @@ export class Http2Connection {
    */
   next(): i32 {
     while (true) {
-      // A local, so that `this.state` is not narrowed past the calls below, which can fail the connection.
-      const before: H2State = this.state
-      if (before === H2State.Failed) {
+      if (this.state === H2_STATE_FAILED) {
         return H2_ERROR
       }
       if (this.room() < H2_CONTROL_RESERVE) {
         // Either a held output is full, or none could be borrowed and the connection has failed.
-        return this.state === H2State.Failed ? H2_ERROR : H2_NEED_MORE
+        return this.state === H2_STATE_FAILED ? H2_ERROR : H2_NEED_MORE
       }
       if (this.owing) {
         this.settleOwed()
@@ -1528,7 +1522,7 @@ export class Http2Connection {
       const end: i32 = this.inputEnd
       // The connection keeps `0 <= inputStart <= inputEnd`.
       const available: i32 = start >= 0 && end >= 0 ? end - start : 0
-      if (this.state === H2State.Preface) {
+      if (this.state === H2_STATE_PREFACE) {
         if (available < H2_PREFACE_SIZE) {
           return H2_NEED_MORE
         }
@@ -1537,7 +1531,7 @@ export class Http2Connection {
         }
         // The preface lies inside `[inputStart, inputEnd)`, so the i64 sum fits back in an i32.
         this.inputStart = toI32(toI64(start) + toI64(H2_PREFACE_SIZE))
-        this.state = H2State.Settings
+        this.state = H2_STATE_SETTINGS
         continue
       }
       const f: Http2Frame = this.frame
@@ -1569,11 +1563,11 @@ export class Http2Connection {
     if (this.blockStream !== 0 && (f.type !== H2_FRAME_CONTINUATION || f.streamId !== this.blockStream)) {
       return this.fail(H2_PROTOCOL_ERROR)
     }
-    if (this.state === H2State.Settings) {
+    if (this.state === H2_STATE_SETTINGS) {
       if (f.type !== H2_FRAME_SETTINGS || f.has(H2_FLAG_ACK)) {
         return this.fail(H2_PROTOCOL_ERROR)
       }
-      this.state = H2State.Open
+      this.state = H2_STATE_OPEN
     }
     switch (f.type) {
       case H2_FRAME_DATA:
@@ -2122,7 +2116,7 @@ export class Http2Connection {
 
   /** The stream the program may still send on, or `null`. */
   private writable(id: i32): Http2Stream | null {
-    if (this.state === H2State.Failed) {
+    if (this.state === H2_STATE_FAILED) {
       return null
     }
     const s: Http2Stream | null = this.find(id)
@@ -2171,7 +2165,7 @@ export class Http2Connection {
     const frames: u64 = bound / divisor + toU64(1)
     const need: u64 = bound + frames * toU64(H2_FRAME_HEADER_SIZE)
     const body: i32 = this.bodyRoom()
-    if (this.state === H2State.Failed) {
+    if (this.state === H2_STATE_FAILED) {
       return H2_CLOSED
     }
     if (need > toU64(toI64(body))) {
@@ -2295,7 +2289,7 @@ export class Http2Connection {
     let sent: i32 = 0
     while (sent < len) {
       const body: i32 = this.bodyRoom()
-      if (this.state === H2State.Failed) {
+      if (this.state === H2_STATE_FAILED) {
         return H2_CLOSED
       }
       const room: i32 = body >= 0 && body > H2_FRAME_HEADER_SIZE ? body - H2_FRAME_HEADER_SIZE : 0
@@ -2338,7 +2332,7 @@ export class Http2Connection {
     }
     if (len === 0 && endStream) {
       if (this.bodyRoom() < H2_FRAME_HEADER_SIZE) {
-        return this.state === H2State.Failed ? H2_CLOSED : H2_AGAIN
+        return this.state === H2_STATE_FAILED ? H2_CLOSED : H2_AGAIN
       }
       if (!this.endData(id)) {
         this.wrote(
@@ -2414,7 +2408,7 @@ export class Http2Connection {
    */
   consumeBody(id: i32, n: i32): i32 {
     const s: Http2Stream | null = this.find(id)
-    if (this.state === H2State.Failed || s === null || !s.held || n <= 0) {
+    if (this.state === H2_STATE_FAILED || s === null || !s.held || n <= 0) {
       return 0
     }
     const owed: i32 = s.owed
@@ -2438,7 +2432,7 @@ export class Http2Connection {
    *   connection has failed
    */
   reset(id: i32, code: i32): i32 {
-    if (this.state === H2State.Failed || this.find(id) === null) {
+    if (this.state === H2_STATE_FAILED || this.find(id) === null) {
       return H2_CLOSED
     }
     if (!this.ready()) {
@@ -2458,7 +2452,7 @@ export class Http2Connection {
    *   `H2_AGAIN` when the output has no room for it yet
    */
   goaway(): i32 {
-    if (this.state === H2State.Failed || this.goawaySent) {
+    if (this.state === H2_STATE_FAILED || this.goawaySent) {
       return 0
     }
     if (!this.ready()) {

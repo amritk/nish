@@ -204,27 +204,16 @@ src/tools/c-import/cjson.ts CJ_NUMBER
 src/tools/c-import/cjson.ts CJ_OBJECT
 src/tools/c-import/cjson.ts CJ_STRING
 src/tools/c-import/handles.ts HANDLE_
-std/cli-args.ts VALUE_
-std/compress/deflate.ts INF_S_
-std/compress/deflate.ts INF_TABLE_
 std/credential.ts PATH_
 std/crypto/bcrypt-batch.ts BCRYPT_BATCH_HASH
 std/crypto/bcrypt-batch.ts BCRYPT_BATCH_VERIFY
 std/crypto/jwt.ts JWT_JSON_WANT_
 std/crypto/x509.ts X509_EXT_
-std/glob.ts AFTER_
-std/glob.ts OP_
-std/json-format.ts JF_
-std/json-recover.ts JSON_RECOVER_AT_
-std/json-typed.ts JSON_NUMERIC_
-std/net/dns-resolver.ts DNS_L_
-std/net/dns-resolver.ts DNS_Q_
 std/net/dns.ts DNS_FD_
 std/net/grpc.ts GRPC_BEGUN
 std/net/grpc.ts GRPC_IDLE
 std/net/grpc.ts GRPC_OPEN
 std/net/grpc.ts GRPC_OVER
-std/net/hpack.ts HPACK_REP_
 std/net/http-server.ts HTTP_SERVER_H1
 std/net/http-server.ts HTTP_SERVER_H2
 std/net/http-server.ts HTTP_SERVER_H3
@@ -234,12 +223,7 @@ std/net/http1-codec.ts HTTP1_S_
 std/net/http1-server.ts H1_CONN_
 std/net/http1-server.ts H1_R_
 std/net/http1-server.ts H1_S_
-std/net/http2-client.ts H2_CLIENT_STATE_
-std/net/http2.ts H2_STATE_
 std/net/http3.ts H3_CLOCK_
-std/net/multipart.ts MULTIPART_CLOSE
-std/net/multipart.ts MULTIPART_NONE
-std/net/multipart.ts MULTIPART_OPEN
 std/net/postgres-carrier.ts PG_CARRIER_DISPATCH
 std/net/postgres-carrier.ts PG_CARRIER_FLUSH
 std/net/postgres-carrier.ts PG_CARRIER_POLL
@@ -249,14 +233,12 @@ std/net/postgres-carrier.ts PG_CARRIER_TLS_HANDSHAKE
 std/net/postgres-carrier.ts PG_CARRIER_TLS_OFF
 std/net/postgres-carrier.ts PG_CARRIER_TLS_OPEN
 std/net/postgres.ts PG_SLOT_
-std/net/qpack.ts QPACK_READING_
 std/net/serve.ts SERVE_FLUSHING
 std/net/serve.ts SERVE_HELD
 std/net/serve.ts SERVE_IDLE
 std/net/serve.ts SERVE_PARKED
 std/net/serve.ts SERVE_QUEUED
 std/net/serve.ts SERVE_READING
-std/net/sse.ts SSE_IN_
 std/net/static.ts STATIC_BR
 std/net/static.ts STATIC_GZIP
 std/net/static.ts STATIC_IDENTITY
@@ -267,7 +249,6 @@ std/net/webtransport.ts WT_ASKED
 std/net/webtransport.ts WT_FREE
 std/net/webtransport.ts WT_GONE
 std/net/webtransport.ts WT_OPEN
-std/regex.ts SET_
 std/temporal.ts TEMPORAL_COMPATIBLE
 std/temporal.ts TEMPORAL_EARLIER
 std/temporal.ts TEMPORAL_LATER
@@ -736,6 +717,14 @@ in arithmetic, an ordered test or an `i32` it shares with other values. An
 enum has none of those operations. Where a prefix covers more than one
 family, the enum took the closed one and `kept:` gives the reason for the rest.
 
+"Runs under Node" is a reason of its own. A program runs under Node with its
+types stripped (`docs/RUN_UNDER_NODE.md`), and Node refuses an `enum` there
+(`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`), so one enum in a `std/` module stops
+that module and every module that imports it. A module that loads under Node
+keeps its constants. The `std/` files with an enum below did not load before
+S4 either, because they import a `nish:` module Node does not have or held an
+enum already.
+
 The converted families are on the list `kind-consts` reads, above. A family is
 listed by its prefix, or by each constant's full name where a kept constant of
 the same file has the same prefix.
@@ -889,7 +878,7 @@ convert.
 | --- | --- | ---: | --- |
 | `std/bytes.ts` | `BYTES_` | 11 | kept, character codes |
 | `std/cli-args.ts` | `NO_` | 2 | kept, sentinel; exported members stay |
-| `std/cli-args.ts` | `VALUE_` | 3 | enum `FlagValue` |
+| `std/cli-args.ts` | `VALUE_` | 3 | kept, runs under Node |
 | `std/cli.ts` | `PALETTE_` | 2 | kept, wire: exit statuses of a generated script |
 | `std/collate.ts` | `GAP_` | 2 | kept, code points |
 | `std/collate.ts` | `GAP2_` | 2 | kept, code points |
@@ -897,7 +886,7 @@ convert.
 | `std/compress/deflate.ts` | `DEFLATE_` | 21 | kept, sizes, limits and a hash multiplier; exported members stay |
 | `std/compress/deflate.ts` | `SMALL_` | 2 | kept, sizes and limits |
 | `std/compress/deflate.ts` | `FIXED_` | 6 | kept, sizes and limits; exported members stay |
-| `std/compress/deflate.ts` | `INF_` | 19 | enum `InflateState`, `InflateTableKind`; kept: packed into table entries, or sizes |
+| `std/compress/deflate.ts` | `INF_` | 19 | kept, runs under Node: `INF_S_` and `INF_TABLE_`; the rest are packed into table entries, or sizes |
 | `std/compress/gzip.ts` | `GZIP_` | 15 | kept, sizes and limits; exported members stay |
 | `std/credential.ts` | `MAX_` | 4 | kept, sizes and limits |
 | `std/credential.ts` | `SECURITY_` | 2 | kept, wire: exit statuses of `security` |
@@ -936,10 +925,10 @@ convert.
 | `std/gfx/texture.ts` | `GFX_` | 4 | kept, sizes and limits; exported members stay |
 | `std/glob.ts` | `GLOB_` | 6 | kept, sizes and sentinels; exported members stay |
 | `std/glob.ts` | `CHAR_` | 22 | kept, character codes |
-| `std/glob.ts` | `OP_` | 22 | enum `GlobOp` |
+| `std/glob.ts` | `OP_` | 22 | kept, runs under Node |
 | `std/glob.ts` | `STATE_` | 2 | kept, arithmetic: the first two ids of the state table |
 | `std/glob.ts` | `ITEM_` | 16 | kept, ordered: range-tested |
-| `std/glob.ts` | `AFTER_` | 12 | enum `GlobAfter` |
+| `std/glob.ts` | `AFTER_` | 12 | kept, runs under Node |
 | `std/glob.ts` | `NODE_` | 4 | kept, held in an `i32[]` read through the shared `slotOf` |
 | `std/glob.ts` | `BRACES_` | 4 | kept, held in an `i32[]` read through the shared `slotOf`, with -1 for text |
 | `std/glob.ts` | `ROLE_` | 9 | kept, arithmetic: an index base |
@@ -951,23 +940,23 @@ convert.
 | `std/host/fetch.wasm32.ts` | `FETCH_` | 23 | kept, offsets; exported members stay |
 | `std/host/socket.ts` | `SOCKET_` | 10 | kept, an offset; exported members stay |
 | `std/host/socket.wasm32.ts` | `SOCKET_` | 18 | kept, offsets; exported members stay |
-| `std/json-format.ts` | `JF_` | 6 | enum `UriPart` |
+| `std/json-format.ts` | `JF_` | 6 | kept, runs under Node |
 | `std/json-number.ts` | `JSON_` | 13 | kept, character codes and sizes; exported members stay |
 | `std/json-pointer.ts` | `JSON_` | 10 | kept, character codes and sizes; exported members stay |
-| `std/json-recover.ts` | `JSON_` | 43 | enum `RecoverAt`; kept: share one `i32` with character codes, or a sentinel; exported members stay |
+| `std/json-recover.ts` | `JSON_` | 43 | kept, runs under Node: `JSON_RECOVER_AT_`; the rest share one `i32` with character codes, or are a sentinel; exported members stay |
 | `std/json-schema.ts` | `JSON_` | 68 | kept, flags, arithmetic, sizes and limits; exported members stay |
 | `std/json-tokenizer.ts` | `JSON_` | 101 | kept, `JSON_TOK_WANT_` and `JSON_TOK_IN_` are held in `u8` storage; the rest are character codes, UTF-8 bounds and sizes; exported members stay |
-| `std/json-typed.ts` | `JSON_` | 48 | enum `JsonNumeric`; kept: character codes and sizes; exported members stay |
+| `std/json-typed.ts` | `JSON_` | 48 | kept, runs under Node: `JSON_NUMERIC_`; the rest are character codes and sizes; exported members stay |
 | `std/json-value.ts` | `JSON_` | 32 | kept, packing widths and masks, character codes and sizes; exported members stay |
 | `std/json.ts` | `JSON_` | 49 | kept, `JSON_WRITER_SEP_` are flags; the rest are character codes and sizes; exported members stay |
 | `std/net/dns-config.ts` | `DNS_` | 23 | kept, character codes; exported members stay |
 | `std/net/dns-message.ts` | `DNS_` | 39 | kept, wire: header flags; the rest are sizes; exported members stay |
-| `std/net/dns-resolver.ts` | `DNS_` | 19 | enum `DnsQuery`, `DnsLookup`; kept: exported members stay |
+| `std/net/dns-resolver.ts` | `DNS_` | 19 | kept, runs under Node: `DNS_L_` and `DNS_Q_`; exported members stay |
 | `std/net/dns.ts` | `DNS_` | 6 | enum `DnsFd`; kept: exported members stay |
 | `std/net/fetch.ts` | `HTTP_` | 45 | kept, arguments of `shutdown`, and ordered codes with -1; exported members stay |
 | `std/net/grpc.ts` | `GRPC_` | 33 | enum `GrpcState`; kept: HTTP statuses and sizes; exported members stay |
 | `std/net/handler.ts` | `HANDLER_` | 25 | kept, printed in a message, and a limit; exported members stay |
-| `std/net/hpack.ts` | `HPACK_` | 30 | enum `HpackRep`; kept: sizes and limits; exported members stay |
+| `std/net/hpack.ts` | `HPACK_` | 30 | kept, runs under Node: `HPACK_REP_`; the rest are sizes and limits; exported members stay |
 | `std/net/http-compress.ts` | `HTTP_` | 27 | kept, sizes and results of the compressor; exported members stay |
 | `std/net/http-fields.ts` | `HTTP_` | 23 | kept, flag; exported members stay |
 | `std/net/http-server.ts` | `HTTP_` | 44 | enum `HttpVersion`; kept: the slot states are printed in a message; the rest are statuses, offsets, tokens and limits |
@@ -975,20 +964,20 @@ convert.
 | `std/net/http1-codec.ts` | `HTTP1_` | 40 | enum `Http1State`, `Http1Field`; kept: `HTTP1_CONNECTION_` are flags; the rest are byte masks and sizes; exported members stay |
 | `std/net/http1-server.ts` | `H1_` | 37 | enum `H1State`, `H1Response`, `H1ConnField`; kept: an argument of `shutdown`, sentinels and sizes; exported members stay |
 | `std/net/http2-cleartext.ts` | `H2C_` | 9 | kept, errno values and sizes; exported members stay |
-| `std/net/http2-client.ts` | `H2_` | 23 | enum `H2ClientState`; kept: sizes and limits; exported members stay |
+| `std/net/http2-client.ts` | `H2_` | 23 | kept, runs under Node: `H2_CLIENT_STATE_`; sizes and limits; exported members stay |
 | `std/net/http2-frame.ts` | `H2_` | 45 | kept, arithmetic, a wire flag and a sentinel; exported members stay |
-| `std/net/http2.ts` | `H2_` | 23 | enum `H2State`; kept: sizes, a status and a sentinel; exported members stay |
+| `std/net/http2.ts` | `H2_` | 23 | kept, runs under Node: `H2_STATE_`; the rest are sizes, a status and a sentinel; exported members stay |
 | `std/net/http3-frame.ts` | `H3_` | 6 | kept, flag; exported members stay |
 | `std/net/http3-server.ts` | `H3_` | 13 | kept, `H3_SERVER_FREE` and `_BUSY` fill an `i32[]` through a shared helper; the rest are errno values, sizes and sentinels; exported members stay |
 | `std/net/http3.ts` | `H3_` | 58 | enum `H3Clock`; kept: `H3_STATE_` is the type of the public field `state`, which callers compare with 0; `H3_FLAG_` are flags and `H3_PHASE_` is ordered; the rest are sizes; exported members stay |
-| `std/net/multipart.ts` | `MULTIPART_` | 16 | enum `MultipartDelimiter`; kept: sizes and limits; exported members stay |
+| `std/net/multipart.ts` | `MULTIPART_` | 16 | kept, runs under Node: the delimiter kinds; the rest are sizes and limits; exported members stay |
 | `std/net/oidc.ts` | `OIDC_` | 31 | kept, character codes, sizes, a status and a wire byte; exported members stay |
 | `std/net/outbound.ts` | `OUTBOUND_` | 3 | kept, sizes and limits |
 | `std/net/postgres-async.ts` | `PG_` | 24 | kept, errno values, masks and sizes; exported members stay |
 | `std/net/postgres-carrier.ts` | `PG_` | 28 | enum `CarrierPhase`, `CarrierTls`; kept: errno values and sizes; exported members stay |
 | `std/net/postgres.ts` | `PG_` | 106 | enum `PgSlot`; kept: `PG_STATE_` is ordered; the rest are sizes; exported members stay |
 | `std/net/prefork.ts` | `PREFORK_` | 6 | kept, wire: signal numbers, and a limit; exported members stay |
-| `std/net/qpack.ts` | `QPACK_` | 26 | enum `QpackReading`; kept: sizes and limits; exported members stay |
+| `std/net/qpack.ts` | `QPACK_` | 26 | kept, runs under Node: `QPACK_READING_`; the rest are sizes and limits; exported members stay |
 | `std/net/quic-listener.ts` | `QUIC_` | 18 | kept, a wire byte and sizes; exported members stay |
 | `std/net/quic-packet.ts` | `QUIC_` | 25 | kept, sizes and limits; exported members stay |
 | `std/net/quic-recovery.ts` | `QUIC_` | 26 | kept, packed into a `u8[]`; exported members stay |
@@ -996,7 +985,7 @@ convert.
 | `std/net/quic.ts` | `QUIC_` | 36 | kept, indexes and a count; `QUIC_CONN_CONTROL_` is held in a narrow column shared with the stream kinds; exported members stay |
 | `std/net/router.ts` | `ROUTER_` | 18 | kept, the segment kinds share an `i32` with the negative error `routerSegmentKind` answers, tested `< 0`; the rest are a limit and a sentinel; exported members stay |
 | `std/net/serve.ts` | `SERVE_` | 18 | enum `ExchangeState`; kept: errno values, statuses, sizes and sentinels |
-| `std/net/sse.ts` | `SSE_` | 12 | enum `SseIn`; kept: a limit; exported members stay |
+| `std/net/sse.ts` | `SSE_` | 12 | kept, runs under Node: `SSE_IN_`; the rest is a limit; exported members stay |
 | `std/net/static.ts` | `STATIC_` | 7 | enum `StaticCoding`; kept: sizes and limits; exported members stay |
 | `std/net/tls-tcp.ts` | `TLS_` | 14 | kept, errno values, event masks, sizes and sentinels; exported members stay |
 | `std/net/tls.ts` | `TLS_` | 38 | enum `StrikeSlot`; kept: a version, a limit and an offset; exported members stay |
@@ -1019,7 +1008,7 @@ convert.
 | `std/regex.ts` | `OP_` | 12 | kept, ordered: tested `>= OP_SPLIT` |
 | `std/regex.ts` | `ASSERT_` | 10 | kept, flag: each is a bit position |
 | `std/regex.ts` | `NODE_` | 9 | kept, held in an `i32[]` read through the shared `regexItem` |
-| `std/regex.ts` | `SET_` | 3 | enum `RegexSet` |
+| `std/regex.ts` | `SET_` | 3 | kept, runs under Node |
 | `std/regex.ts` | `DFA_` | 22 | kept, flags, modes used as indexes, and sentinels |
 | `std/regex.ts` | `CTX_` | 7 | kept, arithmetic: an index into the mask columns |
 | `std/signals.ts` | `COMPUTED_` | 4 | kept, ordered: tested `>= COMPUTED_I32`, and it continues the exported kinds |

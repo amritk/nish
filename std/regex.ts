@@ -263,11 +263,9 @@ const NODE_GROUP: i32 = 7
 const NODE_REPEAT: i32 = 8
 
 // The escapes that stand for a set: `\d`, `\w`, `\s`.
-enum RegexSet {
-  Digit = 0,
-  Word = 1,
-  Space = 2,
-}
+const SET_DIGIT: i32 = 0
+const SET_WORD: i32 = 1
+const SET_SPACE: i32 = 2
 
 /** The highest code point. */
 const REGEX_MAX_CP: i32 = 0x10ffff
@@ -1318,18 +1316,18 @@ class RegexParser {
     const negate: boolean = letter === 68 || letter === 87 || letter === 83
     // ASCII's lower case sets bit 5, which `d`, `w` and `s` already have.
     const lower: i32 = letter | 32
-    let set: RegexSet = RegexSet.Space
+    let set: i32 = SET_SPACE
     if (lower === 100) {
-      set = RegexSet.Digit
+      set = SET_DIGIT
     } else if (lower === 119) {
-      set = RegexSet.Word
+      set = SET_WORD
     }
     // The set's ranges, in order, as lo/hi pairs.
     const r: i32[] = []
-    if (set === RegexSet.Digit) {
+    if (set === SET_DIGIT) {
       r.push(48)
       r.push(57)
-    } else if (set === RegexSet.Word) {
+    } else if (set === SET_WORD) {
       r.push(48)
       r.push(57)
       r.push(65)

@@ -86,36 +86,15 @@ const enumFields = [
   "tests/link/sound_effects/main.ts",
 ]
 
-const enumArrays = [
-  "bench/std-glob.ts",
-  "tests/link/std_dns_resolver/main.ts",
-  "tests/link/std_glob/main.ts",
-  "tests/link/std_glob_caps/main.ts",
-]
-
 export const declared = [
   ...headers(
     enumFields,
     "a struct field that holds an enum is written `int32_t`, its size in the IR, where the release wrote `void *` and moved every field behind it"
   ),
-  ...headers(
-    enumArrays,
-    "the comment beside an array field names the enum its elements became, and the C declaration is the same"
-  ),
-  ...modules(
-    "glob.ll",
-    ["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"],
-    "nish/glob's kinds are enums, which moves the source offset one stack slot is named after and no instruction"
-  ),
   ...modules(
     "temporal.ll",
     ["tests/link/std_temporal_deny_panics/main.ts", "tests/link/temporal_global_own_class/main.ts"],
     "nish/temporal's modes are an enum, so a Result that holds one is a type of its own and the metadata behind it is renumbered"
-  ),
-  ...modules(
-    "http2-client.ll",
-    ["tests/link/net_http_fetch_tls/main.ts"],
-    "Http2ClientConnection's state is an enum that the constructor stores after the literal fields, so the same stores run in another order"
   ),
   {
     program: "bench/std-net-static.ts",

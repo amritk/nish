@@ -2029,6 +2029,41 @@ export const benchSections = async () => {
     )
     fs.rmSync(dir, { recursive: true, force: true })
 
+    // Node refuses an `enum` in a file it only strips the types of, so one there
+    // takes the module, and all that import it, away from a program under Node.
+    const underNode = [
+      ...new Set(
+        [
+          ...fs
+            .readFileSync(path.join(root, kept), "utf8")
+            .matchAll(/^\| `(std\/.*?\.ts)` .* kept, runs under Node/gm),
+        ].map(([, name]) => name)
+      ),
+    ]
+    const loads = spawnSync(
+      "node",
+      [
+        "--experimental-strip-types",
+        "--no-warnings",
+        "--import",
+        path.join(root, "runtime", "nish.mjs"),
+        "--input-type=module",
+        "-e",
+        `for (const file of ${JSON.stringify(underNode)}) {
+          await import(${JSON.stringify(`${root}/`)} + file).catch((e) => {
+            console.error(file, e.code, e.message)
+            process.exitCode = 1
+          })
+        }`,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(
+      `wp95-gates: each std/ module ${kept} keeps because it runs under Node loads there`,
+      underNode.length > 0 && loads.status === 0,
+      `${underNode.length} modules\n${shown(loads)}`
+    )
+
     const sameIr = path.join(root, "scripts", "same-ir.mjs")
     const trees = path.join(buildDir, "same_ir")
     fs.rmSync(trees, { recursive: true, force: true })

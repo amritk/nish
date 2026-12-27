@@ -965,15 +965,12 @@ export class JsonRaw {
   }
 }
 
-/** What `jsonNumericShape` answers. */
-enum JsonNumeric {
-  /** Bytes that are not one JSON number. */
-  None = 0,
-  /** A number with no fraction or exponent whose magnitude fits a `u64`. */
-  Digits = 1,
-  /** Any other JSON number. */
-  Other = 2,
-}
+/** `jsonNumericShape`'s answer for bytes that are not one JSON number. */
+const JSON_NUMERIC_NONE: i32 = 0
+/** `jsonNumericShape`'s answer for a number with no fraction or exponent whose magnitude fits a `u64`. */
+const JSON_NUMERIC_DIGITS: i32 = 1
+/** `jsonNumericShape`'s answer for any other JSON number. */
+const JSON_NUMERIC_OTHER: i32 = 2
 
 /**
  * Whether `b` is an ASCII digit.
@@ -995,11 +992,11 @@ const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
  * @param src The bytes.
  * @param from Where the number starts.
  * @param end Where it must end, at most `JSON_DEFAULT_MAX_NUMBER_BYTES` past `from`.
- * @returns `JsonNumeric.Digits`, `JsonNumeric.Other`, or `JsonNumeric.None`.
+ * @returns `JSON_NUMERIC_DIGITS`, `JSON_NUMERIC_OTHER`, or `JSON_NUMERIC_NONE`.
  */
-const jsonNumericShape = (src: u8[], from: i32, end: i32): JsonNumeric => {
+const jsonNumericShape = (src: u8[], from: i32, end: i32): i32 => {
   if (from < 0 || end <= from || end > toI32(src.length) || end - from > JSON_DEFAULT_MAX_NUMBER_BYTES) {
-    return JsonNumeric.None
+    return JSON_NUMERIC_NONE
   }
   const ten: u64 = toU64(10)
   const most: u64 = ~toU64(0)
@@ -1036,16 +1033,16 @@ const jsonNumericShape = (src: u8[], from: i32, end: i32): JsonNumeric => {
     } else if ((state === 6 || state === 7 || state === 8) && digit) {
       state = 8
     } else {
-      return JsonNumeric.None
+      return JSON_NUMERIC_NONE
     }
   }
   if (read !== end - from) {
-    return JsonNumeric.None
+    return JSON_NUMERIC_NONE
   }
   if (state === 2 || state === 3) {
-    return fits ? JsonNumeric.Digits : JsonNumeric.Other
+    return fits ? JSON_NUMERIC_DIGITS : JSON_NUMERIC_OTHER
   }
-  return state === 5 || state === 8 ? JsonNumeric.Other : JsonNumeric.None
+  return state === 5 || state === 8 ? JSON_NUMERIC_OTHER : JSON_NUMERIC_NONE
 }
 
 /**
@@ -2661,12 +2658,12 @@ export class JsonCoerceDecoder {
    * The current string token's raw contents, between the quotes, read as one
    * JSON number: no blank, escape or sign of anything else.
    *
-   * @returns Its shape; `JsonNumeric.None` when the contents are not one number.
+   * @returns A `JSON_NUMERIC_*` shape; `JSON_NUMERIC_NONE` when the contents are not one number.
    */
-  private stringShape(): JsonNumeric {
+  private stringShape(): i32 {
     const tok: JsonTokenizer = this.d.tok
     if (tok.kind !== JSON_TOK_STRING) {
-      return JsonNumeric.None
+      return JSON_NUMERIC_NONE
     }
     return jsonNumericShape(tok.src, this.stringFrom(), this.stringEnd())
   }
@@ -2699,7 +2696,7 @@ export class JsonCoerceDecoder {
 
   /**
    * The value of the number the current string token holds; call it where
-   * `stringShape` was not `JsonNumeric.None`.
+   * `stringShape` was not `JSON_NUMERIC_NONE`.
    *
    * @returns The nearest `f64`.
    */
@@ -2802,7 +2799,7 @@ export class JsonCoerceDecoder {
     let from: i32 = at
     let end: i32 = tok.tokEnd
     if (tok.kind === JSON_TOK_STRING) {
-      if (this.stringShape() === JsonNumeric.None) {
+      if (this.stringShape() === JSON_NUMERIC_NONE) {
         this.d.fail(JSON_DECODE_TYPE, at)
         return toI64(0)
       }
@@ -2847,7 +2844,7 @@ export class JsonCoerceDecoder {
     let from: i32 = at
     let end: i32 = tok.tokEnd
     if (tok.kind === JSON_TOK_STRING) {
-      if (this.stringShape() === JsonNumeric.None) {
+      if (this.stringShape() === JSON_NUMERIC_NONE) {
         this.d.fail(JSON_DECODE_TYPE, at)
         return toU64(0)
       }
@@ -2995,7 +2992,7 @@ export class JsonCoerceDecoder {
     let start: i32 = tok.tokStart
     let end: i32 = tok.tokEnd
     if (k !== JSON_TOK_NUMBER) {
-      if (k !== JSON_TOK_STRING || this.stringShape() === JsonNumeric.None) {
+      if (k !== JSON_TOK_STRING || this.stringShape() === JSON_NUMERIC_NONE) {
         if (k >= 0) {
           this.d.wrongType()
         }
@@ -3058,7 +3055,7 @@ export class JsonCoerceDecoder {
       return this.finite(this.d.tok.numberF64(), at)
     }
     if (k === JSON_TOK_STRING) {
-      if (this.stringShape() !== JsonNumeric.None) {
+      if (this.stringShape() !== JSON_NUMERIC_NONE) {
         const f: f64 = this.stringF64()
         if (f - f !== 0) {
           return this.finite(f, at)

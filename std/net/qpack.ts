@@ -225,15 +225,14 @@ const QPACK_DATE_ROWS: i32 = 3
  */
 const QPACK_SECTIONS: i32 = 128
 
-/** The decoder stream instruction whose integer is being read. */
-enum QpackReading {
-  /** A Section Acknowledgment's stream ID is being read (§4.4.1). */
-  Acknowledgment = 1,
-  /** A Stream Cancellation's stream ID is being read (§4.4.2). */
-  Cancellation = 2,
-  /** An Insert Count Increment is being read (§4.4.3). */
-  Increment = 3,
-}
+/** A Section Acknowledgment's stream ID is being read (§4.4.1). */
+const QPACK_READING_ACKNOWLEDGMENT: i32 = 1
+
+/** A Stream Cancellation's stream ID is being read (§4.4.2). */
+const QPACK_READING_CANCELLATION: i32 = 2
+
+/** An Insert Count Increment is being read (§4.4.3). */
+const QPACK_READING_INCREMENT: i32 = 3
 
 /**
  * 2^62 - 1, the largest integer §4.1.1 requires. Spelled as a product, which
@@ -1245,8 +1244,8 @@ export class QpackEncoder {
   private pendingId: i64
   /** The shift of the next byte of that integer; -1 between instructions. */
   private pendingShift: i32
-  /** Which instruction it belongs to. */
-  private reading: QpackReading
+  /** Which instruction it belongs to, a `QPACK_READING_*`. */
+  private reading: i32
   /** How many dates the dynamic table holds; 0 while the peer allows no table. */
   private rows: i32
   /** Whether `latest` has a date. */
@@ -1277,7 +1276,7 @@ export class QpackEncoder {
     this.lastCancelled = -1
     this.pendingId = 0
     this.pendingShift = -1
-    this.reading = QpackReading.Cancellation
+    this.reading = QPACK_READING_CANCELLATION
     this.rows = 0
     this.wrap = 0
     this.inserted = 0
@@ -1675,13 +1674,13 @@ export class QpackEncoder {
         let max: i32 = 63
         if ((b & 128) !== 0) {
           max = 127
-          this.reading = QpackReading.Acknowledgment
+          this.reading = QPACK_READING_ACKNOWLEDGMENT
         } else {
-          this.reading = (b & 64) !== 0 ? QpackReading.Cancellation : QpackReading.Increment
+          this.reading = (b & 64) !== 0 ? QPACK_READING_CANCELLATION : QPACK_READING_INCREMENT
         }
-        if (this.inserted === 0 && this.reading !== QpackReading.Cancellation) {
+        if (this.inserted === 0 && this.reading !== QPACK_READING_CANCELLATION) {
           return this.refuse(
-            this.reading === QpackReading.Acknowledgment
+            this.reading === QPACK_READING_ACKNOWLEDGMENT
               ? QPACK_REASON_ACKNOWLEDGMENT
               : QPACK_REASON_INCREMENT
           )
@@ -1728,10 +1727,10 @@ export class QpackEncoder {
 
   /** Acts on the instruction being read, whose integer is `value`: `QPACK_OK`, or the status that refuses it. */
   private instruct(value: i64): i64 {
-    if (this.reading === QpackReading.Acknowledgment) {
+    if (this.reading === QPACK_READING_ACKNOWLEDGMENT) {
       return this.release(value) ? QPACK_OK : this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
     }
-    if (this.reading === QpackReading.Increment) {
+    if (this.reading === QPACK_READING_INCREMENT) {
       const { inserted, known } = this
       // `known` never passes `inserted`, so only the test of `value` refuses here.
       if (value <= 0 || known < 0 || inserted < 0 || inserted < known) {

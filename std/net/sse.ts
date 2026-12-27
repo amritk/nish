@@ -90,15 +90,13 @@ const SSE_NAME_RETRY: u64 = 0x17265747279
 const SSE_NAME_FULL: u64 = 0x10000000000
 
 // What the bytes of the line being read are for.
-enum SseIn {
-  Bom = 0,
-  Name = 1,
-  Ignored = 2,
-  Data = 3,
-  Event = 4,
-  Id = 5,
-  Retry = 6,
-}
+const SSE_IN_BOM: i32 = 0
+const SSE_IN_NAME: i32 = 1
+const SSE_IN_IGNORED: i32 = 2
+const SSE_IN_DATA: i32 = 3
+const SSE_IN_EVENT: i32 = 4
+const SSE_IN_ID: i32 = 5
+const SSE_IN_RETRY: i32 = 6
 
 /** A limit as the parser uses it: 0 for one below 0, and at most `SSE_LIMIT_MAX`. */
 const clampLimit = (n: i32): i32 => Math.max(Math.min(n, SSE_LIMIT_MAX), 0)
@@ -187,8 +185,8 @@ export class SseParser {
   idLastLength: i32 = -1
   /** @internal The value of the `retry` line being read: -1 before its first digit. */
   retryLine: i32 = -1
-  /** @internal What the line's next byte is for. */
-  state: SseIn
+  /** @internal What the line's next byte is for, an `SSE_IN_*`. */
+  state: i32
   /** @internal How many bytes the line has so far. */
   lineLength: i32 = 0
   /** @internal The code the stream was refused with, or 0. */
@@ -225,7 +223,7 @@ export class SseParser {
     this.idLine = zeros(line)
     this.idNext = zeros(line)
     this.idLast = zeros(line)
-    this.state = SseIn.Bom
+    this.state = SSE_IN_BOM
     this.name = SSE_NAME_EMPTY
   }
 
@@ -257,7 +255,7 @@ export class SseParser {
           continue
         }
       }
-      if (this.state === SseIn.Bom) {
+      if (this.state === SSE_IN_BOM) {
         if (this.takeMark(b)) {
           at += 1
           continue
@@ -283,7 +281,7 @@ export class SseParser {
       }
       const room: i32 = span(this.lineLength, this.maxLine)
       const took: i32 =
-        this.state === SseIn.Name
+        this.state === SSE_IN_NAME
           ? this.takeNameByte(b)
           : this.takeValue(buf, at, Math.min(end, plus(at, room)))
       this.lineLength = plus(this.lineLength, took)
@@ -377,7 +375,7 @@ export class SseParser {
       return true
     }
     // No field's name starts with EF.
-    this.state = n === 0 ? SseIn.Name : SseIn.Ignored
+    this.state = n === 0 ? SSE_IN_NAME : SSE_IN_IGNORED
     if (n > this.maxLine) {
       this.refused = SSE_ERR_LINE_TOO_LONG
     }
@@ -392,7 +390,7 @@ export class SseParser {
       }
       this.afterColon = true
     } else if (this.name >= SSE_NAME_FULL) {
-      this.state = SseIn.Ignored
+      this.state = SSE_IN_IGNORED
     } else {
       this.name = (this.name << 8) | toU64(b)
     }
@@ -413,20 +411,20 @@ export class SseParser {
         this.dataHeld = at + 1
       }
       this.hasData = true
-      this.state = SseIn.Data
+      this.state = SSE_IN_DATA
     } else if (name === SSE_NAME_EVENT) {
       this.typeHeld = 0
-      this.state = SseIn.Event
+      this.state = SSE_IN_EVENT
     } else if (name === SSE_NAME_ID) {
       this.idLineLength = 0
       this.idRefused = false
-      this.state = SseIn.Id
+      this.state = SSE_IN_ID
     } else if (name === SSE_NAME_RETRY) {
       this.retryLine = -1
       this.retryRefused = false
-      this.state = SseIn.Retry
+      this.state = SSE_IN_RETRY
     } else {
-      this.state = SseIn.Ignored
+      this.state = SSE_IN_IGNORED
     }
     return true
   }
@@ -447,19 +445,19 @@ export class SseParser {
       at += 1
     }
     const n: i32 = span(from, at)
-    if (this.state === SseIn.Data) {
+    if (this.state === SSE_IN_DATA) {
       const took: i32 = this.hold(buf, from, n, this.dataHeld)
       this.dataHeld = plus(this.dataHeld, took)
       return took
     }
-    if (this.state === SseIn.Event) {
+    if (this.state === SSE_IN_EVENT) {
       const took: i32 = this.hold(buf, from, n, plus(this.maxEvent, this.typeHeld))
       this.typeHeld = plus(this.typeHeld, took)
       return took
     }
-    if (this.state === SseIn.Id) {
+    if (this.state === SSE_IN_ID) {
       this.takeId(buf, from, at)
-    } else if (this.state === SseIn.Retry) {
+    } else if (this.state === SSE_IN_RETRY) {
       this.takeRetry(buf, from, at)
     }
     return n
@@ -522,16 +520,16 @@ export class SseParser {
       this.endEvent()
     } else {
       // A line with no `:` is a field with an empty value.
-      if (this.state === SseIn.Name && !this.openField()) {
+      if (this.state === SSE_IN_NAME && !this.openField()) {
         return false
       }
-      if (this.state === SseIn.Id && !this.idRefused) {
+      if (this.state === SSE_IN_ID && !this.idRefused) {
         const spare: u8[] = this.idNext
         this.idNext = this.idLine
         this.idNextLength = this.idLineLength
         this.idChanged = true
         this.idLine = spare
-      } else if (this.state === SseIn.Retry && !this.retryRefused && this.retryLine >= 0) {
+      } else if (this.state === SSE_IN_RETRY && !this.retryRefused && this.retryLine >= 0) {
         this.retry = this.retryLine
       }
     }
@@ -541,7 +539,7 @@ export class SseParser {
 
   /** The state at the start of a line. */
   private startLine(): void {
-    this.state = SseIn.Name
+    this.state = SSE_IN_NAME
     this.lineLength = 0
     this.name = SSE_NAME_EMPTY
     this.afterColon = false

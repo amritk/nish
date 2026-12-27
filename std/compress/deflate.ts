@@ -192,12 +192,10 @@ const INF_FAST_ROOM: i32 = 290
 const INF_CL_BITS: i32 = 7
 
 /** The decoder's resumable states. */
-enum InflateState {
-  Block = 0,
-  Stored = 1,
-  Huff = 2,
-  Done = 3,
-}
+const INF_S_BLOCK: i32 = 0
+const INF_S_STORED: i32 = 1
+const INF_S_HUFF: i32 = 2
+const INF_S_DONE: i32 = 3
 
 /**
  * The most bytes `Deflater.compress` writes for `n` bytes of input, at any
@@ -3240,11 +3238,9 @@ const inflateDouble = (entries: i32[], end: i32): boolean => {
 }
 
 /** The kind of table `inflateBuild` builds: what each symbol decodes to. */
-enum InflateTableKind {
-  Litlen = 0,
-  Dist = 1,
-  Codelen = 2,
-}
+const INF_TABLE_LITLEN: i32 = 0
+const INF_TABLE_DIST: i32 = 1
+const INF_TABLE_CODELEN: i32 = 2
 
 /**
  * A DEFLATE decompressor: the decoding tables, the fixed code's, and the state
@@ -3272,7 +3268,7 @@ export class Inflater {
   private readonly distBase: i32[]
   private readonly distExtra: i32[]
   /** Where `inflate` resumes: the block header, a stored block, a Huffman block, or done. */
-  private state: InflateState
+  private state: i32
   /** Whether the block being read is the final one. */
   private last: boolean
   /** Whether the Huffman block uses the fixed code. */
@@ -3322,7 +3318,7 @@ export class Inflater {
     this.litEntries = new Array<i32>(288)
     this.distEntries = new Array<i32>(32)
     this.clEntries = new Array<i32>(19)
-    this.state = InflateState.Block
+    this.state = INF_S_BLOCK
     this.last = false
     this.fixed = false
     this.storedLeft = 0
@@ -3333,24 +3329,24 @@ export class Inflater {
     this.consumed = 0
     this.fixedStatus = 0
     for (let s: i32 = 0; s < 288; s += 1) {
-      this.litEntries[s] = this.entryOf(InflateTableKind.Litlen, s, toI32(0))
+      this.litEntries[s] = this.entryOf(INF_TABLE_LITLEN, s, toI32(0))
     }
     for (let s: i32 = 0; s < 32; s += 1) {
-      this.distEntries[s] = this.entryOf(InflateTableKind.Dist, s, toI32(0))
+      this.distEntries[s] = this.entryOf(INF_TABLE_DIST, s, toI32(0))
     }
     for (let s: i32 = 0; s < 19; s += 1) {
-      this.clEntries[s] = this.entryOf(InflateTableKind.Codelen, s, toI32(0))
+      this.clEntries[s] = this.entryOf(INF_TABLE_CODELEN, s, toI32(0))
     }
     for (let s: i32 = 0; s < 288; s += 1) {
       this.lens[s] = deflateFixedLitLength(s)
     }
     // The fixed distance code has 32 five-bit codes, 30 and 31 among them,
     // which decode as errors (§3.2.6).
-    const fl: i32 = this.build(this.fixedLit, this.lens, toI32(0), toI32(288), InflateTableKind.Litlen)
+    const fl: i32 = this.build(this.fixedLit, this.lens, toI32(0), toI32(288), INF_TABLE_LITLEN)
     for (let d: i32 = 0; d < 32; d += 1) {
       this.lens[d] = 5
     }
-    const fd: i32 = this.build(this.fixedDist, this.lens, toI32(0), toI32(32), InflateTableKind.Dist)
+    const fd: i32 = this.build(this.fixedDist, this.lens, toI32(0), toI32(32), INF_TABLE_DIST)
     this.fixedStatus = fl !== 0 ? fl : fd
   }
 
@@ -3361,7 +3357,7 @@ export class Inflater {
    * call this before reusing one for another stream through `inflate`.
    */
   reset(): void {
-    this.state = InflateState.Block
+    this.state = INF_S_BLOCK
     this.last = false
     this.fixed = false
     this.storedLeft = 0
@@ -3374,8 +3370,8 @@ export class Inflater {
    * which fails the stream when it is read, for a symbol past the alphabet
    * or a base table not its size, which the constructor rules out.
    */
-  private entryOf(kind: InflateTableKind, s: i32, len: i32): i32 {
-    if (kind === InflateTableKind.Codelen) {
+  private entryOf(kind: i32, s: i32, len: i32): i32 {
+    if (kind === INF_TABLE_CODELEN) {
       return (s << 16) | len
     }
     const db: i32[] = this.distBase
@@ -3391,7 +3387,7 @@ export class Inflater {
     ) {
       return (INF_INVALID << 8) | len
     }
-    if (kind === InflateTableKind.Dist) {
+    if (kind === INF_TABLE_DIST) {
       if (s >= 30) {
         return (INF_INVALID << 8) | len
       }
@@ -3419,7 +3415,7 @@ export class Inflater {
    * or a table is not its size, which the callers and `InflateTable` rule
    * out.
    */
-  private build(t: InflateTable, lens: i32[], from: i32, n: i32, kind: InflateTableKind): i32 {
+  private build(t: InflateTable, lens: i32[], from: i32, n: i32, kind: i32): i32 {
     const count: i32[] = t.count
     const syms: i32[] = t.symbols
     const entries: i32[] = t.entries
@@ -3492,7 +3488,7 @@ export class Inflater {
     if (left < 0) {
       return DEFLATE_ERR_HUFFMAN
     }
-    if (left > 0 && codes !== 0 && !(kind !== InflateTableKind.Codelen && codes === 1 && count[1] === 1)) {
+    if (left > 0 && codes !== 0 && !(kind !== INF_TABLE_CODELEN && codes === 1 && count[1] === 1)) {
       return DEFLATE_ERR_HUFFMAN
     }
     // Sorted by length, then symbol, with no branch per symbol: the unused
@@ -3532,9 +3528,9 @@ export class Inflater {
     }
     const slow: i32 = INF_SLOW << 8
     let tmpl: i32[] = this.clEntries
-    if (kind === InflateTableKind.Litlen) {
+    if (kind === INF_TABLE_LITLEN) {
       tmpl = this.litEntries
-    } else if (kind === InflateTableKind.Dist) {
+    } else if (kind === INF_TABLE_DIST) {
       tmpl = this.distEntries
     }
     let len: i32 = 1
@@ -3757,7 +3753,7 @@ export class Inflater {
    * symbol with its true code length, or -1 when the bits run out before a
    * code ends (`bc` too small), or -2 when no code matches.
    */
-  private slowDecode(t: InflateTable, kind: InflateTableKind, bb: u64, bc: i32): i32 {
+  private slowDecode(t: InflateTable, kind: i32, bb: u64, bc: i32): i32 {
     const count: i32[] = t.count
     const syms: i32[] = t.symbols
     let code: i32 = 0
@@ -3948,7 +3944,7 @@ export class Inflater {
       bb = bb >> toU64(3)
       bc -= 3
     }
-    const r: i32 = this.build(this.codeLengths, cl, toI32(0), toI32(19), InflateTableKind.Codelen)
+    const r: i32 = this.build(this.codeLengths, cl, toI32(0), toI32(19), INF_TABLE_CODELEN)
     if (r !== 0) {
       return r
     }
@@ -4045,11 +4041,11 @@ export class Inflater {
     if (toI32(lens.length) <= 256 || lens[256] === 0) {
       return DEFLATE_ERR_HUFFMAN
     }
-    const rl: i32 = this.build(this.lit, lens, toI32(0), hlit, InflateTableKind.Litlen)
+    const rl: i32 = this.build(this.lit, lens, toI32(0), hlit, INF_TABLE_LITLEN)
     if (rl !== 0) {
       return rl
     }
-    const rd: i32 = this.build(this.dist, lens, hlit, hdist, InflateTableKind.Dist)
+    const rd: i32 = this.build(this.dist, lens, hlit, hdist, INF_TABLE_DIST)
     if (rd !== 0) {
       return rd
     }
@@ -4161,16 +4157,16 @@ export class Inflater {
   /** `inflate`'s state machine, once its windows are checked. */
   private step(src: u8[], inEnd: i32, more: boolean, out: u8[], outEnd: i32, histStart: i32): i32 {
     while (true) {
-      const s: InflateState = this.state
-      if (s === InflateState.Done) {
+      const s: i32 = this.state
+      if (s === INF_S_DONE) {
         return INFLATE_DONE
       }
-      if (s === InflateState.Block) {
+      if (s === INF_S_BLOCK) {
         if (this.last) {
           if (!this.unread()) {
             return DEFLATE_ERR_TRUNCATED
           }
-          this.state = InflateState.Done
+          this.state = INF_S_DONE
           return INFLATE_DONE
         }
         const saveBuf: u64 = this.bitBuf
@@ -4214,14 +4210,14 @@ export class Inflater {
           this.inPos = at + 4
           this.storedLeft = len
           this.last = (header & 1) !== 0
-          this.state = InflateState.Stored
+          this.state = INF_S_STORED
         } else if (type === 1) {
           if (this.fixedStatus !== 0) {
             return this.fixedStatus
           }
           this.last = (header & 1) !== 0
           this.fixed = true
-          this.state = InflateState.Huff
+          this.state = INF_S_HUFF
         } else if (type === 2) {
           const r: i32 = this.readDynamic(src, inEnd)
           if (r === INFLATE_NEED_INPUT) {
@@ -4235,16 +4231,16 @@ export class Inflater {
           }
           this.last = (header & 1) !== 0
           this.fixed = false
-          this.state = InflateState.Huff
+          this.state = INF_S_HUFF
         } else {
           return DEFLATE_ERR_BLOCK_TYPE
         }
-      } else if (s === InflateState.Stored) {
+      } else if (s === INF_S_STORED) {
         const r: i32 = this.stored(src, inEnd, more, out, outEnd)
         if (r !== 0) {
           return r
         }
-        this.state = InflateState.Block
+        this.state = INF_S_BLOCK
       } else {
         const r: i32 = this.huffman(src, inEnd, more, out, outEnd, histStart)
         if (r !== 0) {
@@ -4411,7 +4407,7 @@ export class Inflater {
                 e = uncheckedGet(le, toI32(bb & litMask))
               } else {
                 if ((e & 0x700) === INF_END << 8) {
-                  this.state = InflateState.Block
+                  this.state = INF_S_BLOCK
                 } else {
                   status = DEFLATE_ERR_SYMBOL
                 }
@@ -4537,7 +4533,7 @@ export class Inflater {
           bc += 8
         }
       }
-      const e: i32 = this.lookup(lt, InflateTableKind.Litlen, le, bb, bc)
+      const e: i32 = this.lookup(lt, INF_TABLE_LITLEN, le, bb, bc)
       if (e === -1) {
         status = INFLATE_NEED_INPUT
       } else if (e < 0) {
@@ -4591,7 +4587,7 @@ export class Inflater {
         bb = bb >> toU64(lx)
         const rest: i32 = left - lx
         bc = rest
-        const d: i32 = this.lookup(dt, InflateTableKind.Dist, de, bb, bc)
+        const d: i32 = this.lookup(dt, INF_TABLE_DIST, de, bb, bc)
         if (d === -1) {
           bb = sBb
           bc = sBc
@@ -4659,7 +4655,7 @@ export class Inflater {
           from += 1
         }
       } else if (kind === INF_END) {
-        this.state = InflateState.Block
+        this.state = INF_S_BLOCK
         break
       } else {
         status = DEFLATE_ERR_SYMBOL
@@ -4681,7 +4677,7 @@ export class Inflater {
    * matches, as it is too for an entry outside `entries`, which `build`
    * rules out. A code is decoded only once all its bits are here.
    */
-  private lookup(t: InflateTable, kind: InflateTableKind, entries: i32[], bb: u64, bc: i32): i32 {
+  private lookup(t: InflateTable, kind: i32, entries: i32[], bb: u64, bc: i32): i32 {
     // Codes are at most 15 bits, and a table is under 2^15 entries: a
     // table past those is one `build` did not make.
     const bits: i32 = t.bits

@@ -118,14 +118,12 @@ export const JSON_FORMAT_REGEX: i32 = 14
 // The URI grammar's character classes, as `jfUriUnit` reads them. Each names
 // the ASCII set of one RFC 3986 rule; the IRI forms add `ucschar`, and the
 // query alone `iprivate`.
-enum UriPart {
-  RegName = 0, // unreserved / sub-delims
-  Userinfo = 1, // unreserved / sub-delims / ":"
-  Segment = 2, // pchar: unreserved / sub-delims / ":" / "@"
-  Path = 3, // pchar / "/"
-  Fragment = 4, // pchar / "/" / "?"
-  Query = 5, // the fragment's set, and `iprivate` in an IRI
-}
+const JF_REG_NAME: i32 = 0 // unreserved / sub-delims
+const JF_USERINFO: i32 = 1 // unreserved / sub-delims / ":"
+const JF_SEGMENT: i32 = 2 // pchar: unreserved / sub-delims / ":" / "@"
+const JF_PATH: i32 = 3 // pchar / "/"
+const JF_FRAGMENT: i32 = 4 // pchar / "/" / "?"
+const JF_QUERY: i32 = 5 // the fragment's set, and `iprivate` in an IRI
 
 /**
  * The code unit of `s` at `i`, or -1 past its end, so that a grammar can look
@@ -781,27 +779,27 @@ const jfIsUnreserved = (c: i32): boolean =>
 /** Whether `c` is RFC 3986's `sub-delims`: ``!$&'()*+,;=``. */
 const jfIsSubDelim = (c: i32): boolean => c === 33 || c === 36 || (c >= 38 && c <= 44) || c === 59 || c === 61
 
-/** Whether the ASCII `c` belongs to the URI character class `set`. */
-const jfInSet = (c: i32, set: UriPart): boolean => {
+/** Whether the ASCII `c` belongs to the URI character class `set` (a `JF_` constant). */
+const jfInSet = (c: i32, set: i32): boolean => {
   if (jfIsUnreserved(c) || jfIsSubDelim(c)) {
     return true
   }
-  if (set === UriPart.RegName) {
+  if (set === JF_REG_NAME) {
     return false
   }
   if (c === 58) {
     return true
   }
-  if (set === UriPart.Userinfo) {
+  if (set === JF_USERINFO) {
     return false
   }
   if (c === 64) {
     return true
   }
-  if (set === UriPart.Segment) {
+  if (set === JF_SEGMENT) {
     return false
   }
-  return c === 47 || (set !== UriPart.Path && c === 63)
+  return c === 47 || (set !== JF_PATH && c === 63)
 }
 
 /**
@@ -809,7 +807,7 @@ const jfInSet = (c: i32, set: UriPart): boolean => {
  * ASCII member, 3 for `%` and two hex digits, the character's width for one
  * past ASCII where `iri` allows it, and 0 where none fits.
  */
-const jfUriUnit = (s: string, i: i32, set: UriPart, iri: boolean): i32 => {
+const jfUriUnit = (s: string, i: i32, set: i32, iri: boolean): i32 => {
   if (i < 0 || i >= toI32(s.length)) {
     return 0
   }
@@ -821,11 +819,11 @@ const jfUriUnit = (s: string, i: i32, set: UriPart, iri: boolean): i32 => {
   if (c < 0x80) {
     return jfInSet(c, set) ? 1 : 0
   }
-  return iri ? jfUcsWidth(s, i, set === UriPart.Query) : 0
+  return iri ? jfUcsWidth(s, i, set === JF_QUERY) : 0
 }
 
 /** Whether every character of `s[from, to)` belongs to the URI class `set`. */
-const jfUriRun = (s: string, from: i32, to: i32, set: UriPart, iri: boolean): boolean => {
+const jfUriRun = (s: string, from: i32, to: i32, set: i32, iri: boolean): boolean => {
   let i = from
   while (i < to) {
     const w = jfUriUnit(s, i, set, iri)
@@ -874,7 +872,7 @@ const jfIpLiteral = (s: string, from: i32, to: i32): boolean => {
   if (rest === to) {
     return false
   }
-  return jfFind(s, rest, to, 37, 37) === to && jfUriRun(s, rest, to, UriPart.Userinfo, false)
+  return jfFind(s, rest, to, 37, 37) === to && jfUriRun(s, rest, to, JF_USERINFO, false)
 }
 
 /** Whether `s[from, to)` is an RFC 3986 `authority`: `[ userinfo "@" ] host [ ":" port ]`. */
@@ -883,7 +881,7 @@ const jfAuthority = (s: string, from: i32, to: i32, iri: boolean): boolean => {
   const at = jfFind(s, from, to, 64, 64)
   let host = from
   if (at < to) {
-    if (!jfUriRun(s, from, at, UriPart.Userinfo, iri)) {
+    if (!jfUriRun(s, from, at, JF_USERINFO, iri)) {
       return false
     }
     host = at + 1
@@ -900,7 +898,7 @@ const jfAuthority = (s: string, from: i32, to: i32, iri: boolean): boolean => {
     // A `reg-name` cannot hold a `:`, so the first one starts the port; an
     // IPv4 address is a `reg-name` too, so it needs no check of its own.
     port = jfFind(s, host, to, 58, 58)
-    if (!jfUriRun(s, host, port, UriPart.RegName, iri)) {
+    if (!jfUriRun(s, host, port, JF_REG_NAME, iri)) {
       return false
     }
   }
@@ -966,20 +964,20 @@ const jfUriCheck = (s: string, iri: boolean, reference: boolean): boolean => {
       return false
     }
   }
-  if (!jfUriRun(s, i, pathEnd, UriPart.Path, iri)) {
+  if (!jfUriRun(s, i, pathEnd, JF_PATH, iri)) {
     return false
   }
   i = pathEnd
   if (i < length && jfUnitAt(s, i) === 63) {
     const query = i + 1
     const queryEnd = jfFind(s, query, length, 35, 35)
-    if (!jfUriRun(s, query, queryEnd, UriPart.Query, iri)) {
+    if (!jfUriRun(s, query, queryEnd, JF_QUERY, iri)) {
       return false
     }
     i = queryEnd
   }
   if (i < length && jfUnitAt(s, i) === 35) {
-    return jfUriRun(s, i + 1, length, UriPart.Fragment, iri)
+    return jfUriRun(s, i + 1, length, JF_FRAGMENT, iri)
   }
   return true
 }
