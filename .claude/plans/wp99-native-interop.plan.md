@@ -398,9 +398,9 @@ stages:
         content: Add C hosts linking each output, a panic-hook check, guide and security updates — see WP99 S14
         status: pending
   - id: s15-header-coverage
-    title: WP99 S15 — the C header writes enums, handle classes, declare class structs and callback parameters
-    goal: Every export a C host can call is in the emitted header, none skipped for its enum, handle or struct type.
-    verification: node tests/run.js interop && node tests/run.js abi-conformance && npm run check && npm run lint
+    title: WP99 S15 — the C header writes enums, handle classes and declare class structs
+    goal: An export whose types are numeric enums, handle classes or `declare class` structs is in the emitted C header, with none skipped or refused for that type.
+    verification: node tests/run.js interop && node tests/run.js export && node tests/run.js enum && node tests/run.js handle && node tests/run.js link && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint
     related: [1948]
     issue: 2806
     todos:
@@ -408,10 +408,10 @@ stages:
         content: Write numeric enums as C enums with an int32_t typedef in src/interop/abi.ts — see WP99 S15
         status: pending
       - id: s15-handles
-        content: Write handle classes as opaque pointers with a generated free that runs dispose, lifting the exclusion at src/interop/header.ts:119 — see WP99 S15
+        content: Write handle classes as opaque pointers with a generated free that runs dispose — see WP99 S15
         status: pending
-      - id: s15-structs-callbacks
-        content: Write declare class structs and callback parameters into the header — see WP99 S15
+      - id: s15-structs
+        content: Accept declare class structs at an export and write definitions that match computeLayout, with a _Static_assert on the size and on each offset — see WP99 S15
         status: pending
       - id: s15-tests-docs
         content: Compile a C host against each new shape and update the interop guide — see WP99 S15
@@ -462,7 +462,7 @@ stages:
   - id: s19-cpp-import
     title: WP99 S19 — c-import reads a C++ header through a generated extern C shim
     goal: A C++ library's free functions and non-template classes are callable from Nish, with exceptions stopped at the shim.
-    verification: node tests/run.js c-import && node tests/run.js link && node tests/run.js hpp && npm run check && npm run lint
+    verification: node tests/run.js c-import && node tests/run.js link && npm run check && npm run lint
     issue: 2810
     todos:
       - id: s19-shim
@@ -476,6 +476,20 @@ stages:
         status: pending
       - id: s19-docs
         content: Update the c-import guide, the security record and the not-bound reasons for the subset — see WP99 S19
+        status: pending
+  - id: s26-header-callbacks-unions
+    title: WP99 S26 — callback parameters and discriminated unions at an export, in the C, C++ and Rust bindings
+    goal: An export that takes a C function pointer or a discriminated union is callable from C, C++ and Rust through the emitted bindings.
+    verification: node tests/run.js interop && node tests/run.js export && node tests/run.js hpp && node tests/run.js rust && node tests/run.js link && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint
+    todos:
+      - id: s26-callbacks
+        content: Write an export's C function pointer parameter as a function-pointer type in the C header, the .hpp and the Rust bindings — see WP99 S26
+        status: pending
+      - id: s26-unions
+        content: Write a discriminated union at an export as a tag beside a union of the variants' fields, copied both ways — see WP99 S26
+        status: pending
+      - id: s26-tests-docs
+        content: Call each shape from a C, a C++ and a Rust host, rewrite the NL4009 negative and update the interop guide — see WP99 S26
         status: pending
   - id: s20-conformance-ci
     title: WP99 S20 — the ABI conformance harness on aarch64 Linux, Apple arm64 and wasm32
@@ -537,7 +551,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 - **Measure first.** S0 makes the coverage survey a command, and every stage states how far it moved the bound count.
 - **Each stage is one PR**, ordered by dependency and by how much of the corpus it unlocks (design note §8).
-- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S25, S11, S12, S23, S24, then S13. S4 and S10 come after it and reach a program only through generated modules.
+- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S25, S11, S12, S23, S24, then S13. S4 and S10 come after it and reach a program only through generated modules. C++ and Rust do not wait for that order: S19 follows S25, S15 is built beside it, S18 follows S15, and S16 follows all three (decided by the owner on 2026-12-27, [Decisions](#decisions)).
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
@@ -769,7 +783,7 @@ Under the fail-closed rule, these are grants: an unknown key, a path outside the
 
 **Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/compile.ts`, `src/checker/**`, `scripts/build.sh`, `runtime/gfx/**`, `tests/gfx.js`, `std/gpu/sys.ts`, `docs/guide/**`, `scalar.config.json`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`
 
-**Merges after:** S1, S7, S9, S11, S25
+**Merges after:** S1, S7, S9, S11, S19, S25
 
 Today a program reaches C through declarations someone wrote, by hand or by running `nish c-import` once and committing the result. Either can drift from the header the program links against, and a drifted signature is memory unsafety the checker cannot see. This stage makes generation part of the build.
 
@@ -819,6 +833,7 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
 - **tsc and editors.** `nish c-import --sync` writes the modules for the host target and a `paths` entry (`"c:*": [".nish/c/host/*"]`) to `tsconfig.json`, so `tsc --noEmit` and editors see the same types the build checks.
 - **`std/` has its own table.** The loader reads the C libraries `std/` binds from a file inside `std/`, in the same shape as `nish.cImports`, so `package.json` does not change. S13 fills it.
 - **wasm32 host imports.** c-import reads `__attribute__((import_module("m"), import_name("n")))` and writes the declaration that binds that host import.
+- **A C++ header is named the same way.** S19 merges first, so `nish.cImports` also carries what `nish c-import --lang c++` takes: an entry with `"lang": "c++"` generates S19's shim beside the module, and the build compiles and links it as S19 does for a shim a person generated. The cache key covers the shim.
 - **`nish.link` feeds clang.** c-import reads the `includeDirs` and `defines` the package's `nish.link` names (S11), so a header is parsed with the flags its sources are compiled with.
 - **A dependency's `cImports` is a grant**, asked of the root package as its `link` is (NL3059 to NL3061). clang preprocesses and parses; nothing in the header runs.
 
@@ -1029,6 +1044,8 @@ It depends on S6, S7, S8, S9, S12, S23, S24 and S25. A hand-written declaration 
 
 **What gets less direct.** A hand-written declaration can claim that any function takes a `u8[]`; a generated one claims it only when the header or S23's annotations do (D11). For libc, zlib, sqlite and OpenSSL, `read(fd, buf: u8[], n)` stays a single line with no copy. For another library, and for the functions S23 lists as left opaque, the caller uses S12's copy or its annotated C function; the same holds for `NULL` to a parameter nothing marks `_Nullable`. No function becomes unreachable. `s13-parity` accepts those two routes and lists each declaration that needed one.
 
+S19 merges before this stage, so a module `nish c-import --lang c++` wrote and a package committed is a hand-kept C declaration too: the refusal covers it, and it becomes a `c:` import with `"lang": "c++"` (S12).
+
 What has to move first, in this PR:
 
 | Today | Becomes |
@@ -1042,7 +1059,7 @@ What has to move first, in this PR:
 | `bench/` (`postgres/`, `chacha20/aead.ts`, `ffi-crossing`, `http1-conn`, `c-callback`, `unix-ipc.ts`) | a header beside each bench's own C, and `c:` modules for the libc calls, whose buffers S23 annotates; a bench that still moves to a copy or a shim records a new baseline |
 | wasm32 host imports | a header per host module, with `__attribute__((import_module, import_name))`, which c-import reads since S12 |
 | the `tests/cases` programs that declare C (228 on 2026-12-22), and those in `tests/wordings/` and `docs/cookbook/` | a header fixture beside each, imported as `c:` |
-| the committed c-import outputs in `tests/c-import/` | compiled as `c:` modules |
+| the committed c-import outputs in `tests/c-import/`, S19's C++ ones included | compiled as `c:` modules |
 | a `.c` file in `nish.link.sources` | must ship a header; c-import does not read `.c` files |
 
 `std/` is compiled by the built compiler, so it may use `c:` imports at once. The `c:` names of `std/` go in the table S12 reads from inside `std/`. `std/crypto/` and `std/net/` are sensitive paths, so this PR ends reviewed and green, waiting for a person to merge it. `src/` declares no C functions and is unaffected by the rolling freeze. `std/` line moves follow CLAUDE.md's pin rules (`tests/link/*/expected.caps.json`, `expected.panics`, diagnostics docs).
@@ -1059,28 +1076,25 @@ This flips compiling programs to refused, so it is `feat!` and moves the 0.x min
 
 The header defines `NISH_LIB_THREADS` and `NISH_LIB_ABI`, and `nish_init` takes both from the host and fails with a message on a mismatch. The panic policy is D5's, decided: `nish_set_panic_hook(void (*)(const char *msg, size_t len))`, which runs before `nish_panic_claim` (`runtime/runtime.c:141`) aborts. The runtime change runs `node tests/run.js c-symbols` and moves its budget in `tests/runtime-budgets.js` and `docs/wp7-runtime.md` with the measurement. Docs: a new page, `docs/guide/using-nish/building-a-library.md`, with its route in `scalar.config.json`. Tests: a C host links each output, the hook sees the message, and a mismatched host fails at init.
 
-## WP99 S15 — the C header writes enums, handle classes, declare class structs and callback parameters
+## WP99 S15 — the C header writes enums, handle classes and declare class structs
 
-**Owns:** `src/interop/**`, `src/checker/visibility.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `tests/interop/**`, `tests/abi-conformance/**`, `tests/cases/*export*`, `src/codegen/**`, `src/features/**`
+**Owns:** `src/interop/**`, `src/checker/visibility.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `src/checker/annotations.ts`, `src/checker/context.ts`, `src/checker/checker.ts`, `src/codegen/**`, `src/features/**`, `src/diagnostics/**`, `tests/interop/**`, `tests/abi-conformance/**`, `tests/cases/*export*`, `tests/cases/*enum*`, `tests/link/*export*/**`, `tests/link/*header*/**`, `tests/link/compat_optional_skipped_enum/**`, `tests/link/ffi_handle_sidecar/**`, `tests/ffi-struct.js`, `tests/ffi-buffer.js`, `tests/wordings/**`, `tests/suite/selfhost.js`, `tests/nish-cmp/**`, `tests/section-reads.json`, `docs/guide/using-nish/building-a-library.md`, `docs/guide/language/**`, `docs/wp8-interop.md`, `docs/IR_COOKBOOK.md`
 
-**Merges after:** S10, S14
+**Merges after:** S14, S25
 
-Today the header skips enum types (`src/interop/abi.ts:782`), handle classes and declare classes (`src/interop/header.ts:119`). This stage writes:
+Today an export with a numeric enum compiles and the header leaves it out with a comment ("no C spelling for one of its types"), and an export with a `declare class` is refused by the checker (`checkExportedLayouts` in `src/checker/annotations.ts`). An export that takes or gives a handle class is refused too (NL2827, `refuseEntryExports` in `src/features/handles/handles.ts`), because a foreign caller runs no close; the generated `_free` is what lifts that. This stage writes:
 
 - numeric enums as `typedef int32_t name;` plus an `enum` of members;
 - handle classes as opaque pointers with a generated `<name>_free` that runs `[Symbol.dispose]`;
-- `declare class` structs as definitions matching `computeLayout`, with `_Static_assert` on size and offsets;
-- export parameters that are callbacks (S10), as function-pointer types.
+- `declare class` structs as definitions matching `computeLayout`, with `_Static_assert` on size and offsets.
 
-String enums stay refused (NL4019). A caller-owned destination is [#1948](https://github.com/amritk/nish/issues/1948)'s. Tests compile a C host against each shape under `-Wall -Werror`.
-
-A [discriminated union](../../docs/LANGUAGE.md#discriminated-unions) at an export, refused today (NL4009, `tests/cases/reject_union_export_param`), is written as a C struct holding the tag beside a union of the variants' fields, copied as S6's import is (D3). The NL4009 negative is rewritten for what stays refused, and `tests/nish-cmp.js` gets `file: "exit"` entries for the corpus programs that now compile.
+String enums stay refused (NL4019), and so does a discriminated union (NL4009), which S26 lifts with callback parameters. A caller-owned destination is [#1948](https://github.com/amritk/nish/issues/1948)'s. Tests compile a C host against each shape under `-Wall -Werror`. `tests/suite/selfhost.js` builds a `std/` module through an importer when its exports name a handle class, because the entry refuses them today; it is updated with the refusal.
 
 ## WP99 S16 — emit-rust bindings and a cargo build fragment, and Rust static libraries in a Nish program
 
 **Owns:** `src/interop/**`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `scripts/ci-scope.mjs`, `.github/workflows/ci.yml`, `tests/rust/**`, `docs/guide/using-nish/**`, `scalar.config.json`, `docs/security/package-link.md`
 
-**Merges after:** S11, S14, S15, S19, S20, S21
+**Merges after:** S11, S14, S15, S18, S19
 
 `--emit-rust <file.rs>` writes:
 
@@ -1103,7 +1117,7 @@ Cross-language inlining needs one LLVM major on both sides. Nish is on LLVM 18 a
 
 **Owns:** `src/interop/**`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `tests/hpp/**`
 
-**Merges after:** S12, S15
+**Merges after:** S15
 
 `--emit-hpp` includes the C header and wraps it in `namespace <module>`:
 
@@ -1117,7 +1131,7 @@ Tests (`tests/run.js` section `hpp`) compile hosts with `clang++ -std=c++17` and
 
 **Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/compile.ts`, `scripts/build.sh`, `docs/security/package-link.md`
 
-**Merges after:** S9, S11, S12, S13, S18
+**Merges after:** S9, S11, S25
 
 `nish c-import --lang c++` runs clang with `-x c++` and walks the C++ AST. Within the D8 subset (decided: free functions, non-template classes with their virtual and non-virtual methods, constructors and destructors) it writes:
 
@@ -1127,11 +1141,25 @@ Tests (`tests/run.js` section `hpp`) compile hosts with `clang++ -std=c++17` and
 
 Every wrapper applies D8's exception rule: it catches everything and returns a `Result` error carrying `what()`, or a fixed message for an exception that is not a `std::exception`. Templates, other operators and virtual inheritance are listed as not bound. `nish.link.sources` accepts `.cpp` and `.cc`, compiled with `clang++` and linking `libstdc++` or `libc++` per target, as a grant. Tests: a `tests/link` case binding a small C++ class library, including a method that throws.
 
+## WP99 S26 — callback parameters and discriminated unions at an export, in the C, C++ and Rust bindings
+
+**Owns:** `src/interop/**`, `src/checker/**`, `src/codegen/**`, `src/features/**`, `tests/interop/**`, `tests/hpp/**`, `tests/rust/**`, `tests/cases/*export*`
+
+**Merges after:** S6, S10, S15, S16, S18
+
+Numbered last because it was split out of S15 on 2026-12-27, so that C++ and Rust do not wait for S6 and S10 ([Decisions](#decisions)). It comes after S16 and S18 because it writes its two shapes into their output as well as into the C header.
+
+**Callback parameters.** An export whose parameter is a C function pointer (S10) is written with a function-pointer type in the C header and the `.hpp`, and as `Option<unsafe extern "C" fn(…)>` or its non-null form in Rust. A parameter that is a Nish function type (`g: (a: i32) => i32`) compiles today and is missing from the header without a word: the header says "No callable functions". It has no C spelling, so the header names the export as not declared, as it does for the other types it cannot write.
+
+**Discriminated unions.** A [discriminated union](../../docs/LANGUAGE.md#discriminated-unions) at an export, refused today (NL4009, `tests/cases/reject_union_export_param`), is written as a C struct holding the tag beside a union of the variants' fields, copied as S6's import is (D3), and as a tagged `#[repr(C)]` struct in Rust with a safe `enum` over it. The NL4009 negative is rewritten for what stays refused, and the corpus programs that now compile get `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/`.
+
+Tests: a C, a C++ and a Rust host call each shape, compiled under `-Wall -Werror` where the compiler takes it, and an export with a Nish function parameter is named in the header.
+
 ## WP99 S20 — the ABI conformance harness on aarch64 Linux, Apple arm64 and wasm32
 
 **Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/abi-conformance/**`, `docs/wp10-ci.md`
 
-**Merges after:** S5, S6, S7, S10, S13, S15
+**Merges after:** S5, S6, S7, S10, S13, S15, S16
 
 The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/codegen/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/codegen/c-abi.ts`, not an expected difference.
 
@@ -1171,7 +1199,7 @@ Tests: a `tests/link` negative with an `expected.err` per refused route (the `le
 
 **Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/driver/**`, `src/checker/**`, `docs/guide/using-nish/**`, `scalar.config.json`
 
-**Merges after:** S9, S10, S12, S19, S22
+**Merges after:** S9, S10, S12, S16, S19, S22
 
 S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null, flush: i32): i32`. That is checked and safe, but it is C's shape. Every caller re-checks a status code, passes a pointer for each result, and spells `ZSTREAM_` prefixes. This stage generates a second module on top of the mirror, so the idiomatic API is generated too and D9 still holds: nothing a person wrote declares C.
 
@@ -1239,13 +1267,15 @@ Its C library's `buffer_close` does not read the device, so nothing fails. A lib
 
 **`nish c-import --suggest`** reports what a header lacks, from name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, a pointer followed by a `size_t`, a trailing pointer to a scalar, an `int` return with a `*_OK` constant), each with its reason. It writes the shape keys as a draft overrides file next to the configured one, never over it, and the memory facts as a patch to the header for the library's author. The build never reads either, so a guess never reaches a program; a memory fact reaches it only once the library's own header, or S23's reviewed set, carries it.
 
-**C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same shape keys (a `#[repr(C)]` status enum is an `errors` entry) under the same D11 rule. cbindgen marks a reference `_Nonnull` through its `ptr.non_null_attribute` setting, which S18's generated config sets; it writes no count, ownership or string annotation, so a crate's `Box` constructor and `&str` pair bind as handles and strings once its header carries them, and opaque until then.
+**C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same shape keys (a `#[repr(C)]` status enum is an `errors` entry) under the same D11 rule. cbindgen marks a reference `_Nonnull` through its `ptr.non_null_attribute` setting, which the crate's author turns on; it writes no count, ownership or string annotation, so a crate's `Box` constructor and `&str` pair bind as handles and strings once its header carries them, and opaque until then.
 
 Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`, including a memory claim in `functions`; a `tests/link` negative where generated wrapper code would let a child outlive its parent, refused by S22's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
 
 ## Running the stages
 
 One stage is one PR. Two stages that edit the same file are ordered by a **Merges after:** edge, which blocks the merge and not the work. A stage waits to start only when it uses an interface the earlier one introduces, or when most of its lane is the earlier stage's.
+
+Two stages with no edge between them may still share a file: S18 and S19 in `src/driver/`, `src/compile.ts` and `scripts/build.sh`, and S15 with S5, S6 and S7 in `src/codegen/` and `src/features/`. They merge in whichever order they are ready, and the later one syncs with `main` first.
 
 **Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `src/diagnostics/codes.ts`, `docs/LANGUAGE.md`, `docs/wp99-native-interop.md`, `docs/security/c-import.md`, `docs/security/README.md`, `docs/guide/using-nish/c-import.md`, `docs/guide/using-nish/cli.md`, `docs/guide/using-nish/interop.md`, `docs/guide/language/memory.md`, `docs/AI.md`, `scalar.config.json`, `bench/instructions.json`, `scripts/undocumented.txt`
 
@@ -1256,6 +1286,11 @@ Any stage may append to these. In them, a stage also corrects a sentence, count 
 `node tests/run.js <word>` selects by a substring of the name, so a new link case starts with a prefix its stage's `verification` selects: `ffi_`, `pkg_link_`, `c_import_` or `manifest_`.
 
 **Generated.** Any stage regenerates, and never edits by hand: `tests/self/goldens/checked/**`, `tests/differential/` goldens, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`.
+
+## Decisions
+
+- **C++ and Rust come first.** The owner, 2026-12-27 ([the decision](https://github.com/amritk/nish/issues/2790#issuecomment-8108740740)): S19 merges after S25 only. S15 is built next to it with enums, handle classes and structs, and its callback parameters and unions are a follow-up stage after S6 and S10 (S26). S18 merges after S15. S16 merges after S15, S18 and S19, and its merge still needs the owner's yes.
+- **What that order costs is accepted.** The owner, same decision: S12 later has to carry C++ headers in `nish.cImports`, S13 has to cover the modules S19 generates, S20 and S21 come after Rust, so Rust ships before its shapes are proved on ARM and wasm, and more PRs meet in `src/driver/` and `src/compile.ts`.
 
 ## Acceptance criteria
 
