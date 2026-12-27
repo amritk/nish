@@ -1175,8 +1175,10 @@ a file or a connection.
 **Untested guards.** These are read from the code only, since no input reaches
 them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:210`
 to `:292`) answer a fixed value for an index out of range, and `addSizes`,
-`timesSizes` and `reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
-setting `reach` change no answer.
+`timesSizes` and `reachLabel` for a sum or product past `i32`. `propertyNames`
+(`:2437`) also stops when `newString` refuses the name, which it does for no name
+within the longest length. In `restart`, emptying `todo` and setting `reach`
+change no answer.
 
 These are reached, but no case fails without them, because the call has given
 up by then and its answer stays `SCHEMA_UNUSABLE`:
