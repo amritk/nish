@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 936 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 937 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17551,7 +17551,7 @@ A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the 
 The message of an error contains:
 
 ```log
-…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
+` takes a value of an enum, got …
 ```
 
 ## NL2941
@@ -17559,7 +17559,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
+…: every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string
 ```
 
 ## NL2942
@@ -17567,7 +17567,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
+` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`
 ```
 
 ## NL2943
@@ -17575,7 +17575,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`find` is not supported over an array of `
+… parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead
 ```
 
 ## NL2944
@@ -17583,10 +17583,18 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…and the array holds its records inline: `find` answers a reference to the element
+`find` is not supported over an array of `
 ```
 
 ## NL2945
+
+The message of an error contains:
+
+```log
+…and the array holds its records inline: `find` answers a reference to the element
+```
+
+## NL2946
 
 The message of an error contains:
 

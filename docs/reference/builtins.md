@@ -78,6 +78,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 
 </scalar-card>
 
+<scalar-card title="enum​Count" icon="phosphor/regular/function" href="#enumcount">
+
+How many distinct values the enum of `value` has, as a constant: the length of a table indexed by `enumOrdinal`.
+
+</scalar-card>
+
+<scalar-card title="enum​Ordinal" icon="phosphor/regular/function" href="#enumordinal">
+
+The 0-based index of `value` among its enum's distinct values, in declaration order.
+
+</scalar-card>
+
 <scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
 
 `e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
@@ -1307,6 +1319,83 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### enumCount
+
+How many distinct values the enum of `value` has, as a constant: the length
+of a table indexed by `enumOrdinal`. Members that share a value count once.
+
+It takes a value because a call has no explicit type arguments, and only the
+type of `value` decides the answer: `enumCount(Level.Low)` and
+`enumCount(level)` are the same constant. The argument is still evaluated,
+so a call written there runs.
+
+Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+compiler no more about the length than the number itself would there, and a
+count put in a variable first tells it nothing. It cannot initialize a
+module-level constant.
+
+It takes the same types as `enumOrdinal`, and refuses any other as
+`` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
+Node are as for `enumOrdinal`. Capability: none.
+
+```ts
+const enumCount: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+any value of the enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the number of distinct values.
+
+</scalar-field>
+
+### enumOrdinal
+
+The 0-based index of `value` among its enum's distinct values, in declaration
+order. It turns an enum into a table index:
+`weights[enumOrdinal(level)]`. Members that share a value share an index, so
+the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+build whose C host put a number that is no member of the enum in an array or
+an object: take an `i32` from a host and `switch` it into the enum.
+
+The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+it indexes an array known to hold `N` elements with no bounds check. An enum
+whose values are `0` to `N-1` in order holds its index already, as every
+string enum does, and the call costs nothing, or one comparison in a wasm
+module, whose page can pass any number. Any other enum is a `switch`,
+and a member named in the call is a constant.
+
+`value` may be of any enum, numeric or string, or of a type parameter that
+each call of the generic binds to an enum. Any other type is refused as
+`` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
+exactly one argument, and like every function it is not a value.
+
+`--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+would each need a different lookup (NL4013). Run under Node without it, the call
+throws: a JavaScript value does not say which enum it belongs to.
+Capability: none.
+
+```ts
+const enumOrdinal: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+a value of an enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+its index, `0` for the first member.
 
 </scalar-field>
 
@@ -5513,7 +5602,7 @@ interface Array<T>
 | `every(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for every element, stopping at the first that does not, as `Array.prototype.every` does; an empty array answers `true`. The callback rules are `map`'s. Capability: none. |
 | `fill(value: T, start?: number, end?: number): this` | Store `value` into every slot of `[start, end)`, each end relative (a negative one counts back from the length) and then clamped into `[0, a.length]`, as `TypedArray.prototype.fill`'s are, so no range is out of range, a reversed range fills nothing, and `fill` never panics. Arrays of numbers only, of any width and ranged integers included (a ranged element checks `value` once, before the fill); on any other array it is refused: "`set` copies bytes, so it needs an array whose elements are numbers (`u8[]`, `i32[]`, `f64[]`, ...), got string[]" (NL2395).<br><br>`value` is the element type ("`fill` expects u8 (the element type of u8[]), got string"), one to three arguments are taken (NL2398), and each end is a number. It is a statement: its answer cannot be used as a value, and JavaScript's answer is the array the program already holds.<br><br>A float end converts as JavaScript's `ToIntegerOrInfinity` does: `NaN` is `0`, a fraction truncates toward zero (`2.7` is `2`, `-0.5` is `0`), and an infinity or a value past the `i64` range saturates, then clamps, so in f64 mode `a.fill(v, 0, 1 / 0)` fills all of it. An unsigned end is never negative, whatever its width: a `u64` of 2^63 or more as a start fills nothing and as an end fills to the length. Natively a `u8[]` fill is one `memset`.<br><br>Under Node it is `Array.prototype.fill`, which has `TypedArray.prototype.fill`'s meaning for every argument Nish admits, except that an `i64` or `u64` end is a `bigint` there and throws a `TypeError`, as all 64-bit arithmetic does. A `readonly T[]` refuses it: "Cannot `fill` through readonly u8[] (declare it u8[] to write through it)". Capability: none. |
 | `filter(predicate: (value: T, index: number) => boolean): T[]` | A new array of the elements for which `predicate` answers `true`, in order, as `Array.prototype.filter` gives. The predicate answers a `boolean` and takes the element, or the element and its index, under the callback rules of `map`. Capability: none. |
-| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2944). Elements that may be `null` are refused (NL2943): use `findIndex`. The callback rules are `map`'s. Capability: none. |
+| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2945). Elements that may be `null` are refused (NL2944): use `findIndex`. The callback rules are `map`'s. Capability: none. |
 | `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. Capability: none. |
 | `forEach(callbackfn: (value: T, index: number) => void): void` | Call `callbackfn` with each element in order, as `Array.prototype.forEach` does, up to the length the array had when the call began: an element the callback pushes is not visited, and one that shrinks the array ends the walk at its new length. The call answers `void`, and so does the callback; what a concise arrow body computes is dropped. The callback takes the element, or the element and its index; one that declares a third parameter, JavaScript's array, is refused (NL2698). It is `map`'s callback otherwise: a top-level function or an arrow written at the call, which may not assign a name of the function around it (NL2586), so a running total is a `for...of` loop. The call compiles to a counted loop with the callback inlined (`std/array`'s `forEach`, or `forEachIndexed` for a two-parameter callback). Capability: none. |
 | `indexOf(searchElement: T, fromIndex?: number): number` | The first index whose element is `=== searchElement`: strings by content, classes, interfaces and arrays by identity, floats by `==` on the number (so a `NaN` element is never found, as in JavaScript). One argument; an argument of another type than the element is refused. Capability: none. |
@@ -5521,7 +5610,7 @@ interface Array<T>
 | `map<U>(callbackfn: (value: T, index: number) => U): U[]` | A new array of `callbackfn(element)` for each element, in order, as `Array.prototype.map` gives. The callback takes the element, or the element and its index; a third parameter (JavaScript's array argument) is refused (NL2698), as is a second argument to `map` itself. It is a top-level function or an arrow reading only `const` locals and parameters, and the call compiles to a loop that calls it directly (`std/array`'s `map`). Capability: none. |
 | `pop(): T \| undefined` | Remove the last element. An empty array panics and exits 1 (`index out of range: 0 >= 0`): there is no `undefined` to return, so the answer is `T` in Nish. Behind a test that the array holds an element, such as `if (a.length > 0)`, the check is proven away. The capacity is untouched, so the next `push` reuses the storage. Takes no argument. Capability: none. |
 | `push(...items: T[]): number` | Append one element, growing the capacity by doubling (4 from an empty array). An array never grows past 2^31 − 1 elements, in either number mode: the push that would fails as an allocation does, `nish: out of memory` and exit 1. An element of the wrong type is refused: "Cannot push string onto i32[]". A `readonly T[]` refuses it under its own name. Capability: none. |
-| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2945); an array, object or string is refused (NL2940). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2942). Overflow is the callback's own `+`. Capability: none. |
+| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2946); an array, object or string is refused (NL2941). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2943). Overflow is the callback's own `+`. Capability: none. |
 | `set(source: readonly T[], offset?: number): void` | Copy every element of `source` into this array from `offset` on, with `TypedArray.prototype.set`'s meaning. Arrays of numbers only, of any width and ranged integers included, and `source` has this array's element type (a `readonly` array may be the source, since it is only read); another element type is refused: "`set` copies from an array of the receiver's element type, so it expects u8[], got i32[]" (NL2396), and a non-number receiver as for `fill` (NL2395). One or two arguments (NL2397). It is a statement: "`set` returns void and can only be used as a statement".<br><br>The range written is checked: `0 <= offset` and `offset + source.length <= a.length`, or the program panics with `slice out of range: [offset, offset + src.length) of length a.length` and exits 1, the message `s.slice` gives; a range that ends exactly at `a.length`, and an empty `source` at `a.length`, are in range, where JavaScript throws a `RangeError` for exactly these offsets. An overlapping `source` (`a.set(a)`, or two headers over one buffer from a C host) is copied as if it were read first.<br><br>A float offset converts as for `fill`'s ends (`NaN` is `0`, a fraction truncates, an infinity or a value past the `i64` range saturates), and a saturated offset fails the range check with the saturated value in the message, for example `slice out of range: [9223372036854775807, -9223372036854775808) of length 4` for `1e300`. An unsigned offset is never negative: a `u64` of 2^63 or more panics, printed signed. A `readonly T[]` refuses it: "Cannot `set` through readonly u8[] (declare it u8[] to write through it)".<br><br>Under Node, `runtime/nish.mjs` adds `set` to `Array.prototype` with the copy-first semantics and the native panic; a TypeScript host without it has no `set` on a plain array, and an `i64` or `u64` offset is a `bigint` there and throws a `TypeError`. Capability: none. |
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
@@ -5833,13 +5922,13 @@ interface ReadonlyArray<T>
 | `readonly length: number` | Gets the length of the array. This is a number one higher than the highest element defined in an array. |
 | `every(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for every element, stopping at the first that does not, as `Array.prototype.every` does; an empty array answers `true`. The callback rules are `map`'s. Capability: none. |
 | `filter(predicate: (value: T, index: number) => boolean): T[]` | A new array of the elements for which `predicate` answers `true`, in order, as `Array.prototype.filter` gives. The predicate answers a `boolean` and takes the element, or the element and its index, under the callback rules of `map`. Capability: none. |
-| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2944). Elements that may be `null` are refused (NL2943): use `findIndex`. The callback rules are `map`'s. Capability: none. |
+| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2945). Elements that may be `null` are refused (NL2944): use `findIndex`. The callback rules are `map`'s. Capability: none. |
 | `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. Capability: none. |
 | `forEach(callbackfn: (value: T, index: number) => void): void` | Call `callbackfn` with each element in order, as `Array.prototype.forEach` does, up to the length the array had when the call began: an element the callback pushes is not visited, and one that shrinks the array ends the walk at its new length. The call answers `void`, and so does the callback; what a concise arrow body computes is dropped. The callback takes the element, or the element and its index; one that declares a third parameter, JavaScript's array, is refused (NL2698). It is `map`'s callback otherwise: a top-level function or an arrow written at the call, which may not assign a name of the function around it (NL2586), so a running total is a `for...of` loop. The call compiles to a counted loop with the callback inlined (`std/array`'s `forEach`, or `forEachIndexed` for a two-parameter callback). Capability: none. |
 | `indexOf(searchElement: T, fromIndex?: number): number` | The first index whose element is `=== searchElement`, as on `T[]`: one argument, strings by content, classes, interfaces and arrays by identity, and a `NaN` element is never found. Capability: none. |
 | `join(separator?: string): string` | The elements joined by `separator`, as on `string[]`: `string[]` only, and the result is held to 2^31 − 1 bytes. Capability: none. |
 | `map<U>(callbackfn: (value: T, index: number) => U): U[]` | A new array of `callbackfn(element)` for each element, in order, as `Array.prototype.map` gives. The callback takes the element, or the element and its index; a third parameter (JavaScript's array argument) is refused (NL2698), as is a second argument to `map` itself. It is a top-level function or an arrow reading only `const` locals and parameters, and the call compiles to a loop that calls it directly (`std/array`'s `map`). Capability: none. |
-| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2945); an array, object or string is refused (NL2940). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2942). Overflow is the callback's own `+`. Capability: none. |
+| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2946); an array, object or string is refused (NL2941). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2943). Overflow is the callback's own `+`. Capability: none. |
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
 

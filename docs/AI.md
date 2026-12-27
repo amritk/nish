@@ -208,11 +208,11 @@ rejects. This table is the highest-value part of the page.
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
-| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2945) | `xs.reduce(f, 0)` |
-| `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2940) | a `for` loop that pushes, or `join` |
-| `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2941) | `for (let i = xs.length - 1; i >= 0; i--)` |
+| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2946) | `xs.reduce(f, 0)` |
+| `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2941) | a `for` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2942) | `for (let i = xs.length - 1; i >= 0; i--)` |
 | `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
-| `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2943) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
+| `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2944) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
 | `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
@@ -2622,7 +2622,7 @@ if (a !== undefined) {
   `interface` records it is a reference into the array: do not hold it across a
   `push`. Its callback is an arrow written in the call that neither writes an
   array of that record type nor hands one, or anything holding one, to a call,
-  and calls no function value or closure (NL2944); `findIndex` has no such rule.
+  and calls no function value or closure (NL2945); `findIndex` has no such rule.
 - `??` does not mix with `||` or `&&` without parentheses, and its default must
   be the value type. For a `Map<K, Node | null>` it replaces a stored `null`
   too, but the result is still `Node | null`.

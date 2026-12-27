@@ -4189,7 +4189,7 @@ is required. See [`reduce`](#reduce).
   `reject_arr_reduce_*`.
 
 **`reduceRight`, `findLast` and `findLastIndex`** are refused
-(`` `reduceRight` walks the array from its last element … ``, NL2941,
+(`` `reduceRight` walks the array from its last element … ``, NL2942,
 `reject_arr_reduce_right`, `reject_arr_find_last`,
 `reject_arr_find_last_index`): write the loop that counts down.
 
@@ -4446,14 +4446,14 @@ under Node (`arr_filter`).
 `f(acc, x)` for each element and answers the last one; on an empty array it
 answers `init`. The callback takes the accumulator and the element, and the
 index if it names a third parameter; JavaScript's fourth, the array, is refused
-(NL2942, `reject_arr_reduce_fourth_param`).
+(NL2943, `reject_arr_reduce_fourth_param`).
 
-**`init` is required** (NL2945, `reject_arr_reduce_no_init`). Without one
+**`init` is required** (NL2946, `reject_arr_reduce_no_init`). Without one
 JavaScript starts from element 0 and throws a `TypeError` on an empty array,
 which nothing in the type says.
 
 **The accumulator is a number type or `boolean`**, and its type is `init`'s. An
-array, an object, a `string` or an enum member is refused (NL2940,
+array, an object, a `string` or an enum member is refused (NL2941,
 `reject_arr_reduce_array_init`, `_object_init`, `_string_init`,
 `_enum_accumulator`, `_record_accumulator`): every step would build a new one or
 write to one the call hides, so write the loop. A bare numeric literal takes its
@@ -4493,7 +4493,7 @@ array first: as an operand (`_default_operand`), as the argument of a `push`
 (`_default_pushed`) or as the record a field is stored in (`_default_stored`).
 
 **The callback of a `find` over an array of records `P` is an arrow written in
-the call, and nothing in it may reach a write of a `P[]`** (NL2944), since that
+the call, and nothing in it may reach a write of a `P[]`** (NL2945), since that
 would replace or move the record the answer refers to. The rule is on the element
 type, so another array of the same records counts, and it refuses what it cannot
 read:
@@ -4527,7 +4527,7 @@ module storage and not through anything it is given. The answer then reads the
 new record. It is the limit [element references](expressions.md#arrays-of-records-are-contiguous)
 have for the same call.
 
-**An element type with a `null` of its own is refused** (NL2943,
+**An element type with a `null` of its own is refused** (NL2944,
 `reject_arr_find_nullable`, `_nullable_generic`), and so is a function value
 (`reject_arr_find_function`): a found `null` could not be told from nothing
 found. Use `findIndex` and index the array.
