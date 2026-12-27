@@ -23505,9 +23505,10 @@ const step = (): number => {
   let x = 10
   x += 5
   x *= 2
-  const a = x++
-  const b = --x
-  return a + b
+  x++
+  const a = x
+  --x
+  return a + x
 }
 ```
 
@@ -23521,7 +23522,6 @@ define internal noundef i32 @step() #0 {
 entry:
   %x.addr = alloca i32, align 4
   %a.addr = alloca i32, align 4
-  %b.addr = alloca i32, align 4
   store i32 10, i32* %x.addr, align 4
   %0 = load i32, i32* %x.addr, align 4
   %1 = add nsw i32 %0, 5
@@ -23542,25 +23542,25 @@ ovf.ok:
 
 ovf.ok.1:
   store i32 %8, i32* %x.addr, align 4
-  store i32 %6, i32* %a.addr, align 4
   %10 = load i32, i32* %x.addr, align 4
-  %11 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %10, i32 1)
-  %12 = extractvalue { i32, i1 } %11, 0
-  %13 = extractvalue { i32, i1 } %11, 1
-  br i1 %13, label %ovf.fail, label %ovf.ok.2
+  store i32 %10, i32* %a.addr, align 4
+  %11 = load i32, i32* %x.addr, align 4
+  %12 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %11, i32 1)
+  %13 = extractvalue { i32, i1 } %12, 0
+  %14 = extractvalue { i32, i1 } %12, 1
+  br i1 %14, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %12, i32* %x.addr, align 4
-  store i32 %12, i32* %b.addr, align 4
-  %14 = load i32, i32* %a.addr, align 4
-  %15 = load i32, i32* %b.addr, align 4
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %14, i32 %15)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok.3
+  store i32 %13, i32* %x.addr, align 4
+  %15 = load i32, i32* %a.addr, align 4
+  %16 = load i32, i32* %x.addr, align 4
+  %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 %16)
+  %18 = extractvalue { i32, i1 } %17, 0
+  %19 = extractvalue { i32, i1 } %17, 1
+  br i1 %19, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  ret i32 %17
+  ret i32 %18
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %entry ], [ 0, %ovf.ok ], [ 1, %ovf.ok.1 ], [ 0, %ovf.ok.2 ]
