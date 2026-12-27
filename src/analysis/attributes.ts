@@ -177,7 +177,6 @@ import { Local, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "../checker/sym
 import { checksOverflow, isAwait, isBuiltinConversion } from "./bounds"
 import { isResultConstructorCall, resultMethodName } from "../codegen/result"
 import { isResultConstructor, resultLayout } from "../checker/result"
-import { arrayMethodOfLocal } from "../checker/std-modules"
 import {
   isForeignBuffer,
   isHostWindow,

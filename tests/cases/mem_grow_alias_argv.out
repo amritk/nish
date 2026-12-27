@@ -4,4 +4,6 @@ loop c 220
 below d 380
 read 160
 named 382
-store e3 380
+handed 1
+handed f 540
+store e3 540
