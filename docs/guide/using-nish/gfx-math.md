@@ -235,6 +235,9 @@ draw 2
 A sphere just outside a corner of the view can count as seen. That costs a draw
 that shows nothing.
 
+[The courtyard demo](gfx-shaders.md#all-of-it-in-one-scene) culls 844 objects this way,
+and prints how many it drew.
+
 ## What a click points at
 
 `rayFromScreen` turns a point on the screen into a ray: six floats, where it
@@ -281,6 +284,10 @@ export function main(): i32 {
 Distances are measured from the near plane, where the ray starts, and not from
 the eye.
 
+In [the courtyard demo](gfx-shaders.md#all-of-it-in-one-scene), a click or a tap on a
+sphere lights it. It asks `raySphere` of each and takes the nearest,
+unless a stone block is in front of it.
+
 ## Movement at any frame rate
 
 Moving a camera a tenth of the way to its target each frame goes faster on a
@@ -315,6 +322,9 @@ export function main(): i32 {
 
 This holds for a target that stands still. One that moves is read once a frame,
 so there the paths differ a little.
+
+[The courtyard demo](gfx-shaders.md#all-of-it-in-one-scene) eases its camera like this:
+a drag or the wheel moves the goal, and the camera follows it.
 
 ## Basic shapes
 
@@ -389,6 +399,8 @@ these vertices, and for 32,768 indices. The sphere above takes 559 vertices and
 largest sphere that fits with twice as many steps around as down is 104 by 52:
 106 by 53 has too many indices. Draw one mesh many times, sized and placed by
 its instances, instead of declaring a shape again.
+[The courtyard demo](gfx-shaders.md#all-of-it-in-one-scene) makes 844 objects from five
+meshes that way.
 
 `around` and `along` are held to 3 to 256, `down` to 2 to 256, and `columns` and
 `rows` to 1 to 256: a count outside its range is moved to the nearer end. A size

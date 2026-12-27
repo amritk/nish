@@ -1,0 +1,1 @@
+--emit-napi-async build/test/link/reject_handle_entry_export_async-napi.c --threads

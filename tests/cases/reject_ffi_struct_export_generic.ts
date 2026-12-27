@@ -1,4 +1,5 @@
-// WP27 S4.1: An instance of a generic class holds its type argument, so `Box<Point>` holds a layout.
+// WP99 S15: An instance of a generic class holds its type argument, so `Box<Point>` holds a layout, which
+// no `.d.ts` describes.
 declare class Point {
   x: i32
 }

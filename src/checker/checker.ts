@@ -297,6 +297,7 @@ export class Checker {
     // Here rather than in pass 1 because it is an import, and the module it
     // names has to be loaded with the rest.
     this.importCollections()
+    this.program.javaScriptHost = this.ctx.wasm || this.ctx.pageModule
     this.importMath()
     this.importSort()
     this.importArrayMethods()
@@ -1574,6 +1575,14 @@ export class Checker {
     // An instantiation a body asked for collects its fields here, after
     // `collectSignatures` drained the list.
     checkExportedLayouts(this.ctx)
+  }
+
+  /**
+   * The `CPtr` parameters no C callback accounts for, once every instantiation
+   * is checked: a function given to a function parameter is registered by the
+   * instantiation that passes it on to C, in whichever module declares it.
+   */
+  checkCPtrParams(): void {
     reportCPtrParams(this.ctx)
   }
 

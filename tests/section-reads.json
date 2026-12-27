@@ -30161,6 +30161,11 @@
         "examples/gfx/demos/arena-game.ts",
         "examples/gfx/demos/arena-run.ts",
         "examples/gfx/demos/build.mjs",
+        "examples/gfx/demos/courtyard-camera.ts",
+        "examples/gfx/demos/courtyard-images.ts",
+        "examples/gfx/demos/courtyard-place.ts",
+        "examples/gfx/demos/courtyard-run.ts",
+        "examples/gfx/demos/courtyard-scene.ts",
         "examples/gfx/demos/fluid-kernel.ts",
         "examples/gfx/demos/fluid-run.ts",
         "examples/gfx/demos/gallery-list.mjs",
@@ -30204,16 +30209,23 @@
         "std/gfx.wasm32.ts",
         "std/gfx/actions.ts",
         "std/gfx/audio.ts",
+        "std/gfx/bloom.ts",
         "std/gfx/clock.ts",
+        "std/gfx/cull.ts",
+        "std/gfx/ease.ts",
         "std/gfx/framebuffer.ts",
+        "std/gfx/image.ts",
         "std/gfx/input.ts",
         "std/gfx/mat4.ts",
         "std/gfx/mesh.ts",
         "std/gfx/pass.ts",
+        "std/gfx/ray.ts",
         "std/gfx/scale.ts",
+        "std/gfx/shapes.ts",
         "std/gfx/sprite.ts",
         "std/gfx/texture.ts",
         "std/gfx/touch.ts",
+        "std/gfx/wgsl.ts",
         "std/gpu/buffer.ts",
         "std/gpu/context.ts",
         "std/gpu/frame.ts",
@@ -30227,6 +30239,7 @@
         "std/synth.ts",
         "std/term-pixels.ts",
         "std/term.ts",
+        "std/text.ts",
         "std/threads.ts",
         "tests/gfx-demos/check.mjs",
         "tests/gfx/chromium.js"
@@ -30783,7 +30796,13 @@
         "scripts/build.sh",
         "std/array.ts",
         "std/text.ts",
+        "tests/interop/header-enums/**",
+        "tests/interop/header-handles/**",
+        "tests/interop/header-structs/**",
         "tests/interop/lib-output/host.c"
+      ],
+      "lists": [
+        "tests/interop"
       ]
     },
     "jsonCoerceCorpus": {
@@ -31559,6 +31578,10 @@
         "tests/json-schema-suite-format/pack.js",
         "tests/json-schema-suite/*.js",
         "tests/json-schema-suite/LICENSE-json-schema-test-suite",
+        "tests/json-schema-suite/cases-draft2019-09.txt",
+        "tests/json-schema-suite/cases-draft4.txt",
+        "tests/json-schema-suite/cases-draft6.txt",
+        "tests/json-schema-suite/cases-draft7.txt",
         "tests/json-schema-suite/cases.txt",
         "tests/json-suite/LICENSE-jsontestsuite",
         "tests/json-suite/pack.js",
@@ -52401,6 +52424,10 @@
         "tests/fuzz/corpus/x509-pem/cert-openssl-ca.pem",
         "tests/json-conformance/*.txt",
         "tests/json-schema-suite-format/cases.txt",
+        "tests/json-schema-suite/cases-draft2019-09.txt",
+        "tests/json-schema-suite/cases-draft4.txt",
+        "tests/json-schema-suite/cases-draft6.txt",
+        "tests/json-schema-suite/cases-draft7.txt",
         "tests/json-schema-suite/cases.txt",
         "tests/json-suite/*.txt",
         "tests/link/crypto_p256/plain.ts",
@@ -52466,6 +52493,7 @@
         "tests/link/std_sqlite_cursor_schema/**",
         "tests/link/std_sqlite_cursor_shapes/**",
         "tests/link/std_sqlite_cursor_stale/**",
+        "tests/link/std_sqlite_functions/**",
         "tests/runtime/**"
       ]
     },
@@ -52530,7 +52558,8 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "std/fsm.ts",
-        "tests/link/std_fsm/*.ts"
+        "tests/link/std_fsm/*.ts",
+        "tests/link/std_fsm_diag/*.ts"
       ]
     },
     "stdJsonRecover": {
@@ -53192,6 +53221,16 @@
         "std/threads.ts",
         "tests/link/thread_mutex_counter/expected.out",
         "tests/link/thread_mutex_counter/main.ts"
+      ]
+    },
+    "tiers": {
+      "files": [
+        "biome-plugins/no-function-declaration.grit",
+        "biome.json",
+        "tests/fixtures/tiers/**"
+      ],
+      "lists": [
+        "biome-plugins"
       ]
     },
     "tlsClient": {

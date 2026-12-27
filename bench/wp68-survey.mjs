@@ -15,7 +15,7 @@
 // copy. Otherwise the copy is written inline in a larger function, and it
 // counts the unbroken lines around the match that the cluster's `run` pattern
 // matches, once however many matches they hold. Markers find copies by shape,
-// not by name, where a shape exists (`- 87` is the lower-case hex step); where
+// not by name, where a shape exists (the lower-case hex step); where
 // none does, they match the names the copies carry. A copy a marker misses is
 // not counted: the table is a lower bound.
 import fs from "node:fs"
@@ -26,7 +26,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 /** The clusters: a name, the marker a copy carries, and what the marker means. */
 const CLUSTERS = [
-  { name: "hex", marker: /[\w)] - 87\b/, what: "hex-digit decoders (the `- 87` lower-case step)" },
+  {
+    name: "hex",
+    // `c - 87`, `c - CH_A_LOWER + 10`, `(c & 7) + 9`, or the table's own row.
+    marker: /[\w)] - 87\b|[\w)] - \w*(LOWER_A|A_LOWER) \+|& 7\) \+ 9\b|\b10, 11, 12, 13, 14, 15, 255\b/,
+    what: "hex-digit decoders (the lower-case step, spelled three ways, or a table)",
+  },
   { name: "digit", marker: /^(export )?const \w*[Ii]sDigit\w* = /, what: "ASCII digit predicates" },
   {
     name: "decimal",
