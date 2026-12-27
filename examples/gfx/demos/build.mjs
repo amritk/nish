@@ -109,6 +109,7 @@ const PAGE = [
   "page-gfx-image.mjs",
   "page-gfx-input.mjs",
   "page-gfx-mesh.mjs",
+  "page-gfx-picture.mjs",
   "page-gfx-sprite.mjs",
   "page-gfx-stream.mjs",
   "page-datagram.mjs",

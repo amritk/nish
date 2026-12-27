@@ -406,6 +406,8 @@ export interface GfxPassesOptions {
   readonly window?: { readonly samples: 1 | 4; readonly depth: number; readonly srgb: boolean };
   /** Where the images go, for the module's imports to call: `images` is set before `setup` runs, for a game that imports `nish/gfx/image`. */
   readonly lending?: { images?: GfxImages | null };
+  /** Called when a picture file has loaded or failed, for a loop that waits to run the frame that takes it. */
+  readonly wake?: () => void;
 }
 
 /** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
@@ -422,7 +424,8 @@ export interface GfxPasses {
  * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform
  * blocks. A game that imports `nish/gfx/mesh` has its meshes uploaded too, by
  * `page-gfx-mesh.mjs`, and one that imports `nish/gfx/image` has its images
- * made by `page-gfx-image.mjs`; each is imported for the game that needs it.
+ * made by `page-gfx-image.mjs` and the picture files of one that imports
+ * `nish/gfx/picture` loaded by `page-gfx-picture.mjs`; each is imported for the game that needs it.
  *
  * @param options - the device, module, scene size and canvas format
  * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads

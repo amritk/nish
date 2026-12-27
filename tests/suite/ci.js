@@ -1144,6 +1144,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-picture.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
@@ -3490,6 +3491,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
+          "runtime/page-gfx-picture.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and
@@ -3573,6 +3575,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
+          "runtime/page-gfx-picture.mjs",
           "runtime/page-gfx-sprite.mjs",
           "runtime/page-gfx-stream.mjs",
           // runtime/page-gfx.mjs imports the socket pump, and

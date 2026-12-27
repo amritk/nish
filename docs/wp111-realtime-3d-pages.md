@@ -175,6 +175,7 @@ named here, because the plan describes the storage without naming it.
 | `DEVICE_TITLE` | `nish/host/device`, WP115 S5 | The title to share, in UTF-8 | here |
 | `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
+| `GFX_PICTURES`, `GFX_PICTURE_PATHS` | `nish/gfx/picture`, WP113 S8 | The picture files a program loads, 8 ints a load, and the bytes of their paths |
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.
@@ -271,6 +272,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
+| `page-gfx-picture.mjs` | The layout has `GFX_PICTURES` | WP113 S8 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |

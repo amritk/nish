@@ -47,7 +47,7 @@ const within = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
  * each answers 1 when it did what was asked, and 0, having done nothing, when
  * it refused.
  */
-export const createGfxImages = ({ device, memory }) => {
+export const createGfxImages = ({ device, memory, pictures = false }) => {
   const tex = globalThis.GPUTextureUsage ?? { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 };
   const images = [];
   let held = 0;
@@ -97,7 +97,7 @@ export const createGfxImages = ({ device, memory }) => {
         size: [width, height, layers],
         format: kind.name,
         mipLevelCount: levels,
-        usage: tex.TEXTURE_BINDING | tex.COPY_DST | (levels > 1 ? tex.RENDER_ATTACHMENT : 0),
+        usage: tex.TEXTURE_BINDING | tex.COPY_DST | (pictures || levels > 1 ? tex.RENDER_ATTACHMENT : 0),
       });
       held += bytes;
       images.push({
@@ -139,6 +139,30 @@ export const createGfxImages = ({ device, memory }) => {
         memory.buffer,
         { offset, bytesPerRow, rowsPerImage: height },
         [width, height, 1],
+      );
+      if (made.levels > 1) {
+        stale.add(image * MAX_LAYERS + layer);
+      }
+      return 1;
+    },
+    /** Whether image `image` is `width` by `height`. */
+    fits: (image, width, height) => images[image]?.width === width && images[image].height === height,
+    /** Writes a decoded picture over one layer of an RGBA image of its size, its bytes as they are. */
+    picture(image, layer, bitmap) {
+      const made = images[image];
+      if (
+        !pictures ||
+        made?.bytes !== 4 ||
+        !within(layer, 0, made.layers - 1) ||
+        bitmap.width !== made.width ||
+        bitmap.height !== made.height
+      ) {
+        return 0;
+      }
+      device.queue.copyExternalImageToTexture(
+        { source: bitmap },
+        { texture: made.texture, origin: [0, 0, layer], premultipliedAlpha: false },
+        [made.width, made.height],
       );
       if (made.levels > 1) {
         stale.add(image * MAX_LAYERS + layer);
