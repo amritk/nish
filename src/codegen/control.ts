@@ -212,9 +212,9 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
  * comparison chain depending on how dense the labels are.
  *
  * A clause with no statements has no block of its own — its label points at
- * the next clause that has one, which is exactly the fallthrough of
- * `case 1: case 2: body`. A body that does not end in a terminator branches
- * to the next body, or out into `sw.end` from the last.
+ * the next clause that has one, which is how `case 1: case 2: body` shares
+ * one. Only the last body can lack a terminator, and it branches to `sw.end`:
+ * the checker refuses any other that reaches its own end.
  */
 export const emitSwitch = (emitter: Emitter, stmt: Node): void => {
   const fn = emitter.fn
@@ -280,8 +280,7 @@ export const emitSwitch = (emitter: Emitter, stmt: Node): void => {
       for (const statement of clauseBody(clauses[i]).children) {
         emitter.emitStatement(statement)
       }
-      const next = targetOf(bodies, endBlock, i + 1)
-      if (fallThrough(emitter, next) && next === endBlock) {
+      if (fallThrough(emitter, endBlock)) {
         reachesEnd = true
       }
     }

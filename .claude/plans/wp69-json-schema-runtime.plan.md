@@ -45,12 +45,12 @@ stages:
     title: WP69 S7 — the name-length limit, documented and tested
     goal: The guide page names the "a member's name is too long to check" reason, and a test fails when that limit is removed.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 4236
     todos:
       - id: s7-limit
         content: Add the sentence to the guide page, the test that reaches the limit, and take the limit off "Untested guards" in docs/security/json.md — see WP69 S7 — the name-length limit, documented and tested
-        status: pending
+        status: done
   - id: s2-dialects
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.

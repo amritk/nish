@@ -74,6 +74,7 @@ const APP_MAX_PIXEL_RATIO = 15;
 const APP_WINDOW_SAMPLES = 16;
 const APP_WINDOW_DEPTH = 17;
 const APP_WINDOW_SRGB = 18;
+const APP_STEP_AT = 19;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -271,7 +272,11 @@ const MOUSE_WHEEL_UP = 4;
 const MOUSE_WHEEL_DOWN = 5;
 const MOUSE_WHEEL_LEFT = 6;
 const MOUSE_WHEEL_RIGHT = 7;
-const EVENT_WORDS = 7;
+const EVENT_WORDS = 8;
+/** GFX_TIME_FIXED: a record's last word counts eighths of a millisecond on the app's clock. */
+const TIME_FIXED = 8;
+/** The largest `i32`, where a record's time is held: 74 hours. */
+const TIME_MAX = 2147483647;
 const PADS = 4;
 const TOUCHES = 10;
 const AXIS_MAX = 32767;
@@ -358,6 +363,11 @@ export class FrameClock {
     this.frameMs = frameMs;
     this.alpha = this.accumulator / interval;
     return steps;
+  }
+
+  stepAt(step, steps) {
+    const after = steps - 1 - step;
+    return this.last - this.accumulator - after * this.interval();
   }
 
   wake() {
@@ -541,6 +551,9 @@ export class ScaleController {
   }
 }
 
+/** The page's clock in milliseconds: the frame times, the steps' moments and the input's times all read it. */
+const pageNow = () => globalThis.performance?.now?.() ?? Date.now();
+
 /**
  * The page's frame loop over a loaded module, with no GPU and no DOM of its
  * own: `render(storage, part)` draws a frame, and `poll()` runs at the top of
@@ -599,7 +612,8 @@ export const createGfxLoop = ({
   parts = null,
   frameMs = 0,
   size = null,
-  now = () => globalThis.performance?.now?.() ?? Date.now(),
+  now = pageNow,
+  opened = 0,
   onError = (e) => {
     throw e;
   },
@@ -738,11 +752,14 @@ export const createGfxLoop = ({
         lastSteps = steps;
         parts?.beforeStep();
         for (let i = 0; i < steps; i++) {
+          // views() again each step: a memory that grew has a new buffer.
+          storage().GFX_APP[APP_STEP_AT] = sched.clock.stepAt(i, steps) - opened;
           if (hasStep) {
             game.step();
           }
           stats.steps++;
         }
+        storage().GFX_APP[APP_STEP_AT] = nowMs - opened;
         if (hasUpdate) {
           game.update(sched.clock.frameMs / 1000);
         }
@@ -2774,8 +2791,19 @@ const modifiers = (e) =>
  * release and the newest resize are kept and sent again, ahead of any later
  * record, before the next frame; a pad change is read again at the next
  * poll. So the game sees every press released and the canvas's last size.
+ *
+ * Each record ends with when its event happened, on the app's clock, which
+ * reads 0 at `opened` of `now`'s. A kept record keeps its event's own time.
  */
-export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEvent = () => {} }) => {
+export const createGfxInput = ({
+  ring,
+  canvas,
+  size,
+  rumble = () => null,
+  onEvent = () => {},
+  now = pageNow,
+  opened = 0,
+}) => {
   const held = new Map();
   // Records a full ring refused, by what they release: "k:" a key, "m:" a
   // mouse button, "t:" a touch id, and "resize". Sent in insertion order.
@@ -2784,6 +2812,17 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
   const touchIds = new Map();
   const touchAt = new Map();
   const pads = [];
+  /**
+   * A record's time word: when `e` happened, or now for a record no event
+   * brought and for an event whose `timeStamp` is no moment on `now`'s clock.
+   * Never 0, which std/gfx/input.ts reads as no time.
+   */
+  const stamp = (e) => {
+    const present = now();
+    const at = e?.timeStamp;
+    const ms = (Number.isFinite(at) && at <= present ? at : present) - opened;
+    return Math.min(Math.max(Math.round(ms * TIME_FIXED), 1), TIME_MAX);
+  };
   const write = (words) => {
     if (ring.free() < EVENT_WORDS) {
       return false;
@@ -2804,10 +2843,14 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
     return true;
   };
   // A record goes after every one kept before it, or not at all.
-  const push = (type, what, code, mods, action, x, y) => flush() && write([type, what, code, mods, action, x, y]);
+  const push = (type, what, code, mods, action, x, y, at = stamp()) =>
+    flush() && write([type, what, code, mods, action, x, y, at]);
   const keep = (key, words) => {
-    if (!push(...words)) {
-      pending.set(key, words);
+    // Timed here, so a record sent again still says when it happened.
+    const [type, what, code, mods, action, x, y, at = stamp()] = words;
+    const timed = [type, what, code, mods, action, x, y, at];
+    if (!push(...timed)) {
+      pending.set(key, timed);
     }
   };
   const point = (e) => {
@@ -2833,7 +2876,7 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
     const id = e.code || name;
     const again = held.has(id) || pending.delete(`k:${id}`);
     const action = again || e.repeat === true ? ACTION_REPEAT : ACTION_PRESS;
-    if (push(EVENT_KEY, words[0], words[1], modifiers(e), action, 0, 0) || again) {
+    if (push(EVENT_KEY, words[0], words[1], modifiers(e), action, 0, 0, stamp(e)) || again) {
       held.set(id, words);
     }
   };
@@ -2845,7 +2888,7 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
     }
     e.preventDefault?.();
     held.delete(id);
-    keep(`k:${id}`, [EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0]);
+    keep(`k:${id}`, [EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0, stamp(e)]);
   };
   // A free touch id is one no finger holds. An id whose release a full ring
   // refused can be given again: its press goes through push, which sends
@@ -2859,17 +2902,17 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
     }
     return -1;
   };
-  const releaseTouch = (pointerId, x, y) => {
+  const releaseTouch = (pointerId, x, y, at) => {
     const id = touchIds.get(pointerId);
     if (id !== undefined) {
       touchIds.delete(pointerId);
       touchAt.delete(id);
-      keep(`t:${id}`, [EVENT_TOUCH, id, 0, 0, ACTION_RELEASE, x, y]);
+      keep(`t:${id}`, [EVENT_TOUCH, id, 0, 0, ACTION_RELEASE, x, y, at]);
     }
   };
-  const releaseButton = (index, mods, x, y) => {
+  const releaseButton = (index, mods, x, y, at) => {
     if (buttons.delete(index)) {
-      keep(`m:${index}`, [EVENT_MOUSE, MOUSE_BUTTONS[index] ?? MOUSE_NONE, 0, mods, ACTION_RELEASE, x, y]);
+      keep(`m:${index}`, [EVENT_MOUSE, MOUSE_BUTTONS[index] ?? MOUSE_NONE, 0, mods, ACTION_RELEASE, x, y, at]);
     }
   };
   const pointerDown = (e) => {
@@ -2881,7 +2924,7 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
       }
       const id = freeTouch();
       // The id is the finger's only once its press is in the ring.
-      if (id >= 0 && push(EVENT_TOUCH, id, 0, 0, ACTION_PRESS, x, y)) {
+      if (id >= 0 && push(EVENT_TOUCH, id, 0, 0, ACTION_PRESS, x, y, stamp(e))) {
         touchIds.set(e.pointerId, id);
         touchAt.set(id, [x, y]);
       }
@@ -2898,17 +2941,17 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
       return;
     }
     const button = MOUSE_BUTTONS[e.button] ?? MOUSE_NONE;
-    if (push(EVENT_MOUSE, button, 0, modifiers(e), ACTION_PRESS, x, y)) {
+    if (push(EVENT_MOUSE, button, 0, modifiers(e), ACTION_PRESS, x, y, stamp(e))) {
       buttons.set(e.button, [x, y]);
     }
   };
   const pointerUp = (e) => {
     const [x, y] = point(e);
     if (e.pointerType === "touch") {
-      releaseTouch(e.pointerId, x, y);
+      releaseTouch(e.pointerId, x, y, stamp(e));
       return;
     }
-    releaseButton(e.button, modifiers(e), x, y);
+    releaseButton(e.button, modifiers(e), x, y, stamp(e));
   };
   const pointerMove = (e) => {
     const [x, y] = point(e);
@@ -2916,11 +2959,11 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
       const id = touchIds.get(e.pointerId);
       if (id !== undefined) {
         touchAt.set(id, [x, y]);
-        push(EVENT_TOUCH, id, 0, 0, ACTION_MOVE, x, y);
+        push(EVENT_TOUCH, id, 0, 0, ACTION_MOVE, x, y, stamp(e));
       }
       return;
     }
-    push(EVENT_MOUSE, MOUSE_NONE, 0, modifiers(e), ACTION_MOVE, x, y);
+    push(EVENT_MOUSE, MOUSE_NONE, 0, modifiers(e), ACTION_MOVE, x, y, stamp(e));
   };
   const pointerCancel = (e) => {
     if (e.pointerType === "touch") {
@@ -2928,7 +2971,7 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
       return;
     }
     for (const [index, [x, y]] of [...buttons]) {
-      releaseButton(index, 0, x, y);
+      releaseButton(index, 0, x, y, stamp(e));
     }
   };
   const wheel = (e) => {
@@ -2946,14 +2989,15 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
         : 0;
     const px = fixed(dx);
     const py = fixed(dy);
+    const at = stamp(e);
     if (px !== 0 || py !== 0) {
-      push(EVENT_WHEEL, 0, 0, modifiers(e), 0, px, py);
+      push(EVENT_WHEEL, 0, 0, modifiers(e), 0, px, py, at);
     }
     if (dy !== 0) {
-      push(EVENT_MOUSE, dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN, 0, modifiers(e), ACTION_PRESS, x, y);
+      push(EVENT_MOUSE, dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN, 0, modifiers(e), ACTION_PRESS, x, y, at);
     }
     if (dx !== 0) {
-      push(EVENT_MOUSE, dx < 0 ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT, 0, modifiers(e), ACTION_PRESS, x, y);
+      push(EVENT_MOUSE, dx < 0 ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT, 0, modifiers(e), ACTION_PRESS, x, y, at);
     }
   };
   const focus = (gained) => {
@@ -3048,6 +3092,7 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
   };
   const anyPad = () => pads.some((p) => p !== null && p !== undefined);
   return {
+    stamp,
     push,
     keep,
     keyDown,
@@ -3686,6 +3731,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       worker.terminate();
     }
   };
+  // The app's clock reads 0 here, for its steps and its input alike.
+  const opened = pageNow();
   try {
     game.start();
   } catch (e) {
@@ -3782,11 +3829,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     size: () => [canvas.width, canvas.height],
     rumble: fieldWords(game.memory, game.layout?.GFX_PAD_RUMBLE, PADS * 4) ?? (() => null),
     onEvent: () => loop?.request(),
+    opened,
   });
   const look = createLook({
     canvas,
     lock: fieldWords(game.memory, game.layout?.GFX_POINTER_LOCK, 1) ?? (() => null),
     orientation: options.orientation === true,
+    stamp: input.stamp,
     push: input.push,
     keep: input.keep,
     modifiers,
@@ -3861,6 +3910,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     workDone: () => device.queue.onSubmittedWorkDone(),
     frameMs: options.frameMs ?? 0,
     size: () => [canvas.width, canvas.height],
+    opened,
   });
   // The loop waits on any workDone that does not settle. Whether a browser
   // settles a lost device's onSubmittedWorkDone is unverified, so a loss
