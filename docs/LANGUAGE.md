@@ -20023,9 +20023,11 @@ holds a call, a step or an element read, which would then run twice
 
 The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
-one instance and by reference in another (`P` and `P | null`), or element
-types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
-`reject_emit_ts_instances`). Write a function per element type.
+one instance and by reference in another (`P` and `P | null`), or two
+element types whose zeros in `new Array<T>(n)`, whose literals (`0` and `0n`)
+or whose arithmetic (`+` over `i32` and `f64`) differ (NL4013,
+`reject_emit_ts_instances`, `reject_emit_ts_instances_literal`). Write a
+function per element type.
 
 A generic no instance reaches (a function, a method, or the methods and
 constructor of a class no type argument list names) has no types and no native

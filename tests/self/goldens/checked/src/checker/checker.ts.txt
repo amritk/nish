@@ -5844,8 +5844,8 @@ function outerArrayLocal(walk: PerfWalk, call: Node, name: string): Local | null
   local +7:9 local: Local | null (const)
   callee +8:25 PerfWalk.depthOf -> @PerfWalk.depthOf
 function perfCollectionOwner(ctx: CheckContext, call: Node): StructInfo | null -> @perfCollectionOwner
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: CheckedProgram.isCollections isCollectionStruct nish_arena_mark nish_arena_release nish_panic_index nish_str_eq perfMethodOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.isCollections isCollectionStruct nish_panic_index nish_str_eq perfMethodOf
   pointer ctx: size=464 writesThrough=false captured=false
   pointer call: size=40 writesThrough=true captured=true passedTo=perfMethodOf#0
   stackSites=0 stackLocals=0
@@ -6058,7 +6058,7 @@ function perfWritesThrough(ctx: CheckContext, target: Node, place: Node): boolea
   callee +5:9 unwrapPerfParens -> @unwrapPerfParens
   callee +7:10 samePerfPlace -> @samePerfPlace
 function isPerfPlace(ctx: CheckContext, node: Node): boolean -> @isPerfPlace
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isOptionalChain isPerfPlace nish_panic_index unwrapPerfParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=isPerfPlace#0
   pointer node: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0

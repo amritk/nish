@@ -1,0 +1,26 @@
+// A `?.` chain that ends in, or passes through, an array method taking a
+// callback. The checker rewrites such a call to one of a `std/array` template,
+// whose receiver is its first argument, so the chain goes on there.
+interface Holder {
+  xs: i32[]
+}
+
+const indexOfTwo = (h: Holder | null): i32 => h?.xs.findIndex((x) => x === 2) ?? -1
+
+const total = (h: Holder | null): i32 => h?.xs.reduce((sum, x) => sum + x, 0) ?? -1
+
+const anyTwo = (h: Holder | null): boolean => h?.xs.some((x) => x === 2) ?? false
+
+const rest = (h: Holder | null): i32 => h?.xs.slice(1).length ?? -1
+
+const texts = (h: Holder | null): string[] => h?.xs.map((x) => `${x * 2}`) ?? ["none"]
+
+export const main = (): i32 => {
+  const h: Holder = { xs: [1, 2, 4] }
+  console.log(`${indexOfTwo(h)} ${indexOfTwo(null)}`)
+  console.log(`${total(h)} ${total(null)}`)
+  console.log(`${anyTwo(h)} ${anyTwo(null)}`)
+  console.log(`${rest(h)} ${rest(null)}`)
+  console.log(`${texts(h).join(",")} ${texts(null).join(",")}`)
+  return 0
+}

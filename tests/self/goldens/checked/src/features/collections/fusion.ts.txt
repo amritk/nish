@@ -4046,7 +4046,7 @@ function recordGuardFusion(ctx: CheckContext, stmt: Node): void -> @recordGuardF
   callee +35:3 FusionTable.record -> @FusionTable.record
   callee +36:3 FusionTable.record -> @FusionTable.record
 function collectionOwnerOf(program: CheckedProgram, call: Node, name: string): StructInfo | null -> @collectionOwnerOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isCollectionStruct isOptionalChain nish_panic_index nish_str_eq
   pointer program: size=1120 writesThrough=false captured=false
   pointer call: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0

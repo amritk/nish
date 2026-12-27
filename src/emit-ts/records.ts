@@ -40,7 +40,7 @@
 // `storeIdx` decide by looking at the value: any plain object is a record. A
 // generic whose instances would need different TypeScript (an element inline
 // in one and by reference in another, or two zeros) is refused with NL4013 by
-// the composer, which this row tells by setting `walk.instanceChoice`.
+// the composer, which compares what each instance wrote.
 
 import { isSortInstance } from "../checker/arrays"
 import { bigLiteral, isOptionalChain, omittedDefaults } from "../codegen/util"
@@ -114,7 +114,6 @@ const slotTypeRaw = (walk: Walk, node: Node): i32 => {
 /** How a value put into a slot of type `slot` is copied in. */
 const slotCopy = (walk: Walk, slot: i32): i32 => {
   if (walk.inInstance) {
-    walk.instanceChoice = true
     return hasInlineRecords(walk.program) && !recordReference(walk, slot) ? COPY_AT_RUN : COPY_NONE
   }
   // No instance says what the slot holds; one that held a record inline would copy it.
@@ -503,7 +502,6 @@ const fillZero = (walk: Walk, type: Node): string => {
   }
   const instance = program.activeInstance
   if (instance !== null) {
-    walk.instanceChoice = true
     return primitiveZero(walk, instance.bindings.get(name, -1))
   }
   return ""

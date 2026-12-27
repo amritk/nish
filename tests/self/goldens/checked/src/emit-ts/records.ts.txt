@@ -4078,10 +4078,10 @@ function slotCopy(walk: Walk, slot: i32): i32 -> @slotCopy
   calls: hasInlineRecords inlineRecord recordReference
   pointer walk: size=288 writesThrough=true captured=false passedTo=recordReference#0
   stackSites=0 stackLocals=0
-  callee +1:12 hasInlineRecords -> @hasInlineRecords
-  callee +1:47 recordReference -> @recordReference
-  callee +4:23 hasInlineRecords -> @hasInlineRecords
-  callee +8:10 inlineRecord -> @inlineRecord
+  callee -4:12 hasInlineRecords -> @hasInlineRecords
+  callee -4:47 recordReference -> @recordReference
+  callee -1:23 hasInlineRecords -> @hasInlineRecords
+  callee +3:10 inlineRecord -> @inlineRecord
 function plainLiteral(value: Node): boolean -> @plainLiteral
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer value: size=40 writesThrough=false captured=false
@@ -4296,8 +4296,8 @@ function fillZero(walk: Walk, type: Node): string -> @fillZero
   callee -6:17 CheckedProgram.alias -> @CheckedProgram.alias
   callee -4:12 fillZero -> @fillZero
   local +3:9 instance: Instantiation | null (const)
-  callee +6:12 primitiveZero -> @primitiveZero
-  callee +6:32 StringMap.get -> @StringMap.get
+  callee +5:12 primitiveZero -> @primitiveZero
+  callee +5:32 StringMap.get -> @StringMap.get
 function typedArrayZero(name: string): string -> @typedArrayZero
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

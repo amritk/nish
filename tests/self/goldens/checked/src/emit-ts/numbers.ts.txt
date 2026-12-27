@@ -4735,31 +4735,31 @@ function floatToNarrow(x: string, to: string): string -> @floatToNarrow
   stackSites=0 stackLocals=0
 function enumCall(walk: Walk, node: Node, name: string, args: Node, operands: Operands): string | null -> @enumCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via typeOf
   calls: CheckedProgram.enumNamed EnumInfo.distinctValues EnumInfo.isDense Operands.at TypeTable.enumBase TypeTable.nameOf TypeTable.typeName Walk.fail nish.map$i32$str$fn.15.enumCall$arrow1 nish.map$str$str$fn.15.enumCall$arrow0 nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 typeOf
   pointer walk: size=288 writesThrough=true captured=false passedTo=typeOf#0 Walk.fail#0
   pointer node: size=40 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0
   stackSites=0 stackLocals=0
-  local -5:9 type: i32 (const)
-  callee -5:16 typeOf -> @typeOf
-  callee +4:22 Operands.at -> @Operands.at
-  local +6:9 base: i32 (const)
-  callee +6:16 TypeTable.enumBase -> @TypeTable.enumBase
-  local +7:9 info: EnumInfo | null (const)
-  callee +7:16 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
-  callee +7:39 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +9:5 Walk.fail -> @Walk.fail
-  callee +9:31 TypeTable.typeName -> @TypeTable.typeName
-  callee +12:25 EnumInfo.isDense -> @EnumInfo.isDense
-  callee +13:22 Operands.at -> @Operands.at
-  local +16:9 texts: string[] (const)
-  callee +17:7 map<string, string, (text) => ...> -> @nish.map$str$str$fn.15.enumCall$arrow0
-  callee +17:40 jsonQuote -> @jsonQuote
-  callee +18:7 map<i32, string, (value) => ...> -> @nish.map$i32$str$fn.15.enumCall$arrow1
-  callee +18:7 EnumInfo.distinctValues -> @EnumInfo.distinctValues
-  callee +19:72 Operands.at -> @Operands.at
+  local +0:9 type: i32 (const)
+  callee +0:16 typeOf -> @typeOf
+  callee +6:22 Operands.at -> @Operands.at
+  local +8:9 base: i32 (const)
+  callee +8:16 TypeTable.enumBase -> @TypeTable.enumBase
+  local +9:9 info: EnumInfo | null (const)
+  callee +9:16 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
+  callee +9:39 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +11:5 Walk.fail -> @Walk.fail
+  callee +11:31 TypeTable.typeName -> @TypeTable.typeName
+  callee +14:25 EnumInfo.isDense -> @EnumInfo.isDense
+  callee +15:22 Operands.at -> @Operands.at
+  local +18:9 texts: string[] (const)
+  callee +19:7 map<string, string, (text) => ...> -> @nish.map$str$str$fn.15.enumCall$arrow0
+  callee +19:40 jsonQuote -> @jsonQuote
+  callee +20:7 map<i32, string, (value) => ...> -> @nish.map$i32$str$fn.15.enumCall$arrow1
+  callee +20:7 EnumInfo.distinctValues -> @EnumInfo.distinctValues
+  callee +21:72 Operands.at -> @Operands.at
 function conversion(walk: Walk, name: string, args: Node, operands: Operands): string | null -> @conversion
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via typeOf
