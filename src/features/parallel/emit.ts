@@ -999,7 +999,7 @@ const emitDropped = (emitter: Emitter, call: string, result: string): void => {
  * `object` itself may be `null`. Each field is read here rather than when the
  * `using` opened, because a dispose reads it when it runs.
  */
-const closeHandle = (emitter: Emitter, info: StructInfo, object: string, nullable: boolean): void => {
+export const closeHandle = (emitter: Emitter, info: StructInfo, object: string, nullable: boolean): void => {
   let done: IRBlock | null = null
   if (nullable) {
     const open = emitter.fn.newBlock("handle.open")
