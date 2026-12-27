@@ -4373,7 +4373,8 @@ export const netLimitsSections = () => {
     // that a slot in a loop the program closed joins a new one; `starve.ts`
     // holds 80 slots that are always ready to write in one loop beside one
     // descriptor, which waits with room for 64 and with room for one must still
-    // report (NURING-18); `reset.ts` reads a slot whose peer reset it until
+    // report (NURING-18), and with room for 1, 2, 4 and 16 every slot must be
+    // reported too (NURING-72); `reset.ts` reads a slot whose peer reset it until
     // netRead answers the reset, and netWrite must then answer an errno
     // (NURING-23); `reserve.ts` reserves rings for 3,000 connections under a
     // limit of 1,024 before it accepts, and the burst must make no ring past them
@@ -4825,7 +4826,7 @@ server.on("exit", (code, sig) => {
           (out) => /^reset: netRead answered -\d+ and netWrite -\d+$/m.test(out)
         )
         ring(
-          "net_ring: a descriptor is reported beside more ready slots than one wait holds",
+          "net_ring: a descriptor and every slot are reported when more slots are ready than one wait holds",
           "net_ring_starve",
           "starve.ts",
           256,
