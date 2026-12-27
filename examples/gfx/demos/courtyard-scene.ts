@@ -1,0 +1,645 @@
+// examples/gfx/demos/courtyard-scene.ts: the courtyard's drawing (WP113 S7):
+// the shadow map, the lit scene, its glow, and the last pass that brings it
+// to the screen. courtyard-place.ts says where everything stands and
+// courtyard-images.ts makes the pictures.
+//
+// A frame is up to twelve draws before the glow's own: four of what casts a
+// shadow into the map, seen from the sun; five of the shapes, holding only the
+// objects the camera can see, and the sky behind them, into a picture that
+// holds light brighter than a screen; then the last pass, which adds the glow
+// and maps it all to what a screen shows.
+//
+// Everything here is made in `courtyardSetup`: a frame writes to arrays that
+// exist and makes none.
+// smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
+import { gfxBloom, gfxBloomSetup } from "nish/gfx/bloom"
+import { frustumPlanes, frustumSpheres4 } from "nish/gfx/cull"
+import { gfxBindImage } from "nish/gfx/image"
+import { mat4LookAt, mat4Multiply, mat4Orthographic, mat4Perspective } from "nish/gfx/mat4"
+import {
+  GFX_CULL_BACK,
+  GFX_MESH_INSTANCES,
+  GFX_VERTEX_F32X4,
+  GfxShaderDesc,
+  gfxDrawMesh,
+  gfxFrameUniform,
+  gfxMesh,
+  gfxShaderFrom,
+} from "nish/gfx/mesh"
+import {
+  GFX_COMPARE_LESS,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_DEPTH32F,
+  GFX_FORMAT_NONE,
+  GFX_FORMAT_RGBA16F,
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  GfxTargetDesc,
+  gfxBind,
+  gfxBindDepth,
+  gfxDraw,
+  gfxPass,
+  gfxPassHeight,
+  gfxPassWidth,
+  gfxSceneEncodes,
+  gfxShader,
+  gfxShaderError,
+  gfxTargetWith,
+  gfxUniform,
+} from "nish/gfx/pass"
+import {
+  GfxShape,
+  boxShape,
+  cylinderShape,
+  planeShape,
+  shapeAttributes,
+  sphereShape,
+  torusShape,
+} from "nish/gfx/shapes"
+import { WGSL_BUMP, WGSL_LIGHT, WGSL_NOISE, WGSL_SHADOW, WGSL_SRGB, WGSL_TONE } from "nish/gfx/wgsl"
+import { courtyardImages } from "./courtyard-images.ts"
+import {
+  COURTYARD_BALLS,
+  COURTYARD_BOXES,
+  COURTYARD_FIRST,
+  COURTYARD_FLOOR,
+  COURTYARD_GLOW,
+  COURTYARD_LIGHTS,
+  COURTYARD_REACH,
+  COURTYARD_RECORDS,
+  COURTYARD_RINGS,
+  COURTYARD_ROOM,
+  COURTYARD_SHAFTS,
+  COURTYARD_SHAPES,
+  COURTYARD_STRIDE,
+  COURTYARD_X,
+  COURTYARD_Y,
+  COURTYARD_Z,
+  courtyardPlace,
+  courtyardTotal,
+} from "./courtyard-place.ts"
+
+/** How far the sun is round from the front of the court, toward +x, and how high, in radians. */
+const SUN_TURN: f64 = 0.5
+const SUN_HIGH: f64 = 0.33
+/** How strong the sun is, as `gfxLight` counts it. */
+const SUN_STRENGTH: f64 = 7.0
+/** The shadow map's texels, and the metres of the court it covers. */
+const MAP_WIDTH: i32 = 2048
+const MAP_HEIGHT: i32 = 1024
+const MAP_ACROSS: f64 = 64.0
+const MAP_UP: f64 = 32.0
+/** How far a shadow's edge spreads, in the map's texels. */
+const SHADOW_SOFT: f64 = 2.0
+/** The nearest and farthest the camera sees, in metres. */
+const NEAR: f64 = 0.2
+const FAR: f64 = 140.0
+/** The glow: how bright a place must be to have one, and how much of it is added. */
+const BLOOM_LEVELS: i32 = 5
+const BLOOM_FROM: f64 = 1.6
+const BLOOM_SHARE: f64 = 0.2
+
+// IDS: the targets, the images, then the shaders.
+const MAP: i32 = 0
+const HDR: i32 = 1
+const COLOURS: i32 = 2
+const BUMPS: i32 = 3
+const CAST: i32 = 4
+const LIT: i32 = 5
+const SKY: i32 = 6
+const FINAL: i32 = 7
+
+const IDS = new Int32Array(8)
+/** The meshes, a shape each. */
+const MESHES = new Int32Array(5)
+/** Where each shape's kept objects start among this frame's instances, and their end. */
+const RUNS = new Int32Array(6)
+/** The frames drawn, the objects kept in the last one, whether culling is on, and the clear picture's width and height. */
+const STATE = new Float64Array(3)
+const FRAMES: i32 = 0
+const KEPT: i32 = 1
+const WHOLE: i32 = 2
+
+/** What the camera sees through: clip from world. */
+export const COURTYARD_VIEW = new Float32Array(16)
+const LOOK = new Float32Array(16)
+const LENS = new Float32Array(16)
+const SUN_VIEW = new Float32Array(16)
+const PLANES = new Float32Array(24)
+
+/** What the shaders over the world share: the frame's numbers and how an object is placed. */
+const WORLD_WGSL: string = `
+struct Vertex {
+  @location(0) at: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) uv: vec2<f32>,
+  @location(3) place: vec4<f32>,
+  @location(4) size: vec4<f32>,
+  @location(5) matter: vec4<f32>,
+  @location(6) paint: vec4<f32>,
+};
+@group(0) @binding(7) var<uniform> frame: array<vec4<f32>, 64>;
+fn turned(v: vec3<f32>, angle: f32) -> vec3<f32> {
+  let c = cos(angle);
+  let s = sin(angle);
+  return vec3<f32>(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+}
+fn placed(v: Vertex) -> vec3<f32> {
+  return turned(v.at * v.size.xyz, v.place.w) + v.place.xyz;
+}
+`
+
+/** What casts a shadow, seen from the sun: its depth alone. */
+const CAST_WGSL: string = `
+@vertex fn vs(v: Vertex) -> @builtin(position) vec4<f32> {
+  return mat4x4<f32>(frame[4], frame[5], frame[6], frame[7]) * vec4<f32>(placed(v), 1.0);
+}
+`
+
+/** The dusk sky in a direction, and the paving a long way off under it. */
+const SKY_WGSL: string = `
+fn skyColour(way: vec3<f32>) -> vec3<f32> {
+  let sun = frame[9].xyz;
+  let flat = normalize(way.xz + vec2<f32>(1e-4, 0.0));
+  let toward = dot(flat, normalize(sun.xz)) * 0.5 + 0.5;
+  let low = mix(vec3<f32>(0.36, 0.27, 0.38), vec3<f32>(1.15, 0.55, 0.27), toward * toward);
+  let high = vec3<f32>(0.085, 0.12, 0.25);
+  let up = max(way.y, 0.0);
+  let near = max(dot(way, sun), 0.0);
+  return mix(high, low, exp(-up * 3.4)) + vec3<f32>(1.0, 0.5, 0.2) * (pow(near, 24.0) * 0.45);
+}
+fn hazed(colour: vec3<f32>, way: vec3<f32>, far: f32) -> vec3<f32> {
+  let thick = max(far - 24.0, 0.0) / 42.0;
+  return mix(skyColour(vec3<f32>(way.x, 0.0, way.z)), colour, exp(-thick * thick));
+}
+fn dusk(normal: vec3<f32>) -> vec3<f32> {
+  return mix(vec3<f32>(0.24, 0.17, 0.14), vec3<f32>(0.34, 0.37, 0.52), normal.y * 0.5 + 0.5);
+}
+`
+
+const LIT_WGSL: string = `
+struct Seen {
+  @builtin(position) at: vec4<f32>,
+  @location(0) place: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) uv: vec2<f32>,
+  @location(3) @interpolate(flat) matter: vec3<f32>,
+  @location(4) @interpolate(flat) paint: vec4<f32>,
+};
+@group(0) @binding(8) var map: texture_depth_2d;
+@group(0) @binding(9) var nearer: sampler_comparison;
+@group(0) @binding(10) var colours: texture_2d_array<f32>;
+@group(0) @binding(11) var bumps: texture_2d_array<f32>;
+@group(0) @binding(14) var repeating: sampler;
+// A picture laid on a box by its metres, read upright on every side.
+fn laid(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
+  if (abs(n.y) > 0.5) {
+    return vec2<f32>(p.x, p.z * n.y);
+  }
+  if (abs(n.x) > 0.5) {
+    return vec2<f32>(-p.z * n.x, -p.y);
+  }
+  return vec2<f32>(p.x * n.z, -p.y);
+}
+@vertex fn vs(v: Vertex) -> Seen {
+  var out: Seen;
+  let place = placed(v);
+  out.at = mat4x4<f32>(frame[0], frame[1], frame[2], frame[3]) * vec4<f32>(place, 1.0);
+  out.place = place;
+  out.normal = turned(normalize(v.normal / v.size.xyz), v.place.w);
+  if (v.matter.x < 0.0) {
+    out.uv = laid(v.at * v.size.xyz + v.place.xyz, v.normal) / -v.matter.x;
+  } else {
+    out.uv = v.uv * v.matter.xy;
+  }
+  out.matter = vec3<f32>(v.size.w, v.matter.z, v.matter.w);
+  out.paint = v.paint;
+  return out;
+}
+fn inMap(place: vec3<f32>) -> vec3<f32> {
+  let p = (mat4x4<f32>(frame[4], frame[5], frame[6], frame[7]) * vec4<f32>(place, 1.0)).xyz;
+  return vec3<f32>(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, p.z - 0.0004);
+}
+// What a mirror at a place sees that way: the paving, the brick walls, or the sky.
+fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
+  let side = (sign(way.x) * 20.0 - from_.x) / (way.x + sign(way.x) * 1e-4 + 1e-6);
+  let back = select(1e6, (-20.0 - from_.z) / min(way.z, -1e-4), way.z < 0.0);
+  let wall = max(min(side, back), 0.0);
+  let down = select(1e6, from_.y / max(-way.y, 1e-4), way.y < 0.0);
+  let sun = frame[9];
+  if (down < wall) {
+    let hit = from_ + way * down;
+    let tile = textureSampleLevel(colours, repeating, hit.xz * 0.5, 1, 1.0 + log2(1.0 + down)).rgb;
+    let spot = inMap(hit + vec3<f32>(0.0, 0.05, 0.0));
+    let lit = textureSampleCompareLevel(map, nearer, spot.xy, spot.z);
+    let light = dusk(vec3<f32>(0.0, 1.0, 0.0)) + vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.3 * sun.y * lit);
+    return hazed(tile * light, way, down);
+  }
+  let high = from_.y + way.y * wall;
+  let along = from_.z + way.z * wall;
+  if (high > 6.0 || along > 20.0) {
+    return skyColour(way);
+  }
+  let uv = vec2<f32>(select(along, from_.x + way.x * wall, back < side), -high) * 0.5;
+  let brick = textureSampleLevel(colours, repeating, uv, 0, 2.0 + log2(1.0 + wall)).rgb;
+  let faces = select(vec3<f32>(-sign(way.x), 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), back < side);
+  let light = vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.2 * max(dot(faces, sun.xyz), 0.0));
+  return brick * (dusk(faces) + light);
+}
+@fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
+  let layer = i32(in.matter.x + 0.5);
+  let picture = textureSample(colours, repeating, in.uv, layer);
+  let bump = textureSample(bumps, repeating, in.uv, layer);
+  let flat = normalize(in.normal);
+  let normal = gfxBump(flat, in.place, in.uv, bump.xyz);
+  let eye = frame[8].xyz - in.place;
+  let far = length(eye);
+  let toEye = eye / far;
+  let metal = in.matter.y;
+  let rough = clamp(picture.a * in.matter.z, 0.08, 1.0);
+  // The pictures repeat, so a slow change of tone over the court hides it.
+  let worn = 0.82 + 0.36 * gfxNoise3(in.place * 0.37);
+  let colour = picture.rgb * in.paint.rgb * mix(worn, 1.0, metal);
+  let sun = frame[9];
+  let shade = gfxShadowSoft(map, nearer, inMap(in.place + flat * 0.05), frame[8].w);
+  let warm = vec3<f32>(1.0, 0.66, 0.4) * sun.w;
+  // A side turned from the sun is dark whatever its bumps say.
+  let facing = smoothstep(0.0, 0.12, dot(flat, sun.xyz));
+  var light = gfxLight(normal, toEye, sun.xyz, colour, rough, metal) * warm * (shade * facing);
+  for (var i = 10; i < 20; i++) {
+    let lamp = frame[i];
+    let to = lamp.xyz - in.place;
+    let far2 = dot(to, to);
+    if (far2 < 100.0) {
+      let fade = 1.0 - far2 / 100.0;
+      let way = to * inverseSqrt(max(far2, 1e-4));
+      let strong = lamp.w * fade * fade / (far2 + 0.6);
+      light += gfxLight(normal, toEye, way, colour, rough, metal) * vec3<f32>(1.0, 0.6, 0.28) * strong;
+    }
+  }
+  let nv = max(dot(normal, toEye), 0.0);
+  let mirror = reflect(-toEye, normal);
+  let gloss = (1.0 - rough) * (1.0 - rough);
+  let head = mix(vec3<f32>(0.04), colour, metal);
+  let edge = head + (max(vec3<f32>(1.0 - rough), head) - head) * pow(1.0 - nv, 5.0);
+  let open = bump.a * (1.0 - 0.45 * exp(-max(in.place.y, 0.0) * 2.5) * (1.0 - abs(flat.y)));
+  light += colour * dusk(normal) * ((1.0 - metal) * open);
+  if (metal > 0.5) {
+    light += court(in.place, mirror) * edge;
+  } else {
+    light += skyColour(vec3<f32>(mirror.x, abs(mirror.y), mirror.z)) * edge * (gloss * open);
+  }
+  light += in.paint.rgb * in.paint.w * (0.45 + 0.55 * nv);
+  return vec4<f32>(hazed(light, -toEye, far), 1.0);
+}
+`
+
+/** The sky, behind everything that was drawn. */
+const BEHIND_WGSL: string = `
+struct Seen {
+  @builtin(position) at: vec4<f32>,
+  @location(0) way: vec3<f32>,
+};
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Seen {
+  var out: Seen;
+  let x = f32((i << 1u) & 2u) * 2.0 - 1.0;
+  let y = 1.0 - f32(i & 2u) * 2.0;
+  out.at = vec4<f32>(x, y, 0.99999, 1.0);
+  out.way = frame[22].xyz + frame[20].xyz * x + frame[21].xyz * y;
+  return out;
+}
+@fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
+  let way = normalize(in.way);
+  if (way.y < 0.0) {
+    let far = frame[8].y / max(-way.y, 1e-4);
+    return vec4<f32>(hazed(vec3<f32>(0.2, 0.17, 0.17), way, far), 1.0);
+  }
+  let sun = frame[9].xyz;
+  let sheet = way.xz / (way.y + 0.12);
+  let cloud = smoothstep(0.5, 0.8, gfxFbm2(sheet * vec2<f32>(0.7, 1.9) + 7.0, 4)) * smoothstep(0.02, 0.22, way.y);
+  let toward = max(dot(way, sun), 0.0);
+  let lined = mix(vec3<f32>(0.3, 0.22, 0.32), vec3<f32>(1.25, 0.62, 0.36), toward * toward);
+  let disc = smoothstep(0.9993, 0.9997, dot(way, sun)) * 14.0;
+  return vec4<f32>(mix(skyColour(way), lined, cloud * 0.55) + vec3<f32>(1.0, 0.7, 0.42) * disc, 1.0);
+}
+`
+
+/** The last pass: the scene and its glow, mapped to what a screen shows. */
+const FINAL_WGSL: string = `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 8>;
+@group(0) @binding(0) var linear: sampler;
+@group(0) @binding(1) var scene: texture_2d<f32>;
+@group(0) @binding(2) var glow: texture_2d<f32>;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+  let x = f32((i << 1u) & 2u);
+  let y = f32(i & 2u);
+  return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
+  let uv = p.xy / u[0].xy;
+  let light = textureSampleLevel(scene, linear, uv, 0.0).rgb + textureSampleLevel(glow, linear, uv, 0.0).rgb * u[0].z;
+  let off = uv - 0.5;
+  let shown = gfxToneAces(light * (1.0 - 0.45 * dot(off, off)));
+  // A step of a screen's 255 shows in a smooth sky, so half of one is mixed in.
+  let grain = (gfxHash2(p.xy) - 0.5) / 255.0;
+  return vec4<f32>(encode(shown) + grain, 1.0);
+}
+`
+/** For a target that encodes to sRGB itself, and for one that does not. */
+const ENCODE_BY_TARGET: string = "fn encode(c: vec3<f32>) -> vec3<f32> { return c; }"
+const ENCODE_HERE: string = "fn encode(c: vec3<f32>) -> vec3<f32> { return gfxToSrgb(c); }"
+
+/** Puts the id `made` at slot `at` of IDS, and answers whether it is one. */
+const keep = (at: i32, made: i32): boolean => {
+  if (at >= 0 && at < IDS.length) {
+    IDS[at] = made
+  }
+  return made >= 0
+}
+
+/** Describes an object's numbers to a shader that draws the shapes. */
+const objectAttributes = (desc: GfxShaderDesc): void => {
+  shapeAttributes(desc)
+  desc.instanceStride = COURTYARD_STRIDE * 4
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 0, 3)
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 16, 4)
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 32, 5)
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 48, 6)
+  desc.cull = GFX_CULL_BACK
+  desc.depthCompare = GFX_COMPARE_LESS
+  desc.depthWrite = true
+}
+
+const targets = (): boolean => {
+  const map = new GfxTargetDesc()
+  map.width = MAP_WIDTH
+  map.height = MAP_HEIGHT
+  map.format = GFX_FORMAT_NONE
+  map.depthFormat = GFX_FORMAT_DEPTH32F
+  map.sampled = true
+  const hdr = new GfxTargetDesc()
+  hdr.format = GFX_FORMAT_RGBA16F
+  hdr.depthFormat = GFX_FORMAT_DEPTH24
+  hdr.samples = 4
+  const mapped = keep(MAP, gfxTargetWith(map))
+  return keep(HDR, gfxTargetWith(hdr)) && mapped
+}
+
+const shaders = (): boolean => {
+  const cast = new GfxShaderDesc(WORLD_WGSL + CAST_WGSL)
+  cast.fragment = ""
+  cast.format = GFX_FORMAT_NONE
+  cast.depthFormat = GFX_FORMAT_DEPTH32F
+  objectAttributes(cast)
+  cast.depthBiasSlope = 1.5
+  let good: boolean = keep(CAST, gfxShaderFrom(cast))
+  const lit = new GfxShaderDesc(
+    WORLD_WGSL + WGSL_NOISE + WGSL_LIGHT + WGSL_BUMP + WGSL_SHADOW + SKY_WGSL + LIT_WGSL
+  )
+  lit.format = GFX_FORMAT_RGBA16F
+  lit.depthFormat = GFX_FORMAT_DEPTH24
+  lit.samples = 4
+  objectAttributes(lit)
+  good = keep(LIT, gfxShaderFrom(lit)) && good
+  const sky = new GfxShaderDesc(
+    "@group(0) @binding(7) var<uniform> frame: array<vec4<f32>, 64>;\n" + WGSL_NOISE + SKY_WGSL + BEHIND_WGSL
+  )
+  sky.format = GFX_FORMAT_RGBA16F
+  sky.depthFormat = GFX_FORMAT_DEPTH24
+  sky.samples = 4
+  sky.depthCompare = GFX_COMPARE_LESS
+  good = keep(SKY, gfxShaderFrom(sky)) && good
+  const encode: string = gfxSceneEncodes() ? ENCODE_BY_TARGET : WGSL_SRGB + ENCODE_HERE
+  good = keep(FINAL, gfxShader(WGSL_TONE + WGSL_NOISE + encode + FINAL_WGSL, GFX_FORMAT_SCENE)) && good
+  for (let at: i32 = CAST; at <= FINAL && at < IDS.length; at = at + 1) {
+    if (at >= 0 && IDS[at] >= 0) {
+      const wrong: string = gfxShaderError(IDS[at])
+      if (wrong.length > 0) {
+        console.log(`courtyard shader ${at}: ${wrong}`)
+        good = false
+      }
+    }
+  }
+  return good
+}
+
+/** Makes the mesh of shape `at`. */
+const mesh = (at: i32, shape: GfxShape): boolean => {
+  const made: i32 = gfxMesh(shape.vertices, shape.indices)
+  if (at >= 0 && at < MESHES.length) {
+    MESHES[at] = made
+  }
+  return made >= 0
+}
+
+const meshes = (): boolean => {
+  const slab = mesh(COURTYARD_FLOOR, planeShape(toF32(4.0), toF32(4.0), 1, 1))
+  const box = mesh(COURTYARD_BOXES, boxShape(toF32(1.0), toF32(1.0), toF32(1.0)))
+  const shaft = mesh(COURTYARD_SHAFTS, cylinderShape(toF32(0.46), toF32(0.5), toF32(1.0), 24))
+  const ring = mesh(COURTYARD_RINGS, torusShape(toF32(1.0), toF32(0.2), 24, 8))
+  const ball = mesh(COURTYARD_BALLS, sphereShape(toF32(1.0), 32, 16))
+  return slab && box && shaft && ring && ball
+}
+
+/** The frame's numbers that never change: the sun, where it sees from, and the lamps. */
+const still = (): void => {
+  const flat: f64 = Math.cos(SUN_HIGH)
+  const x: f64 = flat * Math.sin(SUN_TURN)
+  const y: f64 = Math.sin(SUN_HIGH)
+  const z: f64 = flat * Math.cos(SUN_TURN)
+  mat4LookAt(LOOK, toF32(x * 60.0), toF32(2.0 + y * 60.0), toF32(7.0 + z * 60.0), toF32(0.0), toF32(2.0), toF32(7.0))
+  mat4Orthographic(LENS, toF32(MAP_ACROSS), toF32(MAP_UP), toF32(1.0), toF32(120.0))
+  mat4Multiply(SUN_VIEW, LENS, LOOK)
+  for (let i: i32 = 0; i < SUN_VIEW.length; i = i + 1) {
+    gfxFrameUniform(16 + i, toF64(SUN_VIEW[i]))
+  }
+  gfxFrameUniform(35, SHADOW_SOFT)
+  gfxFrameUniform(36, x)
+  gfxFrameUniform(37, y)
+  gfxFrameUniform(38, z)
+  gfxFrameUniform(39, SUN_STRENGTH)
+  for (let i: i32 = 0; i < COURTYARD_LIGHTS.length; i = i + 1) {
+    gfxFrameUniform(40 + i, COURTYARD_LIGHTS[i])
+  }
+}
+
+/**
+ * Makes everything the scene is drawn with, before the first frame.
+ *
+ * @returns whether all of it was made; when it was not, the scene must not be drawn
+ */
+export const courtyardSetup = (): boolean => {
+  STATE[FRAMES] = 0.0
+  courtyardPlace()
+  const made = targets()
+  const glows = gfxBloomSetup(BLOOM_LEVELS)
+  const drawn = shaders()
+  const shaped = meshes()
+  // What casts a shadow stands still, so its instances are written once,
+  // after the room the camera's take.
+  const past: i32 = COURTYARD_ROOM * COURTYARD_STRIDE
+  for (let i: i32 = 0; i < COURTYARD_RECORDS.length; i = i + 1) {
+    const at: i32 = past + i
+    if (at >= 0 && at < toI32(GFX_MESH_INSTANCES.length)) {
+      GFX_MESH_INSTANCES[at] = COURTYARD_RECORDS[i]
+    }
+  }
+  const pictures = new Int32Array(2)
+  const painted = courtyardImages(pictures)
+  const kept = keep(COLOURS, pictures[0])
+  return keep(BUMPS, pictures[1]) && kept && painted && made && glows && drawn && shaped
+}
+
+/**
+ * Turns the culling off, or on again: off, every object is drawn whether the
+ * camera can see it or not, and the picture is the same.
+ *
+ * @param on whether what the camera cannot see is left out
+ */
+export const courtyardCulling = (on: boolean): void => {
+  STATE[WHOLE] = on ? 0.0 : 1.0
+}
+
+/**
+ * How many objects the last frame drew.
+ *
+ * @returns the count, of the `courtyardTotal()` there are
+ */
+export const courtyardDrawn = (): i32 => toI32(STATE[KEPT])
+
+/** Writes the instances of the objects the camera can see, a run a shape. */
+const gather = (): void => {
+  frustumPlanes(PLANES, COURTYARD_VIEW)
+  const all: boolean = STATE[WHOLE] !== 0.0
+  const total: i32 = courtyardTotal()
+  let shape: i32 = 0
+  let kept: i32 = 0
+  let bits: i32 = 0
+  for (let i: i32 = 0; i < total; i = i + 1) {
+    while (shape < COURTYARD_FIRST.length && shape < RUNS.length && shape >= 0 && COURTYARD_FIRST[shape] <= i) {
+      RUNS[shape] = kept
+      shape = shape + 1
+    }
+    if ((i & 3) === 0) {
+      bits = all ? 15 : frustumSpheres4(PLANES, COURTYARD_X, COURTYARD_Y, COURTYARD_Z, COURTYARD_REACH, i)
+    }
+    if (((bits >>> (i & 3)) & 1) !== 0) {
+      const from_: i32 = i * COURTYARD_STRIDE
+      const to: i32 = kept * COURTYARD_STRIDE
+      if (
+        from_ >= 0 && from_ + COURTYARD_STRIDE <= COURTYARD_RECORDS.length &&
+        to >= 0 && to + COURTYARD_STRIDE <= toI32(GFX_MESH_INSTANCES.length)
+      ) {
+        for (let j: i32 = 0; j < COURTYARD_STRIDE; j = j + 1) {
+          GFX_MESH_INSTANCES[to + j] = COURTYARD_RECORDS[from_ + j]
+        }
+      }
+      kept = kept + 1
+    }
+  }
+  while (shape < RUNS.length && shape >= 0) {
+    RUNS[shape] = kept
+    shape = shape + 1
+  }
+  STATE[KEPT] = toF64(kept)
+}
+
+/** The frame's numbers that follow the camera, for a picture `aspect` times as wide as it is high. */
+const look = (eye: Float64Array, at: Float64Array, lens: f64, aspect: f64): void => {
+  if (eye.length < 3 || at.length < 3) {
+    return
+  }
+  mat4LookAt(
+    LOOK,
+    toF32(eye[0]), toF32(eye[1]), toF32(eye[2]),
+    toF32(at[0]), toF32(at[1]), toF32(at[2])
+  )
+  mat4Perspective(LENS, toF32(lens), toF32(aspect), toF32(NEAR), toF32(FAR))
+  mat4Multiply(COURTYARD_VIEW, LENS, LOOK)
+  for (let i: i32 = 0; i < COURTYARD_VIEW.length; i = i + 1) {
+    gfxFrameUniform(i, toF64(COURTYARD_VIEW[i]))
+  }
+  gfxFrameUniform(32, eye[0])
+  gfxFrameUniform(33, eye[1])
+  gfxFrameUniform(34, eye[2])
+  // The camera's right, up and forward are the rows of its view.
+  const tall: f64 = Math.tan(lens * 0.5)
+  for (let i: i32 = 0; i < 3; i = i + 1) {
+    gfxFrameUniform(80 + i, toF64(LOOK[i * 4]) * tall * aspect)
+    gfxFrameUniform(84 + i, toF64(LOOK[i * 4 + 1]) * tall)
+    gfxFrameUniform(88 + i, -toF64(LOOK[i * 4 + 2]))
+  }
+}
+
+/** Draws this frame's run of each shape. */
+const shapes = (): void => {
+  for (let i: i32 = 0; i < MESHES.length && i + 1 < RUNS.length; i = i + 1) {
+    const count: i32 = RUNS[i + 1] - RUNS[i]
+    if (count > 0) {
+      gfxDrawMesh(IDS[LIT], MESHES[i], RUNS[i], count)
+    }
+  }
+}
+
+/** Draws everything but the paving, which is under all of it, as the sun sees it. */
+const casters = (): void => {
+  for (let i: i32 = COURTYARD_BOXES; i < MESHES.length && i + 1 < COURTYARD_FIRST.length; i = i + 1) {
+    if (i >= 0) {
+      const count: i32 = COURTYARD_FIRST[i + 1] - COURTYARD_FIRST[i]
+      gfxDrawMesh(IDS[CAST], MESHES[i], COURTYARD_ROOM + COURTYARD_FIRST[i], count)
+    }
+  }
+}
+
+/**
+ * Draws one frame. `courtyardSetup` must have answered true.
+ *
+ * @param eye where the camera is
+ * @param at the point it looks at
+ * @param lens how much it sees from the bottom of the picture to the top, in radians
+ */
+export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): void => {
+  still()
+  gfxPass(IDS[MAP], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  casters()
+  gfxPass(IDS[HDR], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  look(eye, at, lens, toF64(gfxPassWidth()) / toF64(Math.max(gfxPassHeight(), 1)))
+  gather()
+  gfxBindDepth(IDS[MAP])
+  gfxBindImage(0, IDS[COLOURS])
+  gfxBindImage(1, IDS[BUMPS])
+  shapes()
+  gfxDraw(IDS[SKY], 3)
+  // A glow that could not be made is left out: the scene stands in its place
+  // and none of it is added.
+  const glow: i32 = gfxBloom(IDS[HDR], BLOOM_FROM)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, IDS[HDR])
+  gfxBind(2, glow >= 0 ? glow : IDS[HDR])
+  gfxUniform(0, toF64(gfxPassWidth()))
+  gfxUniform(1, toF64(gfxPassHeight()))
+  gfxUniform(2, glow >= 0 ? BLOOM_SHARE : 0.0)
+  gfxDraw(IDS[FINAL], 3)
+  STATE[FRAMES] = STATE[FRAMES] + 1.0
+}
+
+/**
+ * Sets how brightly polished sphere `i` glows, from the next frame on.
+ *
+ * @param i the sphere, from 0
+ * @param glow how bright, 0 for not at all
+ */
+export const courtyardGlow = (i: i32, glow: f64): void => {
+  const at: i32 = (COURTYARD_FIRST[COURTYARD_BALLS] + i) * COURTYARD_STRIDE + COURTYARD_GLOW
+  if (i >= 0 && at >= 0 && at < COURTYARD_RECORDS.length) {
+    COURTYARD_RECORDS[at] = toF32(glow)
+  }
+}
+
+/**
+ * How many frames were drawn.
+ *
+ * @returns the count since `courtyardSetup`
+ */
+export const courtyardFrames = (): f64 => STATE[FRAMES]
