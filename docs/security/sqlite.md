@@ -753,7 +753,11 @@ the program, when what it is cited for is removed.
 | A plain `step` or `exec` that reaches a function fails with SQLite's error | "step fails", "exec fails", "a plain step of the second row fails" |
 | The outer dispatcher is back after a `stepWith` refused inside a call | "every call in the dispatcher is refused", "the call after it reaches the same dispatcher" |
 | Every handle is refused while the dispatcher runs, and answers again after it | "every call in the dispatcher is refused", "the cursor still has its row", "the other statement still has its row" |
-| A view, a trigger, an index or a column default cannot call a function: each is `SQLITE_DIRECTONLY` | "a view", "a trigger", "its message", "a column default" |
+| A view, a trigger, a new index or a column default of a file cannot call a function: each is `SQLITE_DIRECTONLY` | "a view", "a trigger", "its message", "a column default" |
+| Nor can a `CHECK`, a generated column or an index in a schema read before the function was registered: SQLite applies that flag to these only while it parses the schema, so `createFunction` drops the parsed schemas | "a CHECK: refused", "a stored column: refused", "a virtual column: refused", "an indexed expression: refused", "a partial index: refused", "REINDEX: refused", "integrity_check: refused", "a replaced built-in" |
+| A registration while a statement of the connection runs is `SQLITE_BUSY`, since that statement points into the schema it would drop | "a new name while a statement runs" |
+| A prepared statement holds no pointer into the dropped schema: a registration expires it, so its next step compiles it again. `EXPLAIN` is the one that would not notice by itself | "a prepared EXPLAIN names its table" |
+| A table made in a transaction that a registration falls in is forgotten when it rolls back | "after the rollback" |
 | A call's number names it while it runs: a call that has returned, or was never made, reads nothing and sets nothing | "a call that has returned", "a call never made", "read after it" |
 | An argument index outside the call's is answered before SQLite | "every type, and one past each end" |
 | `argInto` writes only a value that fits the buffer after `at` | "argInto too long writes nothing", "argInto below the buffer", "argInto past the buffer" |
@@ -862,8 +866,10 @@ Under `--profile wasi` the 64 KiB stack has no guard (GFX-23 in
 program: it can overwrite that data and carry on with wrong results, or hang. Do
 not open an untrusted file there.
 A file's schema cannot call a function the program registers with
-`createFunction` ([SQL functions](#sql-functions)): a view or a trigger that
-names one is an error.
+`createFunction` ([SQL functions](#sql-functions)), whether SQLite read the
+schema before or after the call. One that names a function is an error: in a
+view, a trigger or a column default, for the statement that uses it; in a
+`CHECK`, a generated column or an index, for every statement that names a table.
 Loadable extensions are compiled out (below), so a database or a statement
 cannot load code.
 

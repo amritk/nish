@@ -1,13 +1,14 @@
 // SQL functions written in Nish: `Database.createFunction`, `stepWith` and
 // `FunctionCall`. Every argument reader and every result setter, each refusal
 // with its code and message, a dispatcher that calls back into the module, and
-// what a view, a trigger and an index may not do. A dispatcher captures
+// what the schema of a file may not do. A dispatcher captures
 // nothing, so a test that needs a value inside one passes it as a SQL argument.
 import { Suite } from "nish/testing";
 import {
   OPEN_CREATE,
   OPEN_MEMORY,
   OPEN_READWRITE,
+  SEEK_GE,
   SQLITE_BLOB,
   SQLITE_BUSY,
   SQLITE_CONSTRAINT,
@@ -169,7 +170,18 @@ const reenter = (f: FunctionCall): void => {
   parts.push(`open ${opened.isErr() ? opened.error.code : 0}`);
   parts.push(`create ${codeOfVoid(db.createFunction(DOUBLE, "double", 1, true))}`);
   parts.push(`bind ${codeOfVoid(other.bindI64(1, 1))} column ${other.columnI64(0)}`);
-  parts.push(`cursor ${code(cursor.first())}`);
+  parts.push(`clear ${codeOfVoid(other.clearBindings())} error ${other.error(SQLITE_ERROR).message}`);
+  parts.push(`read ${codeOfVoid(db.beginRead())} ${codeOfVoid(db.endRead())}`);
+  parts.push(`rowid ${db.lastInsertRowid()} changes ${db.changes()} error ${db.error(SQLITE_ERROR).message}`);
+  const second = db.openCursor("t", "id");
+  parts.push(`open cursor ${second.isErr() ? second.error.code : 0}`);
+  const buf: u8[] = new Array<u8>(64);
+  const longs: i64[] = [0, 0, 0, 0];
+  parts.push(`cursor ${code(cursor.first())} ${code(cursor.next())} ${code(cursor.seekRowid(2))}`);
+  parts.push(`key ${codeOfVoid(cursor.keyReset())} ${code(cursor.seek(SEEK_GE))}`);
+  parts.push(`count ${codeOfLength(cursor.countRange(1, 2, longs))} record ${codeOfLength(cursor.record(buf))}`);
+  parts.push(`row ${codeOfLength(cursor.readRow(longs, [0, 0, 0, 0, 0, 0, 0, 0], buf))} rowid ${cursor.rowid()}`);
+  parts.push(`close ${codeOfVoid(cursor.close())}`);
   // The call is still this one after all of that.
   parts.push(`args ${f.argCount()} id ${f.id()}`);
   f.resultText(parts.join(" "));
@@ -397,7 +409,9 @@ const registering = (t: Suite): void => {
   const q = db.prepare("SELECT f(?1)").expect("prepare");
   t.ok("before", stepWith(q, dispatch).unwrapOr(false));
   t.eqStr("replacing while a statement runs", codeOfVoid(db.createFunction(DOUBLE, "f", 1, true)), `${SQLITE_BUSY}`);
-  t.eqStr("a new name while a statement runs", codeOfVoid(db.createFunction(DOUBLE, "g", 1, true)), "ok");
+  t.eqStr("a new name while a statement runs", codeOfVoid(db.createFunction(DOUBLE, "g", 1, true)), `${SQLITE_BUSY}`);
+  t.contains("its message", db.error(SQLITE_BUSY).message, "due to active statements");
+  t.eqStr("and it is not registered", answer(db, "SELECT g(1)"), "prepare 1: no such function: g");
   q.reset().isOk();
   t.eqStr("replacing after it", codeOfVoid(db.createFunction(DOUBLE, "f", 1, true)), "ok");
   q.bindI64(1, 21).isOk();
@@ -462,6 +476,89 @@ const schema = (t: Suite, db: Database): void => {
   t.eqI32("whose family is CONSTRAINT", 2067 & 0xff, SQLITE_CONSTRAINT);
 };
 
+/** A connection whose schema, already read, holds `create` with `mark(` for each `abs(`. */
+const marked = (create: string): Database => {
+  const db = open();
+  db.exec(`CREATE TABLE plain (a); INSERT INTO plain VALUES (1); ${create}; PRAGMA writable_schema = ON`).expect("tables");
+  db.exec("UPDATE sqlite_schema SET sql = replace(sql, 'abs(', 'mark(')").expect("rename");
+  db.exec("PRAGMA writable_schema = RESET").expect("reset");
+  return db;
+};
+
+/** A schema that was read before the function was registered calls it no more than one read after. */
+const schemaFirst = (t: Suite): void => {
+  const refused = (what: string, create: string, sql: string): void => {
+    const db = marked(create);
+    t.eqStr(`${what}: the schema is read`, answer(db, "SELECT count(*) FROM plain"), "1");
+    db.createFunction(DOUBLE, "mark", 1, true).expect("mark");
+    const said = answer(db, sql);
+    t.ok(`${what}: refused`, said.startsWith("prepare 11: malformed database schema ("));
+    t.contains(`${what}: its message`, said, "unsafe use of mark()");
+    t.ok(`${what}: close`, db.close().isOk());
+  };
+  refused("a CHECK", "CREATE TABLE c (a CHECK (abs(a) > 0))", "INSERT INTO c VALUES (1)");
+  refused("a stored column", "CREATE TABLE g (a, b AS (abs(a)) STORED)", "INSERT INTO g (a) VALUES (1)");
+  refused("a virtual column", "CREATE TABLE v (a, b AS (abs(a))); INSERT INTO v VALUES (1)", "SELECT b FROM v");
+  refused("an indexed expression", "CREATE TABLE e (a); CREATE INDEX ei ON e (abs(a))", "INSERT INTO e VALUES (1)");
+  refused("a partial index", "CREATE TABLE p (a); CREATE INDEX pi ON p (a) WHERE abs(a) > 0", "INSERT INTO p VALUES (1)");
+  refused("REINDEX", "CREATE TABLE r (a); INSERT INTO r VALUES (1); CREATE INDEX ri ON r (abs(a))", "REINDEX");
+  refused("integrity_check", "CREATE TABLE k (a CHECK (abs(a) > 0)); INSERT INTO k VALUES (1)", "PRAGMA integrity_check");
+  refused("another table", "CREATE TABLE c (a CHECK (abs(a) > 0))", "SELECT a FROM plain");
+  // The same for a built-in the schema uses, once the program replaces it.
+  const db = open();
+  db.exec("CREATE TABLE c (a CHECK (abs(a) > 0)); INSERT INTO c VALUES (-1)").expect("a CHECK on abs");
+  db.createFunction(DOUBLE, "abs", 1, true).expect("abs");
+  t.contains("a replaced built-in", answer(db, "SELECT a FROM c"), "unsafe use of abs()");
+  t.ok("close", db.close().isOk());
+};
+
+/** Dropping the schema read so far leaves everything else on the connection as it was. */
+const schemaKept = (t: Suite): void => {
+  const db = open();
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, a); INSERT INTO t VALUES (1, 'one'), (2, 'two')").expect("t");
+  db.exec("CREATE TEMP TABLE tt (a CHECK (abs(a) > 0)); INSERT INTO tt VALUES (5)").expect("a temp table");
+  // A statement prepared before is prepared again by its next step, with its bindings.
+  const q = db.prepare("SELECT a FROM t WHERE id = ?1").expect("prepare");
+  q.bindI64(1, 2).isOk();
+  db.beginRead().expect("read");
+  const cursor = db.openCursor("t", "id,a").expect("cursor");
+  t.ok("the cursor has a row", cursor.first().unwrapOr(false));
+  t.eqStr("inside a read", codeOfVoid(db.createFunction(DOUBLE, "double", 1, true)), "ok");
+  t.eqI64("the cursor keeps it", cursor.rowid(), 1);
+  t.ok("and moves", cursor.next().unwrapOr(false));
+  t.eqI64("to the next", cursor.rowid(), 2);
+  const again = db.openCursor("t", "id,a").expect("a cursor opened after it");
+  t.ok("which has a row", again.last().unwrapOr(false));
+  t.ok("the end of the read", again.close().isOk() && cursor.close().isOk() && db.endRead().isOk());
+  t.ok("the statement steps", q.step().unwrapOr(false));
+  t.eqStr("with its binding", q.columnText(0) ?? "null", "two");
+  t.ok("finalize", q.finalize().isOk());
+  t.eqStr("the temp table", answer(db, "SELECT double(a) FROM tt"), "10");
+  // EXPLAIN prints the compiled program without checking the schema, and an
+  // INSERT's holds its table: it is compiled again, not read from what was freed.
+  const explain = db.prepare("EXPLAIN INSERT INTO t (a) VALUES (9)").expect("explain");
+  t.eqStr("a new name beside it", codeOfVoid(db.createFunction(DOUBLE, "fresh", 1, true)), "ok");
+  let table = "none";
+  while (explain.step().unwrapOr(false)) {
+    if ((explain.columnText(1) ?? "") === "Insert") {
+      table = explain.columnText(5) ?? "null";
+    }
+  }
+  t.eqStr("a prepared EXPLAIN names its table", table, "t");
+  explain.finalize().isOk();
+  // A temp table is the program's own, so its CHECK may call the function.
+  db.exec("CREATE TEMP TABLE own (a CHECK (double(a) > 0))").expect("a temp CHECK");
+  t.ok("a temp CHECK calls it", answer(db, "INSERT INTO own VALUES (-1)").startsWith("275: "));
+  // A table the open transaction made is seen, and gone with it.
+  db.exec("BEGIN; CREATE TABLE gone (a); INSERT INTO gone VALUES (7)").expect("begin");
+  t.eqStr("inside a transaction", codeOfVoid(db.createFunction(DOUBLE, "double", 1, true)), "ok");
+  t.eqStr("its table", answer(db, "SELECT double(a) FROM gone"), "14");
+  db.exec("ROLLBACK").expect("rollback");
+  t.eqStr("after the rollback", answer(db, "SELECT a FROM gone"), "prepare 1: no such table: gone");
+  t.eqStr("the others are left", answer(db, "SELECT count(*) FROM t"), "2");
+  t.ok("close", db.close().isOk());
+};
+
 const FIRST: i32 = 65537;
 
 const refusedRow = (t: Suite, q: Statement, said: string): void => {
@@ -487,7 +584,9 @@ const reentering = (t: Suite, db: Database): void => {
   q.bindI64(4, toI64(FIRST)).isOk();
   const said =
     "step 21 21 with 21 21 reset 21 finalize 21 prepare 21 exec 21 close 21 open 21 create 21 bind 21" +
-    " column 0 cursor 21 args 4 id 4";
+    " column 0 clear 21 error bad parameter or other API misuse read 21 21 rowid 0 changes 0" +
+    " error bad parameter or other API misuse open cursor 21 cursor 21 21 21 key 21 21 count e21 record e21" +
+    " row e21 rowid 0 close 21 args 4 id 4";
   refusedRow(t, q, said);
   refusedRow(t, q, said);
   t.ok("the end", !stepWith(q, dispatch).unwrapOr(true));
@@ -522,6 +621,8 @@ export const main = (): i32 => {
   registering(t);
   determinism(t);
   schema(t, db);
+  schemaFirst(t);
+  schemaKept(t);
   reentering(t, db);
   stale(t, db);
   t.ok("close", db.close().isOk());

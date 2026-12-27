@@ -21,6 +21,7 @@ import fs from "node:fs"
 import path from "node:path"
 
 import { compileArgv, compilerFrom } from "../compiler.mjs"
+import { medianOf } from "../par-reading.mjs"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
 const benchDir = path.join(root, "bench", "sqlite-functions")
@@ -119,12 +120,6 @@ if (base !== null) {
 }
 sides.push({ label: "step again", bin: main, args: ["step"] })
 
-/** The median of `xs`. */
-const median = (xs) => {
-  const sorted = [...xs].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
 /** The spread of `xs`: max less min. */
 const spread = (xs) => Math.max(...xs) - Math.min(...xs)
 
@@ -158,7 +153,7 @@ for (let k = 0; k < rounds; k++) {
   }
 }
 
-const medians = runs.map(median)
+const medians = runs.map(medianOf)
 const again = runs[runs.length - 1]
 const band = Math.max(...runs[0].map((x, k) => Math.abs(x - again[k])))
 console.log(

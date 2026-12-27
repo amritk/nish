@@ -1,6 +1,6 @@
 // main.ts's `step` mode in a program that registers no function and never names
 // `stepWith`. It builds with a compiler from before SQL functions, so
-// `run.mjs --base <nish>` says what they cost a program that has none.
+// `run.mjs --base <tree>` says what they cost a program that has none.
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite"
 
 export const main = (): i32 => {

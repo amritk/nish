@@ -7929,10 +7929,13 @@ runs, which is less than while `each` runs.
 
 **A passed-on function keeps every rule here.** An arrow is still NL2877 and
 one that captures NL2878, reported where the arrow is written
-(`tests/link/c_callback_forward_reject_arrow`, `_capture`); a
-`declare function` is NL2728 (`_foreign`), and a reference held in a
-variable NL2881 (`_variable`). The parameter is still no value: storing it
-is NL2334 (`_stored`).
+(`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
+many C calls it is passed on to (`_twice`); a `declare function` is NL2728
+(`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
+generic function has no one address, and an arrow that calls it has none
+either: write a function that calls it, and name that. The parameter is
+still no value: storing it is NL2334 (`_stored`), and an arrow that names it
+is NL2587, also when a top-level function has the same name (`_shadow`).
 
 **The cost.** Around the call: the counter's load, add and store and an
 atomic add before C, the same after. In the entry, over a C callback: the

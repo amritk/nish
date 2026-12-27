@@ -3068,11 +3068,10 @@ static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
 static NISH_TLS int32_t nishsqlite_lent_h;
 static NISH_TLS nishsqlite_cursor *nishsqlite_lent_cur;
 
-/* Hides the thread's three tables until `tables_show`: every handle then
- * names nothing. The cached pair would answer its cursor past the hidden
- * tables; with the tables empty no lookup fills it again until `tables_show`,
- * which puts it back: with every handle naming nothing, no call can give a
- * slot back in between. */
+/* Hides the thread's three tables until `tables_show`, so every handle names
+ * nothing. The cached pair would still answer its cursor, so it is cleared
+ * and kept for `tables_show`: while the tables are empty no lookup fills it
+ * again, and no call gives its slot back. */
 static void tables_hide(void) {
   nishsqlite_lending = 1;
   nishsqlite_hidden[0] = nishsqlite_dbs.len;
@@ -3160,15 +3159,38 @@ static void function_call(sqlite3_context *ctx, int argc, sqlite3_value **argv) 
 }
 
 /* Registers `name` with `nargs` arguments, or any number for -1, as the
- * program's function `id`. SQLITE_DIRECTONLY always: a view, a trigger or an
- * index in a file the program did not write cannot call it. */
+ * program's function `id`. SQLITE_DIRECTONLY always: a view, a trigger, a CHECK
+ * or an index in a file the program did not write cannot call it.
+ *
+ * SQLite applies that to a CHECK, a generated column and an index only while it
+ * parses the schema, and a later registration does not make it parse again. So
+ * the parsed schemas are dropped here, and the next statement refuses one that
+ * names the function. A statement that is running points into them: it makes
+ * the registration SQLITE_BUSY. One that is prepared does too, so it is compiled
+ * again when it is next stepped. A schema change the open transaction may yet
+ * roll back stays noted, or its rollback would keep the schema read since. */
 int32_t nishsqlite_create_function(int32_t h, int32_t id, const char *name, int32_t nargs,
                                    int32_t deterministic) {
   sqlite3 *db = db_of(h);
   if (db == NULL) return SQLITE_MISUSE;
   int flags = SQLITE_UTF8 | SQLITE_DIRECTONLY | (deterministic ? SQLITE_DETERMINISTIC : 0);
-  return sqlite3_create_function_v2(db, name, nargs, flags, (void *)(intptr_t)id, function_call, NULL,
+  sqlite3_mutex_enter(db->mutex);
+  int rc;
+  if (db->nVdbeActive > 0) {
+    rc = SQLITE_BUSY;
+    sqlite3ErrorWithMsg(db, rc, "unable to register a function due to active statements");
+  } else {
+    rc = sqlite3_create_function_v2(db, name, nargs, flags, (void *)(intptr_t)id, function_call, NULL,
                                     NULL, NULL);
+    if (rc == SQLITE_OK) {
+      u32 changed = db->mDbFlags & DBFLAG_SchemaChange;
+      sqlite3ExpirePreparedStatements(db, 0);
+      sqlite3ResetAllSchemasOfConnection(db);
+      db->mDbFlags |= changed;
+    }
+  }
+  sqlite3_mutex_leave(db->mutex);
+  return rc;
 }
 
 /* `nishsqlite_step`, with `dispatch` lent to the functions the step calls. A

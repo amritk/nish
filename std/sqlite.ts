@@ -700,9 +700,14 @@ export class Database {
    *
    * The same name with another `args` is a second function. The same name and
    * `args` again replaces the first, and a built-in's name replaces the
-   * built-in, on this connection only. A view, a trigger or an index cannot
-   * call the function (`SQLITE_DIRECTONLY`), so a database file the program
-   * did not write cannot either.
+   * built-in, on this connection only.
+   *
+   * No schema in a database file can call the function (`SQLITE_DIRECTONLY`).
+   * A view, a trigger or a column default that names it fails the statement
+   * that uses it. A CHECK, a generated column or an index that names it fails
+   * every later statement here that names a table, as a malformed schema: that
+   * includes a schema that uses a built-in the program replaces. A TEMP table,
+   * view or trigger is the program's own, and can call it.
    *
    * @param id The program's own number for the function. 0 is also what
    *   `FunctionCall.id` answers when no call is running, so count from 1.
@@ -715,8 +720,8 @@ export class Database {
    *   from row to row.
    * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` for a closed connection, a
    *   name that is too long or holds a NUL, or an `args` below -1 or above
-   *   SQLite's limit; or `SQLITE_BUSY` for replacing a function while a
-   *   statement of the connection is part way through its rows.
+   *   SQLite's limit; or `SQLITE_BUSY` while a statement of the connection is
+   *   part way through its rows.
    */
   createFunction(id: i32, name: string, args: i32, deterministic: boolean): Result<void, i32> {
     if (name.indexOf("\u0000") >= 0) {

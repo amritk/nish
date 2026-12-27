@@ -443,15 +443,27 @@ dispatcher ends the program. A program that uses only `step` needs neither.
   result. SQLite may then make one call where the arguments do not change from
   row to row. Pass `false` for a function that reads a clock or a counter.
 - **The same name again** replaces the function when `args` is the same too,
-  and is a second function when it is not. Replacing one while a statement of
-  the connection is part way through its rows answers `Err(SQLITE_BUSY)`. The
-  name of a built-in replaces the built-in, on this connection.
+  and is a second function when it is not. The name of a built-in replaces the
+  built-in, on this connection.
+- **While a statement of the connection is part way through its rows**,
+  `createFunction` answers `Err(SQLITE_BUSY)`. Register your functions right
+  after you open the connection.
 - **A name over 255 bytes or holding a NUL**, or an `args` SQLite does not
   allow, answers `Err(SQLITE_MISUSE)`.
 
-Only SQL your program runs can call the function. A view, a trigger, an index
-or a column default in the database file cannot, so opening a file someone
-else made does not let its schema call into your program.
+Only SQL your program runs can call the function. The schema in a database file
+cannot, so opening a file someone else made does not let it call into your
+program:
+
+- **A view, a trigger or a column default** that names the function fails the
+  statement that uses it, with `unsafe use of domain()`.
+- **A `CHECK`, a generated column or an index** that names it fails every later
+  statement that names a table, with `malformed database schema (…) - unsafe use
+  of domain()`. The same happens when you replace a built-in, such as `abs`, that
+  the file's schema uses. Pick a name no schema of yours uses.
+
+A `TEMP` table, view or trigger is your program's own, not the file's, and can
+call the function.
 
 ### Arguments and results
 

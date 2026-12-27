@@ -70,6 +70,8 @@ PASS  neither
 PASS  before
 PASS  replacing while a statement runs
 PASS  a new name while a statement runs
+PASS  its message
+PASS  and it is not registered
 PASS  replacing after it
 PASS  after
 PASS  the new function
@@ -97,6 +99,59 @@ PASS  an UPDATE a function fails
 PASS  wrote nothing
 PASS  a constraint is still its own code
 PASS  whose family is CONSTRAINT
+PASS  a CHECK: the schema is read
+PASS  a CHECK: refused
+PASS  a CHECK: its message
+PASS  a CHECK: close
+PASS  a stored column: the schema is read
+PASS  a stored column: refused
+PASS  a stored column: its message
+PASS  a stored column: close
+PASS  a virtual column: the schema is read
+PASS  a virtual column: refused
+PASS  a virtual column: its message
+PASS  a virtual column: close
+PASS  an indexed expression: the schema is read
+PASS  an indexed expression: refused
+PASS  an indexed expression: its message
+PASS  an indexed expression: close
+PASS  a partial index: the schema is read
+PASS  a partial index: refused
+PASS  a partial index: its message
+PASS  a partial index: close
+PASS  REINDEX: the schema is read
+PASS  REINDEX: refused
+PASS  REINDEX: its message
+PASS  REINDEX: close
+PASS  integrity_check: the schema is read
+PASS  integrity_check: refused
+PASS  integrity_check: its message
+PASS  integrity_check: close
+PASS  another table: the schema is read
+PASS  another table: refused
+PASS  another table: its message
+PASS  another table: close
+PASS  a replaced built-in
+PASS  close
+PASS  the cursor has a row
+PASS  inside a read
+PASS  the cursor keeps it
+PASS  and moves
+PASS  to the next
+PASS  which has a row
+PASS  the end of the read
+PASS  the statement steps
+PASS  with its binding
+PASS  finalize
+PASS  the temp table
+PASS  a new name beside it
+PASS  a prepared EXPLAIN names its table
+PASS  a temp CHECK calls it
+PASS  inside a transaction
+PASS  its table
+PASS  after the rollback
+PASS  the others are left
+PASS  close
 PASS  the handle is this connection's
 PASS  seen from it
 PASS  the other statement has a row
@@ -121,4 +176,4 @@ PASS  a call in its last step
 PASS  read after it
 PASS  finalize keep
 PASS  close
-std_sqlite_functions: 123 passed, 0 failed, 0 skipped
+std_sqlite_functions: 178 passed, 0 failed, 0 skipped
