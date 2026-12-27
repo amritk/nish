@@ -96,22 +96,24 @@ globalThis.clearTimeout = (id) => {
 /** How many timers are still to fire. */
 const running = () => timers.filter(({ cleared }) => !cleared).length;
 
-/** Who listens on the window, by event. */
+/** Who listens on the window, by event and by phase: a browser takes a listener off only in the phase it was added for. */
 const listeners = new Map();
-globalThis.addEventListener = (type, run) => {
-  listeners.set(type, (listeners.get(type) ?? new Set()).add(run));
+const phase = (type, capture) => `${type} ${capture === true ? "capture" : "bubble"}`;
+globalThis.addEventListener = (type, run, capture) => {
+  const key = phase(type, capture);
+  listeners.set(key, (listeners.get(key) ?? new Set()).add(run));
 };
-globalThis.removeEventListener = (type, run) => {
-  listeners.get(type)?.delete(run);
+globalThis.removeEventListener = (type, run, capture) => {
+  listeners.get(phase(type, capture))?.delete(run);
 };
 const listening = () => [...listeners.values()].reduce((sum, runs) => sum + runs.size, 0);
 
 // Whether the browser is inside a tap, which one sheet uses up.
 let tapped = false;
-/** An event on the window; `counts` is whether the browser takes it for a tap. */
+/** An event that the game's canvas keeps from bubbling, so only the capture phase sees it; `counts` is whether the browser takes it for a tap. */
 const fire = (type, counts = true) => {
   tapped = counts;
-  for (const run of [...(listeners.get(type) ?? [])]) {
+  for (const run of [...(listeners.get(phase(type, true)) ?? [])]) {
     run({ type });
   }
   tapped = false;
@@ -183,6 +185,7 @@ process.on("uncaughtException", (error) => {
 // ---------------------------------------------------------------- the module
 {
   const { game, words, bytes, share } = world(null);
+  eq("module: its states are the numbers the page writes", game.states(), Number(`${UNSUPPORTED}${CANCELLED}${SHARED}${WAITING}${IDLE}`));
   eq("module: starts idle", [game.state(), [...words()]], [IDLE, Array(8).fill(0)]);
   eq(
     "module: a vibration of 1 to 1,000 is its word",
@@ -320,8 +323,8 @@ process.on("uncaughtException", (error) => {
   words()[TITLE_LENGTH] = 0;
   words()[TEXT_LENGTH] = 3;
   words()[SHARE] = 1;
-  step(true);
-  eq("share: bytes that are no UTF-8 are replaced", seen.sheets[4]?.data.text, "a\ufffdb");
+  const threw = thrown(() => step(true));
+  eq("share: bytes that are no UTF-8 are replaced", [threw, seen.sheets[4]?.data.text], ["none", "a\ufffdb"]);
 }
 {
   // A browser's `TextDecoder` refuses a view of shared memory; Node's does not.

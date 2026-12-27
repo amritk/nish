@@ -3156,9 +3156,11 @@ it between steps.
 | `DEVICE_CANCELLED` | nothing was shared: the player closed the sheet, no tap came in time, or the browser refused |
 | `DEVICE_UNSUPPORTED` | there is no share sheet here |
 
-**Vibration.** Two requests in one step are one, the last, and a request in a
-later step replaces a vibration still running. `true` is not a promise that the
-phone moved: an iPhone has no vibration for web pages, and the game is not told.
+**Vibration.** `startGame` acts before each step, and a `nish/gfx` page once a
+frame, before that frame's steps. Requests made before the page next acts are
+one, the last. A later request replaces a vibration still running. `true` is not
+a promise that the phone moved: an iPhone has no vibration for web pages, and the
+game is not told.
 
 **Sharing.** The page shares the title, the text and its own address, which the
 game cannot change. `title` and `text` are at most 1,024 bytes of UTF-8 each.

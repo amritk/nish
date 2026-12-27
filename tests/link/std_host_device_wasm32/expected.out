@@ -3,5 +3,6 @@ PASS  layout: the title's storage
 PASS  layout: the text's storage
 PASS  layout: the states
 PASS  vibrate: out of range is refused
-PASS  share: answers
-device: 6 passed, 0 failed, 0 skipped
+PASS  share: refused
+PASS  share: and unsupported
+device: 7 passed, 0 failed, 0 skipped

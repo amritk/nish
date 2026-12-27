@@ -43,8 +43,8 @@ Out of scope:
 1. **The module's storage.** The page treats every word and byte it reads there
    as untrusted, because a bug in the program can write anything to it.
 2. **A program that would misuse the phone.** It can ask in every step, for
-   anything the storage can hold. What it can do to its player is bounded here,
-   and by the browser.
+   anything the storage can hold. Each request is bounded here, and by the
+   browser; how many there are is not.
 
 The page's own code, the compiler and the browser are trusted.
 
@@ -57,11 +57,15 @@ The page's own code, the compiler and the browser are trusted.
 
 ## Properties verified
 
-The checks from `tests/host-device/check.mjs` were seen to fail with what they
-pin removed, and every CI run repeats it, on 28 mutants of the page half and its
-entry in `runtime/page-parts.mjs`, each without one guard or one step
-(`tests/host-device/mutant-list.mjs` names the check that fails for each). Any
-other check named here is a record of what passed, not of what was seen to fail.
+The checks that `tests/host-device/mutant-list.mjs` names were seen to fail with
+what they pin removed, and every CI run repeats it: on 34 mutants of
+`runtime/page-device.mjs` and one of its entry in `runtime/page-parts.mjs`, each
+with one guard or one step taken out or changed. The list names the check that
+fails first for each.
+
+Every other check named here is a record of what passed, not of what was seen to
+fail. That is every "module:" check, since no mutant touches the Nish half, and
+some of the page's.
 
 ### Only the player shares
 
@@ -78,6 +82,10 @@ other check named here is a record of what passed, not of what was seen to fail.
 - So within those 10 seconds the sheet can open on a tap the player meant for
   something else in the game. It shares nothing by opening, and the player can
   close it.
+- Nothing here counts the total. Once a share ends the module takes another
+  ("module: one that ended can be followed by another"), so a program that asks
+  in every step can bring the sheet back on each later tap, for as long as it
+  runs. Each one still shares nothing until the player picks a target.
 - The page listens for taps only while a share waits for one, and reads nothing
   from the event.
 
@@ -89,6 +97,10 @@ other check named here is a record of what passed, not of what was seen to fail.
   fragment are included, so a page that keeps a secret in its address shares it.
 - The title and the text are the program's, and may hold anything, a web address
   included. The share sheet is where the player sees them.
+- Neither is markup. The page hands both to `navigator.share` as plain strings,
+  tags and all ("share: the page's title, text and own address reach the
+  browser", whose text has a `<b>` in it), and puts neither in its own document.
+  What the app the player picks makes of them is that app's.
 - What is shared after a wait is what was asked for, copied out at the time
   ("tap: it shares what was asked for").
 

@@ -7,6 +7,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf, MUTANTS } from "./mutant-list.mjs";
 
+/** The most one run may take. `AT_ONCE` at a time, every run hanging still ends inside the 240 s tests/suite/net.js gives this script, so each is named. */
+const RUN_MS = 20000;
+
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "check.mjs");
 
 const run = (index) =>
@@ -14,7 +17,7 @@ const run = (index) =>
     const child = spawn(process.execPath, [script, ...process.argv.slice(2)], {
       env: { ...process.env, HOST_DEVICE_MUTANT: String(index) },
       stdio: ["ignore", "pipe", "inherit"],
-      timeout: 60000,
+      timeout: RUN_MS,
       killSignal: "SIGKILL",
     });
     let out = "";

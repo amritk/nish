@@ -3,10 +3,9 @@
 // reads the `wasm32` module and holds it to what a hostless build may do: a
 // capability it asked for, or an import it declared, would refuse the build.
 // The harness then links and runs a native build, which reads the native
-// module, so the checks below are the ones both modules share: the storage a
-// page finds by name, and the constants. What the `wasm32` module does with a
-// page is checked on a real wasm build by the `host-device` section of
-// tests/run.js.
+// module, so the checks below are of that one. What the `wasm32` module does
+// with a page, and its own constants, are checked on a real wasm build by the
+// `host-device` section of tests/run.js.
 import {
   DEVICE_CANCELLED,
   DEVICE_CTRL,
@@ -33,6 +32,7 @@ export const main = (): number => {
     43210
   )
   t.eqBool("vibrate: out of range is refused", deviceVibrate(0) || deviceVibrate(1001), false)
-  t.eqBool("share: answers", deviceShare("", "") || deviceShareState() === DEVICE_UNSUPPORTED, true)
+  t.eqBool("share: refused", deviceShare("", ""), false)
+  t.eqI32("share: and unsupported", deviceShareState(), DEVICE_UNSUPPORTED)
   return t.done()
 }

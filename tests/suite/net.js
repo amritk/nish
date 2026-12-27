@@ -6445,8 +6445,8 @@ export const main = (): void => {}
           linked !== null &&
           check("host-device: it links as a wasm-host module", linked.status === 0, shown(linked))
         ) {
-          relayDatagram("host-device", script("check.mjs"), [dir], "the checks ran to the end", 57)
-          relayDatagram("host-device", script("mutants.mjs"), [dir], "every mutant was run", 28)
+          relayDatagram("host-device", script("check.mjs"), [dir], "the checks ran to the end", 58)
+          relayDatagram("host-device", script("mutants.mjs"), [dir], "every mutant was run", 35)
         }
       }
     }

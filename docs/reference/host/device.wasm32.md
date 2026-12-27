@@ -2,7 +2,7 @@
 
 # nish/host/device.wasm32
 
-A phone's vibration and its share sheet for a program built for `wasm32`, reached through the page that runs it. The program writes a request into module storage, and the page's `attachDevice` (which `nish/page/game` and `nish/page/gfx` call for any module that has this storage) acts on it between steps. A program that does not import this module pays nothing.
+A phone's vibration and its share sheet for a program built for `wasm32`, reached through the page that runs it. The program writes a request into module storage, and the page's `attachDevice` (which `nish/page/game` and `nish/page/gfx` call for any module that has this storage) acts on it between steps: before each one under `nish/page/game`, and once a frame, before that frame's steps, under `nish/page/gfx`. A program that does not import this module pays nothing.
 
 ```ts
 import {
@@ -68,8 +68,7 @@ Asks the page to vibrate the phone once for `ms` milliseconds.
 
 The program writes `vibrate` (word 0), the
 milliseconds asked for, and `share` (word 1), 1 for a request. The page
-clears each once it has acted, before the next step. The page writes `state`
-(word 2).
+clears each as it acts on it. The page writes `state` (word 2).
 
 </scalar-detail>
 
@@ -164,9 +163,10 @@ const deviceShareState: () => i32
 
 ### deviceVibrate
 
-Asks the page to vibrate the phone once for `ms` milliseconds. The page acts
-before the next step. Two requests in one step are one, the last; a request
-in a later step replaces a vibration still running.
+Asks the page to vibrate the phone once for `ms` milliseconds. Requests made
+before the page next acts are one, the last: those of one step under
+`nish/page/game`, those of one frame under `nish/page/gfx`. A later request
+replaces a vibration still running.
 
 ```ts
 const deviceVibrate: (ms: i32) => boolean

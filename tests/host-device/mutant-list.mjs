@@ -1,6 +1,6 @@
-// The mutants tests/host-device/mutants.mjs runs: each takes one guard or one
-// step out of runtime/page-device.mjs, or of the file of runtime/ its `file`
-// names, and names the check of check.mjs that fails first without it.
+// The mutants tests/host-device/mutants.mjs runs: each takes out or
+// changes one guard or one step of runtime/page-device.mjs, or of the file of
+// runtime/ its `file` names, and names the check of check.mjs that fails first without it.
 // check.mjs applies one to the text it loads, so no edited copy of the page
 // file is ever on disk.
 
@@ -167,6 +167,48 @@ export const MUTANTS = [
     from: "if (entry === undefined || entry === null) {",
     to: "if (false) {",
     fails: "attach: DEVICE_CTRL without its siblings is refused",
+  },
+  {
+    what: "that reads only text that is UTF-8",
+    from: "new TextDecoder().decode(",
+    to: 'new TextDecoder("utf-8", { fatal: true }).decode(',
+    fails: "share: bytes that are no UTF-8 are replaced",
+  },
+  {
+    what: "that waits for a tap after a share that failed",
+    from: 'error?.name === "NotAllowedError" ? refused : CANCELLED;',
+    to: 'error?.name === "AbortError" ? CANCELLED : refused;',
+    fails: "share: and so does one that failed",
+  },
+  {
+    what: "that listens after the canvas",
+    from: "globalThis.addEventListener(type, onTap, true);",
+    to: "globalThis.addEventListener(type, onTap);",
+    fails: "tap: a touch and the click it causes open the sheet once",
+  },
+  {
+    what: "that stops listening in the wrong phase",
+    from: "globalThis.removeEventListener(type, onTap, true);",
+    to: "globalThis.removeEventListener(type, onTap);",
+    fails: "tap: a touch and the click it causes open the sheet once",
+  },
+  {
+    what: "that says nothing when no tap came",
+    from: "setTimeout(() => end(CANCELLED), TAP_MS)",
+    to: "setTimeout(stopWaiting, TAP_MS)",
+    fails: "tap: none in ten seconds is cancelled",
+  },
+  {
+    what: "that waits for a tap after it closed",
+    from: "    if (closed) {",
+    to: "    if (closed && state !== WAITING) {",
+    fails: "close: a refusal that arrives afterwards waits for no tap",
+  },
+  {
+    what: "that takes a control entry at any address",
+    from: " || ctrlField.at % 4 !== 0",
+    to: "",
+    fails: "attach: and one that is no words' place",
   },
   {
     what: "without the part",
