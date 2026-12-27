@@ -1698,6 +1698,7 @@ export class CppImporter {
     for (let i = 0; i < funcs.length && i < signatures.length && i < keys.length && i < names.length; i++) {
       const f = funcs[i]
       const signature = signatures[i]
+      const name = names[i]
       const from = f.isFreeOperator ? 1 : 0
       const chosen = seen.get(keys[i], -1)
       if (chosen !== i) {
@@ -1726,7 +1727,7 @@ export class CppImporter {
         this.list(scoped(f.isFreeOperator ? "" : scope, f.name), why, f.line)
         continue
       }
-      const suffix = lists.get(names[i], 0) > 1 ? overloadSuffix(signature.params, from) : ""
+      const suffix = lists.get(name, 0) > 1 ? overloadSuffix(signature.params, from) : ""
       if (self >= 0) {
         const base = methodName(f.name)
         if (!isIdent(base)) {
