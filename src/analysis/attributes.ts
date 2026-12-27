@@ -4407,9 +4407,10 @@ class FactCollector {
       const above = this.unit.parents.parentOf(parent)
       return (
         above !== null &&
-        above.kind === NodeKind.Call &&
-        above.children[1] === parent &&
-        this.callKeeps(above, node, pointer)
+        ((above.kind === NodeKind.Call &&
+          above.children[1] === parent &&
+          this.callKeeps(above, node, pointer)) ||
+          (above.kind === NodeKind.New && this.newKeeps(above, node, pointer)))
       )
     }
     return pk === NodeKind.ExprStmt
@@ -4451,6 +4452,39 @@ class FactCollector {
         return false
       }
     }
+    return true
+  }
+
+  /**
+   * `callKeeps` of a `new` handed `arg`: the object is what comes back, so its
+   * constructor must not let `arg` out (storing it in a field does), and no
+   * other argument may be memory it could store `arg` into.
+   */
+  newKeeps(node: Node, arg: Node, pointer: PointerParamFacts): boolean {
+    const program = this.unit.program
+    const type = intrinsicType(program, node)
+    if (type < 0 || !this.table.isStruct(type)) {
+      return false
+    }
+    const ctor = constructorOf(program, this.table, type)
+    if (ctor === null || ctor.body() === null) {
+      return false
+    }
+    let at = -1
+    let i = 0
+    for (const other of node.children[2].children) {
+      if (unwrapParens(other) === arg) {
+        at = i + 1 // 0 is `this`
+      } else if (this.meetsArgument(other, arg)) {
+        return false
+      }
+      i = i + 1
+    }
+    if (at < 0) {
+      return false
+    }
+    pointer.leaksVia.push(ctor.name)
+    pointer.leaksViaAt.push(at)
     return true
   }
 
