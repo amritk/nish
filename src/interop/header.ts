@@ -28,7 +28,7 @@ import {
   cEnumName,
   cFieldType,
   cFunctionName,
-  cNameBeside,
+  cNamesBeside,
   cPrototype,
   cStructName,
   cType,
@@ -130,9 +130,10 @@ const handleDefinitions = (compilation: Compilation, fns: ExternalFunction[]): s
   }
   lines.push("")
   lines.push("/* Handles: opaque, each with the free that closes what it owns. A handle a")
-  lines.push(" * function returns is yours to free once; one you pass is only borrowed. Get one")
-  lines.push(" * from such a function: a constructor needs storage only its module makes. Free")
-  lines.push(" * a handle before the ones it was made from. Freeing NULL does nothing. */")
+  lines.push(" * function returns is yours to free once. One you pass stays yours, unless the")
+  lines.push(" * function keeps it in the handle it makes or fills: then freeing that one closes")
+  lines.push(" * both. Get one from such a function: a constructor needs storage only its module")
+  lines.push(" * makes. Free a handle before the ones it was made from. Freeing NULL does nothing. */")
   for (const h of handles) {
     pushAll(lines, handleDefinition(h))
   }
@@ -221,7 +222,10 @@ const layoutDefinition = (table: TypeTable, layout: HeaderRecord): string[] => {
   const name = cStructName(info.symbol)
   const fields = info.fields
   const types = fields.map((f) => cLayoutFieldType(table, f))
-  const names = fields.map((f) => cNameBeside(f.name, types))
+  const names = cNamesBeside(
+    fields.map((f) => f.name),
+    types
+  )
   const lines = ["", `/* ${layout.unit.name}: declare class ${info.name} */`, `struct ${name} {`]
   let i = 0
   while (i < fields.length && i < types.length && i < names.length) {
@@ -373,10 +377,16 @@ const structDefinitions = (compilation: Compilation): string[] => {
     }
     lines.push(`struct ${cName} {`)
     const types = info.fields.map((f) => cFieldType(table, f.type))
-    for (const f of info.fields) {
-      const t = cFieldType(table, f.type)
-      // A C keyword as a field name gets the same `_` suffix as a parameter.
-      const name = cNameBeside(f.name, types)
+    // A C keyword as a field name gets the same `_` suffix as a parameter.
+    const names = cNamesBeside(
+      info.fields.map((f) => f.name),
+      types
+    )
+    let n = 0
+    while (n < info.fields.length && n < types.length && n < names.length) {
+      const f = info.fields[n]
+      const t = types[n]
+      const name = names[n]
       // An array names its element type, a ranged field (WP31) its range, a
       // function reference (WP93 S3) the type its tag stands for, and a string
       // enum itself, its integer being the member's place in the declaration.
@@ -389,6 +399,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
           ? ` /* ${f.name}: ${tsKeyword(table, f.type)} */`
           : ""
       lines.push(`  ${t}${spaceAfter(t)}${name};${note}`)
+      n = n + 1
     }
     lines.push("};")
     i = i + 1

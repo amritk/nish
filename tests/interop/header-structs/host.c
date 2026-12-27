@@ -29,5 +29,8 @@ int main(void) {
   struct nish_struct_SIZE_MAX moved_names = {.NULL_ = 1, .SIZE_MAX_ = 2, .type_ = 0};
   struct info kept_name = {.size_t = 4};
   printf("included %d\n", (int)included(&moved_names, &kept_name));
+  struct Twins pairs = {.NULL__ = 1, .NULL_ = 2, .int__ = 3, .int_ = 4};
+  printf("twins %d\n", twins(&pairs));
+  printf("dial %d\n", dial(Hidden_On));
   return 0;
 }

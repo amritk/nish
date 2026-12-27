@@ -24,3 +24,11 @@ export const makePacket = (tag: i32, b: f64): Packet => {
 
 export const packetSum = (p: Packet): f64 =>
   toF64(p.tag) + toF64(p.inner.a) + p.inner.b + toF64(p.bytes[3]) + toF64(p.int)
+
+// lib.ts has an unreached `declare class` of this name, which takes no name in the header.
+enum Hidden {
+  Off,
+  On,
+}
+
+export const dial = (h: Hidden): i32 => (h === Hidden.On ? 1 : 0)

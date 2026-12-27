@@ -1132,7 +1132,8 @@ enum {
 
 The header includes `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` and `nish.h`. A
 typedef or constant that would take a name of theirs gets `nish_enum_` in front:
-`SIZE.MAX` is `nish_enum_SIZE_MAX`. A class gets `nish_struct_`, for a C keyword
+`SIZE.MAX` is `nish_enum_SIZE_MAX`. So does a constant that joins into a
+keyword: `thread.local` is `nish_enum_thread_local`. A class gets `nish_struct_`, for a C keyword
 too, so a class `size_t` is `struct nish_struct_size_t`.
 
 C does not check the value it passes, so pass a member. The typings and the

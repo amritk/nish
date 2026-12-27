@@ -58,7 +58,7 @@ import { Compilation } from "../driver/compilation"
 import {
   banner,
   cFunctionName,
-  cParamName,
+  cNamesBeside,
   cPrototype,
   cResultWord,
   cType,
@@ -866,6 +866,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const name = jsExportName(sig)
   const jsName = `${name}Async`
   const n = sig.paramNames.length
+  const params = cNamesBeside(sig.paramNames, [])
   const work = `nish_napi_work_${name}`
   const isVoid = table.kindOf(sig.returnType) === T_VOID
   const lines: string[] = []
@@ -876,7 +877,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   let i = 0
   while (i < n) {
     const t = cType(table, sig.paramTypes[i], POS_PARAM, false)
-    lines.push(`  ${t}${spaceAfter(t)}${cParamName(sig.paramNames[i])};`)
+    lines.push(`  ${t}${spaceAfter(t)}${params[i]};`)
     i = i + 1
   }
   if (!isVoid) {
@@ -889,7 +890,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const args: string[] = []
   i = 0
   while (i < n) {
-    args.push(`nish_w->${cParamName(sig.paramNames[i])}`)
+    args.push(`nish_w->${params[i]}`)
     i = i + 1
   }
   lines.push(`static void nish_napi_exec_${name}(napi_env env, void *data) {`)
@@ -960,7 +961,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   i = 0
   while (i < p.readers.length) {
     const what = `${jsName}: argument ${i + 1} (${sig.paramNames[i]})`
-    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, FAIL_REJECT, table.json)
+    pushReaderLines(lines, p.readers[i], params[i], i, what, FAIL_REJECT, table.json)
     i = i + 1
   }
   lines.push(`  ${work} *nish_w = (${work} *)malloc(sizeof *nish_w);`)
@@ -969,7 +970,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  nish_w->deferred = nish_deferred;")
   i = 0
   while (i < n) {
-    const v = cParamName(sig.paramNames[i])
+    const v = params[i]
     lines.push(`  nish_w->${v} = ${v};`)
     i = i + 1
   }
@@ -996,6 +997,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
   const name = jsExportName(sig)
   const n = sig.paramNames.length
+  const params = cNamesBeside(sig.paramNames, [])
   const scoped = p.scoped
   const mode = scoped ? FAIL_RELEASE : FAIL_THROW
   const lines: string[] = []
@@ -1039,14 +1041,14 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   let i = 0
   while (i < p.readers.length) {
     const what = `${name}: argument ${i + 1} (${sig.paramNames[i]})`
-    pushReaderLines(lines, p.readers[i], cParamName(sig.paramNames[i]), i, what, mode, table.json)
+    pushReaderLines(lines, p.readers[i], params[i], i, what, mode, table.json)
     i = i + 1
   }
 
   const args: string[] = []
   i = 0
   while (i < sig.paramNames.length) {
-    args.push(cParamName(sig.paramNames[i]))
+    args.push(params[i])
     i = i + 1
   }
   const call = `${cFunctionName(sig.name).ident}(${args.join(", ")})`

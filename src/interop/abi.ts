@@ -713,12 +713,15 @@ export const cEnumName = (symbol: string): string => {
 
 /**
  * The C constant of an enum's `member`, whose typedef is `name`: `SIZE_MAX` is
- * <stdint.h>'s, so `nish_enum_SIZE_MAX`. A typedef that begins `nish_` is one
- * `cEnumName` moved, and its constants moved with it.
+ * <stdint.h>'s and `thread_local` a keyword, so `nish_enum_SIZE_MAX` and
+ * `nish_enum_thread_local`. A typedef that begins `nish_` is one `cEnumName`
+ * moved, and its constants moved with it.
  */
 export const cEnumMember = (name: string, member: string): string => {
   const constant = `${name}_${member}`
-  return !name.startsWith("nish_") && isIncludedName(constant) ? `nish_enum_${constant}` : constant
+  return !name.startsWith("nish_") && (isIncludedName(constant) || isCKeyword(constant))
+    ? `nish_enum_${constant}`
+    : constant
 }
 
 /**
@@ -777,13 +780,18 @@ export class HeaderEnum {
 /**
  * The numeric enums a header has to define, in module and source order: the
  * ones a prototype it declares or a struct it lays out names, in an array, a
- * `Result` arm or alone. An enum nothing exported mentions stays out.
+ * `Result` arm or alone. A function with no prototype still has its `Result`s
+ * defined (`resultTypesUsed`), so the enums in those count. An enum nothing
+ * exported mentions stays out.
  */
 export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): HeaderEnum[] => {
   const table = compilation.table
   const named = new StringSet()
   for (const fn of fns) {
     if (!declaredInC(table, fn)) {
+      for (const result of definedResults(table, fn)) {
+        addEnumsIn(table, result, named)
+      }
       continue
     }
     addEnumsIn(table, fn.sig.returnType, named)
@@ -1048,6 +1056,19 @@ const resultTypesIn = (table: TypeTable, t: i32, out: i32[]): void => {
   }
 }
 
+/** Every `Result` type the header defines for `fn`, whether or not it declares `fn`. */
+const definedResults = (table: TypeTable, fn: ExternalFunction): i32[] => {
+  const out: i32[] = []
+  if (fn.sig.name === "main") {
+    return out
+  }
+  resultTypesIn(table, fn.sig.returnType, out)
+  for (const t of fn.sig.paramTypes) {
+    resultTypesIn(table, t, out)
+  }
+  return out
+}
+
 /**
  * One `Result` type the generated C must define. `word` is set for a type
  * that travels by value somewhere — a return or a parameter — `object` for
@@ -1290,7 +1311,55 @@ const isCKeyword = (name: string): boolean =>
   name === "typename" ||
   name === "using" ||
   name === "virtual" ||
-  name === "xor"
+  name === "xor" ||
+  isLaterKeyword(name)
+
+/** The keywords C23 and C++11 to C++20 added, the operator names C++ always had, and C's `_Xxx`. */
+const isLaterKeyword = (name: string): boolean =>
+  name === "and_eq" ||
+  name === "bitand" ||
+  name === "bitor" ||
+  name === "char16_t" ||
+  name === "char32_t" ||
+  name === "char8_t" ||
+  name === "co_await" ||
+  name === "co_return" ||
+  name === "co_yield" ||
+  name === "compl" ||
+  name === "concept" ||
+  name === "const_cast" ||
+  name === "consteval" ||
+  name === "constexpr" ||
+  name === "constinit" ||
+  name === "decltype" ||
+  name === "dynamic_cast" ||
+  name === "noexcept" ||
+  name === "not_eq" ||
+  name === "nullptr" ||
+  name === "or_eq" ||
+  name === "reinterpret_cast" ||
+  name === "requires" ||
+  name === "static_assert" ||
+  name === "static_cast" ||
+  name === "thread_local" ||
+  name === "typeid" ||
+  name === "typeof" ||
+  name === "typeof_unqual" ||
+  name === "wchar_t" ||
+  name === "xor_eq" ||
+  name === "_Alignas" ||
+  name === "_Alignof" ||
+  name === "_Atomic" ||
+  name === "_BitInt" ||
+  name === "_Complex" ||
+  name === "_Decimal128" ||
+  name === "_Decimal32" ||
+  name === "_Decimal64" ||
+  name === "_Generic" ||
+  name === "_Imaginary" ||
+  name === "_Noreturn" ||
+  name === "_Static_assert" ||
+  name === "_Thread_local"
 
 /** A keyword, or a name the prototypes and shims this module writes use for something else. */
 const isCReserved = (name: string): boolean =>
@@ -1307,17 +1376,34 @@ const isCReserved = (name: string): boolean =>
   name === "result" ||
   name === "mark"
 
-export const cParamName = (name: string): string => (isCReserved(name) ? `${name}_` : name)
+const cParamName = (name: string): string => (isCReserved(name) ? `${name}_` : name)
 
 /**
- * `cParamName` for a name declared beside others whose C types are `types`: a
+ * The C names of `names`, declared side by side with the C types `types`: a
  * parameter `kind` of an enum `kind` would hide the typedef from the next
  * parameter, and a field so named is an error in C++. `NULL` and the other
- * macros of the header's includes would be replaced where they stand.
+ * macros of the header's includes would be replaced where they stand. A name
+ * that has to move takes a `_`, and another while a neighbour has the result:
+ * `NULL` beside `NULL_` is `NULL__`.
  */
-export const cNameBeside = (name: string, types: string[]): string => {
-  const c = cParamName(name)
-  return types.indexOf(c) >= 0 || isIncludedMacro(name) ? `${c}_` : c
+export const cNamesBeside = (names: string[], types: string[]): string[] => {
+  const taken = new StringSet()
+  for (const name of names) {
+    taken.add(name)
+  }
+  for (const t of types) {
+    taken.add(t)
+  }
+  return names.map((name): string => {
+    if (!isCReserved(name) && !isIncludedMacro(name) && types.indexOf(name) < 0) {
+      return name
+    }
+    let c = `${name}_`
+    while (!taken.add(c)) {
+      c = `${c}_`
+    }
+    return c
+  })
 }
 
 /** A C identifier and the asm label that binds it to the real LLVM symbol. */
@@ -1614,8 +1700,15 @@ const refuseHeaderNameClashes = (
       ok = false
     }
   }
+  // A `declare class` no export reaches is not in the header, so its name is free.
+  const layouts = new StringSet()
+  for (const layout of headerLayouts(compilation)) {
+    layouts.add(layout.info.symbol)
+  }
   for (const unit of compilation.modules) {
-    const structs = unit.checker.program.structList
+    const structs = unit.checker.program.structList.filter(
+      (info) => !info.layout || layouts.has(info.symbol)
+    )
     const tags = structs.map((info) => cStructName(info.symbol))
     let s = 0
     while (s < structs.length && s < tags.length) {
@@ -2066,11 +2159,12 @@ export const cPrototype = (table: TypeTable, fn: ExternalFunction): string => {
     types.push(t)
     i = i + 1
   }
+  const names = cNamesBeside(sig.paramNames, types)
   const params: string[] = []
   i = 0
-  while (i < sig.paramNames.length && i < types.length) {
+  while (i < names.length && i < types.length) {
     const t = types[i]
-    params.push(`${t}${spaceAfter(t)}${cNameBeside(sig.paramNames[i], types)}`)
+    params.push(`${t}${spaceAfter(t)}${names[i]}`)
     i = i + 1
   }
   const name = cFunctionName(sig.name)

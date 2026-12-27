@@ -2969,8 +2969,9 @@ and their `.ll` goldens are byte-identical files.
   value. An enum whose C names another declaration of the header takes is
   refused (`tests/cases/reject_enum_export_name_clash`). A name that is, or is
   shaped like, one from `<stdint.h>`, `<stddef.h>`, `<stdbool.h>` or `nish.h`,
-  which every header includes, is written with `nish_enum_` before it:
-  `SIZE.MAX` is `nish_enum_SIZE_MAX`. `--emit-dts` and
+  which every header includes, is written with `nish_enum_` before it, and so
+  is a constant that joins into a C or C++ keyword: `SIZE.MAX` is
+  `nish_enum_SIZE_MAX`, and `thread.local` is `nish_enum_thread_local`. `--emit-dts` and
   `--emit-napi` have no spelling for a numeric enum, so they skip a function
   whose signature mentions one, with the note they write for every type they
   cannot carry. A function whose signature holds a string enum is refused under
@@ -9039,7 +9040,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   and no `export` (NL2746; an opaque one may be exported, see
   [A binding exported from one module](#a-binding-exported-from-one-module)) —
   each pinned by a `reject_ffi_struct_*` case.
-- **It crosses an export to C, and to nothing else.** An exported function, a
+- **It crosses an export of a native build.** An exported function, a
   method of an exported class or a field of one may name it, or a type that
   holds it, and `--emit-header` writes the struct's definition with a static
   assertion on its size and on the offset of every field, so a host compiled
@@ -9047,10 +9048,16 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   header writes only the structs an export reaches: a class no export reaches
   that holds one is the opaque `typedef struct Holder Holder;`
   (`tests/ffi-struct.js`).
+- **An importing module may use one, and cannot name it.** A Nish module that
+  imports such a function holds the struct it returns, passes it on, and reads
+  and writes its fields (`tests/link/export_layout_importer`). It cannot write
+  the class's name, so it declares no parameter of it and builds none with
+  `new`.
 - **A class whose name C cannot take is moved.** A keyword, or a name of a
   header every generated one includes, is written with `nish_struct_` before
   it: `size_t` is `struct nish_struct_size_t`. A field named like a macro of
-  those headers has a `_` after it, `NULL_`. A handle class moves the same
+  those headers, or a keyword, has a `_` after it, `NULL_`, and another while
+  a field beside it has that name. A parameter moves the same way. A handle class moves the same
   way, and its free keeps its own name, `size_t_free`.
 - **The header's definition is the host's to read.** The definition has the
   struct's own tag, so a header that defines the same tag, such as the C
@@ -9373,9 +9380,10 @@ declare void @counter_free(i8*)
 - **A `declare class` with fields stays in its module**:
   `` `declare class Point` cannot be exported: it has fields, and a C struct
   layout is built and read only in the module that declares it `` (NL2746,
-  `tests/link/export_declare_layout`), and an exported `declare function` that
-  takes one, `| null` or not, is refused as an exported function of this
-  program is (NL2756, `tests/link/export_declare_layout_param`,
+  `tests/link/export_declare_layout`). An exported `declare function` that
+  takes one, `| null` or not, is refused in every build, where an exported
+  function of this program is refused only for a JavaScript or WebAssembly
+  host (NL2756, `tests/link/export_declare_layout_param`,
   `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
   is refused before that, because no `declare function` takes either
   (`export_declare_layout_array`, `export_declare_layout_result`). Only an

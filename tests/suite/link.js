@@ -9003,7 +9003,9 @@ int main(void) {
         // ends its structs in a flexible array member, and C++ has none.
         for (const [language, standard, ...pedantic] of [
           ["c", "c11", "-pedantic"],
+          ["c", "c2x", "-pedantic"],
           ["c++", "c++17"],
+          ["c++", "c++20"],
         ]) {
           const alone = [...pedantic, `-std=${standard}`, "-fsyntax-only", "-x", language]
           const read = spawnSync("clang", [...strict, ...alone, path.join(out, "lib.h")], limit)

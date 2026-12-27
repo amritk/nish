@@ -279,7 +279,7 @@ const settleExportedLayout = (
   const reason = use.foreign
     ? "so declare the function there and export one that calls it"
     : "and only a C header describes one, never a `.d.ts`, a wasm module or an N-API binding"
-  const message = `${what} cannot be ${use.position}: a C struct layout stays in the module that declares it, ${reason}`
+  const message = `${what} cannot be ${use.position}: only the module that declares a C struct can name it, ${reason}`
   if (use.foreign || ctx.wasm || ctx.pageModule) {
     ctx.error(use.node, message)
     return

@@ -24,5 +24,9 @@ int main(void) {
   printf("smallest %d\n", smallest(nish_enum_size_t_Small, nish_enum_NISH_H));
   printf("moved %d %d\n", isMine(nish_enum_NISH_A_One), isShapes(nish_enum_NISH_A_2_Two));
   printf("runtime names %d\n", runtimeNames(nish_enum_nish_str, nish_enum_nish_array_Text));
+  printf("keywords %d\n", keywords(nish_enum_thread_local, nish_enum_char8_t));
+  printf("beside %d\n", beside(K_A, K_A, 2));
+  struct nish_result_en_Color_str green = {.ok = true, .value = Color_Green};
+  printf("picked %d %d\n", picked(), green.value);
   return 0;
 }

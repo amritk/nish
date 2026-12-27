@@ -113,3 +113,34 @@ export const isMine = (mine: NISH_A): boolean => mine === NISH_A.One
 export const isShapes = (other: OtherA): boolean => isOther(other)
 
 export const runtimeNames = (a: nish, b: nish_array): i32 => (a === nish.str && b === nish_array.Text ? 1 : 0)
+
+// Constants that join into words C23 and C++ keep for themselves.
+enum thread {
+  local = 3,
+}
+enum char8 {
+  t = 4,
+}
+
+export const keywords = (a: thread, b: char8): boolean => a === thread.local && b === char8.t
+
+// The parameter `K` has to move, and `K_` is taken.
+enum K {
+  A = 1,
+}
+
+export const beside = (K: K, other: K, K_: i32): boolean => K === other && K_ === 2
+
+// No C prototype has a ranged element, but the header still defines the
+// `Result`, which is the only thing that names this enum.
+enum Color {
+  Red,
+  Green,
+}
+
+export const pick = (xs: integer<0, 9>[]): Result<Color, string> => (xs.length > 0 ? Ok(Color.Green) : Err("none"))
+
+export const picked = (): boolean => {
+  const color = pick([1])
+  return color.ok && color.value === Color.Green
+}
