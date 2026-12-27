@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3987 IRIs and IRI References for nish/json-format",
     "main": "rfc3987-json-format-iri",
-    "sha256": "e48a27a7a3a688c44f69aa3c73e16418eade6d6ca3a8acf897fea489584b0957"
+    "sha256": "151c45bb0dbb21f7bed1c45f213f50501816436c489747997cc1e18d96841325"
   },
   "sources": [
     {
@@ -9567,6 +9567,177 @@
       ],
       "expect": {
         "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-PCT",
+      "title": "a percent-encoded letter after the point",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.%41]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.%41]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-PCT-UPPER",
+      "title": "a percent-encoded octet first, with an upper-case digit",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.%C3a]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.%C3a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-PCT-LOWER",
+      "title": "a percent-encoded octet in the middle, with a lower-case digit",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.a%c3b]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.a%c3b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-PCT-LAST",
+      "title": "a percent-encoded octet last",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.a:b%41]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.a:b%41]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-PCT-CUT",
+      "title": "a percent-encoding cut by the bracket",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.a%4]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.a%4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-COLON",
+      "title": "a colon after the point",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.a:b]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.a:b]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-FUTURE-SUB-DELIMS",
+      "title": "sub-delims alone after the point",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[vF.!$&]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[vF.!$&]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-SAME-FUTURE-PCT",
+      "title": "a percent-encoded letter in the IPvFuture of a relative reference",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"//[v1.%41]/a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "//[v1.%41]/a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-SAME-FUTURE-COLON",
+      "title": "an IPvFuture in a relative reference",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"//[v1.a:b]/a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "//[v1.a:b]/a"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
