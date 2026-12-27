@@ -178,6 +178,7 @@ export const BY_HAND = {
       "tests/link/std_sqlite_cursor_schema/**",
       "tests/link/std_sqlite_cursor_shapes/**",
       "tests/link/std_sqlite_cursor_stale/**",
+      "tests/link/std_sqlite_functions/**",
       "tests/runtime/**",
     ],
   },
