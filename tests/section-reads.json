@@ -31523,6 +31523,10 @@
         "tests/json-schema-suite-format/pack.js",
         "tests/json-schema-suite/*.js",
         "tests/json-schema-suite/LICENSE-json-schema-test-suite",
+        "tests/json-schema-suite/cases-draft2019-09.txt",
+        "tests/json-schema-suite/cases-draft4.txt",
+        "tests/json-schema-suite/cases-draft6.txt",
+        "tests/json-schema-suite/cases-draft7.txt",
         "tests/json-schema-suite/cases.txt",
         "tests/json-suite/LICENSE-jsontestsuite",
         "tests/json-suite/pack.js",
@@ -52306,6 +52310,10 @@
         "tests/fuzz/corpus/x509-pem/cert-openssl-ca.pem",
         "tests/json-conformance/*.txt",
         "tests/json-schema-suite-format/cases.txt",
+        "tests/json-schema-suite/cases-draft2019-09.txt",
+        "tests/json-schema-suite/cases-draft4.txt",
+        "tests/json-schema-suite/cases-draft6.txt",
+        "tests/json-schema-suite/cases-draft7.txt",
         "tests/json-schema-suite/cases.txt",
         "tests/json-suite/*.txt",
         "tests/link/crypto_p256/plain.ts",
@@ -52371,6 +52379,7 @@
         "tests/link/std_sqlite_cursor_schema/**",
         "tests/link/std_sqlite_cursor_shapes/**",
         "tests/link/std_sqlite_cursor_stale/**",
+        "tests/link/std_sqlite_functions/**",
         "tests/runtime/**"
       ]
     },
@@ -52434,7 +52443,8 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "std/fsm.ts",
-        "tests/link/std_fsm/*.ts"
+        "tests/link/std_fsm/*.ts",
+        "tests/link/std_fsm_diag/*.ts"
       ]
     },
     "stdJsonRecover": {

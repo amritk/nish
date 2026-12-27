@@ -241,6 +241,14 @@ function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @emitDynTagCheck$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.27.emitJsonCheckPattern$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: emitJsonCheckPattern$arrow0
@@ -4306,12 +4314,12 @@ const COPY_SPREAD: i32 = 1
 const COPY_AT_RUN: i32 = 2
 function inlineRecord(program: CheckedProgram, type: i32): boolean -> @inlineRecord
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 info: StructInfo (const)
 function hasInlineRecords(program: CheckedProgram): boolean -> @hasInlineRecords
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer program: size=1136 writesThrough=false captured=false
+  pointer program: size=1144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 info: StructInfo (const)
 function recordReference(walk: Walk, type: i32): boolean -> @recordReference
@@ -4337,10 +4345,10 @@ function slotCopy(walk: Walk, slot: i32): i32 -> @slotCopy
   calls: hasInlineRecords inlineRecord recordReference
   pointer walk: size=288 writesThrough=true captured=false passedTo=recordReference#0
   stackSites=0 stackLocals=0
-  callee +1:12 hasInlineRecords -> @hasInlineRecords
-  callee +1:47 recordReference -> @recordReference
-  callee +4:23 hasInlineRecords -> @hasInlineRecords
-  callee +8:10 inlineRecord -> @inlineRecord
+  callee -4:12 hasInlineRecords -> @hasInlineRecords
+  callee -4:47 recordReference -> @recordReference
+  callee -1:23 hasInlineRecords -> @hasInlineRecords
+  callee +3:10 inlineRecord -> @inlineRecord
 function plainLiteral(value: Node): boolean -> @plainLiteral
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer value: size=40 writesThrough=false captured=false
@@ -4454,9 +4462,9 @@ function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> 
 function arrayMethodRow(walk: Walk, node: Node, method: string): string | null -> @arrayMethodRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
-  calls: Operands.at Walk.helperName Walk.spanOf atomic elementOf nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq slotCopy slotTypeRaw
-  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.spanOf#0 slotCopy#0 elementOf#0 slotTypeRaw#0 Walk.helperName#0 Walk.helperName#0 Walk.helperName#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=slotTypeRaw#1
+  calls: Operands.at Walk.helperName Walk.spanOf atomic elementOf isOptionalChain nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq slotCopy slotTypeRaw
+  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.spanOf#0 slotCopy#0 elementOf#0 slotTypeRaw#0 Walk.helperName#0 Walk.helperName#0 Walk.helperName#0 Walk.helperName#0 Walk.helperName#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=slotTypeRaw#1 isOptionalChain#0
   stackSites=2 stackLocals=2
   local +0:9 list: Node (const)
   local +1:9 last: Operands | null (const)
@@ -4468,20 +4476,25 @@ function arrayMethodRow(walk: Walk, node: Node, method: string): string | null -
   callee +9:17 slotCopy -> @slotCopy
   callee +9:32 elementOf -> @elementOf
   callee +9:48 slotTypeRaw -> @slotTypeRaw
-  local +11:11 call: string (const)
-  callee +11:21 Walk.helperName -> @Walk.helperName
-  callee +12:30 Walk.helperName -> @Walk.helperName
-  local +17:9 receiver: string (const)
-  callee +17:20 atomic -> @atomic
-  local +18:9 rest: string[] (const)
-  local +19:12 i: i32 (let)
-  callee +22:13 Walk.helperName -> @Walk.helperName
+  local +13:9 rest: string[] (const)
+  local +14:12 i: i32 (let)
+  local +17:9 args: string (const)
+  local +18:9 receiver: string (const)
+  callee +18:20 atomic -> @atomic
+  callee +19:7 isOptionalChain -> @isOptionalChain
+  local +20:11 link: string (const)
+  callee +22:14 Walk.helperName -> @Walk.helperName
+  callee +24:42 Walk.helperName -> @Walk.helperName
+  local +27:11 call: string (const)
+  callee +27:21 Walk.helperName -> @Walk.helperName
+  callee +28:30 Walk.helperName -> @Walk.helperName
+  callee +30:13 Walk.helperName -> @Walk.helperName
 function recordCallRow(walk: Walk, node: Node, operands: Operands): string | null -> @recordCallRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via failureCallRow
   calls: Operands.at Walk.helperName Walk.missType Walk.typeAt arrayMethodOfLocal arrayMethodRow checkedAt copied elementOf failureCallRow nish_panic_index nish_str_at nish_str_concat nish_str_eq slotTypeRaw writtenReceiver
   pointer walk: size=288 writesThrough=true captured=false passedTo=failureCallRow#0 arrayMethodRow#0 Walk.missType#0 Walk.helperName#0 checkedAt#0 Walk.helperName#0 copied#0 elementOf#0 slotTypeRaw#0 Walk.typeAt#0 Walk.typeAt#0 Walk.typeAt#0 Walk.helperName#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=failureCallRow#1 arrayMethodRow#1 checkedAt#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=failureCallRow#1 arrayMethodRow#1 checkedAt#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0
   stackSites=0 stackLocals=0
   local +0:9 failure: string | null (const)
@@ -4555,8 +4568,8 @@ function fillZero(walk: Walk, type: Node): string -> @fillZero
   callee -6:17 CheckedProgram.alias -> @CheckedProgram.alias
   callee -4:12 fillZero -> @fillZero
   local +3:9 instance: Instantiation | null (const)
-  callee +6:12 primitiveZero -> @primitiveZero
-  callee +6:32 StringMap.get -> @StringMap.get
+  callee +5:12 primitiveZero -> @primitiveZero
+  callee +5:32 StringMap.get -> @StringMap.get
 function typedArrayZero(name: string): string -> @typedArrayZero
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

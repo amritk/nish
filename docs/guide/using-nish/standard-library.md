@@ -281,7 +281,7 @@ shown).
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
-| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
+| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -1910,6 +1910,114 @@ Pass `true` as the last argument to accept unreachable states.
 
 Building allocates, so build a machine once and keep it. `step`, `next`,
 `effect`, `can` and `validEventsMask` allocate nothing.
+
+### Seeing what a machine does
+
+`toMermaid` and `toDot` write a machine's rules as a diagram, for Mermaid or for
+Graphviz. `fsmTraceNew` makes an `FsmTrace`, which keeps the last transitions
+you record and writes them out for a log.
+
+The names of an enum's members are not in the compiled program, so you pass
+them: an array of names for each enum, in the order the members are declared.
+Members that share a value are one state, event or effect, so they share one
+name.
+
+<!-- nish:ok -->
+```ts
+import { FsmRule, fsmBuild, fsmTraceNew } from "nish/fsm";
+
+enum Lamp {
+  Off,
+  On,
+}
+
+enum Press {
+  Short,
+  Long,
+}
+
+enum Sound {
+  None,
+  Click,
+}
+
+export const main = (): i32 => {
+  const rules: FsmRule<Lamp, Press, Sound>[] = [
+    { from: Lamp.Off, event: Press.Short, to: Lamp.On, effect: Sound.Click },
+    { from: Lamp.On, event: Press.Short, to: Lamp.Off, effect: Sound.Click },
+    { from: Lamp.On, event: Press.Long, to: Lamp.On, effect: Sound.None },
+  ];
+  const built = fsmBuild(rules, Lamp.Off, false);
+  if (!built.ok) {
+    return 1;
+  }
+  const machine = built.value;
+  const states: string[] = ["Off", "On"];
+  const events: string[] = ["Short", "Long"];
+  const effects: string[] = ["None", "Click"];
+
+  const diagram = machine.toMermaid(states, events, effects);
+  if (diagram.ok) {
+    console.log(diagram.value);
+  }
+
+  const made = fsmTraceNew(machine, 2); // keeps the last two
+  if (!made.ok) {
+    return 2;
+  }
+  const trace = made.value;
+  let state = machine.initial;
+  const pressed: Press[] = [Press.Short, Press.Long, Press.Short];
+  for (const event of pressed) {
+    const move = machine.step(state, event);
+    if (move.ok) {
+      const to = machine.next(move.value);
+      trace.record(state, event, to);
+      state = to;
+    }
+  }
+  const log = trace.dump(states, events);
+  if (log.ok) {
+    console.log(log.value);
+  }
+  return 0;
+};
+```
+
+It prints the diagram, then the last two transitions, oldest first:
+
+```text
+stateDiagram-v2
+  state "Off" as s0
+  state "On" as s1
+  [*] --> s0
+  s0 --> s1 : Short / Click
+  s1 --> s0 : Short / Click
+  s1 --> s1 : Long / None
+
+On --Long--> On
+On --Short--> Off
+
+```
+
+The text of an export depends on the rules and not on the order you listed them
+in, so you can commit it and compare it. The exports escape the ASCII characters
+of a name that the format would read as syntax, so an `_` is `#95;` in the
+Mermaid text and an `_` again in the diagram. How a name is drawn is up to the
+renderer: Mermaid does not show a blank name or keep two spaces in a row, and
+Mermaid 11 changes some characters outside ASCII. `dump` writes names as they
+are.
+
+The capacity of a trace is a power of two from 2 to 1024, and `fsmTraceNew`
+answers `FsmTraceError.BadCapacity` for anything else. `record` allocates
+nothing, so a trace can stay on in production. `length()` is how many
+transitions the trace holds, and `at(i)` is one of them as a `u64`, where 0 is
+the oldest: read it with `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo`, which
+answer an `enumOrdinal`. `at` answers `FSM_NO_ENTRY` past the end.
+
+Each export wants a name for every distinct value of the three enums. `dump`
+wants one only for the states and events the trace holds. A table without a name
+that is needed gives `FsmExportError.MissingName`.
 
 `--emit-ts` writes the module once for the whole program, so it can refuse a
 program that builds two machines, for example when their state enums have a
@@ -3563,9 +3671,10 @@ from `nish/crypto/ct`.
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
 `exec` and `prepare` for a `Statement` you bind, step and reset as often as you
-like, and every failure a `Result`. SQLite itself is compiled into your
-program, so there is nothing to install. It has a page of its own,
-[SQLite](sqlite.md).
+like, and every failure a `Result`. A query can also
+[call a function of your program](sqlite.md#sql-functions). SQLite itself is
+compiled into your program, so there is nothing to install. It has a page of
+its own, [SQLite](sqlite.md).
 
 ## `nish/signals`
 
