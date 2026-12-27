@@ -794,8 +794,9 @@ A function, method or constructor that is overloaded gets a suffix from its
 parameter types, so `Counter(int)` is `newCounter_int` and
 `Counter(int, const char *)` is `newCounter_int_const_char_ptr`. Of a `const`
 overload and one that is not, the `const` one is bound. The namespace is left
-out unless two names would meet, and a name Nish or the C library already has
-gets a `_` at its end.
+out, except where another function has the name already: then `ns::same` is
+`ns_same`. A name Nish or the C library has, such as `printf`, gets a `_` at its
+end.
 
 ### Types
 
@@ -816,16 +817,16 @@ Each of these is listed at the end of the module with its reason:
 - a class passed or returned by value, a pointer or reference the function may
   write through or keep, a pointer to a pointer, and a function pointer;
 - a class with virtual inheritance, one whose destructor is not public, is
-  deleted or may throw, and one with no constructor c-import can bind, which
-  every abstract class is;
+  deleted or may throw, an abstract class, and one with no constructor
+  c-import can bind;
 - operators other than `==` and `<`, conversion operators, variadic functions
-  and `volatile` types.
+  and `volatile` types;
+- data members.
 
 To reach one of these, write a small C++ header of your own that wraps it in a
 function or class of the kinds above, and import that.
 
-Data members are not bound or listed. Default arguments are not carried over,
-so pass every argument.
+Default arguments are not carried over, so pass every argument.
 
 ### What to know about the shim
 
