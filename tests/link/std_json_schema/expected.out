@@ -342,7 +342,8 @@ PASS  suite: the list above names every group's file
 PASS  suite: the tests that ran
 PASS  suite: the tests that wait
 PASS  suite: the regular expressions nish/regex does not have
-PASS  formats: every case agrees with upstream
+PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
-PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 347 passed, 0 failed, 0 skipped
+PASS  formats: every listed case is in the pack
+PASS  formats: the listed cases
+std/json-schema: 348 passed, 0 failed, 0 skipped
