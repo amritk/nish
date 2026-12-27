@@ -35,4 +35,10 @@ export const declared = [
       ["checks.ll", "http2-client.ll", "net_http2_client_peer.ll"]
     )
   ),
+  // Only a `--no-sidecars` run compares this program.
+  ...rows(
+    "net_http_fetch_tls",
+    "`Http2ClientConnection` gains `openable`, how many streams a sharer may still open, so the class's functions are renumbered",
+    ["http2-client.ll"]
+  ),
 ]

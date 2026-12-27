@@ -1,0 +1,1 @@
+main.ts:8:19: error: `reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`

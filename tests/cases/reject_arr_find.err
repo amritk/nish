@@ -1,2 +1,1 @@
-`find` is not supported: TypeScript types its answer `T | undefined`
-use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`
+`r` is `i32 | undefined` and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`

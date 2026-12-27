@@ -20,7 +20,7 @@ The globals and the 14 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 15 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner: 16 modules.
 
 </scalar-card>
 
@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 66 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 67 modules.
 
 </scalar-card>
 
@@ -122,6 +122,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/base64`](base64.md) | Standard base64 (RFC 4648 §4) with `=` padding, the encoding kitty graphics frames are sent in. |
 | [`nish/bytes`](bytes.md) | Fixed-width integers and doubles read from, and written into, a byte array at an offset, in either byte order. |
 | [`nish/date`](date.md) | The JavaScript `Date` of the compatibility dialect. |
+| [`nish/fsm`](fsm.md) | A finite state machine over three enums, checked as a whole when it is built and stepped by one table lookup. |
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
@@ -325,6 +326,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/static`](net/static.md) | Serves the files under one directory through `nish/net/http-server` (HTTP/1.1, HTTP/2 over TLS and cleartext, HTTP/3) or through `nish/net/handler` (HTTP/1.1), with a content type per extension, an ETag and a Last-Modified, a single byte range, and a path check that refuses to leave the directory. |
 | [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
+| [`nish/net/tls/client-auth`](net/tls/client-auth.md) | Reads the certificate a TLS client proves itself with from PEM text, for `TlsClientConfig.clientCertificate`. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
 | [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |

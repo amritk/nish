@@ -57,6 +57,7 @@ const SORT_SPECIFIER: string = "nish/sort" [exported]
 const SORT_LOCAL: string = "Array.prototype.sort" [exported]
 const FLOAT_REM_LOCAL: string = "%" [exported]
 const ARRAY_SPECIFIER: string = "nish/array" [exported]
+const FIND_SCALAR: i32 = 2 [exported]
 const ARRAY_LOCAL_PREFIX: string = "Array.prototype."
 const FOR_EACH_ENTRY: string = "forEachEntry" [exported]
 const FOR_EACH_VALUE: string = "forEachValue" [exported]
@@ -209,7 +210,7 @@ function arrayMethodOfLocal(local: string): string -> @arrayMethodOfLocal [expor
   callee +0:8 isArrayMethodLocal -> @isArrayMethodLocal
   local +3:9 template: string (const)
   local +7:9 method: string (const)
-  callee +10:32 isArrayMethod -> @isArrayMethod
+  callee +13:32 isArrayMethod -> @isArrayMethod
 function isArrayModule(packageName: string, name: string): boolean -> @isArrayModule [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName

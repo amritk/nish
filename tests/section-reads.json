@@ -52367,6 +52367,35 @@
         "runtime/sqlite"
       ]
     },
+    "stdFsm": {
+      "files": [
+        "docs/AI.md",
+        "package.json",
+        "runtime/nish.h",
+        "runtime/runtime-aes.c",
+        "runtime/runtime-async.c",
+        "runtime/runtime-bytes.c",
+        "runtime/runtime-chacha20.c",
+        "runtime/runtime-checksum.c",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-host.c",
+        "runtime/runtime-net.c",
+        "runtime/runtime-os.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-region.c",
+        "runtime/runtime-sandbox.c",
+        "runtime/runtime-sha256.c",
+        "runtime/runtime-shm.c",
+        "runtime/runtime-simd.c",
+        "runtime/runtime-term.c",
+        "runtime/runtime-text.c",
+        "runtime/runtime-uring.c",
+        "runtime/runtime.c",
+        "scripts/build.sh",
+        "std/fsm.ts",
+        "tests/link/std_fsm/*.ts"
+      ]
+    },
     "stdJsonRecover": {
       "files": [
         "docs/AI.md",
@@ -53102,6 +53131,8 @@
         "tests/interop/go-tls-mlkem/**",
         "tests/link/crypto_p256/plain.ts",
         "tests/link/crypto_x509/hex.ts",
+        "tests/link/net_http_fetch_tls_client_cert/**",
+        "tests/link/net_tls_client_auth/**",
         "tests/link/net_tls_client_groups/**",
         "tests/link/net_tls_client_tcp/*.ts",
         "tests/link/net_tls_common/server.ts"
@@ -53399,16 +53430,33 @@
     },
     "unsafeGetSet": {
       "files": [
+        "docs/AI.md",
+        "docs/LANGUAGE.md",
+        "docs/guide/**",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
+        "runtime/nish.d.ts",
         "runtime/nish.mjs",
         "runtime/node.mjs",
         "runtime/shim.mjs",
+        "scripts/build.sh",
+        "skills/writing-nish/SKILL.md",
+        "std/compress/checksum.ts",
+        "tests/cases/perf_unsafe_import.ts",
         "tests/cases/unsafe_get_set.out",
         "tests/cases/unsafe_get_set.ts",
+        "tests/cases/unsafe_import_quiet.ts",
+        "tests/cases/unsafe_import_warns.ts",
         "tests/cases/unsafe_wrapping.out",
-        "tests/cases/unsafe_wrapping.ts"
+        "tests/cases/unsafe_wrapping.ts",
+        "tests/link/caps_dep_unsafe_import/*.ts",
+        "tests/link/caps_dep_unsafe_import/node_modules/**",
+        "tests/link/caps_dep_unsafe_import/package.json"
+      ],
+      "lists": [
+        "skills",
+        "skills/writing-nish"
       ]
     },
     "wasiLinks": {

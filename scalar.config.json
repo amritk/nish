@@ -1564,6 +1564,18 @@
                           ]
                         }
                       },
+                      "/fsm": {
+                        "type": "page",
+                        "title": "fsm",
+                        "filepath": "docs/reference/fsm.md",
+                        "head": {
+                          "title": "fsm · Nish",
+                          "meta": [{ "property": "og:title", "content": "fsm" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/fsm" }
+                          ]
+                        }
+                      },
                       "/math": {
                         "type": "page",
                         "title": "math",
@@ -4075,6 +4087,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/net/tls/client"
+                                }
+                              ]
+                            }
+                          },
+                          "/client-auth": {
+                            "type": "page",
+                            "title": "client-auth",
+                            "filepath": "docs/reference/net/tls/client-auth.md",
+                            "head": {
+                              "title": "client-auth · Nish",
+                              "meta": [{ "property": "og:title", "content": "client-auth" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/net/tls/client-auth"
                                 }
                               ]
                             }

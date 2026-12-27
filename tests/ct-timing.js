@@ -192,6 +192,12 @@ const INPUTS = {
   },
   // An exponent's nibble, and the 16 entries of 64 limbs its guard asks for.
   "ct_asm_rsa.ts": { rsaSignWindowStepAt: { secrets: { 3: 15 }, elements: 1024 } },
+  // The inner plaintext's length, which the record's header shows. The control stops at the last
+  // byte that is not zero, so its class 0 is a record that is all padding.
+  "ct_asm_tls_record.ts": {
+    innerEnd: { publics: { 1: 256 } },
+    innerEndBranching: { fixed: "0" },
+  },
 }
 
 /**
@@ -538,7 +544,9 @@ const driverFor = (specs, domain, runFixed, inputs) => {
     let usedLimbs = false
     let usedWords = false
     let usedScalar = false
-    for (const [i, type] of spec.types.entries()) {
+    for (const [i, declared] of spec.types.entries()) {
+      // `readonly` changes what the function may do with the array, not how it is passed.
+      const type = declared.replace(/^readonly /, "")
       const secret = spec.secretArgs.includes(i)
       if (type.endsWith("[]")) {
         const element = C_TYPES[type.slice(0, -2)]

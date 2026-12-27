@@ -1788,6 +1788,15 @@ static void nr_append(struct nr_vent *v) {
   v->listed = 1;
 }
 
+/* Puts a listed source at the head, so the next wait reports it first. */
+static void nr_to_head(struct nr_vent *v) {
+  nr_unlist(v);
+  v->next = nr_head;
+  if (nr_head) nr_head->prev = v; else nr_tail = v;
+  nr_head = v;
+  v->listed = 1;
+}
+
 static struct nr_conn *nr_conn_of(struct nr_vent *v) {
   return (struct nr_conn *)(void *)((char *)v - offsetof(struct nr_conn, v));
 }
@@ -2594,7 +2603,13 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        it, half, or every other wait with room for one, so a descriptor such
        as `signalFd()` is not starved by them (NURING-18). */
     int room = max - n;
-    if (room == 0) room = max > 1 ? max / 2 : (nr_turn ^= 1);
+    /* The last slot of a batch that filled: the collect left the batch's
+       slots at the tail in order, and `nr_pump` below only adds after them. */
+    struct nr_vent *last = NULL;
+    if (room == 0) {
+      room = max > 1 ? max / 2 : (nr_turn ^= 1);
+      last = nr_tail;
+    }
     struct epoll_event e[NR_EVENTS];
     int woke = 0, k = -2, watch;
     /* A loop of ring slots and at most `signalFd()` sleeps on its ring, and
@@ -2639,8 +2654,16 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
     }
     int got_fds = 0;
     for (int i = 0; i < k; i++) got_fds += !(e[i].data.u64 >> 32);
-    /* The slots this drops stay listed and ready, and a later wait reports them. */
-    if (n + got_fds > max) n = max - got_fds;
+    /* Only a full batch is cut, `room` being what is left otherwise. The slots
+       it drops go back to the head, in order, for the next wait to report
+       first: left at the tail behind the ones reported, the same slots were
+       dropped again whenever the ready ones came round in step with the batch
+       (NURING-72). */
+    for (; n + got_fds > max; n--) {
+      struct nr_vent *v = last;
+      last = v->prev;
+      nr_to_head(v);
+    }
     for (int i = 0; i < k; i++) {
       if (e[i].data.u64 >> 32) {
         woke = 1;

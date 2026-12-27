@@ -1,0 +1,1 @@
+got i32 and f64; the accumulator of `reduce` has the type of its first value, so pass a typed one, `const zero: f64 = 0`, as the second argument
