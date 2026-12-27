@@ -10076,10 +10076,13 @@ switch (node.kind) {
   JavaScript runs the next clause's statements; to share work, write the labels
   together, or call one function from both clauses.
 - **What needs no `break`** is a body that already leaves by another way: one
-  that ends in a nested `switch` whose clauses all leave, an endless loop, an
-  `if`/`else` that leaves by both arms or a `panic`
-  (`tests/cases/cf_switch_leaves`). A body that already has an error is not
-  reported a second time (`reject_switch_fallthrough_held`).
+  that ends in an endless loop, an `if`/`else` that leaves by both arms, a
+  `panic`, or a nested `switch` that itself terminates: one with a `default`, or
+  complete on a union's tag, whose clauses all leave without a `break` out of it
+  (`tests/cases/cf_switch_leaves`). A nested `switch` on an integer or a plain
+  enum without a `default` needs a `break` after it even when its labels name
+  every value (`reject_switch_fallthrough_nested`). A body that already has an
+  error is not reported a second time (`reject_switch_fallthrough_held`).
 - An **empty** clause shares the body of the next, which is how
   `case 1: case 2:` gives several labels one body (`tests/cases/cf_switch`).
   That body is reached with any of its labels' values, so on a union's tag it
