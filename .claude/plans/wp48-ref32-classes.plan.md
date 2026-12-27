@@ -32,7 +32,7 @@ stages:
         content: Run tests/nish-cmp.js --no-sidecars against the latest release seed and record which compact programs it compares — see WP48 S4b
         status: completed
       - id: s4b-declared
-        content: Add DECLARED entries in tests/nish-cmp.js for the IR that stages 2b, 2c and 3 moved, or make CI compare compact programs without sidecars — see WP48 S4b
+        content: Add DECLARED entries in a file of its own under tests/nish-cmp/ for the IR that stages 2b, 2c and 3 moved, or make CI compare compact programs without sidecars — see WP48 S4b
         status: completed
       - id: s4b-based-decode
         content: Run tools/gdb/ref32.py and tools/lldb/ref32.py on a non-linux-gnu target, and correct the claim that the based override decodes on Linux — see WP48 S4b

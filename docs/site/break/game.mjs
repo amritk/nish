@@ -191,7 +191,6 @@ function exportsOf(instance, state) {
   const layout = {
     BREAK_LINK: { at: raw["nish_storage_0_BREAK_LINK.data"].value, length: 17, stride: 4 },
     BOX: { at: raw["nish_storage_0_BOX.data"].value, length: 2, stride: 4 },
-    BREAK_HELP_IN: { at: raw["nish_storage_0_BREAK_HELP_IN.data"].value, length: 8192, stride: 4 },
     GAME_FRAME: { at: raw["nish_storage_1_GAME_FRAME.data"].value, length: 518400, stride: 4 },
     GAME_INFO: { at: raw["nish_storage_1_GAME_INFO.data"].value, length: 4, stride: 4 },
     GAME_INPUT: { at: raw["nish_storage_1_GAME_INPUT.data"].value, length: 450, stride: 4 },
@@ -218,7 +217,6 @@ function exportsOf(instance, state) {
       storage: {
         BREAK_LINK: new Int32Array(buffer, layout.BREAK_LINK.at, 17),
         BOX: new Int32Array(buffer, layout.BOX.at, 2),
-        BREAK_HELP_IN: new Int32Array(buffer, layout.BREAK_HELP_IN.at, 8192),
         GAME_FRAME: new Int32Array(buffer, layout.GAME_FRAME.at, 518400),
         GAME_INFO: new Int32Array(buffer, layout.GAME_INFO.at, 4),
         GAME_INPUT: new Int32Array(buffer, layout.GAME_INPUT.at, 450),
@@ -333,6 +331,10 @@ function exportsOf(instance, state) {
     fpsChoice: (index) => guarded(() => raw.fpsChoice(typedIn(index, "number", "fpsChoice: argument 1 (index)"))),
     /** ../../src/break/menu.ts: resolutionChoice(index: number): number */
     resolutionChoice: (index) => guarded(() => raw.resolutionChoice(typedIn(index, "number", "resolutionChoice: argument 1 (index)"))),
+    /** ../../src/break/menu.ts: wallBrickX(col: number): number */
+    wallBrickX: (col) => guarded(() => raw.wallBrickX(typedIn(col, "number", "wallBrickX: argument 1 (col)"))),
+    /** ../../src/break/menu.ts: wallBrickY(row: number): number */
+    wallBrickY: (row) => guarded(() => raw.wallBrickY(typedIn(row, "number", "wallBrickY: argument 1 (row)"))),
     /** ../../src/break/menu.ts: logoRelease(column: number): number */
     logoRelease: (column) => guarded(() => raw.logoRelease(typedIn(column, "number", "logoRelease: argument 1 (column)"))),
     /** ../../src/break/menu.ts: wallColour(row: number): number */

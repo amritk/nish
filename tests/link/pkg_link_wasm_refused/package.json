@@ -1,0 +1,11 @@
+{
+  "name": "pkg-link-wasm-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "libraries": [
+        "m"
+      ]
+    }
+  }
+}

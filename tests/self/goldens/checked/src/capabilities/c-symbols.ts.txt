@@ -7,7 +7,13 @@ function isCReservedSymbol(name: string): boolean -> @isCReservedSymbol [exporte
   calls: isCLibrarySymbol nish_str_at
   stackSites=0 stackLocals=0
   callee +0:87 isCLibrarySymbol -> @isCLibrarySymbol
-function isCLibrarySymbol(name: string): boolean -> @isCLibrarySymbol [exported]
+function isCLibraryVariable(name: string): boolean -> @isCLibraryVariable [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function isCLibrarySymbol(name: string): boolean -> @isCLibrarySymbol [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: isCLibraryVariable nish_str_eq
+  stackSites=0 stackLocals=0
+  callee +0:3 isCLibraryVariable -> @isCLibraryVariable

@@ -89,7 +89,7 @@ the properties below.
 **`routerOutside` still panics for every caller of `match`** (#2296). It is
 a bare `panic` a check in `match` reaches, not the window guard shape the
 checker reads as a contract a caller proves
-([`window`](../reference/language/semantics-decisions.md#panic-sites)), so a
+([`window`](../reference/language/semantics-decisions/panic-sites.md)), so a
 program that calls `match` builds with `--allow-panics`. A window contract
 read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
 adds it yet. Untested: this route was read from `--emit-panics` on

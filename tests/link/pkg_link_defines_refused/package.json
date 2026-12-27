@@ -1,0 +1,17 @@
+{
+  "name": "pkg-link-defines-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "defines": [
+        "",
+        "=1",
+        "1X",
+        "-DX",
+        "A B",
+        "A\n#include",
+        "F(x)=x"
+      ]
+    }
+  }
+}

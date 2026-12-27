@@ -1,0 +1,1 @@
+main.ts:8:10: error: `main` reaches `ffi`, which the capability policy does not grant (`--deny ffi`)

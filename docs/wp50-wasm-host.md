@@ -497,10 +497,11 @@ same world, pools and instance list.
    a string or array that the loader decodes or copies *inside* the bracket
    (§7). An import receives windows that are lent for the call only.
 
-The rules keep the module's own stores from reaching the arena. The page still
-can: it holds the one memory, arena included.
-[WP59](wp59-wasm-arena-memory.md) proposes a second memory, not exported, for
-the arena.
+The rules keep the module's own stores from reaching the arena.
+[WP59](wp59-wasm-arena-memory.md) keeps the page's out too: the arena is in a
+memory the module does not export. In a one-memory build (`--memories 1`,
+`--threads` and the others [the security record](security/wasm-host.md) lists)
+the page still holds the one memory, arena included.
 
 Together the two rules mean the arena's mark is the same at the end of every
 call as at its start. That is a property of the types, not of the program's

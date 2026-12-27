@@ -83,7 +83,7 @@ stages:
 
 - **Exact or refused.** Each method gives Node's answer for every input it accepts. Where the answer depends on something Nish cannot see statically, or where Node would throw, the form is refused with a code that names the rewrite. No accepted form adds a panic site.
 - **Templates where they fit.** `reduce` is Nish code in `std/array.ts`, so it reuses the lifting, inlining and bounds proofs that `map` and `filter` already get. `includes` needs emit work, because its float compare differs from `indexOf`'s. `find` cannot be a template, because a maybe never crosses a call ([`src/checker/members.ts`](../../src/checker/members.ts), `checkMapGet`).
-- **Nothing moves for a compiling program.** The methods are new names. A program that never calls them links none of their code, which nish-cmp and `bench/instructions.json` confirm. A corpus program that was refused and now compiles gets a `file: "exit"` `DECLARED` entry in [`tests/nish-cmp.js`](../../tests/nish-cmp.js), and `docs/wp*.md`, `docs/MASTER_PLAN.md` and `tests/**` comments are grepped for the old "no reduce" or "no find" wording.
+- **Nothing moves for a compiling program.** The methods are new names. A program that never calls them links none of their code, which nish-cmp and `bench/instructions.json` confirm. A corpus program that was refused and now compiles gets a `file: "exit"` `DECLARED` entry in a file of its own under [`tests/nish-cmp/`](../../tests/nish-cmp/README.md), and `docs/wp*.md`, `docs/MASTER_PLAN.md` and `tests/**` comments are grepped for the old "no reduce" or "no find" wording.
 - **Order with WP106.** WP106 (let capture) points at `reduce` as the rewrite for a captured sum, so this plan's S1 lands first.
 
 ## S1 Callbacks

@@ -1,6 +1,6 @@
 // The WP33 portability rows for numbers (docs/wp33-round-trip.md §3.1 and 3.5):
-// integer division (NL8006), wrapping arithmetic (NL8007), the i32 `>>>`
-// (NL8008) and 64-bit integers (NL8009).
+// integer division (NL8006), wrapping arithmetic (NL8007), `>>>` at a
+// signed type (NL8008) and 64-bit integers (NL8009).
 //
 // NL8010, libm's NaN and signed-zero rules, is retired: `Math.min` and
 // `Math.max` of a float test for NaN and pick a zero by its sign bit, and
@@ -31,7 +31,18 @@ import { StringSet } from "../support/map"
 import { ParentTable } from "../syntax/parents"
 import { PortabilityFinding, PortabilityWalk } from "./portability"
 import { CheckedProgram } from "../checker/program"
-import { intBits, isInteger, isUnsigned, T_I32, T_U16, T_U32, T_U8 } from "../checker/types"
+import {
+  intBits,
+  isInteger,
+  isNarrowSigned,
+  isUnsigned,
+  T_I16,
+  T_I32,
+  T_I8,
+  T_U16,
+  T_U32,
+  T_U8,
+} from "../checker/types"
 
 /**
  * The numbers rows, asked about one node at a time.
@@ -88,12 +99,12 @@ const binaryFindings = (walk: PortabilityWalk, node: Node, out: PortabilityFindi
     return
   }
   if (op === ">>>" || op === ">>>=") {
-    // The result, not the operand: an `i32` result is what reads back signed.
-    if (
-      walk.table.baseOf(walk.program.nodeTypes[node.id]) === T_I32 &&
-      !clearsSignBit(walk, node.children[1])
-    ) {
-      out.push(operatorFinding(walk, node, T_I32, "reads back signed here, and unsigned in TypeScript"))
+    // The result, not the operand: a signed result is what reads back signed. At
+    // `i8` and `i16` a constant count does not settle it, because TypeScript
+    // shifts the 32 bits the sign fills.
+    const type = walk.table.baseOf(walk.program.nodeTypes[node.id])
+    if (isNarrowSigned(type) || (type === T_I32 && !clearsSignBit(walk, node.children[1]))) {
+      out.push(operatorFinding(walk, node, type, "reads back signed here, and unsigned in TypeScript"))
     }
     return
   }
@@ -104,12 +115,17 @@ const binaryFindings = (walk: PortabilityWalk, node: Node, out: PortabilityFindi
 
 /**
  * The builtin that converts to `type` and is the identity on it, so wrapping
- * an integer quotient in it emits no IR; `""` for a type with none (`i8`,
- * `i16`) or whose TypeScript reading is not a double (`i64`, `u64`).
+ * an integer quotient in it emits no IR; `""` for a type whose TypeScript reading is not a double (`i64`, `u64`).
  */
 const conversionTo = (type: i32): string => {
   if (type === T_I32) {
     return "toI32"
+  }
+  if (type === T_I8) {
+    return "toI8"
+  }
+  if (type === T_I16) {
+    return "toI16"
   }
   if (type === T_U8) {
     return "toU8"
@@ -203,7 +219,7 @@ const divisionReview = (walk: PortabilityWalk, node: Node, type: i32): Edit[] =>
 }
 
 /**
- * Which of the conversions NL8006's edit writes, `toI32`, `toU8`, `toU16` and
+ * Which of the conversions NL8006's edit writes, `toI32`, `toI8`, `toI16`, `toU8`, `toU16` and
  * `toU32`, the module names as anything but the builtin: an import, a
  * function, a `const`, a parameter or a loop variable anywhere in it, or a
  * method or field of that name. The edit is declined for each one, since the
@@ -225,7 +241,12 @@ const collectBoundConversions = (
   out: StringSet
 ): void => {
   const named =
-    node.text === "toI32" || node.text === "toU8" || node.text === "toU16" || node.text === "toU32"
+    node.text === "toI32" ||
+    node.text === "toI8" ||
+    node.text === "toI16" ||
+    node.text === "toU8" ||
+    node.text === "toU16" ||
+    node.text === "toU32"
   // `import { half as toI32 }` binds the spec's own text; its IDENT is `half`.
   if (named && node.kind === NodeKind.ImportSpec) {
     out.add(node.text)

@@ -19,8 +19,11 @@
 # Every program reads /dev/null for stdin, so a run is the
 # same from a terminal as in CI. A run of the default examples/ also compares
 # each program's stdout with its pin, tests/smoke/<name>.stdout, so an example
-# whose output changes fails here; `SMOKE_UPDATE=1 scripts/smoke.sh` rewrites
-# the pins from this run instead (read the diff). The script exits non-zero if
+# whose output changes fails here. A program that prints its platform also has
+# tests/smoke/<name>.<host>.stdout for a host whose output is not the plain
+# pin's (linux-arm64, darwin-arm64, darwin-x64), and that host reads it instead. `SMOKE_UPDATE=1
+# scripts/smoke.sh` rewrites the pins this host reads from this run instead
+# (read the diff). The script exits non-zero if
 # any program fails to compile, link, run with the expected status, or print
 # its pinned stdout. Binaries and IR go to build/smoke/.
 # Needs clang on PATH.
@@ -34,6 +37,8 @@ pins=
 if [ "$examples" = examples ]; then
   pins=tests/smoke
 fi
+# The host as a pin's name spells it, in process.platform's and process.arch's words.
+host=$(uname -sm | tr '[:upper:] ' '[:lower:]-' | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/')
 mkdir -p "$out"
 
 # shellcheck source=scripts/nish-compiler.sh
@@ -95,7 +100,8 @@ for src in "${programs[@]}"; do
   # shellcheck disable=SC2086
   "$exe" $argv </dev/null >"$out/$name.out" 2>"$out/$name.err"
   got=$?
-  pin="$pins/$name.stdout"
+  pin="$pins/$name.$host.stdout"
+  [ -f "$pin" ] || pin="$pins/$name.stdout"
   if [ "$got" -ne "$want" ]; then
     status="RUN FAIL (exit $got, expected $want)"
     failed=1

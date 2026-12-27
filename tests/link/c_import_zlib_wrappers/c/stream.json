@@ -1,0 +1,9 @@
+{
+  "header": "stream.h",
+  "allow": ["stream_*"],
+  "macros": { "deflateInit": "int(z_streamp, int)" },
+  "functions": {
+    "stream_deflate": { "in": { "buffer": "in_len" }, "out": { "buffer": "out_len" } },
+    "stream_inflate": { "in": { "buffer": "in_len" }, "out": { "buffer": "out_len" } }
+  }
+}

@@ -1,0 +1,35 @@
+align_center_should_size_based_on_content: 0 0 100 100, 0 40 20 20, 0 0 20 20, 0 0 20 20
+align_flex_start_with_shrinking_children: 0 0 500 500, 0 0 0 500, 0 0 0 0, 0 0 0 0
+align_flex_start_with_shrinking_children_with_stretch: 0 0 500 500, 0 0 0 500, 0 0 0 0, 0 0 0 0
+align_flex_start_with_stretching_children: 0 0 500 500, 0 0 0 500, 0 0 0 500, 0 0 0 500
+align_items_center: 0 0 100 100, 0 45 10 10
+align_items_center_child_with_margin_bigger_than_parent: 0 0 50 50, -10 0 70 50, 10 0 50 50
+align_items_center_child_without_margin_bigger_than_parent: 0 0 50 50, -10 -10 70 70, 0 0 70 70
+align_items_center_justify_content_center: 0 0 500 500, 0 0 500 50, 245 0 10 50, 0 20 10 10
+align_items_center_min_max_with_padding: 0 0 320 78, 0 8 62 62
+align_items_center_with_child_margin: 0 0 100 100, 0 50 10 10
+align_items_center_with_height_with_padding_border_with_wrap: 0 0 200 100, 0 0 100 100, 0 5 10 10, 10 0 10 20, 100 0 100 100, 0 45 10 10, 10 40 10 20
+align_items_center_with_max_height_percentage_with_align_content_flex_start: 0 0 100 100, 0 0 100 50, 0 20 10 10, 10 15 10 20
+align_items_center_with_max_height_with_align_content_flex_start: 0 0 100 100, 0 25 10 50, 10 -25 10 150
+align_items_center_with_max_height_with_padding_border: 0 0 100 200, 0 0 100 100, 20 45 10 10, 30 -25 10 150, 0 100 100 100, 20 90 10 10, 30 20 10 150
+align_items_center_with_min_height_percentage_with_align_content_flex_start: 0 0 100 100, 0 0 100 100, 0 45 10 10, 10 40 10 20
+align_items_center_with_min_height_with_align_content_flex_start: 0 0 100 100, 0 45 10 10, 10 40 10 20
+align_items_center_with_min_height_with_align_content_flex_start_with_wrap: 0 0 400 100, 0 0 100 100, 0 5 10 10, 10 0 10 20, 100 0 100 100, 0 45 10 10, 10 40 10 20, 200 0 100 100, 0 45 10 10, 10 40 10 20, 300 0 100 100, 0 45 10 10, 10 40 10 20
+align_items_center_with_min_height_with_padding_border: 0 0 200 100, 0 0 100 100, 15 45 10 10, 25 40 10 20, 100 0 100 100, 15 20 10 10, 25 15 10 20
+align_items_flex_end: 0 0 100 100, 0 90 10 10
+align_items_flex_end_child_with_margin_bigger_than_parent: 0 0 50 50, -10 0 70 50, 10 0 50 50
+align_items_flex_end_child_without_margin_bigger_than_parent: 0 0 50 50, -10 -10 70 70, 0 0 70 70
+align_items_flex_start: 0 0 100 100, 0 0 10 10
+align_items_min_max: 0 0 100 100, 20 0 60 60
+align_items_stretch: 0 0 100 100, 0 0 10 100
+align_items_stretch_min_cross: 0 0 400 50, 0 0 400 36
+align_self_baseline: 0 0 100 100, 0 0 50 50, 50 40 50 20, 0 0 50 10
+align_self_center: 0 0 100 100, 0 45 10 10
+align_self_center_undefined_max_height: 0 0 280 56, 0 0 240 44, 240 0 40 56
+align_self_flex_end: 0 0 100 100, 0 90 10 10
+align_self_flex_end_override_flex_start: 0 0 100 100, 0 90 10 10
+align_self_flex_start: 0 0 100 100, 0 0 10 10
+align_self_self_end: 0 0 100 100, 0 90 10 10
+align_self_self_end_wrap_reverse: 0 0 100 100, 0 90 10 10
+align_self_self_start: 0 0 100 100, 0 0 10 10
+align_stretch_should_size_based_on_parent: 0 0 100 100, 0 0 20 100, 0 0 20 100, 0 0 20 20

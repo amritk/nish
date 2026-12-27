@@ -35,6 +35,7 @@ import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
 import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { deferExportedLayout, rejectForeignPointer, resolveType } from "./annotations"
 import { annotationSpelling } from "./arrays"
 import {
@@ -76,7 +77,9 @@ import {
   T_ERROR,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U16,
@@ -662,6 +665,12 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
   }
 }
 
+/** Whether a value of `type` is one C can hand back a pointer in: a `CPtr`, an opaque class or a `HostHandle`, perhaps null. */
+export const isNativePointer = (table: TypeTable, type: i32): boolean => {
+  const bare = table.stripNull(type)
+  return bare === T_CPTR || table.isOpaque(bare) || table.isHostHandle(bare)
+}
+
 /**
  * WP89 S5a: whether a field of a handle class typed `type` is one it owns: a
  * `CPtr`, an opaque `declare class`, a `HostHandle<K>` or another handle
@@ -670,7 +679,7 @@ const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): voi
  */
 const ownedFieldType = (ctx: CheckContext, type: i32): boolean => {
   const bare = ctx.table.stripNull(type)
-  if (bare === T_CPTR || ctx.table.isOpaque(bare) || ctx.table.isHostHandle(bare)) {
+  if (isNativePointer(ctx.table, bare)) {
     return true
   }
   return ctx.table.isStruct(bare) && ctx.table.isHandleClass(bare)
@@ -939,7 +948,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     return
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
     return
-  } else if (rejectStoredMask(ctx, type, "a field", decl.children[1])) {
+  } else if (rejectStored(ctx, type, "a field", decl.children[1])) {
     return
   } else if (owner.exported) {
     deferExportedLayout(ctx, type, "a field of an exported class or interface", decl.children[1])
@@ -1714,6 +1723,8 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
 const isLayoutScalar = (t: i32): boolean =>
   t === T_I32 ||
   t === T_I64 ||
+  t === T_I8 ||
+  t === T_I16 ||
   t === T_U8 ||
   t === T_U16 ||
   t === T_U32 ||
@@ -1863,7 +1874,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     if (!isLayoutScalar(type)) {
       ctx.error(
         annotation,
-        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64`
+        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64`
       )
       return
     }
@@ -1897,7 +1908,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     }
     ctx.error(
       decl.children[1],
-      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
+      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
     )
     return
   }
@@ -2373,6 +2384,20 @@ export const noteStructTypes = (table: TypeTable, type: i32, out: i32[]): void =
     }
     return
   }
+  // A call through a reference hands over its parameters and hands back its
+  // result, so this module may read the layout of each.
+  if (table.isFnRef(type)) {
+    for (const param of table.fnRefParamsOf(type)) {
+      noteStructTypes(table, param, out)
+    }
+    noteStructTypes(table, table.fnRefResultOf(type), out)
+    return
+  }
+  // Below, `refOf` is a type. A range keeps its low bound there instead, and
+  // following that as a type would note whichever struct has that number.
+  if (table.isRanged(type)) {
+    return
+  }
   const inner = table.refOf(type)
   if (inner >= 0) {
     noteStructTypes(table, inner, out)
@@ -2398,6 +2423,11 @@ export const signatureStructTypes = (table: TypeTable, sig: FunctionSig, out: i3
  * The struct types `info` mentions through its fields and its members, its
  * inherited ones included. Its own type is among them only through a
  * self-referential field.
+ *
+ * An interface's method signatures count when the program imports `nish:dyn`
+ * (WP60): a call through `Dyn<I>` hands this module what `I`'s method returns,
+ * with no class of `I`'s in sight. Without the import they are never called,
+ * and noting them would add layouts to a program that has no use for them.
  */
 export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i32[]): void => {
   for (const field of info.fields) {
@@ -2406,10 +2436,31 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
   for (const method of info.methodSigs) {
     signatureStructTypes(table, method, out)
   }
+  if (table.hasDyn) {
+    for (const sig of info.signatures) {
+      signatureStructTypes(table, sig, out)
+    }
+  }
   const ctor = info.ctor
   if (ctor !== null) {
     signatureStructTypes(table, ctor, out)
   }
+}
+
+/**
+ * Whether `from` may become the `Dyn<I>` `want`: it is a class, not an
+ * interface, that declares `implements I`.
+ */
+const becomesDyn = (ctx: CheckContext, from: i32, want: i32): boolean => {
+  if (!ctx.table.isStruct(from)) {
+    return false
+  }
+  const source = ctx.program.structByType(from)
+  const wanted = ctx.program.structByType(ctx.table.dynInterface(want))
+  if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
+    return false
+  }
+  return implementsDeclaration(source, wanted)
 }
 
 /**
@@ -2427,6 +2478,23 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
 export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (want < 0) {
     return false
+  }
+  // WP60 S2: a class to `Dyn<I>` when it declares `implements I`, and a
+  // `Dyn<I>` back to `I`, which drops the tag.
+  if (ctx.table.hasDyn) {
+    if (ctx.table.isDyn(want)) {
+      return becomesDyn(ctx, from, want)
+    }
+    if (ctx.table.isDyn(from)) {
+      // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
+      // switched on says which class the value holds.
+      const current = ctx.current
+      const narrows =
+        current !== null &&
+        current.dynDispatcher &&
+        ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
+      return narrows || ctx.table.dynInterface(from) === want
+    }
   }
   const target = ctx.table.stripNull(want) // a class converts to `I | null` as it does to `I`
   // A variant converts to its union, and a nullable one to the nullable

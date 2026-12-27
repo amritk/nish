@@ -12,6 +12,7 @@ import {
   RSA_MAX_BITS,
   RSA_MIN_BITS,
   RsaPublicKey,
+  rsaIsRoca,
   rsaParsePublicKey,
   rsaParsePublicKeyBits,
   rsaVerifyPkcs1v15,
@@ -38,6 +39,12 @@ const verify = (der: u8[], message: u8[], sig: u8[]): boolean => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="rsa​Is​Roca" icon="phosphor/regular/function" href="#rsaisroca">
+
+Whether a key's modulus has the ROCA fingerprint: the mark of a key made by the Infineon library of CVE-2017-15361, whose primes are chosen so narrowly that the modulus can be factored far faster than its size suggests.
+
+</scalar-card>
 
 <scalar-card title="rsa​Parse​Public​Key" icon="phosphor/regular/function" href="#rsaparsepublickey">
 
@@ -90,6 +97,17 @@ costs, because the work grows with the exponent's length, and every
 certificate in use carries 65537 (RSA-3, docs/security/crypto-rsa.md).
 
 </scalar-callout>
+
+<scalar-detail title="A key with the ROCA weakness is accepted">
+
+**A key with the ROCA weakness is accepted** (CVE-2017-15361): its size and
+form are in order, and whether to go on trusting it is the caller's choice.
+`rsaIsRoca` tells one by its modulus (M. Nemec, M. Sys, P. Svenda, D. Klinec
+and V. Matyas, "The Return of Coppersmith's Attack: Practical Factorization
+of Widely Used RSA Moduli", ACM CCS 2017). The closest upstream is the
+authors' `roca-detect`; the test here is written from the paper.
+
+</scalar-detail>
 
 <scalar-detail title="Verification">
 
@@ -144,6 +162,35 @@ functions share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
+
+### rsaIsRoca
+
+Whether a key's modulus has the ROCA fingerprint: the mark of a key made by
+the Infineon library of CVE-2017-15361, whose primes are chosen so narrowly
+that the modulus can be factored far faster than its size suggests. The
+verifiers and the parsers do not ask: such a key is accepted, and a caller
+that wants to warn about one, or refuse it, calls this. It costs less than
+one verification.
+
+`true` is not a proof. Every key that library made has the fingerprint, and
+about one ordinary modulus in 240 million has it by chance.
+
+```ts
+const rsaIsRoca: (key: RsaPublicKey) => boolean
+```
+
+<scalar-field name="key" type="RsaPublicKey" required>
+
+The key, from `rsaParsePublicKey` or `rsaParsePublicKeyBits`. For
+  one built by hand the answer means something only if those would accept it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` when the modulus has the fingerprint.
+
+</scalar-field>
 
 ### rsaParsePublicKey
 

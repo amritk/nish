@@ -1,6 +1,6 @@
 PASS  starts in the intro
 PASS  the intro steps
-intro: scene 2, 480x270, hash 3978158635
+intro: scene 2, 480x270, hash 1729703491
 PASS  a frame is 16:9 at the chosen lines
 PASS  a key skips the intro
 PASS  to the menu

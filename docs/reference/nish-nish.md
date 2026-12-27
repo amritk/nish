@@ -9,8 +9,10 @@ import {
   HostHandle,
   f32,
   f64,
+  i16,
   i32,
   i64,
+  i8,
   integer,
   u16,
   u32,
@@ -45,6 +47,14 @@ A 64-bit float, a `number` on the page.
 type f64 = number
 ```
 
+### i16
+
+A 16-bit signed integer, a `number` on the page.
+
+```ts
+type i16 = number
+```
+
 ### i32
 
 A 32-bit signed integer, a `number` on the page.
@@ -59,6 +69,14 @@ A 64-bit signed integer, a `bigint` on the page.
 
 ```ts
 type i64 = bigint
+```
+
+### i8
+
+An 8-bit signed integer, a `number` on the page.
+
+```ts
+type i8 = number
 ```
 
 ### integer

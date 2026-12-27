@@ -70,3 +70,10 @@ export const fakePage = () => {
   }
   return { device, gpu, canvas, runFrame }
 }
+
+/** Every settled promise's turn, a file's import included. */
+export const settle = async () => {
+  for (let i = 0; i < 20; i++) {
+    await new Promise(setImmediate)
+  }
+}

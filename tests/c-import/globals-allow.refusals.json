@@ -1,0 +1,6 @@
+[
+  {
+    "overrides": { "allow": ["zz_*", "xx_*"] },
+    "message": "\"allow\" glob \"xx_*\" matches no function the header declares, and no variable"
+  }
+]

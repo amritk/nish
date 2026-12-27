@@ -1,0 +1,26 @@
+{
+  "title": "Root",
+  "type": "object",
+  "properties": {
+    "a\u001b[31m\u202e\nb": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/A"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "k"
+      }
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

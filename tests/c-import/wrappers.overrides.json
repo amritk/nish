@@ -1,0 +1,8 @@
+{
+  "macros": {
+    "POOL_TAKE": "int(struct pool *, int)",
+    "POOL_RESET": "void(struct pool *)",
+    "ADD_ARG0": "int(int)",
+    "puts": "int(int)"
+  }
+}

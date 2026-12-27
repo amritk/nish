@@ -233,6 +233,8 @@ export const builtinCapability = (name: string): i32 => {
   if (
     name === "toI32" ||
     name === "toI64" ||
+    name === "toI8" ||
+    name === "toI16" ||
     name === "toU8" ||
     name === "toU16" ||
     name === "toU32" ||
@@ -247,6 +249,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "ctEq" ||
     name === "mulHigh" ||
     name === "mulHighIsNative" ||
+    name === "enumOrdinal" ||
+    name === "enumCount" ||
     name === "secureZero" ||
     name === "parseInt" ||
     name === "parseFloat" ||

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/N"
+    }
+  },
+  "x-nish": {
+    "coerce": true
+  },
+  "required": [
+    "a"
+  ],
+  "$defs": {
+    "N": {
+      "type": "string",
+      "pattern": "^x+$",
+      "default": "xx"
+    }
+  }
+}

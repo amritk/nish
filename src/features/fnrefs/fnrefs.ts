@@ -17,10 +17,12 @@ import { Scope } from "../../checker/symbols"
 import { T_ERROR, TypeTable } from "../../checker/types"
 import { BuildMode, hostVisible } from "../../checker/visibility"
 import { isGuardType } from "../parallel/parallel"
+import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
 import { unwrapParens } from "../../codegen/util"
+import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
 
 /** The refusal for a generic function named in a value position. */
 const genericReferenceMessage = (name: string): string =>
@@ -251,7 +253,8 @@ const closureSlotMessage = (name: string, shown: string): string =>
 /**
  * Whether the closure `fn`, lifted from `arrow`, fits its slots: at most
  * `CLOSURE_SLOTS` captures, each a value one slot holds. A function reference
- * is refused too, as it may itself become a closure wider than a slot.
+ * is refused too, as it may itself become a closure wider than a slot, and so
+ * is a `Dyn<I>`, which a later conversion may widen to a tag and a pointer.
  */
 const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean => {
   if (fn.captures.length > CLOSURE_SLOTS) {
@@ -274,9 +277,11 @@ const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean =
   return true
 }
 
-/** Whether one closure slot holds a capture of `type`: not a function reference, and no wider than 8 bytes. */
+/** Whether one closure slot holds a capture of `type`: no function reference or `Dyn<I>`, and no wider than 8 bytes. */
 const slotHolds = (ctx: CheckContext, type: i32): boolean =>
-  !ctx.table.isFnRef(ctx.table.stripNull(type)) && closureSlotFits(ctx.table.llvmType(type))
+  !ctx.table.isFnRef(ctx.table.stripNull(type)) &&
+  !ctx.table.isDyn(type) &&
+  closureSlotFits(ctx.table.llvmType(type))
 
 /**
  * `name` in a value position, where it names a top-level function: the
@@ -578,6 +583,24 @@ const paramList = (decl: Node): Node | null => {
 }
 
 /**
+ * Refuses each module `nish c-import` wrote for a target whose plain `char`
+ * has the other signedness (`src/tools/c-import/model.ts`).
+ */
+const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
+  if (mode.charSign.length === 0) {
+    return
+  }
+  for (const ctx of contexts) {
+    const source = ctx.program.source
+    const start = otherCharSignAt(source.text, mode.charSign)
+    if (start >= 0) {
+      const end = recordedEnd(source.text, start)
+      ctx.sink.report(source, start, end, charSignMessage(source.text.slice(start, end), mode.charSign))
+    }
+  }
+}
+
+/**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
  * point among them, or of a `declare function`, and a field of a class reachable from one is
@@ -588,8 +611,12 @@ const paramList = (decl: Node): Node | null => {
  * function parameter is bound at a call this compiler checked, so it is not
  * in scope, and neither is a `declare function`'s callback parameter, which
  * C is given an address for (WP66 S6).
+ *
+ * It is the pass that knows both the whole program and the build's target, so
+ * it also refuses a `c-import` module written for the other plain `char`.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
+  refuseCharSign(contexts, mode)
   const reached: i32[] = []
   for (const ctx of contexts) {
     const program = ctx.program
@@ -605,7 +632,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       const entry = program.isEntry && main !== null && sig === main
       if (
         !sig.definedIn(program.source) ||
-        sig.dispatcher ||
+        sig.isDispatcher() ||
         sig.compileTimeOnly() ||
         (!sig.foreign() && (!rootPackage || !hostVisible(mode, exported, entry)))
       ) {
@@ -622,16 +649,28 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }
+          // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
+          if (table.hasDyn) {
+            rejectDynAcrossAbi(
+              ctx,
+              sig.paramTypes[i],
+              `Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``,
+              at
+            )
+          }
           classesOf(table, sig.paramTypes[i], reached)
         }
         i = i + 1
       }
+      const returnAt =
+        sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
+          ? sig.decl.children[2]
+          : sig.decl
       if (holdsFnRef(table, sig.returnType)) {
-        const at =
-          sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
-            ? sig.decl.children[2]
-            : sig.decl
-        ctx.error(at, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+      }
+      if (table.hasDyn) {
+        rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
       }
       classesOf(table, sig.returnType, reached)
     }
@@ -707,7 +746,7 @@ export const escapeJoinMessage = (
  * being handed to `passedTo` (a parameter of a kind escape analysis does not
  * follow into a callee, such as a string), says so rather than claim a keep.
  */
-const keepText = (param: string, passedTo: string): string =>
+export const keepText = (param: string, passedTo: string): string =>
   passedTo !== ""
     ? `passes \`${param}\` to \`${passedTo}\`, which this compiler counts as keeping it`
     : `keeps \`${param}\``

@@ -53,25 +53,25 @@ function Item.constructor(this: Item, cost: i32): void -> @Item.constructor [con
 function doubled(xs: i32[]): i32[] -> @doubled
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$i32$i32$fn.14.doubled$arrow0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$i32$i32$fn.14.doubled$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:39 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.14.doubled$arrow0
 function costs(items: Item[]): i32[] -> @costs
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$$Item$i32$fn.12.costs$arrow0
-  pointer items: size=0 writesThrough=false captured=false
+  pointer items: size=0 writesThrough=true captured=false passedTo=nish.map$$Item$i32$fn.12.costs$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:41 map<Item, i32, (it) => ...> -> @nish.map$$Item$i32$fn.12.costs$arrow0
 function cheap(items: Item[]): Item[] -> @cheap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.filter$$Item$fn.12.cheap$arrow0
-  pointer items: size=0 writesThrough=false captured=false
+  pointer items: size=0 writesThrough=false captured=false passedTo=nish.filter$$Item$fn.12.cheap$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:42 filter<Item, (it) => ...> -> @nish.filter$$Item$fn.12.cheap$arrow0
 function odd(xs: i32[]): i32[] -> @odd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.filter$i32$fn.10.odd$arrow0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.filter$i32$fn.10.odd$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:35 filter<i32, (x) => ...> -> @nish.filter$i32$fn.10.odd$arrow0
 function main(): i32 -> @nish_main [exported entry]

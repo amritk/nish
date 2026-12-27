@@ -213,7 +213,7 @@ The prototype also showed that a wasm-host program with a `Map<string, V>` does 
   | React 19.3.1 | `renderToString` of a component reading `api.info.title` and `api.paths.size` | renders as it does from a plain object |
 
   Vue 3.6's Vapor mode shares the `@vue/reactivity` package that these rows measured, so it needs nothing different. S6 adds the flag that stops Vue from proxying views, and one change signal per document for edits.
-- **Other frameworks come through WP97's store.** [`wp97-web-frameworks.plan.md`](wp97-web-frameworks.plan.md) S6 builds a framework-neutral store with React, Vue and Solid bindings. S6's `subscribe` and `version` are the shape such a store reads, so this plan builds no binding of its own.
+- **Other frameworks come through WP97's store.** [`wp97-web-frameworks.plan.md`](wp97-web-frameworks.plan.md) S6 builds a framework-neutral store with React, Vue and Solid bindings. S6's `subscribe` and `version` are the shape such a store reads, so this plan builds no binding of its own. WP97 S13 and S14 replace that store with one over `nish/signals`; its hooks take any object with `value` and `subscribe`, which a view's change signal can give.
 
 ## JSON views S1 — A wasm32 program that hashes links and seeds its key from the host
 
@@ -251,7 +251,7 @@ With the import in the IR, only a program that seeds a key has it, and the impor
 
 - [`examples/break-web/help.ts`](../../examples/break-web/help.ts) and `docs/site/break/`: regenerate with `node examples/break-web/build.mjs`.
 - [`demos/manifest.json`](../../demos/manifest.json): regenerate with `node examples/gfx/demos/build.mjs`, because `runtime/page-gfx.mjs` changes.
-- `DECLARED` entries in [`tests/nish-cmp.js`](../../tests/nish-cmp.js): one for each wasm32 corpus program whose IR moves, and a `file: "exit"` entry for each that flips from refused to compiling.
+- `DECLARED` entries in a file of its own under [`tests/nish-cmp/`](../../tests/nish-cmp/README.md): one for each wasm32 corpus program whose IR moves, and a `file: "exit"` entry for each that flips from refused to compiling.
 
 No runtime C file changes, so no `.text` budget moves.
 
@@ -518,7 +518,7 @@ One runner replaces `cli.mjs`, `browser.mjs` and `table/run.mjs`: `node build/js
 - Borrowing wasm memory instead of copying the table. That is the caller-owned result in [`wp30-bytes-interop.plan.md`](wp30-bytes-interop.plan.md), which would apply here unchanged.
 - A tagged union as the root of a table (`jsonDecodeUnion`). A class with a union field works.
 - N-API (`--emit-napi`). A native addon can hand JS the object graph directly.
-- Bindings for Svelte, Solid, Angular and other frameworks. WP97 S6's store carries views to them.
+- Bindings for Svelte, Solid, Angular and other frameworks. WP97's store carries views to them (S6 today, S13 once it lands).
 
 ## Tests
 

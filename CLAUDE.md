@@ -13,7 +13,7 @@ only the guide your task touches; the rules there are authoritative:
 | add a construct | [`.claude/architecture.md`](.claude/architecture.md) |
 | copy or port code in | [`.claude/licensing.md`](.claude/licensing.md) |
 | work in `std/crypto`, `std/net` or `docs/security/` | [`docs/security/README.md`](docs/security/README.md) |
-| change what `src/` emits, accepts or refuses, or change any `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in `tests/nish-cmp.js`, the pins a PR lists, the `std/` line pins |
+| change what `src/` emits, accepts or refuses, or change any `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in a file of its own under `tests/nish-cmp/`, the pins a PR lists, the `std/` line pins |
 | edit a walk in `src/emit-ts/` | selfhost.md → ["Soundness rules that review keeps missing"](.claude/selfhost.md#soundness-rules-that-review-keeps-missing) |
 | add a diagnostic code, an error path or a gfx check, or change a diagnostic message | testing.md → ["What every construct ships with"](.claude/testing.md#what-every-construct-ships-with) |
 | write that code allocates nothing | testing.md → ["The performance gate"](.claude/testing.md#the-performance-gate) |
@@ -34,16 +34,30 @@ only the guide your task touches; the rules there are authoritative:
 
 Locally, before pushing: `npm run check`, `npm run lint`, and
 `node tests/run.js <filter>` for every section or program the change touches;
-a change to `src/` adds `node tests/run.js performance` and
+a change to `src/` adds `node tests/run.js selfhost` (the performance ratchet
+is in it, not in `performance`) and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
-fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
-`test (…, shard N/9)` row green on the current head, each shard's summary read
-for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). A PR
-that changes only CI's own files runs just the sections that read them, in
-shard 1, and that is its gate. Run
+fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The gate is CI**: `ci-gate`
+is green on the current head, with each `test (…, shard N/9)` row's summary read
+for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). CI
+runs the sections, cases and link programs a changed file needs, on one to
+nine shards or none, and the step summary of `scope` says what each file
+selected. That leans to less: the Release PR's run holds the rest, and the
+`ci:full` label asks for everything. Run
 the whole `npm test` locally only when the change is to the suite itself
-(`tests/run.js`'s structure, `tests/pool.js`) or CI cannot answer (a fork PR),
-and say so in the PR body.
+(`tests/run.js`, `tests/pool.js`, the harness in `tests/suite/`) or CI cannot answer (a fork PR),
+and say so in the PR body; `ci:local`, next, is the one other local run of it.
+
+**`npm run ci:local` comes last, before every push to a pull request, in a
+cloud session too**: on a finished, clean commit that is not pushed yet. The
+exceptions are few
+([when not to run it](.claude/testing.md#a-receipt-from-cilocal)): in a cloud
+session, a change that still selects the whole suite is one. It runs the
+`test` job's work here and amends that commit with a `Checked-Locally:` trailer,
+so CI's `test` job does not repeat it; every other job still runs. Any commit
+added after it, a merge of `main` included, needs a new run. Never write the
+trailer by hand: it records that the checks ran, and is no way round one that
+fails.
 
 **`npm run lint` is not CI's lint job.** Before pushing, also run
 `npm run lint:dead` and `node docs/check-links.mjs` (the job's full list is in
@@ -108,12 +122,13 @@ reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
 
 **There is one compiler, in `src/`, built by the seed** (the last release, in
 `build/seed/`). `src/` may not *use* a new construct or builtin until the next
-release ships it — the rolling freeze, checked by CI's `bootstrap` job. Run
+release ships it — the rolling freeze: CI's `test` job builds `src/` with the
+seed, and so does its `bootstrap` job on the Release PR. Run
 `bash scripts/fetch-seed.sh --force` if the seed may be stale. A change to
-`src/` also runs `node tests/run.js wasi` and `node tests/run.js performance`
+`src/` also runs `node tests/run.js wasi` and `node tests/run.js selfhost`
 before it is pushed (read the `wasi` skip line; it needs
 `WASI_SYSROOT=/usr`): a new index in `src/` the prover cannot discharge is an
-NL9007 warning, and that run's ratchet fails on it. A change to `runtime/*.c`
+NL9007 warning, and the performance ratchet in `selfhost` fails on it. A change to `runtime/*.c`
 runs `node tests/run.js c-symbols`, which fails on a new libc call until
 `src/capabilities/c-symbols.ts` reserves it (`.claude/selfhost.md` →
 ["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). Each
@@ -137,14 +152,24 @@ conflict-resolved by hand.** Read the diff.
 | `src/`, `std/`, a positive `tests/cases/*.ts`, a `bench/*.ts` or a `bench/<dir>/main.ts` (`tests/self/corpus.js` walks one level: a deeper program has no golden) | `node tests/self/goldens.js --update` (`--seed build/seed/bin/nish` without `build/nish`), which rewrites `tests/self/goldens/checked/`, one file per module | stale goldens fail the suite |
 | a new positive `tests/cases/*` | also `node tests/differential/goldens.js --update`, in the same commit | `differential: the frozen rewrites` fails |
 | `std/`, `runtime/nish.d.ts` or `docs/LANGUAGE.md` | `node scripts/gen-reference.mjs`, for `docs/reference/` and its routes in `scalar.config.json` | CI's `--check` fails on a stale, extra or hand-edited page ([`docs/README.md`](docs/README.md#the-library-reference)) |
-| `nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`, `runtime/page*.mjs`, or a `std/` module `examples/break-web/game.ts` reaches through its imports (a doc comment counts: the manifest hashes the file), or a merge of `main` that touches one | `node examples/break-web/build.mjs`, for `examples/break-web/help.ts` and `docs/site/break/`; its `--check` before pushing any `std/` or `runtime/` change | `--check` fails |
+| `nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`, `runtime/page*.mjs`, or a `std/` module `examples/break-web/game.ts` reaches through its imports (a doc comment counts: the manifest hashes the file), or a merge of `main` that touches one | `node examples/break-web/build.mjs`, for `docs/site/break/`; its `--check` before pushing any `std/` or `runtime/` change | `--check` fails |
 | codegen that `docs/IR_COOKBOOK.md` shows | `NISH=build/nish bash docs/cookbook/regen.sh`; its `--check` before pushing a `src/` change | CI's `examples` job is red with every example passing |
 | `runtime/nish.h`, `runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`, `runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`, `scripts/build.sh` or a demo's sources | `node examples/gfx/demos/build.mjs`, for `demos/manifest.json` (`--check` exits 0) | the `gfx-demos` section of a `test` shard is red (`node tests/run.js gfx-demos`) |
 
-**Merge `main` on a conflict, just before merging, and after any `src/` or
-`std/` change lands on `main`**, even with no textual conflict; at no other
-time. Use `npm run sync-main`: it merges, regenerates the goldens and stages
-them without committing. A sync can stale a fact the branch pins: after it, run
+**Merge `main` on a conflict, and otherwise only when both of these hold**, just
+before merging the PR:
+
+- the PR changes `src/`, `std/`, `tests/cases/` or a golden
+  (`tests/self/goldens/`, `tests/differential/goldens/`), and
+- `main` has gained a `src/` or `std/` change since the PR's green CI run was
+  created: after a `git fetch`, `git log --since=<the run's created_at>
+  origin/main -- src std` prints a commit.
+
+Two such changes can move one golden without a textual conflict. Every other PR
+merges on green, however far `main` has moved
+([why](docs/wp10-ci.md#what-runs-when)). Use `npm run sync-main`: it merges,
+regenerates the goldens and stages them without committing. A sync can stale a
+fact the branch pins: after it, run
 `node scripts/gen-diagnostic-codes.mjs --check` (a code the branch adds may now
 be taken). Details: selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens).
 
@@ -168,11 +193,12 @@ Every call re-reads the whole context, so cost is context size × calls.
 
 - **One deliverable per session.** Asked for a new, separate one after
   shipping, offer a short handoff for a fresh session instead.
-- **CI runs the full suite, not the session.** Unsharded, `npm test` takes 40
-  to 70 minutes in a 4-core cloud session; CI's `test` job runs all of it in
-  nine cost-dealt shards on every push (about 10 minutes wall). Run the
-  targeted sections in the [definition of done](#definition-of-done) and let
-  the shards answer for the rest.
+- **`npm run ci:local` runs the suite's part, once, and CI takes its word.**
+  While you work, run the targeted sections in the
+  [definition of done](#definition-of-done); run `ci:local` when the commit is
+  finished, not after each edit. Where that section rules it out, let CI's
+  shards answer. Unsharded, `npm test` takes 40 to 70 minutes in a 4-core cloud
+  session.
 - **Wait for a long run without polling.** Commit first, start it once in the
   background with output to a file, and end the turn. No `sleep` loops, no
   scheduled check-ins on a local run (an open PR does get one: `AGENTS.md` →
@@ -240,7 +266,7 @@ Tests: tests/cases/arr_alias_domains
   the body in public notes.
 - Only conventional subjects become entries; `pr-title.yml` checks the PR
   title, which a squash merge lands.
-- **A squash subject keeps the PR's release-note words.** `tests/nish-cmp.js`
+- **A squash subject keeps the PR's release-note words.** `tests/nish-cmp/`
   `DECLARED` entries match their `changelog` text against `CHANGELOG.md` and
   the pending notes, so the subject must contain every `changelog:` string
   the PR adds, verbatim: read them from the diff before writing it.

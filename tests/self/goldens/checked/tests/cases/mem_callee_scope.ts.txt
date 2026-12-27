@@ -57,9 +57,9 @@ function List.tail(this: List, x: Element | null, y: Element | null, z: Element 
   escaping: z
   calls: List.isShorterThan List.tail nish_panic
   pointer this: size=0 writesThrough=false captured=false passedTo=List.isShorterThan#0 List.tail#0 List.tail#0 List.tail#0 List.tail#0
-  pointer x: size=16 writesThrough=true captured=true passedTo=List.isShorterThan#2 List.tail#3 List.tail#2
-  pointer y: size=16 writesThrough=true captured=true passedTo=List.isShorterThan#1 List.tail#2 List.tail#3
-  pointer z: size=16 writesThrough=true captured=true passedTo=List.tail#3 List.tail#2
+  pointer x: size=16 writesThrough=true captured=true passedTo=List.isShorterThan#2 List.tail#3 List.tail#2 List.tail#2 List.tail#3
+  pointer y: size=16 writesThrough=true captured=true passedTo=List.isShorterThan#1 List.tail#2 List.tail#1 List.tail#3 List.tail#3
+  pointer z: size=16 writesThrough=true captured=true passedTo=List.tail#3 List.tail#1 List.tail#2 List.tail#2
   stackSites=0 stackLocals=0
   callee +0:9 List.isShorterThan -> @List.isShorterThan
   callee +4:14 List.tail -> @List.tail

@@ -118,6 +118,12 @@ export class Options {
    * a build that is its own final link sees every call its exports receive.
    */
   link: string
+  /**
+   * `--lib`: `static` or `shared` when `--link` names a library, or the empty
+   * string. Then `link` above stays empty: a host this build never sees calls
+   * the exports, so the build is an open one, as an IR-only one is.
+   */
+  lib: string
   profile: string
   /**
    * The directory holding `scripts/`, `runtime/` and `std/`, as the driver
@@ -331,6 +337,13 @@ export class Options {
    */
   panicSites: boolean
   /**
+   * WP59 S3: `--memories 1|2`, the wasm memories a page module links with;
+   * 0 when unset, which leaves it to `crossesMemories` (two for a
+   * freestanding wasm compile without `--threads`, as `--profile wasm-host`
+   * links by default). 1 is the Safari fallback.
+   */
+  memories: i32
+  /**
    * WP55: the root storage of the whole program, by symbol, in module order,
    * for a build that makes a page module. The module declaring the first one
    * writes `nish_root_keep`, which hands every root's table to the runtime.
@@ -400,6 +413,7 @@ export class Options {
     this.emitNapiAsync = ""
     this.emitTs = ""
     this.link = ""
+    this.lib = ""
     this.profile = "speed"
     this.packageRoot = ""
     this.json = false
@@ -427,6 +441,7 @@ export class Options {
     this.sandboxCapabilities = 0
     this.sandboxNetRings = 0
     this.panicSites = false
+    this.memories = 0
     this.rootSymbols = []
     this.holdsRoots = false
     this.sandboxRead = []

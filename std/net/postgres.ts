@@ -117,9 +117,11 @@
  *  (a `text[]` or a multi-dimensional one among them).
  *
  * **Authentication.** SCRAM-SHA-256 (RFC 5802, RFC 7677) or none (`trust`), the
- * key derivation and proofs from `nish/crypto/scram`. The password arrives as a `Secret<u8[]>`; the connection keeps a copy in a holder
- * that is wiped as soon as the proof is computed, or when the connection fails
- * or is disposed. The server's signature is checked in constant time before
+ * key derivation and proofs from `nish/crypto/scram`, or, for the connections
+ * of `nish/net/postgres-async`, from hashers the pool keeps, which compute the
+ * same bytes. The password arrives as a `Secret<u8[]>`; a `PgConnection` keeps a
+ * copy in a holder that is wiped as soon as the proof is computed, or when the
+ * connection fails or is disposed. The server's signature is checked in constant time before
  * `AuthenticationOk` is believed, and an `AuthenticationOk` that skips the end
  * of an exchange SCRAM began is refused.
  *
@@ -217,15 +219,18 @@ import {
   setI32BE,
   setI64BE,
   setU16BE,
+  tryCopyBytes,
 } from "nish/bytes"
-import { base64StdPadDecode, base64StdPadEncode } from "nish/crypto/base64url"
-import { timingSafeEqual } from "nish/crypto/ct"
+import { base64StdPadDecode, base64StdPadEncode, base64StdPadEncodeInto } from "nish/crypto/base64url"
+import { ditEnter, ditLeave, timingSafeEqual } from "nish/crypto/ct"
+import { hmacCopySha256 } from "nish/crypto/hmac"
 import {
   scramSha256ClientProof,
   scramSha256SaltedPassword,
   scramSha256ServerSignature,
 } from "nish/crypto/scram"
-import { Secret, expose, secret, wipe } from "nish:secret"
+import { SHA256_BLOCK, SHA256_SIZE, Sha256 } from "nish/crypto/sha256"
+import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 import { urlDecode } from "nish/net/url"
 
 /** `next()` needs more input before it can say anything. */
@@ -351,6 +356,8 @@ const PG_RBRACE: i32 = 125
 const PG_PROTOCOL: i32 = 196608
 // The bytes of the client nonce, which base64 spells in 24 characters.
 const PG_NONCE_BYTES: i32 = 18
+// A 32-byte ClientProof in padded base64.
+const PG_PROOF_FILLER: string = "============================================"
 // What a bind's end (Bind's result formats, then Execute: 2 + 10) and a Sync (5)
 // take: kept free under `maxOutput` by every other builder call, so that
 // `bindEnd()` and `sync()` are never refused for room.
@@ -415,7 +422,8 @@ export class PgConfig {
   maxOutput: i32 = 1048576
   /**
    * Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE`
-   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target.
+   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a
+   * value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`.
    */
   tls: i32 = 0
   /**
@@ -698,6 +706,691 @@ const pgBytesAre = (b: u8[], start: i32, length: i32, text: string): boolean => 
     k++
   }
   return true
+}
+
+// --- The handshake -------------------------------------------------------------
+
+// What `PgConnection` and `PgHandshake` both send and check. No function here
+// stores what it allocates, so a caller's scope gives it back.
+
+/** Panics on a config `pgCheckConfig` refuses, or one that asks for TLS. */
+const pgCheckStartup = (config: PgConfig): void => {
+  pgCheckConfig(config)
+  if (config.tls !== PG_TLS_DISABLE) {
+    panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
+  }
+}
+
+/** Writes `v` at `at`, big-endian. */
+const pgSetI32 = (out: u8[], at: i32, v: i32): void => {
+  // Every caller made the four bytes first; the test states that for the prover.
+  if (at < 0 || at > toI32(out.length) - 4) {
+    return
+  }
+  setI32BE(out, at, v)
+}
+
+/**
+ * One message: `type`, unless it is 0 (a startup message has none), the length
+ * word, then the bytes of `body`. Every byte is pushed here and not by a
+ * helper given the array: the arena analysis counts a push into a parameter
+ * as a store, which would keep the memory of the whole handshake.
+ */
+const pgMessage = (type: i32, body: string): u8[] => {
+  const out: u8[] = []
+  if (type !== 0) {
+    out.push(toU8(type))
+  }
+  const at: i32 = toI32(out.length)
+  for (let i: i32 = 0; i < 4; i++) {
+    out.push(0)
+  }
+  const n: i32 = toI32(body.length)
+  for (let i: i32 = 0; i < n; i++) {
+    out.push(toU8(body.charCodeAt(i)))
+  }
+  pgSetI32(out, at, toI32(out.length) - at)
+  return out
+}
+
+/** StartupMessage: the role, the database, and the settings `pgCheckStatus` holds the server to. */
+const pgStartupMessage = (config: PgConfig): u8[] => {
+  const database: string = config.database.length > 0 ? `database\0${config.database}\0` : ""
+  const name: string =
+    config.applicationName.length > 0 ? `application_name\0${config.applicationName}\0` : ""
+  const options: string = config.options.length > 0 ? `options\0${config.options}\0` : ""
+  // The first four bytes are the protocol version's, each parameter is a name
+  // and a value, both NUL-terminated, and a NUL ends the list.
+  const out: u8[] = pgMessage(
+    0,
+    `\0\0\0\0user\0${config.user}\0${database}client_encoding\0UTF8\0DateStyle\0ISO\0TimeZone\0UTC\0${name}${options}\0`
+  )
+  pgSetI32(out, 4, PG_PROTOCOL)
+  return out
+}
+
+/** The length of `[body, end)`, or -1 when they are out of order: a parsed message's never are, and the test states that for the prover. */
+const pgSpan = (body: i32, end: i32): i32 => (body < 0 || end < body ? -1 : end - body)
+
+/** 'S': checks a ParameterStatus, a name and a value, against the settings the startup message asked for. */
+const pgCheckStatus = (b: u8[], body: i32, end: i32): i32 => {
+  const nameEnd: i32 = pgFind(b, body, end, 0)
+  // pgFind answers inside `[body, end]`; the test states that bound for the prover.
+  if (body < 0 || nameEnd < 0 || nameEnd < body || nameEnd >= end) {
+    return PG_ERR_FRAME
+  }
+  const value: i32 = nameEnd + 1
+  const valueEnd: i32 = end < 1 ? -1 : end - 1
+  if (valueEnd < 0 || valueEnd < value || pgFind(b, value, end, 0) !== valueEnd) {
+    return PG_ERR_FRAME
+  }
+  const nameLength: i32 = nameEnd - body
+  const valueLength: i32 = valueEnd - value
+  if (pgBytesAre(b, body, nameLength, "client_encoding")) {
+    return pgBytesAre(b, value, valueLength, "UTF8") ? PG_ERR_NONE : PG_ERR_ENCODING
+  }
+  if (pgBytesAre(b, body, nameLength, "DateStyle")) {
+    // "ISO, MDY": the output style comes first, the input order after the comma.
+    if (valueLength < 3 || !pgBytesAre(b, value, 3, "ISO")) {
+      return PG_ERR_SETTING
+    }
+    // A longer value runs past its fourth byte; the window test states that bound for the prover.
+    if (valueLength > 3 && (value > toI32(b.length) - 4 || toI32(b[value + 3]) !== PG_COMMA)) {
+      return PG_ERR_SETTING
+    }
+    return PG_ERR_NONE
+  }
+  if (pgBytesAre(b, body, nameLength, "TimeZone") && !pgBytesAre(b, value, valueLength, "UTC")) {
+    return PG_ERR_SETTING
+  }
+  return PG_ERR_NONE
+}
+
+/**
+ * Whether the authentication request `code`, with `size` bytes of data, may
+ * come in `state`; `unproven` while a ServerSignature is still owed, which
+ * AuthenticationOk may not skip.
+ */
+const pgCheckAuth = (state: i32, code: i32, unproven: boolean, size: i32): i32 => {
+  if (code === 0) {
+    // AuthenticationOk: without a password, or after the server proved it knows it.
+    if (state === PG_STATE_SCRAM_FIRST || (state === PG_STATE_SCRAM_FINAL && unproven)) {
+      return PG_ERR_SCRAM
+    }
+    return size === 0 ? PG_ERR_NONE : PG_ERR_FRAME
+  }
+  if (
+    (code === 10 && state === PG_STATE_AUTH) ||
+    (code === 11 && state === PG_STATE_SCRAM_FIRST) ||
+    (code === 12 && state === PG_STATE_SCRAM_FINAL)
+  ) {
+    return PG_ERR_NONE
+  }
+  if (state === PG_STATE_AUTH && code !== 10 && code !== 11 && code !== 12) {
+    return PG_ERR_AUTH_UNSUPPORTED
+  }
+  return PG_ERR_UNEXPECTED
+}
+
+/** AuthenticationSASL: the mechanisms, each NUL-terminated, then a 0; SCRAM-SHA-256 must be among them. */
+const pgScramOffered = (b: u8[], body: i32, end: i32): i32 => {
+  if (body < 0 || end < 0 || end < body || end > toI32(b.length)) {
+    return PG_ERR_FRAME
+  }
+  let offered: boolean = false
+  let p: i32 = body
+  while (true) {
+    if (p < 0 || p >= end || p >= toI32(b.length)) {
+      return PG_ERR_FRAME
+    }
+    if (toI32(b[p]) === 0) {
+      if (p !== end - 1) {
+        return PG_ERR_FRAME
+      }
+      break
+    }
+    const nameEnd: i32 = pgFind(b, p, end, 0)
+    if (nameEnd < 0 || nameEnd < p || nameEnd >= end) {
+      return PG_ERR_FRAME
+    }
+    if (pgBytesAre(b, p, nameEnd - p, "SCRAM-SHA-256")) {
+      offered = true
+    }
+    p = nameEnd + 1
+  }
+  return offered ? PG_ERR_NONE : PG_ERR_AUTH_UNSUPPORTED
+}
+
+/**
+ * client-first-message-bare. The nonce is bytes rather than a `string`: the
+ * arena analysis takes a `string` handed on through two calls for one that is
+ * stored, which would keep the memory of the whole handshake.
+ */
+const pgScramFirstBare = (clientNonce: u8[]): string =>
+  `n=,r=${String.fromBytes(clientNonce, 0, toI32(clientNonce.length))}`
+
+/**
+ * SASLInitialResponse: the mechanism, then client-first-message, `n,,` and
+ * the bare part. PostgreSQL takes the user from the startup message, so the
+ * SCRAM user name is empty (§53.3.1).
+ */
+const pgScramFirstMessage = (clientNonce: u8[]): u8[] => {
+  const first: string = `n,,${pgScramFirstBare(clientNonce)}`
+  const out: u8[] = pgMessage(PG_FE_PASSWORD, `SCRAM-SHA-256\0\0\0\0\0${first}`)
+  // The length of what follows it, after the type, the length word and the name.
+  pgSetI32(out, 19, toI32(first.length))
+  return out
+}
+
+/** Zeroes a hasher that absorbed key material. */
+const pgWipeHasher = (h: Sha256): void => {
+  wipe(h.state)
+  wipe(h.block)
+  wipe(h.schedule)
+}
+
+/** `password` keys `scratch`; a function of its own so that `exposeWith` can call it. */
+const pgScramKey = (password: u8[], scratch: PgScramScratch): boolean => scratch.key(password)
+
+/**
+ * The client's side of SCRAM-SHA-256 (RFC 5802 §3) over hashers and buffers
+ * made once: the answers of `nish/crypto/scram`, whose functions make their
+ * hashers in each call, memory a loop in `main` never gives back. It holds
+ * key material only inside `prove`, which never awaits and wipes all of it
+ * before it returns, so one scratch may serve every handshake of a pool.
+ * @internal Used by `PgAsyncPool` in std/net/postgres-async.ts.
+ */
+export class PgScramScratch {
+  // Never fed: what every computation starts from.
+  private readonly fresh: Sha256 = new Sha256()
+  // The two hashers of an HMAC, keyed by `key`: its inner pad, then its outer one.
+  private readonly inner: Sha256 = new Sha256()
+  private readonly outer: Sha256 = new Sha256()
+  private readonly work: Sha256 = new Sha256()
+  private readonly pad: u8[] = new Array<u8>(SHA256_BLOCK)
+  private readonly digest: u8[] = new Array<u8>(SHA256_SIZE)
+  private readonly salted: u8[] = new Array<u8>(SHA256_SIZE)
+  private readonly round: u8[] = new Array<u8>(SHA256_SIZE)
+  private readonly clientKey: u8[] = new Array<u8>(SHA256_SIZE)
+
+  /**
+   * Writes ClientProof over `authMessage` into `proof` and ServerSignature
+   * into `signature`, 32 bytes each.
+   * @returns False when a hasher refused a window, which these sizes never
+   *   make it do; both arrays are then to be dropped.
+   */
+  prove(
+    password: Secret<u8[]>,
+    salt: u8[],
+    iterations: i32,
+    authMessage: u8[],
+    proof: u8[],
+    signature: u8[]
+  ): boolean {
+    // Data-independent timing, as `nish/crypto/hmac` runs its own computations.
+    const entered: boolean = ditEnter()
+    const made: boolean =
+      exposeWith(password, this, pgScramKey) &&
+      this.derive(salt, iterations) &&
+      this.sign(authMessage, proof, signature)
+    ditLeave(entered)
+    pgWipeHasher(this.inner)
+    pgWipeHasher(this.outer)
+    pgWipeHasher(this.work)
+    wipe(this.digest)
+    wipe(this.salted)
+    wipe(this.round)
+    wipe(this.clientKey)
+    return made
+  }
+
+  /** Keys the HMAC with `key`, by its SHA-256 when it is longer than a block. */
+  key(key: u8[]): boolean {
+    const pad: u8[] = this.pad
+    pad.fill(0)
+    let taken: boolean = true
+    if (toI32(key.length) > SHA256_BLOCK) {
+      hmacCopySha256(this.fresh, this.work)
+      taken = this.work.updateAll(key) && this.work.digestInto(pad, 0)
+    } else {
+      for (let i: i32 = 0; i < toI32(key.length) && i < toI32(pad.length); i++) {
+        pad[i] = key[i]
+      }
+    }
+    for (let i: i32 = 0; i < toI32(pad.length); i++) {
+      pad[i] = pad[i] ^ 0x36
+    }
+    hmacCopySha256(this.fresh, this.inner)
+    taken = this.inner.updateAll(pad) && taken
+    // From the inner pad to the outer one, 0x5c.
+    for (let i: i32 = 0; i < toI32(pad.length); i++) {
+      pad[i] = pad[i] ^ 0x6a
+    }
+    hmacCopySha256(this.fresh, this.outer)
+    taken = this.outer.updateAll(pad) && taken
+    wipe(pad)
+    return taken
+  }
+
+  /** The HMAC of `data` then `more` under the current key, into `out`, which may be `data`. */
+  private tag(data: u8[], more: u8[], out: u8[]): boolean {
+    hmacCopySha256(this.inner, this.work)
+    if (!this.work.updateAll(data) || !this.work.updateAll(more) || !this.work.digestInto(this.digest, 0)) {
+      return false
+    }
+    hmacCopySha256(this.outer, this.work)
+    return this.work.updateAll(this.digest) && this.work.digestInto(out, 0)
+  }
+
+  /** SaltedPassword: PBKDF2-HMAC-SHA-256, for one 32-byte block. */
+  private derive(salt: u8[], iterations: i32): boolean {
+    const none: u8[] = []
+    // INT(1), the number of the only block.
+    const index: u8[] = [0, 0, 0, 1]
+    if (!this.tag(salt, index, this.round)) {
+      return false
+    }
+    this.salted.fill(0)
+    for (let c: i32 = 0; c < iterations; c++) {
+      // The first round is above; each one after it is the HMAC of the last.
+      if (c > 0 && !this.tag(this.round, none, this.round)) {
+        return false
+      }
+      for (let i: i32 = 0; i < toI32(this.salted.length) && i < toI32(this.round.length); i++) {
+        this.salted[i] = this.salted[i] ^ this.round[i]
+      }
+    }
+    return true
+  }
+
+  /** ClientKey, StoredKey and ServerKey from `salted`, and what each signs. */
+  private sign(authMessage: u8[], proof: u8[], signature: u8[]): boolean {
+    const none: u8[] = []
+    if (!this.key(this.salted) || !this.tag(pgBytesOf("Client Key"), none, this.clientKey)) {
+      return false
+    }
+    // ServerKey, in `round`.
+    if (!this.tag(pgBytesOf("Server Key"), none, this.round)) {
+      return false
+    }
+    if (!this.key(this.round) || !this.tag(authMessage, none, signature)) {
+      return false
+    }
+    // StoredKey, then ClientSignature over it, both in `round`.
+    hmacCopySha256(this.fresh, this.work)
+    if (
+      !this.work.updateAll(this.clientKey) ||
+      !this.work.digestInto(this.round, 0) ||
+      !this.key(this.round) ||
+      !this.tag(authMessage, none, this.round)
+    ) {
+      return false
+    }
+    for (
+      let i: i32 = 0;
+      i < toI32(proof.length) && i < toI32(this.clientKey.length) && i < toI32(this.round.length);
+      i++
+    ) {
+      proof[i] = this.clientKey[i] ^ this.round[i]
+    }
+    return true
+  }
+}
+
+/**
+ * The iteration count of AuthenticationSASLContinue, whose data is
+ * server-first-message, exactly `r=`, `s=`, `i=` in that order, or -1, for
+ * `PG_ERR_SCRAM`, when anything but its salt refuses the message.
+ */
+const pgScramIterations = (config: PgConfig, clientNonce: u8[], b: u8[], body: i32, end: i32): i32 => {
+  if (body < 0 || end < 0 || end < body || end > toI32(b.length)) {
+    return -1
+  }
+  // Each comma lies inside the body, the salt's after the nonce's, so every
+  // position below is inside the body; the tests state that for the prover.
+  const nonceEnd: i32 = pgFind(b, body, end, 44)
+  if (nonceEnd < 0 || nonceEnd < body || nonceEnd >= end || body > toI32(b.length) - 2) {
+    return -1
+  }
+  const saltStart: i32 = nonceEnd + 1
+  const saltEnd: i32 = pgFind(b, saltStart, end, 44)
+  if (
+    saltEnd < 0 ||
+    saltEnd < saltStart ||
+    saltEnd >= end ||
+    !pgBytesAre(b, body, 2, "r=") ||
+    !pgBytesAre(b, saltStart, 2, "s=") ||
+    end - saltEnd < 4 ||
+    !pgBytesAre(b, saltEnd + 1, 2, "i=")
+  ) {
+    return -1
+  }
+  // The nonce extends ours with printable characters other than a comma.
+  const ours: i32 = toI32(clientNonce.length)
+  const nonceAt: i32 = body + 2
+  const sent: string = String.fromBytes(clientNonce, 0, ours)
+  if (ours < 0 || nonceEnd - nonceAt <= ours || !pgBytesAre(b, nonceAt, ours, sent)) {
+    return -1
+  }
+  // Both lie before a comma inside the body, so they fit an `i32`.
+  const nonceStart: i32 = toI32(toI64(nonceAt) + toI64(ours))
+  const digitsStart: i32 = toI32(toI64(saltEnd) + toI64(3))
+  if (nonceStart < 0) {
+    return -1
+  }
+  for (let i: i32 = nonceStart; i < nonceEnd && i < toI32(b.length); i++) {
+    const c: i32 = toI32(b[i])
+    if (c < 33 || c > 126) {
+      return -1
+    }
+  }
+  if (digitsStart < 0) {
+    return -1
+  }
+  let iterations: i32 = 0
+  for (let i: i32 = digitsStart; i < end && i < toI32(b.length); i++) {
+    const d: i32 = toI32(b[i]) - 48
+    if (d < 0 || d > 9 || iterations > config.maxIterations) {
+      return -1
+    }
+    // The digits are bounded by `PG_MAX_ITERATIONS` (written out so the prover sees it), so this fits.
+    if (iterations < 0 || iterations > 214748363) {
+      return -1
+    }
+    iterations = iterations * 10 + d
+  }
+  if (iterations < config.minIterations || iterations > config.maxIterations) {
+    return -1
+  }
+  return iterations
+}
+
+/** The salt of a message `pgScramIterations` accepted, or `null` when it is empty or not base64. */
+const pgScramSalt = (b: u8[], body: i32, end: i32): u8[] | null => {
+  const nonceEnd: i32 = pgFind(b, body, end, 44)
+  if (nonceEnd < 0 || nonceEnd >= end) {
+    return null
+  }
+  const saltEnd: i32 = pgFind(b, nonceEnd + 1, end, 44)
+  if (saltEnd < 0 || saltEnd >= end) {
+    return null
+  }
+  const salt: u8[] | null = base64StdPadDecode(
+    String.fromBytes(b, toI32(toI64(nonceEnd) + toI64(3)), saltEnd)
+  )
+  return salt === null || salt.length === 0 ? null : salt
+}
+
+/** client-final-message-without-proof for a message `pgScramIterations` accepted. */
+const pgScramWithoutProof = (b: u8[], body: i32, end: i32): string =>
+  `c=biws,${String.fromBytes(b, body, pgFind(b, body, end, 44))}`
+
+/** AuthMessage for a message `pgScramIterations` accepted. */
+const pgScramAuthMessage = (clientNonce: u8[], b: u8[], body: i32, end: i32): u8[] =>
+  pgBytesOf(
+    `${pgScramFirstBare(clientNonce)},${String.fromBytes(b, body, end)},${pgScramWithoutProof(b, body, end)}`
+  )
+
+/** SASLResponse: client-final-message with `proof`, whose base64 goes on the wire and so is no secret. */
+const pgScramProofMessage = (proof: u8[], b: u8[], body: i32, end: i32): u8[] => {
+  // Written over a filler of the same length, which ends the message.
+  const out: u8[] = pgMessage(PG_FE_PASSWORD, `${pgScramWithoutProof(b, body, end)},p=${PG_PROOF_FILLER}`)
+  base64StdPadEncodeInto(proof, 0, SHA256_SIZE, out, toI32(toI64(out.length) - toI64(PG_PROOF_FILLER.length)))
+  return out
+}
+
+/**
+ * The answer to AuthenticationSASLContinue, with the ServerSignature to
+ * expect written into `signature`, or `null`, for `PG_ERR_SCRAM`, when the
+ * message is refused; `signature` is then the caller's to wipe.
+ */
+const pgScramFinalMessage = (
+  config: PgConfig,
+  scratch: PgScramScratch,
+  password: Secret<u8[]>,
+  clientNonce: u8[],
+  b: u8[],
+  body: i32,
+  end: i32,
+  signature: u8[]
+): u8[] | null => {
+  const iterations: i32 = pgScramIterations(config, clientNonce, b, body, end)
+  const salt: u8[] | null = iterations < 0 ? null : pgScramSalt(b, body, end)
+  if (salt === null) {
+    return null
+  }
+  const authMessage: u8[] = pgScramAuthMessage(clientNonce, b, body, end)
+  const proof: u8[] = new Array<u8>(SHA256_SIZE)
+  const answer: u8[] | null = scratch.prove(password, salt, iterations, authMessage, proof, signature)
+    ? pgScramProofMessage(proof, b, body, end)
+    : null
+  wipe(proof)
+  return answer
+}
+
+/** AuthenticationSASLFinal: exactly `v=` and the ServerSignature, compared with `expected` in constant time. */
+const pgScramVerify = (b: u8[], body: i32, end: i32, expected: u8[]): i32 => {
+  if (body < 0 || end < 0 || end - body < 2 || !pgBytesAre(b, body, 2, "v=")) {
+    return PG_ERR_SCRAM
+  }
+  const signature: u8[] | null = base64StdPadDecode(String.fromBytes(b, toI32(toI64(body) + toI64(2)), end))
+  if (signature === null || toI32(signature.length) !== SHA256_SIZE) {
+    return PG_ERR_SCRAM
+  }
+  return timingSafeEqual(signature, expected) ? PG_ERR_NONE : PG_ERR_SERVER_SIGNATURE
+}
+
+/** Whether an error or a notice is fields, each a type byte and a string, then a 0 that ends the message. */
+const pgFieldsFill = (b: u8[], body: i32, end: i32): boolean => {
+  let p: i32 = body
+  while (p >= 0 && p < end && p < toI32(b.length)) {
+    if (toI32(b[p]) === 0) {
+      return p + 1 === end
+    }
+    const valueEnd: i32 = pgFind(b, p + 1, end, 0)
+    if (valueEnd < 0 || valueEnd >= end) {
+      return false
+    }
+    p = valueEnd + 1
+  }
+  return false
+}
+
+/**
+ * The startup and authentication of one connection, up to ReadyForQuery, for
+ * a caller that wants the socket and not a `PgConnection`. Its fields are
+ * numbers: the buffers, the password and the ServerSignature stay the
+ * caller's locals, so the memory of a handshake is given back when the
+ * caller returns. The signature is wiped here once it has been checked; on
+ * every other way out, wiping it is the caller's to do.
+ * @internal Used by `pgAsyncStartup` in std/net/postgres-async.ts.
+ */
+export class PgHandshake {
+  private state: i32 = PG_STATE_AUTH
+  private inStart: i32 = 0
+  private inEnd: i32 = 0
+  // Whether the server has proved it knows the password.
+  private proven: boolean = false
+  /** The least length of the input buffer the next message needs: grow it to this before reading more. */
+  need: i32 = 0
+
+  /** Panics on a config `PgConnection` would panic on. */
+  constructor(config: PgConfig) {
+    pgCheckStartup(config)
+  }
+
+  /** The bytes to send first. */
+  start(config: PgConfig): u8[] {
+    return pgStartupMessage(config)
+  }
+
+  /** Where in the input buffer the next byte read goes. */
+  inputEnd(): i32 {
+    return this.inEnd
+  }
+
+  /** Says `n` bytes were read at `inputEnd()`. */
+  received(n: i32): void {
+    const end: i64 = toI64(this.inEnd) + toI64(n)
+    if (n > 0 && end <= toI64(PG_MAX_CAP) * toI64(2)) {
+      this.inEnd = toI32(end)
+    }
+  }
+
+  /** Whether the connection is authenticated and idle. */
+  ready(): boolean {
+    return this.state === PG_STATE_READY
+  }
+
+  /** Whether the server refused the connection or broke the protocol; final. */
+  failed(): boolean {
+    return this.state === PG_STATE_FAILED
+  }
+
+  private fail(): u8[] {
+    this.state = PG_STATE_FAILED
+    return []
+  }
+
+  /**
+   * Takes the messages in `input` up to one that needs an answer.
+   * @param scratch The hashers of the SCRAM proof; it holds nothing between calls.
+   * @param signature 32 bytes, which hold the ServerSignature between the
+   *   proof and the server's answer to it.
+   * @returns The answer to send before the next `step`. Empty when `ready()`,
+   *   when `failed()`, or when `input` holds no whole message.
+   */
+  step(
+    config: PgConfig,
+    scratch: PgScramScratch,
+    password: Secret<u8[]>,
+    clientNonce: u8[],
+    input: u8[],
+    signature: u8[]
+  ): u8[] {
+    while (this.state !== PG_STATE_READY && this.state !== PG_STATE_FAILED) {
+      const at: i32 = this.inStart
+      const inEnd: i32 = this.inEnd
+      // Both stay within the buffer; the test states that for the prover.
+      if (at < 0 || inEnd < 0 || inEnd < at || inEnd > toI32(input.length)) {
+        return this.fail()
+      }
+      const avail: i32 = inEnd - at
+      let type: i32 = 0
+      let length: i32 = 0
+      if (avail >= 5 && at < toI32(input.length)) {
+        const lengthAt: i32 = at + 1
+        // The five bytes are in the buffer, so the test is never taken: it is the window `getI32BE` proves from.
+        if (lengthAt > toI32(input.length) - 4) {
+          return this.fail()
+        }
+        type = toI32(input[at])
+        length = getI32BE(input, lengthAt)
+        if (length < 4 || length > config.maxMessage) {
+          return this.fail()
+        }
+      }
+      if (avail < 5 || avail - 1 < length) {
+        // A partial message: moved to the buffer's start, which `need` may ask to be longer.
+        if (at > 0) {
+          copyBytes(input, 0, input, at, avail)
+        }
+        this.inStart = 0
+        this.inEnd = avail
+        this.need = toI32(toI64(length) + toI64(1))
+        return []
+      }
+      // The whole message is in `[at, inEnd)`, so its end fits an `i32`.
+      const end: i32 = toI32(toI64(at) + toI64(1) + toI64(length))
+      this.inStart = end
+      const body: i32 = toI32(toI64(at) + toI64(5))
+      if (type !== 82) {
+        if (!this.take(type, input, body, end)) {
+          return this.fail()
+        }
+        continue
+      }
+      // 'R': an authentication request.
+      if (this.state >= PG_STATE_STARTING || pgSpan(body, end) < 4) {
+        return this.fail()
+      }
+      if (body < 0 || body > toI32(input.length) - 4) {
+        return this.fail()
+      }
+      const code: i32 = getI32BE(input, body)
+      const data: i32 = body + 4
+      if (pgCheckAuth(this.state, code, !this.proven, pgSpan(data, end)) !== PG_ERR_NONE) {
+        return this.fail()
+      }
+      if (code === 0) {
+        this.state = PG_STATE_STARTING
+      } else if (code === 10) {
+        if (pgScramOffered(input, data, end) !== PG_ERR_NONE) {
+          return this.fail()
+        }
+        this.state = PG_STATE_SCRAM_FIRST
+        return pgScramFirstMessage(clientNonce)
+      } else if (code === 11) {
+        const answer: u8[] | null = pgScramFinalMessage(
+          config,
+          scratch,
+          password,
+          clientNonce,
+          input,
+          data,
+          end,
+          signature
+        )
+        if (answer === null) {
+          return this.fail()
+        }
+        this.state = PG_STATE_SCRAM_FINAL
+        return answer
+      } else {
+        // The signature is wiped once it matched, so a second one has nothing to match.
+        if (this.proven || pgScramVerify(input, data, end, signature) !== PG_ERR_NONE) {
+          return this.fail()
+        }
+        wipe(signature)
+        this.proven = true
+      }
+    }
+    return []
+  }
+
+  /** Any message but an authentication request; false when it fails the connection. */
+  private take(type: i32, b: u8[], body: i32, end: i32): boolean {
+    if (type === 78) {
+      // 'N': a notice, dropped.
+      return pgFieldsFill(b, body, end)
+    }
+    if (type === 83) {
+      return pgCheckStatus(b, body, end) === PG_ERR_NONE
+    }
+    if (type === 65) {
+      // 'A': a notification, for a LISTEN this client never sends.
+      return true
+    }
+    if (this.state !== PG_STATE_STARTING) {
+      return false
+    }
+    if (type === 75) {
+      // 'K': BackendKeyData.
+      return pgSpan(body, end) === 8
+    }
+    // 'Z': ReadyForQuery, outside a transaction. An error ('E') ends here too.
+    if (
+      type !== 90 ||
+      pgSpan(body, end) !== 1 ||
+      body < 0 ||
+      body >= toI32(b.length) ||
+      toI32(b[body]) !== 73
+    ) {
+      return false
+    }
+    this.state = PG_STATE_READY
+    return true
+  }
 }
 
 /** Decoders for PostgreSQL's text format, in place; a bad input sets `failed`, which stays set. */
@@ -1568,7 +2261,7 @@ export class PgConnection {
   // Whether the open binary array holds a NULL element.
   private arrayNulls: boolean = false
   private state: i32 = 0
-  private clientNonce: string = ""
+  private clientNonce: u8[] = []
   private serverSignature: u8[]
 
   /**
@@ -1590,10 +2283,7 @@ export class PgConnection {
     if (toI32(nonce.length) < PG_NONCE_BYTES) {
       panic("nish/net/postgres: the SCRAM nonce needs at least 18 random bytes")
     }
-    pgCheckConfig(config)
-    if (config.tls !== PG_TLS_DISABLE) {
-      panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
-    }
+    pgCheckStartup(config)
     this.config = config
     this.text = new PgText()
     this.binary = new PgBinary()
@@ -1610,33 +2300,9 @@ export class PgConnection {
     for (let i: i32 = 0; i < PG_NONCE_BYTES && i < toI32(nonce.length); i++) {
       head.push(nonce[i])
     }
-    this.clientNonce = base64StdPadEncode(head)
+    this.clientNonce = pgBytesOf(base64StdPadEncode(head))
 
-    const at: i32 = 0
-    this.putI32(PG_ZERO)
-    this.putI32(PG_PROTOCOL)
-    this.putParam("user", config.user)
-    if (config.database.length > 0) {
-      this.putParam("database", config.database)
-    }
-    this.putParam("client_encoding", "UTF8")
-    this.putParam("DateStyle", "ISO")
-    this.putParam("TimeZone", "UTC")
-    if (config.applicationName.length > 0) {
-      this.putParam("application_name", config.applicationName)
-    }
-    if (config.options.length > 0) {
-      this.putParam("options", config.options)
-    }
-    this.putByte(PG_ZERO)
-    // The message is the first in the buffer, so its length is the buffer's end.
-    // `putI32` wrote the first word, so the test is never taken; it states the bound for the prover.
-    const out: u8[] = this.out
-    const length: i32 = this.outEnd
-    if (toI32(out.length) < 4) {
-      return
-    }
-    setI32BE(out, at, length)
+    this.putBytes(pgStartupMessage(config))
   }
 
   // --- Buffers -----------------------------------------------------------------
@@ -1943,42 +2609,14 @@ export class PgConnection {
     }
     if (type === 83) {
       // 'S': ParameterStatus, name and value.
+      const refused: i32 = pgCheckStatus(b, body, end)
+      if (refused !== PG_ERR_NONE) {
+        return this.fail(refused)
+      }
+      // The check found both NULs, so the name ends before `end`; the test states that for the prover.
       const nameEnd: i32 = pgFind(b, body, end, 0)
-      // pgFind answers inside `[body, end]`; the test states that bound for the prover.
-      if (nameEnd < 0 || nameEnd < body || nameEnd >= end) {
-        return this.fail(PG_ERR_FRAME)
-      }
-      const value: i32 = nameEnd + 1
-      const valueEnd: i32 = end - 1
-      if (valueEnd < 0 || valueEnd < value || pgFind(b, value, end, 0) !== valueEnd) {
-        return this.fail(PG_ERR_FRAME)
-      }
-      const nameLength: i32 = nameEnd - body
-      const valueLength: i32 = valueEnd - value
-      if (pgBytesAre(b, body, nameLength, "client_encoding")) {
-        if (!pgBytesAre(b, value, valueLength, "UTF8")) {
-          return this.fail(PG_ERR_ENCODING)
-        }
-      } else if (pgBytesAre(b, body, nameLength, "DateStyle")) {
-        // "ISO, MDY": the output style comes first, the input order after the comma.
-        if (valueLength < 3 || !pgBytesAre(b, value, 3, "ISO")) {
-          return this.fail(PG_ERR_SETTING)
-        }
-        if (valueLength > 3) {
-          // The value runs past its fourth byte; the test states that bound for the prover.
-          if (value > toI32(b.length) - 4) {
-            return this.fail(PG_ERR_SETTING)
-          }
-          if (toI32(b[value + 3]) !== PG_COMMA) {
-            return this.fail(PG_ERR_SETTING)
-          }
-        }
-      } else if (pgBytesAre(b, body, nameLength, "TimeZone")) {
-        if (!pgBytesAre(b, value, valueLength, "UTC")) {
-          return this.fail(PG_ERR_SETTING)
-        }
-      } else if (pgBytesAre(b, body, nameLength, "server_version")) {
-        this.serverVersion = String.fromBytes(b, value, valueEnd)
+      if (nameEnd >= body && nameEnd < end - 1 && pgBytesAre(b, body, nameEnd - body, "server_version")) {
+        this.serverVersion = String.fromBytes(b, nameEnd + 1, end - 1)
       }
       return PG_NEED_MORE
     }
@@ -2239,192 +2877,61 @@ export class PgConnection {
   /** 'R': the authentication request `code`, its data at `[body, end)`. */
   private authenticate(code: i32, body: i32, end: i32): i32 {
     const state: i32 = this.state
+    const refused: i32 = pgCheckAuth(state, code, this.serverSignature.length > 0, pgSpan(body, end))
+    if (refused !== PG_ERR_NONE) {
+      return this.fail(refused)
+    }
     if (code === 0) {
-      // AuthenticationOk: without a password, or after the server proved it knows it.
-      if (
-        state === PG_STATE_SCRAM_FIRST ||
-        (state === PG_STATE_SCRAM_FINAL && this.serverSignature.length > 0)
-      ) {
-        return this.fail(PG_ERR_SCRAM)
-      }
-      if (end !== body) {
-        return this.fail(PG_ERR_FRAME)
-      }
       this.dispose()
       this.state = PG_STATE_STARTING
       return PG_NEED_MORE
     }
-    if (code === 10 && state === PG_STATE_AUTH) {
+    if (code === 10) {
       return this.scramStart(body, end)
     }
-    if (code === 11 && state === PG_STATE_SCRAM_FIRST) {
-      return this.scramContinue(body, end)
-    }
-    if (code === 12 && state === PG_STATE_SCRAM_FINAL) {
-      return this.scramFinal(body, end)
-    }
-    if (state === PG_STATE_AUTH && code !== 10 && code !== 11 && code !== 12) {
-      return this.fail(PG_ERR_AUTH_UNSUPPORTED)
-    }
-    return this.fail(PG_ERR_UNEXPECTED)
+    return code === 11 ? this.scramContinue(body, end) : this.scramFinal(body, end)
   }
 
-  /** AuthenticationSASL: the mechanisms, each NUL-terminated, then a 0; SCRAM-SHA-256 must be among them. */
+  /** AuthenticationSASL: answers with SASLInitialResponse when SCRAM-SHA-256 is offered. */
   private scramStart(body: i32, end: i32): i32 {
-    const b: u8[] = this.input
-    if (body < 0 || end < 0 || end < body || end > toI32(b.length)) {
-      return this.fail(PG_ERR_FRAME)
+    const refused: i32 = pgScramOffered(this.input, body, end)
+    if (refused !== PG_ERR_NONE) {
+      return this.fail(refused)
     }
-    let offered: boolean = false
-    let p: i32 = body
-    while (true) {
-      if (p < 0 || p >= end || p >= toI32(b.length)) {
-        return this.fail(PG_ERR_FRAME)
-      }
-      if (toI32(b[p]) === 0) {
-        if (p !== end - 1) {
-          return this.fail(PG_ERR_FRAME)
-        }
-        break
-      }
-      const nameEnd: i32 = pgFind(b, p, end, 0)
-      if (nameEnd < 0 || nameEnd < p || nameEnd >= end) {
-        return this.fail(PG_ERR_FRAME)
-      }
-      if (pgBytesAre(b, p, nameEnd - p, "SCRAM-SHA-256")) {
-        offered = true
-      }
-      p = nameEnd + 1
-    }
-    if (!offered) {
-      return this.fail(PG_ERR_AUTH_UNSUPPORTED)
-    }
-    // SASLInitialResponse: the mechanism, then client-first-message, `n,,`
-    // and the bare part. PostgreSQL takes the user from the startup message,
-    // so the SCRAM user name is empty (§53.3.1).
-    const first: string = `n,,${this.firstBare()}`
-    const at: i32 = this.startMessage(PG_FE_PASSWORD)
-    this.putCString("SCRAM-SHA-256")
-    this.putI32(toI32(first.length))
-    this.putString(first)
-    this.endMessage(at)
+    this.putBytes(pgScramFirstMessage(this.clientNonce))
     this.state = PG_STATE_SCRAM_FIRST
     return PG_NEED_MORE
   }
 
-  /** client-first-message-bare. */
-  private firstBare(): string {
-    return `n=,r=${this.clientNonce}`
-  }
-
-  /**
-   * AuthenticationSASLContinue: server-first-message, exactly `r=`, `s=`,
-   * `i=` in that order. Answers with client-final-message and its proof.
-   */
+  /** AuthenticationSASLContinue: answers with client-final-message, and wipes the password. */
   private scramContinue(body: i32, end: i32): i32 {
     const b: u8[] = this.input
-    if (body < 0 || end < 0 || end < body || end > toI32(b.length)) {
-      return this.fail(PG_ERR_FRAME)
-    }
-    // Each comma lies inside the body, the salt's after the nonce's, so every
-    // position below is inside the body; the tests state that for the prover.
-    const nonceEnd: i32 = pgFind(b, body, end, 44)
-    if (nonceEnd < 0 || nonceEnd < body || nonceEnd >= end || body > toI32(b.length) - 2) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    const saltStart: i32 = nonceEnd + 1
-    const saltEnd: i32 = pgFind(b, saltStart, end, 44)
-    if (
-      saltEnd < 0 ||
-      saltEnd < saltStart ||
-      saltEnd >= end ||
-      !pgBytesAre(b, body, 2, "r=") ||
-      !pgBytesAre(b, saltStart, 2, "s=") ||
-      end - saltEnd < 4 ||
-      !pgBytesAre(b, saltEnd + 1, 2, "i=")
-    ) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    // The nonce extends ours with printable characters other than a comma.
-    const ours: i32 = toI32(this.clientNonce.length)
-    const nonceAt: i32 = body + 2
-    if (ours < 0 || nonceEnd - nonceAt <= ours || !pgBytesAre(b, nonceAt, ours, this.clientNonce)) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    // Both lie before a comma inside the body, so they fit an `i32`.
-    const nonceStart: i32 = toI32(toI64(nonceAt) + toI64(ours))
-    const digitsStart: i32 = toI32(toI64(saltEnd) + toI64(3))
-    if (nonceStart < 0) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    for (let i: i32 = nonceStart; i < nonceEnd && i < toI32(b.length); i++) {
-      const c: i32 = toI32(b[i])
-      if (c < 33 || c > 126) {
-        return this.fail(PG_ERR_SCRAM)
-      }
-    }
-    if (digitsStart < 0) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    let iterations: i32 = 0
-    for (let i: i32 = digitsStart; i < end && i < toI32(b.length); i++) {
-      const d: i32 = toI32(b[i]) - 48
-      if (d < 0 || d > 9 || iterations > this.config.maxIterations) {
-        return this.fail(PG_ERR_SCRAM)
-      }
-      // The digits are bounded by `PG_MAX_ITERATIONS` (written out so the prover sees it), so this fits.
-      if (iterations < 0 || iterations > 214748363) {
-        return this.fail(PG_ERR_SCRAM)
-      }
-      iterations = iterations * 10 + d
-    }
-    if (iterations < this.config.minIterations || iterations > this.config.maxIterations) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    const salt: u8[] | null = base64StdPadDecode(
-      String.fromBytes(b, toI32(toI64(saltStart) + toI64(2)), saltEnd)
-    )
-    if (salt === null || salt.length === 0) {
-      return this.fail(PG_ERR_SCRAM)
-    }
+    const iterations: i32 = pgScramIterations(this.config, this.clientNonce, b, body, end)
+    const salt: u8[] | null = iterations < 0 ? null : pgScramSalt(b, body, end)
     const password: PgPassword = this.password
-    if (password.gone) {
+    if (salt === null || password.gone) {
       return this.fail(PG_ERR_SCRAM)
     }
     const salted: Secret<u8[]> | null = scramSha256SaltedPassword(password.bytes, salt, iterations)
     if (salted === null) {
       return this.fail(PG_ERR_SCRAM)
     }
-    const withoutProof: string = `c=biws,r=${String.fromBytes(b, nonceAt, nonceEnd)}`
-    const authMessage: u8[] = pgBytesOf(
-      `${this.firstBare()},${String.fromBytes(b, body, end)},${withoutProof}`
-    )
+    const authMessage: u8[] = pgScramAuthMessage(this.clientNonce, b, body, end)
     const proof: u8[] = scramSha256ClientProof(salted, authMessage)
     this.serverSignature = scramSha256ServerSignature(salted, authMessage)
     wipe(salted)
     this.dispose()
-    // The proof goes on the wire as it is, so its base64 string is no secret.
-    const encoded: string = base64StdPadEncode(proof)
+    this.putBytes(pgScramProofMessage(proof, b, body, end))
     wipe(proof)
-    const at: i32 = this.startMessage(PG_FE_PASSWORD)
-    this.putString(`${withoutProof},p=${encoded}`)
-    this.endMessage(at)
     this.state = PG_STATE_SCRAM_FINAL
     return PG_NEED_MORE
   }
 
-  /** AuthenticationSASLFinal: exactly `v=` and the ServerSignature, compared in constant time. */
+  /** AuthenticationSASLFinal: checks the ServerSignature, and wipes the expected one. */
   private scramFinal(body: i32, end: i32): i32 {
-    const b: u8[] = this.input
-    if (body < 0 || end < 0 || end - body < 2 || !pgBytesAre(b, body, 2, "v=")) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    const signature: u8[] | null = base64StdPadDecode(String.fromBytes(b, toI32(toI64(body) + toI64(2)), end))
-    if (signature === null || signature.length !== 32) {
-      return this.fail(PG_ERR_SCRAM)
-    }
-    if (!timingSafeEqual(signature, this.serverSignature)) {
-      return this.fail(PG_ERR_SERVER_SIGNATURE)
+    const refused: i32 = pgScramVerify(this.input, body, end, this.serverSignature)
+    if (refused !== PG_ERR_NONE) {
+      return this.fail(refused)
     }
     wipe(this.serverSignature)
     this.serverSignature = []
@@ -2589,9 +3096,13 @@ export class PgConnection {
     this.putByte(PG_ZERO)
   }
 
-  private putParam(name: string, value: string): void {
-    this.putCString(name)
-    this.putCString(value)
+  private putBytes(bytes: u8[]): void {
+    const n: i32 = toI32(bytes.length)
+    const k: i32 = this.outEnd
+    this.reserve(toI64(k) + toI64(n))
+    if (tryCopyBytes(this.out, k, bytes, 0, n)) {
+      this.outEnd = toI32(toI64(k) + toI64(n))
+    }
   }
 
   /** Starts a message of `type`; answers where, for `endMessage`. */
@@ -6111,6 +6622,8 @@ export const PG_TARGET_BAD_HOST: i32 = 3
 export const PG_TARGET_BAD_PORT: i32 = 4
 /** `PgTarget.failure`: a socket path longer than Linux's `sun_path` holds. */
 export const PG_TARGET_TOO_LONG: i32 = 5
+/** `PgTarget.failure`: a URL's `sslmode` that is not one of libpq's six. */
+export const PG_TARGET_BAD_SSLMODE: i32 = 6
 
 /** The port a target names when nothing else does. */
 const PG_DEFAULT_PORT: i32 = 5432
@@ -6138,6 +6651,13 @@ export class PgTarget {
   host: string = ""
   /** The port: the TCP port, or the number in the socket's name. */
   port: i32 = 5432
+  /**
+   * The least `PgConfig.tls` the target takes: `PG_TLS_DISABLE` unless a
+   * URL's `sslmode` asks for more, and always that for a `unix` target. A
+   * `PgCarrier` refuses a pool set to less; a program that connects by itself
+   * compares the two before it does.
+   */
+  tls: i32 = 0
   /** The socket's path, `<host>/.s.PGSQL.<port>`, when `unix`; otherwise "". */
   path: string = ""
 }
@@ -6219,15 +6739,34 @@ const pgPortValue = (text: string): i32 => {
   return v
 }
 
+/** The least `PgConfig.tls` libpq's `sslmode` value `mode` takes, or -1 when it is not one of the six. */
+const pgSslModeTls = (mode: string): i32 => {
+  if (mode === "disable" || mode === "allow" || mode === "prefer") {
+    return PG_TLS_DISABLE
+  }
+  if (mode === "require") {
+    return PG_TLS_REQUIRE
+  }
+  return mode === "verify-ca" || mode === "verify-full" ? PG_TLS_VERIFY_FULL : -1
+}
+
 /**
  * The target a `postgres://` or `postgresql://` URL names, as libpq reads one:
  * `postgres://[user[:password]@][host][:port][/dbname][?key=value&...]`. The
  * host, the port and every query key and value are percent-decoded, so a socket
  * directory is written `%2Ftmp` or passed as `?host=/tmp`; a `host` or `port`
- * in the query overrides the authority's, and other keys are ignored. The user,
- * password and database are not read here, but a bad escape in them still
- * refuses the URL. A `%` without two hex digits after it, `%00`, or a part that
- * decodes to bytes that are not UTF-8 is `PG_TARGET_BAD_ESCAPE`.
+ * in the query overrides the authority's, and other keys than those and
+ * `sslmode` are ignored. The user, password and database are not read here, but
+ * a bad escape in them still refuses the URL. A `%` without two hex digits after
+ * it, `%00`, or a part that decodes to bytes that are not UTF-8 is
+ * `PG_TARGET_BAD_ESCAPE`.
+ *
+ * `sslmode` sets the target's `tls`, the least `PgConfig.tls` it takes:
+ * `PG_TLS_REQUIRE` for `require`, `PG_TLS_VERIFY_FULL` for `verify-ca` and
+ * `verify-full`, and `PG_TLS_DISABLE` for `disable`, `allow` and `prefer`,
+ * which all permit a cleartext connection. Any other value is
+ * `PG_TARGET_BAD_SSLMODE`. The last `sslmode` counts, and a Unix socket's is
+ * checked but asks for nothing, both as in libpq.
  *
  * The user information ends at the first `@`, as in libpq; a raw `@` after a
  * `?` or after that first `@` in the authority, or a raw NUL byte anywhere, is
@@ -6349,6 +6888,7 @@ export const pgTargetUrl = (url: string): PgTarget => {
   }
   let host: string = decodedHost
   let port: i32 = PG_DEFAULT_PORT
+  let tls: i32 = PG_TLS_DISABLE
   if (portStart >= 0) {
     const decodedPort: string | null = pgDecoded(url, portStart, authorityEnd)
     if (decodedPort === null) {
@@ -6390,6 +6930,11 @@ export const pgTargetUrl = (url: string): PgTarget => {
         if (port < 0) {
           return pgTargetFailed(PG_TARGET_BAD_PORT)
         }
+      } else if (key === "sslmode") {
+        tls = pgSslModeTls(value)
+        if (tls < 0) {
+          return pgTargetFailed(PG_TARGET_BAD_SSLMODE)
+        }
       }
     }
     if (end >= n) {
@@ -6397,5 +6942,9 @@ export const pgTargetUrl = (url: string): PgTarget => {
     }
     i = end + 1
   }
-  return pgTarget(host, port)
+  const target: PgTarget = pgTarget(host, port)
+  if (!target.unix) {
+    target.tls = tls
+  }
+  return target
 }

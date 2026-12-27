@@ -1,0 +1,1 @@
+schema: schemas/capabilities-lock.schema.json: #/properties/packages/additionalProperties/items/pattern: `pattern` on an array's element has no typed-JSON form

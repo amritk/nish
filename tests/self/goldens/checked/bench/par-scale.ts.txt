@@ -366,7 +366,7 @@ function oncePar(xs: i32[], k: i32): i32 -> @oncePar
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.parallelMap$i32$i32$fn.14.oncePar$arrow0
   calls: fold nish.parallelMap$i32$i32$fn.14.oncePar$arrow0 nish_arena_mark nish_arena_release
-  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.parallelMap$i32$i32$fn.14.oncePar$arrow0#0
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.parallelMap$i32$i32$fn.14.oncePar$arrow0#0 fold#0
   stackSites=0 stackLocals=0
   local +0:9 ys: i32[] (const)
   callee +0:14 parallelMap<i32, i32, (x) => ...> -> @nish.parallelMap$i32$i32$fn.14.oncePar$arrow0

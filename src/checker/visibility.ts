@@ -37,7 +37,9 @@
 // the open-world answer: a new output mode is open until it is added here with
 // the reason it is closed.
 
+import { resolveTarget } from "../codegen/target"
 import { Options } from "../driver/options"
+import { charSignOf } from "../tools/c-import/model"
 import { CheckedProgram } from "./program"
 
 /**
@@ -62,11 +64,14 @@ export class BuildMode {
    * keeps the declared layout in such a build, for every class.
    */
   layoutsShared: boolean
+  /** `charSignOf` the build's target, or empty on a host with no triple. */
+  charSign: string
 
-  constructor(closedWorld: boolean, everySymbolPublic: boolean, layoutsShared: boolean) {
+  constructor(closedWorld: boolean, everySymbolPublic: boolean, layoutsShared: boolean, charSign: string) {
     this.closedWorld = closedWorld
     this.everySymbolPublic = everySymbolPublic
     this.layoutsShared = layoutsShared
+    this.charSign = charSign
   }
 }
 
@@ -129,6 +134,15 @@ const declaresForeign = (programs: CheckedProgram[]): boolean => {
   return false
 }
 
+/** How C reads a plain `char` on the build's target, which is the host when none is named. */
+const charSignOfBuild = (opts: Options): string => {
+  if (isWasmBuild(opts)) {
+    return charSignOf("wasm32-wasi")
+  }
+  const target = resolveTarget(opts.target.length > 0 ? opts.target : "host")
+  return target === null ? "" : charSignOf(target.triple)
+}
+
 /** The build `opts` describes, for a program made of `programs`. */
 export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMode => {
   const sidecar =
@@ -139,7 +153,7 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
   const foreign = declaresForeign(programs)
   const wasm = isWasmBuild(opts)
   const closed = opts.link.length > 0 && !wasm && !sidecar && !foreign
-  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm)
+  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm, charSignOfBuild(opts))
 }
 
 /**

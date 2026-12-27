@@ -45,8 +45,10 @@ import {
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
   T_I64,
+  T_I8,
   T_STRING,
   T_U16,
   T_U32,
@@ -361,6 +363,10 @@ export const typedView = (table: TypeTable, t: i32): TypedView | null => {
     // exactly as the language wraps, so the range is restored by the view
     // rather than by generated arithmetic. The narrow widths get *simpler*
     // here, not harder, which reads like an omission unless it is said.
+    case T_I8:
+      return new TypedView("Int8Array", 1, "int8_t", "napi_int8_array")
+    case T_I16:
+      return new TypedView("Int16Array", 2, "int16_t", "napi_int16_array")
     case T_U8:
       return new TypedView("Uint8Array", 1, "uint8_t", "napi_uint8_array")
     case T_U16:
@@ -504,6 +510,10 @@ export const cType = (table: TypeTable, t: i32, position: i32, written: boolean)
       return "int32_t"
     case T_I64:
       return "int64_t"
+    case T_I8:
+      return "int8_t"
+    case T_I16:
+      return "int16_t"
     // WP15: the unsigned widths are the <stdint.h> twins of the signed ones;
     // the LLVM type is the same, so the C prototype is the only place the
     // signedness of a parameter is visible to a host.

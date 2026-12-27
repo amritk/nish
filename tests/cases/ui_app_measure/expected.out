@@ -1,0 +1,13 @@
+PASS  a paint mark: the new node asks for a frame
+PASS  a paint mark: which is drawn
+PASS  a paint mark: and leaves the mark
+PASS  a paint mark: which asks for another
+PASS  a paint mark: that clears it
+PASS  a paint mark: and asks for no more
+PASS  a layout mark: the new node asks for a frame
+PASS  a layout mark: which is drawn
+PASS  a layout mark: and leaves the mark
+PASS  a layout mark: which asks for another
+PASS  a layout mark: that clears it
+PASS  a layout mark: and asks for no more
+ui_app_measure: 12 passed, 0 failed, 0 skipped

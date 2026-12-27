@@ -1,0 +1,78 @@
+### Profiles of the plain group
+
+- `baseline`, `limited-conn`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Dockerfile`. For `baseline` it is no longer exactly its pinned commit: YamlDotNet 18.1.0 is 18.1.2 here.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 5, tied with rama, genhttp-ioxide |
+| `limited-conn` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 5, tied with rama, genhttp-ioxide |
+| `json-comp` | requests/s x (smallest body / own body)^2 | none | none | none | none | not measured |
+| `latency-1m` | latency score of 100 | none | none | none | none | not measured |
+| `latency-10k` | latency score of 100 | none | none | none | none | not measured |
+| `async-db` | requests/s | none | none | none | none | not measured |
+| `echo-ws` | requests/s | none | none | none | none | not measured |
+| `echo-ws-pipeline` | requests/s | none | none | none | none | not measured |
+| `echo-ws-limited` | requests/s | none | none | none | none | not measured |
+| `async` | requests/s | none | none | none | none | not measured |
+| `connections-1m` | held-connection score of 100 | none | none | none | none | not measured |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| libuvcpp | standard | 5 | 1,200 | 1,190 to 1,210 |
+| rama | standard | 5 | 1,030 | 1,020 to 1,040 |
+| nish-again | standard | 5 | 1,005 | 1,000 to 1,040 |
+| nish | standard | 5 | 1,000 | 990 to 1,010 |
+| genhttp-ioxide | standard | 5 | 970 | 960 to 980 |
+| proa | tuned | 5 | 900 | 895 to 905 |
+
+**`limited-conn`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| libuvcpp | standard | 5 | 1,200 | 1,190 to 1,210 |
+| rama | standard | 5 | 1,030 | 1,020 to 1,040 |
+| nish-again | standard | 5 | 1,005 | 1,000 to 1,040 |
+| nish | standard | 5 | 1,000 | 990 to 1,010 |
+| genhttp-ioxide | standard | 5 | 970 | 960 to 980 |
+| proa | tuned | 5 | 900 | 895 to 905 |
+
+**`json-comp`** (requests/s x (smallest body / own body)^2): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-1m`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-10k`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async-db`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-pipeline`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-limited`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`connections-1m`** (held-connection score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+Complete.

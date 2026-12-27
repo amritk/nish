@@ -74,14 +74,14 @@ function isOdd(x: i32): boolean -> @isOdd$
 function show(xs: readonly i32[]): string -> @show
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$i32$str$fn.11.show$arrow0 nish_alloc_struct
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$i32$str$fn.11.show$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:49 map<i32, string, (x) => ...> -> @nish.map$i32$str$fn.11.show$arrow0
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.filter$$Item$fn.16.nish_main$arrow2 nish.filter$i32$fn.16.nish_main$arrow1 nish.filter$i32$fn.5.isOdd nish.filter$str$fn.16.nish_main$arrow3 nish.filterIndexed$i32$fn.16.nish_main$arrow0 nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 show
-  stackSites=6 stackLocals=3
+  stackSites=5 stackLocals=2
   local -10:9 xs: i32[] (const)
   callee -9:15 show -> @show
   callee -9:20 filter<i32, isOdd> -> @nish.filter$i32$fn.5.isOdd

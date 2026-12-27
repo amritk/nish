@@ -1,0 +1,8 @@
+{
+  "functions": { "box_name": { "name": { "nullable": true } }, "raw_new": { "return": { "owned": "raw_free" } } },
+  "macros": {
+    "FIVE": "int(int)",
+    "SIX": "int(int)",
+    "box_destroy": "void(struct box *)"
+  }
+}

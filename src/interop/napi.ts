@@ -79,8 +79,10 @@ import {
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
   T_I64,
+  T_I8,
   T_STRING,
   T_U16,
   T_U32,
@@ -196,6 +198,14 @@ const napiUnsignedReader = (c: string): ScalarReader => {
 }
 
 /**
+ * `i8` and `i16`, one cast away from the `int32_t` the getter writes. The cast
+ * keeps the low bits in two's complement on every compiler a Node addon builds
+ * with, which is what `toI8` and `toI16` answer.
+ */
+const napiNarrowSignedReader = (c: string): ScalarReader =>
+  new ScalarReader("number", "napi_number", "napi_get_value_int32", c, "int32_t", `(${c})`, "", false)
+
+/**
  * `SCALAR_READERS` in stage0's `src/`, which is a record keyed by type kind. `null` for
  * a type N-API has no getter for at all — a class, an array, a nullable — and
  * that is what keeps such a parameter out of this shim.
@@ -212,6 +222,10 @@ const napiScalarReader = (table: TypeTable, t: i32): ScalarReader | null => {
       return napiDirectReader("bigint", "napi_bigint", "napi_get_value_bigint_int64", "int64_t", true)
     case T_U64:
       return napiDirectReader("bigint", "napi_bigint", "napi_get_value_bigint_uint64", "uint64_t", true)
+    case T_I8:
+      return napiNarrowSignedReader("int8_t")
+    case T_I16:
+      return napiNarrowSignedReader("int16_t")
     case T_U8:
       return napiUnsignedReader("uint8_t")
     case T_U16:
@@ -582,6 +596,9 @@ export class Boxer {
 const napiScalarBox = (table: TypeTable, t: i32): string => {
   switch (table.kindOf(t)) {
     case T_I32:
+      return "napi_create_int32"
+    case T_I8:
+    case T_I16:
       return "napi_create_int32"
     case T_F64:
       return "napi_create_double"

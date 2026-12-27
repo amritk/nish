@@ -1,0 +1,2 @@
+schema: control-characters-annotation.json: warning: #/title: it annotates no class or field, so no comment carries it
+schema: control-characters-annotation.json: warning: #/x-\u001b[31m\u202e\u000anote: it annotates no class or field, so no comment carries it

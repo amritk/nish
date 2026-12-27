@@ -52,9 +52,9 @@
  * and issues one after each handshake. The ticket keys and the strike register
  * are the program's, lent to each call and never kept: a ClientHello that
  * offers a ticket stops at `TLS_STATE_WAIT_TICKET`, and `resume` reads the
- * identities in the client's order, verifies the binder of the one it selects,
- * records its id, and answers a resumed flight — or a full handshake when no
- * identity can be used (`docs/security/tls.md`, "Resumption").
+ * first `TLS_SERVER_MAX_IDENTITIES` identities in the client's order, verifies
+ * the binder of the one it selects, records its id, and answers a resumed flight,
+ * or a full handshake when none can be used (`docs/security/tls.md`, "Resumption").
  *
  *  Once connected, `issue` writes one NewSessionTicket at the Application level.
  *  Sealing draws the ticket's nonce and `issue` the `ticket_age_add` from the
@@ -1286,6 +1286,13 @@ const tlsServerStrikeProbe = (strikes: TlsTicketStrikes, id: u8[], now: i64): i3
 const TLS_NO_IDENTITY: i32 = -1
 
 /**
+ * How many identities of one ClientHello `resume` tries, in the client's
+ * order. The rest are not tried, so a hello whose only good ticket comes after
+ * them is answered with a full handshake.
+ */
+const TLS_SERVER_MAX_IDENTITIES: i32 = 4
+
+/**
  * What a NewSessionTicket adds around its ticket: the handshake header (4),
  * `ticket_lifetime` (4), `ticket_age_add` (4), the nonce's length and its one
  * byte (2), the ticket's length (2) and an empty extensions list (2).
@@ -2196,12 +2203,12 @@ export class TlsServer {
   }
 
   /**
-   * The first identity whose ticket opens under `current` or `previous`,
-   * fits (`ticketFits`) and is not yet recorded in `strikes`, left selected
-   * in `hello` with its ticket in `opened`; or -1, with every PSK an
-   * identity opened to zeroed. A full register ends the search and is
-   * counted with `take`, so that a full register fails closed into a full
-   * handshake (row 7).
+   * The first of the hello's leading `TLS_SERVER_MAX_IDENTITIES` identities
+   * whose ticket opens under `current` or `previous`, fits (`ticketFits`) and
+   * is not yet recorded in `strikes`, left selected in `hello` with its ticket
+   * in `opened`; or -1, with every PSK an identity opened to zeroed. A full
+   * register ends the search and is counted with `take`, so that a full
+   * register fails closed into a full handshake (row 7).
    */
   private selectTicket(
     current: Secret<u8[]>,
@@ -2216,7 +2223,7 @@ export class TlsServer {
     const data: u8[] = this.input
     let chosen: i32 = -1
     using _scope = arena()
-    for (let k: i32 = 0; k < hello.pskIdentityCount; k++) {
+    for (let k: i32 = 0; k < hello.pskIdentityCount && k < TLS_SERVER_MAX_IDENTITIES; k++) {
       if (!tlsSelectPskIdentity(hello, k)) {
         break
       }
@@ -2304,9 +2311,10 @@ export class TlsServer {
    * carrier lends, `current` and `previous` with what each `info` says of
    * them (a program with one key passes it as both), records the one it
    * resumes in `strikes`, and answers the hello, resumed or in full, as the
-   * table of "Resumption" in `docs/security/tls.md` says. A selected ticket
-   * whose binder fails is `decrypt_error`, with nothing recorded (row 9).
-   * Answers 0, or the alert the server fails with.
+   * table of "Resumption" in `docs/security/tls.md` says. It tries the first
+   * four identities the hello offers, and no more. A selected ticket whose
+   * binder fails is `decrypt_error`, with nothing recorded (row 9). Answers 0,
+   * or the alert the server fails with.
    *
    * @param current The newest ticket key, lent: read only inside `exposeWith`, and the carrier's to wipe.
    * @param currentInfo The current key's record.

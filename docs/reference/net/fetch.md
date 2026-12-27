@@ -2,7 +2,7 @@
 
 # nish/net/fetch
 
-An HTTP/1.1 client. `fetchSync(request, options)` is the blocking one for command-line programs: it dials, sends, and answers the response's head with a reader for its body, and a `FetchSyncClient` does the same while keeping one connection alive between fetches. `await fetch(url, init)` is the async one: it parks its task on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two.
+An HTTP client, over HTTP/1.1 and HTTP/2. `fetchSync(request, options)` is the blocking one for command-line programs: it dials, sends, and answers the response's head with a reader for its body, and a `FetchSyncClient` does the same while keeping one connection alive between fetches. `await fetch(url, init)` is the async one: it parks its task on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two.
 
 ```ts
 import {
@@ -19,6 +19,7 @@ import {
   HTTP_E_DNS,
   HTTP_E_IO,
   HTTP_E_NONE,
+  HTTP_E_POOL_FULL,
   HTTP_E_PROTOCOL,
   HTTP_E_PROXY,
   HTTP_E_PROXY_REFUSED,
@@ -104,7 +105,7 @@ Why an async `fetch` failed: an `HTTP_E_*` code and its sentence, the code's nam
 
 <scalar-card title="Fetch​Pool" icon="phosphor/regular/cube" href="#fetchpool">
 
-Connections an async `fetch` leaves open for the next one to the same place, held by the caller and handed in through `RequestInit.pool`.
+Connections an async `fetch` leaves open for others, held by the caller and handed in through `RequestInit.pool`.
 
 </scalar-card>
 
@@ -167,13 +168,16 @@ The name lookup, the connect, the TLS handshake, every write and every
 read wait on the executor, so a slow resolver or server stalls only its own
 task. An `https://` URL is checked as `fetchSync` checks it: the caller's
 roots or the system's, the host name and the wall clock, with no setting
-that skips it. A `FetchPool` handed in through `RequestInit.pool` keeps
-idle http connections per route, capped; an https one is closed after its
-fetch, never pooled.
-Policy, proxies, redirects and error codes are the shared code below, so
-both clients behave alike. It does not run under `--emit-ts`.
+that skips it.
 
 </scalar-callout>
+
+A `FetchPool` handed in through `RequestInit.pool` keeps idle http
+connections per route, capped, and runs concurrent https fetches of one
+origin over one shared HTTP/2 connection; an https connection that speaks
+HTTP/1.1 is closed after its fetch, never pooled. Policy, proxies, redirects
+and error codes are the shared code below, so both clients behave alike. It
+does not run under `--emit-ts`.
 
 <scalar-code-group>
 
@@ -195,20 +199,42 @@ if (res !== null) {
 **It blocks the thread** at every step, the way a CLI wants it to: the
 lookup, the connect, each write and each read. A server, which must not
 stall every connection for one slow peer, drives `nish/net/http1-client-codec`'s
-parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
-for the lookup and the connect (one budget across every address the name
-has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
-set, for the whole fetch, redirects and body included, so a server that
-drips one byte a second cannot hold a fetch forever.
+parser from its own loop instead.
+
+</scalar-detail>
+
+Every wait is bounded: `connectTimeoutMs` for the lookup and the connect
+(one budget across every address the name has), `readTimeoutMs` for each
+wait on the peer, and `totalTimeoutMs`, when set, for the whole fetch,
+redirects and body included. Only the last of them ends a fetch whose
+server drips one byte a second, or answers with HTTP/2 PING frames alone:
+each byte starts `readTimeoutMs` again. On a connection that several async
+fetches share, only a fetch's own frames do; one still waiting for a stream
+of it starts again with every byte that comes while another's request is on
+it, and when that request ends.
+
+<scalar-detail title="HTTP/2">
+
+**HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
+and spoken when the server picks it (`nish/net/http2-client`): one stream
+per fetch, the same response, options and error codes. `fetchSync` runs one
+at a time on its connection, and async fetches share one through a
+`FetchPool`. Clear
+`HttpOptions.http2` to offer `http/1.1` alone. An http URL is always
+fetched over HTTP/1.1. A request the server says it did not process
+(`REFUSED_STREAM`, or a `GOAWAY` below its stream) is sent once more on a
+fresh connection, whatever its method (RFC 9113 §8.7).
 
 </scalar-detail>
 
 <scalar-detail title="Framing is the parser's">
 
-The head is written by `http1RequestHead` and
-every byte read goes through `Http1ResponseParser`, so a value holding a CR
-or LF is refused rather than sent, and every response-smuggling shape is
-refused with the parser's own code (see `docs/security/http1-client-codec.md`).
+An HTTP/1.1 head is written by
+`http1RequestHead` and every byte read goes through `Http1ResponseParser`, so
+a value holding a CR or LF is refused rather than sent, and every
+response-smuggling shape is refused with the parser's own code (see
+`docs/security/http1-client-codec.md`). A request over HTTP/2 passes the same
+head check first.
 
 </scalar-detail>
 
@@ -217,12 +243,18 @@ refused with the parser's own code (see `docs/security/http1-client-codec.md`).
 **Keep-alive** holds one connection, to the last origin (or proxy) used. A
 fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
-error. A reused connection the server closed while it sat idle is the one
-failure a client cannot avoid, so a request with an idempotent method that
-fails on it before any response byte arrives is sent once more on a fresh
-connection (RFC 9110 §9.2.2). A POST is never sent twice.
+error. "The same place" is the origin, the proxy with its credentials, and
+for https the trust roots and distrusted keys the server was checked against:
+a fetch that differs in any of them, in its outbound policy or in
+`maxHeaderBytes` or `maxBodyBytes`, opens its own.
 
 </scalar-detail>
+
+A reused connection the server closed while it sat idle is the one failure a
+client cannot avoid, so a request with an idempotent method that fails on it
+before any response byte arrives is sent once more on a fresh connection
+(RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2 server says it
+did not process the first.
 
 <scalar-detail title="Redirects">
 
@@ -269,7 +301,7 @@ negated.
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
 
-Written from RFC 9110 and RFC 9112, not ported from another implementation.
+Written from RFC 9110, RFC 9112 and RFC 9113, not ported from another implementation.
 
 ## Functions
 
@@ -521,12 +553,32 @@ class FetchError
 
 ### FetchPool
 
-Connections an async `fetch` leaves open for the next one to the same
-place, held by the caller and handed in through `RequestInit.pool`. At
-most `maxIdlePerOrigin` wait per route and 64 in all; a kept connection
-the server closed, or sent a byte on unasked, is closed when it is next
-looked at. A fetch under an outbound policy never keeps or takes one, and
-nor does an https fetch: the pool holds sockets, not their TLS state.
+Connections an async `fetch` leaves open for others, held by the caller and
+handed in through `RequestInit.pool`. It keeps two kinds.
+
+An idle plain-http connection waits for the next fetch to the same place. At
+most `maxIdlePerOrigin` wait per route and 64 in all; one the server closed,
+or sent a byte on unasked, is closed when it is next looked at. A fetch under
+an outbound policy never keeps or takes one.
+
+An https connection on which the server chose HTTP/2 is shared: fetches to
+one origin run on it at the same time, as many as the server allows and no
+more than 100. A fetch past that waits until another ends, and so does one
+that finds the connection still being opened; `maxParked` bounds how many
+wait. When a fetch on it times out or is cancelled, and the server has left
+a request unanswered without a word for that fetch's `readTimeoutMs`, the
+connection takes no more fetches. With `readTimeoutMs` 0 that is half its
+`totalTimeoutMs` or its outbound policy's, whichever is shorter, or 30
+seconds when neither sets one.
+
+Fetches share a connection only when their origin, proxy, trust roots,
+distrusted keys, outbound policy and response header limit are all the same.
+An https connection that speaks HTTP/1.1 is not kept.
+
+What a fetch allocates while it is handed a pool is freed when the function
+that made the pool returns, not when the fetch ends. A program that fetches
+for as long as it runs makes a new pool for each batch of work, and calls
+`close()` on it before the function that made it returns.
 
 ```ts
 class FetchPool
@@ -536,8 +588,9 @@ class FetchPool
 | --- | --- |
 | `new FetchPool(maxIdlePerOrigin: i32 = 4)` | An empty pool. |
 | `maxIdlePerOrigin: i32` | The most idle connections kept for one route (origin, or proxy). |
-| `close(): void` | Closes every idle connection; the pool can still keep new ones. |
-| `idle(): i32` | How many idle connections the pool holds. |
+| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. A request the server sent back unprocessed is not refused: it waits even when that makes more. The first fetches to an https origin wait for its connection as well, before anyone knows whether the server speaks HTTP/2.<br><br>Each that waits uses a file descriptor, and each shared connection five, so a process allowed fewer runs out of those first, and the fetch is answered `HTTP_E_IO`. |
+| `close(): void` | Closes every idle connection; the pool can still keep new ones. A shared connection in use, or still being opened, takes no further fetch, and closes when its last ends. |
+| `idle(): i32` | How many idle connections the pool holds, shared ones without a fetch included. |
 
 ### FetchResponse
 
@@ -639,11 +692,12 @@ class HttpOptions
 | `distrustSpkiSha256: u8[][] \| null` | Keys no https server's chain may hold, each the SHA-256 of a certificate's subjectPublicKeyInfo DER, 32 bytes: a chain with a leaf, intermediate or root whose key is listed fails with `HTTP_E_CERTIFICATE` (`tlsClientDistrustSpki`). Null, the default, for none; a hash of another length fails every https fetch rather than being skipped. |
 | `dns: DnsConfig \| null` | The resolver settings a name is looked up with, as `dnsParseResolvConf` fills them; null reads `/etc/resolv.conf`. `/etc/hosts` is consulted either way. Only read, so one config can serve many fetches. |
 | `followRedirects: boolean` | Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. |
+| `http2: boolean` | Offer HTTP/2 to an https server beside HTTP/1.1, and speak it when the server picks it in the TLS handshake (see the module comment). Clear it to stay on HTTP/1.1. Plain http is HTTP/1.1 either way. |
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
-| `maxHeaderBytes: i32` | The status line and the header section, each at most this. |
+| `maxHeaderBytes: i32` | The status line and the header section, each at most this, counted as HTTP/1.1 writes them. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
 | `outbound: OutboundPolicy \| null` | For a URL the program did not choose: only the addresses and hosts the policy allows are reached, no proxy is used, and its caps apply (see `nish/net/outbound`). Null for none. |
-| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte; 0 or less for none. |
+| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. |
 | `rootsPemPath: string \| null` | A PEM file of the roots an https server's chain must end at; null for the system's. |
 | `totalTimeoutMs: i32` | The budget for a whole fetch, its body included; 0 or less for none. |
 | `useEnvProxy: boolean` | Read the proxy settings from the environment (see the module comment). |
@@ -700,8 +754,9 @@ What an async `fetch` sends and how it behaves. `options` are
 each wait on the server, and `totalTimeoutMs` the whole fetch, each wait
 parked with `readableWithin` or `writableWithin` until the nearest of
 them. A fetch whose task is cancelled fails with `HTTP_E_CANCELLED`.
-`pool` keeps connections for later fetches; null closes each one when
-its fetch is done.
+`pool` keeps connections for later fetches and lets concurrent ones share
+an HTTP/2 connection; null opens one per fetch and closes it when that
+fetch is done.
 
 ```ts
 class RequestInit
@@ -714,7 +769,7 @@ class RequestInit
 | `method: string` | The request method, sent as given; `GET` by default. |
 | `names: string[]` | The header field names, in the order they are sent. |
 | `options: HttpOptions` | The limits, policy and redirect and proxy settings (see above for the timeouts). |
-| `pool: FetchPool \| null` | Where idle connections are kept between fetches; null for none. |
+| `pool: FetchPool \| null` | The connections this fetch may use and leave behind (see `FetchPool`); null for none. |
 | `values: string[]` | The header field values, each beside its name in `names`. |
 | `header(name: string, value: string): RequestInit` | Appends one header field; nothing is checked until the request is written. |
 
@@ -794,11 +849,19 @@ No error.
 
 </scalar-card>
 
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`HTTP_E_POOL_FULL: i32`
+
+A fetch that would have waited for a stream of its pool's HTTP/2 connection, with `maxParked` already waiting.
+
+</scalar-card>
+
 <scalar-card title="7" icon="phosphor/regular/hash">
 
 `HTTP_E_PROTOCOL: i32`
 
-The response broke HTTP/1.1, or, with `decodeContent`, its gzip or deflate
+The response broke HTTP/1.1 or HTTP/2, or, with `decodeContent`, its gzip or deflate
 body is corrupt or cut short; `errorText` names the parser's or decoder's code.
 
 </scalar-card>

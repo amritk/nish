@@ -3,6 +3,8 @@
 // serves and a child of the same binary fetches; this server takes one
 // connection at a time, since every answer closes its own.
 import { FetchSyncClient, HTTP_E_BODY_TOO_LARGE, HTTP_E_CONTENT_CODING, HTTP_E_IO, HTTP_E_PROTOCOL, HttpOptions, HttpRequest, HttpResponse, fetchSync, httpErrorName } from "nish/net/fetch";
+import { DNS_RESOLVE_MAX_ADDRESSES, resolveHost } from "nish/net/dns";
+import { DNS_ADDRESS_BYTES } from "nish/net/dns-message";
 import { OutboundPolicy } from "nish/net/outbound";
 import { netClose, netLocalPort, netRead, netWrite, tcpAccept, tcpListen } from "nish:net";
 import { spawn, waitPid } from "nish:process";
@@ -115,8 +117,8 @@ const whole = (t: Checks, client: FetchSyncClient, method: string, path: string)
 };
 
 /** The same through `read`, `step` bytes at a time. */
-const pieces = (t: Checks, client: FetchSyncClient, path: string, step: i32): string => {
-  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
+const pieces = (t: Checks, client: FetchSyncClient, method: string, path: string, step: i32): string => {
+  const res: HttpResponse | null = client.fetch(new HttpRequest(method, `${t.base}${path}`));
   if (res === null) {
     return `no response: ${client.errorText}`;
   }
@@ -135,7 +137,7 @@ const pieces = (t: Checks, client: FetchSyncClient, path: string, step: i32): st
 /** `path` through both readers, with one client, answers `want`. */
 const both = (t: Checks, client: FetchSyncClient, path: string, want: string, what: string): void => {
   const a: string = whole(t, client, "GET", path);
-  const b: string = pieces(t, client, path, toI32(7));
+  const b: string = pieces(t, client, "GET", path, toI32(7));
   if (a !== want || b !== want) {
     console.log(`  ${path}: readAll ${a.substring(0, 60)}, read ${b.substring(0, 60)}`);
   }
@@ -143,11 +145,39 @@ const both = (t: Checks, client: FetchSyncClient, path: string, want: string, wh
 };
 
 /**
- * How far `Arena.used()` rose while `path` was read to its refusal, or -1 when
- * it was not refused as too large. Nothing is given back before the scope ends,
- * so a body gathered past the limit would show here.
+ * The bytes one lookup of the server's address adds to the arena. `fetch` does
+ * the same lookup for each connection, and it reads the host's own DNS settings
+ * and hosts file even for an address literal, so the figure moves with them.
+ */
+const lookupGrowth = (): i64 => {
+  const addresses: u8[] = new Array<u8>(DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES);
+  const ttls: i32[] = new Array<i32>(DNS_RESOLVE_MAX_ADDRESSES);
+  const before: i64 = Arena.used();
+  resolveHost("127.0.0.1", toI32(1000), toI32(80), addresses, ttls);
+  return Arena.used() - before;
+};
+
+/** More than the refusals of all the `bombChecks` allocate between them, their lookups aside. */
+const ARENA_ROOM: i32 = 67108864;
+
+/** The refusals of the three `bombChecks`, each of which looks the server up once. */
+const REFUSALS: i64 = 12;
+
+/**
+ * Leaves an empty arena with one chunk of `bytes`, so that nothing that fits in
+ * it starts another. `Arena.used()` counts within the current chunk alone, so
+ * across the usual 64 KiB chunks it can stand still while the arena grows.
+ */
+const reserveArena = (bytes: i32): i32 => toI32(new Array<u8>(bytes).length);
+
+/**
+ * The bytes the arena gained while `path` was fetched and read to its refusal,
+ * the request and `read`'s own buffer among them, or -1 when it was not refused
+ * as too large. The lookup is taken off, and what was given back on the way is
+ * not in it.
  */
 const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: boolean): i64 => {
+  const lookup: i64 = lookupGrowth();
   const before: i64 = Arena.used();
   const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
   if (res === null) {
@@ -157,7 +187,7 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
     if (res.body.readAll(toI32(1073741824)) !== null || client.error !== HTTP_E_BODY_TOO_LARGE) {
       return -1;
     }
-    return Arena.used() - before;
+    return Arena.used() - before - lookup;
   }
   const buf: u8[] = new Array<u8>(65536);
   let total: i64 = 0;
@@ -166,26 +196,67 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
     total += toI64(n);
     n = res.body.read(buf, toI32(0), toI32(65536));
   }
-  return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before : -1;
+  return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before - lookup : -1;
 };
 
-const bombChecks = (t: Checks, client: FetchSyncClient, path: string, what: string): void => {
+/**
+ * `readKeeps` and `allKeeps` are what one refusal added on Linux x64 with its
+ * lookup taken off, whatever the hosts file and resolv.conf held, so one that
+ * keeps even 8 bytes more goes over them. With 4 KiB receive buffers a refusal
+ * adds 6 to 14 KiB less, and that much more can go unseen.
+ */
+const bombChecks = (t: Checks, client: FetchSyncClient, path: string, readKeeps: i64, allKeeps: i64, what: string): void => {
   // The first refusals pay for the client's decoder and buffers.
   refusedGrowth(t, client, path, false);
   refusedGrowth(t, client, path, true);
-  const before: i64 = Arena.used();
+  const chunk: i64 = Arena.mark() - Arena.used();
   const read: i64 = refusedGrowth(t, client, path, false);
   const all: i64 = refusedGrowth(t, client, path, true);
-  const kept: i64 = Arena.used() - before;
-  if (read < 0 || read >= MIB || all < 0 || all >= 4 * MIB || kept !== 0) {
-    console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${kept} kept`);
+  const oneChunk: boolean = Arena.mark() - Arena.used() === chunk;
+  const within: boolean = oneChunk && read <= readKeeps && all <= allKeeps;
+  if (!within) {
+    console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${oneChunk ? "in one chunk" : "past ARENA_ROOM"}`);
   }
   t.check(read >= 0 && all >= 0, `${what} is HTTP_E_BODY_TOO_LARGE through read and readAll`);
-  t.check(read < MIB && all < 4 * MIB && kept === 0, `${what}: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after`);
+  t.check(within, `${what}: a refusal grows the arena by no more than was measured`);
 };
 
-export const codingClient = (port: string): i32 => {
+/**
+ * Runs `codingClient` in a process of its own, with a chunk every one of the
+ * `bombChecks` fits in however long the hosts file is; its exit status. The
+ * process that measures a lookup cannot be the one that uses the room: its arena
+ * keeps the chunk the lookup was measured in, and drops a larger one.
+ */
+export const codingMeasure = (port: string): i32 => {
+  reserveArena(ARENA_ROOM);
+  const room: i64 = toI64(ARENA_ROOM) + lookupGrowth() * REFUSALS;
+  const pid: i32 = spawn([selfPath(), "coding-client", port, `${room}`]);
+  if (pid <= 0) {
+    console.log("FAIL  the coding client could not be started");
+    return 1;
+  }
+  return waitPid(pid, 0)[1];
+};
+
+/** `room` is what `codingMeasure` found the arena needs. */
+export const codingClient = (port: string, room: string): i32 => {
+  // First, while the arena is empty: only then does the chunk stay.
+  reserveArena(parseInt(room));
   const t: Checks = new Checks(port);
+
+  // --- what a refused bomb leaves, before the other fetches use up the chunk
+  const small: HttpOptions = decoding();
+  small.maxBodyBytes = 8 * MIB;
+  const policy: OutboundPolicy = new OutboundPolicy();
+  policy.maxBodyBytes = MIB;
+  policy.permit("127.0.0.1");
+  small.outbound = policy;
+  bombChecks(t, new FetchSyncClient(small), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
+  const capped: HttpOptions = decoding();
+  capped.maxBodyBytes = MIB;
+  bombChecks(t, new FetchSyncClient(capped), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 76560, 1076008, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+
   const client: FetchSyncClient = new FetchSyncClient(decoding());
 
   // --- what is asked for
@@ -221,6 +292,7 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/named", SHORT, "a gzip header with every optional field is read");
   both(t, client, "/chunked-named", SHORT, "and so is one split into one-byte chunks");
   both(t, client, "/chunked-name", SHORT, "and one with a file name alone, split the same way");
+  both(t, client, "/full-name", SHORT, "a gzip header as long as the decoder's input is read");
   const long: u8[] = longBody();
   const longText: string = String.fromBytes(long, 0, toI32(long.length));
   both(t, client, "/long-gzip", longText, "a gzip body longer than the decoder's window is decoded");
@@ -245,6 +317,8 @@ export const codingClient = (port: string): i32 => {
   // --- what has no body
   t.check(whole(t, client, "HEAD", "/gzip") === "", "the answer to a HEAD is empty whatever its Content-Encoding");
   t.check(whole(t, client, "HEAD", "/br") === "", "and is not refused for a coding that was not offered");
+  t.check(pieces(t, client, "HEAD", "/gzip", toI32(7)) === "", "the answer to a HEAD is empty read in pieces too");
+  t.check(pieces(t, client, "HEAD", "/br", toI32(7)) === "", "and not refused then either for a coding that was not offered");
   both(t, client, "/204", "", "a 204 labelled gzip is empty");
   both(t, client, "/304", "", "a 304 labelled gzip is empty");
   both(t, client, "/empty-gzip", "", "a zero-length body labelled gzip is empty");
@@ -330,17 +404,9 @@ export const codingClient = (port: string): i32 => {
   t.check(whole(t, none, "GET", "/gzip") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "a negative maxBodyBytes refuses a gzip body");
   t.check(whole(t, none, "GET", "/zlib") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a deflate one");
   t.check(whole(t, none, "GET", "/until-close") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a gzip body that ends with the connection");
-  const small: HttpOptions = decoding();
-  small.maxBodyBytes = 8 * MIB;
-  const policy: OutboundPolicy = new OutboundPolicy();
-  policy.maxBodyBytes = MIB;
-  policy.permit("127.0.0.1");
-  small.outbound = policy;
-  bombChecks(t, new FetchSyncClient(small), "/bomb", "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
-  const capped: HttpOptions = decoding();
-  capped.maxBodyBytes = MIB;
-  bombChecks(t, new FetchSyncClient(capped), "/bomb", "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
-  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+  // Chunked: a declared length is refused at the head, with no response to read.
+  t.check(pieces(t, none, "GET", "/chunked-gzip", toI32(7)) === tooLarge, "a negative maxBodyBytes refuses a chunked gzip body read in pieces");
+  t.check(pieces(t, none, "GET", "/chunked-zlib", toI32(7)) === tooLarge, "and a chunked deflate one");
 
   console.log(`content coding: ${t.tally.passed} passed, ${t.tally.failed} failed`);
   return t.tally.failed;
@@ -353,7 +419,7 @@ export const codingChecks = (): i32 => {
     console.log("FAIL  the coding server could not listen");
     return 1;
   }
-  const pid: i32 = spawn([selfPath(), "coding-client", `${netLocalPort(listen)}`]);
+  const pid: i32 = spawn([selfPath(), "coding-measure", `${netLocalPort(listen)}`]);
   if (pid <= 0) {
     console.log("FAIL  the coding client could not be started");
     return 1;

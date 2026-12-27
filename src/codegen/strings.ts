@@ -26,6 +26,7 @@ import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loa
 import { emitConversion, emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
 import { loadField, structInfoOf } from "./classes"
 import { referenceTag } from "../features/fnrefs/emit"
+import { emitDynEquality } from "../features/dyn/emit"
 import { templateParts } from "./util"
 import { IRBlock, IRModule } from "./ir"
 import { INDEX_OF_ANY_KERNEL, REGEX_SCAN_KERNEL } from "../features/simd/kernels"
@@ -38,6 +39,7 @@ import { foreignCountWidth } from "../checker/structs"
 import {
   isFloat,
   isForeignBuffer,
+  isNarrowSigned,
   isUnsigned,
   T_BOOL,
   T_F32,
@@ -139,7 +141,7 @@ export const stringifyCallee = (type: i32): string => {
   if (isUnsigned(type)) {
     return "nish_str_from_u64"
   }
-  if (type === T_I32) {
+  if (isNarrowSigned(type) || type === T_I32) {
     return "nish_str_from_i32"
   }
   if (type === T_I64) {
@@ -174,6 +176,11 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
   if (isUnsigned(type) && ty !== "i64") {
     value = emitter.fn.emitValue(`zext ${ty} ${value} to i64`)
     ty = "i64"
+  }
+  // `i8` and `i16` keep their sign on the way to the i32 formatter.
+  if (isNarrowSigned(type)) {
+    value = emitter.fn.emitValue(`sext ${ty} ${value} to i32`)
+    ty = "i32"
   }
   // `fpext` is exact, so an `f32`'s digits are JavaScript's for the float's
   // *value*, and the runtime needs no second formatter.
@@ -1142,6 +1149,9 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
       `call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${lhs}, i8* ${rhs})`
     )
     return negate ? emitter.fn.emitValue(`xor i1 ${eq}, true`) : eq
+  }
+  if (emitter.table.hasDyn && emitter.table.isDyn(type)) {
+    return emitDynEquality(emitter, type, lhs, rhs, negate)
   }
   // `T | null` compares against the literal `null` by pointer; the checker
   // allows nothing else.

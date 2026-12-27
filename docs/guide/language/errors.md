@@ -771,7 +771,7 @@ The guard stays the function's own, and the default refuses it, when:
   has callers the compiler never sees.
 
 A guard with a window shape, `(buf, off, len)`, is proved by its own rule
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
 `window`); the full rules for this one are under `contract` there.
 
 A *fault guard*, `const fault: string = F(p)` then
@@ -784,7 +784,7 @@ compiles, and an empty answer proves the call: `checkSlots(4)`, whose `F`
 accepts `4`, needs no test before it. An answer that is not empty is an
 error, as the next section shows. A run that overflows, divides by zero
 or takes more than 100 000 steps proves nothing. The rules are under `fault`
-in [Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
+in [Panic sites](../../reference/language/semantics-decisions/panic-sites.md).
 
 There are no `map`, `andThen` or `orElse` methods on a `Result`, because they
 would take a callback, often one that captures a variable, which a

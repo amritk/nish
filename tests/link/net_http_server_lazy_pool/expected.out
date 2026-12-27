@@ -1,0 +1,6 @@
+a third request of a pool of two: waits
+indexes 0 and 1
+first answered: true
+the third is served in the freed request: true
+both answered: true
+3 of 3 connections read their response

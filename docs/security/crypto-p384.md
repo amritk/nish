@@ -32,10 +32,9 @@ runs in variable time (P384-2), both because every input is public.
 
 Out of scope: `std/crypto/sha512.ts` (which holds `sha384`) and `sha256.ts`, `ct.ts`'s
 `timingSafeEqual` (all in [crypto-k1.md](crypto-k1.md)); DER, which a caller
-unwraps before calling (`std/crypto/x509.ts`, [crypto-x509.md](crypto-x509.md),
-does not call this module yet); and the test-only DER helper
-`tests/link/crypto_wycheproof_p384/der.ts`, which converts Wycheproof's DER
-signatures to `r || s` for the suite and is not shipped.
+unwraps before calling with `x509DerSignatureRSWidth` (`std/crypto/x509.ts`,
+[crypto-x509.md](crypto-x509.md)). The suite reads Wycheproof's DER signatures
+with that same function.
 
 ## Threat model
 
@@ -87,7 +86,7 @@ unchecked path.
 **Agreement.** RFC 6979 §A.2.6's two SHA-384 signatures, and Wycheproof's
 `testvectors_v1/` at `3fa63dd0344abb611f1fb1d77e119938603ea230`:
 
-| File | Cases | Valid verified | Invalid refused (DER helper / `p384Verify`) |
+| File | Cases | Valid verified | Invalid refused (`x509DerSignatureRSWidth` / `p384Verify`) |
 | --- | ---: | ---: | ---: |
 | `ecdsa_secp384r1_sha384_test.json` | 504 | 194 | 310 (235 / 75) |
 | `ecdsa_secp384r1_sha384_p1363_test.json` | 280 | 193 | 87 (0 / 87) |
@@ -95,7 +94,7 @@ unchecked path.
 | `ecdsa_secp384r1_sha512_test.json` | 542 | 231 | 311 (236 / 75) |
 | `ecdsa_secp384r1_sha512_p1363_test.json` | 318 | 230 | 88 (0 / 88) |
 
-A DER case the helper refuses is a malformed encoding, which never reaches the
+A DER case the reader refuses is a malformed encoding, which never reaches the
 module; the cases that reach it are the ones that test it. Not covered:
 `ecdsa_secp384r1_sha3_384_test.json`, because the tree has no SHA3-384.
 

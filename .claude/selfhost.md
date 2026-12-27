@@ -12,18 +12,20 @@ IR(stage1, src/)  ==  IR(stage2, src/)      byte for byte
 
 The seed is the last released `nish`. stage1 is `src/` built by the seed,
 stage2 is `src/` built by stage1, stage3 is `src/` built by stage2 and must be
-byte-identical to stage2. `npm test` and CI's `bootstrap` job hold all of that
-on every run; in CI the `test` job delegates its copy to the `bootstrap` row
-for its platform rather than proving it twice (`.claude/testing.md`).
+byte-identical to stage2. The self-hosting section of `npm test` holds all of
+that, and a change to `src/` selects it. CI's `bootstrap` job holds it on the
+Release PR, on every platform with a seed, and on a pull request only for the
+files it exists for; while it runs, the `test` job delegates its copy to that
+row rather than proving it twice (`.claude/testing.md`).
 
 `src/` is the only implementation of Nish.
 
 **The rolling freeze.** `src/` is compiled by the last release, so it may only
 *use* in its own source what that release compiles. A construct is implemented
 in `src/` and tested in the same change; `src/` may write it in its own
-source from the next release on, when the seed has it. CI's `bootstrap` job
-builds `src/` with the released seed on every pull request, which is what
-fails a change that uses a construct too early.
+source from the next release on, when the seed has it. CI's `test` job builds
+`src/` with the released seed for every change to it, which is what fails a
+change that uses a construct too early.
 
 ## Building it for use
 
@@ -135,8 +137,8 @@ A rewrite that moves the compiler's output must also do three things:
 - the rows it moves fall or hold;
 - `node tests/self/goldens.js --update` regenerates the goldens, and someone
   reads them;
-- `tests/nish-cmp.js` gets `DECLARED` entries for each corpus program whose IR
-  moves.
+- each corpus program whose IR moves gets a `DECLARED` entry, in a file of its
+  own under `tests/nish-cmp/`.
 
 `node scripts/same-ir.mjs --base <ref>` names the functions it changed.
 `docs/wp14-selfhost.md` §2 lists what `src/` already uses. The history of the
@@ -246,10 +248,11 @@ to an RT-9 primitive in `runtime/runtime-host.c`.
   ambient declaration `npm run check` reads).
 - **`tests/nish-cmp.js`**: the released compiler refuses the new case and the
   new cookbook entry with `Unknown function`, so each gets its own `DECLARED`
-  entry, one `program` (and one `file` where only one moves: a new runtime
-  function adds a `declare` to `docs/cookbook/runtime-prelude.ll`), never an
-  every-program declaration. Its `changelog` is the pull request's subject as
-  the generator renders it. The rule: ["The goldens"](#the-goldens).
+  entry, in a file of its own under `tests/nish-cmp/`, one `program` (and one
+  `file` where only one moves: a new runtime function adds a `declare` to
+  `docs/cookbook/runtime-prelude.ll`), never an every-program declaration. Its
+  `changelog` is the pull request's subject as the generator renders it. The
+  rule: ["The goldens"](#the-goldens).
 - The construct's usual set besides: a golden case with its `.ll` and `.out`,
   a `reject_*` case for each refusal, its `docs/LANGUAGE.md` rule, its
   `docs/IR_COOKBOOK.md` entry and `docs/cookbook/` program, and a line in
@@ -299,11 +302,11 @@ Five pairings CI checks and a local run on one machine does not:
 
 Before pushing a `src/` change, run locally the sections it touches,
 `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`; read its skip line) and
-`node tests/run.js performance`, and regenerate the goldens; the whole suite
+`node tests/run.js selfhost`, and regenerate the goldens; the whole suite
 is CI's `test` shards ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)).
 
 A new index in `src/` the prover cannot discharge is an NL9007 warning, and the
-`src/` ratchet in `node tests/run.js performance` fails on it. Prove it away
+`src/` ratchet in `node tests/run.js selfhost` fails on it. Prove it away
 with a guard; never raise `tests/perf-baseline.json`, which only moves down
 (`testing.md` → ["The performance gate"](testing.md#the-performance-gate)).
 
@@ -315,7 +318,7 @@ clang.
 | Tool | Compares |
 | --- | --- |
 | the golden cases | every `tests/cases/` and `tests/link/` program against its `.ll`, `.out`, `.err` and `.stdout` — the specification of every lowering and every refusal |
-| `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless `DECLARED` names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
+| `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless a `DECLARED` entry, in `tests/nish-cmp/` or the older list in the tool, names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
 | `tests/self/goldens.js` | stage1 against `tests/self/goldens/`: the `--emit-checked` dump of the corpus and of `src/`, and the stdout of the types, diagnostics and symbols drivers — the successor to the four stage0 oracles that compared those (WP19 G2.4) |
 | `tests/lexer-oracle.js` | `src/syntax/lexer.ts` against the `typescript` scanner, token for token |
 | `tests/parser-oracle.js` | `src/syntax/parser.ts` against the `typescript` parser, node for node and span for span |
@@ -417,17 +420,24 @@ sync-main` fetches, merges `origin/main`, drops every conflicted golden under
 `tests/self/goldens/`, runs both `--update`s and stages what they wrote; it
 stops on any other conflict, the frozen `tests/differential/goldens/` store's
 included, for `-- --continue` once it is resolved, and never commits, so read
-the staged diff before `git commit --no-edit`. When another `src/` or `std/`
-pull request lands first, sync even if git reports no conflict, and merge only
-once CI is green on that head: the goldens and the `.ll` the two changes share
-move without a textual conflict, and no run on `main` catches that pair
-afterwards: the next pull request does, or the Release PR. A new positive `tests/cases/*` is registered with
+the staged diff before `git commit --no-edit`. When your pull request changes
+`src/`, `std/`, `tests/cases/` or a golden and another's `src/` or `std/` change
+lands after your CI run was created, sync even if git reports no conflict, and
+merge only once CI is green on that head: the goldens and the `.ll` the two
+changes share move without a textual conflict, and no run on `main` catches that
+pair afterwards: the next pull request does, or the Release PR. A new positive
+`tests/cases/*` is registered with
 `node tests/differential/goldens.js --update` in the same commit, or
 `differential: the frozen rewrites` fails.
 
 A change to `std/` or `src/` that moves any nish-cmp corpus program's IR adds
-narrow `DECLARED` entries to `tests/nish-cmp.js` (program + file, the PR's
-release-note words) in the same PR; run nish-cmp before pushing.
+narrow `DECLARED` entries (program + file, the PR's release-note words) in the
+same PR; run nish-cmp before pushing. They go in a file of the change's own,
+`tests/nish-cmp/<slug>.js`, whose format is
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md), so two PRs that both
+move IR do not conflict. The `DECLARED` list in `tests/nish-cmp.js` is still
+read and takes no new entries. After the release that ships the change, the
+file is deleted.
 
 **A PR that moves IR lists what it regenerated.** Its body names each pin
 command it ran with its exit status: `node tests/nish-cmp.js --no-sidecars`
@@ -437,8 +447,8 @@ marker, which `--check` does not enforce), and an `--emit-panics` run on each
 new runtime check the emitter writes outside the panic-site path.
 
 A change that makes a refused program compile (or a compiling one refuse)
-adds `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus
-program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
+adds `file: "exit"` `DECLARED` entries, in a file of its own under `tests/nish-cmp/`,
+for each corpus program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
 `tests/**` comments for the old rule's wording and its test names, not only
 `docs/LANGUAGE.md` and the guide.
 

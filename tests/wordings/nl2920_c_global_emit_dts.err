@@ -1,0 +1,1 @@
+`declare const limit` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it

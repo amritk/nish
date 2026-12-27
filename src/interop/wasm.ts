@@ -29,8 +29,8 @@
 // narrower or wider than the wasm value type carrying it. The wasm ABI has
 // only i32 / i64 / f32 / f64, so `u8`, `u16`, `u32` and `u64` all share a
 // value type with a signed one and the loader is the only place their range
-// can be restored: it masks a narrow unsigned argument on the way in and every
-// unsigned result on the way out (`wasmUnsignedIn` / `wasmUnsignedOut` say why
+// can be restored: it narrows an `i8`, `i16`, `u8` or `u16` argument on the way in and masks
+// every unsigned result on the way out (`wasmNarrowIn` / `wasmUnsignedOut` say why
 // each). `f32` needs neither — the JS-to-wasm call rounds an argument to f32
 // exactly as an `f32` parameter means, and every f32 is exactly representable
 // in the double a result comes back as.
@@ -46,7 +46,6 @@ import {
   POS_PARAM,
   POS_RETURN,
   pushAll,
-  structsHoldingVectors,
   tsKeyword,
   tsSignatureLine,
   TypedView,
@@ -62,11 +61,14 @@ import { elementStride, FunctionSig, inlineElementStruct } from "../checker/prog
 import {
   K_ARRAY,
   isHostWindow,
+  isNarrowSigned,
   K_RESULT,
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U16,
@@ -109,11 +111,11 @@ export class WasmBridge {
  * and one table is what makes that unrepresentable.
  *
  * The wasm ABI has four value types, so several source types share one:
- *   i32 / u8 / u16 / u32 / f32 / f64  -> number
+ *   i32 / i8 / i16 / u8 / u16 / u32 / f32 / f64  -> number
  *   i64 / u64                         -> bigint
  *   i1                                -> `WasmBool` (0 | 1) out, `boolean` in
  * The narrowing that share implies is the loader's job, not the declaration's
- * (see `wasmUnsignedIn` / `wasmUnsignedOut`).
+ * (see `wasmNarrowIn` / `wasmUnsignedOut`).
  */
 export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
   // WP31 §9: a ranged integer is an `i32`, so a `number`; the loader checks
@@ -131,6 +133,8 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
     // so u8/u16/u32 are a `number` like i32 and u64 is a `bigint` like i64.
     case T_I32:
       return "number"
+    case T_I8:
+    case T_I16:
     case T_U8:
       return "number"
     case T_U16:
@@ -173,14 +177,35 @@ const wasmCrosses = (table: TypeTable, t: i32, position: i32): boolean =>
   wasmType(table, t, position).length > 0
 
 /**
+ * Whether the loader carries this function: the one rule the loader, the
+ * `.d.ts` (`wasmSkipReason`) and the emitter (`bridgesPage` in
+ * `src/codegen/emit.ts`, to name the helpers a two-memory module links for its
+ * loader: WP59 S3) all ask, so none describes a function another leaves out.
+ */
+export const wasmCarries = (table: TypeTable, sig: FunctionSig): boolean => {
+  if (sig.name === "main") {
+    return false
+  }
+  for (const type of sig.paramTypes) {
+    if (!wasmCrosses(table, type, POS_PARAM)) {
+      return false
+    }
+  }
+  return wasmCrosses(table, sig.returnType, POS_RETURN)
+}
+
+/**
  * Why this function is not on the bridge, or `""` when it is. Naming the
  * position and the type is the whole point: a reader of the `.d.ts` sees which
  * argument stopped it rather than the blanket sentence this used to be (and
  * that the N-API shim still writes for its own skips). `--emit-dts` writes it
  * as a comment and the loader omits exactly the same functions, because both
- * ask this.
+ * ask `wasmCarries`.
  */
 export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: StringSet): string => {
+  if (wasmCarries(table, sig)) {
+    return ""
+  }
   if (sig.name === "main") {
     return "`main` is reserved for a process entry"
   }
@@ -191,10 +216,7 @@ export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: Str
     }
     i = i + 1
   }
-  if (!wasmCrosses(table, sig.returnType, POS_RETURN)) {
-    return `the result is ${wasmMissing(table, sig.returnType, vectored)}`
-  }
-  return ""
+  return `the result is ${wasmMissing(table, sig.returnType, vectored)}`
 }
 
 /**
@@ -234,17 +256,26 @@ const wasmMissing = (table: TypeTable, t: i32, vectored: StringSet): string => {
  * `new Uint8Array([300])[0]` is 44, and `-1` sees 255 — which is the rule
  * `runtime/shim.mjs` follows for the same four types.
  *
+ * `i8` and `i16` are sign-extended for the same reason: `f(200)` on an `i8`
+ * sees -56, as `new Int8Array([200])[0]` is.
+ *
  * `u32` and `u64` need nothing: ToInt32 and ToBigInt64 hand the wasm call the
  * bits an unsigned value of that width has, wrapping exactly as the language
  * wraps.
  */
-const wasmUnsignedIn = (table: TypeTable, t: i32): string => {
+const wasmNarrowIn = (table: TypeTable, t: i32): string => {
   const kind = table.kindOf(t)
   if (kind === T_U8) {
-    return "0xff"
+    return " & 0xff"
   }
   if (kind === T_U16) {
-    return "0xffff"
+    return " & 0xffff"
+  }
+  if (kind === T_I8) {
+    return " << 24 >> 24"
+  }
+  if (kind === T_I16) {
+    return " << 16 >> 16"
   }
   return ""
 }
@@ -259,6 +290,9 @@ const wasmUnsignedIn = (table: TypeTable, t: i32): string => {
  * answers 65537 where the language says 1. `u32` and `u64` are the full width
  * but *signed* on the way out, so anything at or above 2^31 (2^63 for `u64`)
  * reaches JavaScript negative: a `u32` of 4294967295 arrives as -1.
+ *
+ * `i8` and `i16` need nothing: their results are `signext` in the definition
+ * (`returnAttributes` in src/analysis/attributes.ts), so the i32 is the value.
  *
  * The spellings are the ones `runtime/shim.mjs` uses to hold an unsigned value
  * in a JavaScript one, so the wasm build, the differential rewrite and the
@@ -286,6 +320,8 @@ const wasmPayloadType = (table: TypeTable, t: i32): string => {
   switch (table.kindOf(t)) {
     case T_I32:
       return "number"
+    case T_I8:
+    case T_I16:
     case T_U8:
       return "number"
     case T_U16:
@@ -330,6 +366,10 @@ const wasmPayloadReader = (table: TypeTable, t: i32): string => {
   switch (table.kindOf(t)) {
     case T_I32:
       return "(p) => Number(BigInt.asIntN(32, p))"
+    case T_I8:
+      return "(p) => Number(BigInt.asIntN(8, p))"
+    case T_I16:
+      return "(p) => Number(BigInt.asIntN(16, p))"
     case T_U8:
       return "(p) => Number(BigInt.asUintN(8, p))"
     case T_U16:
@@ -365,6 +405,8 @@ const wasmPayloadWriter = (table: TypeTable, t: i32, guard: boolean): string => 
       return guard
         ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'
         : "(v) => BigInt.asUintN(32, BigInt(v))"
+    case T_I8:
+    case T_I16:
     case T_U8:
       return guard
         ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'
@@ -450,15 +492,10 @@ const returnsText = (bridged: ExternalFunction[]): boolean => {
   return false
 }
 
-export const wasmBridged = (
-  table: TypeTable,
-  fns: ExternalFunction[],
-  vectored: StringSet,
-  keepsRoots: boolean
-): WasmBridge => {
+export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoots: boolean): WasmBridge => {
   const bridged: ExternalFunction[] = []
   for (const fn of fns) {
-    if (wasmSkipReason(table, fn.sig, vectored).length === 0) {
+    if (wasmCarries(table, fn.sig)) {
       bridged.push(fn)
     }
   }
@@ -585,8 +622,8 @@ const wasmOperand = (
   }
   const typed = guard ? wasmTypedIn(table, sig, params[i], i) : ""
   const param = typed.length > 0 ? typed : params[i]
-  const mask = wasmUnsignedIn(table, t)
-  return mask.length > 0 ? `${param} & ${mask}` : param
+  const mask = wasmNarrowIn(table, t)
+  return mask.length > 0 ? `${param}${mask}` : param
 }
 
 /** The call's value as JS should see it. The three cases are mutually exclusive. */
@@ -614,7 +651,7 @@ const wasmRaw = (sig: FunctionSig): string =>
 /** Whether a plain loader's array-free export needs a wrapper: a narrow unsigned or ranged argument (WP31), a packed `Result`, or an unsigned result. */
 const wasmConverts = (table: TypeTable, sig: FunctionSig): boolean => {
   for (const t of sig.paramTypes) {
-    if (wasmUnsignedIn(table, t).length > 0 || table.isRanged(t)) {
+    if (wasmNarrowIn(table, t).length > 0 || table.isRanged(t)) {
       return true
     }
   }
@@ -989,12 +1026,6 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean)
   lines.push(
     "  /** One call: refused on a dead or busy module; anything but a bad argument escaping it kills it. */"
   )
-  if (cross) {
-    lines.push("  const crossOut = () => {")
-    lines.push("    raw.nish_mirror_out();")
-    lines.push("    raw.nish_exchange_reset();")
-    lines.push("  };")
-  }
   lines.push("  const guarded = (call) => {")
   lines.push("    const dead = state.dead;")
   lines.push(
@@ -1032,7 +1063,8 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean)
   if (cross) {
     lines.push("      if (crossing) {")
     lines.push("        try {")
-    lines.push("          crossOut();")
+    // One call: the mirror out, then the exchange area emptied.
+    lines.push("          raw.nish_exchange_reset();")
     lines.push("        } catch (e) {")
     lines.push("          if (state.dead === null) {")
     lines.push(
@@ -1090,7 +1122,7 @@ export const generateWasmLoader = (
 ): string => {
   const table = compilation.table
   const keepsRoots = compilation.rootSymbols().length > 0
-  const bridge = wasmBridged(table, fns, structsHoldingVectors(compilation), keepsRoots)
+  const bridge = wasmBridged(table, fns, keepsRoots)
   const layouts = storageLayouts(compilation)
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-dts", "// "))
@@ -1155,7 +1187,7 @@ export const generateWasmLoader = (
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
   lines.push("  const raw = instance.exports;")
-  const cross = crossesMemories()
+  const cross = crossesMemories(compilation.opts)
   if (cross && (guard || bridge.needsRuntime)) {
     // WP59 S2: a two-memory build (`crossesMemories`) exports the exchange
     // area and the storage mirror, and the page reaches memory 1 alone. The
@@ -1383,9 +1415,9 @@ export const hostSpecifiers = (compilation: Compilation, dtsFile: string): strin
  * A host function's argument as the page should see it, from the i32 or i64
  * the module passes: a `boolean` is the `i1` the caller zero-extended, so
  * `!== 0` reads it; a `u32` or `u64` is the full width but arrives signed, so
- * it is read unsigned as an export's result is (`wasmUnsignedOut`). A `u8` and
- * a `u16` need nothing: the declaration's `zeroext` makes the module widen
- * them, so the number is already in range.
+ * it is read unsigned as an export's result is (`wasmUnsignedOut`). A `u8`,
+ * `u16`, `i8` and `i16` need nothing: the declaration's `zeroext` or `signext`
+ * makes the module widen them, so the number is already in range.
  */
 const hostArgument = (table: TypeTable, t: i32, value: string): string => {
   const kind = table.kindOf(t)
@@ -1400,8 +1432,8 @@ const hostArgument = (table: TypeTable, t: i32, value: string): string => {
 
 /**
  * A host function's result as the module may assume it: a `boolean` as `1` or
- * `0` and a `u8` or `u16` masked, since the declaration promises the module a
- * zero-extended value; a ranged integer checked, since the module assumes its
+ * `0`, a `u8` or `u16` masked and an `i8` or `i16` sign-extended, since the
+ * declaration promises the module an extended value; a ranged integer checked, since the module assumes its
  * range. Every other width crosses as ToInt32, ToBigInt64 or a float
  * conversion makes it, which is the language's wrapping already.
  */
@@ -1414,8 +1446,8 @@ const hostResult = (table: TypeTable, sig: FunctionSig, call: string): string =>
   if (kind === T_BOOL) {
     return `${call} ? 1 : 0`
   }
-  if (kind === T_U8 || kind === T_U16) {
-    return `${call} & ${wasmUnsignedIn(table, t)}`
+  if (kind === T_U8 || kind === T_U16 || isNarrowSigned(kind)) {
+    return `${call}${wasmNarrowIn(table, t)}`
   }
   return call
 }

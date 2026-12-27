@@ -42,13 +42,13 @@ entry:
   ret void
 }
 
-define internal noundef zeroext i1 @anyOver(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i32 noundef %limit) #1 {
+define internal noundef zeroext i1 @anyOver(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs, i32 noundef %limit) #1 {
 entry:
   %0 = call i1 @nish.some$i32$fn.14.anyOver$arrow0(%struct.nish_array* %xs, i32 %limit)
   ret i1 %0
 }
 
-define internal noundef i32 @firstCostly(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %items, i32 noundef %limit) #1 {
+define internal noundef i32 @firstCostly(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %items, i32 noundef %limit) #1 {
 entry:
   %0 = call i32 @nish.findIndex$$Item$fn.18.firstCostly$arrow0(%struct.nish_array* %items, i32 %limit)
   ret i32 %0

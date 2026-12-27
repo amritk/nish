@@ -13,6 +13,7 @@
 // `drawData` is the row "Building a frame's draw data" by itself: the camera,
 // the culling and the instances of a frame, with nothing recorded or drawn.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
+import { frustumPlanes, frustumSpheres4 } from "nish/gfx/cull"
 import { gfxLateLook, gfxLockPointer, gfxReadInput } from "nish/gfx/input"
 import {
   GFX_CULL_BACK,
@@ -168,6 +169,10 @@ const STATE = new Float64Array(3)
 const LOOK = new Float64Array(2)
 // The camera: [0..2] its place, [3..5] to its right, [6..8] up, [9..11] ahead.
 const CAMERA = new Float64Array(12)
+// The matrix from world to clip space, a column at a time, and the six planes of
+// the view it makes, four floats each.
+const CLIP = new Float32Array(16)
+const PLANES = new Float32Array(24)
 
 const BOX_X = new Float64Array(450)
 const BOX_Y = new Float64Array(450)
@@ -176,6 +181,14 @@ const BOX_SCALE = new Float64Array(450)
 const BOX_SIN = new Float64Array(450)
 const BOX_COS = new Float64Array(450)
 const BOX_RADIUS = new Float64Array(450)
+
+// What the cull reads of them, four boxes at a time: 32 bits, and three places
+// past the last box, so the block that starts at it is whole. Those three have a
+// radius no view touches.
+const CULL_X = new Float32Array(453)
+const CULL_Y = new Float32Array(453)
+const CULL_Z = new Float32Array(453)
+const CULL_RADIUS = new Float32Array(453)
 
 // What each figure walks: a circle round a place, from its own start.
 const WALK_X = new Float64Array(100)
@@ -248,9 +261,19 @@ const scatter = (): void => {
         BOX_SCALE[i] = scale
         BOX_SIN[i] = Math.sin(yaw)
         BOX_COS[i] = Math.cos(yaw)
-        BOX_RADIUS[i] = Math.sqrt(hx * hx + hy * hy + hz * hz) * scale
+        const radius: f64 = Math.sqrt(hx * hx + hy * hy + hz * hz) * scale
+        BOX_RADIUS[i] = radius
+        CULL_X[i] = toF32(BOX_X[i])
+        CULL_Y[i] = toF32(BOX_Y[i])
+        CULL_Z[i] = toF32(BOX_Z[i])
+        // A millimetre more than it is, which is more than 32 bits round off a
+        // place in this field: no box in view is ever taken for one that is not.
+        CULL_RADIUS[i] = toF32(radius + 0.001)
       }
     }
+  }
+  for (let i: i32 = BOXES; i < CULL_RADIUS.length; i++) {
+    CULL_RADIUS[i] = toF32(-1e30)
   }
   for (let i: i32 = 0; i < FIGURES; i++) {
     WALK_X[i] = (fraction(toF64(i) * 0.7548776662466927 + 0.5) * 2.0 - 1.0) * FIELD * 0.8
@@ -317,6 +340,21 @@ export const setup = (): void => {
   scatter()
 }
 
+/** Writes row `row` of the matrix from world to clip space, from the camera's `axis` times `scale`. */
+const clipRow = (row: i32, axis: i32, scale: f64, plus: f64): void => {
+  if (axis < 0 || axis > 9 || row < 0 || row > 3) {
+    return
+  }
+  const x: f64 = CAMERA[axis]
+  const y: f64 = CAMERA[axis + 1]
+  const z: f64 = CAMERA[axis + 2]
+  const away: f64 = x * CAMERA[0] + y * CAMERA[1] + z * CAMERA[2]
+  CLIP[row] = toF32(x * scale)
+  CLIP[row + 4] = toF32(y * scale)
+  CLIP[row + 8] = toF32(z * scale)
+  CLIP[row + 12] = toF32(plus - away * scale)
+}
+
 /**
  * Moves the camera on by a frame: it circles inside the field, looking ahead and
  * in, turned by the mouse. The motion no step has counted yet turns it too, so a
@@ -349,6 +387,12 @@ const moveCamera = (): void => {
   CAMERA[9] = ax / length
   CAMERA[10] = ay / length
   CAMERA[11] = az / length
+  clipRow(0, 3, 1.0 / TAN_X, 0.0)
+  clipRow(1, 6, 1.0 / TAN_Y, 0.0)
+  // Reversed: 1 at NEAR and 0 at FAR, where a float's steps are finest.
+  clipRow(2, 9, -NEAR / (FAR - NEAR), (NEAR * FAR) / (FAR - NEAR))
+  clipRow(3, 9, 1.0, 0.0)
+  frustumPlanes(PLANES, CLIP)
 }
 
 /** Whether the sphere of `radius` at `x`, `y`, `z` touches the camera's view. */
@@ -368,6 +412,50 @@ const inView = (x: f64, y: f64, z: f64, radius: f64): boolean => {
   }
   const up: f64 = Math.abs(dx * CAMERA[6] + dy * CAMERA[7] + dz * CAMERA[8])
   return up <= depth * TAN_Y + radius * 1.1547005383792515
+}
+
+/** Which of the four boxes from `at` on touch the camera's view: bit k is box `at + k`. */
+const boxesInView = (at: i32): i32 => frustumSpheres4(PLANES, CULL_X, CULL_Y, CULL_Z, CULL_RADIUS, at)
+
+/** What `boxesInView` answers, asked of one box at a time in 64 bits. */
+const boxesInViewPlain = (at: i32): i32 => {
+  let seen: i32 = 0
+  for (let lane: i32 = 0; lane < 4; lane++) {
+    const i: i32 = at + lane
+    if (i < 0 || i >= BOXES) {
+      break
+    }
+    if (inView(BOX_X[i], BOX_Y[i], BOX_Z[i], BOX_RADIUS[i])) {
+      seen = seen | (1 << lane)
+    }
+  }
+  return seen
+}
+
+/** 1 while the scene culls with `boxesInViewPlain`. */
+const PLAIN = new Int32Array(1)
+
+/** Culls with the plain loop from here on, which is the other side of the draw-data row's race. */
+export const plainCull = (): void => {
+  PLAIN[0] = 1
+}
+
+/**
+ * How many times, over `frames` frames of the camera's walk, the vector cull
+ * drops a box that the plain one keeps.
+ */
+export const cullMisses = (frames: i32): f64 => {
+  let misses: f64 = 0
+  for (let frame: i32 = 0; frame < frames; frame++) {
+    moveCamera()
+    for (let at: i32 = 0; at < BOXES; at += 4) {
+      const plain: i32 = boxesInViewPlain(at)
+      if ((plain & boxesInView(at)) !== plain) {
+        misses = misses + 1.0
+      }
+    }
+  }
+  return misses
 }
 
 /** Keeps the instances from `first` up to `end` as draw `slot`'s. */
@@ -390,14 +478,19 @@ const writeBoxes = (): i32 => {
     const first = GROUP_FIRST[group]
     const end = GROUP_FIRST[group + 1]
     const opens: i32 = count
+    let seen: i32 = 0
+    let lane: i32 = 0
     for (let i: i32 = first; i < end; i++) {
       if (i < 0 || i >= BOXES || count < 0 || count > LAST_INSTANCE) {
         break
       }
+      if (lane === 0) {
+        seen = PLAIN[0] === 1 ? boxesInViewPlain(i) : boxesInView(i)
+      }
       const x: f64 = BOX_X[i]
       const y: f64 = BOX_Y[i]
       const z: f64 = BOX_Z[i]
-      if (inView(x, y, z, BOX_RADIUS[i])) {
+      if ((seen & 1) !== 0) {
         const scale: f64 = BOX_SCALE[i]
         const at: i32 = count * INSTANCE_FLOATS
         GFX_MESH_INSTANCES[at] = toF32(x)
@@ -414,6 +507,8 @@ const writeBoxes = (): i32 => {
         GFX_MESH_INSTANCES[at + 11] = toF32(1.0)
         count = count + 1
       }
+      seen = seen >> 1
+      lane = (lane + 1) & 3
     }
     keepDraw(group, opens, count)
   }
@@ -503,21 +598,6 @@ export const drawData = (frames: i32): i32 => {
   return IDS[2]
 }
 
-/** Row `row` of the matrix from world to clip space, from the camera's `axis` times `scale`. */
-const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
-  if (axis < 0 || axis > 9) {
-    return
-  }
-  const x: f64 = CAMERA[axis]
-  const y: f64 = CAMERA[axis + 1]
-  const z: f64 = CAMERA[axis + 2]
-  const away: f64 = x * CAMERA[0] + y * CAMERA[1] + z * CAMERA[2]
-  gfxFrameUniform(row, x * scale)
-  gfxFrameUniform(row + 4, y * scale)
-  gfxFrameUniform(row + 8, z * scale)
-  gfxFrameUniform(row + 12, add - away * scale)
-}
-
 /** Counts the mouse motion of a step. */
 export const step = (): void => {
   LOOK[0] = LOOK[0] + gfxReadInput().lookX
@@ -564,11 +644,9 @@ const drawScene = (shader: i32): i32 => {
 /** Builds a frame and draws it: its shadows into the map, then itself into the window. */
 export const post = (alpha: f64): void => {
   build()
-  clipRow(0, 3, 1.0 / TAN_X, 0.0)
-  clipRow(1, 6, 1.0 / TAN_Y, 0.0)
-  // Reversed: 1 at NEAR and 0 at FAR, where a float's steps are finest.
-  clipRow(2, 9, -NEAR / (FAR - NEAR), (NEAR * FAR) / (FAR - NEAR))
-  clipRow(3, 9, 1.0, 0.0)
+  for (let i: i32 = 0; i < CLIP.length; i++) {
+    gfxFrameUniform(i, toF64(CLIP[i]))
+  }
   gfxFrameUniform(16, 0.48)
   gfxFrameUniform(17, 0.8)
   gfxFrameUniform(18, 0.36)

@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": false,
+  "capabilities": ["net"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["net"],
+      "modules": [
+        {
+          "path": "main.ts",
+          "capabilities": ["net"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["net"],
+              "witnesses": {
+                "net": [
+                  { "function": "main", "at": "main.ts:7:75", "calls": "fetchText" },
+                  { "function": "fetchText", "at": "node_modules/pkg_http/src/index.ts:6:10", "calls": "netAddress" }
+                ]
+              },
+              "panics": [
+                { "kind": "overflow", "at": "main.ts:7:60", "proven": true }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pkg_app",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "node_modules/pkg_app/src/index.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "fetchPage",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pkg_http",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "node_modules/pkg_app/node_modules/pkg_http/src/index.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "fetchNested",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "node_modules/pkg_app/node_modules/pkg_http/src/index.ts:2:48", "proven": true }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pkg_http",
+      "capabilities": ["net"],
+      "modules": [
+        {
+          "path": "node_modules/pkg_http/src/index.ts",
+          "capabilities": ["net"],
+          "functions": [
+            {
+              "name": "fetchText",
+              "exported": true,
+              "capabilities": ["net"],
+              "witnesses": {
+                "net": [
+                  { "function": "fetchText", "at": "node_modules/pkg_http/src/index.ts:6:10", "calls": "netAddress" }
+                ]
+              },
+              "panics": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

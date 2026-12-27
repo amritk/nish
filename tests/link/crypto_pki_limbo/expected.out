@@ -118,6 +118,7 @@ rfc5280::mismatching-signature-algorithm: FAILURE ERR_MALFORMED
 rfc5280::ca-as-leaf: FAILURE ERR_NOT_CA, limbo says SUCCESS: kept, PKI-25
 rfc5280::ca-as-leaf-wrong-san: FAILURE ERR_NOT_CA
 rfc5280::root-and-intermediate-swapped: SUCCESS
+rfc9881::ml-dsa-65: SUCCESS
 webpki::aki::root-with-aki-missing-keyidentifier: FAILURE ERR_MALFORMED
 webpki::aki::root-with-aki-authoritycertissuer: FAILURE ERR_UNTRUSTED
 webpki::aki::root-with-aki-authoritycertserialnumber: FAILURE ERR_UNTRUSTED
@@ -670,4 +671,4 @@ online::microsoft.com: SUCCESS
 online::stackoverflow.com: SUCCESS
 nish::anchor-pathlen::pathlen::intermediate-violates-pathlen-0: FAILURE ERR_PATH_LENGTH
 nish::anchor-pathlen::pathlen::ee-with-intermediate-pathlen-0: SUCCESS
-x509-limbo: 672 cases, 106 accepted, 652 as limbo says, 20 divergences kept
+x509-limbo: 673 cases, 107 accepted, 653 as limbo says, 20 divergences kept

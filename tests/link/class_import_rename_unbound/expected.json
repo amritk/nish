@@ -1,0 +1,1 @@
+{"file":"tests/link/class_import_rename_unbound/main.ts","line":9,"column":20,"endLine":9,"endColumn":25,"severity":"error","code":"NL2245","doc":"docs/reference/diagnostics/nl2xxx.md#nl2245","message":"Unknown class `Point`"}

@@ -2,7 +2,7 @@
 
 # nish/crypto/jwt
 
-JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. RFC 7519 (JWT), RFC 7515 (JWS), RFC 7518 (the HS, RS and ES algorithms), RFC 8037 (EdDSA) and the RFC 8725 best current practice.
+JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. RFC 7519 (JWT), RFC 7515 (JWS), RFC 7518 (the HS, RS and ES algorithms), RFC 8037 (EdDSA), RFC 9964 (ML-DSA-65, verified and not signed) and the RFC 8725 best current practice.
 
 ```ts
 import {
@@ -12,6 +12,7 @@ import {
   JWT_ALG_HS256,
   JWT_ALG_HS384,
   JWT_ALG_HS512,
+  JWT_ALG_ML_DSA_65,
   JWT_ALG_RS256,
   JWT_ALG_RS384,
   JWT_ALG_RS512,
@@ -39,6 +40,7 @@ import {
   jwtEd25519SigningKey,
   jwtEs256SigningKey,
   jwtHmacKey,
+  jwtMlDsa65Key,
   jwtRsaKey,
   jwtRsaKeyParts,
   jwtSign,
@@ -109,6 +111,12 @@ An ES256 key that signs and verifies, from its 32-byte private scalar.
 <scalar-card title="jwt​Hmac​Key" icon="phosphor/regular/function" href="#jwthmackey">
 
 An HS256, HS384 or HS512 key that verifies and signs.
+
+</scalar-card>
+
+<scalar-card title="jwt​Ml​Dsa65​Key" icon="phosphor/regular/function" href="#jwtmldsa65key">
+
+An ML-DSA-65 verifying key from its raw 1952 bytes (RFC 9964 §3's `pub`, decoded); another length answers `null`.
 
 </scalar-card>
 
@@ -202,10 +210,10 @@ tokenizer and its results, sized once from the largest token it takes
 byte is decoded. An HS token is checked against `HmacKey`'s pads, keyed
 once when the key was made, through `hmacKeyedVerify`, and the tag is
 compared in constant time: an HS verify allocates nothing past its arena
-block. An RS, ES or EdDSA verify allocates the signed input's copy and
-whatever the public-key check itself allocates (bignums, points), which
-the caller's scope releases. One verifier is one thread's: it is not safe
-to share while a `verify` runs.
+block. An RS, ES, EdDSA or ML-DSA-65 verify allocates the signed input's
+copy and what the public-key check itself allocates (bignums, points,
+polynomials), which no arena block of the caller's can release. A verifier
+is one thread's: it is not safe to share while a `verify` runs.
 
 </scalar-detail>
 
@@ -221,8 +229,8 @@ so the decoder here branches freely.
 <scalar-detail title="Signing">
 
 **Signing** covers HS256/384/512, ES256 and EdDSA, the algorithms the
-standard library holds a signer for; `jwtSign` answers `null` for an RS or
-ES384 key, which can verify only. The header written is
+standard library holds a signer for; `jwtSign` answers `null` for an RS,
+ES384 or ML-DSA-65 key, which can verify only. The header written is
 `{"alg":"…","typ":"JWT"}`, with a `kid` when one is given.
 
 </scalar-detail>
@@ -259,7 +267,7 @@ A `JWT_ALG_` constant.
 
 <scalar-field name="returns" type="string">
 
-The name RFC 7518 or RFC 8037 spells it with, such as `"HS256"`.
+The name RFC 7518, RFC 8037 or RFC 9964 spells it with, such as `"HS256"`.
 
 </scalar-field>
 
@@ -389,6 +397,27 @@ The shared secret: at least 32, 48 or 64 bytes for the three.
 <scalar-field name="returns" type="JwtKey | null">
 
 A new key that verifies and signs, or `null`.
+
+</scalar-field>
+
+### jwtMlDsa65Key
+
+An ML-DSA-65 verifying key from its raw 1952 bytes (RFC 9964 §3's `pub`,
+decoded); another length answers `null`.
+
+```ts
+const jwtMlDsa65Key: (pub: u8[]) => JwtKey | null
+```
+
+<scalar-field name="pub" type="u8[]" required>
+
+The public key, copied into the key.
+
+</scalar-field>
+
+<scalar-field name="returns" type="JwtKey | null">
+
+A new key that verifies only, or `null`.
 
 </scalar-field>
 
@@ -563,7 +592,7 @@ The token, or `null` as `jwtSignKid` answers it.
 
 A key for one algorithm: what verifies its tokens and, for a key that can,
 signs them. Make one with `jwtHmacKey`, `jwtRsaKey`, `jwtRsaKeyParts`,
-`jwtEcKey`, `jwtEd25519Key`, `jwtEs256SigningKey` or
+`jwtEcKey`, `jwtEd25519Key`, `jwtMlDsa65Key`, `jwtEs256SigningKey` or
 `jwtEd25519SigningKey`; `wipe()` it when it is done with. An HS key holds
 its HMAC work hashers, so a key is one thread's, like a `JwtVerifier`: give
 each worker its own.
@@ -598,7 +627,7 @@ class JwtVerifier
 | `readonly claims: u8[]` | The decoded payload of the last token, `claimsLen` bytes of it valid after `JWT_OK`. |
 | `claimsLen: i32` | How many bytes of `claims` are the payload: its length after `JWT_OK`, 0 after any refusal. |
 | `exp: i64` | The last token's `exp`, in seconds since 1970; meaningful only when `hasExp`. |
-| `hasExp: boolean` | Whether the last token's payload carried `exp`. Cleared at the start of each `verify` and set as the claims are read, so a token refused for its claims may leave it set. |
+| `hasExp: boolean` | Whether the last token's payload carried `exp`; false after any refusal, which also leaves `exp`, `nbf` and `iat` at 0. |
 | `hasIat: boolean` | Whether the last token's payload carried `iat`, as `hasExp`. |
 | `hasNbf: boolean` | Whether the last token's payload carried `nbf`, as `hasExp`. |
 | `iat: i64` | The last token's `iat`, in seconds since 1970; meaningful only when `hasIat`. |
@@ -685,6 +714,14 @@ HMAC with SHA-384.
 `JWT_ALG_HS512: i32`
 
 HMAC with SHA-512.
+
+</scalar-card>
+
+<scalar-card title="10" icon="phosphor/regular/hash">
+
+`JWT_ALG_ML_DSA_65: i32`
+
+ML-DSA-65 with an empty context (RFC 9964), post-quantum; verified, not signed.
 
 </scalar-card>
 

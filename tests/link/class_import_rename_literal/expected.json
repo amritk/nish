@@ -1,0 +1,1 @@
+{"file":"tests/link/class_import_rename_literal/main.ts","line":6,"column":16,"endLine":6,"endColumn":24,"severity":"error","code":"NL2556","doc":"docs/reference/diagnostics/nl2xxx.md#nl2556","message":"`Point` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new P(...)`"}

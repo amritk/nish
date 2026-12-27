@@ -1,0 +1,13 @@
+{
+  "name": "caps-same-name-no-manifest",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_http": [
+          "net"
+        ]
+      }
+    }
+  }
+}

@@ -384,7 +384,7 @@ export const adler32 = (buf: u8[], off: i32, len: i32): i64 => {
  * a range outside `buf`. It answers rather than panics, so the decoders
  * under `nish/net/http-compress` reach no panic through it.
  *
- * @internal Called by std/compress/zlib.ts's range decoder.
+ * @internal Called by std/compress/zlib.ts and std/compress/inflate-reader.ts.
  * @param buf The array that holds the bytes to checksum.
  * @param off Where in `buf` the bytes start.
  * @param end One past the last byte to checksum; `off` answers 1.

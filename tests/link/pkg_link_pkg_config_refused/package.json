@@ -1,0 +1,15 @@
+{
+  "name": "pkg-link-pkg-config-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "pkgConfig": [
+        "--libs",
+        "sqlite3;id",
+        "../evil.pc",
+        "evil.pc",
+        "a b"
+      ]
+    }
+  }
+}

@@ -7,9 +7,9 @@ what it caps and where the cap is set, what it allocates, and the test that
 pins each property. It is written with the code rather than after an audit, so
 that the audit of the JSON layer starts from evidence. The typed layer that
 decodes into a class (#573) has its own section, [The typed layer](#the-typed-layer),
-with its own scope, anchors and findings, and so do [the dynamic tree](#the-dynamic-tree)
-and [the recovering reader](#the-recovering-reader), which reads a text the
-others refuse.
+with its own scope, anchors and findings, and so do [the dynamic tree](#the-dynamic-tree),
+[the recovering reader](#the-recovering-reader), which reads a text the
+others refuse, and [the schema validator](#the-schema-validator).
 
 **Anchors.** Every `file:line` below is at `4411ea9`, the module's head in this
 change, on top of `main` at `ce9d394`, except where a paragraph names another
@@ -743,9 +743,9 @@ and JSON-11 are accepted, all Low.
 
 | File | What |
 | --- | --- |
-| `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `unsigned`, `readNumber`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
+| `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `isFinite`, `unsigned`, `readNumber`, `nonFiniteAt`, `nonFiniteF64`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
 | `std/json-equal.ts` | `jsonEqual` and its pair stack (`jsonEqualPair`, `jsonEqualLeft`, `jsonEqualRight`), `jsonEqualSortedMembers` (JSON-20 and JSON-21 only) |
-| `std/json.ts` | `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
+| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `jsonWriterPutString`, `putPlain`, `putEscaped`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.i32`, `u32` and `i64`, with `putI32`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
 
 ### Threat model
 
@@ -760,32 +760,32 @@ duplicate policy, and what it builds.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-8 | Low | `std/json-value.ts:1351` (`findKey`) | `get` and `set` find a key by scanning the object's members, so a program that calls `get` once per member of an object the peer sized does work quadratic in that size. The parse itself never scans: its duplicate check sorts. | **Accepted.** It is in the module header and the guide, which say to walk a large object once with `keyAt` and `at`; an index per object would cost every parse an allocation the reuse rule is there to avoid. |
-| JSON-10 | Low | `std/json-value.ts:1136` (`newNode`) | A document keeps, for its life, 17 bytes of arrays per value (`kinds` 1, `first`, `count`, `room` and `parent` 4 each), 28 per member of a container (three slot arrays and four pending arrays, 4 bytes each), and the decoded bytes of every string, key and number. `[0,0,…]` is 2 bytes of input per element and 17 + 28 + 1 = 46 bytes of document, 23 times its size; the arrays grow by doubling, so their capacity is up to twice what is used and the copies they outgrew stay in the arena, about four times 46 bytes per value at worst. A document parsed with `parseRanged` keeps 20 bytes more per value (`valueStart` and `valueEnd` 4 each, `slotKeyStart` and `slotKeyEnd` 4 each per member, and `pendingKeyEnd` 4 per pending member), 66 in all; a document only ever parsed with `parse` never makes the range arrays and the figure is 46, while one that kept ranges before keeps those arrays at the size they grew to. A peer that sends the 16 MiB default `maxTotalBytes` of it could hold some 1.5 GB of a long-lived server's arena. | **Fixed.** `maxValues` caps the values one document holds, `JSON_VALUE_DEFAULT_MAX_VALUES` (262,144: about 12 MB of arrays in use, 48 MB at worst) unless the program sets it, at most `JSON_VALUE_MAX_VALUES` (4,194,304, about 193 MB in use), and one more is `JSON_VALUE_ERR_VALUES` at the byte of the value that does not fit ("values: a fourth is JSON_VALUE_ERR_VALUES at its first byte", "values: a builder past the cap"). The cap bounds the per-value arrays only: a document holds at most `maxValues` × 46 bytes of them (× 66 through `parseRanged`: about 17 MB at the default cap, 69 MB at worst, 277 MB at `JSON_VALUE_MAX_VALUES`), plus the decoded text of its strings, keys and numbers, which is O(input) and bounded by `JsonLimits.maxTotalBytes`, with the same doubling slack. The clamp to `JSON_VALUE_MAX_VALUES` is pinned without building four million values: the check sets the count in use to 2^22 − 1 by hand and holds the next value to `JSON_VALUE_ERR_VALUES` with `maxValues` at 2^31 − 1 ("values: the value at index 2^22 - 1 is made, the one at 2^22 is JSON_VALUE_ERR_VALUES whatever maxValues says"), which fails when the clamp is removed. |
-| JSON-11 | Low | `std/json-value.ts:1192` (`index`) | A handle carries a 9-bit generation that moves on at every `parse` and `clear`, so a handle kept across documents names nothing in the next one. The generation has 511 values and moves by one at a `clear`, one at a parse and two at a parse that fails ("stale: a clear bumps the generation by one, a parse by one, a failed parse by two"), so a handle kept across exactly a multiple of 511 of those steps names a value of the current document again. | **Accepted.** Keeping a handle across documents is a program error the module header and the guide forbid; the generation catches it in all but one case of 511, and more generation bits would cap a document at fewer values. "stale: 511 generations later it names the new root, as documented" pins where the check stops. |
-| JSON-9 | Low | `std/json-value.ts:1972` (`append`) | A built container that outgrows its slots moves them to the end of the slot arrays and leaves the old ones unused until `clear` or the next `parse`, so building alternately into many containers holds up to about twice the slots it uses. Parsing does not do this: each container's members are placed once, at its close. | **Accepted.** What a program builds is the program's; the waste is bounded by a constant factor and released by `clear`. |
-| JSON-18 | Low | `std/json-value.ts:2056` (`storeSpan`), `:2101` (`copySpan`) | Both copies stored each byte with `uncheckedSet` from `nish:unsafe`, so that a store outside `buf` was ruled out only by the comment that the one test of the span's end against the buffer bounds every store. A `--deny-panics` program reached them as unchecked sites, which nothing checks. | **Fixed.** Each byte is stored as `buf[k] = …`, an index the prover discharges from the loop's `k < end` and the test of `end` against `buf.length` before it; a slip in either is now a compile refused under `--deny-panics`, not a write outside `buf`. Pinned by `tests/link/std_json_proven_stores`, built with `--deny-panics`, whose `expected.panics` lists every index and overflow site of `storeSpan` and `copySpan` as proven ("link/std_json_proven_stores: --emit-panics matches expected.panics" fails on an `uncheckedSet` site, which the file would list as `unchecked`), and by its lines "storeSpan: 4 bytes, \"hi\"", "storeSpan: a line break refuses, -1", "storeSpan: the stop byte refuses, -1", "copySpan: 5 bytes, there" and "copySpan: a span past the text, -1". |
-| JSON-19 | Low | `std/json-value.ts:1136` (`newNode`) | `newNode` wrote a value's kind at `v` when `kinds` held it and otherwise pushed one, and the four columns did the same through `jsonValuePut`. Were a column ever two or more short of `v`, the push would land at its length, not at `v`, and the handle would name a slot nobody wrote: a made-up value read back as a real one. `top` grows by one per value, so the columns are never more than one short, and no input reaches it. | **Fixed.** `newNode` tests all five columns' lengths before it writes. When every column is exactly `v` long it pushes onto each, and when every column holds `v` it stores at `v` in each. Any other case, a negative `v` included, answers `JSON_VALUE_ERR_VALUES`, the error it already gives a document at its value limit, so the handle never names a slot nobody wrote. The pushes need no index test, so the parse path runs fewer instructions than `jsonValuePut`'s per-column test did (cachegrind in one container, against `main` built in the same container: `std-json-value-parse` 341,809,883 to 338,449,983, −0.98%; `std-json-value-reuse` 323,029,049 to 319,549,084, −1.08%; `std-yaml-json-load` 265,232,415 to 264,140,269, −0.41%). No input reaches the new error, since `top` grows by one per value; `tests/link/std_json_value` reaches it by setting `top` past the columns by hand ("values: a value past what the columns hold is JSON_VALUE_ERR_VALUES, not a slot nobody wrote", which fails when the length test is removed and the push lands short of `v`). Also pinned: every index and overflow site of `newNode` is proven ("link/std_json_proven_stores: --emit-panics matches expected.panics"), a parse of 1,000 values reads back its last value ("newNode: 1000 values, the last 999"), and the clamp to `JSON_VALUE_MAX_VALUES` still refuses value 2^22 after 2^22 are built ("values: the value at index 2^22 - 1 is made, the one at 2^22 is JSON_VALUE_ERR_VALUES whatever maxValues says"). |
-| JSON-20 | Low | `std/json-equal.ts:172` (`jsonEqual`) | The comparison kept its pending values on two stacks pushed in step, and answered `false` when the right one was empty while the left was not: an answer made up for a state the pushes never produce, kept only because the prover needed the right stack's length for its index and its pop. | **Fixed.** The two handles of a pending pair are one `i64` on one stack (`jsonEqualPair`, high half `x`, low half `y`), pushed and popped together, so there is no second length to disagree and the invented `false` is gone; the only `false` answers left are a handle that names no value, or a kind, a boolean, a number, a string, a length or a key that differs. What pins the single-stack form is that `tests/link/std_json_proven_stores`'s `expected.panics` records every index, pop and overflow site of `jsonEqual` as proven, with one stack and no invented answer. The answers are checked by "jsonEqual: members in another order, true" and "jsonEqual: one leaf differs, false" there, which pass on the old form too, and by the checks of `tests/link/std_json_equal` (among them "depth: 100000 levels compare without recursion" and "depth: and differ by one level"). |
-| JSON-21 | None (a property, recorded) | `std/json-equal.ts:111`–`:114`, `:139`–`:140` (`jsonEqualSortedMembers`) | The merge sort of an object's keys computes `lo + width`, `mid + width` and `width * 2` in `u32` and clamps each to `n`. | **Decided: kept.** `lo`, `mid`, `width` and `n` are each `0..n`, and `n` is the member count of one object, at most `JSON_VALUE_MAX_VALUES` (2^22), so no sum or double nears 2^32 and the `u32` widening never wraps; it is there so the prover sees no `i32` overflow. The clamp to `n` is what the merge needs at a run's ragged end, and it is reached by any object whose member count is not a power of two: "canonical: an odd member count keeps its last member" in `tests/link/std_json_equal` (three members, member 0 sorting first) fails when the clamp on `hi` is removed, because the unclamped run reads past `n`, where `jsonEqualAt` answers member 0. The clamps on `mid` and on the doubled width are not separately checked. The widening's wrap is reached by no input and is untested. |
+| JSON-8 | Low | `std/json-value.ts:1357` (`findKey`) | `get` and `set` find a key by scanning the object's members, so a program that calls `get` once per member of an object the peer sized does work quadratic in that size. The parse itself never scans: its duplicate check sorts. | **Accepted.** It is in the module header and the guide, which say to walk a large object once with `keyAt` and `at`; an index per object would cost every parse an allocation the reuse rule is there to avoid. |
+| JSON-10 | Low | `std/json-value.ts:1142` (`newNode`) | A document keeps, for its life, 17 bytes of arrays per value (`kinds` 1, `first`, `count`, `room` and `parent` 4 each), 28 per member of a container (three slot arrays and four pending arrays, 4 bytes each), and the decoded bytes of every string, key and number. `[0,0,…]` is 2 bytes of input per element and 17 + 28 + 1 = 46 bytes of document, 23 times its size; the arrays grow by doubling, so their capacity is up to twice what is used and the copies they outgrew stay in the arena, about four times 46 bytes per value at worst. A document parsed with `parseRanged` keeps 20 bytes more per value (`valueStart` and `valueEnd` 4 each, `slotKeyStart` and `slotKeyEnd` 4 each per member, and `pendingKeyEnd` 4 per pending member), 66 in all; a document only ever parsed with `parse` never makes the range arrays and the figure is 46, while one that kept ranges before keeps those arrays at the size they grew to. A peer that sends the 16 MiB default `maxTotalBytes` of it could hold some 1.5 GB of a long-lived server's arena. | **Fixed.** `maxValues` caps the values one document holds, `JSON_VALUE_DEFAULT_MAX_VALUES` (262,144: about 12 MB of arrays in use, 48 MB at worst) unless the program sets it, at most `JSON_VALUE_MAX_VALUES` (4,194,304, about 193 MB in use), and one more is `JSON_VALUE_ERR_VALUES` at the byte of the value that does not fit ("values: a fourth is JSON_VALUE_ERR_VALUES at its first byte", "values: a builder past the cap"). The cap bounds the per-value arrays only: a document holds at most `maxValues` × 46 bytes of them (× 66 through `parseRanged`: about 17 MB at the default cap, 69 MB at worst, 277 MB at `JSON_VALUE_MAX_VALUES`), plus the decoded text of its strings, keys and numbers, which is O(input) and bounded by `JsonLimits.maxTotalBytes`, with the same doubling slack. The clamp to `JSON_VALUE_MAX_VALUES` is pinned without building four million values: the check sets the count in use to 2^22 − 1 by hand and holds the next value to `JSON_VALUE_ERR_VALUES` with `maxValues` at 2^31 − 1 ("values: the value at index 2^22 - 1 is made, the one at 2^22 is JSON_VALUE_ERR_VALUES whatever maxValues says"), which fails when the clamp is removed. |
+| JSON-11 | Low | `std/json-value.ts:1198` (`index`) | A handle carries a 9-bit generation that moves on at every `parse` and `clear`, so a handle kept across documents names nothing in the next one. The generation has 511 values and moves by one at a `clear`, one at a parse and two at a parse that fails ("stale: a clear bumps the generation by one, a parse by one, a failed parse by two"), so a handle kept across exactly a multiple of 511 of those steps names a value of the current document again. | **Accepted.** Keeping a handle across documents is a program error the module header and the guide forbid; the generation catches it in all but one case of 511, and more generation bits would cap a document at fewer values. "stale: 511 generations later it names the new root, as documented" pins where the check stops. |
+| JSON-9 | Low | `std/json-value.ts:2016` (`append`) | A built container that outgrows its slots moves them to the end of the slot arrays and leaves the old ones unused until `clear` or the next `parse`, so building alternately into many containers holds up to about twice the slots it uses. Parsing does not do this: each container's members are placed once, at its close. | **Accepted.** What a program builds is the program's; the waste is bounded by a constant factor and released by `clear`. |
+| JSON-18 | Low | `std/json-value.ts:2100` (`storeSpan`), `:2145` (`copySpan`) | Both copies stored each byte with `uncheckedSet` from `nish:unsafe`, so that a store outside `buf` was ruled out only by the comment that the one test of the span's end against the buffer bounds every store. A `--deny-panics` program reached them as unchecked sites, which nothing checks. | **Fixed.** Each byte is stored as `buf[k] = …`, an index the prover discharges from the loop's `k < end` and the test of `end` against `buf.length` before it; a slip in either is now a compile refused under `--deny-panics`, not a write outside `buf`. Pinned by `tests/link/std_json_proven_stores`, built with `--deny-panics`, whose `expected.panics` lists every index and overflow site of `storeSpan` and `copySpan` as proven ("link/std_json_proven_stores: --emit-panics matches expected.panics" fails on an `uncheckedSet` site, which the file would list as `unchecked`), and by its lines "storeSpan: 4 bytes, \"hi\"", "storeSpan: a line break refuses, -1", "storeSpan: the stop byte refuses, -1", "copySpan: 5 bytes, there" and "copySpan: a span past the text, -1". |
+| JSON-19 | Low | `std/json-value.ts:1142` (`newNode`) | `newNode` wrote a value's kind at `v` when `kinds` held it and otherwise pushed one, and the four columns did the same through `jsonValuePut`. Were a column ever two or more short of `v`, the push would land at its length, not at `v`, and the handle would name a slot nobody wrote: a made-up value read back as a real one. `top` grows by one per value, so the columns are never more than one short, and no input reaches it. | **Fixed.** `newNode` tests all five columns' lengths before it writes. When every column is exactly `v` long it pushes onto each, and when every column holds `v` it stores at `v` in each. Any other case, a negative `v` included, answers `JSON_VALUE_ERR_VALUES`, the error it already gives a document at its value limit, so the handle never names a slot nobody wrote. The pushes need no index test, so the parse path runs fewer instructions than `jsonValuePut`'s per-column test did (cachegrind in one container, against `main` built in the same container: `std-json-value-parse` 341,809,883 to 338,449,983, −0.98%; `std-json-value-reuse` 323,029,049 to 319,549,084, −1.08%; `std-yaml-json-load` 265,232,415 to 264,140,269, −0.41%). No input reaches the new error, since `top` grows by one per value; `tests/link/std_json_value` reaches it by setting `top` past the columns by hand ("values: a value past what the columns hold is JSON_VALUE_ERR_VALUES, not a slot nobody wrote", which fails when the length test is removed and the push lands short of `v`). Also pinned: every index and overflow site of `newNode` is proven ("link/std_json_proven_stores: --emit-panics matches expected.panics"), a parse of 1,000 values reads back its last value ("newNode: 1000 values, the last 999"), and the clamp to `JSON_VALUE_MAX_VALUES` still refuses value 2^22 after 2^22 are built ("values: the value at index 2^22 - 1 is made, the one at 2^22 is JSON_VALUE_ERR_VALUES whatever maxValues says"). |
+| JSON-20 | Low | `std/json-equal.ts:174` (`jsonEqual`) | The comparison kept its pending values on two stacks pushed in step, and answered `false` when the right one was empty while the left was not: an answer made up for a state the pushes never produce, kept only because the prover needed the right stack's length for its index and its pop. | **Fixed.** The two handles of a pending pair are one `i64` on one stack (`jsonEqualPair`, high half `x`, low half `y`), pushed and popped together, so there is no second length to disagree and the invented `false` is gone; the only `false` answers left are a handle that names no value, or a kind, a boolean, a number, a string, a length or a key that differs. What pins the single-stack form is that `tests/link/std_json_proven_stores`'s `expected.panics` records every index, pop and overflow site of `jsonEqual` as proven, with one stack and no invented answer. The answers are checked by "jsonEqual: members in another order, true" and "jsonEqual: one leaf differs, false" there, which pass on the old form too, and by the checks of `tests/link/std_json_equal` (among them "depth: 100000 levels compare without recursion" and "depth: and differ by one level"). |
+| JSON-21 | None (a property, recorded) | `std/json-equal.ts:113`–`:116`, `:141`–`:142` (`jsonEqualSortedMembers`) | The merge sort of an object's keys computes `lo + width`, `mid + width` and `width * 2` in `u32` and clamps each to `n`. | **Decided: kept.** `lo`, `mid`, `width` and `n` are each `0..n`, and `n` is the member count of one object, at most `JSON_VALUE_MAX_VALUES` (2^22), so no sum or double nears 2^32 and the `u32` widening never wraps; it is there so the prover sees no `i32` overflow. The clamp to `n` is what the merge needs at a run's ragged end, and it is reached by any object whose member count is not a power of two: "canonical: an odd member count keeps its last member" in `tests/link/std_json_equal` (three members, member 0 sorting first) fails when the clamp on `hi` is removed, because the unclamped run reads past `n`, where `jsonEqualAt` answers member 0. The clamps on `mid` and on the doubled width are not separately checked. The widening's wrap is reached by no input and is untested. |
 
 The tree closes JSON-3 for its callers: a repeated key is
-`JSON_VALUE_ERR_DUPLICATE` at `std/json-value.ts:863` (`:900` in `duplicateKeysRanged`), with `errorAt` at
+`JSON_VALUE_ERR_DUPLICATE` at `std/json-value.ts:869` (`:906` in `duplicateKeysRanged`), with `errorAt` at
 the first key that repeats an earlier one, unless the program sets
 `duplicates` to `JSON_VALUE_DUPLICATE_LAST`, which is `JSON.parse`'s reading.
 
 **Untested guards.** These `JSON_VALUE_ERR_VALUES` returns on the parse path are
 read from the code only, since no input reaches them: `storeString`,
 `storeSource` and `storeSourceRanged` answer `-1` when the store's end would pass
-2^31 − 1 (`std/json-value.ts:1060`, `:1080`, `:1112`; `parse` and `parseRanged`
-fail on it at `:506`, `:510`, `:626` and `:630`). A parse decodes no more bytes
+2^31 − 1 (`std/json-value.ts:1066`, `:1086`, `:1118`; `parse` and `parseRanged`
+fail on it at `:512`, `:516`, `:632` and `:636`). A parse decodes no more bytes
 than it reads, so that end stays under the text's `i32` length. `close` and
 `closeRanged` fail when a run of slots or pending members would pass 2^31 − 1
-(`:747` and `:764`; `:797` and `:816` in `closeRanged`), and a document never
+(`:753` and `:770`; `:803` and `:822` in `closeRanged`), and a document never
 uses that many: a container's slots, the ones its moves leave behind included
 (JSON-9), come to at most four per member plus four, so the 2^22 values a
 document holds use at most 2^25 slots. The same holds for `append`'s count guard
-(`after < 0`, `:1983`): a container's count rises past 2^31 − 1 only if it
+(`after < 0`, `:2027`): a container's count rises past 2^31 − 1 only if it
 holds more values than a document can. The builders' guards on the same limits
 are tested: see "The builders' limits" below.
 
@@ -829,7 +829,7 @@ object", "numbers: isIntegral is false on a handle from an earlier parse").
 **Handles.** A handle from before a `parse` or a `clear`, failed parses
 included, reads as no value in every reader and is refused by every builder,
 even when the document was refilled with one of the same shape
-(`std/json-value.ts:1192`, `index`, which every public method goes through;
+(`std/json-value.ts:1198`, `index`, which every public method goes through;
 "stale: the old root names nothing after a same-size refill" through "stale:
 and after a larger refill", and "stale: a clear bumps the generation by one, a
 parse by one, a failed parse by two"; under Node too, in
@@ -849,16 +849,16 @@ checks are "full: newString past 2^31 - 1 stored bytes" through "full: set
 of a new key past 2^31 - 1 stored bytes", "full: push past 2^31 - 1 slots",
 "full: set past 2^31 - 1 slots", and the two "full: and nothing is kept"
 lines. Each fails with its guard removed: `storeText`'s end check
-(`std/json-value.ts:2219`) for the byte checks, and `grownTop < 0` in
-`append` (`:1992`) for the slot checks.
+(`std/json-value.ts:2264`) for the byte checks, and `grownTop < 0` in
+`append` (`:2036`) for the slot checks.
 `keys` answers an object's keys in member order and none for any other
 value or no value ("keys: in member order, decoded" through "keys: a new key
 comes last, a replaced one keeps its place"). "keys: an array has none" and
-"keys: a string has none" fail without its kind check (`keys`, `:1310`).
+"keys: a string has none" fail without its kind check (`keys`, `:1316`).
 
 **Depth and termination.** The parse keeps its own stack of open containers,
 so the tokenizer's depth limit bounds the work and nothing recurses
-(`std/json-value.ts:407`, the constructor's cap, read by `parse` (`:455`) and `parseRanged` (`:566`)), and that limit is held to the writer's 64, so a
+(`std/json-value.ts:413`, the constructor's cap, read by `parse` (`:461`) and `parseRanged` (`:572`)), and that limit is held to the writer's 64, so a
 document the parse accepts always writes back ("depth: 64 nested arrays parse
 and write back whole", "depth: 65 is the tokenizer's DEPTH at the 65th
 bracket", "depth: 128, the tokenizer's own default, is refused at the same
@@ -866,7 +866,7 @@ bracket").
 
 A value is in at most one container, and adding
 one already in a container, a container to itself, or a container to anything
-inside it is `JSON_VALUE_ERR_ATTACHED` (`std/json-value.ts:1942`, `adoptable`;
+inside it is `JSON_VALUE_ERR_ATTACHED` (`std/json-value.ts:1986`, `adoptable`;
 "builders: push of an array into itself", "builders: push of the root into its
 own grandchild", "builders: set of an object on itself"), so a tree is finite.
 
@@ -916,7 +916,7 @@ The recognition is the standard library's only, as for `f64`
 jsonPutString calls its walk and not the kernel").
 
 **The sort is n log n.** An object of more than eight members is checked by a
-bottom-up merge sort of its keys (`std/json-value.ts:930`, `sortPending`, and `:987`, `sortPendingRanged`), so no choice of
+bottom-up merge sort of its keys (`std/json-value.ts:936`, `sortPending`, and `:993`, `sortPendingRanged`), so no choice of
 keys makes the check quadratic, as a hash table's collisions could.
 
 **The arena.** Values read back whole after `churn()` has reused whatever a
@@ -933,8 +933,19 @@ document's bytes exactly as `key` and `string` escape a string of them
 and stringBytes as key and string write it"; `tests/link/std_json_writer`,
 "bytes: every byte value, minified, as string and key write it" and the lines
 after it). A window outside its array is `JSON_WRITE_BAD_WINDOW` before
-anything is written (`std/json.ts:1734`, `jsonWriterWindowOk`, which `keyBytes` (`:1347`) and `stringBytes` (`:1390`) call; "bytes: a
+anything is written (`std/json.ts:1735`, `jsonWriterWindowOk`, which `keyBytes` (`:1343`) and `stringBytes` (`:1386`) call; "bytes: a
 negative offset" through "bytes: keyBytes refuses a negative offset").
+
+`key` and `string` test and copy a string's bytes four at a time
+(`wordEscapes`, `putPlain` and `putEscaped` in `std/json.ts`). The test may
+answer that a plain byte needs an escape, which only sends its word to the
+step that takes a byte at a time. It must never pass a quote, a backslash or a control byte,
+which would end the string early or make the text invalid.
+`tests/link/std_json_writer_plain` puts each of 44 byte kinds at every
+position of every length from 0 to 20 as `string` and `key`, with exact room and
+with 1 to 8 bytes too few, and compares a hash of the text with one of
+`JSON.stringify`'s. `keyQuoted`, which copies what its caller has escaped, is
+held there on plain names of those lengths only.
 
 ### Tests
 
@@ -948,6 +959,14 @@ negative offset" through "bytes: keyBytes refuses a negative offset").
 - `link/std_json_proven_stores: exits with 0 and stdout matches expected.out` and
   `link/std_json_proven_stores: --emit-panics matches expected.panics`, built
   with `--deny-panics` (JSON-18 to JSON-20).
+- `link/std_json_writer_plain: exits with 0 and stdout matches expected.out` and
+  `link/std_json_writer_plain: main.ts under Node prints expected.out`, the
+  four-byte escape test; `link/std_json_writer_arena: exits with 0 and stdout
+  matches expected.out`, the HTTP Arena `/json` body in a
+  buffer of every size up to one byte more than it needs. The first also pins
+  the cursor a refused write leaves, for a value, a key and a quoted string.
+- `link/std_json_writer_plain: a code unit past 255 is written as 255 under Node`,
+  the word loops clamping as the byte loops do.
 - `link/std_json_equal: exits with 0 and stdout matches expected.out` (JSON-20,
   JSON-21).
 
@@ -1090,3 +1109,187 @@ where the two differ on purpose are the `differences:` and `depth:` lines.
   for `json-recover`.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-recover.ts` in both number modes.
+
+## The schema validator
+
+`nish/json-schema` (#2023): `SchemaCompiler`, which compiles a JSON Schema of
+draft 2020-12 held in a `JsonDocument`, and `Schema.validate`, which checks a
+value of any `JsonDocument` against it. A server runs it on a body, and it may
+take the schema from a peer too.
+
+**Anchors.** Every `file:line` in this section is at `200ebb171` on
+`feature/wp69-json-schema-runtime/s1-core`.
+
+**Result.** A schema and a value end in an answer: valid, invalid with its
+errors, or unusable with a reason. Depth, steps, subschemas, resources,
+patterns and the search for references each have a limit, and each limit has a
+case that fails without it. One finding is open: JSON-32 (Medium), the memory
+a call takes and does not give back. JSON-33, JSON-35, JSON-36, JSON-39,
+JSON-40 and JSON-41 (Medium) and JSON-34, JSON-37, JSON-38 and JSON-42 (Low) are
+fixed.
+
+### Scope
+
+| File | What |
+| --- | --- |
+| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+
+Both documents are [the dynamic tree](#the-dynamic-tree)'s, whose limits hold
+before anything here reads them. What it calls is recorded elsewhere or has no
+record of its own: `nish/regex`, `nish/net/url`, `nish/json-equal`,
+`nish/json-format`, `nish/json-number` and `nish/json-pointer`.
+
+### Threat model
+
+The attacker writes the value, the schema, or both. A win is a panic, a call
+that does not end, time or memory the limits do not bound, or `SCHEMA_VALID`
+for a value that was not checked. The program is trusted: it sets the options,
+and it does two things this module cannot check for it.
+
+- It tests for `SCHEMA_VALID`. A test for `SCHEMA_INVALID` alone lets the
+  third answer, `SCHEMA_UNUSABLE`, through.
+- It leaves the schema's document as it was compiled. `validate` notices a
+  document that was cleared or parsed again and no longer has the schema's
+  handle; it does not notice a member changed with `set`, or a new text whose
+  values reuse the handle.
+
+A reference is resolved inside the schema's document only. Nothing here opens
+a file or a connection.
+
+### Findings
+
+| Id | Severity | Where | Description | Disposition |
+| --- | --- | --- | --- | --- |
+| JSON-32 | Medium | `std/json-schema.ts:2354` (`unique`), `:2149` (`equals`), `:2434` (`propertyNames`), `:2016` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A small value leaves memory too: `{"uniqueItems":true}` on `[{"a":1,"b":2},{"b":2,"a":1}]` leaves about 3.4 KB a call. Each `pattern` that fails leaves a copy of the pattern in its error: a pattern of 7,600 `\S` on `"ab"` leaves about 130 KB a call. The search tables of JSON-39 grow besides. The step limit bounds one call, not a server's sum of them. A long string takes far more, under common keywords. `minLength`, `maxLength`, `pattern` and `format` copy the string they check, and `additionalProperties`, `patternProperties` and `propertyNames` copy each member name, on every call. A thousand calls on one string or name of 100,000 units peak at 101 to 105 MB of resident memory, and at 202 MB under `propertyNames`; the same calls under `type`, `const`, `properties` or `required` peak at 13 MB, as under the schema `{}`. One call reaches 101 MB through an `allOf` of 1,000 `{"minLength":1}`. `compile` keeps what it took as well, also when it refuses the schema, and the compiler refuses it in an arena block too: one refused schema of 36 large patterns took a process to 403 MB, and three calls to 1,163 MB. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1721`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller, and `JsonDocument` to read a string or a name without copying it. The guide page names the keywords, gives the figures for a long string and for the small value, and tells a program that compiles strangers' schemas to have a memory limit for its process. |
+| JSON-33 | Medium | `std/json-schema.ts`: `type`, `equals`, `compare`, `divide`, `required`, `propertyNames`, `matches`, `format`, `unevaluated` | An error's details were built before anything asked if the error would be kept, and were not charged. Under `not` or `if`, where every error is dropped, each item of a value still cost the keyword's text or the member name it failed on. A `type`, `const` or `enum` error was worse: `JsonDocument.stringify` makes a buffer for the whole document, so each one took the size of the schema. With 4,004 units of unrelated text in the schema, one failing item left 4,512 bytes under `type`, 4,584 under `const` and 4,632 under `enum`; with a member name of 4,000 units, one item under `not` left 12,136 bytes by `required` and 28,600 by `dependentRequired`. A small value with many such items could take memory far past both documents. | **Fixed.** Under `not` and `if`, and in a branch of `anyOf` after one that passed, no details are built (`unseen`). Elsewhere they are built in a buffer the size of the value they quote, which `schemaText` charges before it builds and `report` after. An error in a branch of `anyOf` or `oneOf` or an item of `contains` is built and charged, then dropped when the keyword passes, since only the later branches tell: a valid value can still take memory for it, within the step budget (`setMaxWork`) and counted under JSON-32. The same items leave 392, 464, 504, 56 and 56 bytes. The checks named "unseen: …" and "text: …" failed before. |
+| JSON-34 | Low | `std/json-schema.ts`: `format`, the compiler's `pattern` and `constant` | Two costs were charged less than they take. A `\p{…}` in a regular expression is a table of hundreds of ranges, and was charged by its few characters, both in a schema's `pattern` and in a value under `format: "regex"`. A `const` or `enum` value was measured without a charge, and measured again by every `const` inside it that a reference leads to, so nested ones cost the depth times the size. | **Fixed.** A property class is charged to the compile budget (`propertyWork`; 1,024 steps then, 16,384 since JSON-40), and each measured value is charged to the compile budget. "charge: format regex by its property escapes", "compile work: 1030 property classes" (written then for 16,500) and "compile work: 60 consts, each in the last, around a long string" failed before. |
+| JSON-35 | Medium | `std/json-schema.ts:1052` (the compiler's `pattern`) | A compiled pattern has a table with a row for each instruction and a column for each capture slot, and the limit on patterns counted instructions only. A pattern of 1,000 `()` and one repeat took 33 MB, ten took 314 MB and forty took 1,261 MB, from a schema of about 80 KB. | **Fixed.** A limit of its own held the tables of one schema to about 64 MB. Since JSON-41 they count toward `JSON_SCHEMA_MAX_PATTERN_BYTES`, at 8 bytes a cell, before the pattern is compiled. "compile: patterns of many groups, too large together" failed before. |
+| JSON-36 | Medium | `std/json-schema.ts`: `member`, `required`, the dependent keywords, and the compiler's search for a reference | Looking for a name among an object's members was charged by the count of members, not by the text each comparison reads. A schema of 2,114 bytes on an object of 1,000 names of 1,000 units each (1,005,001 bytes) ran for 37.5 s inside the default budget. | **Fixed.** `searchCost` charges each member with the text it can share with the name, and the same call stops at the default budget after about 0.6 s. "charge: required compares the names it looks among", "compile work: 100 $refs among 100 long names" and "compile work: 1200 $refs among 1200 long names" failed before. |
+| JSON-37 | Low | `std/json-schema.ts:2123` (`format`) | A value under `format: "regex"` was charged by the instructions of its pattern, not by the table of JSON-35. 400 strings of 1,000 `()` took 5.8 s for 902,001 steps. | **Fixed.** `regexWork` charges the table too. "charge: format regex by its groups" failed before. |
+| JSON-38 | Low | `std/json-schema.ts:2149` (`equals`), `:2354` (`unique`) | Two numbers whose exponents are past 10^15 were compared as different even when equal, so `{"not":{"const":1e2000000000000000}}` passed `10e1999999999999999`. `const`, `enum` and `uniqueItems` were wrong the same way. | **Fixed.** `isHuge` finds such a number in either value, and the answer is `SCHEMA_UNUSABLE`. The checks "first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999" and "first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]" failed before. |
+| JSON-39 | Medium | `std/json-schema.ts:1052` (the compiler's `pattern`) | `nish/regex` keeps for each compiled pattern a table its searches build as they meet new text, measured at up to 3 MB, and it stays as long as the `Schema`. No limit counted these tables, so they grew with the number of patterns and the values matched: a process reached 197 MB with 300 distinct patterns, 652 MB with 1,000 and 1,148 MB with 3,000, under `pattern` or `patternProperties`. | **Fixed.** A schema has at most 128 distinct patterns (`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`), and a pattern written twice counts once. The search tables of 128 patterns took a process to 374 MB at most in what was tried. Since JSON-41 each pattern's search table counts as 3,000,000 bytes toward `JSON_SCHEMA_MAX_PATTERN_BYTES`. "compile: 129 distinct patterns" and "compile: 129 distinct patterns, one in patternProperties" failed before. |
+| JSON-40 | Medium | `std/json-schema.ts`: `propertyWork` | Compiling a `\p{…}` takes about 48 KB, and JSON-34's 1,024 steps let one schema have 16,384 of them. A schema of 160 patterns, each of 100 classes, took a process to between 749 and 765 MB while it compiled. | **Fixed.** A property class is 16,384 steps, so a schema has at most 1,024. 1,000 of them take a process to 50 MB, and to 56 MB inside a `[…]`. "compile work: 1030 property classes" failed before. |
+| JSON-41 | Medium | `std/json-schema.ts:1052` (the compiler's `pattern`), `patternBytes` | The limits on patterns counted instructions and capture cells, and a class such as `\S` or `[…]` is one instruction with a table of its own. A schema inside every limit, `{"not":{"anyOf":[…]}}` over 128 patterns of 7,600 `\S`, took a process to 844 MB compiled and 992 MB after a match; 36 patterns of 900 bracket classes, each of many `\S`, took 2.6 GB. | **Fixed.** `patternBytes` estimates a pattern's tables from its text, classes and their members included, and `JSON_SCHEMA_MAX_PATTERN_BYTES` holds one schema's patterns to 475,000,000 bytes by that estimate, search tables included. The three schemas tried from the report are refused, at a peak of 132 to 403 MB. The limit is on the estimate, not on the process, which can take more: an accepted schema of 87 patterns, each a run of 8,100 `a` and a short alternative, took one to 519 MB after 3,000 short values, and review measured one of 87 patterns at about 538 MB, 13% over 475,000,000 bytes. The estimate comes from measured rates, is no proof, and counts nothing but patterns. "compile: patterns of many class escapes, too large together", "compile: patterns of classes with many members, too large together" and "compile: patterns of many small classes, too large together" failed before. |
+| JSON-42 | Low | `std/json-schema.ts:2123` (`format`), `regexWork` | A value under `format: "regex"` is compiled inside `validate`, outside the budget of JSON-41, and was charged by its instructions, not by the memory its classes take. One text of 0.75 MB of `\S` took a process to 215 MB inside the default budget. The memory is given back when the check ends. | **Fixed.** `regexWork` charges a step for each 8 bytes `patternBytes` estimates, so the default budget allows about 134 MB by the estimate, and that text now ends the call as `SCHEMA_UNUSABLE`. The most measured for one that still passes is 118 MB, for 215 classes of 900 `\S` each. "charge: format regex by the memory its classes take" failed before. |
+
+**Untested guards.** These are read from the code only, since no input reaches
+them. The stop "a member's name is too long to check" (`:2453`)
+needs a name the scratch document cannot store. The helpers `cell`, `textAt`,
+`putCell`, `popCell` and `unitAt` (`:207` to `:289`) answer a
+fixed value for an index out of range, and `addSizes`, `timesSizes` and
+`reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
+setting `reach` change no answer.
+
+These are reached, but no case fails without them, because the call has given
+up by then and its answer stays `SCHEMA_UNUSABLE`:
+
+- the returns once a reason is set in `divide` (`:2077`), `comparable`
+  (`:2145`) and `collect` (`:2530`), and the loop in `additional` (`:2511`);
+- the cap `this.left()` on each `measure` (`:1916`, `:2162`, `:2360`), which
+  ends one pass over a value early.
+
+The highest budget `setMaxWork` keeps (`:2827`) has no case either: no call
+can spend it.
+
+### Properties verified
+
+Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
+(quoted). A line said to fail was seen to fail with that check removed.
+
+**Nesting uses no stack, and is capped.** The walk keeps its frames in an
+array. `enter` (`:1803`) gives up at 4,096 open subschemas with
+`SCHEMA_UNUSABLE` ("depth: well below the cap", "depth: past the cap"). With
+the check removed, "depth: a $dynamicRef to itself" and "depth: past the cap"
+fail.
+
+**A reference loop that reaches no smaller value is refused by `compile`.**
+`cycle` (`:1606`) looks at every keyword that applies a subschema to the
+same value ("cycle: $ref to itself", "cycle: through allOf", and one line each
+for `anyOf`, `oneOf`, `not`, `if`, `then`, `else` and `dependentSchemas`); with
+the refusal in `build` (`:1649`) removed, these fail. A loop through a
+member or an item is accepted, because the value gets smaller ("cycle: into a
+member is no cycle", "cycle: into an item is no cycle").
+
+Where a `$dynamicRef` leads is known only while validating, so a loop through
+one is stopped by the depth cap ("depth: a $dynamicRef to itself") or by the
+budget ("work: a $dynamicRef to itself, on a smaller budget").
+
+**One `validate` spends a bounded number of steps.** Every operation and every
+subschema entered is a step, and `charge` (`:1738`) gives up past
+`setMaxWork`'s limit, 16,777,216 unless the program sets another ("work: a
+schema that doubles", "work: the default budget", "work: a budget below zero is
+zero"). Work that grows with a size is charged by that size before it is done,
+except an error's text, which is charged as soon as it is built. Each such
+charge has a line that fails without it:
+
+- a `pattern` by the text times the pattern (`matches`, `:2016`):
+  "charge: pattern by the text and the pattern";
+- a member looked for by name, by the count of members and the text each can
+  share with it (`searchCost`): "charge: required compares the names it looks
+  among";
+- `multipleOf` by the steps of the division (`divide`, `:2064`):
+  "charge: multipleOf divides";
+- `uniqueItems` by all it reads (`unique`, `:2354`): "charge:
+  uniqueItems reads the items", "charge: uniqueItems reads inside the items";
+- `const` and `enum` by both values (`equals`, `:2149`): "charge: enum
+  reads a string it compares", "charge: enum reads a value it compares";
+- `format` by the text, or for `regex` by the program it compiles, its groups
+  and the memory its classes take (`format`, `:2123`): "charge: format reads a string",
+  "charge: format regex by the pattern it names", "charge: format regex by its
+  property escapes", "charge: format regex by its groups", "charge: format regex
+  by the memory its classes take";
+- an error by its text (`report`, `:1949`): "charge: an error by the
+  text it holds", so a list of errors is bounded by the budget too. An error
+  under `not` or `if` has no text; one that `anyOf`, `oneOf` or `contains`
+  drops later is charged like one it keeps (JSON-33).
+
+**`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
+`:842`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
+`:939`; "compile: 4097 resources"), 128 distinct patterns and patterns too
+large together (`pattern`, `:1052`; "compile: 129 distinct patterns", "compile:
+patterns too large together", and the lines of JSON-35 and JSON-41) and 1,024
+rounds of the search for references (`resolve`, `:1530`;
+"compile: 1025 references in a chain"). Each of those lines fails without its
+check.
+
+The bases, references, member searches, `const` and `enum` values and
+property classes are charged to a budget of their own (`:827`; "compile: more
+references than the work allows", "compile work: 4000 $ids on a long base",
+"compile work: 4000 $refs on a long base", and those of JSON-34 and JSON-40).
+
+**What was not decided is not a pass.** A limit reached, a number too large to
+compare or divide, a handle that names nothing and a schema document `validate`
+notices was parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
+too large to compare", "results: a number too large to divide", "results: a
+handle that names nothing", "results: the schema's document parsed again",
+"results: which is neither a pass nor a fail").
+
+**One call does not change the next.** The kept walk is put back to its
+beginning by `restart` (`:1721`) however the last call ended. Fourteen
+values, each after each, get the answer, errors, handles and steps a newly
+compiled schema gives ("reuse: a kept schema answers as a new one, the first
+error" and "…, every error"); some of the calls stop part way ("reuse: some of
+those stop part way, the first error"). With the reset of any of `errors`,
+`reason`, `work`, `saved`, `marks`, `nameOf` or `start` removed, these fail.
+
+**A reference out of the document is refused.** `{"$ref":"other.json"}` does
+not compile ("refused: {"$ref":"other.json"}"). The upstream tests that need
+another document are listed one by one as waiting, and one that starts
+to agree fails the run ("suite: the tests that wait").
+
+**The answers are JSON-Schema-Test-Suite's.** The draft 2020-12 files run from
+the pack in `tests/json-schema-suite`, required and optional, and each verdict
+is the suite's ("suite: the tests that ran", "formats: every case agrees with
+upstream") except in the tests listed as waiting. 1,455 tests ran and 85 wait. A schema that
+needs another document is refused (49 tests). Seven groups need `$schema` or
+`dependencies`, which are not read: they hold 36 tests, and 15 of the answers
+are not the suite's. Two more tests ask for a backreference and a lookbehind,
+which `nish/regex` does not have ("suite: the regular expressions nish/regex does
+not have").
+
+### Tests
+
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
+  `std_json_schema`: every line quoted in this section.
+- `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
+  for `std/json-schema.ts` in both number modes.

@@ -784,12 +784,12 @@ export class JsonNumber {
   }
 
   /**
-   * The number's text.
-   *
-   * @returns A new string of the text, exactly as it was decoded or set.
+   * The number's text, exactly as it was decoded or set.
+   * @returns A new string, `""` when `count` was set outside `bytes`.
    */
   text(): string {
-    return String.fromBytes(this.bytes, 0, this.count)
+    const { bytes, count } = this
+    return count < 0 || count > toI32(bytes.length) ? "" : String.fromBytes(bytes, 0, count)
   }
 
   /**

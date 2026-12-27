@@ -171,7 +171,7 @@ named here, because the plan describes the storage without naming it.
 | `FETCH_TYPE` | `nish/host/fetch`, S12 | The content type of a `POST` | here |
 | `FETCH_SEND` | `nish/host/fetch`, S12 | The body of a `POST` | here |
 | `FETCH_BODY` | `nish/host/fetch`, S12 | The answer, up to 64 KiB | plan |
-| `GFX_PASS_TEXELS` | `nish/gfx/pass`, S17 | The texture a program writes, for the glyph atlas | here |
+| `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
 
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.
@@ -264,6 +264,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-audio.mjs` | The program has sound | S15 |
 | `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
+| `page-gfx-image.mjs` | The layout has `GFX_IMAGE_TABLE` | WP113 S1 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
@@ -490,3 +491,22 @@ for a process a group. These races took that set-up as given and did not run
 it again. Everything ran on one virtual machine over loopback, so the gain on a
 real network, and what the mark does when a queue on the way is full, are not
 measured.
+
+## 10. S6's budgets
+
+The budget table in section 2 says "set from S5's commit" for two rows. S6 set
+them from its own first readings, rounded up to the next 5: 305 µs for encoding a
+frame and 615 ms for the time to first frame. The readings, and the race against
+S5's commit, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s6-the-stage-against-s5).
+
+## 11. The worker layout did not ship (S7)
+
+S7 raced a page layout that runs the game in a worker. It lowered the p99 frame
+interval under page work, but the page downloaded 148.7 kB before its first
+frame against a budget of 100 kB, so by the stage's rule it was removed. There is
+no `startGfxWorker` (section 5) and no `page-gfx-worker.mjs` (section 6), and the
+two latency budgets in section 2 stand as S9 set them: what that table says S7
+must or may not do to them no longer applies. The figures, and what
+would reopen it, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s7-the-worker-layout-was-not-shipped).

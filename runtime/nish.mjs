@@ -245,6 +245,15 @@ provide("toI32", shim.toI32);
 provide("toI64", shim.toI64);
 provide("toF64", shim.toF64);
 provide("toF32", (x) => Math.fround(x));
+// The shim's `convert` has no `i8` or `i16`. An `i64` or `u64` is a BigInt here and narrows by
+// `trunc`; an `f64` narrows by `fptosi.sat`, a clamp and then a truncation with NaN as 0.
+const narrowSigned = (bits, x) => {
+  if (typeof x === "bigint") return Number(BigInt.asIntN(bits, x));
+  const top = 2 ** (bits - 1);
+  return Math.max(-top, Math.min(top - 1, x)) | 0;
+};
+provide("toI8", (x) => narrowSigned(8, x));
+provide("toI16", (x) => narrowSigned(16, x));
 provide("toU8", (x) => shim.convert(x, "f64", "u8"));
 provide("toU16", (x) => shim.convert(x, "f64", "u16"));
 provide("toU32", (x) => shim.convert(x, "f64", "u32"));
@@ -262,6 +271,13 @@ provide("ctEq", shim.ctEq);
 // takes its narrow-limb path here.
 provide("mulHigh", shim.mulHigh);
 provide("mulHighIsNative", shim.mulHighIsNative);
+// WP100. An ordinal and a count belong to the enum's type, which a value under
+// Node does not carry. `--emit-ts` writes both out from the type instead.
+for (const name of ["enumOrdinal", "enumCount"]) {
+  provide(name, () => {
+    throw new Error(`\`${name}\` has no reading under Node: a value does not say which enum it belongs to`);
+  });
+}
 // `secureZero` (#385): the bytes are zero afterwards here too, though what a
 // collector may have copied before is out of reach.
 provide("secureZero", shim.secureZero);

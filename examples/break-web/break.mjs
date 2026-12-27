@@ -280,22 +280,12 @@ export const listenTouch = (overlay, storage, signal, { paused = () => false, on
 /**
  * `loader` (a generated .mjs) with its `load` wrapped: the module it loads
  * starts with `saved` settings when there are some, and after each step
- * reports a settings change to `onSave` and a quit to `onQuit`. A `help`
- * string replaces the compiler's --help the intro breaks apart (game.ts's
- * BREAK_HELP_IN); the page passes none, and an empty one keeps the compiler's.
- * `onLoad` is handed the loaded module's storage views, as a function to call
- * on each use, before its `init`. While `paused()` is true no step runs and
- * each frame redraws the last one, so the game holds still under the menu.
+ * reports a settings change to `onSave` and a quit to `onQuit`. `onLoad` is
+ * handed the loaded module's storage views, as a function to call on each use,
+ * before its `init`. While `paused()` is true no step runs and each frame
+ * redraws the last one, so the game holds still under the menu.
  */
-export const linkLoader = (
-  loader,
-  saved,
-  onSave,
-  onQuit,
-  help = null,
-  onLoad = null,
-  paused = () => false
-) => ({
+export const linkLoader = (loader, saved, onSave, onQuit, onLoad = null, paused = () => false) => ({
   load: async (source, imports) => {
     const game = await loader.load(source, imports)
     if (game.layout?.BREAK_LINK === undefined) {
@@ -306,19 +296,6 @@ export const linkLoader = (
     if (saved !== null) {
       link().set(saved, SETTINGS)
       link()[LOADED] = 1
-    }
-    if (help !== null) {
-      const words = game.views().storage.BREAK_HELP_IN
-      if (words === undefined) {
-        throw new TypeError("the game module has no BREAK_HELP_IN storage")
-      }
-      // UTF-8, one byte a word: a Nish string is its bytes.
-      const bytes = new TextEncoder().encode(help)
-      if (bytes.length >= words.length) {
-        throw new RangeError(`a help of ${bytes.length} bytes does not fit BREAK_HELP_IN`)
-      }
-      words[0] = bytes.length
-      words.set(bytes, 1)
     }
     link()[TOUCH] = coarse() ? 1 : 0
     onLoad?.(() => game.views().storage)
@@ -620,7 +597,6 @@ export const open = ({
           readSettings(storage),
           (words) => writeSettings(storage, words),
           shut,
-          null,
           (views) => {
             moduleViews = views
           },

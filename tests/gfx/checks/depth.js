@@ -413,8 +413,8 @@ const DRAWN_MUTANTS = [
   },
   {
     guard: "a pass's depth clear",
-    was: "depthClearValue: far >= 0 && far <= 1 ? far : 1,",
-    to: "depthClearValue: 1,",
+    was: "depthAttachment.depthClearValue = far >= 0 && far <= 1 ? far : 1;",
+    to: "depthAttachment.depthClearValue = 1;",
     cells: [[0, 0]],
   },
   {
