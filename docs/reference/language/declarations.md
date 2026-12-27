@@ -7972,7 +7972,7 @@ own may not, since a nullable parameter is a variable.
 **A passed-on function keeps every rule here.** An arrow is still NL2877 and
 one that captures NL2878, reported where the arrow is written
 (`tests/link/c_callback_forward_reject_arrow`, `_capture`), once for however
-many C calls it is passed on to (`_twice`); a `declare function` is NL2728
+many C calls it is passed on to, in any module (`_twice`); a `declare function` is NL2728
 (`_foreign`), and a reference held in a variable NL2881 (`_variable`). A
 generic function has no one address, and an arrow that calls it has none
 either: write a function that calls it, and name that. The parameter is
