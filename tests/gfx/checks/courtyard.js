@@ -714,16 +714,14 @@ const cameraChecks = (helpers, kit, exe) => {
       turned(before, after) > 0.1,
     JSON.stringify({ alone, soon, before, after })
   )
-  // Pressed and let go in frame 60, on the wall: no frame ends with it down.
+  // Each is over within frame 60, on the wall: no frame ends with one going on.
   const quiet = playedFor(exe, kit, 61, 50, [])
-  for (const [name, press, release] of [
-    ["click", 0, 2],
-    ["tap", 4, 6],
+  for (const [name, ...events] of [
+    ["click", [60, 0, 0, ...WALL], [60, 2, 0, ...WALL]],
+    ["tap", [60, 4, 0, ...WALL], [60, 6, 0, ...WALL]],
+    ["turn of the wheel", [60, 3, 0, 0, -120]],
   ]) {
-    const h = playedFor(exe, kit, 100, 50, [
-      [60, press, 0, ...WALL],
-      [60, release, 0, ...WALL],
-    ])
+    const h = playedFor(exe, kit, 100, 50, events)
     check(
       `gfx: a ${name} shorter than a frame stops the courtyard's camera turning by itself for three seconds`,
       Math.abs(turned(quiet, h)) < 0.02 && turned(h, alone) > 0.1,
