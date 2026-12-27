@@ -24,6 +24,7 @@ cases/caps_process_nice host  # differ: exit 0 vs 1: throw new Error(`\`${name}\
 cases/caps_process_spawn_fds host  # differ: exit 0 vs 1: throw new Error( [spawnWithFds]
 cases/caps_process_wait host  # differ: exit 0 vs 1: throw new Error( [spawn]
 cases/caps_signal refused  # refused: NL4011 under --emit-ts
+cases/enum_ordinal_generic refused  # refused: NL4013 under --emit-ts
 cases/ffi_buffer_call_sites ffi  # refused: NL4010 under --emit-ts
 cases/ffi_buffer_count_proved ffi  # refused: NL4010 under --emit-ts
 cases/ffi_buffer_declared ffi  # refused: NL4010 under --emit-ts

@@ -35,6 +35,16 @@ function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void)
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (sig) => ... -> @Emitter.exportTakesRange$arrow0
+function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: EnumInfo.distinctValues$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: i32 (const)
+  callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -3963,6 +3973,7 @@ import emitCountResult from "./result" -> function @emitCountResult
 import emitStatusResult from "./result" -> function @emitStatusResult
 import privateAbi from "./result" -> function @privateAbi
 import internalErrorFor from "../support/ice" -> function @internalErrorFor
+import IRBlock from "./ir" -> struct IRBlock
 import paramValue from "./ir" -> function @paramValue
 import emitSimdCall from "../features/simd/simd" -> function @emitSimdCall
 import isSimdAccess from "../features/simd/simd" -> function @isSimdAccess
@@ -4402,6 +4413,49 @@ function emitMulHigh(emitter: Emitter, expr: Node): string -> @emitMulHigh
   local +25:9 upper: string (const)
   callee +25:17 IRFunction.emitValue -> @IRFunction.emitValue
   callee +26:10 IRFunction.emitValue -> @IRFunction.emitValue
+function emitEnumOrdinal(emitter: Emitter, expr: Node): string -> @emitEnumOrdinal
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.emitExpression
+  calls: CheckedProgram.enumNamed Emitter.emitExpression Emitter.typeOf EnumInfo.distinctValues EnumInfo.isDense IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.enumBase TypeTable.nameOf TypeTable.typeName buildsWasmModule firstArgument internalErrorFor nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.typeOf#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1
+  stackSites=3 stackLocals=3
+  local +0:9 arg: Node (const)
+  callee +0:15 firstArgument -> @firstArgument
+  local +1:9 value: string (const)
+  callee +1:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +2:9 base: i32 (const)
+  callee +2:16 TypeTable.enumBase -> @TypeTable.enumBase
+  callee +2:39 Emitter.typeOf -> @Emitter.typeOf
+  local +3:9 info: EnumInfo | null (const)
+  callee +3:16 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
+  callee +3:42 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +6:7 internalErrorFor -> @internalErrorFor
+  callee +7:23 TypeTable.typeName -> @TypeTable.typeName
+  local +12:9 values: i32[] (const)
+  callee +12:18 EnumInfo.distinctValues -> @EnumInfo.distinctValues
+  local +13:7 i: i32 (let)
+  local +14:14 v: i32 (const)
+  local +23:9 fn: IRFunction (const)
+  callee +24:7 EnumInfo.isDense -> @EnumInfo.isDense
+  callee +25:10 buildsWasmModule -> @buildsWasmModule
+  local +28:11 member: string (const)
+  callee +28:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +29:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +31:9 done: IRBlock (const)
+  callee +31:16 IRFunction.newBlock -> @IRFunction.newBlock
+  local +32:9 incoming: string[] (const)
+  local +33:9 arms: IRBlock[] (const)
+  local +34:9 table: string[] (const)
+  local +35:14 v: i32 (const)
+  local +38:13 arm: IRBlock (const)
+  callee +38:19 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +44:3 IRFunction.emit -> @IRFunction.emit
+  local +45:14 arm: IRBlock (const)
+  callee +46:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +47:5 IRFunction.emit -> @IRFunction.emit
+  callee +49:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +50:10 IRFunction.emitValue -> @IRFunction.emitValue
 function stringArgs(emitter: Emitter, expr: Node): string -> @stringArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
@@ -4739,9 +4793,9 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitSimdCall
   escaping: name
-  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue callIntrinsic conversionTarget emitCStringCopy emitConversion emitCtEq emitCtSelect emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq stringArgs structInfoOf
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=emitSimdCall#0 emitConversion#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitCtSelect#0 emitCtEq#0 emitMulHigh#0 emitUncheckedElement#0 emitWrapping#0 emitWrapping#0 emitWrapping#0 Emitter.emitExpression#0 emitFfiNullTest#0 emitCStringCopy#0 Emitter.emitExpression#0 emitStructCopy#0 structInfoOf#0 Emitter.typeOf#0 Emitter.errnoSlot#0 emitReadCBytes#0 emitWriteCBytes#0 emitParseCall#0 Emitter.emitExpression#0 callIntrinsic#0 emitParseCall#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 emitParseCall#0 emitConversion#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 emitWriteFileSync#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0 errnoStatus#0 emitPathBuiltin#0 emitFdBuiltin#0 Emitter.declareType#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStreamWrite#0 emitStreamWrite#0 emitNetCall#0 emitPanic#0 emitNetCall#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 emitNetCall#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=emitSimdCall#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 emitCtSelect#1 emitCtEq#1 emitMulHigh#1 emitUncheckedElement#1 emitWrapping#1 emitWrapping#1 emitWrapping#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 emitReadCBytes#1 emitWriteCBytes#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.typeOf#1 Emitter.emitExpression#1 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 emitWriteFileSync#1 Emitter.typeOf#1 emitStatusResult#4 emitPathBuiltin#2 emitFdBuiltin#2 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 emitStreamWrite#1 emitStreamWrite#1 emitNetCall#1 emitPanic#1 emitNetCall#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 emitNetCall#1
+  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue callIntrinsic conversionTarget emitCStringCopy emitConversion emitCtEq emitCtSelect emitEnumOrdinal emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 stringArgs structInfoOf
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=emitSimdCall#0 emitConversion#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitCtSelect#0 emitCtEq#0 emitMulHigh#0 emitEnumOrdinal#0 Emitter.emitExpression#0 emitUncheckedElement#0 emitWrapping#0 emitWrapping#0 emitWrapping#0 Emitter.emitExpression#0 emitFfiNullTest#0 emitCStringCopy#0 Emitter.emitExpression#0 emitStructCopy#0 structInfoOf#0 Emitter.typeOf#0 Emitter.errnoSlot#0 emitReadCBytes#0 emitWriteCBytes#0 emitParseCall#0 Emitter.emitExpression#0 callIntrinsic#0 emitParseCall#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 emitParseCall#0 emitConversion#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 emitWriteFileSync#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0 errnoStatus#0 emitPathBuiltin#0 emitFdBuiltin#0 Emitter.declareType#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStreamWrite#0 emitStreamWrite#0 emitNetCall#0 emitPanic#0 emitNetCall#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 emitNetCall#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=emitSimdCall#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 emitCtSelect#1 emitCtEq#1 emitMulHigh#1 emitEnumOrdinal#1 firstArgument#0 Emitter.emitExpression#1 emitUncheckedElement#1 emitWrapping#1 emitWrapping#1 emitWrapping#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 emitReadCBytes#1 emitWriteCBytes#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.typeOf#1 Emitter.emitExpression#1 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 emitWriteFileSync#1 Emitter.typeOf#1 emitStatusResult#4 emitPathBuiltin#2 emitFdBuiltin#2 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 emitStreamWrite#1 emitStreamWrite#1 emitNetCall#1 emitPanic#1 emitNetCall#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 emitNetCall#1
   stackSites=0 stackLocals=0
   callee +0:7 isSimdExport -> @isSimdExport
   callee +1:12 emitSimdCall -> @emitSimdCall
@@ -4768,236 +4822,239 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
   callee +24:12 emitCtEq -> @emitCtEq
   callee +27:12 emitMulHigh -> @emitMulHigh
   callee +32:12 isWasmBuild -> @isWasmBuild
-  callee +37:12 emitUncheckedElement -> @emitUncheckedElement
-  callee +40:12 emitWrapping -> @emitWrapping
-  callee +43:12 emitWrapping -> @emitWrapping
-  callee +46:12 emitWrapping -> @emitWrapping
-  local +52:11 from: string (const)
-  callee +52:18 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +52:41 firstArgument -> @firstArgument
-  callee +53:5 emitFfiNullTest -> @emitFfiNullTest
-  callee +54:12 emitCStringCopy -> @emitCStringCopy
+  callee +35:12 emitEnumOrdinal -> @emitEnumOrdinal
+  callee +39:5 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +39:28 firstArgument -> @firstArgument
+  callee +45:12 emitUncheckedElement -> @emitUncheckedElement
+  callee +48:12 emitWrapping -> @emitWrapping
+  callee +51:12 emitWrapping -> @emitWrapping
+  callee +54:12 emitWrapping -> @emitWrapping
   local +60:11 from: string (const)
   callee +60:18 Emitter.emitExpression -> @Emitter.emitExpression
   callee +60:41 firstArgument -> @firstArgument
-  callee +61:12 emitStructCopy -> @emitStructCopy
-  callee +61:36 structInfoOf -> @structInfoOf
-  callee +61:58 Emitter.typeOf -> @Emitter.typeOf
-  callee +66:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +67:25 Emitter.errnoSlot -> @Emitter.errnoSlot
-  callee +72:12 emitReadCBytes -> @emitReadCBytes
-  callee +75:12 emitWriteCBytes -> @emitWriteCBytes
-  local +78:11 value: string (const)
-  callee +78:19 emitParseCall -> @emitParseCall
-  callee +78:42 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +78:65 firstArgument -> @firstArgument
-  callee +79:12 callIntrinsic -> @callIntrinsic
-  callee +82:12 emitParseCall -> @emitParseCall
-  callee +82:35 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +82:58 firstArgument -> @firstArgument
-  local +85:11 arg: Node (const)
-  callee +85:17 firstArgument -> @firstArgument
-  local +86:11 from: i32 (const)
-  callee +86:18 Emitter.typeOf -> @Emitter.typeOf
-  local +87:11 value: string (const)
-  callee +87:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +89:14 emitParseCall -> @emitParseCall
-  callee +92:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +94:12 emitConversion -> @emitConversion
-  local +100:11 slot: string (const)
-  callee +100:18 IRFunction.emitAlloca -> @IRFunction.emitAlloca
-  local +101:11 status: string (const)
-  callee +101:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +102:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +102:59 stringArgs -> @stringArgs
-  local +104:11 text: string (const)
-  callee +104:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +105:12 emitStatusResult -> @emitStatusResult
-  callee +105:38 Emitter.typeOf -> @Emitter.typeOf
-  callee +108:12 emitWriteFileSync -> @emitWriteFileSync
-  local +111:11 args: Node[] (const)
-  local +112:11 path: string (const)
-  callee +112:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +113:11 data: string (const)
-  callee +113:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +114:11 mode: string (const)
-  callee +114:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +115:11 put: string (const)
-  callee +115:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +116:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +118:12 emitStatusResult -> @emitStatusResult
-  callee +118:38 Emitter.typeOf -> @Emitter.typeOf
-  callee +118:64 errnoStatus -> @errnoStatus
-  callee +120:7 isPathBuiltin -> @isPathBuiltin
-  callee +121:12 emitPathBuiltin -> @emitPathBuiltin
-  callee +123:7 isFdBuiltin -> @isFdBuiltin
-  callee +124:12 emitFdBuiltin -> @emitFdBuiltin
-  callee +127:5 Emitter.declareType -> @Emitter.declareType
-  local +128:11 slot: string (const)
-  callee +128:18 IRFunction.emitAlloca -> @IRFunction.emitAlloca
-  local +129:11 status: string (const)
-  callee +129:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +130:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +130:60 stringArgs -> @stringArgs
-  local +132:11 bytes: string (const)
-  callee +132:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +133:12 emitStatusResult -> @emitStatusResult
-  callee +133:38 Emitter.typeOf -> @Emitter.typeOf
-  local +136:11 status: string (const)
-  callee +136:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +137:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +137:61 stringArgs -> @stringArgs
-  callee +139:12 emitStatusResult -> @emitStatusResult
-  callee +139:38 Emitter.typeOf -> @Emitter.typeOf
-  callee +145:5 Emitter.declareType -> @Emitter.declareType
-  local +146:11 argv: string (const)
-  callee +146:18 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +146:41 firstArgument -> @firstArgument
-  local +147:11 status: string (const)
-  callee +147:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +148:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +150:9 Emitter.typeOf -> @Emitter.typeOf
-  callee +151:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +159:5 Emitter.declareType -> @Emitter.declareType
-  local +160:11 args: Node[] (const)
-  local +161:11 argv: string (const)
-  callee +161:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +162:11 out: string (const)
-  callee +162:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +163:11 err: string (const)
-  callee +163:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +164:11 status: string (const)
-  callee +164:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +165:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +167:9 Emitter.typeOf -> @Emitter.typeOf
-  callee +168:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +177:5 Emitter.declareType -> @Emitter.declareType
-  local +178:11 argv: string (const)
-  callee +178:18 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +178:41 firstArgument -> @firstArgument
-  callee +179:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +180:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +186:5 Emitter.declareType -> @Emitter.declareType
-  local +187:11 args: Node[] (const)
-  local +188:11 argv: string (const)
-  callee +188:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +189:11 input: string (const)
-  callee +189:19 Emitter.emitExpression -> @Emitter.emitExpression
-  local +190:11 out: string (const)
-  callee +190:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +191:11 err: string (const)
-  callee +191:17 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +192:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +193:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +198:5 Emitter.declareType -> @Emitter.declareType
-  local +199:11 args: Node[] (const)
-  local +200:11 argv: string (const)
-  callee +200:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +201:11 input: string (const)
-  callee +201:19 Emitter.emitExpression -> @Emitter.emitExpression
-  local +202:11 out: string (const)
-  callee +202:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +203:11 err: string (const)
-  callee +203:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +204:11 timeout: string (const)
-  callee +204:21 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +205:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +206:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +211:5 Emitter.declareType -> @Emitter.declareType
-  local +212:11 args: Node[] (const)
-  local +213:11 argv: string (const)
-  callee +213:18 Emitter.emitExpression -> @Emitter.emitExpression
-  local +214:11 fds: string (const)
-  callee +214:17 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +215:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +216:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +61:5 emitFfiNullTest -> @emitFfiNullTest
+  callee +62:12 emitCStringCopy -> @emitCStringCopy
+  local +68:11 from: string (const)
+  callee +68:18 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +68:41 firstArgument -> @firstArgument
+  callee +69:12 emitStructCopy -> @emitStructCopy
+  callee +69:36 structInfoOf -> @structInfoOf
+  callee +69:58 Emitter.typeOf -> @Emitter.typeOf
+  callee +74:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +75:25 Emitter.errnoSlot -> @Emitter.errnoSlot
+  callee +80:12 emitReadCBytes -> @emitReadCBytes
+  callee +83:12 emitWriteCBytes -> @emitWriteCBytes
+  local +86:11 value: string (const)
+  callee +86:19 emitParseCall -> @emitParseCall
+  callee +86:42 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +86:65 firstArgument -> @firstArgument
+  callee +87:12 callIntrinsic -> @callIntrinsic
+  callee +90:12 emitParseCall -> @emitParseCall
+  callee +90:35 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +90:58 firstArgument -> @firstArgument
+  local +93:11 arg: Node (const)
+  callee +93:17 firstArgument -> @firstArgument
+  local +94:11 from: i32 (const)
+  callee +94:18 Emitter.typeOf -> @Emitter.typeOf
+  local +95:11 value: string (const)
+  callee +95:19 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +97:14 emitParseCall -> @emitParseCall
+  callee +100:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +102:12 emitConversion -> @emitConversion
+  local +108:11 slot: string (const)
+  callee +108:18 IRFunction.emitAlloca -> @IRFunction.emitAlloca
+  local +109:11 status: string (const)
+  callee +109:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +110:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +110:59 stringArgs -> @stringArgs
+  local +112:11 text: string (const)
+  callee +112:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +113:12 emitStatusResult -> @emitStatusResult
+  callee +113:38 Emitter.typeOf -> @Emitter.typeOf
+  callee +116:12 emitWriteFileSync -> @emitWriteFileSync
+  local +119:11 args: Node[] (const)
+  local +120:11 path: string (const)
+  callee +120:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +121:11 data: string (const)
+  callee +121:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +122:11 mode: string (const)
+  callee +122:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +123:11 put: string (const)
+  callee +123:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +124:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +126:12 emitStatusResult -> @emitStatusResult
+  callee +126:38 Emitter.typeOf -> @Emitter.typeOf
+  callee +126:64 errnoStatus -> @errnoStatus
+  callee +128:7 isPathBuiltin -> @isPathBuiltin
+  callee +129:12 emitPathBuiltin -> @emitPathBuiltin
+  callee +131:7 isFdBuiltin -> @isFdBuiltin
+  callee +132:12 emitFdBuiltin -> @emitFdBuiltin
+  callee +135:5 Emitter.declareType -> @Emitter.declareType
+  local +136:11 slot: string (const)
+  callee +136:18 IRFunction.emitAlloca -> @IRFunction.emitAlloca
+  local +137:11 status: string (const)
+  callee +137:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +138:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +138:60 stringArgs -> @stringArgs
+  local +140:11 bytes: string (const)
+  callee +140:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +141:12 emitStatusResult -> @emitStatusResult
+  callee +141:38 Emitter.typeOf -> @Emitter.typeOf
+  local +144:11 status: string (const)
+  callee +144:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +145:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +145:61 stringArgs -> @stringArgs
+  callee +147:12 emitStatusResult -> @emitStatusResult
+  callee +147:38 Emitter.typeOf -> @Emitter.typeOf
+  callee +153:5 Emitter.declareType -> @Emitter.declareType
+  local +154:11 argv: string (const)
+  callee +154:18 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +154:41 firstArgument -> @firstArgument
+  local +155:11 status: string (const)
+  callee +155:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +156:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +158:9 Emitter.typeOf -> @Emitter.typeOf
+  callee +159:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +167:5 Emitter.declareType -> @Emitter.declareType
+  local +168:11 args: Node[] (const)
+  local +169:11 argv: string (const)
+  callee +169:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +170:11 out: string (const)
+  callee +170:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +171:11 err: string (const)
+  callee +171:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +172:11 status: string (const)
+  callee +172:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +173:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +175:9 Emitter.typeOf -> @Emitter.typeOf
+  callee +176:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +185:5 Emitter.declareType -> @Emitter.declareType
+  local +186:11 argv: string (const)
+  callee +186:18 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +186:41 firstArgument -> @firstArgument
+  callee +187:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +188:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +194:5 Emitter.declareType -> @Emitter.declareType
+  local +195:11 args: Node[] (const)
+  local +196:11 argv: string (const)
+  callee +196:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +197:11 input: string (const)
+  callee +197:19 Emitter.emitExpression -> @Emitter.emitExpression
+  local +198:11 out: string (const)
+  callee +198:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +199:11 err: string (const)
+  callee +199:17 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +200:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +201:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +206:5 Emitter.declareType -> @Emitter.declareType
+  local +207:11 args: Node[] (const)
+  local +208:11 argv: string (const)
+  callee +208:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +209:11 input: string (const)
+  callee +209:19 Emitter.emitExpression -> @Emitter.emitExpression
+  local +210:11 out: string (const)
+  callee +210:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +211:11 err: string (const)
+  callee +211:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +212:11 timeout: string (const)
+  callee +212:21 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +213:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +214:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +219:5 Emitter.declareType -> @Emitter.declareType
   local +220:11 args: Node[] (const)
-  local +221:11 pid: string (const)
-  callee +221:17 Emitter.emitExpression -> @Emitter.emitExpression
-  local +222:11 second: string (const)
-  callee +222:20 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +224:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +224:47 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +226:5 Emitter.declareType -> @Emitter.declareType
-  callee +227:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +228:32 Emitter.useRuntime -> @Emitter.useRuntime
-  local +234:11 count: string (const)
-  callee +234:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +234:52 Emitter.useRuntime -> @Emitter.useRuntime
+  local +221:11 argv: string (const)
+  callee +221:18 Emitter.emitExpression -> @Emitter.emitExpression
+  local +222:11 fds: string (const)
+  callee +222:17 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +223:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +224:19 Emitter.useRuntime -> @Emitter.useRuntime
+  local +228:11 args: Node[] (const)
+  local +229:11 pid: string (const)
+  callee +229:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +230:11 second: string (const)
+  callee +230:20 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +232:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +232:47 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +234:5 Emitter.declareType -> @Emitter.declareType
   callee +235:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +238:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +238:45 Emitter.useRuntime -> @Emitter.useRuntime
-  local +241:11 n: string (const)
-  callee +241:15 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +241:38 firstArgument -> @firstArgument
-  callee +242:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +242:45 Emitter.useRuntime -> @Emitter.useRuntime
-  local +245:11 cpu: string (const)
-  callee +245:17 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +245:40 firstArgument -> @firstArgument
+  callee +236:32 Emitter.useRuntime -> @Emitter.useRuntime
+  local +242:11 count: string (const)
+  callee +242:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +242:52 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +243:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +246:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +246:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +249:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +249:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +253:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +253:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +256:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +256:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +260:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +260:45 Emitter.useRuntime -> @Emitter.useRuntime
+  local +249:11 n: string (const)
+  callee +249:15 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +249:38 firstArgument -> @firstArgument
+  callee +250:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +250:45 Emitter.useRuntime -> @Emitter.useRuntime
+  local +253:11 cpu: string (const)
+  callee +253:17 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +253:40 firstArgument -> @firstArgument
+  callee +254:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +254:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +257:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +257:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +261:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +261:45 Emitter.useRuntime -> @Emitter.useRuntime
   callee +264:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +265:26 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +265:63 stringArgs -> @stringArgs
-  callee +269:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +269:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +269:82 stringArgs -> @stringArgs
-  callee +274:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +274:45 Emitter.useRuntime -> @Emitter.useRuntime
-  local +277:11 fd: string (const)
-  callee +277:16 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +277:39 firstArgument -> @firstArgument
-  callee +278:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +278:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +284:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +284:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +287:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +288:26 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +288:70 stringArgs -> @stringArgs
-  callee +294:5 Emitter.declareType -> @Emitter.declareType
-  local +295:11 bytes: string (const)
-  callee +295:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +295:42 firstArgument -> @firstArgument
-  callee +296:5 IRFunction.emit -> @IRFunction.emit
-  callee +296:34 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +300:12 emitStreamWrite -> @emitStreamWrite
-  callee +303:12 emitStreamWrite -> @emitStreamWrite
-  callee +307:12 emitNetCall -> @emitNetCall
-  callee +310:12 emitPanic -> @emitPanic
-  callee +317:12 emitNetCall -> @emitNetCall
-  local +320:11 timeout: string (const)
-  callee +320:21 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +320:44 firstArgument -> @firstArgument
-  callee +321:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +321:52 Emitter.useRuntime -> @Emitter.useRuntime
-  local +324:11 fd: string (const)
-  callee +324:16 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +324:39 firstArgument -> @firstArgument
-  callee +325:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +325:52 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +328:5 Emitter.declareType -> @Emitter.declareType
+  callee +264:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +268:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +268:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +272:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +273:26 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +273:63 stringArgs -> @stringArgs
+  callee +277:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +277:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +277:82 stringArgs -> @stringArgs
+  callee +282:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +282:45 Emitter.useRuntime -> @Emitter.useRuntime
+  local +285:11 fd: string (const)
+  callee +285:16 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +285:39 firstArgument -> @firstArgument
+  callee +286:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +286:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +292:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +292:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +295:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +296:26 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +296:70 stringArgs -> @stringArgs
+  callee +302:5 Emitter.declareType -> @Emitter.declareType
+  local +303:11 bytes: string (const)
+  callee +303:19 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +303:42 firstArgument -> @firstArgument
+  callee +304:5 IRFunction.emit -> @IRFunction.emit
+  callee +304:34 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +308:12 emitStreamWrite -> @emitStreamWrite
+  callee +311:12 emitStreamWrite -> @emitStreamWrite
+  callee +315:12 emitNetCall -> @emitNetCall
+  callee +318:12 emitPanic -> @emitPanic
+  callee +325:12 emitNetCall -> @emitNetCall
+  local +328:11 timeout: string (const)
+  callee +328:21 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +328:44 firstArgument -> @firstArgument
   callee +329:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +329:58 Emitter.useRuntime -> @Emitter.useRuntime
-  local +332:11 on: string (const)
+  callee +329:52 Emitter.useRuntime -> @Emitter.useRuntime
+  local +332:11 fd: string (const)
   callee +332:16 Emitter.emitExpression -> @Emitter.emitExpression
   callee +332:39 firstArgument -> @firstArgument
   callee +333:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +333:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +336:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +337:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +337:70 stringArgs -> @stringArgs
-  callee +340:7 isNetExport -> @isNetExport
-  callee +341:12 emitNetCall -> @emitNetCall
-  callee +343:16 internalErrorFor -> @internalErrorFor
+  callee +333:52 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +336:5 Emitter.declareType -> @Emitter.declareType
+  callee +337:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +337:58 Emitter.useRuntime -> @Emitter.useRuntime
+  local +340:11 on: string (const)
+  callee +340:16 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +340:39 firstArgument -> @firstArgument
+  callee +341:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +341:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +344:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +345:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +345:70 stringArgs -> @stringArgs
+  callee +348:7 isNetExport -> @isNetExport
+  callee +349:12 emitNetCall -> @emitNetCall
+  callee +351:16 internalErrorFor -> @internalErrorFor
 function isSpawnCall(program: CheckedProgram, call: Node): boolean -> @isSpawnCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: builtinNameOf nish_panic_index nish_str_eq
