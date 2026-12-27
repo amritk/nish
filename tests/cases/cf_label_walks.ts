@@ -1,6 +1,6 @@
 // Labelled jumps out of the loops the emitter lowers on their own paths: a
-// `for...of` over an array, a walk of a `Map`, and a labelled `switch` whose
-// clauses fall through, each building strings a pass can release.
+// `for...of` over an array, a walk of a `Map`, and a labelled `switch` a clause
+// leaves early, each building strings a pass can release.
 const labelsOverArrays = (): string => {
   const grid: i32[][] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
   let out = ""
@@ -33,19 +33,23 @@ const labelsOverMap = (): i32 => {
   return sum
 };
 
-const fallMix = (n: i32): string => {
+const switchMix = (n: i32): string => {
   let s = ""
   for (let i: i32 = 0; i < n; i++) {
     const piece = `p${i}`
     sw: switch (i % 4) {
       case 0:
         s = s + piece
+        if (i > 4) break sw
+        s = s + "-"
+        break
       case 1:
         if (i > 4) break sw
         s = s + "-"
         break
       case 2:
-        s = s + "!"
+        s = s + "!."
+        break
       default:
         s = s + "."
     }
@@ -71,6 +75,6 @@ const labelledPasses = (): number => {
 export const main = (): void => {
   console.log(labelsOverArrays())
   console.log(labelsOverMap())
-  console.log(fallMix(9))
+  console.log(switchMix(9))
   console.log(labelledPasses())
 };

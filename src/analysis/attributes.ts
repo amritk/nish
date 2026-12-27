@@ -4808,8 +4808,8 @@ class FactCollector {
         this.noteSite(arg, PANIC_FFI_NUL, false, "")
       }
       // WP66 S6: a callback's C entry panics when C calls it on another
-      // thread or after this call returns (`callbackEntry`).
-      if (!host && this.table.isFnRef(callee.paramTypes[i])) {
+      // thread or after this call returns (`callbackEntry`). `null` has none.
+      if (!host && this.table.isCallback(callee.paramTypes[i]) && unwrapParens(arg).kind !== NodeKind.Null) {
         const tail: string[] = []
         panicTailCallees(tail)
         this.addCallees(tail)
@@ -4876,7 +4876,7 @@ class FactCollector {
     if (this.table.stripNull(callee.returnType) === T_STRING) {
       const nullable = this.table.isNullable(callee.returnType)
       const copy: string[] = []
-      foreignResultCallees(copy, nullable)
+      foreignResultCallees(copy, nullable, isWasmBuild(this.opts))
       this.addCallees(copy)
       if (!nullable) {
         this.noteSite(call, PANIC_FFI_NULL, false, "")
@@ -5558,12 +5558,18 @@ class FactCollector {
     if (imported.length > 0) {
       const named =
         imported.indexOf(".") < 0
-          ? identifierBuiltinCalleesNamed(this.unit.program, this.table, node, imported)
+          ? identifierBuiltinCalleesNamed(
+              this.unit.program,
+              this.table,
+              node,
+              imported,
+              isWasmBuild(this.opts)
+            )
           : builtinCalleesNamed(this.unit.program, this.table, this.opts, node, imported)
       this.addCallees(named)
       this.noteWorld(node, named, imported)
     } else {
-      const plain = identifierBuiltinCallees(this.unit.program, this.table, node)
+      const plain = identifierBuiltinCallees(this.unit.program, this.table, node, isWasmBuild(this.opts))
       this.addCallees(plain)
       this.noteWorld(node, plain, node.children[0].text)
     }

@@ -946,6 +946,7 @@ convert.
 | `std/glob.ts` | `LAYER_` | 2 | kept, arithmetic: an offset added to a role |
 | `std/host/datagram.ts` | `DATAGRAM_` | 17 | kept, an offset; exported members stay |
 | `std/host/datagram.wasm32.ts` | `DATAGRAM_` | 27 | kept, offsets; the request values are wire, read by the page; exported members stay |
+| `std/host/device.wasm32.ts` | `DEVICE_` | 11 | kept, offsets and a limit; the state values are written by the page; exported members stay |
 | `std/host/fetch.ts` | `FETCH_` | 12 | kept, an offset; exported members stay |
 | `std/host/fetch.wasm32.ts` | `FETCH_` | 23 | kept, offsets; exported members stay |
 | `std/host/socket.ts` | `SOCKET_` | 10 | kept, an offset; exported members stay |
@@ -1080,6 +1081,7 @@ Every constant of these families is exported, so all of them stay:
 - `std/gpu/sys.ts`: `NISHGFX_`
 - `std/gpu/texture.ts`: `GPU_`
 - `std/gpu/texture.wasm32.ts`: `GPU_`
+- `std/host/device.ts`: `DEVICE_`
 - `std/host/game.ts`: `GAME_`
 - `std/json-format.ts`: `JSON_`
 - `std/json-schema.ts`: `SCHEMA_`

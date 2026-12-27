@@ -1,0 +1,6 @@
+[
+  {
+    "overrides": { "functions": { "cb_never": { "f": { "nullable": true } } } },
+    "message": "`cb_never` parameter `f` is `_Nonnull` in the header, so it cannot be nullable"
+  }
+]

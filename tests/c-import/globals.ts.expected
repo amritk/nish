@@ -71,6 +71,9 @@ declare const origin: point & CPtr
 export declare let twice: i32
 declare const readings: samples & CPtr
 declare const sheet0: sheet & CPtr
+export declare const table: CAddress
+export declare const open_table: CAddress
+export declare const callbacks: CAddress
 
 
 /* Not bound:
@@ -91,9 +94,6 @@ declare const sheet0: sheet & CPtr
  *   board0: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
  *   also_signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   moving: a `volatile` variable, which a load the optimizer may merge cannot read
- *   table: an array
- *   open_table: an array
- *   callbacks: an array
  *   choice: a union that is not a declare class (`union either`)
  *   widened: a typedef with its own `aligned` attribute
  *   wide: `__int128`, which has no Nish type

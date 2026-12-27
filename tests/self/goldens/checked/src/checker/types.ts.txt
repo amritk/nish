@@ -30,6 +30,7 @@ const T_STRING: i32 = 12 [exported]
 const T_VOID: i32 = 13 [exported]
 const T_CPTR: i32 = 14 [exported]
 const CPTR_NAME: string = "CPtr" [exported]
+const CADDRESS_NAME: string = "CAddress" [exported]
 const T_FIRST_DERIVED: i32 = 15
 const K_ARRAY: i32 = 15 [exported]
 const K_STRUCT: i32 = 16 [exported]
@@ -160,6 +161,7 @@ struct TypeTable (class) size=248 align=8 exported
   method isHostHandle -> @TypeTable.isHostHandle
   method fnRefOf -> @TypeTable.fnRefOf
   method isFnRef -> @TypeTable.isFnRef
+  method isCallback -> @TypeTable.isCallback
   method dynOf -> @TypeTable.dynOf
   method isDyn -> @TypeTable.isDyn
   method findDyn -> @TypeTable.findDyn
@@ -815,6 +817,14 @@ function TypeTable.isFnRef(this: TypeTable, type: i32): boolean -> @TypeTable.is
   calls: nish_panic_index
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function TypeTable.isCallback(this: TypeTable, type: i32): boolean -> @TypeTable.isCallback [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.isFnRef TypeTable.stripNull
+  pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.isFnRef#0 TypeTable.stripNull#0
+  stackSites=0 stackLocals=0
+  callee +0:12 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +0:25 TypeTable.stripNull -> @TypeTable.stripNull
 function TypeTable.dynOf(this: TypeTable, iface: i32): i32 -> @TypeTable.dynOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.intern

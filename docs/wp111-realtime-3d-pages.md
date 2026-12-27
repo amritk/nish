@@ -171,6 +171,9 @@ named here, because the plan describes the storage without naming it.
 | `FETCH_TYPE` | `nish/host/fetch`, S12 | The content type of a `POST` | here |
 | `FETCH_SEND` | `nish/host/fetch`, S12 | The body of a `POST` | here |
 | `FETCH_BODY` | `nish/host/fetch`, S12 | The answer, up to 64 KiB | plan |
+| `DEVICE_CTRL` | `nish/host/device`, WP115 S5 | Vibration and share requests, the share's state and two lengths | here |
+| `DEVICE_TITLE` | `nish/host/device`, WP115 S5 | The title to share, in UTF-8 | here |
+| `DEVICE_TEXT` | `nish/host/device`, WP115 S5 | The text to share, in UTF-8 | here |
 | `GFX_IMAGE_TABLE` | `nish/gfx/image`, WP113 S1 | Each image's width, height, layers and format, 4 ints an image. S17 writes its glyph atlas through this module, in place of a storage of its own | here |
 
 A stage that finds it needs another key adds a row here in the same PR, after

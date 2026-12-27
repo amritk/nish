@@ -1,0 +1,1 @@
+`null` is not a callback `declare function cb_each` takes: its parameter has no `| null`
