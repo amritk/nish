@@ -1,0 +1,2 @@
+{"file":"tests/cases/port_rec_slot_store_find.ts","line":18,"column":5,"endLine":18,"endColumn":27,"severity":"portability","code":"NL8004","message":"`ps[1] = { x: 9, y: 9 }` overwrites the element a reference still reads, and TypeScript replaces the object instead (`hit`, line 19)"}
+{"file":"tests/cases/port_rec_slot_store_find.ts","line":23,"column":3,"endLine":23,"endColumn":25,"severity":"portability","code":"NL8004","message":"`ps[0] = { x: 7, y: 7 }` overwrites the element a reference still reads, and TypeScript replaces the object instead (`first`, line 24)"}

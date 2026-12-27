@@ -290,8 +290,8 @@ or the function's own function parameters. An arrow inside another arrow
 reads only its own parameters, and an arrow given to `expose`,
 `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`, `child` or
 `childWith` captures nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
-`xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)` or
-`xs.forEach(f)`, and of `forEach` on a `Map` or a `Set`, captures as an
+`xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
+`xs.findIndex(f)`, `xs.forEach(f)` or `xs.reduce(f, init)`, and of `forEach` on a `Map` or a `Set`, captures as an
 arrow argument does ([Sorting](arrays-and-strings.md#sorting),
 [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
 An arrow given to a method or a constructor of a class may capture too, as
@@ -319,10 +319,11 @@ export const main = (): i32 => {
 - **The argument's type must match exactly**, parameter for parameter and
   the return type too.
 
-Arrays' own `map`, `filter`, `some`, `every`, `findIndex` and `forEach` take a
-callback under this same rule, one or two parameters long (`(x)` or
-`(x, i)`); see [Arrays and strings](arrays-and-strings.md). Combined with type
-parameters, it is also how you write what they lack, such as a `fold` — see
+Arrays' own `map`, `filter`, `some`, `every`, `find`, `findIndex` and `forEach`
+take a callback under this same rule, one or two parameters long (`(x)` or
+`(x, i)`), and so does `reduce`, with the accumulator first; see
+[Arrays and strings](arrays-and-strings.md). Combined with type
+parameters, it is also how you write what they lack, such as a `zipWith` — see
 [Generics](generics.md).
 
 ## An arrow that captures
