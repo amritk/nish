@@ -258,9 +258,10 @@ $ node build.mjs
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
 `dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
-`page-parts.mjs` and `page.mjs`, and three a page downloads only when its game
+`page-parts.mjs` and `page.mjs`, and four a page downloads only when its game
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
-`nish/host/datagram` and `page-fetch.mjs` for `nish/host/fetch`. It finds the
+`nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch` and
+`page-device.mjs` for `nish/host/device`. It finds the
 toolchain in the installed package (`node_modules/nish`) and the `nish` command
 in `node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
@@ -705,6 +706,79 @@ const game = await startGame(canvas, "./game.wasm", {
 - `timeoutMs` is how long the server has to answer, in place of 8,000.
 - `WebTransport` is the constructor to use in place of the browser's, for a
   test that hands the game a fake.
+
+## Vibrating and sharing
+
+A game on a phone can shake it when something lands, and offer the player's
+score to the apps they share with. `nish/host/device` does both. In this game
+each tap, or Enter, is a hit, and after ten hits the next one shares the round:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { DEVICE_UNSUPPORTED, deviceShare, deviceShareState, deviceVibrate } from "nish/host/device"
+import { GAME_FRAME, gameHeight, gameReadInput, gameSetSize, gameWidth } from "nish/host/game"
+import { StepInput } from "nish/input"
+import { rasterGradient, rasterText } from "nish/raster"
+import { ACTION_PRESS, EVENT_KEY, KEY_ENTER, KeyState } from "nish/term"
+
+const HITS = new Float64Array(1)
+const ROUND: f64 = 10.0
+
+export const init = (seed: i32): void => {
+  gameSetSize(320, 180)
+}
+
+export const step = (nowMs: f64): void => {
+  const input = new StepInput(new KeyState())
+  gameReadInput(input, nowMs)
+  for (const e of input.events) {
+    if (e.type !== EVENT_KEY || e.action !== ACTION_PRESS || e.key !== KEY_ENTER) {
+      continue
+    }
+    if (HITS[0] < ROUND) {
+      HITS[0] = HITS[0] + 1.0
+      deviceVibrate(40)
+    } else {
+      deviceShare("Home run!", `I made ${HITS[0]} hits. Can you?`)
+      HITS[0] = 0.0
+    }
+  }
+}
+
+export const draw = (alpha: f64, frameMs: f64): void => {
+  const w: i32 = gameWidth()
+  const h: i32 = gameHeight()
+  rasterGradient(GAME_FRAME, w, h, 0x101830, 0x302040)
+  rasterText(GAME_FRAME, w, h, 6, 6, 1, `${HITS[0]} hits`, 0xf0f0f0)
+  // No share sheet here, so no button for one.
+  if (HITS[0] >= ROUND && deviceShareState() !== DEVICE_UNSUPPORTED) {
+    rasterText(GAME_FRAME, w, h, 6, 160, 1, "Tap to share", 0xf0f0f0)
+  }
+}
+```
+
+- **Vibration is a request.** `deviceVibrate(ms)` takes 1 to 1,000. An iPhone
+  has none for web pages and a computer has nothing to shake, and the game is
+  not told, so never make it the only sign of something. A browser refuses it
+  before the player's first tap or key on the page.
+- **A share needs a tap.** Call `deviceShare` in the step that reads the tap.
+  When the browser finds that tap too old, the page waits up to 10 seconds and
+  opens the sheet on the next tap or key.
+- **The page's own address goes with it**, as it is at that moment, its query
+  and fragment included. The game chooses the title and the text, at most 1,024
+  bytes each.
+- **It ends in one of two states.** `deviceShareState()` is `DEVICE_WAITING`
+  until the player has chosen, then `DEVICE_SHARED` or `DEVICE_CANCELLED`.
+  Another share is refused while one waits.
+- **Some browsers have no share sheet**, and none has one on a page served over
+  plain `http:` from another machine. The state is then `DEVICE_UNSUPPORTED`
+  from the first step on. A page in a frame needs `allow="web-share"` on it.
+
+In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, call
+`requestRedraw()` after `deviceVibrate` or `deviceShare`: the page acts on a
+request just before the next frame. Call it on every frame while the state is
+`DEVICE_WAITING` too, because nothing wakes the loop when the sheet closes. The
+[library page](standard-library.md#nishhostdevice) has the calls and states.
 
 ## Fallback tiers
 
