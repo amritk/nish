@@ -242,10 +242,12 @@ export class GfxPinch {
  * and no long press, and from then on it reports no motion (its `dx`, `dy`,
  * `x`, `y` and `moved` hold), and no finger starts a new one until every
  * finger has lifted.
+ *
  * A touch that moves further than the slop from where it landed is a drag
  * and taps nothing; one that stays inside it and lifts before the long
  * press's time is a tap, and one that stays inside it that long is a long
- * press.
+ * press. A finger that lands and lifts inside one step is a tap wherever it
+ * lifted, on that step, with `down` never true.
  */
 export class GfxDrag {
   /** The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. */
@@ -321,7 +323,7 @@ export class GfxDrag {
     let first: GfxTouch | null = null
     for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
       const c = input.touches[i]
-      if (c.down) {
+      if (c.down || c.pressed) {
         count++
         if (first === null) {
           first = c
@@ -342,7 +344,8 @@ export class GfxDrag {
       if (first === null || this.waitLift) {
         return
       }
-      this.down = true
+      this.down = first.down
+      this.tapped = this.tapped || !first.down
       this.touchId = first.id
       this.startX = first.x
       this.startY = first.y

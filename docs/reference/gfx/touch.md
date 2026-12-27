@@ -53,10 +53,12 @@ touch down while it is the only one; a second finger ends it with no tap
 and no long press, and from then on it reports no motion (its `dx`, `dy`,
 `x`, `y` and `moved` hold), and no finger starts a new one until every
 finger has lifted.
+
 A touch that moves further than the slop from where it landed is a drag
 and taps nothing; one that stays inside it and lifts before the long
 press's time is a tap, and one that stays inside it that long is a long
-press.
+press. A finger that lands and lifts inside one step is a tap wherever it
+lifted, on that step, with `down` never true.
 
 ```ts
 class GfxDrag

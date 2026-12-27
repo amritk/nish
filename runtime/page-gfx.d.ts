@@ -269,6 +269,8 @@ export interface GfxLoopOptions {
    * @returns the time now
    */
   readonly now?: () => number;
+  /** When the app opened, on `now`'s clock: each step's moment, `input.at`, counts from it. 0 by default. */
+  readonly opened?: number;
 }
 
 /** The dynamic-resolution controller, the page's twin of std/gfx/scale.ts's. */
@@ -748,17 +750,43 @@ export interface GfxInputOptions {
   readonly size: () => readonly [number, number];
   /** Called after each record pushed, so a waiting loop draws. */
   readonly onEvent?: () => void;
+  /**
+   * The clock an event's `timeStamp` is on, in milliseconds: `performance.now()` by default, a fake one in tests.
+   *
+   * @returns the time now
+   */
+  readonly now?: () => number;
+  /** When the app opened, on `now`'s clock: a record's time counts from it. 0 by default. */
+  readonly opened?: number;
 }
 
 /** The page's input handlers, each taking the DOM event it is named for. */
 export interface GfxInput {
   /**
+   * When `e` happened, as a record's last word: its `timeStamp`, or now when
+   * that is missing, is no number or is ahead of the clock.
+   *
+   * @returns eighths of a millisecond on the app's clock, from 1 to the largest 32-bit integer
+   */
+  stamp(e?: Event): number;
+  /**
    * Pushes one record, after every record kept before it.
+   *
+   * @param at - when it happened, as `stamp` gives it: now by default
    *
    * @returns false when the ring is full, and then nothing was pushed
    */
-  push(type: number, what: number, code: number, modifiers: number, action: number, x: number, y: number): boolean;
-  /** Pushes one record, or keeps it under `key` until the ring has room. */
+  push(
+    type: number,
+    what: number,
+    code: number,
+    modifiers: number,
+    action: number,
+    x: number,
+    y: number,
+    at?: number,
+  ): boolean;
+  /** Pushes one record, or keeps it under `key`, with its time, until the ring has room. */
   keep(key: string, words: readonly number[]): void;
   /** A `keydown`. */
   keyDown(e: KeyboardEvent): void;

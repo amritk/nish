@@ -191,7 +191,10 @@ Existing keys also grow:
 | `GFX_VOICE_TABLE` | 24 voices of 10 words where there are 16 of 8: 1,920 bytes, from 1,024 | S10 |
 | `GFX_AUDIO` | The master volume | S10 |
 
-`GFX_INPUT` keeps its size and its record layout. S9 adds the record types
+`GFX_INPUT` kept its size and its record layout through this package. WP115 S3
+then added a word to each record, the time its event happened, so a record is 8
+words and the ring 2,048 where they were 7 and 1,792; `GFX_INPUT_STATE` went
+from 125 words to 145 and `GFX_APP` from 19 slots to 20. S9 adds the record types
 `GFX_EVENT_MOTION`, `GFX_EVENT_PHYSICAL_KEY`, `GFX_EVENT_LOCK` and
 `GFX_EVENT_ORIENTATION`, and `gfxReadInput` already drops a type it does not know.
 

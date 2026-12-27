@@ -171,7 +171,10 @@ size.
   [`nish/input`](browser-games.md#input-gamereadinput) with the step's presses and releases;
 - `mouseX` and `mouseY`, the pointer's pixel in the window;
 - `touch(i)` for touch slot `i`, 0 to `GFX_TOUCHES - 1` (10 slots), each
-  with its `down`, `x` and `y`, and `touchCount()` for how many are down;
+  with its `down`, `x` and `y`, whether it was `pressed` or `released` this
+  step, and [when](#when-a-touch-happened), and `touchCount()` for how many
+  are down;
+- `at`, the moment the step stands for, in milliseconds since the app opened;
 - `pad(i)` for gamepad `i`, 0 to `GFX_PADS - 1` (4 pads), with `connected`,
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
@@ -202,6 +205,92 @@ wheel event.
 native window that loses it releases every key, mouse button and finger it
 held, as a browser tab does, so a game never sees a key stuck down after the
 player switched away.
+
+### When a touch happened
+
+A step is a sixtieth of a second long, and a finger lands somewhere inside
+one. Each touch says when, on the clock `input.at` reads, which is 0 when the
+app opens and counts milliseconds:
+
+- `pressed` is true on the one step that first reads the finger, and
+  `released` on the one that reads it lifting. A tap shorter than a step has
+  both true on the same step, and `down` false, so a game that looks for a tap
+  reads `pressed` and not `down`.
+- `downAt` is when the finger landed, and `changedAt` when it last landed,
+  moved or lifted. Both keep their values after the finger lifts, until another
+  finger takes the slot.
+
+A finger that lands while the first one's lift is still being read takes
+another slot, so a quick double tap can be in slots 0 and 1: look at every slot
+for a `pressed`. An eleventh finger is dropped while all ten slots are taken.
+
+To judge a player's timing, compare `downAt` with the moment the thing on the
+screen was due, and not with a count of steps. Here a ball reaches the plate
+every two seconds, and a tap swings at it:
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx";
+import { gfxReadInput, GFX_TOUCHES } from "nish/gfx/input";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+
+// When the ball reaches the plate, the step's moment, and how early the last
+// swing was, all in milliseconds.
+const PITCH = new Float64Array(3);
+const EVERY: f64 = 2000.0;
+const GOOD: f64 = 40.0;
+const VIEW_W: f64 = 640.0;
+const VIEW_H: f64 = 360.0;
+
+export const step = (): void => {
+  const input = gfxReadInput();
+  PITCH[1] = input.at;
+  for (let i: i32 = 0; i < GFX_TOUCHES; i++) {
+    const touch = input.touch(i);
+    if (touch !== null && touch.pressed) {
+      // Below 0 when the swing is late.
+      PITCH[2] = PITCH[0] - touch.downAt;
+    }
+  }
+  // The next pitch, once this one is well past the plate.
+  if (input.at > PITCH[0] + EVERY / 4.0) {
+    PITCH[0] += EVERY;
+  }
+};
+
+export const draw = (alpha: f64): void => {
+  const batch = new SpriteBatch(new Camera2D(VIEW_W, VIEW_H));
+  batch.clear(0.0, 0.2, 0.1);
+  batch.rect(0.0, 100.0, 60.0, 4.0, 1.0, 1.0, 1.0, 1.0);
+  // The ball is on the plate at PITCH[0].
+  batch.rect(0.0, 100.0 - (PITCH[0] - PITCH[1]) / 5.0, 12.0, 12.0, 1.0, 1.0, 1.0, 1.0);
+  // Where the last swing met it: green when it was close.
+  const green: f64 = Math.abs(PITCH[2]) <= GOOD ? 1.0 : 0.0;
+  batch.rect(PITCH[2], 150.0, 8.0, 8.0, 1.0 - green, green, 0.0, 1.0);
+  batch.end();
+};
+
+export const start = (): i32 => {
+  PITCH[0] = EVERY;
+  const app = new App(draw);
+  app.step = step;
+  app.title = "swing";
+  return runApp(app);
+};
+
+export const main = (): number => start();
+```
+
+A touch's time can be later than the `input.at` of the step that reads it. A
+step reads every event that has arrived, and it stands for a moment a little
+before the frame it runs in; when a slow frame runs several steps to catch up,
+the first of them reads the touches of the whole frame. So subtract two times,
+as the swing does, and do not expect a touch to fall between one step's `at`
+and the next.
+
+The time is the event's own, in eighths of a millisecond. A browser may round
+its events' times further, and an event with no time of its own gets the time
+it arrived.
 
 ### Mouse look
 
