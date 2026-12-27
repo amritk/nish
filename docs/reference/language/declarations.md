@@ -2763,7 +2763,10 @@ a variable, not a field or an element, so a nullable one is read into a
 `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
 statement inside an arrow in a later argument of the same call assigns is
 refused, since the call reads it
-after its arguments where JavaScript reads it before them:
+after its arguments where JavaScript reads it before them. Passing a `const`
+instead settles the read and not the store, because an arrow argument never
+assigns a local of the function it is written in: the assignment moves
+before or after the call:
 `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
 (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
 another signature is refused as any other function argument is (NL2340,

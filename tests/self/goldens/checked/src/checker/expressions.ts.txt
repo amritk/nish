@@ -10,6 +10,22 @@ function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.17.readsAfter$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: readsAfter$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @readsAfter$arrow0
 function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: EnumInfo.distinctValues$arrow0 nish_array_grow
@@ -6727,9 +6743,9 @@ function storeRewrite(ctx: CheckContext, expr: Node): string -> @storeRewrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ParentTable.constructor
   escaping: expr
-  calls: CheckContext.textOf ParentTable.constructor isConciseBody isCondition isCountdown isExpressionPart isStore isTruthPart keepOld linkedParent loopRewrite maySkip nestIf nish_panic_index nish_str_concat nish_str_eq readApart src_checker_expressions$.storeText storePlace unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 src_checker_expressions$.storeText#0 CheckContext.textOf#0 keepOld#0 keepOld#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=src_checker_expressions$.storeText#1 keepOld#2 isCountdown#0 loopRewrite#0 keepOld#2 readApart#0
+  calls: CheckContext.textOf ParentTable.constructor isConciseBody isCondition isCountdown isExpressionPart isStore isTruthPart keepEarlier linkedParent loopRewrite maySkip nestIf nish_panic_index nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_new readApart src_checker_expressions$.storeText storePlace unwrapParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 src_checker_expressions$.storeText#0 CheckContext.textOf#0 keepEarlier#0 keepEarlier#0 keepEarlier#0 readApart#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=src_checker_expressions$.storeText#1 keepEarlier#2 isCountdown#0 loopRewrite#0 keepEarlier#2 keepEarlier#2 readApart#2
   stackSites=1 stackLocals=1
   local +0:9 parents: ParentTable (const)
   callee +0:19 new ParentTable -> @ParentTable.constructor
@@ -6755,29 +6771,35 @@ function storeRewrite(ctx: CheckContext, expr: Node): string -> @storeRewrite
   callee +31:5 isStore -> @isStore
   local +33:11 first: string (const)
   callee +33:19 CheckContext.textOf -> @CheckContext.textOf
-  local +34:11 both: string (const)
-  callee +35:12 storePlace -> @storePlace
-  callee +35:48 keepOld -> @keepOld
-  local +37:9 isTested: boolean (const)
-  callee +37:39 isCondition -> @isCondition
-  local +38:9 compares: string (const)
-  local +41:11 isWhole: boolean (const)
-  callee +41:40 unwrapParens -> @unwrapParens
-  local +42:11 stepsDown: boolean (const)
-  callee +42:53 isCountdown -> @isCountdown
-  callee +43:23 loopRewrite -> @loopRewrite
-  callee +47:5 storePlace -> @storePlace
-  callee +48:5 keepOld -> @keepOld
-  callee +49:16 nestIf -> @nestIf
-  callee +49:29 readApart -> @readApart
-function loopRewrite(expr: Node, loop: Node, target: string, store: string, skipped: boolean, stepsDown: boolean): string -> @loopRewrite
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_eq
-  pointer expr: size=40 writesThrough=false captured=false
+  local +35:11 second: string (const)
+  local +39:11 both: string (const)
+  callee +40:12 storePlace -> @storePlace
+  callee +40:48 keepEarlier -> @keepEarlier
+  local +42:9 isTested: boolean (const)
+  callee +42:39 isCondition -> @isCondition
+  local +43:9 compares: string (const)
+  local +46:11 isWhole: boolean (const)
+  callee +46:40 unwrapParens -> @unwrapParens
+  local +47:11 stepsDown: boolean (const)
+  callee +47:53 isCountdown -> @isCountdown
+  callee +50:7 loopRewrite -> @loopRewrite
+  callee +55:9 keepEarlier -> @keepEarlier
+  callee +63:5 storePlace -> @storePlace
+  callee +64:5 keepEarlier -> @keepEarlier
+  callee +65:16 nestIf -> @nestIf
+  callee +65:29 readApart -> @readApart
+function loopRewrite(expr: Node, loop: Node, target: string, store: string, earlier: string, skipped: boolean, stepsDown: boolean): string -> @loopRewrite
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isPostfix nish_panic_index nish_str_concat nish_str_eq
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isPostfix#0
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 again: string (const)
-  local +1:9 where: string (const)
+  local +0:9 place: string (const)
+  local +2:9 again: string (const)
+  local +3:9 there: string (const)
+  local +4:9 where: string (const)
+  local +5:9 lines: string (const)
+  callee +5:17 isPostfix -> @isPostfix
 function storePlace(parents: ParentTable, parent: Node | null, node: Node): string -> @storePlace
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: node parent
@@ -6816,20 +6838,55 @@ function nestIf(it: string): string -> @nestIf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function readApart(expr: Node, target: string, store: string, it: string): string -> @readApart
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
-  pointer expr: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function keepOld(ctx: CheckContext, node: Node, expr: Node, target: string): string -> @keepOld
+function readApart(ctx: CheckContext, node: Node, expr: Node, target: string, store: string, it: string): string -> @readApart
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: target
-  calls: nish_str_concat readsBefore
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsBefore#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=readsBefore#1
-  pointer expr: size=40 writesThrough=false captured=false passedTo=readsBefore#2
+  calls: CheckContext.textOf isPostfix isStore nish_panic_index nish_str_concat nish_str_eq readsAfter
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsAfter#0 CheckContext.textOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=readsAfter#1 isStore#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isPostfix#0 readsAfter#2
   stackSites=0 stackLocals=0
-  callee +0:75 readsBefore -> @readsBefore
+  callee +0:8 isPostfix -> @isPostfix
+  local +5:9 isLate: boolean (const)
+  callee +6:5 readsAfter -> @readsAfter
+  callee +7:39 isStore -> @isStore
+  callee +7:56 CheckContext.textOf -> @CheckContext.textOf
+function isPostfix(expr: Node): boolean -> @isPostfix
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function keepEarlier(ctx: CheckContext, node: Node, expr: Node, target: string, skipped: boolean): string -> @keepEarlier
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: target
+  calls: callsBefore isPostfix nish_str_concat readsBefore
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsBefore#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=callsBefore#0 readsBefore#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isPostfix#0 callsBefore#1 readsBefore#2
+  stackSites=0 stackLocals=0
+  callee +0:7 isPostfix -> @isPostfix
+  local +3:9 call: string (const)
+  callee +4:17 callsBefore -> @callsBefore
+  local +7:9 old: string (const)
+  callee +7:15 readsBefore -> @readsBefore
+function callsBefore(node: Node, expr: Node): boolean -> @callsBefore
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.some$$Node$fn.18.callsBefore$arrow0
+  pointer node: size=40 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=false captured=false passedTo=callsBefore$arrow0#1
+  stackSites=0 stackLocals=0
+  callee +0:5 some<Node, (child) => ...> -> @nish.some$$Node$fn.18.callsBefore$arrow0
+  callee +0:35 callsBefore -> @callsBefore
+function readsAfter(ctx: CheckContext, node: Node, expr: Node, target: string): boolean -> @readsAfter
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: target
+  calls: CheckContext.textOf nish.some$$Node$fn.17.readsAfter$arrow0 nish_arena_mark nish_arena_release nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 readsAfter$arrow0#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=readsAfter$arrow0#2
+  stackSites=0 stackLocals=0
+  callee +0:31 CheckContext.textOf -> @CheckContext.textOf
+  callee +1:5 some<Node, (child) => ...> -> @nish.some$$Node$fn.17.readsAfter$arrow0
+  callee +1:35 readsAfter -> @readsAfter
 function readsBefore(ctx: CheckContext, node: Node, expr: Node, target: string): boolean -> @readsBefore
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: target
@@ -6858,11 +6915,12 @@ function isCondition(parent: Node, node: Node): boolean -> @isCondition
   stackSites=0 stackLocals=0
 function isCountdown(expr: Node, parent: Node): boolean -> @isCountdown
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq unwrapParens
-  pointer expr: size=40 writesThrough=false captured=false
+  calls: isPostfix nish_panic_index nish_str_eq unwrapParens
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isPostfix#0
   pointer parent: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 unwrapParens -> @unwrapParens
+  callee +0:3 isPostfix -> @isPostfix
+  callee +3:3 unwrapParens -> @unwrapParens
 function isExpressionPart(node: Node): boolean -> @isExpressionPart
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer node: size=40 writesThrough=false captured=false
@@ -7423,3 +7481,19 @@ function (other) => ...(other: Node, declaration: Node): boolean -> @hasNameBesi
   pointer other: size=40 writesThrough=false captured=false
   pointer declaration: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function (child) => ...(child: Node, expr: Node): boolean -> @callsBefore$arrow0
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore
+  pointer child: size=40 writesThrough=false captured=false passedTo=callsBefore#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=callsBefore#1
+  stackSites=0 stackLocals=0
+  callee +0:35 callsBefore -> @callsBefore
+function (child) => ...(child: Node, ctx: CheckContext, expr: Node, target: string): boolean -> @readsAfter$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: target
+  calls: readsAfter
+  pointer child: size=40 writesThrough=false captured=false passedTo=readsAfter#1
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsAfter#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=readsAfter#2
+  stackSites=0 stackLocals=0
+  callee +0:35 readsAfter -> @readsAfter

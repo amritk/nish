@@ -1,6 +1,6 @@
 // A store read as a value in a statement that reads the same name before it.
 // The rewrite moves the store up, past that read, so the message says to keep
-// the old value. The last four read nothing first that the move would change.
+// the old value. The last three read nothing first that the move would change.
 
 export const main = (): void => {
   const xs = [0, 0, 0]

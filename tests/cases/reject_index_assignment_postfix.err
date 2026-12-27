@@ -1,1 +1,1 @@
-reject_index_assignment_postfix.ts:5:13: error: `k++` is a statement, not a value: read `k` first, and write `k++` on the next line
+reject_index_assignment_postfix.ts:5:13: error: `k++` is a statement, not a value: read `k` into a `const`, write `k++` on the next line, and use the `const` here and for each read before it

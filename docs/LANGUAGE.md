@@ -4522,7 +4522,10 @@ export const main = (): i32 => {
   `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
   statement inside an arrow in a later argument of the same call assigns is
   refused, since the call reads it
-  after its arguments where JavaScript reads it before them:
+  after its arguments where JavaScript reads it before them. Passing a `const`
+  instead settles the read and not the store, because an arrow argument never
+  assigns a local of the function it is written in: the assignment moves
+  before or after the call:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
   (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
   another signature is refused as any other function argument is (NL2340,
@@ -10607,8 +10610,9 @@ not compile. The message ends with the rewrite for the place the store is in:
 | `if (ok && (a = next()) === 0)`, and to the right of `\|\|`, `??` or `?` | an `if` nested in the first, because the line above would always store |
 | `else if ((a = next()) === 0)` | `else { a = next(); if (a === 0) … }` |
 | `while ((line = read()) !== null)` | `for (let line = read(); line !== null; line = read())` |
-| `while (n-- > 0)` | `while (n > 0) { n--; … }`, which leaves `n` at 0 after the loop, not at -1 |
-| any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails |
+| `while (n-- > 0)` | `while (n > 0) { n--; … }`, which leaves `n` at 0 after the loop, not one past it |
+| `while (i++ < 3)` | `while (true)`, then `const old = i`, `i++`, and a `break` where the test of `old` fails |
+| any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails: at the top of the body, or for a `do` at its end and before each `continue` |
 | `a = b = 1` | `b = 1` and then `a = b` |
 | `const id = next++`, `s.charCodeAt(i++)` | the read, and then the step on the next line |
 | `if (a = b)` | `a === b` to compare, or `a = b` on the line above to assign |

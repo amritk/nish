@@ -7,4 +7,4 @@ reject_assign_value_skipped.ts:24:21: error: `a++` is a statement, not a value: 
 reject_assign_value_skipped.ts:25:26: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
 reject_assign_value_skipped.ts:26:19: error: `t = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
 reject_assign_value_skipped.ts:27:24: error: `a = ...` is a statement, not a value: nest an `if` and write it on a line of its own in there, because on the line above it would always run
-reject_assign_value_skipped.ts:28:19: error: `a++` is a statement, not a value: move the test into the body: loop with `while (true)`, write `a++` on a line of its own where the test would have reached it, and `break` where the test fails
+reject_assign_value_skipped.ts:28:19: error: `a++` is a statement, not a value: move the test into the body: loop with `while (true)`, read `a` into a `const` where the test would have reached it, write `a++` on the next line, and `break` where the test of that `const` fails

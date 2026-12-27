@@ -6,13 +6,13 @@ reject_assign_value.ts:19:8: error: `b -= ...` is a statement, not a value: writ
 reject_assign_value.ts:20:14: error: `n++` is a statement, not a value: read `n` first, and write `n++` on the next line
 reject_assign_value.ts:21:20: error: `--n` is a statement, not a value: write it on the line above, then read `n`
 reject_assign_value.ts:22:6: error: `n++` is a statement, not a value: read `n` first, and write `n++` on the next line
-reject_assign_value.ts:23:10: error: `n--` is a statement, not a value: write `while (n > 0) { n--; ... }`, which leaves `n` at 0 after the loop, not at -1
-reject_assign_value.ts:24:10: error: `n--` is a statement, not a value: move the test into the body: loop with `while (true)`, write `n--` on a line of its own, and `break` where the test fails
+reject_assign_value.ts:23:10: error: `n--` is a statement, not a value: write `while (n > 0) { n--; ... }`, which leaves `n` at 0 after the loop, not one past it
+reject_assign_value.ts:24:10: error: `n--` is a statement, not a value: move the test into the body: loop with `while (true)`, read `n` into a `const`, write `n--` on the next line, and `break` where the test of that `const` fails
 reject_assign_value.ts:25:10: error: `--n` is a statement, not a value: move the test into the body: loop with `while (true)`, write `--n` on a line of its own, and `break` where the test fails
-reject_assign_value.ts:27:10: error: `n--` is a statement, not a value: move the test into the body: loop with `while (true)`, write `n--` on a line of its own, and `break` where the test fails
+reject_assign_value.ts:27:10: error: `n--` is a statement, not a value: move the test to the end of the body, and before each `continue`: loop with `while (true)`, read `n` into a `const`, write `n--` on the next line, and `break` where the test of that `const` fails
 reject_assign_value.ts:28:12: error: `n = ...` is a statement, not a value: move the initializer above the loop; there, write two statements, `n = ...` and then `a = n`
 reject_assign_value.ts:28:30: error: `n += ...` is a statement, not a value: move the incrementor to the end of the body, and before each `continue`; there, write two statements, `n += ...` and then `a = n`
-reject_assign_value.ts:29:10: error: `b++` is a statement, not a value: move the test into the body: leave the header's condition empty, write `b++` on a line of its own, and `break` where the test fails
+reject_assign_value.ts:29:10: error: `b++` is a statement, not a value: move the test into the body: leave the header's condition empty, read `b` into a `const`, write `b++` on the next line, and `break` where the test of that `const` fails
 reject_assign_value.ts:30:28: error: `n = ...` is a statement, not a value: `n` is read before the store too, so keep its old value in a `const` for that read; then write it on the line above, then read `n`
 reject_assign_value.ts:31:7: error: `xs[0] = ...` is a statement, not a value: write two statements, `xs[0] = ...` and then `a = xs[0]`
 reject_assign_value.ts:32:10: error: `n += ...` is a statement, not a value: write it on the line above, then read `n`
