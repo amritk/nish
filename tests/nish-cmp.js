@@ -16231,9 +16231,6 @@ const HEX_ATOM_DECLARED = [
   })),
 ]
 
-  })),
-]
-
 const RETURNED_SORT_OR_WRAP = "keep a returned sort or wrap result for its caller"
 
 /**
