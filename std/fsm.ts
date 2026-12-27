@@ -48,10 +48,7 @@
  *
  * **Building allocates and stepping does not.** `step`, `next`, `effect`, `can`
  * and `validEventsMask` allocate nothing; the `std_fsm` section of
- * `tests/run.js` reads their emitted IR for an allocator call.
- *
- * **Private helpers carry the module's name** because they share the
- * importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
+ * `tests/run.js` reads their emitted IR for any call that could.
  */
 
 /**
@@ -101,9 +98,9 @@ export enum FsmStepError {
 export class Machine<S, E, Eff> {
   /** The state `fsmBuild` was told to start from. */
   readonly initial: S
-  /** The members of the state enum. */
+  /** How many states there are: two names for one value are one state. */
   readonly stateCount: i32
-  /** The members of the event enum. */
+  /** How many events there are, counted the same way. */
   readonly eventCount: i32
   // One cell for each state and event, a row to a state: the ordinal of the
   // state to go to in the low half and the effect's number in the high half.
@@ -123,7 +120,7 @@ export class Machine<S, E, Eff> {
     stateAt: S[],
     effectAt: Eff[],
     masks: u64[],
-    firstEffect: Eff,
+    firstEffect: Eff
   ) {
     this.initial = initial
     this.stateCount = stateCount
@@ -145,8 +142,10 @@ export class Machine<S, E, Eff> {
    */
   step(state: S, event: E): Result<u32, FsmStepError> {
     const matrix = this.matrix
-    const i = enumOrdinal(state) * enumCount(event) + enumOrdinal(event)
-    if (i >= toI32(matrix.length)) {
+    // In `i64`, for enums whose table would be past `i32`. `fsmBuild` refuses
+    // those, so in a machine that exists the cast loses nothing.
+    const i = toU32(toI64(enumOrdinal(state)) * toI64(enumCount(event)) + toI64(enumOrdinal(event)))
+    if (i >= toU32(matrix.length)) {
       return Err(FsmStepError.NoTransition)
     }
     const cell = matrix[i]
@@ -191,8 +190,9 @@ export class Machine<S, E, Eff> {
    */
   can(state: S, event: E): boolean {
     const matrix = this.matrix
-    const i = enumOrdinal(state) * enumCount(event) + enumOrdinal(event)
-    return i < toI32(matrix.length) && matrix[i] !== FSM_NONE
+    // In `i64` for the reason `step` gives.
+    const i = toU32(toI64(enumOrdinal(state)) * toI64(enumCount(event)) + toI64(enumOrdinal(event)))
+    return i < toU32(matrix.length) && matrix[i] !== FSM_NONE
   }
 
   /**
@@ -216,7 +216,7 @@ export class Machine<S, E, Eff> {
  * comes back `true` at each one the walk reached. Every number is a `u32`, so
  * one test against a length is all an index needs.
  */
-const fsmHasUnreachable = (matrix: u32[], events: u32, start: u32, seen: boolean[]): boolean => {
+const hasUnreachable = (matrix: u32[], events: u32, start: u32, seen: boolean[]): boolean => {
   const queue: u32[] = [start]
   if (start < toU32(seen.length)) {
     seen[start] = true
@@ -251,7 +251,7 @@ const fsmHasUnreachable = (matrix: u32[], events: u32, start: u32, seen: boolean
 export const fsmBuild = <S, E, Eff>(
   rules: readonly FsmRule<S, E, Eff>[],
   initial: S,
-  allowUnreachable: boolean,
+  allowUnreachable: boolean
 ): Result<Machine<S, E, Eff>, FsmBuildError> => {
   if (rules.length === 0) {
     return Err(FsmBuildError.EmptyRules)
@@ -260,10 +260,11 @@ export const fsmBuild = <S, E, Eff>(
   const firstEffect = first.effect
   const states = enumCount(initial)
   const events = enumCount(first.event)
-  if (toI64(states) * toI64(events) > FSM_MAX_CELLS) {
+  const product = toI64(states) * toI64(events)
+  if (product > FSM_MAX_CELLS) {
     return Err(FsmBuildError.TooLarge)
   }
-  const cells = states * events
+  const cells = toI32(product)
   // Never true, but it is what proves the size below is no negative length.
   if (cells < 0) {
     return Err(FsmBuildError.TooLarge)
@@ -283,11 +284,11 @@ export const fsmBuild = <S, E, Eff>(
     const event = enumOrdinal(rule.event)
     const to = enumOrdinal(rule.to)
     const effect = enumOrdinal(rule.effect)
-    const i = from * events + event
+    const i = toU32(toI64(from) * toI64(events) + toI64(event))
     // No ordinal is past the array its own enum sized. The tests on a length
     // are here because the compiler does not carry that through the loop.
     if (
-      i >= toI32(matrix.length) ||
+      i >= toU32(matrix.length) ||
       to >= toI32(stateAt.length) ||
       effect >= toI32(effectNumber.length) ||
       matrix[i] !== FSM_NONE
@@ -309,7 +310,7 @@ export const fsmBuild = <S, E, Eff>(
   }
   if (!allowUnreachable) {
     const seen = new Array<boolean>(states)
-    if (fsmHasUnreachable(matrix, toU32(events), toU32(enumOrdinal(initial)), seen)) {
+    if (hasUnreachable(matrix, toU32(events), toU32(enumOrdinal(initial)), seen)) {
       return Err(FsmBuildError.UnreachableState)
     }
   }

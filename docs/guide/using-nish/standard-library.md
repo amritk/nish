@@ -284,6 +284,7 @@ shown).
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
+| [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
 | [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, and `equalBytes` and `compareBytes` for comparing two runs, sixteen bytes at a time |
@@ -1811,6 +1812,92 @@ export const main = (): i32 => {
 Import it with a plain `import`: `import type` is not supported. Use `Pair` to
 return two values, not to store them side by side — a class with named fields
 says more.
+
+## `nish/fsm`
+
+A finite state machine written as a list of rules: in this state, this event
+leads to that state and asks for this effect. States, events and effects are
+three enums of your own. `fsmBuild` checks the whole list once, and `step` then
+answers each event with one table lookup.
+
+<!-- nish:ok -->
+```ts
+import { FsmBuildError, FsmRule, Machine, fsmBuild } from "nish/fsm";
+
+enum Conn {
+  Idle,
+  Dialing,
+  Up,
+}
+
+enum Net {
+  Dial,
+  Answer,
+  Drop,
+}
+
+enum Todo {
+  Nothing,
+  SendHello,
+  Close,
+}
+
+const connMachine = (): Result<Machine<Conn, Net, Todo>, FsmBuildError> => {
+  const rules: FsmRule<Conn, Net, Todo>[] = [
+    { from: Conn.Idle, event: Net.Dial, to: Conn.Dialing, effect: Todo.SendHello },
+    { from: Conn.Dialing, event: Net.Answer, to: Conn.Up, effect: Todo.Nothing },
+    { from: Conn.Dialing, event: Net.Drop, to: Conn.Idle, effect: Todo.Close },
+    { from: Conn.Up, event: Net.Drop, to: Conn.Idle, effect: Todo.Close },
+  ];
+  return fsmBuild(rules, Conn.Idle, false);
+};
+
+export const main = (): i32 => {
+  const built = connMachine();
+  if (!built.ok) {
+    return 1;
+  }
+  const machine = built.value;
+  let state = machine.initial;
+  const events: Net[] = [Net.Dial, Net.Dial, Net.Answer, Net.Drop];
+  for (const event of events) {
+    const move = machine.step(state, event);
+    if (!move.ok) {
+      console.log("refused"); // the second Dial: Dialing has no rule for it
+      continue;
+    }
+    state = machine.next(move.value);
+    if (machine.effect(move.value) === Todo.SendHello) {
+      console.log("hello");
+    }
+  }
+  return state === Conn.Idle ? 0 : 2;
+};
+```
+
+The machine does not hold the current state. You keep it, as `state` above, so
+one machine serves every connection that follows the same rules. It does not
+call you back either: `effect` answers what to do, and you do it.
+
+`step` answers a `u32` that packs the next state and the effect, or
+`FsmStepError.NoTransition` when no rule matches. Read it with `next` and
+`effect` of the same machine. `can(state, event)` asks without moving, and
+`validEventsMask(state)` answers every allowed event as the bits of a `u64`. It
+answers 0 when there are more than 64 events.
+
+`fsmBuild` refuses the list with the first of these that holds:
+
+| `FsmBuildError` | When |
+| --- | --- |
+| `EmptyRules` | the list is empty |
+| `TooLarge` | the states times the events pass 65,535 |
+| `DuplicateTransition` | two rules have the same `from` and `event` |
+| `UnreachableState` | no path of rules leads from the initial state to some state |
+
+Pass `true` as the last argument to accept unreachable states.
+
+Building allocates, so build a machine once and keep it. `step`, `next`,
+`effect`, `can` and `validEventsMask` allocate nothing.
 
 ## `nish/map`
 

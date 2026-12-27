@@ -1,0 +1,13 @@
+queued 4 5
+running spawn
+running none
+paused log
+paused refuses 3
+running log
+done reap
+done refuses 0
+queued 10000
+running 01011
+paused 00100
+done 00000
+stray queued spawn
