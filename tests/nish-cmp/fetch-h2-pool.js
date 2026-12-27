@@ -35,4 +35,9 @@ export const declared = [
       ["checks.ll", "http2-client.ll", "net_http2_client_peer.ll"]
     )
   ),
+  ...rows(
+    "net_http_fetch_tls",
+    "`Http2ClientConnection` gains `openable`, so the class's functions are renumbered; compared only under --no-sidecars, because both compilers refuse the program's sidecars",
+    ["http2-client.ll"]
+  ),
 ]
