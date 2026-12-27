@@ -68,9 +68,11 @@ checked in with the command that made them.
 gRPC puts a call's outcome in trailers (`grpc-status`, `grpc-message`), after
 the response's DATA. The façade gets a way to end an HTTP/2 answer with a
 trailer section, through `Http2Connection.writeTrailers`. On HTTP/1.1 and
-HTTP/3 the same call is refused in the misuse class (a panic, as the façade's
-other misuse is) until a profile asks for it: chunked trailers on HTTP/1.1 and
-a trailing HEADERS frame on HTTP/3 are each their own change to a carrier.
+HTTP/3 the same call sends no trailers until a profile asks for it: chunked
+trailers on HTTP/1.1 and a trailing HEADERS frame on HTTP/3 are each their own
+change to a carrier. It was a panic there as first built, which a client could
+cause by its choice of version; it now ends the answer without them and answers
+`HANDLER_REFUSED` (HTTPSRV-42 in [the record](security/http-server.md)).
 
 ## 4. `nish/net/grpc`: unary calls (S3)
 
