@@ -95,6 +95,8 @@ export class H3Limits {
   localStreams: i64 = 3;
   /** The client's transport parameters: what it lets the server send, and open. */
   clientUniStreams: i64 = 8;
+  /** The bytes the client takes on a stream it opened, before a MAX_STREAM_DATA. */
+  clientStreamData: i64 = 16777216;
   alpn: string = "h3";
 }
 
@@ -141,7 +143,7 @@ export const h3ClientParams = (limits: H3Limits): u8[] => {
   p.initialScid = fromHex(CLIENT_SCID);
   p.hasInitialScid = true;
   p.initialMaxData = n64(67108864);
-  p.initialMaxStreamDataBidiLocal = n64(16777216);
+  p.initialMaxStreamDataBidiLocal = limits.clientStreamData;
   p.initialMaxStreamDataBidiRemote = n64(65536);
   p.initialMaxStreamDataUni = n64(65536);
   p.initialMaxStreamsBidi = n64(0);

@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_forward_reject_foreign/main.ts","line":6,"column":62,"endLine":6,"endColumn":63,"severity":"error","code":"NL2728","doc":"docs/reference/diagnostics/nl2xxx.md#nl2728","message":"`c_abs` is declared in C: a function reference names a function this program defines"}

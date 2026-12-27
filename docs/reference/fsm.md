@@ -6,11 +6,19 @@ A finite state machine over three enums, checked as a whole when it is built and
 
 ```ts
 import {
+  FSM_NO_ENTRY,
   FsmBuildError,
+  FsmExportError,
   FsmRule,
   FsmStepError,
+  FsmTrace,
+  FsmTraceError,
   Machine,
   fsmBuild,
+  fsmTraceEvent,
+  fsmTraceFrom,
+  fsmTraceNew,
+  fsmTraceTo,
 } from "nish/fsm";
 ```
 
@@ -59,6 +67,36 @@ Checks a list of rules and builds the machine that follows them.
 
 </scalar-card>
 
+<scalar-card title="fsm​Trace​Event" icon="phosphor/regular/function" href="#fsmtraceevent">
+
+The event an entry of an `FsmTrace` was for.
+
+</scalar-card>
+
+<scalar-card title="fsm​Trace​From" icon="phosphor/regular/function" href="#fsmtracefrom">
+
+The state an entry of an `FsmTrace` left.
+
+</scalar-card>
+
+<scalar-card title="fsm​Trace​New" icon="phosphor/regular/function" href="#fsmtracenew">
+
+Makes an empty trace.
+
+</scalar-card>
+
+<scalar-card title="fsm​Trace​To" icon="phosphor/regular/function" href="#fsmtraceto">
+
+The state an entry of an `FsmTrace` led to.
+
+</scalar-card>
+
+<scalar-card title="Fsm​Trace" icon="phosphor/regular/cube" href="#fsmtrace">
+
+The last transitions the caller recorded, as many as its capacity.
+
+</scalar-card>
+
 <scalar-card title="Machine" icon="phosphor/regular/cube" href="#machine">
 
 A checked set of rules, laid out as one table.
@@ -87,14 +125,27 @@ and the machine calls nothing.
 - `next(move)` and `effect(move)` read the two halves of a move.
 - `can(state, event)` and `validEventsMask(state)` ask what is allowed
   without taking it.
+- `toMermaid` and `toDot` write the rules out as a diagram.
+- `fsmTraceNew(machine, capacity)` makes an `FsmTrace`, which keeps the last
+  `capacity` transitions the caller records, for a log.
 
 </scalar-detail>
 
 <scalar-detail title="Building allocates and stepping does not">
 
 `step`, `next`, `effect`, `can`
-and `validEventsMask` allocate nothing; the `std_fsm` section of
-`tests/run.js` reads their emitted IR for any call that could.
+and `validEventsMask` allocate nothing. An `FsmTrace` allocates when it is
+made and in `dump`; its `record`, `length` and `at` allocate nothing. The
+`std_fsm` section of `tests/run.js` reads the emitted IR of all eight for any
+call that could.
+
+</scalar-detail>
+
+<scalar-detail title="The enums' names are not in the program">
+
+**The enums' names are not in the program**, so whatever writes text takes a
+table of them: a `string[]` whose entry `k` names the member whose
+`enumOrdinal` is `k`.
 
 </scalar-detail>
 
@@ -140,7 +191,114 @@ the machine, or the first of these that holds: `EmptyRules`,
 
 </scalar-field>
 
+### fsmTraceEvent
+
+The event an entry of an `FsmTrace` was for.
+
+```ts
+const fsmTraceEvent: (entry: u64) => i32
+```
+
+<scalar-field name="entry" type="u64" required>
+
+What `at` answered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the event's `enumOrdinal`, or 65,535 for `FSM_NO_ENTRY`.
+
+</scalar-field>
+
+### fsmTraceFrom
+
+The state an entry of an `FsmTrace` left.
+
+```ts
+const fsmTraceFrom: (entry: u64) => i32
+```
+
+<scalar-field name="entry" type="u64" required>
+
+What `at` answered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the state's `enumOrdinal`. `FSM_NO_ENTRY` gives 65,535, which is no
+  state's.
+
+</scalar-field>
+
+### fsmTraceNew
+
+Makes an empty trace. This allocates all the room the trace will use.
+
+```ts
+const fsmTraceNew: <S, E, Eff>(
+  machine: Machine<S, E, Eff>,
+  capacity: i32,
+) => Result<FsmTrace<S, E>, FsmTraceError>
+```
+
+<scalar-field name="machine" type="Machine&lt;S, E, Eff&gt;" required>
+
+The machine whose transitions it is for. The trace takes its
+  state and event types from it, and keeps no hold of it.
+
+</scalar-field>
+
+<scalar-field name="capacity" type="i32" required>
+
+How many transitions to keep: a power of two from 2 to 1024.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;FsmTrace&lt;S, E&gt;, FsmTraceError&gt;">
+
+the trace, or `BadCapacity` for any other capacity.
+
+</scalar-field>
+
+### fsmTraceTo
+
+The state an entry of an `FsmTrace` led to.
+
+```ts
+const fsmTraceTo: (entry: u64) => i32
+```
+
+<scalar-field name="entry" type="u64" required>
+
+What `at` answered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the state's `enumOrdinal`, or 65,535 for `FSM_NO_ENTRY`.
+
+</scalar-field>
+
 ## Classes
+
+### FsmTrace
+
+The last transitions the caller recorded, as many as its capacity. `S` and
+`E` are the enums of the machine it was made for. `fsmTraceNew` makes one.
+
+```ts
+class FsmTrace<S, E>
+```
+
+| Member | |
+| --- | --- |
+| `at(i: i32): u64` | One transition, for `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo` to read. It allocates nothing. |
+| `dump(stateNames: readonly string[], eventNames: readonly string[]): Result<string, FsmExportError>` | The transitions as text for a log, oldest first, one `from --event--> to` to a line. Names are written as they are. |
+| `length(): i32` | How many transitions the trace holds. |
+| `record(from: S, event: E, to: S): void` | Adds a transition, in place of the oldest one when the trace is full. It allocates nothing. |
 
 ### Machine
 
@@ -160,6 +318,8 @@ class Machine<S, E, Eff>
 | `effect(move: u32): Eff` | The effect a move asks for. |
 | `next(move: u32): S` | The state a move leads to. |
 | `step(state: S, event: E): Result<u32, FsmStepError>` | Looks up what `event` does in `state`. It allocates nothing. |
+| `toDot(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The initial state is the one that the arrow from a point leads to. A quote, a backslash, an `&`, a newline and a NUL in a name are escaped. The rest of the name is written as it is, and how it is drawn is up to Graphviz. |
+| `toMermaid(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Mermaid `stateDiagram-v2`. The states come first, in the order of their enum, then an arrow from `[*]` to `initial`, then an arrow for each rule, ordered by state and then by event and labelled `event / effect`. The text is the same whatever order the rules were listed in. An ASCII character of a name that Mermaid could read as syntax is written as an entity, `_` and `-` among them. The rest of the name is written as it is, and how it is drawn is up to Mermaid. |
 | `validEventsMask(state: S): u64` | Every event that has a rule in `state`, as one word. |
 
 ## Interfaces
@@ -178,3 +338,14 @@ interface FsmRule<S, E, Eff>
 | `event: E` | The event it answers. |
 | `from: S` | The state the rule applies in. |
 | `to: S` | The state it leads to, which may be `from` itself. |
+
+## Constants
+
+<scalar-card title="0xffffffffffffffff" icon="phosphor/regular/hash">
+
+`FSM_NO_ENTRY: u64`
+
+What `FsmTrace.at` answers where there is no entry. It is no entry itself:
+the top 16 bits of an entry are always 0.
+
+</scalar-card>

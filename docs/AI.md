@@ -1548,8 +1548,9 @@ export const main = (): i32 => {
   `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
-  (NL2755). One with fields stays in its module, out of every exported
-  signature (NL2746, NL2756). One module may `export declare function` and an
+  (NL2755). One with fields is not itself exported (NL2746). An export may name
+  it for a C host (`--emit-header` defines the struct), not under `--emit-dts`,
+  `--emit-napi` or wasm (NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`
@@ -1573,7 +1574,8 @@ export const main = (): i32 => {
   close it yourself, copy it to a local or capture it. Its owned fields are
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
-  Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+  Neither a panic nor `process.exit` closes it. An export may name it for a C
+  host, which closes it with the header's `<Class>_free`. Rules: `LANGUAGE.md` → "A handle class".
 - **A handle opened from a lent handle closes before it** (NL2939): never
   return a child from the function whose `using` opened its parent, and in a
   class that owns both declare the parent's field first. A factory borrows the

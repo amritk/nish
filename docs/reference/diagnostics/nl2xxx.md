@@ -14265,7 +14265,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it
+…: only the module that declares a C struct can name it, …
 ```
 
 ## NL2757
@@ -15917,15 +15917,15 @@ A `Slot` opened as an argument of a `new` that takes ownership of it cannot be f
 The message of an error contains:
 
 ```log
-…` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+…` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
-[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts):
+[`nl2827_handle_entry_export.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2827_handle_entry_export.ts) (compiled with `--profile wasi`):
 
 ```ts
 // WP89 S5a: a handle class is exported between Nish modules, never across
-// the entry module's exports: those are C symbols, and a C caller that took
-// a `File` would never close it.
+// the entry module's exports in a WASI module: its host would take a `File`
+// and never close it.
 declare function file_open(): CPtr
 declare function file_close(p: CPtr): i32
 
@@ -15946,7 +15946,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-Handle class `File` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+Handle class `File` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports
 ```
 
 ## NL2828

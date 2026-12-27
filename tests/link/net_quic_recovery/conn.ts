@@ -482,6 +482,27 @@ const rcWindow = (t: Suite): void => {
   t.ok("the client's ACK opens the window, and the next data goes", rcStreamIn(rcLastPayload(c)) !== "none");
 };
 
+/**
+ * The early probe asks whether a stream is out of buffer, a walk over every
+ * open stream, only once its time has come, and not for the datagrams built
+ * before that.
+ */
+const rcEarlyProbeWalks = (t: Suite): void => {
+  const conn: QuicConnection = qcServer(qcDefaultConfig());
+  const c: QcClient = rcOpened(conn);
+  const text: string[] = [];
+  for (let k: i32 = 0; k < 500; k++) {
+    text.push("0123456789");
+  }
+  const walks: u32 = conn.streams.blockedWalks;
+  conn.writeStream(n64(0), bytesOf(text.join("")), false);
+  const sent: i32 = qcDrain(conn, c);
+  t.ok("a flight sent before the early probe is due walks the streams for none of its datagrams", sent > n32(2) && conn.streams.blockedWalks === walks);
+  const early: i64 = c.now + conn.recovery.smoothedRtt / 2;
+  rcLose(conn, early);
+  t.ok("the walk is made once the time has come", conn.streams.blockedWalks > walks);
+};
+
 /** A full record of packets in flight holds new data back, and a probe still gets out. */
 const rcFullRecord = (t: Suite): void => {
   const conn: QuicConnection = qcServer(qcDefaultConfig());
@@ -594,6 +615,7 @@ export const recoveryConnChecks = (t: Suite): void => {
   rcBlackHole(t);
   rcResentFrames(t);
   rcWindow(t);
+  rcEarlyProbeWalks(t);
   rcFullRecord(t);
   rcPacing(t);
   rcFlightQuantum(t);
