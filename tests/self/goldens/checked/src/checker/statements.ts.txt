@@ -4978,7 +4978,7 @@ function checkSwitch(ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   callee +88:47 checkStatements -> @checkStatements
   local +89:13 clauseBroke: boolean (const)
   callee +89:27 CheckContext.popLoop -> @CheckContext.popLoop
-  callee +95:9 snapshotExit -> @snapshotExit
+  callee +94:9 snapshotExit -> @snapshotExit
   local +98:20 member: i32 (const)
   callee +108:68 DiagnosticSink.count -> @DiagnosticSink.count
   callee +109:9 refuseFallthrough -> @refuseFallthrough
