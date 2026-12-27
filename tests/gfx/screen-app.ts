@@ -57,3 +57,16 @@ export const start = (): i32 => {
   app.landscape = true
   return runApp(app)
 }
+
+/**
+ * Starts the game in a page it fills in landscape, whose screen may sleep.
+ *
+ * @returns runApp's status
+ */
+export const startFull = (): i32 => {
+  const app = new App(draw)
+  app.step = step
+  app.fullscreen = true
+  app.landscape = true
+  return runApp(app)
+}

@@ -122,6 +122,8 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_EVENT_PAD_CONNECTED 15
 /** The window moved to another display, whose refresh rate may differ. */
 #define NISHGFX_EVENT_DISPLAY_CHANGED 16
+/** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
+#define NISHGFX_EVENT_SAFE_AREA_CHANGED 17
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64

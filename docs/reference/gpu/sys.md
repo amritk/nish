@@ -40,6 +40,7 @@ import {
   NISHGFX_EVENT_QUIT,
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
+  NISHGFX_EVENT_SAFE_AREA_CHANGED,
   NISHGFX_EVENT_TOUCH_DOWN,
   NISHGFX_EVENT_TOUCH_MOVE,
   NISHGFX_EVENT_TOUCH_UP,
@@ -5597,6 +5598,14 @@ The window's pixel size changed.
 `NISHGFX_EVENT_RING: i32`
 
 The event ring's size, per window.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
+
+What covers the window's edges changed: `nishgfx_window_safe_area` reads it.
 
 </scalar-card>
 

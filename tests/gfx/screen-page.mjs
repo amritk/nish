@@ -295,6 +295,23 @@ const answer = {}
   answer.neither = [r.log, r.errors]
 }
 
+for (const [field, pointer] of [
+  ["fillTouch", { ...MOUSE, pointerType: "touch" }],
+  ["fillPen", { ...MOUSE, pointerType: "pen" }],
+  ["fillMouse", MOUSE],
+]) {
+  const r = await start({ app: { [APP_FULLSCREEN]: 1 } })
+  const asks = () => r.log.filter((line) => line === "fullscreen").length
+  await r.fire(r.canvas, "pointerdown", pointer)
+  const pressed = asks()
+  await r.fire(r.canvas, "pointerup", pointer)
+  const ended = asks()
+  await r.fill(r.canvas)
+  await r.fire(r.canvas, "pointerdown", pointer)
+  await r.fire(r.canvas, "pointerup", pointer)
+  answer[field] = [pressed, ended, asks()]
+}
+
 {
   const r = await start({ app: TURNED })
   const before = [...r.log]
@@ -401,6 +418,7 @@ for (const [name, ratio] of [
     [r.win, "orientationchange", [0, 0, 47, 0]],
     [r.orientation, "change", [0, 0, 0, 47]],
     [r.doc, "fullscreenchange", [1, 2, 3, 4]],
+    [r.doc, "scroll", [0, 0, 5, 0]],
   ]) {
     const before = await r.idle()
     r.state.insets = insets

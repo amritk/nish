@@ -2051,8 +2051,9 @@ Two settings on `App`, set before the app starts, ask for a phone's screen:
   when the game stops.
 - `app.landscape = true` holds the screen in landscape. Browsers usually turn
   only [a page in full screen](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock),
-  so it needs `app.fullscreen = true` too, which fills the screen at the
-  player's first touch. Without `fullscreen` it does nothing.
+  so it needs `app.fullscreen = true` too, which fills the screen when
+  the player's first touch lifts or a mouse button goes down. Without
+  `fullscreen` it does nothing.
 
 Both are requests. A browser that has no such lock, or refuses it, runs the
 game as it is and reports no error.
@@ -2062,7 +2063,12 @@ its screen. `safeLeft`, `safeTop`, `safeRight` and `safeBottom`, on what
 `gfxReadInput()` answers, are how much of each edge of the canvas they cover,
 in the canvas's own pixels like `width` and `mouseX`. Draw the background to
 the edges, and keep buttons and scores inside them. An edge is 0 when nothing
-covers it. A browser may answer 0 for all four unless the page's viewport says
+covers it. The page reads them again when it is resized, turned or scrolled and
+when it enters or leaves full screen, not when something else moves the canvas.
+They are measured from the canvas's outer box, so give the canvas no border or
+padding.
+
+A browser may answer 0 for all four unless the page's viewport says
 `viewport-fit=cover`:
 
 ```html
@@ -2142,9 +2148,10 @@ without these:
   clear of the notch, and the edges read 0. `viewport-fit=cover` gives the game
   the whole width, and the edges with it.
 
-Its screen does stay on: Safari has had
+Its screen can stay on: Safari has had
 [the wake lock](https://developer.mozilla.org/en-US/docs/Web/API/WakeLock/request#browser_compatibility)
-since before it had WebGPU, which a game needs to draw at all.
+since before it had WebGPU, which a game needs to draw at all. Any browser may
+still refuse the lock or take it back, as when the battery is low.
 
 In a native window, `keepAwake` stops the screen saver through SDL. SDL also
 stops it for a game that does not ask, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1`

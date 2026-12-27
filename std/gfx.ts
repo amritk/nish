@@ -757,7 +757,8 @@ export class App {
   /**
    * Whether the screen stays on while the game runs: false by default, set
    * before the app starts. A page holds a wake lock while it shows, and a
-   * browser without one, or that refuses it, changes nothing.
+   * browser without one, or that refuses it, changes nothing. SDL keeps a
+   * native window's screen on by itself, so `false` does not let it sleep.
    */
   keepAwake: boolean
   /**
@@ -2037,6 +2038,7 @@ class GfxNative {
   drain(gpu: GpuContext, sched: FrameScheduler, event: i32[], app: App, turn: i32, opened: f64): boolean {
     const w = gpu.window
     if (w === null) {
+      this.safeEdges(gpu)
       gfxPlayAudio()
       return false
     }

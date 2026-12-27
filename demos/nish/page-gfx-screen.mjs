@@ -149,6 +149,7 @@ export const createGfxScreen = ({ canvas, edges, keepAwake, landscape, onEvent }
       on(globalThis, "orientationchange", measure);
       on(globalThis.screen?.orientation, "change", measure);
       on(doc, "fullscreenchange", measure);
+      on(doc, "scroll", measure);
     }
     measure();
   };

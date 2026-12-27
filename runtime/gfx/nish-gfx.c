@@ -109,6 +109,7 @@ struct NishGfxWindow {
   bool gamepads; /* whether SDL_INIT_GAMEPAD came up, and so is quit on release */
   SDL_Gamepad *pads[NISHGFX_PADS];
   SDL_JoystickID pad_ids[NISHGFX_PADS];
+  int32_t edges[4]; /* the safe area the last event told of; 0s before one */
 };
 
 struct NishGfxSurface {
@@ -461,9 +462,16 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.height = ev.window.data2 > 0 ? (uint32_t)ev.window.data2 : 0;
       break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
-    case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
       e.kind = NISHGFX_EVENT_DISPLAY_CHANGED;
       break;
+    case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED: {
+      /* SDL sends one for each resize too, as the rectangle's size changed. */
+      int32_t now[4];
+      if (nishgfx_window_safe_area(w, now, 4) != 0 || memcmp(now, w->edges, sizeof now) == 0) return false;
+      memcpy(w->edges, now, sizeof now);
+      e.kind = NISHGFX_EVENT_SAFE_AREA_CHANGED;
+      break;
+    }
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_MOTION: {

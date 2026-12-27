@@ -243,7 +243,8 @@ export class App {
   /**
    * Whether the screen stays on while the game runs: false by default, set
    * before the app starts. A page holds a wake lock while it shows, and a
-   * browser without one, or that refuses it, changes nothing.
+   * browser without one, or that refuses it, changes nothing. SDL keeps a
+   * native window's screen on by itself, so `false` does not let it sleep.
    */
   keepAwake: boolean
   /**

@@ -1273,13 +1273,14 @@ function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler
   sharedWrite: +0:14
   escaping: opened turn
   calls: nish.FrameScheduler.request nish.GfxNative.safeEdges nish.GpuContext.resize nish.gfxEventTime nish.gfxNow nish.gfxPlayAudio nish.gfxPlayRumble nish.gfxPushMotion nish.gfxPushWindowEvent nish.playLock nishgfx_event_read nishgfx_events_poll
-  pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxNative.safeEdges#0
-  pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.GpuContext.resize#0 nish.GfxNative.safeEdges#1
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxNative.safeEdges#0 nish.GfxNative.safeEdges#0
+  pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.GfxNative.safeEdges#1 nish.GpuContext.resize#0 nish.GfxNative.safeEdges#1
   pointer sched: size=16 writesThrough=true captured=false passedTo=nish.FrameScheduler.request#0 nish.FrameScheduler.request#0
   pointer event: size=0 writesThrough=true captured=false passedTo=nishgfx_event_read#1 nish.gfxPushWindowEvent#0
   pointer app: size=176 writesThrough=false captured=false passedTo=nish.gfxNow#0
   stackSites=0 stackLocals=0
-  local -15:11 w: NishGfxWindow | null (const)
+  local -16:11 w: NishGfxWindow | null (const)
+  callee -14:7 GfxNative.safeEdges -> @nish.GfxNative.safeEdges
   callee -13:7 gfxPlayAudio -> @nish.gfxPlayAudio
   local -9:11 last: i32 (const)
   local -8:11 time: i32 (const)
@@ -3368,6 +3369,7 @@ const NISHGFX_EVENT_PAD_UP: i32 = 13 [exported]
 const NISHGFX_EVENT_PAD_AXIS: i32 = 14 [exported]
 const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15 [exported]
 const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16 [exported]
+const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 17 [exported]
 const NISHGFX_EVENT_RING: i32 = 64 [exported]
 const NISHGFX_EVENT_WORDS: i32 = 11 [exported]
 const NISHGFX_PADS: i32 = 4 [exported]

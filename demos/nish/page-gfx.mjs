@@ -3963,20 +3963,26 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     input.keyDown(e);
   });
   on(canvas, "keyup", input.keyUp);
+  // A mouse's press activates the page, and a touch or a pen only where it ends.
+  const fill = (e, ended) => {
+    const mouse = (e.pointerType ?? "mouse") === "mouse";
+    if (settings.fullscreen && mouse !== ended && globalThis.document?.fullscreenElement !== canvas) {
+      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
+    }
+  };
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
     canvas.focus?.({ preventScroll: true });
     // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
-    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
-      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
-    }
+    fill(e, false);
     input.pointerDown(e);
   });
   // A touch's end activates a phone's page where its pointerdown does not.
   on(canvas, "pointerup", (e) => {
     look.gesture(e);
     audio.unlock();
+    fill(e, true);
     input.pointerUp(e);
   });
   on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));

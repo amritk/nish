@@ -63,7 +63,17 @@ int main(void) {
   }
   SDL_SetWindowSafeAreaInsets(w->window, 47, 11, 5, 21);
   nishgfx_events_poll(w);
-  check("event", nishgfx_event_next(w, &e) == NISHGFX_EVENT_DISPLAY_CHANGED);
+  check("event", nishgfx_event_next(w, &e) == NISHGFX_EVENT_SAFE_AREA_CHANGED);
+  bool resized = false, told = false;
+  for (int width = 300; width >= 200; width -= 100) {
+    SDL_SetWindowSize(w->window, width, 100);
+    nishgfx_events_poll(w);
+    for (int32_t kind; (kind = nishgfx_event_next(w, &e)) != NISHGFX_EVENT_NONE;) {
+      if (kind == NISHGFX_EVENT_RESIZED) resized = true;
+      if (kind == NISHGFX_EVENT_SAFE_AREA_CHANGED || kind == NISHGFX_EVENT_DISPLAY_CHANGED) told = true;
+    }
+  }
+  check("resized", resized && !told);
   check("points", reads(w, 47, 5, 11, 21));
   density = 2.0f;
   check("double", reads(w, 94, 10, 22, 42));

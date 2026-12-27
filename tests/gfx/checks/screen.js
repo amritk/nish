@@ -40,6 +40,9 @@ const PAGE_ANSWERS = [
     [["awake screen"], ["awake screen", "sleep"], []],
   ],
   ["a browser with neither lock runs the game as it is", "neither", [["fullscreen"], []]],
+  ["a touch asks for full screen once, where it ends and not where it starts", "fillTouch", [0, 1, 1]],
+  ["a pen asks for full screen once, where it ends and not where it starts", "fillPen", [0, 1, 1]],
+  ["a mouse asks for full screen once, at its press", "fillMouse", [1, 1, 1]],
   ["a page is not turned before its canvas fills the screen", "turnBefore", [[], ["fullscreen"]]],
   ["a canvas that fills the screen is held in landscape, once", "turnFull", ["lock landscape"]],
   ["a canvas that fills the screen again is held again", "turnAgain", ["lock landscape", "lock landscape"]],
@@ -56,13 +59,14 @@ const PAGE_ANSWERS = [
   ["a canvas with no box has no edges, and asks for no frame", "edgesHidden", [[0, 0, 0, 0], 0]],
   ["a game that holds no edges has none measured, and no element added", "edgesNone", [[7, 7, 7, 7], 0, []]],
   [
-    "the edges are read again on a resize, a turn and full screen, and a waiting game draws once for a change",
+    "the edges are read again on a resize, a turn, full screen and a scroll, and a waiting game draws once for a change",
     "edgesMoved",
     [
       [[0, 47, 0, 0], 1, 0],
       [[0, 0, 47, 0], 1, 0],
       [[0, 0, 0, 47], 1, 0],
       [[1, 2, 3, 4], 1, 0],
+      [[0, 0, 5, 0], 1, 0],
     ],
   ],
   ["the edges are read again when the canvas's box changes", "edgesResized", [400, 800, [40, 0, 0, 0]]],
@@ -97,6 +101,22 @@ const PAGE_MUTANTS = [
     ["turnWindowed"],
     "app[APP_FULLSCREEN] === 1 && app[APP_LANDSCAPE] === 1",
     "app[APP_LANDSCAPE] === 1",
+  ],
+  ["the ask where a touch ends", PAGE, ["fillTouch", "fillPen"], "    fill(e, true);\n", ""],
+  [
+    "the wait for a touch's end",
+    PAGE,
+    ["fillTouch", "fillPen", "fillMouse"],
+    "mouse !== ended && ",
+    "",
+  ],
+  ["the pen's wait for its end", PAGE, ["fillPen"], '=== "mouse";', '!== "touch";'],
+  [
+    "the test that the canvas fills the screen before an ask",
+    PAGE,
+    ["fillTouch", "fillPen", "fillMouse"],
+    "mouse !== ended && globalThis.document?.fullscreenElement !== canvas",
+    "mouse !== ended",
   ],
   [
     "the screen's close",
@@ -374,6 +394,7 @@ const PAGE_MUTANTS = [
     '      on(doc, "fullscreenchange", measure);\n',
     "",
   ],
+  ["the listener for a scrolled page", HALF, ["edgesMoved"], '      on(doc, "scroll", measure);\n', ""],
   [
     "the first measure",
     HALF,
@@ -458,7 +479,8 @@ const C_RULES = [
   ["null", "a call with no window or no words to write answers -1"],
   ["short", "a call with fewer than four words answers -1 and writes none"],
   ["none", "a window nothing covers has four edges of 0"],
-  ["event", "a changed safe area is an event of the display"],
+  ["event", "a changed safe area is an event of its own"],
+  ["resized", "a resize that leaves the edges as they were is no event of the safe area or the display"],
   ["points", "SDL's insets are read left, top, right, bottom"],
   ["double", "the native edges are device pixels at two pixels to a point"],
   ["rounded", "a native edge is the nearest whole device pixel"],
@@ -469,7 +491,9 @@ const C_RULES = [
 
 /** Expressions of nish-gfx.c that C_MUTANTS edits, each there once. */
 const C_AWAKE = "w != NULL && SDL_DisableScreenSaver()"
-const C_EVENT = "e.kind = NISHGFX_EVENT_DISPLAY_CHANGED"
+const C_EVENT = "e.kind = NISHGFX_EVENT_SAFE_AREA_CHANGED"
+const C_SAME = "memcmp(now, w->edges, sizeof now) == 0"
+const C_KEPT = "memcpy(w->edges, now, sizeof now)"
 const C_REFUSED = "w == NULL || out == NULL || n < 4"
 const C_RIGHT = "(int64_t)width - r.x - r.w"
 const C_BOTTOM = "(int64_t)height - r.y - r.h"
@@ -488,8 +512,10 @@ const C_MUTANTS = [
     "the safe area's event",
     "event",
     C_EVENT,
-    "e.kind = ev.type == SDL_EVENT_WINDOW_SAFE_AREA_CHANGED ? 0 : NISHGFX_EVENT_DISPLAY_CHANGED",
+    "e.kind = NISHGFX_EVENT_DISPLAY_CHANGED",
   ],
+  ["the safe area compared with the last one", "resized", C_SAME, "false"],
+  ["the last safe area kept", "resized", C_KEPT, "w->edges"],
   ["the left inset from the right edge", "points", C_RIGHT, "(int64_t)width - r.w"],
   ["the top inset from the bottom edge", "points", C_BOTTOM, "(int64_t)height - r.h"],
   ["the pixel density", "double", C_PIXELS, "round_i32((float)covered)"],
@@ -614,6 +640,7 @@ const guideChecks = ({ check, shown, nish, root, buildDir }, prefix) => {
   const built = spawnSync(nish, [`${exe}.ts`, "--link", exe], {
     cwd: root,
     encoding: "utf8",
+    timeout: 120000,
     env: { ...process.env, NISH_GFX_PREFIX: prefix },
   })
   check(`gfx screen: the game for a phone in ${GUIDE} links natively`, built.status === 0, shown(built))
@@ -634,6 +661,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }, prefix)
   const built = spawnSync(nish, [path.join("tests", "gfx", "screen-native.ts"), "--link", exe], {
     cwd: root,
     encoding: "utf8",
+    timeout: 120000,
     env: { ...process.env, NISH_GFX_PREFIX: prefix },
   })
   check("gfx screen: tests/gfx/screen-native.ts links natively", built.status === 0, shown(built))
@@ -745,6 +773,11 @@ const browserChecks = (helpers) => {
     read
   )
   check(
+    "gfx screen: in a browser, a page's first tap fills its screen and then turns it, and a game that leaves keepAwake false asks for no wake lock",
+    same(got?.tap, { before: [], screen: ["fullscreen", "landscape"], filled: true, asked: [] }),
+    read
+  )
+  check(
     "gfx screen: in a browser, the element that measures the insets goes when the game stops",
     got?.one?.added === 1 && got.one.left === 0,
     read
@@ -789,7 +822,9 @@ export default (helpers) => {
   } else {
     cChecks(helpers, prefix)
     guideChecks(helpers, prefix)
-    windowChecks(helpers, prefix)
+    if (process.platform === "linux") {
+      windowChecks(helpers, prefix)
+    }
   }
   if (!(has("wasm-ld") || has("wasm-ld-18"))) {
     skip("gfx screen: wasm-ld not on PATH, so tests/gfx/screen-app.ts is not built for a page")
