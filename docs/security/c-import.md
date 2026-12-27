@@ -327,7 +327,7 @@ copied; `hostile.h`'s `get$value`, `pаss`, `wіdget`, `box.$bad`, `MODE_$B`,
 `SNEAKY` and `CAFE` are listed, and only `use_box`, `MODE_A` and `GREETING`
 are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
 the goldens `names.h` (reserved names and collisions), `globals.h`,
-`globals-clash.h`, `globals-wasm32.h` `globals-allow.h` and `address.h` (variables), `callbacks.h` (callbacks, bound and listed), `nullability.h`
+`globals-clash.h`, `globals-wasm32.h`, `globals-allow.h` and `address.h` (variables), `callbacks.h` (callbacks, bound and listed), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
 listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
 `c-import: an umbrella header binds only its own function without --include`,

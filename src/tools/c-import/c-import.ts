@@ -696,6 +696,10 @@ class CType {
   tag: string = ""
   /** Why it has no Nish type, for `BASE_REFUSED`. */
   reason: string = ""
+  /** For a function pointer C calls or `BASE_FUNC`: the spelling of its result, or empty when `reason` says why no callback is one. */
+  result: string = ""
+  /** And of its parameter list, without the parentheses. */
+  params: string = ""
   base: i32
   /** `CHAR_*` for `BASE_CHAR`. */
   sign: i32
@@ -715,10 +719,6 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
-  /** For a function pointer C calls or `BASE_FUNC`: the spelling of its result, or empty when `reason` says why no callback is one. */
-  result: string = ""
-  /** And of its parameter list, without the parentheses. */
-  params: string = ""
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
   length: i32 = -1
   /** For `BASE_ARRAY` with a `length`: the element's spelling, `T`. */
@@ -906,6 +906,8 @@ class CRecord {
   className: string = ""
   fieldNames: string[]
   fieldTypes: string[]
+  /** The structs and unions defined inside it without a name, which no field's spelling can look up. */
+  unnamed: i32[]
   fieldBitfields: boolean[]
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
@@ -939,6 +941,7 @@ class CRecord {
   constructor() {
     this.fieldNames = []
     this.fieldTypes = []
+    this.unnamed = []
     this.fieldBitfields = []
     this.fit = FIT_UNKNOWN
   }
@@ -2094,7 +2097,11 @@ class Importer {
     return r.inHeader && r.complete && r.className.length > 0 && this.fits(index) ? index : -1
   }
 
-  /** Whether record `index`, one that `fits`, has a `volatile` field, its own or of a struct inside it. */
+  /**
+   * Whether record `index` has a `volatile` field: its own, one of a struct or
+   * an array of structs inside it, or one of a struct it gives no name. An array
+   * global asks this of any element, not only of a record that `fits`.
+   */
   holdsVolatile(index: i32): boolean {
     if (index < 0 || index >= this.records.length) {
       return false
@@ -2103,9 +2110,13 @@ class Importer {
     if (r.volatileField) {
       return true
     }
+    for (const inner of r.unnamed) {
+      if (this.holdsVolatile(inner)) {
+        return true
+      }
+    }
     for (const spelling of r.fieldTypes) {
-      const t = this.resolve(spelling)
-      if (t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))) {
+      if (this.volatileElements(spelling)) {
         return true
       }
     }
@@ -2277,7 +2288,7 @@ class Importer {
     return index >= 0 && index < this.typedefTypes.length && this.isVolatile(this.typedefTypes[index])
   }
 
-  /** Whether the array type `spelling` has elements that are `volatile`, or structs that hold a field that is. */
+  /** Whether `spelling` is `volatile`, or a struct that holds a field that is, or an array of either. */
   volatileElements(spelling: string): boolean {
     if (this.isVolatile(spelling)) {
       return true
@@ -2362,6 +2373,9 @@ class Importer {
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
+        if (this.text(child, "name").length === 0) {
+          r.unnamed.push(this.recordIds.get(this.text(child, "id"), -1))
+        }
       } else if (this.kindIs(child, "EnumDecl")) {
         this.noteCharConsts(child)
       } else if (

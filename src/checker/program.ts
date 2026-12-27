@@ -1704,6 +1704,8 @@ export class CGlobalInfo {
   /** `declare let`: the program may write it. */
   mutable: boolean
   exported: boolean
+  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
+  address: boolean
   /** The declarator, whose first child is the name a diagnostic points at. */
   decl: Node
   origin: SourceFile
@@ -1713,18 +1715,16 @@ export class CGlobalInfo {
    * as its address and `readStruct` copies it out.
    */
   layout: StructInfo | null
-  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
-  address: boolean
 
   constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
     this.name = name
     this.type = type
     this.mutable = mutable
     this.exported = false
+    this.address = false
     this.decl = decl
     this.origin = origin
     this.layout = null
-    this.address = false
   }
 }
 

@@ -767,7 +767,13 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
   }
   // An array has no value to load, so `CAddress` names its address. Anywhere
   // but the whole type of a `declare const` it falls to `resolveType`'s refusal.
-  if (constant && !joined && first.kind === NodeKind.TypeRef && first.text === CADDRESS_NAME) {
+  if (
+    constant &&
+    !joined &&
+    first.kind === NodeKind.TypeRef &&
+    first.text === CADDRESS_NAME &&
+    first.children.length === 0
+  ) {
     const array = new CGlobalInfo(name, T_CPTR, false, decl, ctx.source)
     array.address = true
     return array

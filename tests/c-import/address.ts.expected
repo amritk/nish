@@ -18,15 +18,25 @@ export declare const address_named: CAddress
 export declare const address_rows: CAddress
 export declare const address_grid: CAddress
 export declare const address_points: CAddress
+export declare const address_plains: CAddress
 export declare const address_names: CAddress
 export declare const address_hooks: CAddress
 
 
 /* Not bound:
+ *   struct address_bank: field `ports` is an array of structs
+ *   struct address_board: field `bank` is a struct that is not a declare class (`struct address_bank`)
+ *   struct address_joined: an anonymous member
+ *   struct address_wrapped: field `named` is an unnamed struct, union or enum
+ *   struct address_plain: an anonymous member
  *   address_volatile: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_named: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_pointers: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_volatile_hooks: a `volatile` variable, which a load the optimizer may merge cannot read
  *   address_ports: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_banks: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_boards: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_joins: an array of `volatile` elements, which a load the optimizer may merge cannot read
+ *   address_wraps: an array of `volatile` elements, which a load the optimizer may merge cannot read
  *   address_pointer: a pointer to an array
  */

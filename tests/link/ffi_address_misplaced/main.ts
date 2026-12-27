@@ -3,6 +3,8 @@
 declare let moved: CAddress
 declare const maybe: CAddress | null
 declare const many: Array<CAddress>
+declare const typed: CAddress<Nope>
+declare const counted: CAddress<i32, string>
 declare function take(p: CAddress): void
 declare function give(): CAddress
 

@@ -4877,7 +4877,7 @@ function writeCGlobal(ctx: CheckContext, target: Node, info: CGlobalInfo): boole
   calls: CGlobalWrite.constructor CheckContext.error CheckedProgram.bindCGlobal nish_alloc_struct nish_array_grow nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer target: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CGlobalWrite.constructor#3
-  pointer info: size=48 writesThrough=true captured=true passedTo=CheckedProgram.bindCGlobal#2 CGlobalWrite.constructor#1
+  pointer info: size=40 writesThrough=true captured=true passedTo=CheckedProgram.bindCGlobal#2 CGlobalWrite.constructor#1
   stackSites=0 stackLocals=0
   callee -21:5 CheckContext.error -> @CheckContext.error
   callee -14:5 CheckContext.error -> @CheckContext.error

@@ -3903,7 +3903,7 @@ function storageType(emitter: Emitter, info: CGlobalInfo): string -> @src_featur
   sharedWrite: via Emitter.llvm
   calls: Emitter.llvm
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0
-  pointer info: size=48 writesThrough=false captured=false
+  pointer info: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:33 Emitter.llvm -> @Emitter.llvm
 function address(emitter: Emitter, info: CGlobalInfo, ty: string): string -> @address
@@ -3911,7 +3911,7 @@ function address(emitter: Emitter, info: CGlobalInfo, ty: string): string -> @ad
   sharedWrite: via Emitter.declareGlobal
   calls: Emitter.declareGlobal nish_str_concat
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0
-  pointer info: size=48 writesThrough=false captured=false
+  pointer info: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function load(emitter: Emitter, info: CGlobalInfo): string -> @load
@@ -3919,7 +3919,7 @@ function load(emitter: Emitter, info: CGlobalInfo): string -> @load
   sharedWrite: via src_features_module_storage_c_globals$.storageType
   calls: Emitter.alignSuffix IRFunction.emitValue address nish_str_concat src_features_module_storage_c_globals$.storageType
   pointer emitter: size=480 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#0 address#0 Emitter.alignSuffix#0
-  pointer info: size=48 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
+  pointer info: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
   callee +0:14 storageType -> @src_features_module_storage_c_globals$.storageType
@@ -3934,7 +3934,7 @@ function store(emitter: Emitter, info: CGlobalInfo, value: string): void -> @sto
   escaping: value
   calls: Emitter.alignSuffix IRFunction.emit IRFunction.emitValue address nish_str_concat src_features_module_storage_c_globals$.storageType
   pointer emitter: size=480 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#0 address#0 Emitter.alignSuffix#0
-  pointer info: size=48 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
+  pointer info: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
   callee +0:14 storageType -> @src_features_module_storage_c_globals$.storageType
@@ -3948,7 +3948,7 @@ function emitCGlobalRead(emitter: Emitter, info: CGlobalInfo): string -> @emitCG
   sharedWrite: via IRFunction.emitValue
   calls: IRFunction.emitValue address load nish_str_concat nish_str_from_i32
   pointer emitter: size=480 writesThrough=false captured=false passedTo=address#0 load#0 address#0
-  pointer info: size=48 writesThrough=false captured=false passedTo=address#1 load#1 address#1
+  pointer info: size=40 writesThrough=false captured=false passedTo=address#1 load#1 address#1
   stackSites=0 stackLocals=0
   callee +0:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +0:44 address -> @address
@@ -3962,7 +3962,7 @@ function emitCGlobalAssignment(emitter: Emitter, expr: Node, info: CGlobalInfo):
   calls: Emitter.emitExpression compoundIntegerOpcode emitBitwiseCombine emitFloatArithmetic emitIntBinary isBitwiseAssignment isFloat load nish_panic_index nish_str_eq store withoutEquals
   pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 store#0 load#0 emitBitwiseCombine#0 store#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 store#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitFloatArithmetic#5 emitIntBinary#5
-  pointer info: size=48 writesThrough=false captured=false passedTo=store#1 load#1 store#1 store#1
+  pointer info: size=40 writesThrough=false captured=false passedTo=store#1 load#1 store#1 store#1
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
   local +2:11 assigned: string (const)
@@ -3989,7 +3989,7 @@ function emitCGlobalIncDec(emitter: Emitter, expr: Node, info: CGlobalInfo): str
   calls: Emitter.llvm IRFunction.emitValue emitIntBinary isFloat load nish_str_concat nish_str_eq store
   pointer emitter: size=480 writesThrough=false captured=false passedTo=load#0 Emitter.llvm#0 emitIntBinary#0 store#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitIntBinary#5
-  pointer info: size=48 writesThrough=false captured=false passedTo=load#1 store#1
+  pointer info: size=40 writesThrough=false captured=false passedTo=load#1 store#1
   stackSites=0 stackLocals=0
   local +0:9 increment: boolean (const)
   local +1:9 old: string (const)
