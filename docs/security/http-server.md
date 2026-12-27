@@ -314,7 +314,9 @@ and one HTTP/3 connection. "HTTP/1.1, 0: 200 with the whole body", "no
 trailers", "HANDLER_REFUSED" and the same for HTTP/3 pin each of five calls;
 the pool holds four requests, so one not handed back would run it dry. A HEAD,
 a 204 and a 304 answer the same, and "the connection serves the next request"
-follows each. "HTTP/1.1, client gone: HANDLER_DROPPED" pins the client that
+follows each.
+
+"HTTP/1.1, client gone: HANDLER_DROPPED" pins the client that
 left, and "HTTP/1.1, a refused head, then trailers: a bare 500" a head that was
 refused first. "h2c, 0: the whole body, then the trailers" pins that HTTP/2
 still sends them. "a trailers call leaves nothing in the arena" pins that a
