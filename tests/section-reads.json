@@ -30606,7 +30606,11 @@
         "scripts/build.sh",
         "std/array.ts",
         "std/text.ts",
+        "tests/interop/header-enums/**",
         "tests/interop/lib-output/host.c"
+      ],
+      "lists": [
+        "tests/interop"
       ]
     },
     "jsonCoerceCorpus": {
