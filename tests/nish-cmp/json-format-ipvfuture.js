@@ -35,6 +35,7 @@ const programs = [
   "src/checker/visibility.ts",
   "src/codegen/arrays.ts",
   "src/codegen/builtins.ts",
+  "src/codegen/checked-strings.ts",
   "src/codegen/classes.ts",
   "src/codegen/control.ts",
   "src/codegen/debug.ts",

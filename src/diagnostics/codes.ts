@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1143
+export const RULE_COUNT: i32 = 1144
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -502,7 +502,7 @@ const diagnosticRules = (): string[] => [
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
   "NL2540",
   "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`",
-  "NL2944",
+  "NL2945",
   "` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name",
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
@@ -901,6 +901,8 @@ const diagnosticRules = (): string[] => [
   "NL2928",
   "` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is ",
   "NL2875",
+  "`: end it with `break` or `return`; if both labels should do the same work, write them together (`",
+  "NL2944",
   "; if (r.isErr()) { ... }`), propagate it with `.orReturn()`, or end on it with `.expect(message)`",
   "NL2025",
   ": each field is renamed and made optional at most once, and no two fields share a key on the wire",
@@ -1973,7 +1975,7 @@ const diagnosticRules = (): string[] => [
   "` must return a value of type ",
   "NL2093",
   "`: import `WaitOutcome` from `",
-  "NL2945",
+  "NL2946",
   "`bigint` type is forbidden in ",
   "NL1017",
   "`in` operator is forbidden in ",

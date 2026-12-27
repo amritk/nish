@@ -9,8 +9,11 @@
 //   str-proven   a local of 16 bytes made at run time, which one
 //                `indexOf("\u0000") < 0` before the loop proves NUL-free: no
 //                test in the loop
-//   str-16       the same local, unproven: a NUL test each call
-//   str-1024     a local of 1,024 bytes, unproven: a NUL test each call
+//   str-16       the same local, unproven: one NUL test for the whole loop
+//   str-1024     a local of 1,024 bytes, unproven: one NUL test for the loop
+//   str-16-each, str-1024-each
+//                two such strings, the other one each call, so every call
+//                tests the string it hands over
 // `result` and `result-or-null` copy C's 16-byte answer into a string of the
 // program's own each call (docs/wp27-ffi.md §8d); twin.c reads it where C
 // keeps it, with `strlen`, as a C caller that wants its length does.
@@ -127,10 +130,29 @@ const crossings = (shape: string, calls: i32): i64 => {
   return sum
 }
 
+/**
+ * `calls` calls that each hand C another string than the last. Its own function,
+ * because two more loops in `crossings` cost its `result` loops ten
+ * instructions a call in registers saved to the stack.
+ */
+const crossingsEach = (bytes: i32, calls: i32): i64 => {
+  let sum: i64 = 0
+  let s = text(bytes)
+  let other = text(bytes)
+  for (let i = 0; i < calls; i++) {
+    sum = sum + toI64(ffi_str(s))
+    const t = s
+    s = other
+    other = t
+  }
+  return sum
+}
+
 export const main = (): i32 => {
   const shape: string = process.argv.length > 1 ? process.argv[1] : "i32"
   const calls: i32 = process.argv.length > 2 ? parseInt(process.argv[2]) : 1
-  const sum = crossings(shape, calls)
+  const each = shape === "str-16-each" || shape === "str-1024-each"
+  const sum = each ? crossingsEach(shape === "str-16-each" ? 16 : 1024, calls) : crossings(shape, calls)
   if (sum < 0) {
     console.log(`main: no shape ${shape}`)
     return 2

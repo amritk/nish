@@ -3140,7 +3140,7 @@ export const arrayChecksSections = async () => {
       }
       for (const [builtin, symbol] of allocating) {
         // `readCString` takes a `CPtr`, which only a foreign call answers, and its
-        // `@nish_str_new` is inside `@nish.ffi.str`, so its probe is written out.
+        // allocator call is inside `@nish.ffi.str`, so its probe is written out.
         if (builtin === "readCString") {
           const probeSrc = [
             'import { readCString } from "nish:unsafe";',

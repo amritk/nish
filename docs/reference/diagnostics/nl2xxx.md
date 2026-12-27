@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 936 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 937 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2335,7 +2335,7 @@ The message of an error contains:
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
-**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause falls into the next as in TypeScript now (tests/cases/cf_switch_fallthrough)
+**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2944 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 
 ## NL2167
 
@@ -17581,10 +17581,18 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+`: end it with `break` or `return`; if both labels should do the same work, write them together (`
 ```
 
 ## NL2945
+
+The message of an error contains:
+
+```log
+A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2946
 
 The message of an error contains:
 

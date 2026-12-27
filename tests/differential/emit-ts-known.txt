@@ -38,6 +38,7 @@ cases/ffi_handle_positions ffi  # refused: NL4010 under --emit-ts
 cases/ffi_owned_string ffi  # refused: NL4010 under --emit-ts
 cases/ffi_pointer ffi  # refused: NL4010 under --emit-ts
 cases/ffi_scalar ffi  # refused: NL4010 under --emit-ts
+cases/ffi_string_async_loop ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_loops ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_param ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_return ffi  # refused: NL4010 under --emit-ts

@@ -3601,10 +3601,10 @@ const serveOne = async (fd: i32): Promise<void> => {
   so using it as a condition, under `!` or as an operand of `&&` or `||` is
   `` A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the
   answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready` ``
-  (NL2944, `reject_async_outcome_condition`, `reject_async_outcome_not`,
+  (NL2945, `reject_async_outcome_condition`, `reject_async_outcome_not`,
   `reject_async_outcome_and`).
 - **`WaitOutcome` comes from `nish:async`.** The library module that declares
-  it, `nish/async`, is not written in an import (NL2945, `reject_async_std_spelling`).
+  it, `nish/async`, is not written in an import (NL2946, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -6560,8 +6560,8 @@ ffi.copy:
   %2 = call i8* @nish.ffi.str(i8* %0)
 ```
 
-- **The copy is one scan for the NUL and one `nish_str_new`**, in a private
-  helper the module defines once (`@nish.ffi.str`). C's pointer is never held
+- **The copy is one scan for the NUL, one arena allocation and one copy of the
+  bytes**, in a private helper the module defines once (`@nish.ffi.str`). C's pointer is never held
   past it, so a buffer C reuses or frees later cannot reach the program.
 - **Every call's copy is new, and is the calling function's allocation**, as
   `s.substring(...)` is: a loop that keeps one keeps it past the pass, and a
@@ -6718,8 +6718,8 @@ be allocated inside the `using arena()` block ``,
 `reject_ffi_owned_string_arena`). C's buffer is never held past the call, so
 `free(p)` straight after it is safe.
 
-**On wasm32 it lowers to the same helper.** `@nish.ffi.str` is a byte scan and
-a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
+**On wasm32 it calls a helper of the same name.** `@nish.ffi.str` is there a byte
+scan and a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
 the link; whether the program links there is the `declare function`'s
 question, answered by the libc the target has.
 

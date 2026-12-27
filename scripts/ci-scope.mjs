@@ -175,6 +175,7 @@ const GFX_PATHS = [
   "runtime/page-socket.mjs",
   "runtime/page-datagram.mjs",
   "runtime/page-fetch.mjs",
+  "runtime/page-device.mjs",
   "std/gpu/**",
   "std/gfx/**",
   "std/gfx.ts",

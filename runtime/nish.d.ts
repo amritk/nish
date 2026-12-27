@@ -6293,7 +6293,7 @@ declare module "nish:async" {
    *   limit, as `readable` does.
    * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
    *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-   *   it is not a boolean (NL2944).
+   *   it is not a boolean (NL2945).
    */
   export function readableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
@@ -6307,7 +6307,7 @@ declare module "nish:async" {
    *   limit, as `writable` does.
    * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
    *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
-   *   it is not a boolean (NL2944).
+   *   it is not a boolean (NL2945).
    */
   export function writableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
