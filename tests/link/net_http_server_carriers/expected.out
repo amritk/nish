@@ -21,6 +21,12 @@ PASS  a POST of /echo answered and ended
 PASS  200 with its body echoed
 PASS  a GET of a path no route has answered and ended
 PASS  404 as problem+json
+PASS  HTTP/3, 20000 bytes of credit a stream: the handshake
+PASS  a GET of /big: the stream carries its credit and stops
+PASS  turns that serve the connection meanwhile offer the full stream nothing
+PASS  and each reads the clock for the Date once
+PASS  MAX_STREAM_DATA: the rest of the body, and the stream ended
+PASS  200 with every byte of it
 PASS  a server with a pool of one: the TLS handshake
 PASS  a GET of /big: 200, and the body waits for window
 PASS  the reset handed the request back: the next stream is answered, not refused
@@ -56,4 +62,4 @@ PASS  trailers after a reset: an h2c connection
 PASS  a GET of /trailers-hold: the head, and the stream left open
 PASS  once the client resets the stream, the held request reads hungUp
 PASS  and trailers answers HANDLER_DROPPED
-http server carriers: 58 passed, 0 failed, 0 skipped
+http server carriers: 64 passed, 0 failed, 0 skipped

@@ -4148,7 +4148,7 @@ export class QuicConnection {
     if (recovery >= 0 && (due < 0 || recovery < due)) {
       due = recovery
     }
-    const early: i64 = this.earlyProbeAt()
+    const early: i64 = this.earlyProbeAt(due >= 0 ? due : 9223372036854775807)
     if (early >= 0 && (due < 0 || early < due)) {
       due = early
     }
@@ -4607,8 +4607,10 @@ export class QuicConnection {
    * timeout still runs as before. With the NAT beside the client, a rebind after the probe
    * arrives and before the next burst does is still missed: only the client
    * sending can close that half round trip.
+   *
+   * @param by the latest time of use to the caller: a probe due after it answers -1, without the walk over every stream
    */
-  private earlyProbeAt(): i64 {
+  private earlyProbeAt(by: i64): i64 {
     if (this.state !== QUIC_STATE_CONNECTED || this.application.probes > 0) {
       return -1
     }
@@ -4618,22 +4620,22 @@ export class QuicConnection {
       sent.inFlight === 0 ||
       sent.lastAckEliciting < 0 ||
       sent.largestAcked <= this.earlyProbeAcked ||
-      sent.full() ||
-      !this.streams.bufferBlocked()
+      sent.full()
     ) {
       return -1
     }
     const half: i64 = this.recovery.smoothedRtt / 2
-    return quicConnSum(
+    const at: i64 = quicConnSum(
       sent.lastAckEliciting,
       half > QUIC_RECOVERY_GRANULARITY ? half : QUIC_RECOVERY_GRANULARITY
     )
+    // This runs for every datagram built, and the walk visits every stream, so it comes last.
+    return at <= by && this.streams.bufferBlocked() ? at : -1
   }
 
   /** The early probe of `earlyProbeAt`, if it is due. */
   private runEarlyProbe(): void {
-    const at: i64 = this.earlyProbeAt()
-    if (at < 0 || this.now < at) {
+    if (this.earlyProbeAt(this.now) < 0) {
       return
     }
     const sent: QuicSentPackets | null = this.recovery.space(TLS_LEVEL_APPLICATION)

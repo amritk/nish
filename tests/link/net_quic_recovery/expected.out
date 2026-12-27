@@ -186,6 +186,8 @@ PASS  a 2400-byte window lets two datagrams go, and holds the rest
 PASS  which stays queued
 PASS  a PING from the client is still acknowledged: an ACK is not held back
 PASS  the client's ACK opens the window, and the next data goes
+PASS  a flight sent before the early probe is due walks the streams for none of its datagrams
+PASS  the walk is made once the time has come
 PASS  128 small packets fill the Application Data space's record
 PASS  the next waits, though the window has room
 PASS  a probe timeout gives up the oldest record for the probe, which goes out
@@ -359,4 +361,4 @@ PASS  and the next stage of congestion avoidance starts a new epoch
 PASS  congestion 0 is NewReno
 PASS  congestion QUIC_RECOVERY_CUBIC runs CUBIC, and fits
 PASS  an unknown controller, 2 or -1, does not fit: the connection closes with INTERNAL_ERROR
-quic recovery: 361 passed, 0 failed, 0 skipped
+quic recovery: 363 passed, 0 failed, 0 skipped

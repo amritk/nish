@@ -217,7 +217,13 @@ GET of /hello: 200 and its body", "with alt-svc naming the HTTP/3 port, and
 its content-length" (HTTPSRV-7), "a POST of /echo: its body echoed", "a GET
 of a path no route has: 404 as problem+json", and on HTTP/3 "the handshake
 through the listener into a slot, ALPN h3", "200 with its body echoed",
-"404 as problem+json". The same server's h2c listener answers the same
+"404 as problem+json". A client that gives a stream 20,000 bytes of credit for
+a 100,000-byte body, and keeps the connection busy, makes the server offer the
+full stream nothing until it has room (`HttpServerRequest.blocked`), and read
+the wall clock for the `date` once a turn: "turns that serve the connection
+meanwhile offer the full stream nothing", "and each reads the clock for the
+Date once". The room brings the rest: "MAX_STREAM_DATA: the rest of the body,
+and the stream ended". The same server's h2c listener answers the same
 requests alike: "h2c: a connection to the cleartext listener", "a GET of
 /hello: 200, its body, its content-length and no alt-svc"; and a server with
 the h2c listener alone turns by `wait`: "wait serves it: /hello answered and

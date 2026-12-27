@@ -1240,6 +1240,11 @@ export class QuicStreams {
   private readyTurn: i32 = 0
   /** How many receive sides hold a buffer now: the rest are what a packet could start. */
   private recvLent: i32 = 0
+  /**
+   * How many times `bufferBlocked` walked the table, for a test that checks a packet costs no walk.
+   * @internal Counted by `bufferBlocked`.
+   */
+  blockedWalks: u32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
   /** Whether some stream may owe a control frame, so `putNextControl` looks at the slots at all. */
@@ -1544,6 +1549,7 @@ export class QuicStreams {
    * @internal Read by quic.ts, for its early probe.
    */
   bufferBlocked(): boolean {
+    this.blockedWalks += toU32(1)
     for (const stream of this.slots) {
       if (stream.id >= 0 && stream.wantsWrite && stream.room() <= 0 && !stream.wantsToSend()) {
         return true
@@ -2880,26 +2886,26 @@ export class QuicStreams {
       const reach: i64 = quicStreamSum(offset, toI64(length))
       const top: i64 = reach < stream.sendEnd ? reach : stream.sendEnd
       const low: i64 = offset < stream.sendBase ? stream.sendBase : offset
-      // The bytes in flight are fewer than a buffer, so a chunk is too.
-      // Stream offsets are never negative, so the first two tests always hold.
-      if (low >= 0 && top >= 0 && low < top) {
-        quicStreamMarkRing(
-          stream.sendAcked,
-          size,
-          stream.at(low),
-          toI32(quicStreamMin(top - low, toI64(size))),
-          true
-        )
-      }
       const base: i64 = stream.sendBase
       const next: i64 = stream.sendNext
       // Stream offsets are never negative, so the first two tests always hold.
-      if (base >= 0 && next >= 0 && base < next) {
-        const slot: i32 = stream.at(base)
-        const count: i32 = toI32(quicStreamMin(next - base, toI64(size)))
-        const done: i32 = quicStreamRingRun(stream.sendAcked, size, slot, count, true)
-        quicStreamMarkRing(stream.sendAcked, size, slot, done, false)
-        stream.sendBase = quicStreamSum(base, toI64(done))
+      if (low >= 0 && base >= 0 && low < top) {
+        if (low > base) {
+          // Bytes before it are still owed: remembered until the base reaches it.
+          const count: i32 = toI32(quicStreamMin(top - low, toI64(size)))
+          quicStreamMarkRing(stream.sendAcked, size, stream.at(low), count, true)
+        } else {
+          // The base moves over the chunk, then over what was acknowledged past it.
+          let end: i64 = top
+          if (top < next) {
+            const count: i32 = toI32(quicStreamMin(next - top, toI64(size)))
+            const run: i32 = quicStreamRingRun(stream.sendAcked, size, stream.at(top), count, true)
+            end = quicStreamSum(top, toI64(run))
+          }
+          const done: i32 = toI32(quicStreamMin(end - base, toI64(size)))
+          quicStreamMarkRing(stream.sendAcked, size, stream.at(base), done, false)
+          stream.sendBase = quicStreamSum(base, toI64(done))
+        }
       }
     }
     if (fin) {

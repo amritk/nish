@@ -1724,8 +1724,11 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  * (WP109 S6): the encoder keeps, for 128 sections the client has yet to
  * acknowledge, the stream each is on (`i64`) and the row it names (`u8`), a copy
  * of the last date, a use count for each of the three rows, and its counters.
+ *
+ * Moved to **113,240 bytes** (+8) by the count of walks `bufferBlocked` makes
+ * (#4098), which `link/net_quic_recovery` reads to pin that a packet costs none.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 113232
+export const HTTP3_SERVER_SLOT_BYTES = 113240
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
