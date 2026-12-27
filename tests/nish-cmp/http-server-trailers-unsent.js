@@ -4,17 +4,12 @@ const changelog = "finish a response without its trailers on HTTP/1.1 and HTTP/3
 /** The files a nish-cmp run found different in the one new program both compilers accept. */
 const SHORT_BODY = [
   "buffer-pool.ll",
-  "gzip.ll",
-  "handler.ll",
   "http2-tls.ll",
   "main.h",
   "main.ll",
-  "mldsa.ll",
   "net_tls_record_common_bytes.ll",
   "record.ll",
   "taken.ll",
-  "tls.ll",
-  "zlib.ll",
 ]
 
 export const declared = [
