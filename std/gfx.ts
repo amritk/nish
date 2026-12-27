@@ -1994,7 +1994,7 @@ class GfxNative {
     const w = gpu.window
     const edges = this.edges
     const known = w !== null && nishgfx_window_safe_area(w, edges, toU64(edges.length)) === 0
-    for (let i: i32 = 0; i < edges.length && i < GFX_SAFE_EDGES.length; i++) {
+    for (let i: i32 = 0; i < 4 && i < toI32(edges.length) && i < toI32(GFX_SAFE_EDGES.length); i++) {
       GFX_SAFE_EDGES[i] = known ? edges[i] : 0
     }
   }
