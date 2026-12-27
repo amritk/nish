@@ -228,11 +228,14 @@ offset into `r.body`, and the length of a message it is part way through.
   `next` advances its offset past each, and hands the bytes it read back with
   `consume` only when it needs more, so a body of `n` messages is shifted
   once, not `n` times.
-- **A message split across pieces** is copied into a per-call buffer as its
-  bytes arrive, each piece handed back with `consume` once copied, so the
-  peer is credited window for it and the body never has to hold the whole
-  message. The buffer is grown to the message's length, which `maxMessage`
-  has already bounded, and kept for the call's next messages.
+- **A message split across pieces** is copied into a buffer as its bytes
+  arrive, each piece handed back with `consume` once copied, so the peer is
+  credited window for it and the body never has to hold the whole message.
+  The buffer belongs to the request index, not the call. It grows with the
+  bytes that arrive, not to the length declared: from 1 KiB, each time to at
+  least double or to `maxMessage`, whichever is less, and stays with the index for its
+  next call, since the server's memory is given back only when the server goes
+  (GR-7 in the [record](security/grpc.md)).
 - **A prefix split across pieces** (fewer than 5 bytes) waits, unconsumed.
 
 It answers the call itself, and returns `GRPC_ANSWERED`, on a fault:
@@ -262,12 +265,22 @@ nothing wakes it when the count drains, so a program with no other work
 waits with a short timeout. A slow reader therefore costs the server the
 program's budget plus one message, not the whole answer.
 
+`write` copies what it queues, so every message's prefix is written into one
+array of the `GrpcServer`'s, however many messages are waiting.
+
 ### `finish` and trailers
 
 `finish` on a call whose answer has begun sends trailers: `grpc-status` and,
 when `message` is not empty, `grpc-message`, percent-encoded. On one that has
 not begun it answers Trailers-Only when `message` is empty, and otherwise
 sends the head then the trailers, as `fail` does for a unary call.
+
+The façade reads trailer values when it sends them, which can be long after
+`finish` returns, so they are never in an array another answer may write. The
+values of a status with no message are built once per status. A percent-encoded
+message is written into an array of the request index's, which no other call
+has until the trailers are sent or dropped (GR-8, `link/net_grpc_memory` and
+`link/net_grpc_window`).
 
 ### Cancellation and deadlines while a call streams
 

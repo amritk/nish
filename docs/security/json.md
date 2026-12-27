@@ -1280,13 +1280,27 @@ to agree fails the run ("suite: the tests that wait").
 
 **The answers are JSON-Schema-Test-Suite's.** The draft 2020-12 files run from
 the pack in `tests/json-schema-suite`, required and optional, and each verdict
-is the suite's ("suite: the tests that ran", "formats: every case agrees with
-upstream") except in the tests listed as waiting. 1,455 tests ran and 85 wait. A schema that
+is the suite's ("suite: the tests that ran") except in the tests listed as
+waiting. 1,455 tests ran and 85 wait. A schema that
 needs another document is refused (49 tests). Seven groups need `$schema` or
 `dependencies`, which are not read: they hold 36 tests, and 15 of the answers
 are not the suite's. Two more tests ask for a backreference and a lookbehind,
 which `nish/regex` does not have ("suite: the regular expressions nish/regex does
 not have").
+
+**88 more `format` answers are not the suite's, and each is an invalid string
+let through.** The 884 tests of the suite's other `optional/format` files, all but
+`ecmascript-regex`, run from the pack in `tests/json-schema-suite-format`, packed
+at the same commit. The 88 are
+listed by name, with the reason, in `tests/link/std_json_format/disagree.ts`: 58
+of `idn-hostname` and 8 of `idn-email`, which are formats this module does not
+know and so passes, and 22 of `hostname`, which take a Punycode decoder or
+IDNA's tables to refuse.
+
+A test that disagrees and is not listed fails the run,
+and so does a listed one that has come to agree ("formats: every case agrees
+with upstream or is listed", "formats: the listed cases"). A program that acts
+on an internationalised name must not take `format` as proof that IDNA allows it.
 
 ### Tests
 
