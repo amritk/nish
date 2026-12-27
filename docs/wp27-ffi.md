@@ -861,12 +861,15 @@ lending parameter claims are read from the IR, `llc` lays the IR's own struct
 type out for the triple, and clang must give the same C struct those
 `offsetof`s and that `sizeof`.
 
-A page module — freestanding wasm, or any build that writes `--emit-dts` — is
-compiled once for the host and its IR recompiled for wasm32 later, so a size
-fixed at check time would be the wrong target's; and nothing on a page links C
-to lend a struct to. A `declare class` there is refused (NL2757,
-`tests/wordings/nl2757_declare_class_emit_dts`). A `--profile wasi` build knows
-it is wasm32 from the start and is sized for it. Debug info still describes a pointer member as 64 bits wide on
+A page module takes a `declare class` since WP115 S2, whose pages link C
+(NL2757, the refusal until then, is no longer given). `--target wasm32` knows
+the module is wasm32 from the start and sizes a layout for it, as a `--profile
+wasi` build does (`tests/ffi-struct.js`, `tests/page-c/calls`). A build that
+writes `--emit-dts` and names no target is compiled once for the host and its
+IR recompiled for wasm32 later. Every scalar has one size on both, so such a
+layout is right there too, but a pointer field would have the host's: that
+field is refused, naming the flag (NL2952,
+`tests/link/ffi_layout_page_pointer`). Debug info still describes a pointer member as 64 bits wide on
 wasm32, as it does for every pointer the compiler emits; the offsets it gives
 are the layout's.
 
@@ -1044,9 +1047,11 @@ and reads its own.
 - **A `using` handle's close** (WP53) runs C's close function at scope exit
   and is not captured: the close is the compiler's call, not the program's,
   and a program that wants the close's errno calls the close function itself.
-- **wasm32.** A freestanding wasm build has no operating system, and a
-  `declare function` there is already refused, so `cErrno` is refused too,
-  with the wasm32 message every OS builtin gives (`reject_ffi_errno_wasm`).
+- **wasm32.** A freestanding wasm build has no operating system, so `cErrno`
+  is refused there, with the wasm32 message every OS builtin gives
+  (`reject_ffi_errno_wasm`), and with `--emit-dts` and no `--target`
+  (`tests/link/ffi_errno_page`). Its C has WP115's page library, whose errno
+  the runtime's slot does not read.
   `--profile wasi` links `runtime.c` against wasi-libc, whose `errno` is a
   plain global, and keeps it.
 - **No setter, no `strerror`.** A program that wants the text declares
