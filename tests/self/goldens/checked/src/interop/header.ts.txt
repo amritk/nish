@@ -11,6 +11,33 @@ function map<StructInfo, string, (iface) => ...>(xs: readonly StructInfo[], f: v
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (iface) => ... -> @implementsClause$arrow0
+function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: layoutDefinition$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (f) => ... -> @layoutDefinition$arrow0
+function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: layoutDefinition$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (f) => ... -> @layoutDefinition$arrow1
+function map<FieldInfo, string, (f) => ...>(xs: readonly FieldInfo[], f: void): string[] -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: layoutDefinition$arrow2 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (f) => ... -> @layoutDefinition$arrow2
 function map<StructInfo, string, implementsClause>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.16.implementsClause [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: implementsClause$ nish_array_grow
@@ -4169,6 +4196,8 @@ import ExternalFunction from "./abi" -> struct ExternalFunction
 import guardStem from "./abi" -> function @guardStem
 import HeaderEnum from "./abi" -> struct HeaderEnum
 import headerEnums from "./abi" -> function @headerEnums
+import HeaderLayout from "./abi" -> struct HeaderLayout
+import headerLayouts from "./abi" -> function @headerLayouts
 import holdsLink from "./abi" -> function @holdsLink
 import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
@@ -4179,6 +4208,7 @@ import structsHoldingVectors from "./abi" -> function @structsHoldingVectors
 import tsKeyword from "./abi" -> function @tsKeyword
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
+import FieldInfo from "../checker/program" -> struct FieldInfo
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
 import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
@@ -4209,7 +4239,7 @@ function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.kindOf TypeTable.refOf cStructName cType holdsLink inlineElementStruct nish_str_concat
-  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineElementStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=inlineElementStruct#0
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 cType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4251,6 +4281,59 @@ function enumDefinition(e: HeaderEnum): string[] -> @enumDefinition
   callee +1:16 cEnumName -> @cEnumName
   local +2:9 lines: string[] (const)
   local +7:7 i: i32 (let)
+function layoutDefinitions(compilation: Compilation): string[] -> @layoutDefinitions
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via headerLayouts
+  calls: headerLayouts layoutDefinition nish_array_grow pushAll
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=headerLayouts#0
+  stackSites=0 stackLocals=0
+  local +0:9 lines: string[] (const)
+  local +1:9 layouts: HeaderLayout[] (const)
+  callee +1:19 headerLayouts -> @headerLayouts
+  local +16:14 layout: HeaderLayout (const)
+  callee +17:5 pushAll -> @pushAll
+  callee +17:20 layoutDefinition -> @layoutDefinition
+function layoutDefinition(table: TypeTable, layout: HeaderLayout): string[] -> @layoutDefinition
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cStructName nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0 nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1 nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2 nish_array_grow nish_str_concat nish_str_from_i32 pushAll
+  pointer table: size=248 writesThrough=false captured=false passedTo=layoutDefinition$arrow0#1 layoutDefinition$arrow1#1
+  pointer layout: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 info: StructInfo (const)
+  local +1:9 name: string (const)
+  callee +1:16 cStructName -> @cStructName
+  local +2:9 types: string[] (const)
+  callee +2:17 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow0
+  callee +2:40 cLayoutFieldType -> @cLayoutFieldType
+  local +3:9 lines: string[] (const)
+  callee +4:3 pushAll -> @pushAll
+  callee +6:5 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow1
+  callee +6:28 layoutMember -> @layoutMember
+  callee +6:41 cLayoutFieldType -> @cLayoutFieldType
+  callee +6:69 cNameBeside -> @cNameBeside
+  callee +12:3 pushAll -> @pushAll
+  callee +14:5 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.23.layoutDefinition$arrow2
+  callee +14:28 layoutOffsetAssert -> @layoutOffsetAssert
+  callee +14:53 cNameBeside -> @cNameBeside
+function layoutMember(type: string, field: string, length: i32): string -> @layoutMember
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: nish_str_concat nish_str_from_i32 spaceAfter
+  stackSites=0 stackLocals=0
+  callee +0:15 spaceAfter -> @spaceAfter
+function layoutOffsetAssert(name: string, field: string, offset: i32): string -> @layoutOffsetAssert
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
+  stackSites=0 stackLocals=0
+function cLayoutFieldType(table: TypeTable, field: FieldInfo): string -> @cLayoutFieldType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cFieldType cStructName nish_str_concat
+  pointer table: size=248 writesThrough=false captured=false passedTo=cFieldType#0
+  pointer field: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 nested: StructInfo | null (const)
+  callee +1:38 cStructName -> @cStructName
+  callee +1:69 cFieldType -> @cFieldType
 function structDefinitions(compilation: Compilation): string[] -> @structDefinitions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: compilation
@@ -4262,44 +4345,44 @@ function structDefinitions(compilation: Compilation): string[] -> @structDefinit
   local +2:9 files: string[] (const)
   local +3:14 unit: ModuleUnit (const)
   local +4:16 info: StructInfo (const)
-  local +15:9 lines: string[] (const)
-  local +19:9 vectored: StringSet (const)
-  callee +19:20 structsHoldingVectors -> @structsHoldingVectors
-  local +20:9 layouts: StringSet (const)
-  callee +20:19 structsHoldingLayouts -> @structsHoldingLayouts
-  local +25:14 info: StructInfo (const)
-  callee +26:26 cStructName -> @cStructName
-  local +29:9 clauses: string[] (const)
-  callee +29:19 map<StructInfo, string, implementsClause> -> @nish.map$$StructInfo$str$fn.16.implementsClause
-  local +30:7 i: i32 (let)
-  local +32:11 info: StructInfo (const)
-  local +33:11 file: string (const)
-  local +34:11 ifaces: string (const)
-  local +35:11 kind: string (const)
-  local +36:11 cName: string (const)
-  callee +36:19 cStructName -> @cStructName
-  callee +41:9 isCollectionStruct -> @isCollectionStruct
-  callee +51:9 isSecretStruct -> @isSecretStruct
-  callee +61:9 secretFieldOf -> @secretFieldOf
-  callee +72:9 StringSet.has -> @StringSet.has
-  callee +82:9 StringSet.has -> @StringSet.has
-  callee +93:9 holdsLink -> @holdsLink
-  local +108:11 types: string[] (const)
-  callee +108:19 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.24.structDefinitions$arrow0
-  callee +108:42 cFieldType -> @cFieldType
-  local +109:16 f: FieldInfo (const)
-  local +110:13 t: string (const)
-  callee +110:17 cFieldType -> @cFieldType
-  local +112:13 name: string (const)
-  callee +112:20 cNameBeside -> @cNameBeside
-  local +116:13 note: string (const)
-  callee +117:9 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +118:9 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +119:9 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee +119:23 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +120:9 TypeTable.enumStrings -> @TypeTable.enumStrings
-  callee +122:31 tsKeyword -> @tsKeyword
-  callee +124:27 spaceAfter -> @spaceAfter
+  local +14:9 lines: string[] (const)
+  local +18:9 vectored: StringSet (const)
+  callee +18:20 structsHoldingVectors -> @structsHoldingVectors
+  local +19:9 layouts: StringSet (const)
+  callee +19:19 structsHoldingLayouts -> @structsHoldingLayouts
+  local +24:14 info: StructInfo (const)
+  callee +25:26 cStructName -> @cStructName
+  local +28:9 clauses: string[] (const)
+  callee +28:19 map<StructInfo, string, implementsClause> -> @nish.map$$StructInfo$str$fn.16.implementsClause
+  local +29:7 i: i32 (let)
+  local +31:11 info: StructInfo (const)
+  local +32:11 file: string (const)
+  local +33:11 ifaces: string (const)
+  local +34:11 kind: string (const)
+  local +35:11 cName: string (const)
+  callee +35:19 cStructName -> @cStructName
+  callee +40:9 isCollectionStruct -> @isCollectionStruct
+  callee +50:9 isSecretStruct -> @isSecretStruct
+  callee +60:9 secretFieldOf -> @secretFieldOf
+  callee +71:9 StringSet.has -> @StringSet.has
+  callee +81:9 StringSet.has -> @StringSet.has
+  callee +92:9 holdsLink -> @holdsLink
+  local +107:11 types: string[] (const)
+  callee +107:19 map<FieldInfo, string, (f) => ...> -> @nish.map$$FieldInfo$str$fn.24.structDefinitions$arrow0
+  callee +107:42 cFieldType -> @cFieldType
+  local +108:16 f: FieldInfo (const)
+  local +109:13 t: string (const)
+  callee +109:17 cFieldType -> @cFieldType
+  local +111:13 name: string (const)
+  callee +111:20 cNameBeside -> @cNameBeside
+  local +115:13 note: string (const)
+  callee +116:9 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +117:9 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +118:9 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +118:23 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +119:9 TypeTable.enumStrings -> @TypeTable.enumStrings
+  callee +121:31 tsKeyword -> @tsKeyword
+  callee +123:27 spaceAfter -> @spaceAfter
 function prototypeComment(table: TypeTable, fn: ExternalFunction): string -> @prototypeComment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cAliasReason cFunctionName elementNotes nish_str_concat tsSignatureLine
@@ -4323,10 +4406,10 @@ function headerSymbols(compilation: Compilation, fns: ExternalFunction[]): strin
   callee +2:9 cPrototype -> @cPrototype
 function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFile: string): string -> @generateHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via resultDefinitions
+  sharedWrite: via layoutDefinitions
   escaping: outFile
-  calls: banner cPrototype describedStructs enumDefinitions guardStem nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq prototypeComment pushAll resultDefinitions structDefinitions tsSignatureLine
-  pointer compilation: size=344 writesThrough=true captured=true passedTo=banner#0 enumDefinitions#0 structDefinitions#0 describedStructs#0
+  calls: banner cPrototype describedStructs enumDefinitions guardStem layoutDefinitions nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq prototypeComment pushAll resultDefinitions structDefinitions tsSignatureLine
+  pointer compilation: size=344 writesThrough=true captured=true passedTo=banner#0 enumDefinitions#0 layoutDefinitions#0 structDefinitions#0 describedStructs#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=enumDefinitions#1 resultDefinitions#1
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
@@ -4337,22 +4420,50 @@ function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFi
   callee +54:3 pushAll -> @pushAll
   callee +54:18 enumDefinitions -> @enumDefinitions
   callee +55:3 pushAll -> @pushAll
-  callee +55:18 structDefinitions -> @structDefinitions
-  callee +57:3 pushAll -> @pushAll
-  callee +57:18 resultDefinitions -> @resultDefinitions
-  callee +57:48 describedStructs -> @describedStructs
-  local +61:7 lastPath: string (let)
-  local +62:7 anyModule: boolean (let)
-  local +63:14 fn: ExternalFunction (const)
-  callee +72:9 tsSignatureLine -> @tsSignatureLine
-  local +81:11 proto: string (const)
-  callee +81:19 cPrototype -> @cPrototype
-  callee +84:9 tsSignatureLine -> @tsSignatureLine
-  callee +88:16 prototypeComment -> @prototypeComment
+  callee +55:18 layoutDefinitions -> @layoutDefinitions
+  callee +56:3 pushAll -> @pushAll
+  callee +56:18 structDefinitions -> @structDefinitions
+  callee +58:3 pushAll -> @pushAll
+  callee +58:18 resultDefinitions -> @resultDefinitions
+  callee +58:48 describedStructs -> @describedStructs
+  local +62:7 lastPath: string (let)
+  local +63:7 anyModule: boolean (let)
+  local +64:14 fn: ExternalFunction (const)
+  callee +73:9 tsSignatureLine -> @tsSignatureLine
+  local +82:11 proto: string (const)
+  callee +82:19 cPrototype -> @cPrototype
+  callee +85:9 tsSignatureLine -> @tsSignatureLine
+  callee +89:16 prototypeComment -> @prototypeComment
 function (iface) => ...(iface: StructInfo): string -> @implementsClause$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer iface: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function (f) => ...(f: FieldInfo, table: TypeTable): string -> @layoutDefinition$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cLayoutFieldType
+  pointer f: size=120 writesThrough=false captured=false passedTo=cLayoutFieldType#1
+  pointer table: size=248 writesThrough=false captured=false passedTo=cLayoutFieldType#0
+  stackSites=0 stackLocals=0
+  callee +0:40 cLayoutFieldType -> @cLayoutFieldType
+function (f) => ...(f: FieldInfo, table: TypeTable, types: string[]): string -> @layoutDefinition$arrow1
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cLayoutFieldType cNameBeside layoutMember
+  pointer f: size=120 writesThrough=false captured=false passedTo=cLayoutFieldType#1
+  pointer table: size=248 writesThrough=false captured=false passedTo=cLayoutFieldType#0
+  pointer types: size=0 writesThrough=false captured=false passedTo=cNameBeside#1
+  stackSites=0 stackLocals=0
+  callee +0:28 layoutMember -> @layoutMember
+  callee +0:41 cLayoutFieldType -> @cLayoutFieldType
+  callee +0:69 cNameBeside -> @cNameBeside
+function (f) => ...(f: FieldInfo, name: string, types: string[]): string -> @layoutDefinition$arrow2
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: cNameBeside layoutOffsetAssert
+  pointer f: size=120 writesThrough=false captured=false
+  pointer types: size=0 writesThrough=false captured=false passedTo=cNameBeside#1
+  stackSites=0 stackLocals=0
+  callee +0:28 layoutOffsetAssert -> @layoutOffsetAssert
+  callee +0:53 cNameBeside -> @cNameBeside
 function (f) => ...(f: FieldInfo, table: TypeTable): string -> @structDefinitions$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cFieldType

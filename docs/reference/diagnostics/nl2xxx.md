@@ -14263,7 +14263,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it
+…: a C struct layout stays in the module that declares it, and only a C header describes one, never a `.d.ts`, a wasm module or an N-API binding
 ```
 
 ## NL2757

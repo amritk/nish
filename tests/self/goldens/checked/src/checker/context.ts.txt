@@ -4158,10 +4158,11 @@ struct SwitchFrame (class) size=32 align=8 exported
   field outer: Scope index=2 offset=16
   field tested: Local[] index=3 offset=24
   constructor -> @SwitchFrame.constructor
-struct ExportedLayoutUse (class) size=24 align=8 exported
+struct ExportedLayoutUse (class) size=32 align=8 exported
   field type: i32 index=0 offset=0
   field position: string index=1 offset=8
   field node: Node index=2 offset=16
+  field foreign: boolean index=3 offset=24
   constructor -> @ExportedLayoutUse.constructor
 struct LoopFlow (class) size=192 align=8 exported
   field stmt: Node index=0 offset=0
@@ -4290,10 +4291,10 @@ function SwitchFrame.constructor(this: SwitchFrame, locals: Local[], outer: Scop
   pointer locals: size=0 writesThrough=true captured=true
   pointer outer: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function ExportedLayoutUse.constructor(this: ExportedLayoutUse, type: i32, position: string, node: Node): void -> @ExportedLayoutUse.constructor [exported constructor]
+function ExportedLayoutUse.constructor(this: ExportedLayoutUse, type: i32, position: string, node: Node, foreign: boolean): void -> @ExportedLayoutUse.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: node position type
-  pointer this: size=24 writesThrough=true captured=false
+  escaping: foreign node position type
+  pointer this: size=32 writesThrough=true captured=false
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function LoopFlow.constructor(this: LoopFlow, stmt: Node, kind: string, scope: Scope, errors: i32): void -> @LoopFlow.constructor [exported constructor]
@@ -4309,7 +4310,7 @@ function CheckContext.constructor(this: CheckContext, table: TypeTable, program:
   calls: FunctionBindings.constructor Local.constructor StringMap.constructor StringSet.constructor nish_alloc_struct
   pointer this: size=464 writesThrough=true captured=false
   pointer table: size=248 writesThrough=true captured=true
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer sink: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:25 new StringSet -> @StringSet.constructor

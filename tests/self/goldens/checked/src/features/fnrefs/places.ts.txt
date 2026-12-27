@@ -4257,7 +4257,7 @@ function RefModule.constructor(this: RefModule, program: CheckedProgram, ctx: Ch
   escaping: ctx file nodeCount parents program
   calls: ParentTable.link copiedBody
   pointer this: size=40 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer ctx: size=464 writesThrough=true captured=true
   pointer file: size=40 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true passedTo=ParentTable.link#0
@@ -4287,7 +4287,7 @@ function RefPass.constructor(this: RefPass, table: TypeTable, first: CheckedProg
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=240 writesThrough=true captured=false
   pointer table: size=248 writesThrough=true captured=true
-  pointer first: size=1120 writesThrough=true captured=true
+  pointer first: size=1128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:17 new StringMap -> @StringMap.constructor
 function RefPass.refType(this: RefPass, node: Node): i32 -> @RefPass.refType [method]
@@ -4704,7 +4704,7 @@ function RefPass.enter(this: RefPass, program: CheckedProgram, module: i32, sig:
   sharedWrite: +0:5
   escaping: module program sig
   pointer this: size=240 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer sig: size=344 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +4:9 instance: Instantiation | null (let)
@@ -5090,7 +5090,7 @@ function shapeReferenceCalls(program: CheckedProgram, written: boolean): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -12:7 s: i32 (let)
   local -10:11 call: Node (const)

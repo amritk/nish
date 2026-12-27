@@ -4230,7 +4230,7 @@ function TieWalk.constructor(this: TieWalk, program: CheckedProgram, table: Type
   escaping: body built out program table
   calls: Group.constructor nish_alloc_struct
   pointer this: size=88 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer table: size=248 writesThrough=true captured=true
   pointer out: size=0 writesThrough=true captured=true
   pointer body: size=40 writesThrough=true captured=true
@@ -4707,7 +4707,7 @@ function hasUsing(node: Node): boolean -> @hasUsing
 function buildsHandle(program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean -> @buildsHandle
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: signatureHandle
-  pointer program: size=1120 writesThrough=false captured=false passedTo=signatureHandle#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=signatureHandle#0
   pointer table: size=248 writesThrough=false captured=false passedTo=signatureHandle#1
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4717,7 +4717,7 @@ function handleTies(program: CheckedProgram, table: TypeTable): HandleFinding[] 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.enterInstance
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FunctionSig.body FunctionSig.definedIn TieWalk.constructor buildsHandle checkReturns checkUsings checkWrites hasUsing namesHandle settleTies
-  pointer program: size=1120 writesThrough=true captured=true passedTo=namesHandle#0 buildsHandle#0 CheckedProgram.enterInstance#0 TieWalk.constructor#1 CheckedProgram.leaveInstance#0
+  pointer program: size=1128 writesThrough=true captured=true passedTo=namesHandle#0 buildsHandle#0 CheckedProgram.enterInstance#0 TieWalk.constructor#1 CheckedProgram.leaveInstance#0
   pointer table: size=248 writesThrough=true captured=true passedTo=buildsHandle#1 TieWalk.constructor#2
   stackSites=1 stackLocals=1
   local +0:9 out: HandleFinding[] (const)

@@ -4201,6 +4201,10 @@ struct TypedView (class) size=32 align=8 exported
   field cElem: string index=2 offset=16
   field napiType: string index=3 offset=24
   constructor -> @TypedView.constructor
+struct HeaderLayout (class) size=16 align=8 exported
+  field unit: ModuleUnit index=0 offset=0
+  field info: StructInfo index=1 offset=8
+  constructor -> @HeaderLayout.constructor
 struct HeaderEnum (class) size=16 align=8 exported
   field info: EnumInfo index=0 offset=0
   field unit: ModuleUnit index=1 offset=8
@@ -4385,24 +4389,101 @@ function structsHoldingVectors(compilation: Compilation): StringSet -> @structsH
   local +10:20 field: FieldInfo (const)
   callee +11:15 holdsVector -> @holdsVector
   callee +12:13 StringSet.add -> @StringSet.add
-function structsHoldingLayouts(compilation: Compilation): StringSet -> @structsHoldingLayouts [exported]
+function HeaderLayout.constructor(this: HeaderLayout, unit: ModuleUnit, info: StructInfo): void -> @HeaderLayout.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: info unit
+  pointer this: size=16 writesThrough=true captured=false
+  pointer unit: size=120 writesThrough=true captured=true
+  pointer info: size=224 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function headerLayouts(compilation: Compilation): HeaderLayout[] -> @headerLayouts [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via addLayout
+  calls: StringSet.constructor StringSet.has addLayout exportedRecords
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=exportedRecords#0
+  stackSites=1 stackLocals=1
+  local +0:9 out: HeaderLayout[] (const)
+  local +1:9 reached: StringSet (const)
+  callee +1:19 exportedRecords -> @exportedRecords
+  local +2:9 seen: StringSet (const)
+  callee +2:16 new StringSet -> @StringSet.constructor
+  local +3:14 unit: ModuleUnit (const)
+  local +4:16 info: StructInfo (const)
+  callee +5:57 StringSet.has -> @StringSet.has
+  callee +6:9 addLayout -> @addLayout
+function addLayout(unit: ModuleUnit, info: StructInfo, seen: StringSet, out: HeaderLayout[]): void -> @addLayout
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: HeaderLayout.constructor StringSet.add addLayout nish_alloc_struct nish_array_grow
+  pointer unit: size=120 writesThrough=true captured=true passedTo=addLayout#0 HeaderLayout.constructor#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=HeaderLayout.constructor#2
+  pointer seen: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 addLayout#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=addLayout#3
+  stackSites=0 stackLocals=0
+  callee -9:8 StringSet.add -> @StringSet.add
+  local -6:14 field: FieldInfo (const)
+  local -5:11 nested: StructInfo | null (const)
+  callee -3:7 addLayout -> @addLayout
+  callee +0:12 new HeaderLayout -> @HeaderLayout.constructor
+function exportedRecords(compilation: Compilation): StringSet -> @exportedRecords
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
-  calls: StringSet.add StringSet.constructor StringSet.has holdsRecordIn nish_alloc_struct
+  calls: StringSet.constructor StringSet.has addRecordsIn nish_alloc_struct nish_str_eq
   pointer compilation: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
-  local +1:9 held: StringSet (const)
-  callee +1:16 new StringSet -> @StringSet.constructor
+  local +1:9 reached: StringSet (const)
+  callee +1:19 new StringSet -> @StringSet.constructor
   local +2:14 unit: ModuleUnit (const)
-  local +3:16 info: StructInfo (const)
-  callee +5:9 StringSet.add -> @StringSet.add
-  local +9:7 grew: boolean (let)
-  local +12:16 unit: ModuleUnit (const)
-  local +13:18 info: StructInfo (const)
-  callee +14:13 StringSet.has -> @StringSet.has
-  local +17:20 field: FieldInfo (const)
-  callee +18:15 holdsRecordIn -> @holdsRecordIn
-  callee +19:13 StringSet.add -> @StringSet.add
+  local +3:11 program: CheckedProgram (const)
+  local +7:16 use: ExportedLayout (const)
+  callee +8:7 addRecordsIn -> @addRecordsIn
+  local +11:7 grew: boolean (let)
+  local +14:16 unit: ModuleUnit (const)
+  local +15:18 info: StructInfo (const)
+  callee +16:14 StringSet.has -> @StringSet.has
+  local +19:20 field: FieldInfo (const)
+  callee +20:15 addRecordsIn -> @addRecordsIn
+function addRecordsIn(table: TypeTable, t: i32, reached: StringSet): boolean -> @addRecordsIn
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via addRecordsIn
+  escaping: t
+  calls: StringSet.add TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf addRecordsIn
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 addRecordsIn#0 TypeTable.refOf#0 addRecordsIn#0 TypeTable.refOf#0 addRecordsIn#0 TypeTable.okOf#0 addRecordsIn#0 TypeTable.errOf#0 TypeTable.symbolOf#0
+  pointer reached: size=8 writesThrough=false captured=false passedTo=addRecordsIn#2 addRecordsIn#2 addRecordsIn#2 addRecordsIn#2 StringSet.add#0
+  stackSites=0 stackLocals=0
+  callee +0:11 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +2:14 addRecordsIn -> @addRecordsIn
+  callee +2:34 TypeTable.refOf -> @TypeTable.refOf
+  callee +4:14 addRecordsIn -> @addRecordsIn
+  callee +4:34 TypeTable.refOf -> @TypeTable.refOf
+  local +6:13 ok: boolean (const)
+  callee +6:18 addRecordsIn -> @addRecordsIn
+  callee +6:38 TypeTable.okOf -> @TypeTable.okOf
+  callee +7:14 addRecordsIn -> @addRecordsIn
+  callee +7:34 TypeTable.errOf -> @TypeTable.errOf
+  callee +10:14 StringSet.add -> @StringSet.add
+  callee +10:26 TypeTable.symbolOf -> @TypeTable.symbolOf
+function structsHoldingLayouts(compilation: Compilation): StringSet -> @structsHoldingLayouts [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  calls: StringSet.add StringSet.constructor StringSet.has exportedRecords holdsRecordIn nish_alloc_struct
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=exportedRecords#0
+  stackSites=0 stackLocals=0
+  local +0:9 table: TypeTable (const)
+  local +1:9 defined: StringSet (const)
+  callee +1:19 exportedRecords -> @exportedRecords
+  local +2:9 held: StringSet (const)
+  callee +2:16 new StringSet -> @StringSet.constructor
+  local +3:14 unit: ModuleUnit (const)
+  local +4:16 info: StructInfo (const)
+  callee +5:27 StringSet.has -> @StringSet.has
+  callee +6:9 StringSet.add -> @StringSet.add
+  local +10:7 grew: boolean (let)
+  local +13:16 unit: ModuleUnit (const)
+  local +14:18 info: StructInfo (const)
+  callee +15:13 StringSet.has -> @StringSet.has
+  local +18:20 field: FieldInfo (const)
+  callee +19:15 holdsRecordIn -> @holdsRecordIn
+  callee +20:13 StringSet.add -> @StringSet.add
 function holdsRecordIn(table: TypeTable, t: i32, held: StringSet): boolean -> @holdsRecordIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
@@ -4542,12 +4623,12 @@ function describedStructs(compilation: Compilation): StructInfo[] -> @describedS
   callee +2:19 structsHoldingLayouts -> @structsHoldingLayouts
   local +3:14 unit: ModuleUnit (const)
   local +4:16 info: StructInfo (const)
-  callee +8:9 StringSet.has -> @StringSet.has
-  callee +9:9 isCollectionStruct -> @isCollectionStruct
-  callee +10:9 isSecretStruct -> @isSecretStruct
-  callee +11:9 secretFieldOf -> @secretFieldOf
-  callee +12:9 StringSet.has -> @StringSet.has
-  callee +13:9 holdsLink -> @holdsLink
+  callee +9:9 StringSet.has -> @StringSet.has
+  callee +10:9 isCollectionStruct -> @isCollectionStruct
+  callee +11:9 isSecretStruct -> @isSecretStruct
+  callee +12:9 secretFieldOf -> @secretFieldOf
+  callee +13:9 StringSet.has -> @StringSet.has
+  callee +14:9 holdsLink -> @holdsLink
 function cResultName(table: TypeTable, t: i32): string -> @cResultName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
@@ -4779,8 +4860,8 @@ function cNameClashes(table: TypeTable, declared: ExternalFunction[]): ExternalF
 function acceptsSidecars(compilation: Compilation, fns: ExternalFunction[], cDeclared: ExternalFunction[]): boolean -> @acceptsSidecars [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportUninstantiated
-  calls: DiagnosticSink.report StringSet.add StringSet.constructor StringSet.has cFunctionName cNameClashes hasFunctionParameter nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 refuseBuilders refuseHeaderNameClashes refuseStringEnums refuseUnions reportUninstantiated sigNameNode src_interop_abi$.clashMessage
-  pointer compilation: size=344 writesThrough=true captured=true passedTo=reportUninstantiated#0 reportUninstantiated#0 reportUninstantiated#0 refuseUnions#0 refuseBuilders#0 refuseStringEnums#0 refuseHeaderNameClashes#0
+  calls: DiagnosticSink.report StringSet.add StringSet.constructor StringSet.has cFunctionName cNameClashes hasFunctionParameter nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 refuseBuilders refuseHeaderNameClashes refuseLayouts refuseStringEnums refuseUnions reportUninstantiated sigNameNode src_interop_abi$.clashMessage
+  pointer compilation: size=344 writesThrough=true captured=true passedTo=reportUninstantiated#0 reportUninstantiated#0 reportUninstantiated#0 refuseUnions#0 refuseBuilders#0 refuseLayouts#0 refuseStringEnums#0 refuseHeaderNameClashes#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=refuseUnions#1 refuseBuilders#1 refuseStringEnums#1 refuseHeaderNameClashes#1
   pointer cDeclared: size=0 writesThrough=false captured=false passedTo=cNameClashes#1
   stackSites=2 stackLocals=2
@@ -4810,18 +4891,19 @@ function acceptsSidecars(compilation: Compilation, fns: ExternalFunction[], cDec
   local +68:9 laysOut: boolean (const)
   callee +69:8 refuseUnions -> @refuseUnions
   callee +72:8 refuseBuilders -> @refuseBuilders
-  callee +75:8 refuseStringEnums -> @refuseStringEnums
-  callee +78:38 refuseHeaderNameClashes -> @refuseHeaderNameClashes
-  local +83:9 clashes: ExternalFunction[] (const)
-  callee +83:19 cNameClashes -> @cNameClashes
-  local +84:7 i: i32 (let)
-  local +86:11 first: FunctionSig (const)
-  local +87:11 second: ExternalFunction (const)
-  local +88:11 at: Node (const)
-  callee +88:16 sigNameNode -> @sigNameNode
-  callee +89:5 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +93:7 clashMessage -> @src_interop_abi$.clashMessage
-  callee +93:61 cFunctionName -> @cFunctionName
+  callee +75:71 refuseLayouts -> @refuseLayouts
+  callee +78:8 refuseStringEnums -> @refuseStringEnums
+  callee +81:38 refuseHeaderNameClashes -> @refuseHeaderNameClashes
+  local +86:9 clashes: ExternalFunction[] (const)
+  callee +86:19 cNameClashes -> @cNameClashes
+  local +87:7 i: i32 (let)
+  local +89:11 first: FunctionSig (const)
+  local +90:11 second: ExternalFunction (const)
+  local +91:11 at: Node (const)
+  callee +91:16 sigNameNode -> @sigNameNode
+  callee +92:5 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +96:7 clashMessage -> @src_interop_abi$.clashMessage
+  callee +96:61 cFunctionName -> @cFunctionName
 function refuseHeaderNameClashes(compilation: Compilation, fns: ExternalFunction[]): boolean -> @refuseHeaderNameClashes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Map$str$str.set
@@ -4919,6 +5001,17 @@ function refuseBuilders(compilation: Compilation, fns: ExternalFunction[]): bool
   callee +16:14 sigNameNode -> @sigNameNode
   callee +17:3 DiagnosticSink.report -> @DiagnosticSink.report
   callee +21:67 TypeTable.typeName -> @TypeTable.typeName
+function refuseLayouts(compilation: Compilation): boolean -> @refuseLayouts
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DiagnosticSink.report
+  calls: DiagnosticSink.report nish_str_eq
+  pointer compilation: size=344 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 ok: boolean (let)
+  local +1:14 unit: ModuleUnit (const)
+  local +2:11 program: CheckedProgram (const)
+  local +6:16 use: ExportedLayout (const)
+  callee +7:7 DiagnosticSink.report -> @DiagnosticSink.report
 function refuseStringEnums(compilation: Compilation, fns: ExternalFunction[]): boolean -> @refuseStringEnums
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
@@ -5185,6 +5278,6 @@ function (fn) => ...(fn: ExternalFunction): string -> @refuseHeaderNameClashes$a
   stackSites=0 stackLocals=0
   callee +0:39 cFunctionName -> @cFunctionName
 function (unit) => ...(unit: ModuleUnit): CheckedProgram -> @refuseBuilders$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1120
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1128
   pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0

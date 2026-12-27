@@ -2002,6 +2002,24 @@ export class DeferredConstraint {
   }
 }
 
+/**
+ * One exported use of a C struct layout that a C header can describe
+ * (`checkExportedLayouts` in `src/checker/annotations.ts`). `message` is the
+ * refusal an N-API build reports at `node`, since the checker does not know
+ * which sidecars the build writes.
+ */
+export class ExportedLayout {
+  type: i32
+  node: Node
+  message: string
+
+  constructor(type: i32, node: Node, message: string) {
+    this.type = type
+    this.node = node
+    this.message = message
+  }
+}
+
 /** One name brought in by `import { f, g as h } from "./m"`. */
 export class ImportBinding {
   /** Module specifier text: a relative path (`./math`) or a builtin module (`nish:fs`). */
@@ -2177,6 +2195,8 @@ export class CheckedProgram {
   functions: FunctionSig[]
   /** Source name -> index into `functions`, for every `export function`. */
   exports: StringMap
+  /** Every exported signature and field that names or holds a `declare class` with fields. */
+  exportedLayouts: ExportedLayout[]
   imports: ImportBinding[]
 
   /**
@@ -2692,6 +2712,7 @@ export class CheckedProgram {
     this.symbolPrefix = packageSymbolPrefix(packageName)
     this.functions = []
     this.exports = new StringMap()
+    this.exportedLayouts = []
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1

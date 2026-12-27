@@ -4139,6 +4139,7 @@ import hostTypeProblem from "../features/module-storage/host" -> function @hostT
 import ASYNC_RETURN_MESSAGE from "./annotations" -> const ASYNC_RETURN_MESSAGE
 import promiseArgument from "./annotations" -> function @promiseArgument
 import deferExportedLayout from "./annotations" -> function @deferExportedLayout
+import deferForeignLayout from "./annotations" -> function @deferForeignLayout
 import rejectForeignPointer from "./annotations" -> function @rejectForeignPointer
 import resolveType from "./annotations" -> function @resolveType
 import annotationSpelling from "./arrays" -> function @annotationSpelling
@@ -4193,8 +4194,8 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: owner sig
-  calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull collectOptional collectParamForm deferExportedLayout followsDefaultMessage functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 refuseMixedForms#0
+  calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull collectOptional collectParamForm deferExportedLayout deferForeignLayout followsDefaultMessage functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveType
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 refuseMixedForms#0
   pointer sig: size=344 writesThrough=true captured=true passedTo=collectOptional#1 collectParamForm#1 refuseMixedForms#1
   pointer list: size=40 writesThrough=false captured=false passedTo=collectParamForm#4 refuseMixedForms#2
   stackSites=0 stackLocals=0
@@ -4235,13 +4236,14 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   callee +108:38 TypeTable.isOpaque -> @TypeTable.isOpaque
   callee +108:57 TypeTable.stripNull -> @TypeTable.stripNull
   local +109:13 where: string (const)
-  callee +111:7 deferExportedLayout -> @deferExportedLayout
-  callee +113:9 isCompatOptional -> @isCompatOptional
-  callee +114:7 collectOptional -> @collectOptional
-  local +124:13 before: i32 (const)
-  callee +125:7 collectParamForm -> @collectParamForm
-  callee +126:7 nameLiftedFeature -> @nameLiftedFeature
-  callee +129:3 refuseMixedForms -> @refuseMixedForms
+  callee +112:9 deferForeignLayout -> @deferForeignLayout
+  callee +114:9 deferExportedLayout -> @deferExportedLayout
+  callee +117:9 isCompatOptional -> @isCompatOptional
+  callee +118:7 collectOptional -> @collectOptional
+  local +128:13 before: i32 (const)
+  callee +129:7 collectParamForm -> @collectParamForm
+  callee +130:7 nameLiftedFeature -> @nameLiftedFeature
+  callee +133:3 refuseMixedForms -> @refuseMixedForms
 function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type: i32, list: Node): void -> @collectParamForm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

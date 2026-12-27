@@ -1119,9 +1119,30 @@ A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
 [Interop](../../reference/language/result-and-error-handling.md#interop) for which `Result`s each host takes.
 
-An enum does not cross. A function that takes or returns a numeric enum is
-left out of the header and the typings, and each writes a comment naming
-the signature where the declaration would be. A string enum has no spelling in C or in the typings yet either,
+A numeric enum crosses to C. The header gives it a fixed-width `typedef` and a
+constant for each member, so `enum Kind { Leaf, Branch = 4 }` is:
+
+```c
+typedef int32_t Kind;
+enum {
+  Kind_Leaf = 0,
+  Kind_Branch = 4,
+};
+```
+
+C does not check the value it passes, so pass a member. The typings and the
+addon have no spelling for a numeric enum: a function that takes or returns
+one is left out of them, and each writes a comment naming the signature where
+the declaration would be.
+
+A `declare class` crosses to C as the struct it describes. The header defines
+the struct for an export that takes, returns or holds one, and asserts its size
+and the offset of every field, so a C compiler that lays it out differently
+stops there. A `struct Point *` a function returns is in Nish's arena: read it
+before you reset the arena, and never `free` it. Your C file cannot also include
+a header that defines a struct of the same name.
+
+A string enum has no spelling in C or in the typings yet,
 and a function that takes or returns one is refused under `--emit-header`,
 `--emit-dts`, `--emit-napi` and `--emit-napi-async`:
 
@@ -1863,10 +1884,11 @@ A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
 `stamp`. The class has fields and nothing else: no initialiser, no method or
-constructor, no `readonly`, no `extends`, no `export` (NL2746). It cannot
-appear in an exported function's or class's signature, nor can any type that
-holds one (a `Result`, an array, a generic instance or a class with such a
-field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
+constructor, no `readonly`, no `extends`, no `export` (NL2746). An exported
+function or class may name it, or a type that holds it, and
+[the C header defines the struct](#c). JavaScript has no struct to
+read, so a build that writes `--emit-dts` or `--emit-napi` refuses that
+signature (NL2756). A `CPtr` field is the
 target's pointer, four bytes under `--profile wasi`. A build a web page loads
 (freestanding wasm, or one that writes `--emit-dts`) has no C to lend a struct
 to and refuses a `declare class` (NL2757). Any other field type is refused,

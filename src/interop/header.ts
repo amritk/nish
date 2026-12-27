@@ -34,6 +34,8 @@ import {
   guardStem,
   HeaderEnum,
   headerEnums,
+  HeaderLayout,
+  headerLayouts,
   holdsLink,
   POS_RETURN,
   pushAll,
@@ -44,7 +46,7 @@ import {
   tsKeyword,
   tsSignatureLine,
 } from "./abi"
-import { CheckedProgram, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
+import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
 import { isCollectionStruct } from "../checker/generics"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { K_ARRAY, TypeTable } from "../checker/types"
@@ -148,8 +150,68 @@ const enumDefinition = (e: HeaderEnum): string[] => {
 }
 
 /**
+ * `struct <Name> { ... };` for every `declare class` an export reaches, each
+ * with an assertion on its size and on every offset: the module was compiled
+ * against this layout, so a host built for another is told at compile time.
+ */
+const layoutDefinitions = (compilation: Compilation): string[] => {
+  const lines: string[] = []
+  const layouts = headerLayouts(compilation)
+  if (layouts.length === 0) {
+    return lines
+  }
+  lines.push("")
+  lines.push("/* C structs, each declared as a `declare class`. Compiling this header")
+  lines.push(" * checks the size and every offset against the compiled code. A header that")
+  lines.push(" * defines one of them too cannot be included beside this one. */")
+  lines.push("#if defined(__cplusplus)")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) static_assert(c, m)")
+  lines.push("#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) _Static_assert(c, m)")
+  lines.push("#else")
+  lines.push("#define NISH_LAYOUT_ASSERT(c, m) /* pre-C11: no static assertion available */")
+  lines.push("#endif")
+  for (const layout of layouts) {
+    pushAll(lines, layoutDefinition(compilation.table, layout))
+  }
+  return lines
+}
+
+const layoutDefinition = (table: TypeTable, layout: HeaderLayout): string[] => {
+  const info = layout.info
+  const name = cStructName(info.symbol)
+  const types = info.fields.map((f) => cLayoutFieldType(table, f))
+  const lines = ["", `/* ${layout.unit.name}: declare class ${info.name} */`, `struct ${name} {`]
+  pushAll(
+    lines,
+    info.fields.map((f) => layoutMember(cLayoutFieldType(table, f), cNameBeside(f.name, types), f.cLength))
+  )
+  lines.push("};")
+  lines.push(
+    `NISH_LAYOUT_ASSERT(sizeof(struct ${name}) == ${info.size}, "struct ${name} is ${info.size} bytes");`
+  )
+  pushAll(
+    lines,
+    info.fields.map((f) => layoutOffsetAssert(name, cNameBeside(f.name, types), f.offset))
+  )
+  return lines
+}
+
+const layoutMember = (type: string, field: string, length: i32): string =>
+  `  ${type}${spaceAfter(type)}${field}${length >= 0 ? `[${length}]` : ""};`
+
+const layoutOffsetAssert = (name: string, field: string, offset: i32): string =>
+  `NISH_LAYOUT_ASSERT(offsetof(struct ${name}, ${field}) == ${offset}, "${name}.${field} is at ${offset}");`
+
+/** C spelling of a `declare class` field, whose nested struct is embedded where a class's is a pointer. */
+const cLayoutFieldType = (table: TypeTable, field: FieldInfo): string => {
+  const nested = field.nested
+  return nested !== null ? `struct ${cStructName(nested.symbol)}` : cFieldType(table, field.type)
+}
+
+/**
  * `struct <Name> { ... };` for every class and interface of every module but
- * a `declare class`:
+ * a `declare class` (`layoutDefinitions`):
  * forward declarations first (a field may point at a struct defined later),
  * then the bodies in module order. The fields are exactly the compiled
  * `%struct.<Name>` at natural alignment, which is clang's layout for the same
@@ -165,10 +227,9 @@ const structDefinitions = (compilation: Compilation): string[] => {
   const files: string[] = []
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
-      // A `declare class` is C's own struct, which no exported signature or
-      // exported field can name (`checkExportedLayouts`), so the header has
-      // no use for it and does not restate it. Nor does it name a handle
-      // class (WP89 S5a): no function the header declares takes or gives one.
+      // A `declare class` has its definition above when an export reaches it,
+      // and is not named here otherwise. Nor is a handle class (WP89 S5a): no
+      // function the header declares takes or gives one.
       if (info.origin === unit.source && !info.layout && !info.handle) {
         structs.push(info)
         files.push(unit.name)
@@ -240,8 +301,8 @@ const structDefinitions = (compilation: Compilation): string[] => {
       i = i + 1
       continue
     }
-    // A record holding a `declare class` names a struct its module keeps to
-    // itself and the header does not define, so it is opaque the same way.
+    // A record holding a `declare class` no export reaches names a struct the
+    // header does not define, so it is opaque the same way.
     if (layouts.has(info.symbol)) {
       lines.push(
         `/* ${file}: ${kind} ${info.name}, opaque: it holds a \`declare class\`, a C struct its module keeps to itself */`
@@ -378,6 +439,7 @@ export const generateHeader = (
   lines.push('extern "C" {')
   lines.push("#endif")
   pushAll(lines, enumDefinitions(compilation, fns))
+  pushAll(lines, layoutDefinitions(compilation))
   pushAll(lines, structDefinitions(compilation))
 
   pushAll(lines, resultDefinitions(table, fns, describedStructs(compilation)))

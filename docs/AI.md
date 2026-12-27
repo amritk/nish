@@ -1536,8 +1536,9 @@ export const main = (): i32 => {
   the caller must `free` is `CPtr | null`.
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
-  (NL2755). One with fields stays in its module, out of every exported
-  signature (NL2746, NL2756). One module may `export declare function` and an
+  (NL2755). One with fields is not itself exported (NL2746). An export may name
+  it for a C host (`--emit-header` defines the struct), not under `--emit-dts`,
+  `--emit-napi` or wasm (NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`

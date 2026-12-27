@@ -417,19 +417,114 @@ export const structsHoldingVectors = (compilation: Compilation): StringSet => {
   return held
 }
 
+/** A `declare class` the header defines, and the module that declares it. */
+export class HeaderLayout {
+  unit: ModuleUnit
+  info: StructInfo
+
+  constructor(unit: ModuleUnit, info: StructInfo) {
+    this.unit = unit
+    this.info = info
+  }
+}
+
 /**
- * The names of the `declare class` layouts (WP27 S4.1) and of every class and
- * interface that holds one anywhere, as `structsHoldingVectors` collects
- * vector holders. The checker refuses each in an exported signature or field
- * (`checkExportedLayouts`); the header still lists a module's other records,
- * and makes a holder opaque rather than spell a C struct it does not define.
+ * Every `declare class` an export names or holds, a nested one before the
+ * struct it is embedded in, as C needs. One that no export reaches is left
+ * out: a module's private `declare class timeval` restates libc's struct, and
+ * a header repeating it would not compile beside `<sys/time.h>`.
+ */
+export const headerLayouts = (compilation: Compilation): HeaderLayout[] => {
+  const out: HeaderLayout[] = []
+  const reached = exportedRecords(compilation)
+  const seen = new StringSet()
+  for (const unit of compilation.modules) {
+    for (const info of unit.checker.program.structList) {
+      if (info.layout && info.origin === unit.source && reached.has(info.symbol)) {
+        addLayout(unit, info, seen, out)
+      }
+    }
+  }
+  return out
+}
+
+const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: HeaderLayout[]): void => {
+  if (!seen.add(info.symbol)) {
+    return
+  }
+  for (const field of info.fields) {
+    const nested = field.nested
+    if (nested !== null) {
+      addLayout(unit, nested, seen, out)
+    }
+  }
+  out.push(new HeaderLayout(unit, info))
+}
+
+/** The names of the records behind each export that names or holds a `declare class`, that layout included. */
+const exportedRecords = (compilation: Compilation): StringSet => {
+  const table = compilation.table
+  const reached = new StringSet()
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    if (program.packageName !== ROOT_PACKAGE || program.source.host) {
+      continue
+    }
+    for (const use of program.exportedLayouts) {
+      addRecordsIn(table, use.type, reached)
+    }
+  }
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const unit of compilation.modules) {
+      for (const info of unit.checker.program.structList) {
+        if (!reached.has(info.symbol)) {
+          continue
+        }
+        for (const field of info.fields) {
+          if (addRecordsIn(table, field.type, reached)) {
+            grew = true
+          }
+        }
+      }
+    }
+  }
+  return reached
+}
+
+/** Adds every record `t` names, itself or inside it, to `reached`; true when one was new. */
+const addRecordsIn = (table: TypeTable, t: i32, reached: StringSet): boolean => {
+  switch (table.kindOf(t)) {
+    case K_ARRAY:
+      return addRecordsIn(table, table.refOf(t), reached)
+    case K_NULLABLE:
+      return addRecordsIn(table, table.refOf(t), reached)
+    case K_RESULT: {
+      const ok = addRecordsIn(table, table.okOf(t), reached)
+      return addRecordsIn(table, table.errOf(t), reached) || ok
+    }
+    case K_STRUCT:
+      return reached.add(table.symbolOf(t))
+    default:
+      return false
+  }
+}
+
+/**
+ * The names of the `declare class` layouts (WP27 S4.1) the header does not
+ * define, and of every class and interface that holds one anywhere, as
+ * `structsHoldingVectors` collects vector holders. No export reaches one
+ * (`headerLayouts`); the header still lists a module's private records, and
+ * makes such a holder opaque rather than spell a C struct it leaves out.
  */
 export const structsHoldingLayouts = (compilation: Compilation): StringSet => {
   const table = compilation.table
+  const defined = exportedRecords(compilation)
   const held = new StringSet()
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
-      if (info.layout) {
+      if (info.layout && !defined.has(info.symbol)) {
         held.add(info.symbol)
       }
     }
@@ -678,8 +773,9 @@ export const describedStructs = (compilation: Compilation): StructInfo[] => {
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
       // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
-      // nor does a `declare class`, which the header leaves out, or a record holding one.
+      // nor does a `declare class`, whose fields are C's, or a record holding one the header leaves out.
       if (
+        info.layout ||
         layouts.has(info.symbol) ||
         isCollectionStruct(info) ||
         isSecretStruct(info) ||
@@ -1315,6 +1411,9 @@ export const acceptsSidecars = (
   if (!refuseBuilders(compilation, fns)) {
     ok = false
   }
+  if ((opts.emitNapi.length > 0 || opts.emitNapiAsync.length > 0) && !refuseLayouts(compilation)) {
+    ok = false
+  }
   if (!refuseStringEnums(compilation, fns)) {
     ok = false
   }
@@ -1491,6 +1590,26 @@ const refuseBuilders = (compilation: Compilation, fns: ExternalFunction[]): bool
     `\`${fn.sig.sourceName}\` takes or answers a \`Builder\` (\`${table.typeName(type)}\`), which no host can make or free: export a function that answers its \`toString()\``
   )
   return false
+}
+
+/**
+ * Refuses, for an N-API build, each export that names or holds a `declare
+ * class`: the checker accepted it for a C header (`checkExportedLayouts`), and
+ * an addon has no JavaScript value for a C struct. True when there is none.
+ */
+const refuseLayouts = (compilation: Compilation): boolean => {
+  let ok = true
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    if (program.packageName !== ROOT_PACKAGE) {
+      continue
+    }
+    for (const use of program.exportedLayouts) {
+      compilation.sink.report(unit.source, use.node.start, use.node.end, use.message)
+      ok = false
+    }
+  }
+  return ok
 }
 
 /**
