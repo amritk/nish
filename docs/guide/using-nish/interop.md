@@ -1207,7 +1207,8 @@ does.
 
 - **A handle a function returns is yours.** Pass it to `Log_free` once. Nothing
   else closes it, and a second call closes it twice.
-- **A handle you pass is borrowed.** The function never closes it.
+- **A handle you pass stays yours,** unless the function keeps it in a handle it
+  makes or fills. Freeing that one closes both, so do not free the one you passed.
 - **`Log_free(NULL)` does nothing,** so a function that returns `Log | null`
   needs no test before the free.
 - **Free it before you reset the arena.** The object is in Nish's arena; only

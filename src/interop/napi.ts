@@ -875,7 +875,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  napi_async_work work;")
   lines.push("  napi_deferred deferred;")
   let i = 0
-  while (i < n) {
+  while (i < n && i < params.length) {
     const t = cType(table, sig.paramTypes[i], POS_PARAM, false)
     lines.push(`  ${t}${spaceAfter(t)}${params[i]};`)
     i = i + 1
@@ -889,7 +889,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
 
   const args: string[] = []
   i = 0
-  while (i < n) {
+  while (i < n && i < params.length) {
     args.push(`nish_w->${params[i]}`)
     i = i + 1
   }
@@ -959,7 +959,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     }
   }
   i = 0
-  while (i < p.readers.length) {
+  while (i < p.readers.length && i < params.length) {
     const what = `${jsName}: argument ${i + 1} (${sig.paramNames[i]})`
     pushReaderLines(lines, p.readers[i], params[i], i, what, FAIL_REJECT, table.json)
     i = i + 1
@@ -969,7 +969,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: out of memory`)};`)
   lines.push("  nish_w->deferred = nish_deferred;")
   i = 0
-  while (i < n) {
+  while (i < n && i < params.length) {
     const v = params[i]
     lines.push(`  nish_w->${v} = ${v};`)
     i = i + 1
@@ -1039,7 +1039,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
     )
   }
   let i = 0
-  while (i < p.readers.length) {
+  while (i < p.readers.length && i < params.length) {
     const what = `${name}: argument ${i + 1} (${sig.paramNames[i]})`
     pushReaderLines(lines, p.readers[i], params[i], i, what, mode, table.json)
     i = i + 1
@@ -1047,7 +1047,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
 
   const args: string[] = []
   i = 0
-  while (i < sig.paramNames.length) {
+  while (i < sig.paramNames.length && i < params.length) {
     args.push(params[i])
     i = i + 1
   }

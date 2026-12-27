@@ -1398,11 +1398,11 @@ export const cNamesBeside = (names: string[], types: string[]): string[] => {
     if (!isCReserved(name) && !isIncludedMacro(name) && types.indexOf(name) < 0) {
       return name
     }
-    let c = `${name}_`
-    while (!taken.add(c)) {
-      c = `${c}_`
+    let marks = 1
+    while (!taken.add(`${name}${"_".repeat(marks)}`)) {
+      marks = marks + 1
     }
-    return c
+    return `${name}${"_".repeat(marks)}`
   })
 }
 
