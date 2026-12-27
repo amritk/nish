@@ -1188,7 +1188,7 @@ export const reduceMessage = (
 
 /** What an arrow argument may capture, by the parameter it is given for. */
 export enum CaptureRule {
-  /** What an arrow argument may capture, by the parameter it is given for: nothing (`expose`, `exposeWith`). */
+  /** Nothing (`expose`, `exposeWith`). */
   None = 0,
   /** Any other function's parameter: the call runs the arrow, if at all, before it returns. */
   Call = 1,

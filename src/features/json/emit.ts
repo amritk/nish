@@ -142,9 +142,8 @@ import { numericConstant } from "../../codegen/ops"
 
 /** What one written function is for. */
 enum JsonPartKind {
-  /** Nothing written: no part was found. */
+  /** Writes nothing: the caller's own receiver, or no part found. */
   None = 0,
-  /** What one written function is for. */
   Decode = 1,
   DecodeArray = 2,
   New = 3,

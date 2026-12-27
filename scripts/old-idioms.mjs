@@ -480,7 +480,7 @@ const stemPrefixSites = (src, file) => {
   return found
 }
 
-/** The kind-consts families docs/wp95-adoption.md lists: `file prefix` lines between its markers. */
+/** The kind-consts families docs/wp95-adoption.md lists: `file prefix` or `file NAME` lines between its markers. */
 const readFamilies = (text) => {
   const begin = text.indexOf("<!-- kind-consts:begin -->")
   const end = text.indexOf("<!-- kind-consts:end -->")
@@ -605,12 +605,17 @@ const unusedKept = (kept, used) =>
     .filter(([key]) => !used.has(key))
     .map(([key, row]) => `:${row.line}: ${key} names no site: take the row out`)
 
-/** The kind-consts sites in a blanked source: each member of a family listed for `file`. */
+/**
+ * The kind-consts sites in a blanked source: each member of a family listed for
+ * `file`. A listed name that ends in `_` is a prefix; any other is one whole
+ * constant, for a family that shares its prefix with constants the file keeps.
+ */
 const kindConstSites = (src, file, families) => {
   const found = []
   for (const { prefix } of families.filter((f) => f.file === file)) {
+    const tail = prefix.endsWith("_") ? String.raw`[\w$]*` : ""
     const re = new RegExp(
-      String.raw`^(?:export\s+)?const\s+${prefix}[\w$]*\s*(?::\s*\w+\s*)?=\s*-?\d+\s*$`,
+      String.raw`^(?:export\s+)?const\s+${prefix}${tail}\s*(?::\s*\w+\s*)?=\s*-?\d+\s*$`,
       "gm"
     )
     for (const m of src.matchAll(re)) {
@@ -708,17 +713,21 @@ const planted = [
   /* 38 */ "const n8 = p || x !== null ? x : d // a disjunct: not nullish",
   /* 39 */ "for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) } // the index in a template: kept",
   /* 40 */ "for (let i = 0; i < xs.length; i++) { f(`${xs[i]}`) } // only the element in a template: counted",
+  /* 41 */ "const OTHER_A_KEPT = 3 // not the listed OTHER_A: not counted",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3, 35, 37],
   "index-loop": [6, 40],
-  "kind-consts": [9, 10],
+  "kind-consts": [9, 10, 11],
   "consecutive-loads": [12, 16],
   "stem-prefix": [19],
   "loop-push": [22, 23],
   "hand-builtin": [27, 29],
 }
-const plantedGot = scan(planted, blank(planted), plantedFile, [{ file: plantedFile, prefix: "KIND_" }])
+const plantedGot = scan(planted, blank(planted), plantedFile, [
+  { file: plantedFile, prefix: "KIND_" },
+  { file: plantedFile, prefix: "OTHER_A" },
+])
 const selfTestProblems = RULES.flatMap((rule) => {
   const got = plantedGot[rule].map((s) => s.line).join(",")
   const want = plantedWant[rule].join(",")

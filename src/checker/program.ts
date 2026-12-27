@@ -507,7 +507,7 @@ export class FunctionSig {
 
 /** What `CheckedProgram.switchCoverage` records of a `switch`. */
 export enum SwitchCover {
-  /** Not a `switch` on a union's discriminant. */
+  /** Not a `switch`, or one the checker has not reached. */
   None = 0,
   /** Every instantiation's labels name each tag its union discriminant can hold, and there is no `default`. */
   Covered = 1,
@@ -2648,7 +2648,7 @@ export class CheckedProgram {
   /**
    * A `switch` statement's node id -> whether its labels name every tag its
    * union discriminant can hold, with no `default` (`SwitchCover.Covered`), or not
-   * (`SwitchCover.Open`), or `0` before the checker reaches it. A generic's body is
+   * (`SwitchCover.Open`), or `SwitchCover.None` before the checker reaches it. A generic's body is
    * checked once per instantiation, and one that leaves a tag out marks the
    * switch open for every instantiation: the emitter's `unreachable` default
    * is written only where no instantiation can reach it.

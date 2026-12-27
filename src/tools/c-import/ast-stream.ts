@@ -126,7 +126,7 @@ export class AstStream {
     return false
   }
 
-  /** Moves to the next declaration: one of the `AST_` answers. */
+  /** Moves to the next declaration: an `AstNext`. */
   next(): AstNext {
     const first = !this.entered
     if (first) {

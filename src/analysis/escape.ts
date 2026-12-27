@@ -2345,7 +2345,7 @@ export const holdsLocal = (list: Local[], local: Local): boolean => {
 
 /** Why a loop's passes, or a `using a = arena()` block, are not scoped, for the arena-loop diagnostic. */
 export enum ScopeBar {
-  /** Why a loop's passes are not scoped, for the arena-loop diagnostic. */
+  /** Nothing refused the scope. */
   Nothing = 0,
   /** An allocation of the pass is stored into memory (`at`). */
   LoopStored = 1,

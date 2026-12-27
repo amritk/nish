@@ -771,7 +771,7 @@ export class DirtMark {
   ctor: string
   /** `ctor` resolved in the table being propagated, or `null` (`FactGraph`). */
   ctorFacts: FunctionFacts | null
-  /** A `COMPOSE_*`: whether `markCovers` reads the mark through `ctor`. */
+  /** Whether `markCovers` reads the mark through `ctor`. */
   compose: Compose
   kind: DirtKind
   below: boolean

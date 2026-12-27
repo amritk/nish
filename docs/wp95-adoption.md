@@ -119,6 +119,9 @@ the families S4 converted, so a constant that brings one back is counted.
 ```text
 src/analysis/arena-report.ts REST_
 src/analysis/arena-report.ts SCOPE_
+src/analysis/attributes.ts COMPOSE_CTOR
+src/analysis/attributes.ts COMPOSE_METHOD
+src/analysis/attributes.ts COMPOSE_NONE
 src/analysis/attributes.ts DIRT_
 src/analysis/attributes.ts PAST_
 src/analysis/attributes.ts ROOT_
@@ -132,6 +135,9 @@ src/break/director.ts SCENE_
 src/break/game.ts CAPSULE_
 src/break/game.ts GAME_
 src/break/game.ts PHASE_
+src/break/intro.ts INTRO_DONE
+src/break/intro.ts INTRO_PLAYING
+src/break/intro.ts INTRO_QUIT
 src/break/levels.ts BRICK_
 src/break/menu.ts ACT_
 src/break/menu.ts SCREEN_
@@ -151,6 +157,10 @@ src/codegen/runtime.ts WRITES_
 src/contracts/fault-eval.ts FV_
 src/contracts/fault-eval.ts S_
 src/driver/manifest.ts ENGINE_
+src/driver/manifest.ts MANIFEST_FOUND
+src/driver/manifest.ts MANIFEST_NOT_NISH
+src/driver/manifest.ts MANIFEST_NO_FILE
+src/driver/manifest.ts MANIFEST_OTHER_MODE
 src/driver/manifest.ts SCAN_
 src/driver/upgrade.ts CHANNEL_
 src/emit-ts/records.ts COPY_
@@ -178,16 +188,28 @@ src/interop/napi.ts BOX_
 src/interop/napi.ts FAIL_
 src/interop/napi.ts READ_
 src/portability/records.ts SEEN_
+src/tools/c-import/ast-stream.ts AST_BAD
+src/tools/c-import/ast-stream.ts AST_BIG
+src/tools/c-import/ast-stream.ts AST_END
+src/tools/c-import/ast-stream.ts AST_ITEM
 src/tools/c-import/c-import.ts AS_
 src/tools/c-import/c-import.ts BASE_
 src/tools/c-import/c-import.ts CHAR_
 src/tools/c-import/c-import.ts FIT_
 src/tools/c-import/c-import.ts RETURN_
+src/tools/c-import/cjson.ts CJ_ARRAY
+src/tools/c-import/cjson.ts CJ_BOOLEAN
+src/tools/c-import/cjson.ts CJ_NULL
+src/tools/c-import/cjson.ts CJ_NUMBER
+src/tools/c-import/cjson.ts CJ_OBJECT
+src/tools/c-import/cjson.ts CJ_STRING
 src/tools/c-import/handles.ts HANDLE_
 std/cli-args.ts VALUE_
 std/compress/deflate.ts INF_S_
 std/compress/deflate.ts INF_TABLE_
 std/credential.ts PATH_
+std/crypto/bcrypt-batch.ts BCRYPT_BATCH_HASH
+std/crypto/bcrypt-batch.ts BCRYPT_BATCH_VERIFY
 std/crypto/jwt.ts JWT_JSON_WANT_
 std/crypto/x509.ts X509_EXT_
 std/glob.ts AFTER_
@@ -198,7 +220,14 @@ std/json-typed.ts JSON_NUMERIC_
 std/net/dns-resolver.ts DNS_L_
 std/net/dns-resolver.ts DNS_Q_
 std/net/dns.ts DNS_FD_
+std/net/grpc.ts GRPC_BEGUN
+std/net/grpc.ts GRPC_IDLE
+std/net/grpc.ts GRPC_OPEN
+std/net/grpc.ts GRPC_OVER
 std/net/hpack.ts HPACK_REP_
+std/net/http-server.ts HTTP_SERVER_H1
+std/net/http-server.ts HTTP_SERVER_H2
+std/net/http-server.ts HTTP_SERVER_H3
 std/net/http1-client-codec.ts HTTP1_CLIENT_S_
 std/net/http1-codec.ts HTTP1_FIELD_
 std/net/http1-codec.ts HTTP1_S_
@@ -208,14 +237,42 @@ std/net/http1-server.ts H1_S_
 std/net/http2-client.ts H2_CLIENT_STATE_
 std/net/http2.ts H2_STATE_
 std/net/http3.ts H3_CLOCK_
+std/net/multipart.ts MULTIPART_CLOSE
+std/net/multipart.ts MULTIPART_NONE
+std/net/multipart.ts MULTIPART_OPEN
+std/net/postgres-carrier.ts PG_CARRIER_DISPATCH
+std/net/postgres-carrier.ts PG_CARRIER_FLUSH
+std/net/postgres-carrier.ts PG_CARRIER_POLL
+std/net/postgres-carrier.ts PG_CARRIER_SLOTS
+std/net/postgres-carrier.ts PG_CARRIER_TLS_ASK
+std/net/postgres-carrier.ts PG_CARRIER_TLS_HANDSHAKE
+std/net/postgres-carrier.ts PG_CARRIER_TLS_OFF
+std/net/postgres-carrier.ts PG_CARRIER_TLS_OPEN
 std/net/postgres.ts PG_SLOT_
 std/net/qpack.ts QPACK_READING_
+std/net/serve.ts SERVE_FLUSHING
+std/net/serve.ts SERVE_HELD
+std/net/serve.ts SERVE_IDLE
+std/net/serve.ts SERVE_PARKED
+std/net/serve.ts SERVE_QUEUED
+std/net/serve.ts SERVE_READING
 std/net/sse.ts SSE_IN_
+std/net/static.ts STATIC_BR
+std/net/static.ts STATIC_GZIP
+std/net/static.ts STATIC_IDENTITY
 std/net/tls.ts TLS_SERVER_STRIKE_
 std/net/upstream.ts UPSTREAM_C_
 std/net/websocket.ts WS_S_
+std/net/webtransport.ts WT_ASKED
+std/net/webtransport.ts WT_FREE
+std/net/webtransport.ts WT_GONE
+std/net/webtransport.ts WT_OPEN
 std/regex.ts SET_
+std/temporal.ts TEMPORAL_COMPATIBLE
+std/temporal.ts TEMPORAL_EARLIER
+std/temporal.ts TEMPORAL_LATER
 std/temporal.ts TEMPORAL_MODE_
+std/temporal.ts TEMPORAL_REJECT
 std/temporal.ts TEMPORAL_ROUND_
 ```
 
@@ -646,9 +703,8 @@ change.
 ### Features released since S0
 
 S0's table stops at 0.74.0. These are the entries of `CHANGELOG.md` for
-0.75.0 and 0.76.0 that a program can spell. The seed is 0.75.0, so the
-0.76.0 rows cannot be used in `src/` until the next release ships them. Use
-counts are calls and imports in code, comments and strings left out, on
+0.75.0 and 0.76.0 that a program can spell. The seed is 0.76.0, so
+`src/` may use every row. Use counts are calls and imports in code, comments and strings left out, on
 2026-12-27.
 
 | Construct, builtin or module | Release | PR / plan | Use in `src/` / `std/` | Old spelling, and the stage or why it replaces nothing |
@@ -680,9 +736,9 @@ in arithmetic, an ordered test or an `i32` it shares with other values. An
 enum has none of those operations. Where a prefix covers more than one
 family, the enum took the closed one and `kept:` gives the reason for the rest.
 
-The converted prefixes are on the list `kind-consts` reads, above. Five are
-not on it, because a kept constant of the same file has the same prefix:
-`COMPOSE_`, `INTRO_`, `MANIFEST_`, `AST_` and `CJ_`.
+The converted families are on the list `kind-consts` reads, above. A family is
+listed by its prefix, or by each constant's full name where a kept constant of
+the same file has the same prefix.
 
 #### In `src/`
 

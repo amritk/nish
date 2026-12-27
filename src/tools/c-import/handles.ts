@@ -12,7 +12,6 @@ import { StringBuilder } from "../../support/strings"
 export enum ParamRole {
   /** A value passed on as it is. */
   None = 0,
-  // What a parameter is to the method that makes the call; 0 is a value passed on as it is.
   /** A `string`, checked for a NUL first. */
   String = 1,
   /** A `string | null`, whose null is a call of its own. */

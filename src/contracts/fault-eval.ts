@@ -199,7 +199,7 @@ class FaultFrame {
 
 /** How a statement ended. */
 enum FaultFlow {
-  /** How a statement ended. */
+  /** It ran to its end: the next statement runs. */
   Normal = 0,
   Break = 1,
   Continue = 2,

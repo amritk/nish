@@ -139,7 +139,7 @@ export const DNS_OUTGOING_MAX_BYTES: i32 = DNS_QUERY_MAX_BYTES + 2
 
 /** A query's state. */
 enum DnsQuery {
-  // A query's state. A lookup's: free, running, or finished with its result held.
+  /** Not sent for the lookup in progress, if there is one. */
   Idle = 0,
   Udp = 1,
   Tcp = 2,
