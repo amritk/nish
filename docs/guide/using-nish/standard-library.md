@@ -1919,6 +1919,8 @@ you record and writes them out for a log.
 
 The names of an enum's members are not in the compiled program, so you pass
 them: an array of names for each enum, in the order the members are declared.
+Members that share a value are one state, event or effect, so they share one
+name.
 
 <!-- nish:ok -->
 ```ts
@@ -2000,8 +2002,9 @@ On --Short--> Off
 
 The text of an export depends on the rules and not on the order you listed them
 in, so you can commit it and compare it. A name may hold any printable
-character: the exports escape what the format would read as syntax. `dump` writes
-names as they are.
+character: the exports escape what the format would read as syntax, so an `_` is
+`#95;` in the Mermaid text and an `_` again in the diagram. `dump` writes names
+as they are.
 
 The capacity of a trace is a power of two from 2 to 1024, and `fsmTraceNew`
 answers `FsmTraceError.BadCapacity` for anything else. `record` allocates
@@ -2010,7 +2013,7 @@ transitions the trace holds, and `at(i)` is one of them as a `u64`, where 0 is
 the oldest: read it with `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo`, which
 answer an `enumOrdinal`. `at` answers `FSM_NO_ENTRY` past the end.
 
-Each export wants a name for every member of the three enums. `dump` wants one
+Each export wants a name for every distinct value of the three enums. `dump` wants one
 only for the states and events the trace holds. A table without a name that is
 needed gives `FsmExportError.MissingName`.
 

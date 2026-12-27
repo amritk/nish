@@ -18,9 +18,10 @@ enum PgState { Auth, ScramFirst, ScramFinal, Starting, Ready, Failed }
 enum PgEvent { AuthOk, AuthSasl, SaslContinue, SaslFinal, ReadyForQuery, Fatal }
 enum PgEffect { None, SendSaslInitial, SendSaslResponse, Fail }
 
-enum Odd { A, B }
-enum Poke { Go }
-enum Then { Nothing }
+// `Also` is another name for `A`, so the three states take three names.
+enum Odd { A = 1, Also = 1, B = 2, C = 3 }
+enum Poke { Go, Turn }
+enum Then { Nothing, Something }
 
 const stateNames = (): string[] => ["Auth", "ScramFirst", "ScramFinal", "Starting", "Ready", "Failed"];
 const eventNames = (): string[] => ["AuthOk", "AuthSasl", "SaslContinue", "SaslFinal", "ReadyForQuery", "Fatal"];
@@ -31,18 +32,19 @@ const show = (trace: FsmTrace<PgState, PgEvent>): void => {
   console.log(text.ok ? `${trace.length()}:\n${text.value}` : "no name");
 };
 
-/** Names that hold what each format reads as syntax, two of them the same. */
+/** Names that hold what each format reads as syntax. Two are the same and one is empty. */
 const oddNames = (): i32 => {
   const rules: FsmRule<Odd, Poke, Then>[] = [
-    { from: Odd.B, event: Poke.Go, to: Odd.B, effect: Then.Nothing },
+    { from: Odd.B, event: Poke.Go, to: Odd.C, effect: Then.Nothing },
+    { from: Odd.C, event: Poke.Turn, to: Odd.Also, effect: Then.Something },
   ];
   const built = fsmBuild(rules, Odd.B, true);
   if (!built.ok) {
     return 20;
   }
-  const states: string[] = ["end", "end"];
-  const events: string[] = ["say \"a:b;\" & \\n\n#1"];
-  const effects: string[] = ["é_0-9./<b>%%{}", "one more than the enum has"];
+  const states: string[] = ["end", "end", ""];
+  const events: string[] = ["say \"a:b;\" & \\n\n#1", "in direction, change Direction LR"];
+  const effects: string[] = ["é_0-9./<b>%%{}", "@AZ[`az{\0", "one more than the enum has"];
   const mermaid = built.value.toMermaid(states, events, effects);
   const dot = built.value.toDot(states, events, effects);
   if (!mermaid.ok || !dot.ok) {

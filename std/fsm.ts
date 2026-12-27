@@ -120,8 +120,10 @@ export enum FsmTraceError {
 /**
  * How a byte of a name is written in a DOT label or in Mermaid text, or the
  * empty string where it stands for itself. DOT gives a meaning to four
- * characters. Mermaid gives one to many and has added more, so only what is
- * known to be plain goes through and the rest is an entity.
+ * characters and takes no NUL, which becomes the replacement character that
+ * Mermaid draws for it. Mermaid gives a meaning to many and has added more, so
+ * only what is known to be plain goes through and the rest is an entity: `-`
+ * and `_` are not plain, as its labels are Markdown.
  */
 const escapeCode = (c: i32, dot: boolean): string => {
   if (dot) {
@@ -134,19 +136,45 @@ const escapeCode = (c: i32, dot: boolean): string => {
     if (c === 38) {
       return "&amp;"
     }
+    if (c === 0) {
+      return "&#65533;"
+    }
     return c === 10 ? "\\n" : ""
   }
   const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-  // 45 to 57 are `-`, `.`, `/` and the digits.
-  return letter || (c >= 45 && c <= 57) || c === 32 || c === 95 || c > 127 ? "" : `#${c};`
+  // 46 to 57 are `.`, `/` and the digits.
+  return letter || (c >= 46 && c <= 57) || c === 32 || c > 127 ? "" : `#${c};`
+}
+
+/**
+ * How many bytes of `direction`, in any case, end at `c`, where `matched` of
+ * them ended just before it. A miss starts over, as only the first is a `d`.
+ */
+const directionStep = (matched: i32, c: i32): i32 => {
+  const word = "direction"
+  // The bit makes an ASCII letter lower case, and 100 is `d`.
+  const lower = c | 32
+  if (matched >= 0 && matched < toI32(word.length) && lower === toI32(word.charCodeAt(matched))) {
+    return matched + 1
+  }
+  return lower === 100 ? 1 : 0
 }
 
 /** `name` as a label in a DOT file, or in Mermaid text. */
 const escapeName = (name: string, dot: boolean): string => {
+  if (name.length === 0) {
+    // Mermaid refuses a state with an empty label.
+    return dot ? "" : "#32;"
+  }
   const parts: string[] = []
   let kept: i32 = 0
+  let matched: i32 = 0
   for (let i: i32 = 0; i < toI32(name.length); i++) {
-    const escaped = escapeCode(toI32(name.charCodeAt(i)), dot)
+    const c = toI32(name.charCodeAt(i))
+    matched = directionStep(matched, c)
+    // Mermaid drops a line that has `direction LR` in it, or another heading,
+    // so the last letter of that word is an entity.
+    const escaped = !dot && matched === 9 ? `#${c};` : escapeCode(c, dot)
     // `kept` is always in range: the test is what proves it to the compiler.
     if (escaped.length > 0 && kept >= 0 && kept <= toI32(name.length)) {
       parts.push(name.substring(kept, i))
@@ -282,13 +310,13 @@ export class Machine<S, E, Eff> {
    * for each rule, ordered by state and then by event and labelled
    * `event / effect`. The text is the same whatever order the rules were
    * listed in. A character of a name that Mermaid could read as syntax is
-   * written as an entity.
+   * written as an entity, `_` and `-` among them.
    *
    * @param stateNames The name of each state, by `enumOrdinal`.
    * @param eventNames The name of each event, the same way.
    * @param effectNames The name of each effect, the same way.
    * @returns the diagram, each line ended by a newline, or `MissingName` when a
-   *   table has fewer names than its enum has members.
+   *   table has fewer names than its enum has distinct values.
    */
   toMermaid(
     stateNames: readonly string[],
@@ -306,7 +334,7 @@ export class Machine<S, E, Eff> {
    * @param eventNames The name of each event, the same way.
    * @param effectNames The name of each effect, the same way.
    * @returns the graph, each line ended by a newline, or `MissingName` when a
-   *   table has fewer names than its enum has members.
+   *   table has fewer names than its enum has distinct values.
    */
   toDot(
     stateNames: readonly string[],

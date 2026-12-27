@@ -318,7 +318,7 @@ class Machine<S, E, Eff>
 | `next(move: u32): S` | The state a move leads to. |
 | `step(state: S, event: E): Result<u32, FsmStepError>` | Looks up what `event` does in `state`. It allocates nothing. |
 | `toDot(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The initial state is the one that the arrow from a point leads to. |
-| `toMermaid(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Mermaid `stateDiagram-v2`. The states come first, in the order of their enum, then an arrow from `[*]` to `initial`, then an arrow for each rule, ordered by state and then by event and labelled `event / effect`. The text is the same whatever order the rules were listed in. A character of a name that Mermaid could read as syntax is written as an entity. |
+| `toMermaid(stateNames: readonly string[], eventNames: readonly string[], effectNames: readonly string[]): Result<string, FsmExportError>` | The rules as a Mermaid `stateDiagram-v2`. The states come first, in the order of their enum, then an arrow from `[*]` to `initial`, then an arrow for each rule, ordered by state and then by event and labelled `event / effect`. The text is the same whatever order the rules were listed in. A character of a name that Mermaid could read as syntax is written as an entity, `_` and `-` among them. |
 | `validEventsMask(state: S): u64` | Every event that has a rule in `state`, as one word. |
 
 ## Interfaces
