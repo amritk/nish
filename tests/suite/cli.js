@@ -7386,6 +7386,22 @@ export const main = (): i32 => {
             cppHeader.stdout === "4\n-3\n12\n15\n",
           [cppBefore, cppSource, cppHeader].map((r) => r.stdout + r.stderr).join("")
         )
+        // And an unchanged one is a hit: a source `--link-depends` refused would be
+        // linked again each time, right and never cached.
+        const cppCached = () =>
+          fs
+            .readdirSync(path.join(pkgDir, "cache"), { recursive: true })
+            .map((f) => path.join(pkgDir, "cache", String(f)))
+            .filter((f) => fs.statSync(f).isFile() && fs.readFileSync(f).includes("caught.hpp"))
+            .map((f) => `${f} ${fs.statSync(f).mtimeMs}`)
+            .join("\n")
+        const cppFirst = cppCached()
+        const cppAgain = cppRun()
+        check(
+          "package-link: `nish run` keeps a program with a C++ source, and does not link it again unchanged",
+          cppFirst !== "" && cppAgain.stdout === cppHeader.stdout && cppCached() === cppFirst,
+          `${cppAgain.stdout}${cppAgain.stderr}\n--- before\n${cppFirst}\n--- after\n${cppCached()}`
+        )
         // An exception is caught in every profile, because the tables that find its
         // handler survive each one's flags.
         for (const profile of ["speed", "size"]) {
