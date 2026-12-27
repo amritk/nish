@@ -3,10 +3,8 @@
 // qsort-shaped comparison, a `_Nullable` callback given a function and then
 // `null`, and two C arrays read through their addresses.
 import { readCBytes, readCString } from "nish:unsafe"
+import { intAt } from "./ints"
 import { visits_each, visits_sort, visits_version, visits_weights } from "./visits"
-
-/** The `int` in `bytes`: every weight fits in its first, least significant byte. */
-const intAt = (bytes: readonly u8[]): i32 => (bytes.length === 0 ? 0 : toI32(bytes[0]))
 
 function ascending(a: CPtr | null, b: CPtr | null): i32 {
   if (a === null || b === null) {
