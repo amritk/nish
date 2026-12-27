@@ -753,7 +753,7 @@ const goingIn = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
       ? new Crossing("::std::optional<::std::string_view>", "::nish::maybe_str(", ")")
       : new Crossing("::std::string_view", "::nish::str(", ")")
   }
-  const elem = elementOf(table, bare, c)
+  const elem = cppElementOf(table, bare, c)
   if (elem.length > 0) {
     return maybe
       ? new Crossing(`::std::optional<::nish::span<${elem}>>`, `::nish::maybe_array<${elem}>(`, ")")
@@ -776,7 +776,7 @@ const comingOut = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, sp
       ? new Crossing("::std::optional<::std::string_view>", "::nish::maybe_text(", ")")
       : new Crossing("::std::string_view", "::nish::text(", ")")
   }
-  const elem = elementOf(table, bare, c)
+  const elem = cppElementOf(table, bare, c)
   if (elem.length > 0) {
     return maybe
       ? new Crossing(`::std::optional<::nish::span<${elem}>>`, `::nish::maybe_view<${elem}>(`, ")")
@@ -790,7 +790,7 @@ const handleIn = (table: TypeTable, fn: ExternalFunction, t: i32): StructInfo | 
   table.kindOf(table.stripNull(t)) === K_RESULT ? null : signatureHandle(fn.unit.checker.program, table, t)
 
 /** `const double` for an array of numbers the host only reads, or "" for any other type. */
-const elementOf = (table: TypeTable, bare: i32, c: string): string => {
+const cppElementOf = (table: TypeTable, bare: i32, c: string): string => {
   const view = typedView(table, bare)
   if (view === null) {
     return ""
@@ -827,7 +827,7 @@ const isLibraryMacro = (name: string): boolean => {
   return name.length > 1
 }
 
-const isIdentifierByte = (c: i32): boolean =>
+const isCppIdentifierByte = (c: i32): boolean =>
   (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) ||
   (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z) ||
   (c >= CHAR_ZERO && c <= CHAR_NINE) ||
@@ -836,7 +836,7 @@ const isIdentifierByte = (c: i32): boolean =>
 const isCppIdentifier = (name: string): boolean => {
   let i = 0
   while (i < name.length) {
-    if (!isIdentifierByte(name.charCodeAt(i))) {
+    if (!isCppIdentifierByte(name.charCodeAt(i))) {
       return false
     }
     i = i + 1
@@ -850,13 +850,17 @@ const namespaceName = (outFile: string): string => {
   const out = new StringBuilder()
   // C++ reserves a global name that starts with `_`.
   const first = stem.length > 0 ? stem.charCodeAt(0) : CHAR_UNDERSCORE
-  if (!isIdentifierByte(first) || first === CHAR_UNDERSCORE || (first >= CHAR_ZERO && first <= CHAR_NINE)) {
+  if (
+    !isCppIdentifierByte(first) ||
+    first === CHAR_UNDERSCORE ||
+    (first >= CHAR_ZERO && first <= CHAR_NINE)
+  ) {
     out.add("n")
   }
   let i = 0
   while (i < stem.length) {
     const c = stem.charCodeAt(i)
-    out.addChar(isIdentifierByte(c) ? c : CHAR_UNDERSCORE)
+    out.addChar(isCppIdentifierByte(c) ? c : CHAR_UNDERSCORE)
     i = i + 1
   }
   const name = out.toText()
