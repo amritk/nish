@@ -1,0 +1,1 @@
+The callback of `find` calls `write(...)`, a function value or a closure, which may hold the array, and the array holds its records inline

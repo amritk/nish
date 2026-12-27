@@ -1155,6 +1155,7 @@ const STD_COUNTED = [
     what: "the five *FromOrNull readers over 256 strings each, one in eight refused",
   },
   { name: "std-base64-encode", what: "base64Encode of 4 KiB whole, and base64EncodeInto in pieces" },
+  { name: "std-fsm-step", what: "Machine.step over a connection lifecycle of six states and six events" },
   {
     name: "std-math-kernel",
     what: "sin, cos, tan, atan2, hypot, exp, log, pow and fmod, and the exact decimal readers",
