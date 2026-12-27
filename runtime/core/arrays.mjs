@@ -79,6 +79,15 @@ export function sliceArray(a, start, end) {
   return a.slice(Number(from), Number(to));
 }
 
+/**
+ * The `slice` of `xs` as a link of a `?.` chain, `sliceOf(h?.xs)?.(1).length`:
+ * `undefined` where the chain stopped, so the call after it is skipped with
+ * its arguments, and `sliceArray` over `xs` otherwise.
+ */
+export function sliceOf(a) {
+  return a === undefined || a === null ? undefined : (start, end) => sliceArray(a, start, end);
+}
+
 // A `slice` bound as the native template converts it to `i64`: a `number` is
 // truncated toward zero and saturates, NaN to 0 and an infinity to the i64
 // limit, so a panic prints the same offsets natively and here.
