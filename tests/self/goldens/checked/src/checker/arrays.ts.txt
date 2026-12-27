@@ -4527,27 +4527,27 @@ function leadsToInline(ctx: CheckContext, type: i32, elem: string, seen: i32[]):
   pointer seen: size=0 writesThrough=true captured=false passedTo=leadsToInline#3 leadsToInline#3 leadsToInline$arrow0#3 leadsToInline$arrow1#3
   stackSites=0 stackLocals=0
   local -7:9 table: TypeTable (const)
-  callee +3:5 TypeTable.scalarPayload -> @TypeTable.scalarPayload
-  callee +4:5 TypeTable.isVector -> @TypeTable.isVector
-  callee +5:5 TypeTable.isMask -> @TypeTable.isMask
-  callee +9:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +10:12 leadsToInline -> @leadsToInline
-  callee +10:31 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +12:7 TypeTable.isArray -> @TypeTable.isArray
-  local +13:11 held: StructInfo | null (const)
-  callee +13:18 inlineElementStruct -> @inlineElementStruct
-  callee +13:58 TypeTable.refOf -> @TypeTable.refOf
-  callee +14:55 leadsToInline -> @leadsToInline
-  callee +14:74 TypeTable.refOf -> @TypeTable.refOf
-  callee +16:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee +17:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.20.leadsToInline$arrow0
-  callee +17:12 TypeTable.variantsOf -> @TypeTable.variantsOf
-  callee +17:53 leadsToInline -> @leadsToInline
-  local +19:9 info: StructInfo | null (const)
-  callee +19:35 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +19:58 CheckedProgram.structByType -> @CheckedProgram.structByType
-  callee +23:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1
-  callee +23:38 leadsToInline -> @leadsToInline
+  callee +1:28 TypeTable.scalarPayload -> @TypeTable.scalarPayload
+  callee +1:57 TypeTable.isVector -> @TypeTable.isVector
+  callee +1:81 TypeTable.isMask -> @TypeTable.isMask
+  callee +4:7 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +5:12 leadsToInline -> @leadsToInline
+  callee +5:31 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +7:7 TypeTable.isArray -> @TypeTable.isArray
+  local +8:11 held: StructInfo | null (const)
+  callee +8:18 inlineElementStruct -> @inlineElementStruct
+  callee +8:58 TypeTable.refOf -> @TypeTable.refOf
+  callee +9:55 leadsToInline -> @leadsToInline
+  callee +9:74 TypeTable.refOf -> @TypeTable.refOf
+  callee +11:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee +12:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.20.leadsToInline$arrow0
+  callee +12:12 TypeTable.variantsOf -> @TypeTable.variantsOf
+  callee +12:53 leadsToInline -> @leadsToInline
+  local +14:9 info: StructInfo | null (const)
+  callee +14:35 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +14:58 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +18:10 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.20.leadsToInline$arrow1
+  callee +18:38 leadsToInline -> @leadsToInline
 function holdsInline(ctx: CheckContext, node: Node, elem: string): boolean -> @holdsInline
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
