@@ -219,7 +219,7 @@ The most distinct patterns one schema may hold.
 
 `JSON_SCHEMA_MAX_NAME_BYTES: i32`
 
-The longest member name, in bytes, that `propertyNames` checks: the longest `parseText` lets in under the default `JsonLimits`.
+The longest member name `propertyNames` checks, 1,048,576 bytes: the longest a `JsonDocument` parses under the default `JsonLimits`.
 
 </scalar-card>
 

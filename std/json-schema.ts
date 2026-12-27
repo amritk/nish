@@ -89,7 +89,7 @@ export const SCHEMA_UNUSABLE: i32 = -1
 export const JSON_SCHEMA_MAX_DEPTH: i32 = 4096
 /** The steps one `validate` may take, unless `setMaxWork` says otherwise. */
 export const JSON_SCHEMA_MAX_WORK: i64 = 16777216
-/** The longest member name, in bytes, that `propertyNames` checks: the longest `parseText` lets in under the default `JsonLimits`. */
+/** The longest member name `propertyNames` checks, 1,048,576 bytes: the longest a `JsonDocument` parses under the default `JsonLimits`. */
 export const JSON_SCHEMA_MAX_NAME_BYTES: i32 = JSON_DEFAULT_MAX_STRING_BYTES
 /** The most subschemas one schema may hold. */
 export const JSON_SCHEMA_MAX_NODES: i32 = 100000
