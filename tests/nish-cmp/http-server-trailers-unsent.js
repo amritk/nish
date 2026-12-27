@@ -30,4 +30,10 @@ export const declared = [
     changelog,
     why: "a program new in this change: it compiles nish/net/http-server and the modules behind it, which have changed since the reference was released",
   })),
+  {
+    program: "tests/link/net_http_server_trailers_h1_short/main.ts",
+    file: "mldsa.ll",
+    changelog,
+    why: "a program new in this change: std/array.ts has gained a template named `reduce` since the reference was released, so the private `reduce` of std/crypto/mldsa.ts takes a symbol qualified by its module; its body is the same",
+  },
 ]
