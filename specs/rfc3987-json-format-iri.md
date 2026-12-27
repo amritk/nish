@@ -646,6 +646,15 @@ against Unicode's own data.
 | I-SAME-FUTURE-COLON-VERSION | `isIri("s://[v1:a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1:a]"'` | a colon for the point |
 | I-SAME-FUTURE-BRACKET | `isIri("s://[v1.[]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.[]"'` | a bracket after the point |
 | I-SAME-FUTURE-SLASHLESS | `isIri("s://[v1.a@b]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a@b]"'` | an at sign after the point |
+| I-SAME-FUTURE-PCT | `isIri("s://[v1.%41]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.%41]"'` | a percent-encoded letter after the point |
+| I-SAME-FUTURE-PCT-UPPER | `isIri("s://[v1.%C3a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.%C3a]"'` | a percent-encoded octet first, with an upper-case digit |
+| I-SAME-FUTURE-PCT-LOWER | `isIri("s://[v1.a%c3b]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a%c3b]"'` | a percent-encoded octet in the middle, with a lower-case digit |
+| I-SAME-FUTURE-PCT-LAST | `isIri("s://[v1.a:b%41]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a:b%41]"'` | a percent-encoded octet last |
+| I-SAME-FUTURE-PCT-CUT | `isIri("s://[v1.a%4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a%4]"'` | a percent-encoding cut by the bracket |
+| I-SAME-FUTURE-COLON | `isIri("s://[v1.a:b]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a:b]"'` | a colon after the point |
+| I-SAME-FUTURE-SUB-DELIMS | `isIri("s://[vF.!$&]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[vF.!$&]"'` | sub-delims alone after the point |
+| R-SAME-FUTURE-PCT | `isIriReference("//[v1.%41]/a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[v1.%41]/a"'` | a percent-encoded letter in the IPvFuture of a relative reference |
+| R-SAME-FUTURE-COLON | `isIriReference("//[v1.a:b]/a")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[v1.a:b]/a"'` | an IPvFuture in a relative reference |
 
 The strings the table writes with an escape, each as it is on a line of its own:
 
