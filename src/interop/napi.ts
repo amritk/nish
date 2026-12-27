@@ -876,8 +876,9 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  napi_deferred deferred;")
   let i = 0
   while (i < n && i < params.length) {
+    const param = params[i]
     const t = cType(table, sig.paramTypes[i], POS_PARAM, false)
-    lines.push(`  ${t}${spaceAfter(t)}${params[i]};`)
+    lines.push(`  ${t}${spaceAfter(t)}${param};`)
     i = i + 1
   }
   if (!isVoid) {

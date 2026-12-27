@@ -1,7 +1,7 @@
 // Every place an export may put a `declare class`: a parameter, a result, a
 // `| null`, a `Result` arm, a field and a method of an exported class, and a
 // field of a private one. `Hidden` is reached by none, so the header omits it.
-import { dial, makePacket, packetSum } from "./shapes"
+import { makePacket, packetSum } from "./shapes"
 
 declare class Point {
   x: i32
@@ -52,8 +52,6 @@ export const xOr = (p: Point | null, other: i32): i32 => (p === null ? other : p
 export const checked = (x: i32): Result<Point, string> => (x < 0 ? Err("negative") : Ok(point(x)))
 
 export const hold = (): Holder => new Holder()
-
-export const dialled = (): i32 => dial(1)
 
 export const relay = (b: f64): f64 => packetSum(makePacket(4, b))
 

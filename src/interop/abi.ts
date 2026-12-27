@@ -1378,6 +1378,10 @@ const isCReserved = (name: string): boolean =>
 
 const cParamName = (name: string): string => (isCReserved(name) ? `${name}_` : name)
 
+/** `name`, with as many `_` after it as make it new to `taken`, which it joins. */
+const freeName = (name: string, taken: StringSet): string =>
+  taken.add(name) ? name : freeName(`${name}_`, taken)
+
 /**
  * The C names of `names`, declared side by side with the C types `types`: a
  * parameter `kind` of an enum `kind` would hide the typedef from the next
@@ -1398,11 +1402,7 @@ export const cNamesBeside = (names: string[], types: string[]): string[] => {
     if (!isCReserved(name) && !isIncludedMacro(name) && types.indexOf(name) < 0) {
       return name
     }
-    let marks = 1
-    while (!taken.add(`${name}${"_".repeat(marks)}`)) {
-      marks = marks + 1
-    }
-    return `${name}${"_".repeat(marks)}`
+    return freeName(`${name}_`, taken)
   })
 }
 
