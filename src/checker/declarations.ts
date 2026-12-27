@@ -1239,17 +1239,13 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
     ctx.program.importsDyn = true
     ctx.table.hasDyn = true
   }
+  const pageOffWasm = ctx.pageModule && !ctx.wasmFreestanding && specifier === unsafeModule()
   for (const spec of specs.children) {
     const importedName = spec.children[0].text
     // A call is refused where the target is wasm32. An `--emit-dts` compile
     // with no `--target` emits for the host, so only its import says it here,
     // before `scripts/build.sh` meets a slot no page's runtime defines.
-    if (
-      importedName === "cErrno" &&
-      specifier === unsafeModule() &&
-      ctx.pageModule &&
-      !ctx.wasmFreestanding
-    ) {
+    if (pageOffWasm && importedName === "cErrno") {
       ctx.error(spec, "`cErrno` reaches the operating system, and a wasm32 build has none to reach")
     }
     ctx.program.imports.push(new ImportBinding(specifier, importedName, spec.text, spec, decl))

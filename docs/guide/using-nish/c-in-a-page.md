@@ -144,7 +144,7 @@ export const settle = (by: f32): f32 => {
     lent[i] = pond[i];
   }
   const sum = fade(lent, toU32(lent.length), by);
-  for (let i = 0; i < pond.length; i++) {
+  for (let i = 0; i < pond.length && i < lent.length; i++) {
     pond[i] = lent[i];
   }
   return sum;
