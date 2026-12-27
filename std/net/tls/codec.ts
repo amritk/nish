@@ -72,6 +72,8 @@
 
 // ---- Handshake message types (RFC 8446 §4) --------------------------------
 
+/** `hello_request` (RFC 5246 §7.4.1.1): a TLS 1.2 server's call for a new handshake, which the client ignores. */
+export const TLS_HANDSHAKE_HELLO_REQUEST: i32 = 0
 /**
  * `client_hello` (§4.1.2): the first message of a handshake, and the client's second after a
  * HelloRetryRequest.
@@ -85,10 +87,16 @@ export const TLS_HANDSHAKE_NEW_SESSION_TICKET: i32 = 4
 export const TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS: i32 = 8
 /** `certificate` (§4.4.2): a side's chain, leaf first; a client's may be empty. */
 export const TLS_HANDSHAKE_CERTIFICATE: i32 = 11
+/** `server_key_exchange` (RFC 5246 §7.4.3, RFC 8422 §5.4): a TLS 1.2 server's ephemeral share, signed. */
+export const TLS_HANDSHAKE_SERVER_KEY_EXCHANGE: i32 = 12
 /** `certificate_request` (§4.3.2): the server asks the client for a certificate, between EncryptedExtensions and its own. */
 export const TLS_HANDSHAKE_CERTIFICATE_REQUEST: i32 = 13
+/** `server_hello_done` (RFC 5246 §7.4.5): the empty message that ends a TLS 1.2 server's first flight. */
+export const TLS_HANDSHAKE_SERVER_HELLO_DONE: i32 = 14
 /** `certificate_verify` (§4.4.3): a signature over the transcript under the leaf's key. */
 export const TLS_HANDSHAKE_CERTIFICATE_VERIFY: i32 = 15
+/** `client_key_exchange` (RFC 5246 §7.4.7, RFC 8422 §5.7): a TLS 1.2 client's ephemeral share. */
+export const TLS_HANDSHAKE_CLIENT_KEY_EXCHANGE: i32 = 16
 /** `finished` (§4.4.4): the MAC over the transcript that closes a side's flight. */
 export const TLS_HANDSHAKE_FINISHED: i32 = 20
 /** The synthetic message a HelloRetryRequest puts in the transcript in place of the first ClientHello (§4.4.1). */
@@ -127,6 +135,10 @@ export const TLS_RECORD_SIZE_LIMIT_MIN: i32 = 64
 export const TLS_RECORD_SIZE_LIMIT_MAX: i32 = 16385
 /** `cookie` (§4.2.2): what a HelloRetryRequest may carry and the client's second ClientHello echoes. */
 export const TLS_EXT_COOKIE: i32 = 44
+/** `extended_master_secret` (RFC 7627 §5.1): empty, and required of a TLS 1.2 server. */
+export const TLS_EXT_EXTENDED_MASTER_SECRET: i32 = 23
+/** `renegotiation_info` (RFC 5746 §3.2): empty in a first handshake, and required of a TLS 1.2 server. */
+export const TLS_EXT_RENEGOTIATION_INFO: i32 = 0xff01
 
 // ---- Versions, groups and signature schemes -------------------------------
 
@@ -148,6 +160,12 @@ export const TLS_SIGNATURE_ECDSA_SECP384R1_SHA384: i32 = 0x0503
 export const TLS_SIGNATURE_RSA_PSS_RSAE_SHA384: i32 = 0x0805
 /** `rsa_pss_rsae_sha512` (§4.2.3), offered by the client. */
 export const TLS_SIGNATURE_RSA_PSS_RSAE_SHA512: i32 = 0x0806
+/** `rsa_pkcs1_sha256` (§4.2.3), offered only by a client that allows TLS 1.2 and accepted only there. */
+export const TLS_SIGNATURE_RSA_PKCS1_SHA256: i32 = 0x0401
+/** `rsa_pkcs1_sha384` (§4.2.3), offered and accepted as `TLS_SIGNATURE_RSA_PKCS1_SHA256` is. */
+export const TLS_SIGNATURE_RSA_PKCS1_SHA384: i32 = 0x0501
+/** `rsa_pkcs1_sha512` (§4.2.3), offered and accepted as `TLS_SIGNATURE_RSA_PKCS1_SHA256` is. */
+export const TLS_SIGNATURE_RSA_PKCS1_SHA512: i32 = 0x0601
 /** secp256r1 (§4.2.7), the second group the client offers and the server agrees to. */
 export const TLS_GROUP_SECP256R1: i32 = 0x0017
 /** The length of a secp256r1 key share: an uncompressed point, 0x04 then X and Y (§4.2.8.2). */
@@ -2219,6 +2237,112 @@ export const tlsClientOffersScheme = (scheme: i32): boolean =>
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA384 ||
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA512
 
+/** The ClientHello of both writers below: `suites12` empty offers TLS 1.3 alone. */
+const putClientHello = (
+  out: u8[],
+  at: i32,
+  random: u8[],
+  sessionId: u8[],
+  suites: i32[],
+  groups: i32[],
+  shareGroup: i32,
+  sharePublic: u8[],
+  serverName: string,
+  alpn: string[],
+  cookie: u8[],
+  suites12: i32[]
+): i32 => {
+  const allow12: boolean = toI32(suites12.length) > 0
+  let p: i32 = tlsPutU16(out, tlsAdvance(at, 4), TLS_LEGACY_VERSION)
+  p = tlsPutBytes(out, p, random)
+  const id: i32 = tlsAdvance(p, 1)
+  p = tlsPutBytes(out, id, sessionId)
+  p = tlsPutLength(out, id, p, 1)
+  const suiteList: i32 = tlsAdvance(p, 2)
+  p = suiteList
+  for (const suite of suites) {
+    p = tlsPutU16(out, p, suite)
+  }
+  for (const suite of suites12) {
+    p = tlsPutU16(out, p, suite)
+  }
+  p = tlsPutLength(out, suiteList, p, 2)
+  p = tlsPutU8(out, tlsPutU8(out, p, 1), 0)
+  const extensions: i32 = tlsAdvance(p, 2)
+  p = extensions
+  if (toI32(serverName.length) > 0) {
+    p = tlsPutU16(out, p, TLS_EXT_SERVER_NAME)
+    const body: i32 = tlsAdvance(p, 2)
+    const list: i32 = tlsAdvance(body, 2)
+    const name: i32 = tlsAdvance(tlsPutU8(out, list, 0), 2)
+    p = tlsPutAscii(out, name, serverName)
+    p = tlsPutLength(out, name, p, 2)
+    p = tlsPutLength(out, list, p, 2)
+    p = tlsPutLength(out, body, p, 2)
+  }
+  p = tlsPutU16(out, p, TLS_EXT_SUPPORTED_GROUPS)
+  const groupsBody: i32 = tlsAdvance(p, 2)
+  const groupList: i32 = tlsAdvance(groupsBody, 2)
+  p = groupList
+  for (const group of groups) {
+    p = tlsPutU16(out, p, group)
+  }
+  p = tlsPutLength(out, groupList, p, 2)
+  p = tlsPutLength(out, groupsBody, p, 2)
+  p = tlsPutU16(out, p, TLS_EXT_SIGNATURE_ALGORITHMS)
+  const schemesBody: i32 = tlsAdvance(p, 2)
+  const schemeList: i32 = tlsAdvance(schemesBody, 2)
+  p = tlsPutClientSchemes(out, schemeList)
+  if (allow12) {
+    p = tlsPutU16(out, p, TLS_SIGNATURE_RSA_PKCS1_SHA256)
+    p = tlsPutU16(out, p, TLS_SIGNATURE_RSA_PKCS1_SHA384)
+    p = tlsPutU16(out, p, TLS_SIGNATURE_RSA_PKCS1_SHA512)
+  }
+  p = tlsPutLength(out, schemeList, p, 2)
+  p = tlsPutLength(out, schemesBody, p, 2)
+  if (toI32(alpn.length) > 0) {
+    p = tlsPutU16(out, p, TLS_EXT_ALPN)
+    const body: i32 = tlsAdvance(p, 2)
+    const list: i32 = tlsAdvance(body, 2)
+    p = list
+    for (const protocol of alpn) {
+      const name: i32 = tlsAdvance(p, 1)
+      p = tlsPutAscii(out, name, protocol)
+      p = tlsPutLength(out, name, p, 1)
+    }
+    p = tlsPutLength(out, list, p, 2)
+    p = tlsPutLength(out, body, p, 2)
+  }
+  if (allow12) {
+    p = tlsPutU16(out, tlsPutU16(out, p, TLS_EXT_EXTENDED_MASTER_SECRET), 0)
+    // RFC 5746 §3.4: a one-byte body, the zero length of `renegotiated_connection`.
+    p = tlsPutU8(out, tlsPutU16(out, tlsPutU16(out, p, TLS_EXT_RENEGOTIATION_INFO), 1), 0)
+  }
+  p = tlsPutU16(out, tlsPutU16(out, p, TLS_EXT_SUPPORTED_VERSIONS), allow12 ? 5 : 3)
+  p = tlsPutU16(out, tlsPutU8(out, p, allow12 ? 4 : 2), TLS_VERSION_13)
+  if (allow12) {
+    p = tlsPutU16(out, p, TLS_LEGACY_VERSION)
+  }
+  p = tlsPutU16(out, p, TLS_EXT_KEY_SHARE)
+  const shareBody: i32 = tlsAdvance(p, 2)
+  const shareList: i32 = tlsAdvance(shareBody, 2)
+  const key: i32 = tlsAdvance(tlsPutU16(out, shareList, shareGroup), 2)
+  p = tlsPutBytes(out, key, sharePublic)
+  p = tlsPutLength(out, key, p, 2)
+  p = tlsPutLength(out, shareList, p, 2)
+  p = tlsPutLength(out, shareBody, p, 2)
+  if (toI32(cookie.length) > 0) {
+    p = tlsPutU16(out, p, TLS_EXT_COOKIE)
+    const body: i32 = tlsAdvance(p, 2)
+    const value: i32 = tlsAdvance(body, 2)
+    p = tlsPutBytes(out, value, cookie)
+    p = tlsPutLength(out, value, p, 2)
+    p = tlsPutLength(out, body, p, 2)
+  }
+  p = tlsPutLength(out, extensions, p, 2)
+  return tlsPutHeader(out, at, TLS_HANDSHAKE_CLIENT_HELLO, p)
+}
+
 /**
  * Writes a ClientHello (§4.1.2) at `out[at]` and answers where it ends:
  * `random`, the `legacy_session_id` `sessionId`, the cipher suites `suites`,
@@ -2259,79 +2383,77 @@ export const tlsWriteClientHello = (
   alpn: string[],
   cookie: u8[]
 ): i32 => {
-  let p: i32 = tlsPutU16(out, tlsAdvance(at, 4), TLS_LEGACY_VERSION)
-  p = tlsPutBytes(out, p, random)
-  const id: i32 = tlsAdvance(p, 1)
-  p = tlsPutBytes(out, id, sessionId)
-  p = tlsPutLength(out, id, p, 1)
-  const suiteList: i32 = tlsAdvance(p, 2)
-  p = suiteList
-  for (const suite of suites) {
-    p = tlsPutU16(out, p, suite)
-  }
-  p = tlsPutLength(out, suiteList, p, 2)
-  p = tlsPutU8(out, tlsPutU8(out, p, 1), 0)
-  const extensions: i32 = tlsAdvance(p, 2)
-  p = extensions
-  if (toI32(serverName.length) > 0) {
-    p = tlsPutU16(out, p, TLS_EXT_SERVER_NAME)
-    const body: i32 = tlsAdvance(p, 2)
-    const list: i32 = tlsAdvance(body, 2)
-    const name: i32 = tlsAdvance(tlsPutU8(out, list, 0), 2)
-    p = tlsPutAscii(out, name, serverName)
-    p = tlsPutLength(out, name, p, 2)
-    p = tlsPutLength(out, list, p, 2)
-    p = tlsPutLength(out, body, p, 2)
-  }
-  p = tlsPutU16(out, p, TLS_EXT_SUPPORTED_GROUPS)
-  const groupsBody: i32 = tlsAdvance(p, 2)
-  const groupList: i32 = tlsAdvance(groupsBody, 2)
-  p = groupList
-  for (const group of groups) {
-    p = tlsPutU16(out, p, group)
-  }
-  p = tlsPutLength(out, groupList, p, 2)
-  p = tlsPutLength(out, groupsBody, p, 2)
-  p = tlsPutU16(out, p, TLS_EXT_SIGNATURE_ALGORITHMS)
-  const schemesBody: i32 = tlsAdvance(p, 2)
-  const schemeList: i32 = tlsAdvance(schemesBody, 2)
-  p = tlsPutClientSchemes(out, schemeList)
-  p = tlsPutLength(out, schemeList, p, 2)
-  p = tlsPutLength(out, schemesBody, p, 2)
-  if (toI32(alpn.length) > 0) {
-    p = tlsPutU16(out, p, TLS_EXT_ALPN)
-    const body: i32 = tlsAdvance(p, 2)
-    const list: i32 = tlsAdvance(body, 2)
-    p = list
-    for (const protocol of alpn) {
-      const name: i32 = tlsAdvance(p, 1)
-      p = tlsPutAscii(out, name, protocol)
-      p = tlsPutLength(out, name, p, 1)
-    }
-    p = tlsPutLength(out, list, p, 2)
-    p = tlsPutLength(out, body, p, 2)
-  }
-  p = tlsPutU16(out, tlsPutU16(out, p, TLS_EXT_SUPPORTED_VERSIONS), 3)
-  p = tlsPutU16(out, tlsPutU8(out, p, 2), TLS_VERSION_13)
-  p = tlsPutU16(out, p, TLS_EXT_KEY_SHARE)
-  const shareBody: i32 = tlsAdvance(p, 2)
-  const shareList: i32 = tlsAdvance(shareBody, 2)
-  const key: i32 = tlsAdvance(tlsPutU16(out, shareList, shareGroup), 2)
-  p = tlsPutBytes(out, key, sharePublic)
-  p = tlsPutLength(out, key, p, 2)
-  p = tlsPutLength(out, shareList, p, 2)
-  p = tlsPutLength(out, shareBody, p, 2)
-  if (toI32(cookie.length) > 0) {
-    p = tlsPutU16(out, p, TLS_EXT_COOKIE)
-    const body: i32 = tlsAdvance(p, 2)
-    const value: i32 = tlsAdvance(body, 2)
-    p = tlsPutBytes(out, value, cookie)
-    p = tlsPutLength(out, value, p, 2)
-    p = tlsPutLength(out, body, p, 2)
-  }
-  p = tlsPutLength(out, extensions, p, 2)
-  return tlsPutHeader(out, at, TLS_HANDSHAKE_CLIENT_HELLO, p)
+  const none: i32[] = []
+  return putClientHello(
+    out,
+    at,
+    random,
+    sessionId,
+    suites,
+    groups,
+    shareGroup,
+    sharePublic,
+    serverName,
+    alpn,
+    cookie,
+    none
+  )
 }
+
+/**
+ * Writes the ClientHello of a client that allows TLS 1.2 at `out[at]` and
+ * answers where it ends: `tlsWriteClientHello`'s, still offering TLS 1.3
+ * first, with `suites12` after `suites`, 0x0303 after 0x0304 in
+ * `supported_versions`, the three PKCS#1 v1.5 schemes last in
+ * `signature_algorithms`, and an empty `extended_master_secret` (RFC 7627
+ * §5.1) and `renegotiation_info` (RFC 5746 §3.4).
+ *
+ * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+ * @param at Where the message, handshake header first, starts in `out`.
+ * @param random The client's 32-byte `random` (§4.1.2), written as it is.
+ * @param sessionId The `legacy_session_id`, 0 to 32 bytes; the client sends 32 for middlebox compatibility.
+ * @param suites The cipher suites offered, in order of preference.
+ * @param groups The groups `supported_groups` offers, in order of preference.
+ * @param shareGroup The group of the one key share sent, such as `TLS_GROUP_X25519`.
+ * @param sharePublic That share's public key, its `key_exchange`.
+ * @param serverName The host name for `server_name`, ASCII; empty to leave the extension out.
+ * @param alpn The ALPN protocols offered, one character a byte, in order; empty to leave ALPN out.
+ * @param cookie A HelloRetryRequest's `cookie` to echo; empty to send none.
+ * @param suites12 The TLS 1.2 cipher suites offered after `suites`; empty writes `tlsWriteClientHello`'s bytes.
+ * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
+ *   negative, a window is outside its buffer, the end would pass 2^30 - 1, or a vector is longer
+ *   than its length field holds (`tlsPutLength`): the session id or an ALPN protocol past 255
+ *   bytes, or the server name, a list (suites, groups, schemes, ALPN, key shares), the key share,
+ *   the cookie or the extensions past 65,535.
+ */
+export const tls12WriteClientHello = (
+  out: u8[],
+  at: i32,
+  random: u8[],
+  sessionId: u8[],
+  suites: i32[],
+  groups: i32[],
+  shareGroup: i32,
+  sharePublic: u8[],
+  serverName: string,
+  alpn: string[],
+  cookie: u8[],
+  suites12: i32[]
+): i32 =>
+  putClientHello(
+    out,
+    at,
+    random,
+    sessionId,
+    suites,
+    groups,
+    shareGroup,
+    sharePublic,
+    serverName,
+    alpn,
+    cookie,
+    suites12
+  )
 
 /**
  * A ClientHello (§4.1.2) in a fresh array (`tlsWriteClientHello`).
@@ -2489,6 +2611,12 @@ export class TlsServerFlightView {
   hasAlpn: boolean = false
   /** EncryptedExtensions' empty `server_name`, the acknowledgement of RFC 6066 §3. */
   serverNameAcknowledged: boolean = false
+  /** Whether a TLS 1.2 ServerHello carried `extended_master_secret` (RFC 7627 §5.1). */
+  hasExtendedMasterSecret: boolean = false
+  /** Whether a TLS 1.2 ServerHello carried `renegotiation_info` (RFC 5746 §3.4). */
+  hasRenegotiationInfo: boolean = false
+  /** Whether `certificate_list` is a TLS 1.2 one, whose entries carry no extensions (RFC 5246 §7.4.2). */
+  bareCertificates: boolean = false
 
   /**
    * Makes an empty view, every window empty and every flag false, for the
@@ -2528,6 +2656,9 @@ export class TlsServerFlightView {
     this.alpnAt = 0
     this.alpnLength = 0
     this.serverNameAcknowledged = false
+    this.hasExtendedMasterSecret = false
+    this.hasRenegotiationInfo = false
+    this.bareCertificates = false
     this.contextLength = 0
     this.acceptsP256 = false
     this.certificatesAt = 0
@@ -2661,6 +2792,38 @@ const tlsReadEncryptedExtension = (r: TlsReader, type: i32, end: i32, view: TlsS
   }
 }
 
+/**
+ * Reads one TLS 1.2 ServerHello extension body: `extended_master_secret`,
+ * `renegotiation_info`, and the two of EncryptedExtensions a TLS 1.2 server
+ * answers here, ALPN and `server_name`.
+ */
+const read12HelloExtension = (r: TlsReader, type: i32, end: i32, view: TlsServerFlightView): void => {
+  if (type === TLS_EXT_ALPN || type === TLS_EXT_SERVER_NAME) {
+    tlsReadEncryptedExtension(r, type, end, view)
+    return
+  }
+  if (type === TLS_EXT_EXTENDED_MASTER_SECRET) {
+    view.hasExtendedMasterSecret = true
+  } else if (type === TLS_EXT_RENEGOTIATION_INFO) {
+    const infoEnd: i32 = tlsReadVector(r, 1, 0, 255)
+    view.hasRenegotiationInfo = true
+    if (!r.failed && infoEnd !== r.at) {
+      // RFC 5746 §3.4: a first handshake has no `renegotiated_connection` to name.
+      tlsFlightRefuseExtension(view, TLS_ALERT_HANDSHAKE_FAILURE)
+    }
+    tlsReadSkipTo(r, infoEnd)
+  } else {
+    tlsFlightRefuseExtension(
+      view,
+      tlsClientOffersExtension(type) ? TLS_ALERT_ILLEGAL_PARAMETER : TLS_ALERT_UNSUPPORTED_EXTENSION
+    )
+    tlsReadSkipTo(r, end)
+  }
+  if (r.at !== end) {
+    r.failed = true
+  }
+}
+
 /** Whether this module reads extension `type`, never offers it, and §4.2 gives it no place in a CertificateRequest. */
 const barredFromCertificateRequest = (type: i32): boolean =>
   type === TLS_EXT_PRE_SHARED_KEY ||
@@ -2696,7 +2859,13 @@ const readCertificateRequestExtension = (
   }
 }
 
-/** Reads an extensions block, each body by the reader of the handshake message `message` (a `TLS_HANDSHAKE_*`). */
+/** What `tlsReadServerExtensions` calls a TLS 1.2 ServerHello, whose type is a TLS 1.3 one's: no message has this type. */
+const TLS_MESSAGE_SERVER_HELLO_12: i32 = 256
+
+/**
+ * Reads an extensions block, each body by the reader of the handshake message
+ * `message`: a `TLS_HANDSHAKE_*`, or `TLS_MESSAGE_SERVER_HELLO_12`.
+ */
 const tlsReadServerExtensions = (r: TlsReader, view: TlsServerFlightView, message: i32): void => {
   const extensionsEnd: i32 = tlsReadVector(r, 2, 0, 65535)
   const messageEnd: i32 = tlsReadList(r, extensionsEnd)
@@ -2714,6 +2883,8 @@ const tlsReadServerExtensions = (r: TlsReader, view: TlsServerFlightView, messag
       tlsReadServerHelloExtension(r, type, bodyEnd, view)
     } else if (message === TLS_HANDSHAKE_CERTIFICATE_REQUEST) {
       readCertificateRequestExtension(r, type, bodyEnd, view)
+    } else if (message === TLS_MESSAGE_SERVER_HELLO_12) {
+      read12HelloExtension(r, type, bodyEnd, view)
     } else {
       tlsReadEncryptedExtension(r, type, bodyEnd, view)
     }
@@ -2742,18 +2913,8 @@ const tlsWindowIsHex = (data: u8[], at: i32, text: string): boolean => {
   return true
 }
 
-/**
- * Reads the ServerHello body `data[off .. off + len)` — without its handshake
- * header — into `view`, which tells a HelloRetryRequest from it by its
- * `random` (§4.1.3). An absent extensions block parses: it is how a TLS 1.2
- * or older server answers, which the client refuses for its version.
- *
- * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
- * @param data The buffer that holds the message, which the view's windows then point into.
- * @param off Where the ServerHello body starts in `data`, in bytes, just past the handshake header.
- * @param len How many bytes the body is, from `off`.
- */
-export const tlsReadServerHello = (view: TlsServerFlightView, data: u8[], off: i32, len: i32): void => {
+/** Reads a ServerHello body, its extensions as `tlsReadServerExtensions` reads those of `message`. */
+const readServerHello = (view: TlsServerFlightView, data: u8[], off: i32, len: i32, message: i32): void => {
   const r: TlsReader | null = tlsFlightOpen(view, data, off, len)
   if (r === null) {
     return
@@ -2770,10 +2931,41 @@ export const tlsReadServerHello = (view: TlsServerFlightView, data: u8[], off: i
   view.suite = tlsReadU16(r)
   view.compression = tlsReadU8(r)
   if (!r.failed && r.at < tlsWindowEnd(off, len)) {
-    tlsReadServerExtensions(r, view, TLS_HANDSHAKE_SERVER_HELLO)
+    tlsReadServerExtensions(r, view, message)
   }
   tlsFlightClose(view, r, tlsWindowEnd(off, len))
 }
+
+/**
+ * Reads the ServerHello body `data[off .. off + len)` — without its handshake
+ * header — into `view`, which tells a HelloRetryRequest from it by its
+ * `random` (§4.1.3). An absent extensions block parses: it is how a TLS 1.2
+ * or older server answers, which the client refuses for its version.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the ServerHello body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tlsReadServerHello = (view: TlsServerFlightView, data: u8[], off: i32, len: i32): void =>
+  readServerHello(view, data, off, len, TLS_HANDSHAKE_SERVER_HELLO)
+
+/**
+ * Reads the body of a TLS 1.2 ServerHello (RFC 5246 §7.4.1.3) into `view`:
+ * `tlsReadServerHello`, with the extensions judged by TLS 1.2's rules. The
+ * client calls it once `tlsReadServerHello` found no `supported_versions` and
+ * the profile allows the answer.
+ *
+ * A `renegotiation_info` that is not empty is `handshake_failure` (RFC 5746
+ * §3.4), in `extensionAlert`.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the ServerHello body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tls12ReadServerHello = (view: TlsServerFlightView, data: u8[], off: i32, len: i32): void =>
+  readServerHello(view, data, off, len, TLS_MESSAGE_SERVER_HELLO_12)
 
 /** The 8 bytes RFC 8446 §4.1.3 has a TLS 1.3 server put at the end of its random when it negotiates TLS 1.2 or below. */
 const TLS_DOWNGRADE_12: string = "444f574e47524401"
@@ -2851,6 +3043,33 @@ export const tlsReadCertificateRequest = (
   }
 }
 
+/** `named_curve` (RFC 8422 §5.4), the one curve type ServerKeyExchange may use. */
+const TLS12_CURVE_TYPE_NAMED: i32 = 3
+
+/** Reads a Certificate's `certificate_list`, whose entries carry extensions unless `view.bareCertificates`. */
+const readCertificateList = (r: TlsReader, view: TlsServerFlightView): void => {
+  const listEnd: i32 = tlsReadVector(r, 3, 1, 16777215)
+  view.certificatesAt = r.at
+  view.certificatesLength = tlsReadSpan(r, listEnd)
+  const messageEnd: i32 = tlsReadList(r, listEnd)
+  // Each entry is at least 4 bytes of a list of at most 2^24 - 1, so the
+  // count's bound never ends the walk.
+  let count: i32 = 0
+  while (!r.failed && r.at < listEnd && count < 16777215) {
+    tlsReadSkipTo(r, tlsReadVector(r, 3, 1, 16777215))
+    if (!view.bareCertificates) {
+      const extensionsEnd: i32 = tlsReadVector(r, 2, 0, 65535)
+      if (extensionsEnd !== r.at) {
+        tlsFlightRefuseExtension(view, TLS_ALERT_UNSUPPORTED_EXTENSION)
+      }
+      tlsReadSkipTo(r, extensionsEnd)
+    }
+    count++
+  }
+  view.certificateCount = count
+  r.end = messageEnd
+}
+
 /**
  * Reads a server's Certificate body (§4.4.2) into `view`: the request
  * context's length, which the client requires to be 0, and the list of
@@ -2871,25 +3090,131 @@ export const tlsReadCertificate = (view: TlsServerFlightView, data: u8[], off: i
   const contextEnd: i32 = tlsReadVector(r, 1, 0, 255)
   view.contextLength = tlsReadSpan(r, contextEnd)
   tlsReadSkipTo(r, contextEnd)
-  const listEnd: i32 = tlsReadVector(r, 3, 1, 16777215)
-  view.certificatesAt = r.at
-  view.certificatesLength = tlsReadSpan(r, listEnd)
-  const messageEnd: i32 = tlsReadList(r, listEnd)
-  // Each entry is at least 6 bytes of a list of at most 2^24 - 1, so the
-  // count's bound never ends the walk.
-  let count: i32 = 0
-  while (!r.failed && r.at < listEnd && count < 16777215) {
-    tlsReadSkipTo(r, tlsReadVector(r, 3, 1, 16777215))
-    const extensionsEnd: i32 = tlsReadVector(r, 2, 0, 65535)
-    if (extensionsEnd !== r.at) {
-      tlsFlightRefuseExtension(view, TLS_ALERT_UNSUPPORTED_EXTENSION)
-    }
-    tlsReadSkipTo(r, extensionsEnd)
-    count++
+  readCertificateList(r, view)
+  tlsFlightClose(view, r, tlsWindowEnd(off, len))
+}
+
+/**
+ * Reads the body of a TLS 1.2 server's Certificate (RFC 5246 §7.4.2) into
+ * `view`: a list of certificates, with no request context and no extensions.
+ * `tlsCopyCertificates` copies either version's.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the Certificate body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tls12ReadCertificate = (view: TlsServerFlightView, data: u8[], off: i32, len: i32): void => {
+  const r: TlsReader | null = tlsFlightOpen(view, data, off, len)
+  if (r === null) {
+    return
   }
-  view.certificateCount = count
+  view.bareCertificates = true
+  readCertificateList(r, view)
+  tlsFlightClose(view, r, tlsWindowEnd(off, len))
+}
+
+/**
+ * Reads the body of a TLS 1.2 ECDHE ServerKeyExchange (RFC 8422 §5.4) into
+ * `view`: the named curve as `shareGroup`, the point as its share, and the
+ * scheme and signature, none of them checked here. The signed parameters are
+ * the body's first `4 + shareLength` bytes.
+ *
+ * A curve described any other way than by name is `illegal_parameter`, in
+ * `extensionAlert`.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the ServerKeyExchange body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tls12ReadServerKeyExchange = (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32
+): void => {
+  const r: TlsReader | null = tlsFlightOpen(view, data, off, len)
+  if (r === null) {
+    return
+  }
+  if (tlsReadU8(r) !== TLS12_CURVE_TYPE_NAMED && !r.failed) {
+    // The rest of the body has another shape, so nothing past here is read.
+    tlsFlightRefuseExtension(view, TLS_ALERT_ILLEGAL_PARAMETER)
+    return
+  }
+  view.shareGroup = tlsReadU16(r)
+  const pointEnd: i32 = tlsReadVector(r, 1, 1, 255)
+  view.shareAt = r.at
+  view.shareLength = tlsReadSpan(r, pointEnd)
+  tlsReadSkipTo(r, pointEnd)
+  view.scheme = tlsReadU16(r)
+  const signatureEnd: i32 = tlsReadVector(r, 2, 0, 65535)
+  view.signatureAt = r.at
+  view.signatureLength = tlsReadSpan(r, signatureEnd)
+  tlsReadSkipTo(r, signatureEnd)
+  tlsFlightClose(view, r, tlsWindowEnd(off, len))
+}
+
+/**
+ * Checks the structure of a TLS 1.2 CertificateRequest's body (RFC 5246
+ * §7.4.4) into `view`'s `alert`: the client answers every one with an empty
+ * Certificate, so it reads the types, schemes and authorities only to refuse
+ * a malformed list.
+ *
+ * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
+ * @param data The buffer that holds the message, which the view's windows then point into.
+ * @param off Where the CertificateRequest body starts in `data`, in bytes, just past the handshake header.
+ * @param len How many bytes the body is, from `off`.
+ */
+export const tls12ReadCertificateRequest = (
+  view: TlsServerFlightView,
+  data: u8[],
+  off: i32,
+  len: i32
+): void => {
+  const r: TlsReader | null = tlsFlightOpen(view, data, off, len)
+  if (r === null) {
+    return
+  }
+  tlsReadSkipTo(r, tlsReadVector(r, 1, 1, 255))
+  tlsReadU16Vector(r, 2, 2, 65534)
+  const authoritiesEnd: i32 = tlsReadVector(r, 2, 0, 65535)
+  const messageEnd: i32 = tlsReadList(r, authoritiesEnd)
+  while (!r.failed && r.at < authoritiesEnd) {
+    tlsReadSkipTo(r, tlsReadVector(r, 2, 1, 65535))
+  }
   r.end = messageEnd
   tlsFlightClose(view, r, tlsWindowEnd(off, len))
+}
+
+/**
+ * Writes the empty Certificate a TLS 1.2 client answers a CertificateRequest
+ * with when it sends no certificate (RFC 5246 §7.4.6), at `out[at]`.
+ *
+ * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+ * @param at Where the message, handshake header first, starts in `out`.
+ * @returns Where the message ends in `out`; -1 when `at` is negative or the end would pass 2^30 - 1.
+ */
+export const tls12WriteEmptyCertificate = (out: u8[], at: i32): i32 => {
+  // The body is the list's three-byte length, zero.
+  const p: i32 = tlsPutU8(out, tlsPutU16(out, tlsAdvance(at, 4), 0), 0)
+  return tlsPutHeader(out, at, TLS_HANDSHAKE_CERTIFICATE, p)
+}
+
+/**
+ * Writes a TLS 1.2 ECDHE ClientKeyExchange (RFC 8422 §5.7) at `out[at]`.
+ *
+ * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
+ * @param at Where the message, handshake header first, starts in `out`.
+ * @param sharePublic The client's public key: an x25519 key, or an uncompressed P-256 point.
+ * @returns Where the message ends in `out`; -1 when `at` is negative, the end would pass 2^30 - 1, or
+ *   the key is over 255 bytes.
+ */
+export const tls12WriteClientKeyExchange = (out: u8[], at: i32, sharePublic: u8[]): i32 => {
+  const point: i32 = tlsAdvance(tlsAdvance(at, 4), 1)
+  const p: i32 = tlsPutLength(out, point, tlsPutBytes(out, point, sharePublic), 1)
+  return tlsPutHeader(out, at, TLS_HANDSHAKE_CLIENT_KEY_EXCHANGE, p)
 }
 
 /**
@@ -2937,8 +3262,8 @@ export const tlsReadNewSessionTicket = (view: TlsServerFlightView, data: u8[], o
 }
 
 /**
- * The DER certificates of the Certificate `tlsReadCertificate` last read into
- * `view`, leaf first, each a fresh array.
+ * The DER certificates of the Certificate `tlsReadCertificate` or
+ * `tls12ReadCertificate` last read into `view`, leaf first, each a fresh array.
  *
  * @param view A view `tlsReadCertificate` has just read into.
  * @returns The chain, copied out of `view.data`; empty if the read failed or another message was read since.
@@ -2954,7 +3279,9 @@ export const tlsCopyCertificates = (view: TlsServerFlightView): u8[][] => {
     const certificateEnd: i32 = tlsReadVector(r, 3, 1, 16777215)
     chain.push(tlsCopyWindow(view.data, r.at, tlsReadSpan(r, certificateEnd)))
     tlsReadSkipTo(r, certificateEnd)
-    tlsReadSkipTo(r, tlsReadVector(r, 2, 0, 65535))
+    if (!view.bareCertificates) {
+      tlsReadSkipTo(r, tlsReadVector(r, 2, 0, 65535))
+    }
   }
   return chain
 }
