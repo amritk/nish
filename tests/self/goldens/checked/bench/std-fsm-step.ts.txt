@@ -33,16 +33,24 @@ function escapeCode(c: i32, dot: boolean): string -> @nish.escapeCode
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 letter: boolean (const)
+function directionStep(matched: i32, c: i32): i32 -> @nish.directionStep
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 word: string (const)
+  local +2:9 lower: i32 (const)
 function escapeName(name: string, dot: boolean): string -> @nish.escapeName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: dot
-  calls: nish.escapeCode nish_alloc_struct nish_array_grow nish_str_new
+  calls: nish.directionStep nish.escapeCode nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 parts: string[] (const)
   local +1:7 kept: i32 (let)
-  local +2:12 i: i32 (let)
-  local +3:11 escaped: string (const)
-  callee +3:21 escapeCode -> @nish.escapeCode
+  local +2:7 matched: i32 (let)
+  local +3:12 i: i32 (let)
+  local +4:11 c: i32 (const)
+  callee +5:15 directionStep -> @nish.directionStep
+  local +8:11 escaped: string (const)
+  callee +8:56 escapeCode -> @nish.escapeCode
 function hasUnreachable(matrix: u32[], events: u32, start: u32, seen: boolean[]): boolean -> @nish.hasUnreachable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -136,24 +144,24 @@ function Machine<PgState, PgEvent, PgEffect>.diagram(this: Machine<PgState, PgEv
   stackSites=1 stackLocals=1
   local +0:11 stateCount: i32 (const)
   local +0:25 eventCount: i32 (const)
-  local +8:11 lines: string[] (const)
-  local +9:14 s: i32 (let)
-  local +10:13 name: string (const)
-  callee +10:20 escapeName -> @nish.escapeName
-  local +13:11 start: integer<0, 5> (const)
-  local +15:11 matrix: u32[] (const)
-  local +16:14 from: u32 (let)
-  local +17:16 event: u32 (let)
-  local +18:15 i: u32 (const)
-  local +19:15 cell: u32 (const)
-  local +20:15 effect: u32 (const)
-  callee +20:42 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
-  local +24:17 eventName: string (const)
-  local +25:17 effectName: string (const)
-  local +26:17 to: u32 (const)
-  local +27:17 label: string (const)
-  callee +27:28 escapeName -> @nish.escapeName
-  callee +27:60 escapeName -> @nish.escapeName
+  local +0:37 matrix: u32[] (const)
+  local +10:11 lines: string[] (const)
+  local +11:14 s: i32 (let)
+  local +12:13 name: string (const)
+  callee +12:20 escapeName -> @nish.escapeName
+  local +15:11 start: integer<0, 5> (const)
+  local +17:14 from: u32 (let)
+  local +18:16 event: u32 (let)
+  local +19:15 i: u32 (const)
+  local +20:15 cell: u32 (const)
+  local +21:15 effect: u32 (const)
+  callee +21:42 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
+  local +23:17 eventName: string (const)
+  local +24:17 effectName: string (const)
+  local +25:17 to: u32 (const)
+  local +26:17 label: string (const)
+  callee +26:28 escapeName -> @nish.escapeName
+  callee +26:60 escapeName -> @nish.escapeName
 function fsmBuild<PgState, PgEvent, PgEffect>(rules: readonly FsmRule<PgState, PgEvent, PgEffect>[], initial: PgState, allowUnreachable: boolean): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
