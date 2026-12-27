@@ -2869,6 +2869,7 @@ export const netTlsTcpSections = async () => {
       ],
       ...issue("leaf", "localhost", "2"),
       ...issue("client", "nish client", "3"),
+      ...issue("other", "nish other", "4"),
     ].map(openssl)
     const ready = built.status === 0 && pki.every((r) => r.status === 0)
     if (
@@ -2878,10 +2879,10 @@ export const netTlsTcpSections = async () => {
         [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
       )
     ) {
-      /** What `ask` prints for `urls`, presenting `cert` ("-" for none), and its exit status. */
-      const ask = (cert, urls) =>
+      /** What the program prints for `args`, and its exit status. */
+      const run = (args) =>
         new Promise((resolve) => {
-          const child = spawn(exe, ["ask", "ca.pem", cert, "client.key", ...urls], {
+          const child = spawn(exe, args, {
             cwd: dir,
             env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
             stdio: ["ignore", "pipe", "pipe"],
@@ -2896,6 +2897,8 @@ export const netTlsTcpSections = async () => {
             resolve({ status, out, err })
           })
         })
+      /** What `ask` prints for `urls`, presenting `cert` ("-" for none), and its exit status. */
+      const ask = (cert, urls) => run(["ask", "ca.pem", cert, "client.key", ...urls])
       /** Runs `ask` against an s_server that answers every request with a page about its connection. */
       const askOpenssl = async (flag, cert) => {
         const server = spawn(
@@ -3029,6 +3032,127 @@ export const netTlsTcpSections = async () => {
           o.server.closeAllConnections()
           check(
             "fetch-client-cert: a server closes within ten seconds",
+            await within((done) => o.server.close(done))
+          )
+        }
+      }
+
+      // Fetches with one `FetchPool` share an HTTP/2 connection only when they
+      // present the same pair. Each of two h2 origins answers with the number of
+      // the connection a request came on and whose certificate came with it.
+      const h2Faults = []
+      /** The pair `/swap` replaces while the pool holds a connection made with it. */
+      const install = (from) => {
+        for (const ext of ["pem", "key"]) {
+          fs.copyFileSync(path.join(dir, `${from}.${ext}`), path.join(dir, `own.${ext}`))
+        }
+      }
+      install("client")
+      const h2Origin = (name) => {
+        const sessions = []
+        const server = http2.createSecureServer({
+          key: fs.readFileSync(path.join(dir, "leaf.key")),
+          cert: fs.readFileSync(path.join(dir, "leaf.pem")),
+          ca: fs.readFileSync(path.join(dir, "ca.pem")),
+          requestCert: true,
+          rejectUnauthorized: false,
+          minVersion: "TLSv1.3",
+        })
+        const fault = (error) => h2Faults.push(`${name}: ${error.message}`)
+        server.on("error", fault)
+        server.on("tlsClientError", fault)
+        server.on("sessionError", fault)
+        server.on("session", (session) => sessions.push(session))
+        server.on("stream", (stream, headers) => {
+          stream.on("error", fault)
+          if (headers[":path"] === "/away") {
+            stream.respond({ ":status": 302, location: `${h2Origins[1].at}/who` }, { endStream: true })
+            return
+          }
+          if (headers[":path"] === "/swap") {
+            install("other")
+          }
+          const { socket } = stream.session
+          const who = socket.getPeerCertificate().subject?.CN ?? "nobody"
+          stream.respond({ ":status": 200 })
+          stream.end(`${name} ${sessions.indexOf(stream.session) + 1} ${who} ${socket.authorized}`)
+        })
+        return { server, sessions, at: "" }
+      }
+      const h2Origins = [h2Origin("first"), h2Origin("second")]
+      let h2Listening = true
+      for (const o of h2Origins) {
+        if (await within((done) => o.server.listen(0, "localhost", done))) {
+          o.at = `https://localhost:${o.server.address().port}`
+        } else {
+          o.server.once("listening", () => o.server.close())
+          h2Listening = false
+        }
+      }
+      check(
+        "fetch-client-cert: the HTTP/2 servers listen within ten seconds",
+        h2Listening,
+        JSON.stringify(h2Faults)
+      )
+      if (h2Listening) {
+        const [first, second] = h2Origins.map((o) => o.at)
+        const pooled = async (name, steps) => {
+          const got = await run(["pool", "ca.pem", ...steps.flatMap(([cert, key, url]) => [cert, key, url])])
+          const want = steps.flatMap(([, , , line]) => (line === undefined ? [] : [`${line}\n`])).join("")
+          check(
+            `fetch-client-cert: ${name}`,
+            got.status === 0 && got.out === want && h2Faults.length === 0,
+            `exit ${got.status}; ${JSON.stringify(h2Faults)}\ngot:\n${got.out}want:\n${want}${got.err}`
+          )
+          for (const o of h2Origins) {
+            o.sessions.length = 0
+          }
+        }
+        const pair = ["client.pem", "client.key"]
+        const other = ["other.pem", "other.key"]
+        const none = ["-", "-"]
+        await pooled("fetches with one pool share a connection only when they present the same pair", [
+          [...pair, `${first}/who`, "200 first 1 nish client true"],
+          [...pair, `${first}/who`, "200 first 1 nish client true"],
+          [...other, `${first}/who`, "200 first 2 nish other true"],
+          [...none, `${first}/who`, "200 first 3 nobody false"],
+          [...pair, `${first}/who`, "200 first 1 nish client true"],
+        ])
+        await pooled("a pair with one file changed or missing is not given the connection of the whole one", [
+          [...pair, `${first}/who`, "200 first 1 nish client true"],
+          ["client.pem", "other.key", `${first}/who`, "client certificate"],
+          ["other.pem", "client.key", `${first}/who`, "client certificate"],
+          ["client.pem", "-", `${first}/who`, "client certificate"],
+          ["-", "client.key", `${first}/who`, "client certificate"],
+          [...pair, `${first}/who`, "200 first 1 nish client true"],
+        ])
+        await pooled(
+          "a pooled fetch redirected to another origin shares only a connection with no certificate",
+          [
+            [...pair, `${second}/who`, "200 second 1 nish client true"],
+            [...pair, `${first}/away`, "200 second 2 nobody false"],
+            [...none, `${second}/who`, "200 second 2 nobody false"],
+            [...pair, `${second}/who`, "200 second 1 nish client true"],
+          ]
+        )
+        const own = ["own.pem", "own.key"]
+        await pooled(
+          "a pair replaced under the same names is presented once the pool is closed, not before",
+          [
+            [...own, `${first}/swap`, "200 first 1 nish client true"],
+            [...own, `${first}/who`, "200 first 1 nish client true"],
+            [...none, "close"],
+            [...own, `${first}/who`, "200 first 2 nish other true"],
+          ]
+        )
+      }
+      for (const o of h2Origins) {
+        if (o.at !== "") {
+          for (const session of o.sessions) {
+            session.destroy()
+          }
+          check(
+            "fetch-client-cert: an HTTP/2 server closes within ten seconds",
             await within((done) => o.server.close(done))
           )
         }

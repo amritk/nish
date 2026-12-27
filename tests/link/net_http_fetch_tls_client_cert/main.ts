@@ -7,10 +7,11 @@
 // connection it came on, so the child sees a connection reused and sees that a
 // refused fetch never opened one. Those servers ask for no certificate: that
 // one is presented is checked in tests/suite/net.js, which runs this program
-// as `ask <roots> <cert> <key> <url>...` against openssl and Node.
+// as `ask <roots> <cert> <key> <url>...` against openssl and Node, and as
+// `pool <roots> (<cert> <key> <url>)...` for the connections a pool shares.
 import { writeFileSync } from "nish:fs";
 import { spawn } from "nish:process";
-import { FetchResponse, FetchSyncClient, HTTP_E_CLIENT_CERT, HTTP_E_REFUSED, HttpOptions, HttpResponse, RequestInit, fetch, fetchSync, httpErrorName } from "nish/net/fetch";
+import { FetchPool, FetchResponse, FetchSyncClient, HTTP_E_CLIENT_CERT, HTTP_E_REFUSED, HttpOptions, HttpResponse, RequestInit, fetch, fetchSync, httpErrorName } from "nish/net/fetch";
 import { bodyOf, conn, fails, get, trusting } from "../net_http_fetch_tls/client";
 import { trustedRootPem } from "../net_http_fetch_tls/certs";
 import { Servers, Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers";
@@ -166,8 +167,43 @@ async function ask(roots: string, cert: string, key: string, urls: string[]): Pr
   return 0;
 }
 
+/**
+ * Fetches with one `FetchPool`, one after another: `steps` is a certificate, a
+ * key and a URL for each, "-" for a file not named, and the URL "close" closes
+ * the pool instead. Prints the status and body, or the error's name.
+ */
+async function askPool(roots: string, steps: string[]): Promise<i32> {
+  const pool: FetchPool = new FetchPool();
+  for (let i: i32 = 0; i + 2 < toI32(steps.length); i += 3) {
+    const cert: string = steps[i];
+    const key: string = steps[i + 1];
+    const url: string = steps[i + 2];
+    if (url === "close") {
+      pool.close();
+      continue;
+    }
+    const options: HttpOptions = presenting(roots, cert === "-" ? null : cert, key === "-" ? null : key);
+    options.followRedirects = true;
+    options.crossOriginRedirects = true;
+    const init: RequestInit = initFor(options);
+    init.pool = pool;
+    const r = await fetch(url, init);
+    if (r.isErr()) {
+      console.log(httpErrorName(r.error.code));
+    } else {
+      const res: FetchResponse = r.value;
+      console.log(`${res.status} ${res.text()}`);
+    }
+  }
+  pool.close();
+  return 0;
+}
+
 export async function main(): Promise<i32> {
   const argv: string[] = process.argv;
+  if (toI32(argv.length) >= 6 && argv[1] === "pool") {
+    return await askPool(argv[2], argv.slice(3));
+  }
   if (toI32(argv.length) >= 6 && argv[1] === "ask") {
     return await ask(argv[2], argv[3], argv[4], argv.slice(5));
   }
