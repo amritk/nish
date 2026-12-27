@@ -45,10 +45,18 @@
  * - `next(move)` and `effect(move)` read the two halves of a move.
  * - `can(state, event)` and `validEventsMask(state)` ask what is allowed
  *   without taking it.
+ * - `toMermaid` and `toDot` write the rules out as a diagram.
+ * - `fsmTraceNew(machine, capacity)` makes an `FsmTrace`, which keeps the last
+ *   `capacity` transitions the caller records, for a log.
  *
  * **Building allocates and stepping does not.** `step`, `next`, `effect`, `can`
  * and `validEventsMask` allocate nothing; the `std_fsm` section of
- * `tests/run.js` reads their emitted IR for any call that could.
+ * `tests/run.js` reads their emitted IR for any call that could. An `FsmTrace`
+ * allocates when it is made and in `dump`, and nowhere else.
+ *
+ * **The enums' names are not in the program**, so whatever writes text takes a
+ * table of them: a `string[]` whose entry `k` names the member whose
+ * `enumOrdinal` is `k`.
  */
 
 /**
@@ -89,6 +97,65 @@ export enum FsmBuildError {
 export enum FsmStepError {
   /** No rule has this state and event. */
   NoTransition,
+}
+
+/**
+ * What `FsmTrace.at` answers where there is no entry. It is no entry itself:
+ * the top 16 bits of an entry are always 0.
+ */
+export const FSM_NO_ENTRY: u64 = 0xffffffffffffffff
+
+/** Why an export or a dump answered no text. */
+export enum FsmExportError {
+  /** A table of names has no entry for a member that the text needs. */
+  MissingName,
+}
+
+/** Why `fsmTraceNew` made no trace. */
+export enum FsmTraceError {
+  /** The capacity is not a power of two from 2 to 1024. */
+  BadCapacity,
+}
+
+/**
+ * How a byte of a name is written in a DOT label or in Mermaid text, or the
+ * empty string where it stands for itself. DOT gives a meaning to four
+ * characters. Mermaid gives one to many and has added more, so only what is
+ * known to be plain goes through and the rest is an entity.
+ */
+const escapeCode = (c: i32, dot: boolean): string => {
+  if (dot) {
+    if (c === 34) {
+      return '\\"'
+    }
+    if (c === 92) {
+      return "\\\\"
+    }
+    if (c === 38) {
+      return "&amp;"
+    }
+    return c === 10 ? "\\n" : ""
+  }
+  const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+  // 45 to 57 are `-`, `.`, `/` and the digits.
+  return letter || (c >= 45 && c <= 57) || c === 32 || c === 95 || c > 127 ? "" : `#${c};`
+}
+
+/** `name` as a label in a DOT file, or in Mermaid text. */
+const escapeName = (name: string, dot: boolean): string => {
+  const parts: string[] = []
+  let kept: i32 = 0
+  for (let i: i32 = 0; i < toI32(name.length); i++) {
+    const escaped = escapeCode(toI32(name.charCodeAt(i)), dot)
+    // `kept` is always in range: the test is what proves it to the compiler.
+    if (escaped.length > 0 && kept >= 0 && kept <= toI32(name.length)) {
+      parts.push(name.substring(kept, i))
+      parts.push(escaped)
+      kept = i + 1
+    }
+  }
+  parts.push(name.substring(kept, toI32(name.length)))
+  return parts.join("")
 }
 
 /**
@@ -208,6 +275,95 @@ export class Machine<S, E, Eff> {
     const i = enumOrdinal(state)
     return i < toI32(masks.length) ? masks[i] : 0
   }
+
+  /**
+   * The rules as a Mermaid `stateDiagram-v2`. The states come first, in the
+   * order of their enum, then an arrow from `[*]` to `initial`, then an arrow
+   * for each rule, ordered by state and then by event and labelled
+   * `event / effect`. The text is the same whatever order the rules were
+   * listed in. A character of a name that Mermaid could read as syntax is
+   * written as an entity.
+   *
+   * @param stateNames The name of each state, by `enumOrdinal`.
+   * @param eventNames The name of each event, the same way.
+   * @param effectNames The name of each effect, the same way.
+   * @returns the diagram, each line ended by a newline, or `MissingName` when a
+   *   table has fewer names than its enum has members.
+   */
+  toMermaid(
+    stateNames: readonly string[],
+    eventNames: readonly string[],
+    effectNames: readonly string[]
+  ): Result<string, FsmExportError> {
+    return this.diagram(stateNames, eventNames, effectNames, false)
+  }
+
+  /**
+   * The rules as a Graphviz `digraph`, in the order `toMermaid` gives them. The
+   * initial state is the one that the arrow from a point leads to.
+   *
+   * @param stateNames The name of each state, by `enumOrdinal`.
+   * @param eventNames The name of each event, the same way.
+   * @param effectNames The name of each effect, the same way.
+   * @returns the graph, each line ended by a newline, or `MissingName` when a
+   *   table has fewer names than its enum has members.
+   */
+  toDot(
+    stateNames: readonly string[],
+    eventNames: readonly string[],
+    effectNames: readonly string[]
+  ): Result<string, FsmExportError> {
+    return this.diagram(stateNames, eventNames, effectNames, true)
+  }
+
+  // Both formats, which differ only in how a line is spelled. A state is `s`
+  // and its ordinal, with its name as a label: a name may be a word the format
+  // keeps for itself, such as `end`, and two states may share one.
+  private diagram(
+    stateNames: readonly string[],
+    eventNames: readonly string[],
+    effectNames: readonly string[],
+    dot: boolean
+  ): Result<string, FsmExportError> {
+    const { stateCount, eventCount } = this
+    if (
+      toI32(stateNames.length) < stateCount ||
+      toI32(eventNames.length) < eventCount ||
+      toI32(effectNames.length) < enumCount(this.firstEffect)
+    ) {
+      return Err(FsmExportError.MissingName)
+    }
+    const lines: string[] = [dot ? "digraph {\n  start [shape=point];\n" : "stateDiagram-v2\n"]
+    for (let s: i32 = 0; s < stateCount && s < toI32(stateNames.length); s++) {
+      const name = escapeName(stateNames[s], dot)
+      lines.push(dot ? `  s${s} [label="${name}"];\n` : `  state "${name}" as s${s}\n`)
+    }
+    const start = enumOrdinal(this.initial)
+    lines.push(dot ? `  start -> s${start};\n` : `  [*] --> s${start}\n`)
+    const matrix = this.matrix
+    for (let from: u32 = 0; from < toU32(stateCount); from++) {
+      for (let event: u32 = 0; event < toU32(eventCount); event++) {
+        const i = from * toU32(eventCount) + event
+        const cell = i < toU32(matrix.length) ? matrix[i] : FSM_NONE
+        const effect = toU32(enumOrdinal(this.effect(cell)))
+        // The names are there, by the test above. These two are what the
+        // compiler needs to see at the reads.
+        if (cell !== FSM_NONE && event < toU32(eventNames.length) && effect < toU32(effectNames.length)) {
+          const eventName = eventNames[event]
+          const effectName = effectNames[effect]
+          const to = cell & 0xffff
+          const label = `${escapeName(eventName, dot)} / ${escapeName(effectName, dot)}`
+          lines.push(
+            dot ? `  s${from} -> s${to} [label="${label}"];\n` : `  s${from} --> s${to} : ${label}\n`
+          )
+        }
+      }
+    }
+    if (dot) {
+      lines.push("}\n")
+    }
+    return Ok(lines.join(""))
+  }
 }
 
 /**
@@ -315,4 +471,143 @@ export const fsmBuild = <S, E, Eff>(
     }
   }
   return Ok(new Machine<S, E, Eff>(initial, states, events, matrix, stateAt, effectAt, masks, firstEffect))
+}
+
+/**
+ * The state an entry of an `FsmTrace` left.
+ *
+ * @param entry What `at` answered.
+ * @returns the state's `enumOrdinal`. `FSM_NO_ENTRY` gives 65,535, which is no
+ *   state's.
+ */
+export const fsmTraceFrom = (entry: u64): i32 => toI32(entry & 0xffff)
+
+/**
+ * The event an entry of an `FsmTrace` was for.
+ *
+ * @param entry What `at` answered.
+ * @returns the event's `enumOrdinal`, or 65,535 for `FSM_NO_ENTRY`.
+ */
+export const fsmTraceEvent = (entry: u64): i32 => toI32((entry >>> 16) & 0xffff)
+
+/**
+ * The state an entry of an `FsmTrace` led to.
+ *
+ * @param entry What `at` answered.
+ * @returns the state's `enumOrdinal`, or 65,535 for `FSM_NO_ENTRY`.
+ */
+export const fsmTraceTo = (entry: u64): i32 => toI32((entry >>> 32) & 0xffff)
+
+/**
+ * The last transitions the caller recorded, as many as its capacity. `S` and
+ * `E` are the enums of the machine it was made for. `fsmTraceNew` makes one.
+ */
+export class FsmTrace<S, E> {
+  // A ring whose length is a power of two: an entry is the ordinals of `from`,
+  // `event` and `to`, 16 bits each from the low end.
+  private readonly entries: u64[]
+  // Where the next entry goes, modulo the capacity. It counts up to twice the
+  // capacity and falls back by one capacity, so it also tells a full ring from
+  // one that is filling, however many transitions are recorded.
+  private head: u32
+
+  /** @internal */
+  constructor(entries: u64[]) {
+    this.entries = entries
+    this.head = 0
+  }
+
+  /**
+   * Adds a transition, in place of the oldest one when the trace is full. It
+   * allocates nothing.
+   *
+   * @param from The state the machine was in.
+   * @param event What happened.
+   * @param to The state it went to.
+   */
+  record(from: S, event: E, to: S): void {
+    const entries = this.entries
+    const capacity = toU32(entries.length)
+    const i = this.head & (capacity - 1)
+    if (i < toU32(entries.length)) {
+      entries[i] =
+        toU64(enumOrdinal(from)) | (toU64(enumOrdinal(event)) << 16) | (toU64(enumOrdinal(to)) << 32)
+    }
+    const next = this.head + 1
+    this.head = next === capacity * 2 ? capacity : next
+  }
+
+  /**
+   * How many transitions the trace holds.
+   *
+   * @returns the number recorded, up to the capacity.
+   */
+  length(): i32 {
+    const capacity = toU32(this.entries.length)
+    return toI32(this.head < capacity ? this.head : capacity)
+  }
+
+  /**
+   * One transition, for `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo` to
+   * read. It allocates nothing.
+   *
+   * @param i Its place, where 0 is the oldest the trace still holds.
+   * @returns the entry, or `FSM_NO_ENTRY` when `i` is negative or not below
+   *   `length()`.
+   */
+  at(i: i32): u64 {
+    const entries = this.entries
+    const length = this.length()
+    if (i < 0 || i >= length) {
+      return FSM_NO_ENTRY
+    }
+    const slot = (this.head - toU32(length) + toU32(i)) & (toU32(entries.length) - 1)
+    return slot < toU32(entries.length) ? entries[slot] : FSM_NO_ENTRY
+  }
+
+  /**
+   * The transitions as text for a log, oldest first, one `from --event--> to`
+   * to a line. Names are written as they are.
+   *
+   * @param stateNames The name of each state, by `enumOrdinal`.
+   * @param eventNames The name of each event, the same way.
+   * @returns the lines, each ended by a newline and none for an empty trace, or
+   *   `MissingName` when a table has no name for something the trace holds.
+   */
+  dump(stateNames: readonly string[], eventNames: readonly string[]): Result<string, FsmExportError> {
+    const lines: string[] = []
+    for (let i: i32 = 0; i < this.length(); i++) {
+      const entry = this.at(i)
+      const from = toU32(fsmTraceFrom(entry))
+      const event = toU32(fsmTraceEvent(entry))
+      const to = toU32(fsmTraceTo(entry))
+      if (
+        from >= toU32(stateNames.length) ||
+        to >= toU32(stateNames.length) ||
+        event >= toU32(eventNames.length)
+      ) {
+        return Err(FsmExportError.MissingName)
+      }
+      lines.push(`${stateNames[from]} --${eventNames[event]}--> ${stateNames[to]}\n`)
+    }
+    return Ok(lines.join(""))
+  }
+}
+
+/**
+ * Makes an empty trace. This allocates all the room the trace will use.
+ *
+ * @param _machine The machine whose transitions it is for. The trace takes its
+ *   state and event types from it, and keeps no hold of it.
+ * @param capacity How many transitions to keep: a power of two from 2 to 1024.
+ * @returns the trace, or `BadCapacity` for any other capacity.
+ */
+export const fsmTraceNew = <S, E, Eff>(
+  _machine: Machine<S, E, Eff>,
+  capacity: i32
+): Result<FsmTrace<S, E>, FsmTraceError> => {
+  if (capacity < 2 || capacity > 1024 || (capacity & (capacity - 1)) !== 0) {
+    return Err(FsmTraceError.BadCapacity)
+  }
+  return Ok(new FsmTrace<S, E>(new Array<u64>(capacity)))
 }

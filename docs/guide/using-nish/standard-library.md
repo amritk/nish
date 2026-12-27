@@ -1911,6 +1911,109 @@ Pass `true` as the last argument to accept unreachable states.
 Building allocates, so build a machine once and keep it. `step`, `next`,
 `effect`, `can` and `validEventsMask` allocate nothing.
 
+### Seeing what a machine does
+
+`toMermaid` and `toDot` write a machine's rules as a diagram, for Mermaid or for
+Graphviz. `fsmTraceNew` makes an `FsmTrace`, which keeps the last transitions
+you record and writes them out for a log.
+
+The names of an enum's members are not in the compiled program, so you pass
+them: an array of names for each enum, in the order the members are declared.
+
+<!-- nish:ok -->
+```ts
+import { FsmRule, fsmBuild, fsmTraceNew } from "nish/fsm";
+
+enum Lamp {
+  Off,
+  On,
+}
+
+enum Press {
+  Short,
+  Long,
+}
+
+enum Sound {
+  None,
+  Click,
+}
+
+export const main = (): i32 => {
+  const rules: FsmRule<Lamp, Press, Sound>[] = [
+    { from: Lamp.Off, event: Press.Short, to: Lamp.On, effect: Sound.Click },
+    { from: Lamp.On, event: Press.Short, to: Lamp.Off, effect: Sound.Click },
+    { from: Lamp.On, event: Press.Long, to: Lamp.On, effect: Sound.None },
+  ];
+  const built = fsmBuild(rules, Lamp.Off, false);
+  if (!built.ok) {
+    return 1;
+  }
+  const machine = built.value;
+  const states: string[] = ["Off", "On"];
+  const events: string[] = ["Short", "Long"];
+  const effects: string[] = ["None", "Click"];
+
+  const diagram = machine.toMermaid(states, events, effects);
+  if (diagram.ok) {
+    console.log(diagram.value);
+  }
+
+  const made = fsmTraceNew(machine, 2); // keeps the last two
+  if (!made.ok) {
+    return 2;
+  }
+  const trace = made.value;
+  let state = machine.initial;
+  const pressed: Press[] = [Press.Short, Press.Long, Press.Short];
+  for (const event of pressed) {
+    const move = machine.step(state, event);
+    if (move.ok) {
+      const to = machine.next(move.value);
+      trace.record(state, event, to);
+      state = to;
+    }
+  }
+  const log = trace.dump(states, events);
+  if (log.ok) {
+    console.log(log.value);
+  }
+  return 0;
+};
+```
+
+It prints the diagram, then the last two transitions, oldest first:
+
+```text
+stateDiagram-v2
+  state "Off" as s0
+  state "On" as s1
+  [*] --> s0
+  s0 --> s1 : Short / Click
+  s1 --> s0 : Short / Click
+  s1 --> s1 : Long / None
+
+On --Long--> On
+On --Short--> Off
+
+```
+
+The text of an export depends on the rules and not on the order you listed them
+in, so you can commit it and compare it. A name may hold any printable
+character: the exports escape what the format would read as syntax. `dump` writes
+names as they are.
+
+The capacity of a trace is a power of two from 2 to 1024, and `fsmTraceNew`
+answers `FsmTraceError.BadCapacity` for anything else. `record` allocates
+nothing, so a trace can stay on in production. `length()` is how many
+transitions the trace holds, and `at(i)` is one of them as a `u64`, where 0 is
+the oldest: read it with `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo`, which
+answer an `enumOrdinal`. `at` answers `FSM_NO_ENTRY` past the end.
+
+Each export wants a name for every member of the three enums. `dump` wants one
+only for the states and events the trace holds. A table without a name that is
+needed gives `FsmExportError.MissingName`.
+
 `--emit-ts` writes the module once for the whole program, so it can refuse a
 program that builds two machines, for example when their state enums have a
 different number of members. The native build takes both.
