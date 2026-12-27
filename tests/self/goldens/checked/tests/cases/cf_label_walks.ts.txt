@@ -371,7 +371,7 @@ function labelsOverMap(): i32 -> @labelsOverMap
   callee +6:21 Map<string, i32>.walkOpen -> @nish.Map$str$i32.walkOpen
   local +7:13 v: i32 (const)
   callee +7:17 Map<string, i32>.probe -> @nish.Map$str$i32.probe
-function fallMix(n: i32): string -> @fallMix
+function switchMix(n: i32): string -> @switchMix
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
@@ -389,9 +389,9 @@ function labelledPasses(): i32 -> @labelledPasses
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: fallMix labelledPasses labelsOverArrays labelsOverMap nish_arena_mark nish_arena_release nish_print nish_str_from_i32
+  calls: labelledPasses labelsOverArrays labelsOverMap nish_arena_mark nish_arena_release nish_print nish_str_from_i32 switchMix
   stackSites=0 stackLocals=0
   callee +0:15 labelsOverArrays -> @labelsOverArrays
   callee +1:15 labelsOverMap -> @labelsOverMap
-  callee +2:15 fallMix -> @fallMix
+  callee +2:15 switchMix -> @switchMix
   callee +3:15 labelledPasses -> @labelledPasses

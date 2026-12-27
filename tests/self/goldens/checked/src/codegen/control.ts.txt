@@ -4160,12 +4160,10 @@ function emitSwitch(emitter: Emitter, stmt: Node): void -> @emitSwitch [exported
   local +10:18 statement: Node (const)
   callee +10:31 clauseBody -> @clauseBody
   callee +11:9 Emitter.emitStatement -> @Emitter.emitStatement
-  local +13:13 next: IRBlock (const)
-  callee +13:20 targetOf -> @targetOf
-  callee +14:11 fallThrough -> @fallThrough
-  callee +25:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +26:5 IRFunction.emit -> @IRFunction.emit
-  callee +29:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +13:11 fallThrough -> @fallThrough
+  callee +24:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +25:5 IRFunction.emit -> @IRFunction.emit
+  callee +28:5 IRFunction.placeBlock -> @IRFunction.placeBlock
 function emitStringDispatch(emitter: Emitter, clauses: Node[], bodies: IRBlock | null[], endBlock: IRBlock, subject: string, defaultBlock: IRBlock): void -> @emitStringDispatch
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
