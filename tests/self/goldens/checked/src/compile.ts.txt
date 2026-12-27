@@ -14747,9 +14747,9 @@ function reportLinkProblems(compilation: Compilation, source: SourceFile, link: 
   stackSites=0 stackLocals=0
   local +0:14 problem: ManifestProblem (const)
   callee +1:5 DiagnosticSink.report -> @DiagnosticSink.report
-function linkVerb(kind: string): string -> @linkVerb
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+function linkVerb(kind: string, entry: string): string -> @linkVerb
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_eq
   stackSites=0 stackLocals=0
 function refuseUngranted(compilation: Compilation, source: SourceFile, label: string, kind: string, asked: LinkRequest, grant: LinkRequest): void -> @refuseUngranted
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

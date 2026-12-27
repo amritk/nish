@@ -5483,6 +5483,7 @@ function Importer.takeSource(this: Importer, args: CImportArgs): string -> @Impo
   local +2:16 given: string (const)
   local +3:13 path: string | null (const)
   callee +3:20 realPath -> @realPath
+  local +12:11 byLanguage: i64 (const)
 function Importer.covers(this: Importer, path: string): boolean -> @Importer.covers [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: path

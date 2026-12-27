@@ -39,6 +39,8 @@ declare function cxx_cxx_unbound_newFriendly(): void
 declare function cxx_cxx_unbound_Count_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_newCount(value: i64): void
 declare function cxx_cxx_unbound_Counted_kind(kind: i32): i64
+declare function cxx_cxx_unbound_Undeleted_delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_newUndeleted(): void
 declare function cxx_cxx_unbound_Left_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_Left_side(self: CPtr | null): i32
 declare function cxx_cxx_unbound_newLeft(): void
@@ -292,6 +294,23 @@ export class Count {
   }
 }
 
+export class Undeleted {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newUndeleted` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_unbound_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_unbound_Undeleted_delete(self)
+    }
+  }
+}
+
 export class Left {
   readonly ptr: CPtr | null
 
@@ -539,6 +558,15 @@ export const Counted_kind = (kind: i32): Result<i64, string> => {
     return Err(error)
   }
   return Ok(result)
+}
+
+export const newUndeleted = (): Result<Undeleted, string> => {
+  cxx_cxx_unbound_newUndeleted()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Undeleted())
 }
 
 export const newLeft = (): Result<Left, string> => {

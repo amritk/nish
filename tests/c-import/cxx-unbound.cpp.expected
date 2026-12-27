@@ -229,6 +229,19 @@ extern "C" long long cxx_cxx_unbound_Counted_kind(int nish_arg0) noexcept {
   return 0;
 }
 
+extern "C" void cxx_cxx_unbound_Undeleted_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Undeleted>::value, "the destructor may throw");
+  delete static_cast<::Undeleted *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newUndeleted() noexcept {
+  try {
+    nish_made = new ::Undeleted();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
 extern "C" void cxx_cxx_unbound_Left_delete(void *nish_self) noexcept {
   static_assert(::std::is_nothrow_destructible<::Left>::value, "the destructor may throw");
   delete static_cast<::Left *>(nish_self);
