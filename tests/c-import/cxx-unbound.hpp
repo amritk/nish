@@ -86,6 +86,7 @@ bool operator==(const Twice &a, const Twice &b);
 
 // A friend that only shares its name with a function of the namespace.
 struct Friendly { Friendly(); friend int dist(const Friendly &a); friend int early(int x); };
+struct Friendlier { Friendlier(); friend int dist(const Friendly &a); };
 int dist(int x);
 int early(int x);
 
