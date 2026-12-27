@@ -856,10 +856,10 @@ in `tests/suite/net.js`.
   they present the same pair`, `… a pair with one file changed or missing is not
   given the connection of the whole one`). A hop to another origin offers none,
   so it joins only a connection opened with none (`… a pooled fetch redirected
-  to another origin shares only a connection with no certificate`). Here too the
-  paths are compared and not the files: a fetch that joins does not read them,
-  and a replaced pair is presented on the next connection, which `pool.close()`
-  brings on (`… a pair replaced under the same names is presented once the pool
+  to another origin shares only a connection with no certificate`).
+- **A shared connection, too, is matched by path and not by file.** A fetch that
+  joins one does not read the files, and a replaced pair is presented on the
+  next connection, which `pool.close()` brings on (`… a pair replaced under the same names is presented once the pool
   is closed, not before`).
 - **An http fetch does not read the files** (`an http fetch does not read the
   pair: FetchSyncClient`, `: fetch`).
