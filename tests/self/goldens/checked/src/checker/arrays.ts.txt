@@ -4743,7 +4743,7 @@ function checkArrayMethod(ctx: CheckContext, call: Node, access: Node, args: Nod
   sharedWrite: via CheckContext.errorType
   escaping: receiver
   calls: CheckContext.error CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType TypeTable.assignable TypeTable.baseOf TypeTable.isEntered TypeTable.isReadonlyArray TypeTable.refOf TypeTable.typeName arrayMethodTemplateCount checkArraySlice checkBuiltinArity checkBulkMethod checkCallbackMethod checkExpression checkFind checkReduce checkSort isArgvExpression isArrayWriteMethod nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 readonlyWriteMessage refuseIncludesFrom typedArrayElement typedArraySpelling unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=isArgvExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 readonlyWriteMessage#0 checkSort#0 checkArraySlice#0 checkReduce#0 checkFind#0 checkCallbackMethod#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 typedArraySpelling#0 CheckContext.errorAtProperty#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 checkBuiltinArity#0 CheckContext.numberType#0 refuseIncludesFrom#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 CheckContext.errorAtProperty#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 checkBulkMethod#0 CheckContext.errorAtProperty#0
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=isArgvExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 readonlyWriteMessage#0 checkSort#0 checkArraySlice#0 checkReduce#0 checkFind#0 checkCallbackMethod#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 typedArraySpelling#0 CheckContext.errorAtProperty#0 checkBuiltinArity#0 CheckContext.numberType#0 checkExpression#0 CheckContext.error#0 CheckContext.numberType#0 checkBuiltinArity#0 refuseIncludesFrom#0 CheckContext.numberType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 CheckContext.errorAtProperty#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 checkBulkMethod#0 CheckContext.errorAtProperty#0
   pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 checkSort#1 checkArraySlice#1 checkReduce#1 checkFind#1 checkCallbackMethod#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 CheckContext.error#1 checkBulkMethod#1
   pointer access: size=40 writesThrough=false captured=false passedTo=checkSort#2 checkArraySlice#2 checkReduce#2 checkFind#2 checkCallbackMethod#2 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 checkBulkMethod#2 CheckContext.errorAtProperty#1
   pointer args: size=40 writesThrough=true captured=false passedTo=checkSort#3 checkArraySlice#3 checkReduce#3 checkFind#3 checkCallbackMethod#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBulkMethod#3
@@ -4786,9 +4786,9 @@ function checkArrayMethod(ctx: CheckContext, call: Node, access: Node, args: Nod
   callee +76:50 TypeTable.typeName -> @TypeTable.typeName
   callee +78:12 CheckContext.numberType -> @CheckContext.numberType
   callee +83:5 checkBuiltinArity -> @checkBuiltinArity
-  local +87:11 answer: i32 (const)
-  callee +87:51 CheckContext.numberType -> @CheckContext.numberType
-  callee +89:14 refuseIncludesFrom -> @refuseIncludesFrom
+  callee +87:12 refuseIncludesFrom -> @refuseIncludesFrom
+  local +94:11 answer: i32 (const)
+  callee +94:51 CheckContext.numberType -> @CheckContext.numberType
   callee +95:10 checkBuiltinArity -> @checkBuiltinArity
   local +100:11 probe: i32 (const)
   callee +100:19 TypeTable.baseOf -> @TypeTable.baseOf

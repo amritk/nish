@@ -4136,6 +4136,7 @@ import Offset from "../analysis/bounds" -> struct Offset
 import analyzeBounds from "../analysis/bounds" -> function @analyzeBounds
 import isBuiltinConversion from "../analysis/bounds" -> function @isBuiltinConversion
 import offsetIndex from "../analysis/bounds" -> function @offsetIndex
+import isArrayWriteMethod from "../codegen/util" -> function @isArrayWriteMethod
 import isAssignmentOperator from "../codegen/util" -> function @isAssignmentOperator
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
 import unwrapParens from "../codegen/util" -> function @unwrapParens
@@ -5879,14 +5880,14 @@ function checkLoopIncludes(walk: PerfWalk, call: Node): void -> @checkLoopInclud
   local +0:9 ctx: CheckContext (const)
   local +1:9 local: Local | null (const)
   callee +1:17 outerArrayLocal -> @outerArrayLocal
-  callee +2:26 onlyReadOrPushed -> @onlyReadOrPushed
-  callee +5:8 isCollectionKey -> @isCollectionKey
-  callee +5:29 TypeTable.refOf -> @TypeTable.refOf
-  callee +5:67 perfReceiverOf -> @perfReceiverOf
-  local +8:9 name: string (const)
-  callee +8:16 CheckedProgram.localText -> @CheckedProgram.localText
-  callee +9:3 CheckContext.performance -> @CheckContext.performance
-function namesArray(ctx: CheckContext, expr: Node, local: Local): boolean -> @namesArray
+  callee +4:6 isCollectionKey -> @isCollectionKey
+  callee +4:27 TypeTable.refOf -> @TypeTable.refOf
+  callee +4:65 perfReceiverOf -> @perfReceiverOf
+  callee +8:8 onlyReadOrPushed -> @onlyReadOrPushed
+  local +11:9 name: string (const)
+  callee +11:16 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +12:3 CheckContext.performance -> @CheckContext.performance
+function namesLocal(ctx: CheckContext, expr: Node, local: Local): boolean -> @src_checker_checker$.namesLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index sourceLocal unwrapPerfParens
   pointer ctx: size=464 writesThrough=false captured=false
@@ -5897,24 +5898,31 @@ function namesArray(ctx: CheckContext, expr: Node, local: Local): boolean -> @na
   callee +0:18 unwrapPerfParens -> @unwrapPerfParens
   local +4:9 bound: Local | null (const)
   callee +4:31 sourceLocal -> @sourceLocal
+function writtenTarget(root: Node): Node | null -> @writtenTarget
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isAssignmentOperator nish_panic_index nish_str_eq unwrapPerfParens
+  pointer root: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 writes: boolean (const)
+  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
+  callee +3:19 unwrapPerfParens -> @unwrapPerfParens
 function onlyReadOrPushed(ctx: CheckContext, root: Node, local: Local): boolean -> @onlyReadOrPushed
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isAssignmentOperator namesArray nish_panic_index nish_str_eq onlyReadOrPushed unwrapPerfParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=namesArray#0 namesArray#0 namesArray#0 onlyReadOrPushed#0 namesArray#0 onlyReadOrPushed#0
-  pointer root: size=40 writesThrough=true captured=true passedTo=namesArray#1
-  pointer local: size=64 writesThrough=false captured=false passedTo=namesArray#2 namesArray#2 namesArray#2 onlyReadOrPushed#2 namesArray#2 onlyReadOrPushed#2
+  calls: isArrayWriteMethod nish_panic_index nish_str_eq onlyReadOrPushed src_checker_checker$.namesLocal writtenTarget
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#0 src_checker_checker$.namesLocal#0 src_checker_checker$.namesLocal#0 onlyReadOrPushed#0 src_checker_checker$.namesLocal#0 onlyReadOrPushed#0
+  pointer root: size=40 writesThrough=true captured=true passedTo=writtenTarget#0 src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#2 src_checker_checker$.namesLocal#2 src_checker_checker$.namesLocal#2 onlyReadOrPushed#2 src_checker_checker$.namesLocal#2 onlyReadOrPushed#2
   stackSites=0 stackLocals=0
-  local +0:9 assigns: boolean (const)
-  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
-  local +4:11 target: Node (const)
-  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
-  callee +5:43 namesArray -> @namesArray
-  callee +9:40 namesArray -> @namesArray
-  callee +12:39 namesArray -> @namesArray
-  callee +13:12 onlyReadOrPushed -> @onlyReadOrPushed
-  callee +15:39 namesArray -> @namesArray
-  local +18:14 child: Node (const)
-  callee +19:10 onlyReadOrPushed -> @onlyReadOrPushed
+  local +0:9 target: Node | null (const)
+  callee +0:18 writtenTarget -> @writtenTarget
+  callee +1:60 namesLocal -> @src_checker_checker$.namesLocal
+  callee +4:40 namesLocal -> @src_checker_checker$.namesLocal
+  callee +5:37 isArrayWriteMethod -> @isArrayWriteMethod
+  callee +7:39 namesLocal -> @src_checker_checker$.namesLocal
+  callee +8:12 onlyReadOrPushed -> @onlyReadOrPushed
+  callee +10:7 namesLocal -> @src_checker_checker$.namesLocal
+  local +13:14 child: Node (const)
+  callee +14:10 onlyReadOrPushed -> @onlyReadOrPushed
 function checkArrayChain(walk: PerfWalk, call: Node): void -> @checkArrayChain
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5973,19 +5981,16 @@ function loopInvariantKey(walk: PerfWalk, expr: Node): boolean -> @loopInvariant
   callee +14:12 loopInvariantKey -> @loopInvariantKey
 function assignedIn(ctx: CheckContext, root: Node, local: Local): boolean -> @assignedIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: assignedIn isAssignmentOperator nish_panic_index nish_str_eq sourceLocal unwrapPerfParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=assignedIn#0
-  pointer root: size=40 writesThrough=false captured=false
-  pointer local: size=64 writesThrough=false captured=false passedTo=assignedIn#2
+  calls: assignedIn src_checker_checker$.namesLocal writtenTarget
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#0 assignedIn#0
+  pointer root: size=40 writesThrough=false captured=false passedTo=writtenTarget#0 src_checker_checker$.namesLocal#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_checker_checker$.namesLocal#2 assignedIn#2
   stackSites=0 stackLocals=0
-  local +0:9 written: boolean (const)
-  callee +1:39 isAssignmentOperator -> @isAssignmentOperator
-  local +4:11 target: Node (const)
-  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
-  local +5:11 bound: Local | null (const)
-  callee +6:40 sourceLocal -> @sourceLocal
-  local +11:14 child: Node (const)
-  callee +12:9 assignedIn -> @assignedIn
+  local +0:9 target: Node | null (const)
+  callee +0:18 writtenTarget -> @writtenTarget
+  callee +1:26 namesLocal -> @src_checker_checker$.namesLocal
+  local +4:14 child: Node (const)
+  callee +5:9 assignedIn -> @assignedIn
 function isBuiltString(ctx: CheckContext, expr: Node): boolean -> @isBuiltString
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq

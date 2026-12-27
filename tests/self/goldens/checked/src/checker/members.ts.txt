@@ -4314,31 +4314,31 @@ function checkMethodCall(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @c
   pointer expr: size=40 writesThrough=true captured=true passedTo=isWrapCall#1 checkWrapCall#1 isFailureQuery#1 checkFailureQuery#1 checkStringMethod#1 checkResultMethod#1 checkArrayMethod#1 CheckContext.errorType#1 checkDynArm#1 checkDynCall#1 toStringFix#1 isWalkIterable#2 checkWalkIterable#1 checkCollectionForEach#1 checkMapGet#1 checkGenericCall#1 checkReferenceCall#1 checkMethodArguments#1 recordRegionCall#1 recordUpdateFusion#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 refuseParameterMember#6 checkWrapCall#2 checkFailureQuery#3 checkStringMethod#4 checkResultMethod#5 checkArrayMethod#5 checkDynArm#5 checkDynCall#5 checkWalkIterable#5 checkCollectionForEach#5 checkMapGet#4 checkGenericCall#3 checkExpression#2 checkReferenceCall#4 checkMethodArguments#5
   stackSites=1 stackLocals=1
-  local -146:9 access: Node (const)
-  local -145:9 receiverExpr: Node (const)
-  local -144:9 receiver: i32 (const)
-  callee -144:20 linkReceiver -> @linkReceiver
-  callee -144:60 checkExpression -> @checkExpression
-  local -140:9 args: Node (const)
-  callee -139:7 refuseSecretMember -> @refuseSecretMember
-  callee -136:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee -134:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -132:46 TypeTable.typeName -> @TypeTable.typeName
-  callee -132:81 nullableHint -> @nullableHint
-  callee -128:7 refuseParameterMember -> @refuseParameterMember
-  callee -125:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee -124:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -124:33 unionMemberMessage -> @unionMemberMessage
-  callee -121:7 isWrapCall -> @isWrapCall
-  callee -120:12 checkWrapCall -> @checkWrapCall
-  callee -118:7 isFailureQuery -> @isFailureQuery
-  callee -117:12 checkFailureQuery -> @checkFailureQuery
-  callee -114:12 checkStringMethod -> @checkStringMethod
-  callee -112:7 TypeTable.isResult -> @TypeTable.isResult
-  callee -111:12 checkResultMethod -> @checkResultMethod
-  callee -109:7 TypeTable.isArray -> @TypeTable.isArray
-  callee -107:70 TypeTable.isVector -> @TypeTable.isVector
-  callee -107:89 TypeTable.refOf -> @TypeTable.refOf
+  local -149:9 access: Node (const)
+  local -148:9 receiverExpr: Node (const)
+  local -147:9 receiver: i32 (const)
+  callee -147:20 linkReceiver -> @linkReceiver
+  callee -147:60 checkExpression -> @checkExpression
+  local -143:9 args: Node (const)
+  callee -142:7 refuseSecretMember -> @refuseSecretMember
+  callee -139:7 TypeTable.isNullable -> @TypeTable.isNullable
+  callee -137:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -135:46 TypeTable.typeName -> @TypeTable.typeName
+  callee -135:81 nullableHint -> @nullableHint
+  callee -131:7 refuseParameterMember -> @refuseParameterMember
+  callee -128:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee -127:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -127:33 unionMemberMessage -> @unionMemberMessage
+  callee -124:7 isWrapCall -> @isWrapCall
+  callee -123:12 checkWrapCall -> @checkWrapCall
+  callee -121:7 isFailureQuery -> @isFailureQuery
+  callee -120:12 checkFailureQuery -> @checkFailureQuery
+  callee -117:12 checkStringMethod -> @checkStringMethod
+  callee -115:7 TypeTable.isResult -> @TypeTable.isResult
+  callee -114:12 checkResultMethod -> @checkResultMethod
+  callee -112:7 TypeTable.isArray -> @TypeTable.isArray
+  callee -108:7 TypeTable.isVector -> @TypeTable.isVector
+  callee -108:26 TypeTable.refOf -> @TypeTable.refOf
   callee -106:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
   callee -104:9 simdCompareMessage -> @simdCompareMessage
   callee -104:41 TypeTable.typeName -> @TypeTable.typeName
@@ -5115,6 +5115,6 @@ function checkStringMethod(ctx: CheckContext, call: Node, access: Node, args: No
   callee +34:7 checkIndexArgument -> @checkIndexArgument
   callee +36:12 CheckContext.numberType -> @CheckContext.numberType
   callee +39:12 refuseIncludesFrom -> @refuseIncludesFrom
-  callee +42:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +43:7 checkStringArgument -> @checkStringArgument
-  callee +47:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +46:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +47:7 checkStringArgument -> @checkStringArgument
+  callee +51:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
