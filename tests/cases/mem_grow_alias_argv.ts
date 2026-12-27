@@ -106,6 +106,22 @@ const lastHanded = (word: string): i32 => {
   return lastOf(process.argv) === lastOf(all) ? words.items.length : -1;
 };
 
+const isWord = (arg: string, word: string): boolean => arg === word;
+
+const startsAt = (words: string[], at: i32, word: string): boolean => words[at].startsWith(word);
+
+// Reads an element through a helper and through a method, which leaves the
+// array alone as well.
+const lastElement = (word: string): i32 => {
+  const all = process.argv;
+  const at = all.length - 1;
+  const words = keep(new Words(), word);
+  if (isWord(all[at], word) && all[at].endsWith(word) && startsAt(process.argv, at, word)) {
+    return words.items.length;
+  }
+  return -1;
+};
+
 // Hands it to a helper that grows it, two calls down, so the array is kept.
 const pushBelow = (words: string[], word: string): void => pushOnto(words, word);
 
@@ -137,6 +153,7 @@ export const main = (): i32 => {
   console.log(`read ${lastRead("d")}`);
   console.log(`named ${lastNamed("d")}`);
   console.log(`handed ${lastHanded("d")}`);
+  console.log(`element ${lastElement("d")}`);
   growHanded("f");
   show("handed", n);
   storeLast("e");

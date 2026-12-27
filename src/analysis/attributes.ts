@@ -2620,7 +2620,17 @@ const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
   if (parent.kind === NodeKind.Member) {
     return parent.text === "length" || parent.text === "indexOf"
   }
-  return parent.kind === NodeKind.Index
+  if (parent.kind !== NodeKind.Index) {
+    return false
+  }
+  // A string has no slot to store into, so only an assignment to the element writes.
+  let slot = parent
+  let above = parents.parentOf(slot)
+  while (above !== null && above.kind === NodeKind.Paren) {
+    slot = above
+    above = parents.parentOf(slot)
+  }
+  return !isAssignmentTarget(above, slot)
 }
 
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
@@ -5493,7 +5503,7 @@ class FactCollector {
     if (found.kind === USE_ARGUMENT && callee !== null) {
       this.facts.argvCallees.push(callee.name)
       this.facts.argvIndices.push(found.index)
-    } else if (found.kind === USE_WRITE || !readsArrayOnly(this.unit.parents, ref)) {
+    } else if (!readsArrayOnly(this.unit.parents, ref)) {
       this.facts.handsArgv = true
     }
   }
@@ -7337,10 +7347,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const site of f.callSites) {
       site.target = reads.resolve(site.callee)
     }
-    f.argvFacts = []
-    for (const name of f.argvCallees) {
-      f.argvFacts.push(reads.resolve(name))
-    }
+    f.argvFacts = f.argvCallees.map((name) => reads.resolve(name))
     for (const pp of f.pointerParams) {
       pp.passedToFacts = []
       for (const name of pp.passedToCallees) {
@@ -8078,14 +8085,18 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
   return target === null || target.captured
 }
 
-/** Whether a callee `f` hands `process.argv` to may write it, or keep or answer it. */
+/**
+ * Whether a callee `f` hands `process.argv` to may write it, or keep or answer
+ * it. `writesReach` and not `writesShared`, which also counts a method called
+ * on an element: an element here is a string, which has no slot to write.
+ */
 const handsArgvOn = (f: FunctionFacts): boolean => {
   let i = 0
   while (i < f.argvFacts.length && i < f.argvIndices.length) {
     const g = f.argvFacts[i]
     const index = f.argvIndices[i]
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(index)
-    if (target === null || target.writesShared || target.captured) {
+    const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
+    if (target === null || target.writesReach || target.captured) {
       return true
     }
     i = i + 1
