@@ -5471,6 +5471,7 @@ export class Compilation {
    * `declare function myc` keeps the C name and is refused.
    */
   rejectForeignShadows(): void {
+    this.rejectHostNameClashes()
     const declared = new StringMap()
     const declaredModules: ModuleUnit[] = []
     for (const unit of this.modules) {
@@ -5489,6 +5490,49 @@ export class Compilation {
         const at = declared.get(sig.name, -1)
         if (at >= 0 && at < declaredModules.length) {
           this.reportForeignShadow(unit, sig, declaredModules[at])
+        }
+      }
+    }
+  }
+
+  /**
+   * NL3074: a C function and a host module's function of one name. Each is a
+   * symbol of the page's module, one imported from `host` and one defined by
+   * the page's C, and a symbol is only one of them: in one module the IR
+   * would declare it twice, and across two the link stops on it. The report
+   * is at the C declaration, and the host's name is the one that can change.
+   */
+  rejectHostNameClashes(): void {
+    const hosted = new StringMap()
+    const hostModules: ModuleUnit[] = []
+    for (const unit of this.modules) {
+      if (!unit.source.host) {
+        continue
+      }
+      for (const sig of unit.checker.program.functions) {
+        if (sig.foreign() && sig.definedIn(unit.source)) {
+          hosted.set(sig.name, hostModules.length)
+          hostModules.push(unit)
+        }
+      }
+    }
+    for (const unit of this.modules) {
+      if (unit.source.host || hostModules.length === 0) {
+        continue
+      }
+      for (const sig of unit.checker.program.functions) {
+        if (!sig.foreign() || !sig.definedIn(unit.source)) {
+          continue
+        }
+        const which = hosted.get(sig.name, -1)
+        if (which >= 0 && which < hostModules.length) {
+          const at = nameNode(sig)
+          this.sink.report(
+            unit.source,
+            at.start,
+            at.end,
+            `\`declare function ${sig.name}\` is a C function here and host module ${hostModules[which].name} exports \`${sig.name}\` too; a page's module has one symbol of a name, so rename the host module's function`
+          )
         }
       }
     }

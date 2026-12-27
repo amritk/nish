@@ -87,7 +87,7 @@ import { generateHeader, headerSymbols } from "./interop/header"
 import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
-import { buildsPageModule, isFreestandingWasmBuild } from "./checker/visibility"
+import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
 import {
   LINK_ENTRY,
   LINK_SHAPE,
@@ -1427,6 +1427,12 @@ const commandMain = (): number => {
       )
       return 2
     }
+    if (link.length > 0) {
+      console.error(
+        `compile: --cpu ${cpu} is for a page's module, which scripts/build.sh links, so it cannot be used with --link`
+      )
+      return 2
+    }
     opts.simd128 = true
   } else if (cpu.length > 0) {
     if (profile === "wasi") {
@@ -2037,7 +2043,7 @@ const commandMain = (): number => {
   // have is refused by a compile to IR and by `--json` too, so a check that
   // never links still sees it.
   const linksHere = runMode || link.length > 0
-  const page = !linksHere && buildsPageModule(opts)
+  const page = !linksHere && linksPageModule(opts)
   if (!readLinkSet(compilation, linkPlace(opts.target, profile, linksHere, page), links)) {
     report(compilation, json)
     return 1

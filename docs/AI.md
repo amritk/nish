@@ -1573,6 +1573,7 @@ export const main = (): i32 => {
 - **A page links C too** (`--target wasm32`): pass `--emit-link <file>` to
   `nish` and `--link-file <file>` to `build.sh`. Declare a `size_t` as `u32`
   there. No C variable and no `cErrno`: return the value from a function.
+  A C function and a `--host` function cannot share a name (NL3074).
 - **A function the page's own TypeScript supplies is no `declare function`**:
   import it from the module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.

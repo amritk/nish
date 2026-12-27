@@ -3968,6 +3968,7 @@ import Lexer from "../syntax/lexer" -> struct Lexer
 import DYN_SPECIFIER from "./nish-modules" -> const DYN_SPECIFIER
 import isNishSpecifier from "./nish-modules" -> function @isNishSpecifier
 import nishModuleNames from "./nish-modules" -> function @nishModuleNames
+import unsafeModule from "./nish-modules" -> function @unsafeModule
 import STD_PREFIX from "../driver/branding" -> const STD_PREFIX
 import parseBareSpecifier from "../driver/packages" -> function @parseBareSpecifier
 import rejectStoredMask from "../features/simd/simd" -> function @rejectStoredMask
@@ -4543,8 +4544,8 @@ function typeOnlyImportFix(ctx: CheckContext, decl: Node, defaultName: Node | nu
 function collectImports(ctx: CheckContext, decl: Node): void -> @collectImports [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckContext.error CheckContext.errorAtSpecifier CheckContext.errorFix ImportBinding.constructor StringSet.add isExported isNishSpecifier nishModuleNames nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq parseBareSpecifier refuseDefaultImport refuseTopLevelForm typeOnlyImportFix
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseTopLevelForm#0 CheckContext.error#0 CheckContext.errorAtSpecifier#0 CheckContext.error#0 CheckContext.errorFix#0 typeOnlyImportFix#0 refuseDefaultImport#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 refuseDefaultImport#0
+  calls: CheckContext.error CheckContext.errorAtSpecifier CheckContext.errorFix ImportBinding.constructor StringSet.add isExported isNishSpecifier nishModuleNames nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq parseBareSpecifier refuseDefaultImport refuseTopLevelForm typeOnlyImportFix unsafeModule
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseTopLevelForm#0 CheckContext.error#0 CheckContext.errorAtSpecifier#0 CheckContext.error#0 CheckContext.errorFix#0 typeOnlyImportFix#0 refuseDefaultImport#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 refuseDefaultImport#0 CheckContext.error#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=isExported#0 refuseTopLevelForm#1 CheckContext.error#1 CheckContext.errorAtSpecifier#1 CheckContext.error#1 CheckContext.errorFix#1 typeOnlyImportFix#1 CheckContext.error#1 ImportBinding.constructor#5
   stackSites=0 stackLocals=0
   callee -71:7 isExported -> @isExported
@@ -4568,8 +4569,10 @@ function collectImports(ctx: CheckContext, decl: Node): void -> @collectImports 
   callee -5:7 refuseDefaultImport -> @refuseDefaultImport
   local +3:14 spec: Node (const)
   local +4:11 importedName: string (const)
-  callee +5:30 new ImportBinding -> @ImportBinding.constructor
-  callee +9:5 StringSet.add -> @StringSet.add
+  callee +10:21 unsafeModule -> @unsafeModule
+  callee +14:7 CheckContext.error -> @CheckContext.error
+  callee +16:30 new ImportBinding -> @ImportBinding.constructor
+  callee +20:5 StringSet.add -> @StringSet.add
 function refuseDefaultImport(ctx: CheckContext, at: Node, name: string, specifier: string): void -> @refuseDefaultImport
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

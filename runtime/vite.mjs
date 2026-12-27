@@ -239,9 +239,13 @@ export default function nish(options = {}) {
     return { dir, stem, ll, link, types: readFileSync(dts, "utf8") };
   };
 
-  /** Compile and link one entry; resolves to the paths the generated module imports. */
-  const buildEntry = async (entry) => {
+  /** Compile and link one entry, giving `watch` each C file it links; resolves to the paths the generated module imports. */
+  const buildEntry = async (entry, watch) => {
     const { dir, stem, ll, link, types } = await compileEntry(entry);
+    // `vite build --watch` rebuilds for a change of the C, which no import
+    // names. Asked for before the link, so mending C that fails it rebuilds.
+    const linked = readFileSync(link, "utf8");
+    for (const source of linkedFiles(linked)) watch(source);
     const loader = path.join(dir, `${stem}.mjs`);
     const loaderText = readFileSync(loader, "utf8");
     // The generated module imports `loadSync`. A compiler older than it writes
@@ -265,12 +269,11 @@ export default function nish(options = {}) {
     const needsRuntime = /^declare (?!extern_weak)[^"\n]*@nish_/m.test(ir) || loaderText.includes("raw.nish_arena_mark(");
     const inline = path.join(dir, `${stem}.bytes.mjs`);
     const inputs = needsRuntime ? [ll, runtimeWasm] : [ll];
-    const linked = readFileSync(link, "utf8");
     // build.sh refuses a heap for C in a page that links none.
     const heap = linked === "" || options.cHeap === undefined ? [] : ["--c-heap", String(options.cHeap)];
     const wasm = ["-o", path.join(dir, `${stem}.wasm`), "--profile", "wasm-host", "--inline", inline];
     await run("bash", [buildScript, ...inputs, ...wasm, "--link-file", link, ...heap], { cwd: root });
-    return { loader, inline, types, hosts: hostModules(types, dir), sources: linkedFiles(linked) };
+    return { loader, inline, types, hosts: hostModules(types, dir) };
   };
 
   /**
@@ -361,9 +364,8 @@ export default function nish(options = {}) {
         ];
         return `${lines.join("\n")}\n`;
       }
-      const { loader, inline, types, hosts, sources } = await buildEntry(entry);
-      // `vite build --watch` rebuilds for a change of the C, which no import names.
-      for (const source of sources) this.addWatchFile?.(source);
+      const watch = (file) => this.addWatchFile?.(file);
+      const { loader, inline, types, hosts } = await buildEntry(entry, watch);
       const imports = importsFor(hosts);
       const names = exportNames(types);
       // The module's own bindings are prefixed, so an export named `bytes`,

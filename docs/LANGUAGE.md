@@ -8429,7 +8429,9 @@ ffi.ok:
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
   operating system:
   `` `cErrno` reaches the operating system, and a wasm32 build has none to reach ``
-  (`reject_ffi_errno_wasm`). `--profile wasi` links wasi-libc and keeps it.
+  (`reject_ffi_errno_wasm`). A build with `--emit-dts` and no `--target` is a
+  page's module too, and is refused the same way at the import
+  (`tests/link/ffi_errno_page`). `--profile wasi` links wasi-libc and keeps it.
 - **It is `nish:unsafe` and an `unsafe` call** to `--deny unsafe`, like every
   export of the module; it reads a defined value and is no panic site.
 
@@ -9614,6 +9616,10 @@ answers the value stands in for each.
   are native code's: `` `z` in `libraries` is native code's, and a page is a
   wasm module: name the library's C files in `sources` `` (NL3060).
 - **A dependency's C needs the root's grant** (NL3061), as in a native build.
+- **A C function and a [host module](#host-modules-the-functions-a-page-supplies)'s
+  function have different names**, whichever modules declare and import them: a
+  page's module has one symbol of a name, so rename the host module's function
+  (NL3074, `tests/link/ffi_host_name_clash`).
 - **C constructors run once**, before any export is called: the loader calls the
   module's `_initialize` when the program links anything.
 - **A refused program writes no link file.**

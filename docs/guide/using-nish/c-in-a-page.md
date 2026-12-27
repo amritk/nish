@@ -65,7 +65,7 @@ export const fadeAll = (heights: Float32Array, by: f32): f32 =>
 ```
 
 A `size_t` is 32 bits in a page, so the count is a `u32`. Natively it is a
-`usize`.
+`u64`.
 
 What to link, in the `package.json` beside it:
 
@@ -118,7 +118,7 @@ so what C writes is there when the call returns. This holds with one memory and
 with two.
 
 A top-level array is [module storage](../../reference/language/declarations.md#module-storage),
-which cannot be lent to C. Copy it to a local first:
+which cannot be lent to C:
 
 <!-- nish:err NL2677 --target wasm32 -->
 ```ts
@@ -127,6 +127,28 @@ declare function fade(heights: CountedBy<Float32Array, "n">, n: u32, by: f32): f
 const pond = new Float32Array(64);
 
 export const settle = (by: f32): f32 => fade(pond, toU32(pond.length), by);
+```
+
+Copy its elements to an array made in the function, lend that one, and copy
+back what C wrote:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+declare function fade(heights: CountedBy<Float32Array, "n">, n: u32, by: f32): f32;
+
+const pond = new Float32Array(64);
+
+export const settle = (by: f32): f32 => {
+  const lent = new Float32Array(pond.length);
+  for (let i = 0; i < pond.length; i++) {
+    lent[i] = pond[i];
+  }
+  const sum = fade(lent, toU32(lent.length), by);
+  for (let i = 0; i < pond.length; i++) {
+    pond[i] = lent[i];
+  }
+  return sum;
+};
 ```
 
 C and Nish allocate apart. `malloc` has a heap of its own, 16 MiB unless
@@ -169,6 +191,14 @@ A C variable and [`cErrno`](interop.md#calling-c-from-nish-declare-function)
 are refused in a page. Write a C function that returns the value. A
 `--threads` page cannot link C.
 
+A [host module](interop.md#functions-the-page-supplies-host-modules)'s function and a C function cannot share a name,
+in one file or in two (NL3074). Rename the host module's.
+
+The link stops, naming the function, when a declaration and its C function
+differ in wasm's types: a `size_t` declared `u64`, say, or a missing parameter.
+A pointer and a 32-bit integer are one type there, so that mistake links, and
+`--opt speed` checks nothing.
+
 ## Binding a library
 
 [`nish c-import`](c-import.md) writes the declarations from a header. Name the
@@ -202,7 +232,7 @@ A browser without wasm SIMD refuses to compile that module.
 
 [`nish/vite`](interop.md#building-with-vite) does both steps in `vite build`,
 and `vite build --watch` rebuilds when a C source that `nish.link` names
-changes. Its `cHeap` option is `--c-heap`:
+changes. A change to a header alone does not rebuild. The plugin's `cHeap` option is `--c-heap`:
 
 ```js
 // vite.config.js

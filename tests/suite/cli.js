@@ -11848,6 +11848,9 @@ export const pageCSections = () => {
     )
   }
 
-  const objects = { wasm: object, archive, host: hostObject, hostArchive }
+  // LLVM bitcode for wasm32, which wasm-ld links as it does an object.
+  const bitcode = path.join(out, "count.bc")
+  spawnSync(process.env.CC || "clang", ["--target=wasm32", "-c", "-emit-llvm", at("count.c"), "-o", bitcode])
+  const objects = { wasm: object, archive, bitcode, host: hostObject }
   runPageCallChecks({ root, nish: NISH, out, env, build, check, shown, objects })
 }

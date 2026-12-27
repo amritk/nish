@@ -12,7 +12,7 @@ import { refuseTopLevelForm, skipBlanks } from "./checker"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
 import { Lexer } from "../syntax/lexer"
-import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames } from "./nish-modules"
+import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames, unsafeModule } from "./nish-modules"
 import { STD_PREFIX } from "../driver/branding"
 import { parseBareSpecifier } from "../driver/packages"
 import { rejectStoredMask } from "../features/simd/simd"
@@ -1241,6 +1241,17 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
   }
   for (const spec of specs.children) {
     const importedName = spec.children[0].text
+    // A call is refused where the target is wasm32. An `--emit-dts` compile
+    // with no `--target` emits for the host, so only its import says it here,
+    // before `scripts/build.sh` meets a slot no page's runtime defines.
+    if (
+      importedName === "cErrno" &&
+      specifier === unsafeModule() &&
+      ctx.pageModule &&
+      !ctx.wasmFreestanding
+    ) {
+      ctx.error(spec, "`cErrno` reaches the operating system, and a wasm32 build has none to reach")
+    }
     ctx.program.imports.push(new ImportBinding(specifier, importedName, spec.text, spec, decl))
     // An imported name may be written as a type before pass 1b can say what
     // it is; `resolveType` resolves it provisionally and binding rejects the

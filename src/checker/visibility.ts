@@ -111,6 +111,19 @@ export const buildsPageModule = (opts: Options): boolean =>
   isFreestandingWasmBuild(opts) || (opts.emitDts.length > 0 && !isWasmBuild(opts))
 
 /**
+ * Whether a build that does not link itself leaves its `nish.link` to a page's
+ * link. An `--emit-dts` compile beside a native sidecar (`--emit-header`,
+ * `--emit-napi`, `--emit-napi-async`) is a native library that is typed for
+ * Node, so its libraries stay native ones, unless `--emit-link` asks for the
+ * page's file.
+ */
+export const linksPageModule = (opts: Options): boolean =>
+  buildsPageModule(opts) &&
+  (isFreestandingWasmBuild(opts) ||
+    opts.emitLink.length > 0 ||
+    (opts.emitHeader.length === 0 && opts.emitNapi.length === 0 && opts.emitNapiAsync.length === 0))
+
+/**
  * Whether the build describes its exports to a host, which then calls them by
  * that description: a sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`)
  * or a wasm module. An exported function there keeps the `Result` ABI the

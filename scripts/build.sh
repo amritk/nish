@@ -1617,7 +1617,16 @@ page_source() {                        # <n>
 run_page_link() {
   local name undefined status=0
   "${page_link[@]}" "$@" 2> "$work/page.err" || status=$?
-  if [ "$status" = 0 ]; then cat "$work/page.err" >&2; return; fi
+  if [ "$status" = 0 ]; then
+    cat "$work/page.err" >&2
+    # The linker only warns of this, and puts a trap where the call was.
+    if grep -q 'function signature mismatch' "$work/page.err"; then
+      rm -f "$out"
+      echo "error: a declare function and its C function do not take or answer the same types: a page's size_t, long and pointer are 32 bits" >&2
+      exit 2
+    fi
+    return
+  fi
   # An object of another target stops the link; in an archive it is only passed
   # over, and what it defines is then undefined.
   if grep -Eq 'unknown file type|neither Wasm object file nor LLVM bitcode' "$work/page.err"; then

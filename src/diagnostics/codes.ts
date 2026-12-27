@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1143
+export const RULE_COUNT: i32 = 1145
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1093,6 +1093,8 @@ const diagnosticRules = (): string[] => [
   "NL2816",
   " must be a plain field: a C struct field is not `static`, optional or `readonly`",
   "NL2747",
+  "; a page's module has one symbol of a name, so rename the host module's function",
+  "NL3074",
   ": --emit-napi-async requires --threads (its exports allocate on a worker thread)",
   "NL3012",
   "` is not supported; a module has no top-level code, so only `const` is available",

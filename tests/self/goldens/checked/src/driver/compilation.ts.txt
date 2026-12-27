@@ -4451,6 +4451,7 @@ struct Compilation (class) size=344 align=8 exported
   method rejectWideSpreads -> @Compilation.rejectWideSpreads
   method reportWideSpread -> @Compilation.reportWideSpread
   method rejectForeignShadows -> @Compilation.rejectForeignShadows
+  method rejectHostNameClashes -> @Compilation.rejectHostNameClashes
   method reportForeignShadow -> @Compilation.reportForeignShadow
   method rejectCLibrarySymbols -> @Compilation.rejectCLibrarySymbols
   method isUnusedArrayModule -> @Compilation.isUnusedArrayModule
@@ -6981,26 +6982,50 @@ function Compilation.reportWideSpread(this: Compilation, copy: SpreadCopy, cls: 
   callee +4:67 TypeTable.typeName -> @TypeTable.typeName
 function Compilation.rejectForeignShadows(this: Compilation): void -> @Compilation.rejectForeignShadows [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.reportForeignShadow
-  calls: Compilation.reportForeignShadow FunctionSig.definedIn FunctionSig.foreign StringMap.constructor StringMap.get StringMap.has StringMap.set nish_array_grow
-  pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.reportForeignShadow#0
+  sharedWrite: via Compilation.rejectHostNameClashes
+  calls: Compilation.rejectHostNameClashes Compilation.reportForeignShadow FunctionSig.definedIn FunctionSig.foreign StringMap.constructor StringMap.get StringMap.has StringMap.set nish_array_grow
+  pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.rejectHostNameClashes#0 Compilation.reportForeignShadow#0
   stackSites=2 stackLocals=2
-  local +0:11 declared: StringMap (const)
-  callee +0:22 new StringMap -> @StringMap.constructor
-  local +1:11 declaredModules: ModuleUnit[] (const)
+  callee +0:5 Compilation.rejectHostNameClashes -> @Compilation.rejectHostNameClashes
+  local +1:11 declared: StringMap (const)
+  callee +1:22 new StringMap -> @StringMap.constructor
+  local +2:11 declaredModules: ModuleUnit[] (const)
+  local +3:16 unit: ModuleUnit (const)
+  local +4:18 sig: FunctionSig (const)
+  callee +5:13 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +5:30 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +5:61 StringMap.has -> @StringMap.has
+  callee +6:11 StringMap.set -> @StringMap.set
+  local +11:16 unit: ModuleUnit (const)
+  local +12:18 sig: FunctionSig (const)
+  callee +13:13 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +13:31 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +16:15 at: i32 (const)
+  callee +16:20 StringMap.get -> @StringMap.get
+  callee +18:11 Compilation.reportForeignShadow -> @Compilation.reportForeignShadow
+function Compilation.rejectHostNameClashes(this: Compilation): void -> @Compilation.rejectHostNameClashes [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DiagnosticSink.report
+  calls: DiagnosticSink.report FunctionSig.definedIn FunctionSig.foreign StringMap.constructor StringMap.get StringMap.set nameNode nish_array_grow nish_str_concat
+  pointer this: size=344 writesThrough=false captured=false
+  stackSites=2 stackLocals=2
+  local +0:11 hosted: StringMap (const)
+  callee +0:20 new StringMap -> @StringMap.constructor
+  local +1:11 hostModules: ModuleUnit[] (const)
   local +2:16 unit: ModuleUnit (const)
-  local +3:18 sig: FunctionSig (const)
-  callee +4:13 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +4:30 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +4:61 StringMap.has -> @StringMap.has
-  callee +5:11 StringMap.set -> @StringMap.set
-  local +10:16 unit: ModuleUnit (const)
-  local +11:18 sig: FunctionSig (const)
-  callee +12:13 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +12:31 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +15:15 at: i32 (const)
-  callee +15:20 StringMap.get -> @StringMap.get
-  callee +17:11 Compilation.reportForeignShadow -> @Compilation.reportForeignShadow
+  local +6:18 sig: FunctionSig (const)
+  callee +7:13 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +7:30 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +8:11 StringMap.set -> @StringMap.set
+  local +13:16 unit: ModuleUnit (const)
+  local +17:18 sig: FunctionSig (const)
+  callee +18:14 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +18:32 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +21:15 which: i32 (const)
+  callee +21:23 StringMap.get -> @StringMap.get
+  local +23:17 at: Node (const)
+  callee +23:22 nameNode -> @nameNode
+  callee +24:11 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.reportForeignShadow(this: Compilation, unit: ModuleUnit, sig: FunctionSig, declarer: ModuleUnit): void -> @Compilation.reportForeignShadow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report

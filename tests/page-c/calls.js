@@ -5,8 +5,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 
-/** How many functions a wasm module defines: the count its code section (10) opens with. */
-const definedFunctions = (wasm) => {
+/** How many entries a wasm module's section `wanted` holds: the count it opens with, 0 with no such section. */
+const sectionCount = (wasm, wanted) => {
   const bytes = fs.readFileSync(wasm)
   let at = 8
   const leb = () => {
@@ -22,13 +22,16 @@ const definedFunctions = (wasm) => {
   while (at < bytes.length) {
     const id = bytes[at++]
     const size = leb()
-    if (id === 10) {
+    if (id === wanted) {
       return leb()
     }
     at += size
   }
   return 0
 }
+
+const MEMORIES = 5
+const CODE = 10
 
 /** A page that calls a one-line C function, and the C. */
 const CALLS_ONE_MORE =
@@ -38,7 +41,7 @@ const ONE_MORE = "int one_more(int n) { return n + 1; }\n"
 /**
  * Runs the checks. `out` is the section's build directory, `build` links IR
  * with scripts/build.sh, and `objects` holds count.cpp built for wasm and for
- * this machine: `wasm`, `archive`, `host`, `hostArchive`.
+ * this machine: `wasm`, `archive`, `bitcode`, `host`.
  */
 export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, objects }) => {
   const calls = path.join(root, "tests/page-c/calls/main.ts")
@@ -94,10 +97,11 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
     const page = compiled(calls, `calls-${name}`, ...target, "--memories", memories)
     const wasm = linked(page, "--memories", memories, "--profile", profile)
     const ran = wasm.status === 0 ? node("load.mjs", page.loader, page.wasm) : wasm
+    const held = wasm.status === 0 ? sectionCount(page.wasm, MEMORIES) : 0
     check(
       `page-c: a page module that calls C and lends it a struct and a Float32Array runs in Node (${target.join(" ") || "no --target"}, --profile ${profile}, --memories ${memories})`,
-      ran.stdout === every + every,
-      `${shown(page.run)}\n${shown(ran)}`
+      ran.stdout === every + every && held === Number(memories),
+      `memories: ${held}\n${shown(page.run)}\n${shown(ran)}`
     )
     main ??= page
   }
@@ -109,8 +113,8 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
   )
   const vite = node("vite.mjs", nish, out)
   check(
-    "page-c: nish/vite links the C a page's nish.link names, runs its constructor once, watches its sources, and gives malloc `cHeap` MiB",
-    vite.stdout === "1 7 1 c/points.c,c/count.c\n1 7 0 c/points.c,c/count.c\n",
+    "page-c: nish/vite links the C a page's nish.link names, runs its constructor once, watches its sources, whether or not the link succeeds, and gives malloc `cHeap` MiB",
+    vite.stdout === "1 7 1 c/points.c,c/count.c\n1 7 0 c/points.c,c/count.c\nfailed c/points.c,c/count.c\n",
     shown(vite)
   )
 
@@ -196,8 +200,8 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
     "main.ts": "declare function counted(): i32\nexport const run = (): i32 => counted()\n",
     "count.o": fs.readFileSync(objects.wasm),
     "libcount.a": fs.readFileSync(objects.archive),
+    "bitcode.o": fs.readFileSync(objects.bitcode),
     "host.o": fs.readFileSync(objects.host),
-    "libhost.a": fs.readFileSync(objects.hostArchive),
     "count.c": fs.readFileSync(path.join(root, "tests/page-c/count.c")),
     "named.c": '#include "named.h"\nint counted(void) { return NAMED; }\n',
     "inc/named.h": "#define NAMED VALUE\n",
@@ -207,6 +211,7 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
     ["sources", count, 1],
     ["includeDirs and defines", { sources: ["named.c"], includeDirs: ["inc"], defines: ["VALUE=11"] }, 11],
     ["objects", { objects: ["count.o"] }, 1],
+    ["objects of LLVM bitcode", { objects: ["bitcode.o"] }, 1],
     ["staticLibraries", { staticLibraries: ["libcount.a"] }, 1],
     ["libraries m, c and pthread", { ...count, libraries: ["m", "c", "pthread"] }, 1],
   ]) {
@@ -244,6 +249,36 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
       shown(page.run)
     )
   }
+  // `--emit-dts` beside `--emit-napi` or `--emit-header` is a native library
+  // with types, and its `nish.link` is native code's.
+  for (const flag of ["--emit-napi", "--emit-header"]) {
+    const entry = packageOf("native-types", { libraries: ["z"] }, { "main.ts": CALLS_ONE_MORE })
+    const outputs = ["d.ts", "out", "ll"].map((ext) => path.join(out, `native-types.${ext}`))
+    const run = compile(entry, "--emit-dts", outputs[0], flag, outputs[1], "-o", outputs[2])
+    check(
+      `page-c: ${flag} beside --emit-dts compiles a native library, whose nish.link names what native code links`,
+      run.status === 0,
+      shown(run)
+    )
+  }
+
+  // The linker warns of a call whose types are not the C function's, and traps there.
+  const mismatched = packageOf(
+    "mismatched",
+    { sources: ["one.c"] },
+    { "main.ts": CALLS_ONE_MORE, "one.c": "int one_more(long long n) { return (int)n + 1; }\n" }
+  )
+  const mismatch = compiled(mismatched, "mismatched", ...wasm32)
+  const mismatchLinked = linked(mismatch, "--profile", "wasm-host")
+  check(
+    "page-c: a declare function whose types are not its C function's stops the link, naming it, and leaves no module",
+    mismatchLinked.status === 2 &&
+      mismatchLinked.stderr.includes("function signature mismatch: one_more") &&
+      mismatchLinked.stderr.includes("error: a declare function and its C function") &&
+      !fs.existsSync(mismatch.wasm),
+    `${shown(mismatch.run)}\n${shown(mismatchLinked)}`
+  )
+
   const forWasm = packageOf("native-wasm-object", { objects: ["count.o"] }, usesCount)
   fs.writeFileSync(forWasm, "declare function counted(): i32\nexport const main = (): i32 => counted()\n")
   const nativeRun = compile(forWasm, "--link", path.join(out, "native-wasm-object"))
@@ -282,21 +317,44 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
   const never = path.join(out, "never")
   const asPage = [...wasm32, "-o", `${never}.ll`]
   const withLink = ["--emit-link", `${never}.link`]
+  const simd = ["--cpu", "simd128"]
+  const wasi = ["--profile", "wasi"]
+  const broken = packageOf(
+    "line\nbreak",
+    { sources: ["one.c"] },
+    { "main.ts": CALLS_ONE_MORE, "one.c": ONE_MORE }
+  )
   for (const [what, entry, flags, message] of [
     ["a page that links C with no --emit-link", calls, asPage, "pass `--emit-link <file>`"],
     ["--emit-link with no file", noC, [...asPage, "--emit-link"], "--emit-link needs a file"],
     ["--emit-link beside --link", noC, [...withLink, "--link", never], "`--emit-link` cannot be used with"],
+    [
+      "--emit-link beside --emit-ast",
+      noC,
+      [...wasm32, ...withLink, "--emit-ast"],
+      "cannot be used with --emit-ast",
+    ],
+    [
+      "--emit-link beside --emit-checked",
+      noC,
+      [...wasm32, ...withLink, "--emit-checked"],
+      "cannot be used with --emit-checked",
+    ],
+    ["--emit-link under --profile wasi", noC, [...asPage, ...withLink, ...wasi], "is for a page's module"],
+    ["a path to link that holds a line break", broken, [...asPage, ...withLink], "holds a line break"],
     ["--emit-link in a native build", noC, [...withLink, "-o", `${never}.ll`], "is for a page's module"],
     [
       "--cpu simd128 in a native build",
       noC,
-      ["--cpu", "simd128", "-o", `${never}.ll`],
+      [...simd, "-o", `${never}.ll`],
       "--cpu simd128 is for a page's module",
     ],
+    ["--cpu simd128 under --profile wasi", noC, [...asPage, ...simd, ...wasi], "--profile wasi"],
+    ["--cpu simd128 beside --link", noC, [...wasm32, ...simd, "--link", never], "cannot be used with --link"],
     [
       "--cpu simd128 for wasm32-wasi",
       noC,
-      ["--cpu", "simd128", "--target", "wasm32-wasi", "-o", `${never}.ll`],
+      [...simd, "--target", "wasm32-wasi", "-o", `${never}.ll`],
       "--cpu simd128 is for a page's module",
     ],
   ]) {
@@ -305,6 +363,7 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
       `page-c: ${what} is refused with exit 2, and nothing is written`,
       run.status === 2 &&
         run.stderr.includes(message) &&
+        !fs.existsSync(never) &&
         !fs.existsSync(`${never}.ll`) &&
         !fs.existsSync(`${never}.link`),
       shown(run)
@@ -326,7 +385,7 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
   const called = compiled(one, "called", ...wasm32)
   const [inlinedLinked, calledLinked] = [linked(inlined, ...fast), linked(called, ...fast)]
   const counts = [inlinedLinked, calledLinked].every((run) => run.status === 0)
-    ? [definedFunctions(inlined.wasm), definedFunctions(called.wasm)]
+    ? [sectionCount(inlined.wasm, CODE), sectionCount(called.wasm, CODE)]
     : []
   check(
     "page-c: a one-line C function is inlined into its Nish caller under --opt speed --cpu simd128, given to nish as well",

@@ -1047,9 +1047,11 @@ and reads its own.
 - **A `using` handle's close** (WP53) runs C's close function at scope exit
   and is not captured: the close is the compiler's call, not the program's,
   and a program that wants the close's errno calls the close function itself.
-- **wasm32.** A freestanding wasm build has no operating system, and a
-  `declare function` there is already refused, so `cErrno` is refused too,
-  with the wasm32 message every OS builtin gives (`reject_ffi_errno_wasm`).
+- **wasm32.** A freestanding wasm build has no operating system, so `cErrno`
+  is refused there, with the wasm32 message every OS builtin gives
+  (`reject_ffi_errno_wasm`), and with `--emit-dts` and no `--target`
+  (`tests/link/ffi_errno_page`). Its C has WP115's page library, whose errno
+  the runtime's slot does not read.
   `--profile wasi` links `runtime.c` against wasi-libc, whose `errno` is a
   plain global, and keeps it.
 - **No setter, no `strerror`.** A program that wants the text declares
