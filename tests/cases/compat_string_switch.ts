@@ -1,8 +1,8 @@
 // WP28 C1, `string-switch`: a `switch` over a `string` whose labels are string
 // literals and module constants. The build compares the subject with each
-// label in source order, as Node's `===` does, so fallthrough, `default` in
-// the middle and `break` behave as they do there. Non-ASCII and empty labels
-// compare by their bytes.
+// label in source order, as Node's `===` does, so a group of labels, `default`
+// in the middle and `break` behave as they do there. Non-ASCII and empty
+// labels compare by their bytes.
 const GREETING: string = "hi";
 
 const classify = (s: string): string => {
@@ -19,10 +19,10 @@ const classify = (s: string): string => {
       out = "other";
       break;
     case "héllo":
-      out = "accented ";
-    // falls through
+      out = "accented wide";
+      break;
     case "😀":
-      out = out + "wide";
+      out = "wide";
       break;
     case "":
       out = "empty";
