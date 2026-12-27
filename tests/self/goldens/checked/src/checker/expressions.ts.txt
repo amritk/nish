@@ -6467,7 +6467,7 @@ function exhaustedMessage(name: string): string -> @exhaustedMessage
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null -> @tagVariable [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq testedRead unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0 CheckedProgram.isEnumMember#2

@@ -42,11 +42,17 @@
 import { Emitter, LoopTarget } from "../../codegen/emit"
 import { FactsTable } from "../../analysis/attributes"
 import { internalErrorFor } from "../../support/ice"
-import { coalescesMaybe, intrinsicType, isOptionalChain, unwrapParens } from "../../codegen/util"
+import {
+  chainReceiver,
+  coalescesMaybe,
+  intrinsicType,
+  isOptionalChain,
+  unwrapParens,
+} from "../../codegen/util"
 import { StringSet } from "../../support/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../../syntax/nodes"
-import { CheckedProgram, FunctionSig, StructInfo, MapCall, FuseRole } from "../../checker/program"
-import { declareResultTypes, packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { CheckedProgram, FunctionSig, FuseRole, MapCall, StructInfo } from "../../checker/program"
+import { declareResultTypes, loadSlot, packResultObject, unpackReturnedResult } from "../../codegen/result"
 import { resultLayout } from "../../checker/result"
 import { isFindCall } from "../../checker/arrays"
 import { referenceTag } from "../fnrefs/emit"
@@ -643,8 +649,8 @@ const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
   }
   declareResultTypes(emitter, type)
   const layout = resultLayout(table, type, emitter.pointerBytes())
-  const ok = loadResultField(emitter, answer, layout.name, layout.okIndex, T_BOOL)
-  const value = loadResultField(emitter, answer, layout.name, layout.valueIndex, elem)
+  const ok = loadSlot(emitter, layout, answer, layout.okIndex, T_BOOL)
+  const value = loadSlot(emitter, layout, answer, layout.valueIndex, elem)
   return new MaybeParts(ok, value, "", "", null)
 }
 
@@ -657,20 +663,6 @@ const payloadOf = (emitter: Emitter, type: i32, bits: string, slot: string): str
   }
   const low = to === slot ? bits : emitter.fn.emitValue(`trunc ${slot} ${bits} to ${to}`)
   return isFloat(type) ? emitter.fn.emitValue(`bitcast ${to} ${low} to ${llvm}`) : low
-}
-
-/** Field `index`, of type `type`, of the `Result` object `receiver` points to. */
-const loadResultField = (
-  emitter: Emitter,
-  receiver: string,
-  struct: string,
-  index: i32,
-  type: i32
-): string => {
-  const ty = `%struct.${struct}`
-  const llvm = emitter.llvm(type)
-  const ptr = emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`)
-  return emitter.fn.emitValue(`load ${llvm}, ${llvm}* ${ptr}${emitter.alignSuffix(type)}`)
 }
 
 /**
@@ -1004,7 +996,7 @@ const optionalLinks = (chain: Node): i32 => {
     if (node.kind !== NodeKind.Call && (node.flags & FLAG_OPTIONAL) !== 0) {
       count = count + 1
     }
-    node = node.children[0]
+    node = chainReceiver(node)
   }
   return count
 }

@@ -940,7 +940,8 @@ const checkReduce = (
     return T_ERROR
   }
   const elem = ctx.table.refOf(receiver)
-  const adopts = isContextualLiteral(init) && (elem === T_F64 || elem === T_I32 || elem === T_I64)
+  const adopts =
+    isContextualLiteral(unwrapParens(init)) && (elem === T_F64 || elem === T_I32 || elem === T_I64)
   const template = arrayMethodTemplate("reduce", arity === 3 ? 1 : 0)
   return checkAsTemplateCall(
     ctx,

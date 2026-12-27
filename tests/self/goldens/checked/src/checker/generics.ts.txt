@@ -5167,6 +5167,7 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   local -10:11 deferred: boolean (const)
   callee -9:22 isFunctionParameter -> @isFunctionParameter
   callee -8:7 isContextualLiteral -> @isContextualLiteral
+  callee -8:27 unwrapParens -> @unwrapParens
   callee -7:7 isGatheredRest -> @isGatheredRest
   local -4:11 type: i32 (const)
   callee -4:38 checkExpression -> @checkExpression
