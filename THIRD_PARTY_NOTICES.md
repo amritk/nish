@@ -614,13 +614,14 @@ Test cases from the yaml-test-suite (https://github.com/yaml/yaml-test-suite). C
 
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
 Copyright (c) 2012 Julian Berman, under the MIT licence. The licence text is
-upstream's `LICENSE`, verbatim. Nineteen files of its `tests/draft2020-12/` at
+upstream's `LICENSE`, verbatim. Sixty-two files of its `tests/draft2020-12/` at
 commit `89e83a7` (each pinned by sha256) are packed into one file, one test
 group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
 drops the whitespace between tokens and changes nothing else. The pack ships
 in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
-`tests/link/std_json_pointer` and `tests/json-schema-suite/drive.js` read it.
+`tests/link/std_json_pointer`, `tests/link/std_json_schema` and
+`tests/json-schema-suite/drive.js` read it.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
@@ -917,7 +918,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
-| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 442 groups (1,542 tests) of every file but those of `optional/format/`, and of that directory `ecmascript-regex`, `json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
