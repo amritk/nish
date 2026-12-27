@@ -63,6 +63,7 @@ import {
   HANDLER_ABSENT,
   HANDLER_ANSWERED,
   HANDLER_DROPPED,
+  HANDLER_REFUSED,
   HANDLER_MAX_ADDED,
   HANDLER_MAX_WATCHED,
   HANDLER_NEXT,
@@ -167,6 +168,14 @@ const HTTP_SERVER_ZERO_DIGIT: i32 = 48
 const HTTP_SERVER_TOO_LARGE: i32 = 413
 /** The status a request gets when no request record is free. */
 const HTTP_SERVER_UNAVAILABLE: i32 = 503
+/** What a request whose answer's head the carrier refused is answered. */
+const HTTP_SERVER_BROKEN: i32 = 500
+/** `whyRefused` after a refused head. Whole, not built: a peer can cause one, so it allocates nothing. */
+const HTTP_SERVER_HEAD_REFUSED: string =
+  "HttpServer.start: the carrier refused the head: a reserved field, a name that is not a token (lowercase on HTTP/2 and HTTP/3), a value that is not field text, or a head larger than the carrier's output"
+/** `whyRefused` after refused trailers, whole for the same reason. */
+const HTTP_SERVER_TRAILERS_REFUSED: string =
+  "HttpServer.trailers: the HTTP/2 carrier refuses the fields: a name that is not a lowercase token, a connection-specific field, a value that is not field text, or names and values of different lengths"
 
 // A request's life: free, reading its body, whole but parked behind a full output, queued for `take`,
 // held by the program, streaming its response, and flushing the response's last bytes; or, once
@@ -1152,7 +1161,10 @@ class HttpServerH1Slot {
  * cleartext) and HTTP/3: configure up to one listener of each kind, then
  * loop on `waitSigned` (or `wait`), `ready` and `take`, answering each
  * request with `send`, `json` and `sendJson`, `problem`, `refuse`, or
- * `start`, `write` and `end`.
+ * `start`, `write` and `end`. A call out of order or a window outside its
+ * buffer is the program's mistake and panics; a field the carrier refuses
+ * may be a client's doing, so it never does: the client is answered 500 and
+ * the call answers `HANDLER_REFUSED`.
  */
 export class HttpServer {
   private router: Router
@@ -1185,6 +1197,8 @@ export class HttpServer {
   private jsonType: u8[]
   private problemType: u8[]
   private noFields: u8[][]
+  /** What `whyRefused` answers. */
+  private refusal: string = ""
   /** The response field lists `outFields` builds, by length, made once each and reused. */
   private outNamesBy: u8[][][]
   private outValuesBy: u8[][][]
@@ -3463,8 +3477,8 @@ export class HttpServer {
    * fields count against `maxResponseFields`. Both are kept by reference, so
    * they stay the caller's bytes, unchanged, until the answer starts. Panics
    * past `HANDLER_MAX_ADDED` fields, on a request not held, or on another
-   * server's request; a name or value a carrier refuses panics as the
-   * answer's own would.
+   * server's request; a name or value a carrier refuses makes the answer a
+   * 500 and `HANDLER_REFUSED`, as the answer's own would.
    * @param r a request `take` handed over, not yet answered
    * @param name the field name, a lowercase token
    * @param value the field value, field text
@@ -3591,7 +3605,10 @@ export class HttpServer {
    * field is added when an HTTP/3 listener is set and the fields have none.
    * Panics on another server's request, a request not taken or already
    * answered, a status outside the range, a body length below
-   * `HTTP1_CHUNKED`, or fields the carrier refuses.
+   * `HTTP1_CHUNKED`, or names and values of different lengths. Fields the
+   * carrier refuses (a reserved name, a value holding CR or LF, a head larger
+   * than its output) are not sent: the client is answered a bare 500, what
+   * `write` is then given is dropped, and `end` hands `r` back as ever.
    * On HTTP/1.1 the head may stay until the first `write` or `end`, through
    * any `wait` between. On HTTP/2 and HTTP/3 it may leave with the next
    * `wait` or `waitSigned`: call it with 0 first when the program will be
@@ -3603,7 +3620,8 @@ export class HttpServer {
    * @param bodyLength how many body bytes will follow, or `HTTP1_CHUNKED` for a body of unknown length
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or
    *   stream closed first, or the head could not be sent (too many fields, or
-   *   no room) and the request was aborted for it
+   *   no room) and the request was aborted for it, or `HANDLER_REFUSED` when
+   *   the carrier refused the fields (`whyRefused` says what it refuses)
    */
   start(r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 {
     this.own(r, "start")
@@ -3654,9 +3672,7 @@ export class HttpServer {
         return HANDLER_DROPPED
       }
       if (sent !== 0) {
-        panic(
-          `HttpServer.start: the carrier refused the head (${sent}): a reserved field, or a name or value that is not a token or field text`
-        )
+        return this.refuseHead(r, names)
       }
       return HANDLER_SENT
     }
@@ -3675,9 +3691,7 @@ export class HttpServer {
         }
       }
       if (sent === H2_INVALID) {
-        panic(
-          "HttpServer.start: the HTTP/2 carrier refused the head: a name that is not a lowercase token, a reserved field, or a value that is not field text"
-        )
+        return this.refuseHead(r, names)
       }
     } else {
       const h3: Http3Server | null = this.h3
@@ -3685,9 +3699,7 @@ export class HttpServer {
         sent = h3.connection(r.slot).respond(r.stream, status, this.outNames, this.outValues, endNow)
       }
       if (sent === H3_INVALID) {
-        panic(
-          "HttpServer.start: the HTTP/3 carrier refused the head: a name that is not a lowercase token, a reserved field, or a value that is not field text"
-        )
+        return this.refuseHead(r, names)
       }
     }
     if (sent !== 0) {
@@ -3698,6 +3710,35 @@ export class HttpServer {
     r.ended = endNow
     this.nudge(r)
     return HANDLER_SENT
+  }
+
+  /**
+   * Answers `r` with a bare 500 in place of the head the carrier refused,
+   * which wrote nothing. A field's value may be a peer's to choose, so this
+   * is an answer and not a panic. The fields `field` added go with the
+   * refused ones, since either may be the cause. `r` stays the program's
+   * until `end`, and what it writes meanwhile is dropped.
+   */
+  private refuseHead(r: HttpServerRequest, names: u8[][]): i32 {
+    this.refusal = HTTP_SERVER_HEAD_REFUSED
+    if (names.length === 0 && r.added === 0) {
+      // Nothing of the program's was in it, so the bare 500 would be refused as well.
+      this.abort(r)
+    } else {
+      r.added = 0
+      r.state = HTTP_SERVER_HELD
+      this.start(r, HTTP_SERVER_BROKEN, this.noFields, this.noFields, HTTP_SERVER_ZERO)
+    }
+    r.quiet = true
+    return HANDLER_REFUSED
+  }
+
+  /**
+   * Why the last answer call answered `HANDLER_REFUSED`.
+   * @returns the reason, one of two fixed sentences, or "" before any refusal
+   */
+  whyRefused(): string {
+    return this.refusal
   }
 
   /**
@@ -4049,9 +4090,10 @@ export class HttpServer {
    * Panics on another server's request, when the response is not started,
    * on HTTP/1.1 or HTTP/3 (neither carrier sends trailers through the
    * façade), on a head that declared a body length of 0, on a body short of
-   * the declared length, or on fields the carrier refuses (a name that is
-   * not a lowercase token, a value that is not field text, a
-   * connection-specific field, or names and values of different lengths).
+   * the declared length. Fields the carrier refuses (a name that is not a
+   * lowercase token, a value that is not field text, a connection-specific
+   * field, or names and values of different lengths) are not sent: the
+   * stream is reset, since its head is out, and `r` is the server's again.
    * Small trailers may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began on HTTP/2; the server's again once the trailers are sent
@@ -4059,7 +4101,8 @@ export class HttpServer {
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or
    *   stream closed first, or there are more fields than
-   *   `limits.maxResponseFields` and the stream was reset for it
+   *   `limits.maxResponseFields` and the stream was reset for it, or
+   *   `HANDLER_REFUSED` when the carrier refuses the fields
    */
   trailers(r: HttpServerRequest, names: u8[][], values: u8[][]): i32 {
     this.own(r, "trailers")
@@ -4073,9 +4116,15 @@ export class HttpServer {
       panic("HttpServer.trailers: trailers are not sent on HTTP/3; end the response with end")
     }
     if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
-      panic(
-        "HttpServer.trailers: the HTTP/2 carrier refuses the fields: a name that is not a lowercase token, a connection-specific field, a value that is not field text, or names and values of different lengths"
-      )
+      this.refusal = HTTP_SERVER_TRAILERS_REFUSED
+      if (r.quiet) {
+        // The head ended the stream, or the answer was refused already: trailers would be dropped.
+        this.end(r)
+      } else {
+        this.abort(r)
+        this.release(r)
+      }
+      return HANDLER_REFUSED
     }
     if (r.ended && !r.quiet) {
       panic(
@@ -4206,7 +4255,7 @@ export class HttpServer {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   send(r: HttpServerRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
     const type: u8[][] = this.typeValue
@@ -4227,7 +4276,7 @@ export class HttpServer {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   sendFields(
     r: HttpServerRequest,
@@ -4242,6 +4291,10 @@ export class HttpServer {
     if (started === HANDLER_DROPPED) {
       this.release(r)
       return HANDLER_DROPPED
+    }
+    if (started === HANDLER_REFUSED) {
+      this.end(r)
+      return HANDLER_REFUSED
     }
     if (len > 0 && status !== 204 && status !== 304) {
       if (off >= 0 && off <= toI32(body.length) - len) {
@@ -4261,7 +4314,7 @@ export class HttpServer {
    * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   empty(r: HttpServerRequest, status: i32): i32 {
     return this.sendFields(
@@ -4295,7 +4348,7 @@ export class HttpServer {
    * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status for a value that fit, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   sendJson(r: HttpServerRequest, status: i32): i32 {
     if (!this.jsonBegun) {
@@ -4318,7 +4371,7 @@ export class HttpServer {
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
    * @param detail a sentence for a person about this occurrence, or empty to leave it out
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   problem(r: HttpServerRequest, status: i32, title: string, detail: string): i32 {
     const length: i32 = this.writeProblem(status, title, detail)
@@ -4512,7 +4565,7 @@ export class HttpServer {
    * A small answer may leave with the next `wait` or `waitSigned`: call it
    * with 0 first when the program will be busy before then.
    * @param r a request whose `route` is negative, taken and not yet answered; the server's again after this call
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
    */
   refuse(r: HttpServerRequest): i32 {
     if (r.route === ROUTER_METHOD_NOT_ALLOWED) {
