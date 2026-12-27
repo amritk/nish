@@ -294,6 +294,7 @@ const RECOGNIZERS = {
   nishRunner: /^tests\/nish\/run\.ts /,
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
+  stdFsm: /^std_fsm: /,
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,
   sqliteLink: /^windows: /,

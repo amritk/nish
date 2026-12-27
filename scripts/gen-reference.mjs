@@ -1429,7 +1429,8 @@ const routeTitle = (p) => (p.spec === null ? "Globals" : p.title)
 const AREAS = [
   {
     title: "Core",
-    about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
+    about:
+      "Numbers, bytes, array loops, sorting, randomness, dates and times, state machines, and the test runner",
     key: "/core/..",
     icon: "atom",
     names: [
@@ -1437,6 +1438,7 @@ const AREAS = [
       "base64",
       "bytes",
       "date",
+      "fsm",
       "math",
       "pair",
       "random",
