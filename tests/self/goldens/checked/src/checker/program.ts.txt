@@ -4287,9 +4287,10 @@ struct CGlobalInfo (class) size=40 align=8 exported
   field type: i32 index=1 offset=8
   field mutable: boolean index=2 offset=12
   field exported: boolean index=3 offset=13
-  field decl: Node index=4 offset=16
-  field origin: SourceFile index=5 offset=24
-  field layout: StructInfo | null index=6 offset=32
+  field address: boolean index=4 offset=14
+  field decl: Node index=5 offset=16
+  field origin: SourceFile index=6 offset=24
+  field layout: StructInfo | null index=7 offset=32
   constructor -> @CGlobalInfo.constructor
 struct CGlobalWrite (class) size=24 align=8 exported
   field info: CGlobalInfo index=0 offset=0
