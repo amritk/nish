@@ -4187,17 +4187,25 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   if (parent !== null && isConciseBody(parent, node)) {
     return `give the arrow a block body, \`{ ${store}; }\`, and \`return\` from it what the arrow should answer`
   }
-  // Up to the statement the store is in, noting whether that statement always
-  // runs it, and whether its value is the whole answer of a condition.
-  let skipped = false
+  // Up to the statement the store is in, noting the part of it that may be
+  // skipped, and whether the store's value is the whole answer of a condition.
+  let skippable: Node | null = null
   let isTest = true
   const direct = parent
   while (parent !== null && isExpressionPart(parent)) {
-    skipped = skipped || maySkip(parent, node)
+    if (skippable === null && maySkip(parent, node)) {
+      skippable = node
+    }
     isTest = isTest && isTruthPart(parent)
     node = parent
     parent = linkedParent(parents, node)
   }
+  const skipped = skippable !== null
+  const old = keepOld(ctx, node, expr, target)
+  const call = keepCall(skippable ?? node, expr)
+  // The old value is read outside the `if`, where the reads of it are, and the
+  // call inside, where it runs.
+  const nest = skipped ? "nest an `if`, because the store does not always run; in there, " : ""
   if (
     expr.kind === NodeKind.Binary &&
     direct !== null &&
@@ -4211,7 +4219,7 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
         ? `\`${first} = old ${direct.text.slice(0, direct.text.length - 1)} ${target}\`, where \`old\` is that \`const\``
         : `\`${first} ${direct.text} ${target}\``
     const both = `write two statements, \`${store}\` and then ${second}`
-    return storePlace(parents, parent, node) + keepEarlier(ctx, node, expr, target, skipped) + both
+    return storePlace(parents, parent, node) + old + nest + call + both
   }
   const isTested = parent !== null && isCondition(parent, node)
   const compares =
@@ -4219,30 +4227,24 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   if (parent !== null && isTested && parent.kind !== NodeKind.If) {
     const isWhole = direct !== null && unwrapParens(node) === direct
     const stepsDown = isWhole && direct !== null && isCountdown(expr, direct)
-    return (
-      compares +
-      loopRewrite(
-        expr,
-        parent,
-        target,
-        store,
-        keepEarlier(ctx, node, expr, target, skipped),
-        skipped,
-        stepsDown
-      )
-    )
+    return compares + loopRewrite(expr, parent, target, store, old + call, skipped, stepsDown)
   }
   return (
     compares +
     storePlace(parents, parent, node) +
-    keepEarlier(ctx, node, expr, target, skipped) +
-    (skipped ? nestIf(it) : readApart(ctx, node, expr, target, store, it))
+    old +
+    nest +
+    call +
+    (isPostfix(expr)
+      ? `read \`${target}\` into a \`const\`, write \`${store}\` on the next line, and use the \`const\` here and for each read before it`
+      : `write ${it} on the line above, then read \`${target}\``) +
+    spellOld(ctx, node, target)
   )
 }
 
 /**
  * The rewrite of a store in the condition of `loop`. `earlier` is what
- * `keepEarlier` says of it, and `stepsDown` is set where the whole condition
+ * `keepOld` and `keepCall` say of it, and `stepsDown` is set where the whole condition
  * is `n-- > 0`.
  */
 const loopRewrite = (
@@ -4272,7 +4274,7 @@ const loopRewrite = (
   const there = earlier === "" ? ", " : `; there, ${earlier}`
   const where = skipped ? " where the test would have reached it" : ""
   const lines = isPostfix(expr)
-    ? `read \`${target}\` into a \`const\`${where}, write \`${store}\` on the next line, and \`break\` where the test of that \`const\` fails`
+    ? `read \`${target}\` into a \`const\`${where}, write \`${store}\` on the next line, and \`break\` where the test fails with the \`const\` here and for each read before it`
     : `write \`${store}\` on a line of its own${where}, and \`break\` where the test fails`
   return `move the test ${place}: ${again}${there}${lines}`
 }
@@ -4334,67 +4336,42 @@ const hasNameBeside = (declarations: Node, declaration: Node): boolean =>
 /** Whether a statement right under `owner` is its whole body, with no braces round it. */
 const isUnbracedOwner = (owner: Node): boolean => owner.kind === NodeKind.If || isLoopKind(owner)
 
-/** The rewrite of a store its statement may skip, called `it` in the message. */
-const nestIf = (it: string): string =>
-  `nest an \`if\` and write ${it} on a line of its own in there, because on the line above it would always run`
-
-/** The rewrite of a store its statement always runs: a line of its own, on the side its answer asks for. */
-const readApart = (
-  ctx: CheckContext,
-  node: Node,
-  expr: Node,
-  target: string,
-  store: string,
-  it: string
-): string => {
-  if (!isPostfix(expr)) {
-    return `write ${it} on the line above, then read \`${target}\``
-  }
-  // The next line is too late where the rest of the statement reads the new
-  // value (`f(i++, i)`), or stores to the same place after it (`x = x++`).
-  const isLate =
-    readsAfter(ctx, node, expr, target) ||
-    (node.kind === NodeKind.Binary && isStore(node) && ctx.textOf(node.children[0]) === target)
-  return isLate
-    ? `read \`${target}\` into a \`const\`, write \`${store}\` on the next line, and use the \`const\` here and for each read before it`
-    : `read \`${target}\` first, and write \`${store}\` on the next line`
+/**
+ * How to spell the compound store `node` on `target` once a `const` holds the
+ * old value it adds to, which `x += ...` no longer reads after the store.
+ */
+const spellOld = (ctx: CheckContext, node: Node, target: string): string => {
+  const outer = unwrapParens(node)
+  return outer.kind === NodeKind.Binary &&
+    isStore(outer) &&
+    outer.text !== "=" &&
+    ctx.textOf(outer.children[0]) === target
+    ? `; \`${target} ${outer.text} ...\` is then \`${target} = old ${outer.text.slice(0, outer.text.length - 1)} (...)\`, where \`old\` is that \`const\``
+    : ""
 }
 
 /** `i++` or `i--`, which answers the value from before the store. */
 const isPostfix = (expr: Node): boolean => expr.kind === NodeKind.Unary && (expr.flags & FLAG_POSTFIX) !== 0
 
 /**
- * What a rewrite that moves the store `expr` up must say first about the parts
- * of `node` that run before it: a call, which would then run after it, and a
- * read of `target`, as `xs[i] = i = 2` indexes with the old `i`. A postfix
- * store moves down instead, past both, and an `if` nested for a `skipped` one
- * keeps the call ahead of it.
+ * What a rewrite that moves the store `expr` up must say first about a read of
+ * `target` ahead of it in `node`, as `xs[i] = i = 2` indexes with the old `i`.
+ * The advice for a postfix store already keeps the old value.
  */
-const keepEarlier = (ctx: CheckContext, node: Node, expr: Node, target: string, skipped: boolean): string => {
-  if (isPostfix(expr)) {
-    return ""
-  }
-  const call =
-    !skipped && callsBefore(node, expr)
-      ? "a call runs before the store, so read its answer into a `const` first; then "
-      : ""
-  const old = readsBefore(ctx, node, expr, target)
+const keepOld = (ctx: CheckContext, node: Node, expr: Node, target: string): string =>
+  !isPostfix(expr) && readsBefore(ctx, node, expr, target)
     ? `\`${target}\` is read before the store too, so keep its old value in a \`const\` for that read; then `
     : ""
-  return call + old
-}
+
+/** The same for a call ahead of `expr` in `part`, which would then run after it. */
+const keepCall = (part: Node, expr: Node): string =>
+  callsBefore(part, expr) ? "a call runs before the store, so read its answer into a `const` first; then " : ""
 
 /** Whether a call in `node` ends ahead of the store `expr`. */
 const callsBefore = (node: Node, expr: Node): boolean =>
   node.start < expr.start &&
   ((node.end <= expr.start && (node.kind === NodeKind.Call || node.kind === NodeKind.New)) ||
     node.children.some((child) => callsBefore(child, expr)))
-
-/** Whether `node` reads `target` past the store `expr` in it. */
-const readsAfter = (ctx: CheckContext, node: Node, expr: Node, target: string): boolean =>
-  node.end > expr.end &&
-  ((node.start >= expr.end && ctx.textOf(node) === target) ||
-    node.children.some((child) => readsAfter(ctx, child, expr, target)))
 
 /** Whether `node` reads `target` ahead of the store `expr` in it. The target of a plain `=` is not read. */
 const readsBefore = (ctx: CheckContext, node: Node, expr: Node, target: string): boolean => {
