@@ -1,6 +1,6 @@
 // A page module may declare C functions and structs (WP115 S2), which the last release refuses.
 // The run compiles each program with `--emit-dts`, so the release refuses every one that declares C.
-const changelog = "Call C from a page's module"
+const changelog = "call C from a page's module"
 const refused =
   "the program declares a C function or a C struct, and `--emit-dts` makes it a page module: the reference refuses that (NL2666 or NL2757), and the candidate compiles it"
 

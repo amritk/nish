@@ -6,7 +6,8 @@
  * Both runners feed one ring, `GFX_INPUT`: natively `runApp` turns the
  * window's SDL events into records, and in the browser `nish/page/gfx`
  * pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
- * `[type, what, code, modifiers, action, x, y]`, as `nish/host/game`'s are:
+ * `[type, what, code, modifiers, action, x, y, time]`, `nish/host/game`'s
+ * with the event's time after them:
  *
  * | type | what | code | action | x, y |
  * | --- | --- | --- | --- | --- |
@@ -26,6 +27,8 @@
  * | `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
  *
  * An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
+ * The time is when the event happened, in 1/`GFX_TIME_FIXED` milliseconds
+ * since the app opened, or 0 for a record whose event gave none.
  *
  * `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
  * module constant cannot hold an object, so what lasts from step to step
@@ -33,8 +36,10 @@
  * `GFX_INPUT_STATE` and the `GfxInput` is a snapshot of it: a change a step
  * makes to one is not kept. A record of an unknown type, or naming a pad
  * out of range, is dropped, and so is a trailing part-record. The module is
- * pure: no capability, no I/O, no clock.
+ * pure: no capability, no I/O, and no clock of its own (the runner writes
+ * the step's moment and each event's).
  */
+import { GFX_APP, GFX_APP_STEP_AT } from "nish/gfx/clock"
 import { ringClear, ringFree, ringPush, ringShift, ringSize } from "nish/host/ring"
 import { StepInput } from "nish/input"
 import {
@@ -80,7 +85,10 @@ import {
 } from "nish/term"
 
 /** The words of one record on `GFX_INPUT`. */
-export const GFX_EVENT_WORDS: i32 = 7
+export const GFX_EVENT_WORDS: i32 = 8
+
+/** The parts of a millisecond a record's time word counts. */
+export const GFX_TIME_FIXED: i32 = 8
 
 /** The records `GFX_INPUT` holds at once. */
 export const GFX_INPUT_EVENTS: i32 = 256
@@ -405,14 +413,14 @@ export const GFX_KEY_RIGHT_ALT: i32 = 230
 export const GFX_KEY_RIGHT_META: i32 = 231
 
 /** The input records the runner pushed since the last step: a `nish/host/ring`. */
-export const GFX_INPUT = new Int32Array(2 + 7 * 256)
+export const GFX_INPUT = new Int32Array(2 + 8 * 256)
 
 /** The keys `GFX_INPUT_STATE` keeps down at once; a further press is not kept. */
 export const GFX_HELD_KEYS: i32 = 32
 
 // GFX_INPUT_STATE's slots: the pointer, the size and the quit request, then
-// the keys down (a count and `termKeyId`s), then each touch's [down, id, x, y],
-// then each pad's [connected, buttons, six raw axes].
+// the keys down (a count and `termKeyId`s), then each touch's [down, id,
+// x, y, downAt, changedAt], then each pad's [connected, buttons, six raw axes].
 const GFX_STATE_MOUSE_X: i32 = 0
 const GFX_STATE_MOUSE_Y: i32 = 1
 const GFX_STATE_WIDTH: i32 = 2
@@ -420,34 +428,70 @@ const GFX_STATE_HEIGHT: i32 = 3
 const GFX_STATE_QUIT: i32 = 4
 const GFX_STATE_HELD: i32 = 5
 const GFX_STATE_TOUCHES: i32 = 38 // 6 + GFX_HELD_KEYS
-const GFX_STATE_PADS: i32 = 78 // GFX_STATE_TOUCHES + 4 * GFX_TOUCHES
-const GFX_STATE_BLURRED: i32 = 110 // GFX_STATE_PADS + 8 * GFX_PADS: 1 while focus is lost
-const GFX_STATE_PHYSICAL: i32 = 111 // GFX_STATE_BLURRED + 1: a bit for each GFX_KEY_ position down
-const GFX_STATE_LOCKED: i32 = 119 // GFX_STATE_PHYSICAL + GFX_KEY_COUNT / 32
-const GFX_STATE_ORIENTATION: i32 = 120 // whether one arrived, the screen's rotation, then the three angles
+const GFX_STATE_PADS: i32 = 98 // GFX_STATE_TOUCHES + 6 * GFX_TOUCHES
+const GFX_STATE_BLURRED: i32 = 130 // GFX_STATE_PADS + 8 * GFX_PADS: 1 while focus is lost
+const GFX_STATE_PHYSICAL: i32 = 131 // GFX_STATE_BLURRED + 1: a bit for each GFX_KEY_ position down
+const GFX_STATE_LOCKED: i32 = 139 // GFX_STATE_PHYSICAL + GFX_KEY_COUNT / 32
+const GFX_STATE_ORIENTATION: i32 = 140 // whether one arrived, the screen's rotation, then the three angles
 
 /** What lasts from one step's input to the next, which `gfxReadInput` reads and writes back. */
-export const GFX_INPUT_STATE = new Int32Array(125) // GFX_STATE_ORIENTATION + 5
+export const GFX_INPUT_STATE = new Int32Array(145) // GFX_STATE_ORIENTATION + 5
 
 // The pads' raw axes while a step's records apply, as the records gave them:
 // eight words a pad, the axes from the third, as in GFX_INPUT_STATE.
 const GFX_PAD_RAW = new Int32Array(32)
 
-/** One touch `GfxInput` follows. */
+// The time the records `gfxPushInput` writes carry: `gfxPushWindowEvent`
+// sets it to its event's for as long as it pushes, and it is 0 otherwise.
+const GFX_EVENT_AT = new Int32Array(1)
+
+/**
+ * A moment on the app's clock as a record's time word.
+ *
+ * @param ms milliseconds since the app opened
+ * @returns the moment in 1/`GFX_TIME_FIXED` milliseconds, held to 1 (0 is a
+ * record with no time, and NaN is 1) to the largest `i32`, 74 hours
+ */
+export const gfxEventTime = (ms: f64): i32 => {
+  const at = Math.round(ms * toF64(GFX_TIME_FIXED))
+  if (!(at > 1.0)) {
+    return 1
+  }
+  return at >= 2147483647.0 ? 2147483647 : toI32(at)
+}
+
+/**
+ * One touch `GfxInput` follows. A finger that lands and lifts between two
+ * steps has one step with `pressed` and `released` true and `down` false, so
+ * a tap of any length is seen once. Its times are milliseconds on the clock
+ * `GfxInput.at` reads, to an eighth of one.
+ */
 export class GfxTouch {
   /** The runner's id for it, stable from press to release. */
   id: i32
   /** Whether it is down. */
   down: boolean
+  /** Whether it landed since the last step: true for one step. */
+  pressed: boolean
+  /** Whether it lifted since the last step: true for one step. */
+  released: boolean
   /** Its pixel's x. */
   x: i32
   /** Its pixel's y. */
   y: i32
+  /** When it landed. */
+  downAt: f64
+  /** When it last landed, moved or lifted. */
+  changedAt: f64
 
   /** A touch slot that is not down. */
   constructor() {
     this.id = 0
     this.down = false
+    this.pressed = false
+    this.released = false
+    this.downAt = 0.0
+    this.changedAt = 0.0
     this.x = 0
     this.y = 0
   }
@@ -560,7 +604,16 @@ const setKeyDown = (bits: Int32Array, key: i32, down: boolean): void => {
 export class GfxInput {
   /** The key and mouse events since the last step, and the keys held, as `nish/input`'s. */
   readonly step: StepInput
-  /** The touches, `GFX_TOUCHES` slots; a slot whose `down` is false is free. */
+  /**
+   * The moment this step stands for, in milliseconds since the app opened;
+   * read outside a step, the frame's. An event a step reads can have
+   * happened after it.
+   */
+  at: f64
+  /**
+   * The touches, `GFX_TOUCHES` slots. A slot is free once `down` and
+   * `released` are both false; with none free a finger that lands is dropped.
+   */
   readonly touches: GfxTouch[]
   /** The gamepads, `GFX_PADS` of them. */
   readonly pads: GfxPad[]
@@ -600,6 +653,7 @@ export class GfxInput {
   /** An input with nothing down. */
   constructor() {
     this.step = new StepInput(new KeyState())
+    this.at = 0.0
     this.touches = []
     for (let i: i32 = 0; i < GFX_TOUCHES; i++) {
       this.touches.push(new GfxTouch())
@@ -732,6 +786,7 @@ export const gfxPushInput = (
   ringPush(GFX_INPUT, action)
   ringPush(GFX_INPUT, x)
   ringPush(GFX_INPUT, y)
+  ringPush(GFX_INPUT, GFX_EVENT_AT[0])
   return true
 }
 
@@ -743,7 +798,7 @@ export const gfxPushInput = (
 // and plugged in again reads connected; past GFX_UNRELEASED_MAX distinct
 // ones the record is dropped.
 const GFX_UNRELEASED_MAX: i32 = 64
-const GFX_UNRELEASED = new Int32Array(449) // 1 + GFX_EVENT_WORDS * GFX_UNRELEASED_MAX
+const GFX_UNRELEASED = new Int32Array(513) // 1 + GFX_EVENT_WORDS * GFX_UNRELEASED_MAX
 
 /** Keeps a record the ring refused for `gfxReadInput` to push again; false when 64 are kept. */
 const gfxHoldRecord = (
@@ -761,7 +816,7 @@ const gfxHoldRecord = (
   }
   let at: i32 = -1
   for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
-    const base: i32 = 7 * i + 1
+    const base: i32 = 8 * i + 1
     if (
       GFX_UNRELEASED[base] === type &&
       GFX_UNRELEASED[base + 1] === what &&
@@ -780,7 +835,7 @@ const gfxHoldRecord = (
   if (at < 0 || at >= GFX_UNRELEASED_MAX) {
     return false
   }
-  const base: i32 = 7 * at + 1
+  const base: i32 = 8 * at + 1
   GFX_UNRELEASED[base] = type
   GFX_UNRELEASED[base + 1] = what
   GFX_UNRELEASED[base + 2] = code
@@ -788,6 +843,7 @@ const gfxHoldRecord = (
   GFX_UNRELEASED[base + 4] = action
   GFX_UNRELEASED[base + 5] = x
   GFX_UNRELEASED[base + 6] = y
+  GFX_UNRELEASED[base + 7] = GFX_EVENT_AT[0]
   return true
 }
 
@@ -799,7 +855,7 @@ const gfxPushHeldReleases = (): void => {
   }
   let kept: i32 = 0
   for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
-    const base: i32 = 7 * i + 1
+    const base: i32 = 8 * i + 1
     const type = GFX_UNRELEASED[base]
     const what = GFX_UNRELEASED[base + 1]
     const code = GFX_UNRELEASED[base + 2]
@@ -807,8 +863,9 @@ const gfxPushHeldReleases = (): void => {
     const action = GFX_UNRELEASED[base + 4]
     const x = GFX_UNRELEASED[base + 5]
     const y = GFX_UNRELEASED[base + 6]
+    GFX_EVENT_AT[0] = GFX_UNRELEASED[base + 7]
     if (!gfxPushInput(type, what, code, modifiers, action, x, y) && kept < GFX_UNRELEASED_MAX) {
-      const to: i32 = 7 * kept + 1
+      const to: i32 = 8 * kept + 1
       GFX_UNRELEASED[to] = type
       GFX_UNRELEASED[to + 1] = what
       GFX_UNRELEASED[to + 2] = code
@@ -816,9 +873,11 @@ const gfxPushHeldReleases = (): void => {
       GFX_UNRELEASED[to + 4] = action
       GFX_UNRELEASED[to + 5] = x
       GFX_UNRELEASED[to + 6] = y
+      GFX_UNRELEASED[to + 7] = GFX_EVENT_AT[0]
       kept++
     }
   }
+  GFX_EVENT_AT[0] = 0
   GFX_UNRELEASED[0] = kept
 }
 
@@ -876,17 +935,17 @@ export const gfxLateLook = (): GfxLook => {
   const waiting: i32 = ringSize(GFX_INPUT)
   // The head's slot, as `nish/host/ring` reads a count. A record never wraps:
   // the slots are a whole number of records.
-  const count: i32 = GFX_INPUT[0] % 1792 // GFX_EVENT_WORDS * GFX_INPUT_EVENTS
-  let slot: i32 = count < 0 ? count + 1792 : count
-  for (let i: i32 = 0; i < 1786 && i + 6 < waiting; i += 7) {
-    if (slot < 0 || slot > 1785) {
+  const count: i32 = GFX_INPUT[0] % 2048 // GFX_EVENT_WORDS * GFX_INPUT_EVENTS
+  let slot: i32 = count < 0 ? count + 2048 : count
+  for (let i: i32 = 0; i < 2041 && i + 7 < waiting; i += 8) {
+    if (slot < 0 || slot > 2040) {
       slot = 0
     }
     if (GFX_INPUT[2 + slot] === GFX_EVENT_MOTION) {
       x += toF64(GFX_INPUT[7 + slot])
       y += toF64(GFX_INPUT[8 + slot])
     }
-    slot += 7
+    slot += 8
   }
   return new GfxLook(x / toF64(GFX_MOTION_FIXED), y / toF64(GFX_MOTION_FIXED))
 }
@@ -944,20 +1003,27 @@ export const gfxPointerLocked = (locked: boolean): void => {
   }
 }
 
-/** Applies a touch record to `input`'s slots. */
-const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
+/**
+ * Applies a touch record to `input`'s slots. A finger that lifted in this
+ * step keeps its slot until the next, so one that lands after it, with the
+ * same id too, takes another.
+ */
+const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32, time: i32): void => {
+  const at = toF64(time > 0 ? time : gfxEventTime(input.at)) / toF64(GFX_TIME_FIXED)
   let free: i32 = -1
   for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
     const t = input.touches[i]
     if (t.down && t.id === id) {
       if (action === ACTION_RELEASE) {
         t.down = false
+        t.released = true
       }
       t.x = x
       t.y = y
+      t.changedAt = at
       return
     }
-    if (!t.down && free < 0) {
+    if (!t.down && !t.released && free < 0) {
       free = i
     }
   }
@@ -965,8 +1031,11 @@ const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void =
     const t = input.touches[free]
     t.id = id
     t.down = true
+    t.pressed = true
     t.x = x
     t.y = y
+    t.downAt = at
+    t.changedAt = at
   }
 }
 
@@ -1041,6 +1110,7 @@ const gfxPad = (input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x:
 /** Loads `GFX_INPUT_STATE` into a fresh `GfxInput`, and the pads' raw axes into `GFX_PAD_RAW`. */
 const gfxLoadInput = (): GfxInput => {
   const input = new GfxInput()
+  input.at = GFX_APP[GFX_APP_STEP_AT]
   input.mouseX = GFX_INPUT_STATE[GFX_STATE_MOUSE_X]
   input.mouseY = GFX_INPUT_STATE[GFX_STATE_MOUSE_Y]
   input.width = GFX_INPUT_STATE[GFX_STATE_WIDTH]
@@ -1064,11 +1134,13 @@ const gfxLoadInput = (): GfxInput => {
   keys.apply(presses, toF64(0))
   for (let i: i32 = 0; i < GFX_TOUCHES && i < toI32(input.touches.length); i++) {
     const t = input.touches[i]
-    const at: i32 = GFX_STATE_TOUCHES + 4 * i
+    const at: i32 = GFX_STATE_TOUCHES + 6 * i
     t.down = GFX_INPUT_STATE[at] !== 0
     t.id = GFX_INPUT_STATE[at + 1]
     t.x = GFX_INPUT_STATE[at + 2]
     t.y = GFX_INPUT_STATE[at + 3]
+    t.downAt = toF64(GFX_INPUT_STATE[at + 4]) / toF64(GFX_TIME_FIXED)
+    t.changedAt = toF64(GFX_INPUT_STATE[at + 5]) / toF64(GFX_TIME_FIXED)
   }
   for (let i: i32 = 0; i < 32; i++) {
     GFX_PAD_RAW[i] = GFX_INPUT_STATE[GFX_STATE_PADS + i]
@@ -1107,11 +1179,13 @@ const gfxSaveInput = (input: GfxInput): void => {
   GFX_INPUT_STATE[GFX_STATE_HELD] = n
   for (let i: i32 = 0; i < GFX_TOUCHES && i < toI32(input.touches.length); i++) {
     const t = input.touches[i]
-    const at: i32 = GFX_STATE_TOUCHES + 4 * i
+    const at: i32 = GFX_STATE_TOUCHES + 6 * i
     GFX_INPUT_STATE[at] = t.down ? 1 : 0
     GFX_INPUT_STATE[at + 1] = t.id
     GFX_INPUT_STATE[at + 2] = t.x
     GFX_INPUT_STATE[at + 3] = t.y
+    GFX_INPUT_STATE[at + 4] = t.downAt > 0.0 ? gfxEventTime(t.downAt) : 0
+    GFX_INPUT_STATE[at + 5] = t.changedAt > 0.0 ? gfxEventTime(t.changedAt) : 0
   }
   for (let i: i32 = 0; i < GFX_PADS && i < toI32(input.pads.length); i++) {
     const p = input.pads[i]
@@ -1152,6 +1226,7 @@ export const gfxReadInput = (): GfxInput => {
     const action: i32 = ringShift(GFX_INPUT)
     const x: i32 = ringShift(GFX_INPUT)
     const y: i32 = ringShift(GFX_INPUT)
+    const time: i32 = ringShift(GFX_INPUT)
     if (type === EVENT_KEY) {
       const e = new TermEvent(type)
       e.key = what
@@ -1188,7 +1263,7 @@ export const gfxReadInput = (): GfxInput => {
     } else if (type === EVENT_QUIT) {
       input.quit = true
     } else if (type === GFX_EVENT_TOUCH) {
-      gfxTouch(input, what, action, x, y)
+      gfxTouch(input, what, action, x, y, time)
     } else if (type === GFX_EVENT_PAD || type === GFX_EVENT_PAD_AXIS || type === GFX_EVENT_PAD_CONNECTED) {
       gfxPad(input, type, what, code, action, x)
     } else if (type === GFX_EVENT_MOTION) {
@@ -1217,8 +1292,12 @@ export const gfxReadInput = (): GfxInput => {
   return input
 }
 
-/** The words of a window event `gfxPushWindowEvent` reads, as `nishgfx_event_read` writes them. */
-export const GFX_WINDOW_EVENT_WORDS: i32 = 10
+/**
+ * The words of a window event `gfxPushWindowEvent` reads: as
+ * `nishgfx_event_read` writes them, but with the last, the event's age,
+ * turned into its time.
+ */
+export const GFX_WINDOW_EVENT_WORDS: i32 = 11
 
 /** What `gfxPushWindowEvent` answers for an event it pushed. */
 export const GFX_WINDOW_PUSHED: i32 = 1
@@ -1420,39 +1499,8 @@ const gfxNativeReleaseAll = (): boolean => {
 const gfxPushFocus = (gained: i32): boolean =>
   gfxPushInput(EVENT_FOCUS, gained, 0, 0, 0, 0, 0) || gfxHoldRecord(EVENT_FOCUS, gained, 0, 0, 0, 0, 0)
 
-/**
- * Pushes one native window event onto `GFX_INPUT` as its record: what
- * `runApp` does with each event the window queues. The event is
- * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
- * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
- * keycode with its scancode in dx, and a gamepad's button and axis SDL's,
- * which `GFX_PAD_` and `GFX_AXIS_` number alike. A key press with a nonzero
- * button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
- * every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
- * While the pointer is locked a move is summed for `gfxPushMotion` and sends
- * no move record, and a button's or the wheel's record keeps the place the
- * mouse was locked at. A mouse button's press or release asks for the lock a
- * program wants, a finger's (1 in dx) does not, and Escape and a lost focus
- * end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
- * notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
- * `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
- * `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
- * button and touch still down, as the page does on a blur, then records the
- * loss; `GFX_WINDOW_FOCUS_GAINED` records the gain.
- *
- * A close request and a resize go straight to what `gfxReadInput` answers,
- * so a full ring cannot lose them. A release (key, mouse button, touch or
- * pad button) a full ring refuses is kept and pushed again by the next
- * `gfxReadInput`, so it arrives a step late rather than leaving the key
- * down; other records a full ring refuses are dropped.
- *
- * @param event the event's words
- * @returns 0 for an event of no record (a kind it does not know, a wheel
- * that did not turn, a short `event`) or one a full ring dropped, else
- * `GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED` (a release
- * kept for the next read included)
- */
-export const gfxPushWindowEvent = (event: i32[]): i32 => {
+/** Pushes `event`'s records, which carry the time `gfxPushWindowEvent` set. */
+const pushWindowRecords = (event: i32[]): i32 => {
   if (toI32(event.length) < GFX_WINDOW_EVENT_WORDS) {
     return 0
   }
@@ -1561,6 +1609,49 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
     pushed = gfxPushFocus(1)
   }
   return pushed ? GFX_WINDOW_PUSHED : 0
+}
+
+/**
+ * Pushes one native window event onto `GFX_INPUT` as its record: what
+ * `runApp` does with each event the window queues. The event is
+ * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
+ * key, button, modifiers, x, y, dx, dy, width, height and last its time as
+ * `gfxEventTime` gives it (0 for none), a key its SDL keycode with its
+ * scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_`
+ * and `GFX_AXIS_` number alike. A key press with a nonzero
+ * button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
+ * every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
+ * While the pointer is locked a move is summed for `gfxPushMotion` and sends
+ * no move record, and a button's or the wheel's record keeps the place the
+ * mouse was locked at. A mouse button's press or release asks for the lock a
+ * program wants, a finger's (1 in dx) does not, and Escape and a lost focus
+ * end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
+ * notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
+ * `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
+ * `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
+ * button and touch still down, as the page does on a blur, then records the
+ * loss; `GFX_WINDOW_FOCUS_GAINED` records the gain.
+ *
+ * A close request and a resize go straight to what `gfxReadInput` answers,
+ * so a full ring cannot lose them. A release (key, mouse button, touch or
+ * pad button) a full ring refuses is kept and pushed again by the next
+ * `gfxReadInput`, so it arrives a step late rather than leaving the key
+ * down; other records a full ring refuses are dropped.
+ *
+ * @param event the event's words
+ * @returns 0 for an event of no record (a kind it does not know, a wheel
+ * that did not turn, a short `event`) or one a full ring dropped, else
+ * `GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED` (a release
+ * kept for the next read included)
+ */
+export const gfxPushWindowEvent = (event: i32[]): i32 => {
+  if (toI32(event.length) < GFX_WINDOW_EVENT_WORDS) {
+    return 0
+  }
+  GFX_EVENT_AT[0] = event[10]
+  const answer = pushWindowRecords(event)
+  GFX_EVENT_AT[0] = 0
+  return answer
 }
 
 /** The longest rumble `gfxPadRumble` asks for, in milliseconds; a longer one is cut to it. */

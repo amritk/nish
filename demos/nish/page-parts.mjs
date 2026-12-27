@@ -47,6 +47,14 @@ export const PARTS = [
     beforeStep: (pump) => pump.beforeStep(),
     close: (pump) => pump.close(),
   },
+  {
+    // nish/host/device: vibration and the share sheet.
+    key: "DEVICE_CTRL",
+    option: "device",
+    load: () => import("./page-device.mjs").then((file) => file.attachDevice),
+    beforeStep: (pump) => pump.beforeStep(),
+    close: (pump) => pump.close(),
+  },
 ];
 
 /**

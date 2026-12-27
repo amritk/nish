@@ -1534,6 +1534,10 @@ export const main = (): i32 => {
   out with `indexOf("\u0000")`. **A `string` result is copied** and never
   freed. Declare it `string | null` with `??`, since a `NULL` would panic; one
   the caller must `free` is `CPtr | null`.
+- **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
+  top-level function by name, not an arrow or a variable. C may call it only
+  during the call (`ffi-callback` panic). `null` needs the parameter declared
+  `((…) => …) | null` (NL2941).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
   (NL2755). One with fields stays in its module, out of every exported
@@ -1547,6 +1551,8 @@ export const main = (): i32 => {
   `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
   exported (NL2930). No write in a program with threads (NL3069), and no C
   variable at all on wasm32 (NL2920).
+- **A C array** is `declare const table: CAddress`: its address, a `CPtr` never
+  `null`, read with `readCString` or `readCBytes` and never assigned (NL2943).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
@@ -2281,11 +2287,12 @@ export const main = (): i32 => {
   `push` inside the body extends the loop. `for...in`, `for await` and
   `for (x of xs)` over an existing `x` are each refused by name.
 - `switch` takes an **integer or enum** discriminant; every `case` label is an
-  integer constant expression of that type. A clause that does not end in
-  `break`, `return`, `continue` or `process.exit` **falls through** into the
-  next, as in TypeScript; an *empty* clause is how `case 1: case 2:` shares a
-  body. A clause reached by falling into it is not narrowed by its label. A
-  clause cannot declare a variable directly; wrap its body in a block.
+  integer constant expression of that type. A clause with statements **must not
+  run into the next one** (NL2944): end it with `break`, `return`, `continue`,
+  `process.exit` or `panic`. An *empty* clause is how `case 1: case 2:` shares
+  a body, which narrows a union to all the variants its labels name. To do extra
+  work first, put the shared part in a function both clauses call. A clause
+  cannot declare a variable directly; wrap its body in a block.
 - **Labels** go on a loop, a block or a `switch`: `break outer` leaves the
   statement named `outer` from any depth, `continue outer` starts the next
   turn of the loop named `outer`. A label on any other statement is refused,
@@ -2316,11 +2323,11 @@ const classify = (n: i32): i32 => {
   let score: i32 = 0;
   switch (n) {
     case 0:
-      score = 10;    // no `break`: falls into `case 1`
+      score = 10;
+      break;         // required: a clause never runs into the next
     case 1:
-      if (score < 100) {
-        score += 1;
-      }
+    case 2:          // an empty clause shares the next body
+      score = 1;
       break;
     default:
       score = -1;
@@ -2329,7 +2336,7 @@ const classify = (n: i32): i32 => {
 };
 
 export const main = (): i32 => {
-  console.log(`${firstPair(10, 12)} ${classify(0)} ${classify(1)}`);   // 304 11 1
+  console.log(`${firstPair(10, 12)} ${classify(0)} ${classify(1)}`);   // 304 10 1
   return 0;
 };
 ```
