@@ -1435,6 +1435,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // directories: each code file that names a path in one, and why that is no
     // read of the suite.
     const namesGuides = [
+      ["biome.json", "a message"],
       ["docs/check-links.mjs", "lint's link check"],
       ["scripts/check-filenames.mjs", "a message"],
       ["tests/check-links.test.mjs", "a fixture's file"],

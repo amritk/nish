@@ -528,9 +528,11 @@ const starts = (name, { before = "", after = "" } = {}) => `(async () => {
       getCurrentTexture() { frame.presents += 1; return frame.texture; },
     };
   };
+  // Its own hold on the clock, so \`before\` may give the page another.
+  const realNow = performance.now.bind(performance);
   const wait = async (done, ms) => {
-    const until = performance.now() + ms;
-    while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+    const until = realNow() + ms;
+    while (!done() && realNow() < until) await new Promise((r) => setTimeout(r, 20));
     return done();
   };
   const read = async () => {
@@ -811,6 +813,124 @@ if (adapter) {
       knobs.held?.every((n) => n >= 20) === true &&
       knobs.untouched?.every((n) => n < 13) === true,
     JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
+  )
+
+  // One finger and then two on the courtyard's canvas. The page's clock is
+  // this check's: every animation frame is stamped `clock.t`, which stands
+  // still until `clock.step` is set. So the first frames hold the camera at
+  // its first pose however slow the GPU, a sphere is where that pose puts it,
+  // and what a touch did is read after the same second of the demo's time. The
+  // demo turns by itself, but not for three seconds after a touch.
+  //
+  // The page times each frame to choose the size it draws the next at, and a
+  // size changed between two reads changes the pixels with no touch at all. So
+  // `performance.now` is this check's too: every read of it is a second after
+  // the one before, every frame is over its budget, and the size is at its
+  // least after the first few and stays there. `drawn` keeps the size of every
+  // pass of each frame, and the checks below ask that from the first read on
+  // every frame's sizes were the same.
+  const STILL_CLOCK = `const clock = { t: 1000, step: 0, reads: 0 };
+  performance.now = () => (clock.reads += 1) * 1000;
+  const drawn = [];
+  const realViewport = GPURenderPassEncoder.prototype.setViewport;
+  GPURenderPassEncoder.prototype.setViewport = function (x, y, width, height, ...rest) {
+    drawn[frame.presents] = (drawn[frame.presents] ?? "") + width + "x" + height + " ";
+    return realViewport.call(this, x, y, width, height, ...rest);
+  };
+  const realRequest = globalThis.requestAnimationFrame.bind(globalThis);
+  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; f(clock.t); });`
+  // Both points are from the canvas's middle, in canvas heights, which is what
+  // the camera's angle spans: a sphere's middle at the first pose, as
+  // courtyard.ts --held prints it, and the floor between two spheres.
+  const YARD_SPHERE = [0.08, 0.175]
+  const YARD_BESIDE = [-0.12, 0.24]
+  const YARD_TOUCH = `const box = canvas.getBoundingClientRect();
+  const at = ([x, y]) => ({ x: box.left + box.width / 2 + x * box.height, y: box.top + box.height / 2 + y * box.height });
+  const finger = (type, id, p) => canvas.dispatchEvent(new PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 21, bubbles: true, cancelable: true, clientX: at(p).x, clientY: at(p).y }));
+  const settled = async () => {
+    await presented(2);
+    clock.step = 50;
+    await presented(20);
+    clock.step = 0;
+    await presented(3);
+    return read();
+  };
+  const tap = async (p) => {
+    finger("pointerdown", 21, p);
+    await presented(2);
+    finger("pointerup", 21, p);
+    return settled();
+  };
+  const apart = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  // The mean difference over the middle of the sphere, and the share of the whole picture that moved.
+  const onSphere = (a, b) => {
+    const cx = Math.round(canvas.width / 2 + ${YARD_SPHERE[0]} * canvas.height);
+    const cy = Math.round(canvas.height / 2 + ${YARD_SPHERE[1]} * canvas.height);
+    let sum = 0;
+    for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) sum += apart(a, b, (y * canvas.width + x) * 4);
+    return sum / 81;
+  };
+  const moved = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (apart(a, b, i) > 12) n += 1;
+    return n / (a.length / 4);
+  };
+  const from = frame.presents + 1;
+  const first = await read();
+  const beside = await tap(${JSON.stringify(YARD_BESIDE)});
+  const lit = await tap(${JSON.stringify(YARD_SPHERE)});
+  finger("pointerdown", 21, [0, 0]);
+  await presented(2);
+  finger("pointermove", 21, [0.3, 0]);
+  await presented(2);
+  finger("pointerup", 21, [0.3, 0]);
+  const turned = await settled();
+  finger("pointerdown", 21, [-0.2, 0]);
+  finger("pointerdown", 22, [0.2, 0]);
+  await presented(2);
+  finger("pointermove", 21, [-0.3, 0]);
+  finger("pointermove", 22, [0.3, 0]);
+  const spread = await settled();
+  finger("pointermove", 21, [-0.2, 0]);
+  finger("pointermove", 22, [0.2, 0]);
+  const closed2 = await settled();
+  finger("pointerup", 21, [-0.2, 0]);
+  finger("pointerup", 22, [0.2, 0]);
+  extra = {
+    sizes: [...new Set(drawn.slice(from, -1))],
+    beside: [onSphere(first, beside), moved(first, beside)],
+    lit: [onSphere(beside, lit), moved(beside, lit)],
+    turned: moved(lit, turned),
+    spread: moved(turned, spread),
+    back: moved(turned, closed2),
+  };`
+  const yard = await inChromium({
+    route,
+    expression: starts("courtyard", { before: STILL_CLOCK, after: YARD_TOUCH }),
+    timeoutMs: 240000,
+    chromium,
+  })
+  const yarded = yard.value?.extra ?? {}
+  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1
+  const yardDetail = JSON.stringify({ ...yard, value: { ...yard.value, pixels: yard.value?.pixels?.length } })
+  check(
+    "gfx-demos: a tap on a sphere of the page's courtyard changes that sphere's pixels, and a tap on the floor beside it changes none",
+    yardRan && yarded.lit?.[0] > 60 && yarded.beside?.[0] === 0 && yarded.beside?.[1] === 0,
+    yardDetail
+  )
+  check(
+    "gfx-demos: one finger dragged across the page's courtyard turns the view",
+    yardRan && yarded.turned > 0.3,
+    yardDetail
+  )
+  // Closing the fingers undoes the spread. How far a spread goes, and that two
+  // fingers turn nothing, are tests/gfx/checks/courtyard.js's to check: here
+  // a wrong step or a turn would be undone too.
+  check(
+    "gfx-demos: two fingers spread on the page's courtyard move the view, and closing them again puts it back",
+    yardRan && yarded.spread > 0.3 && yarded.back < 0.05,
+    yardDetail
   )
 
   // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
