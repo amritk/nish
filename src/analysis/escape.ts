@@ -53,6 +53,7 @@ import {
   isArenaCall,
   intrinsicType,
   isAssignmentOperator,
+  isAssignmentTarget,
   isJoinCall,
   isPushCall,
   isStringAllocCall,
@@ -1959,7 +1960,8 @@ class EscapeAnalysis {
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
       let escapes = true
-      if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
+      const asked: Local[] = []
+      if (v !== null && this.ownsArray(v, asked)) {
         const visiting: Local[] = []
         const outcome = this.localOutcome(v, visiting)
         owned = outcome.flow === FLOW_LOCAL
@@ -1991,23 +1993,122 @@ class EscapeAnalysis {
     return false
   }
 
-  /** `v` was initialised by an allocation site of this function, directly or through an alias. */
-  ownsSite(v: Local): boolean {
-    const decl = this.declarationOf(v)
-    if (decl === null || decl.children[2].kind === NodeKind.Empty) {
+  /**
+   * Whether every array `v` can name is one this function allocated: what
+   * initialised it and, for a `let`, everything assigned to it since. False
+   * whenever that cannot be told, which takes the array for the caller's.
+   *
+   * `visiting` holds the locals being asked about: `a = b; b = a` comes back
+   * to one, and the way back brings no array the rest of the walk has not seen.
+   */
+  ownsArray(v: Local, visiting: Local[]): boolean {
+    if (v.storage !== STORAGE_LOCAL) {
       return false
     }
-    const init = unwrapParens(decl.children[2])
+    if (holdsLocal(visiting, v)) {
+      return true
+    }
+    const decl = this.declarationOf(v)
+    if (decl === null || (v.mutable && this.isCaptured(v))) {
+      return false
+    }
+    visiting.push(v)
+    if (!this.ownsValue(decl.children[2], visiting)) {
+      return false
+    }
+    if (!v.mutable) {
+      return true
+    }
+    for (const ref of this.refsOf(v)) {
+      const parent = this.unit.parents.parentOf(ref)
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, ref) &&
+        !this.ownsValue(parent.children[1], visiting)
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** `ownsArray` for the value of `expr`. */
+  ownsValue(expr: Node, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(expr)
+    if (e.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[e.id]
+      return local !== null && this.ownsArray(local, visiting)
+    }
+    const callee: FunctionSig | null = e.kind === NodeKind.Call ? program.nodeCallees[e.id] : null
+    if (callee !== null) {
+      return this.answersOwn(e, callee, visiting)
+    }
     for (const site of this.sites) {
-      if (site.node === init) {
+      if (site.node === e) {
         return true
       }
     }
-    if (init.kind !== NodeKind.Ident) {
+    return false
+  }
+
+  /**
+   * Whether the array `call` answers is this function's: one `callee`
+   * allocated, or one of its arguments that is this function's already. A
+   * callee reaches older memory only through what it is handed, so an answer
+   * it does not vouch for (`returnsForeign`) is judged by that: a helper may
+   * answer its argument, or a field of it, or store the array it answers
+   * there, which a parameter that does not outlive the call does not rule out.
+   */
+  answersOwn(call: Node, callee: FunctionSig, visiting: Local[]): boolean {
+    const g = this.facts.get(callee.name)
+    if (g === null || callee.foreign()) {
       return false
     }
-    const alias = this.unit.program.nodeLocals[init.id]
-    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
+    if (!g.returnsForeign) {
+      return true
+    }
+    let at = 0
+    // `sort` is an array's method and a call of a plain function, which takes
+    // the array it answers first.
+    if (callee.owner !== null || arrayMethodName(this.unit.program, this.table, call) !== "") {
+      const receiver = methodReceiver(call)
+      if (receiver === null || !this.handsNothingOlder(receiver, g, at, visiting)) {
+        return false
+      }
+      at = 1
+    }
+    for (const arg of call.children[1].children) {
+      if (!this.handsNothingOlder(arg, g, at, visiting)) {
+        return false
+      }
+      at = at + 1
+    }
+    return true
+  }
+
+  /** A callee handed `arg` as its parameter `at` can neither answer older memory through it nor keep its answer in it. */
+  handsNothingOlder(arg: Node, g: FunctionFacts, at: i32, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(arg)
+    const type = program.nodeTypes[e.id]
+    if (e.kind === NodeKind.Null || holdsNoMemory(this.table, type)) {
+      return true
+    }
+    // A function answers what it captured, so one is harmless only when it is
+    // written here and captures plain values.
+    const named = program.nodeFnRefs[e.id]
+    const lifted = named === null && e.kind === NodeKind.Arrow ? program.nodeCallees[e.id] : named
+    if (lifted !== null) {
+      const table = this.table
+      return lifted.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))
+    }
+    const array = this.table.stripNull(type)
+    return (
+      this.table.isArray(array) &&
+      holdsNoMemory(this.table, this.table.refOf(array)) &&
+      (!outlivesCall(g, at) || this.ownsValue(e, visiting))
+    )
   }
 
   declarationOf(v: Local): Node | null {
@@ -2141,6 +2242,23 @@ export const marksTailCall = (
  */
 export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
   isNumeric(type) || type === T_BOOL || table.enumBase(type) >= 0 || table.isHostHandle(type)
+
+/**
+ * Whether a value of `type` holds no memory: a number, a ranged integer, a
+ * `boolean`, an enum or a string, or any of them through `| null` or the
+ * `| undefined` a `get` answers. A type the checker did not record may hold
+ * anything.
+ */
+export const holdsNoMemory = (table: TypeTable, type: i32): boolean => {
+  if (type < 0) {
+    return false
+  }
+  let t = table.stripNull(type)
+  if (table.isMaybe(t)) {
+    t = table.stripNull(table.refOf(t))
+  }
+  return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+}
 
 /**
  * Whether nothing that existed before a call to `sig` can be made to hold a

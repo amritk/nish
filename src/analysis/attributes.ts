@@ -91,6 +91,7 @@ import {
   FLOW_LEAKS,
   FLOW_LOCAL,
   FLOW_RETURNED,
+  holdsNoMemory,
   isScalarArgument,
   rootsHoldNoPointer,
 } from "./escape"
@@ -3808,22 +3809,9 @@ class FactCollector {
     this.facts.dirt.push(mark)
   }
 
-  /**
-   * Whether a value of `type` holds no memory: a number, a ranged integer, a
-   * `boolean`, an enum or a string, or any of them through `| null` or the
-   * `| undefined` a `get` answers. A type the checker did not record may hold
-   * anything.
-   */
+  /** `holdsNoMemory`, where a type the checker did not record is not an expression a value can be read from. */
   isPlainValue(type: i32): boolean {
-    if (type < 0) {
-      return true // no recorded type: not an expression a value can be read from
-    }
-    const table = this.table
-    let t = table.stripNull(type)
-    if (table.isMaybe(t)) {
-      t = table.stripNull(table.refOf(t))
-    }
-    return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+    return type < 0 || holdsNoMemory(this.table, type)
   }
 
   /** What `value` may be (`ValueDesc`). */
