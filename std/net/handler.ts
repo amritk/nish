@@ -346,6 +346,171 @@ export class HandlerLimits {
 }
 
 /**
+ * How many bytes one block of the pool holds. A response that waits keeps at
+ * most two blocks it only partly fills, the first and the last, so this is
+ * half of what a waiting response can waste.
+ */
+const HANDLER_BLOCK_SIZE: i32 = 16384
+
+/**
+ * One block of response bytes that wait for a client.
+ * @internal Made by `HandlerBlockPool.take` and held by one `HandlerWaiting` or the pool's free list at a time.
+ */
+export class HandlerBlock {
+  /** `HANDLER_BLOCK_SIZE` bytes. Never cleared between two responses: only the bytes `HandlerWaiting` counts are read. */
+  bytes: u8[]
+  /** The block after this one in the response, or in the free list. */
+  next: HandlerBlock | null = null
+
+  constructor() {
+    this.bytes = handlerBytes(HANDLER_BLOCK_SIZE)
+  }
+}
+
+/**
+ * The blocks one server's waiting responses share. The runtime does not take
+ * memory back while a program runs, so a block given back here serves the next
+ * response that waits, on any connection. A block is made only when none is
+ * free: the pool grows to the most blocks ever held at once, then allocates
+ * nothing.
+ * @internal One for each `HttpHandler`, and one for each `HttpServer` in `nish/net/http-server`.
+ */
+export class HandlerBlockPool {
+  /** The blocks given back, the last one first: its bytes are the likeliest to be in the cache still. */
+  private free: HandlerBlock | null = null
+
+  /**
+   * A block with no `next`: the one given back last, or a new one.
+   * @internal Called by `HandlerWaiting.tail` in this module when its last block is full.
+   */
+  take(): HandlerBlock {
+    const block: HandlerBlock | null = this.free
+    if (block === null) {
+      return new HandlerBlock()
+    }
+    this.free = block.next
+    block.next = null
+    return block
+  }
+
+  /**
+   * Takes back the run of blocks from `first` to `last`, which may be one
+   * block. The caller must hold none of them after this.
+   * @internal Called by `HandlerWaiting` in this module once a block's last byte is sent, or its response is over.
+   */
+  give(first: HandlerBlock, last: HandlerBlock): void {
+    last.next = this.free
+    this.free = first
+  }
+}
+
+/**
+ * The bytes of one response its connection had no room for yet, in order, in
+ * blocks from a `HandlerBlockPool`. It holds no block while nothing waits.
+ * @internal Each `HttpRequest` holds one, and each `HttpServerRequest` in `nish/net/http-server`; only the two servers write to it.
+ */
+export class HandlerWaiting {
+  /** The block with the next byte to send, null while nothing waits. */
+  first: HandlerBlock | null = null
+  private last: HandlerBlock | null = null
+  /** Where the next byte to send is in `first`. */
+  start: i32 = 0
+  /** One past the last byte in `last`. */
+  private end: i32 = 0
+  /** How many bytes wait in all. */
+  length: i32 = 0
+
+  /** How many bytes wait in `first`, from `start` on. */
+  firstLength(): i32 {
+    const first: HandlerBlock | null = this.first
+    // Every block but the last is full.
+    const end: i32 = first !== null && first.next !== null ? HANDLER_BLOCK_SIZE : this.end
+    return handlerSub(end, this.start)
+  }
+
+  /**
+   * Adds `buf[off .. off + len)` after the bytes that wait, in blocks from
+   * `pool`. False, with nothing added, when the window lies outside `buf` or
+   * the total would pass an `i32`.
+   */
+  append(pool: HandlerBlockPool, buf: u8[], off: i32, len: i32): boolean {
+    if (handlerOutside(buf, off, len) || toI64(this.length) + toI64(len) > toI64(2147483647)) {
+      return false
+    }
+    let at: i32 = off
+    let left: i32 = len
+    while (left > 0) {
+      const block: HandlerBlock = this.tail(pool)
+      const room: i32 = handlerSub(HANDLER_BLOCK_SIZE, this.end)
+      const n: i32 = left < room ? left : room
+      // The window was checked above and `room` is what the block has left, so this copy is inside both.
+      if (!tryCopyBytes(block.bytes, this.end, buf, at, n)) {
+        return false
+      }
+      this.end = handlerAdd(this.end, n)
+      this.length = handlerAdd(this.length, n)
+      at = handlerAdd(at, n)
+      left = handlerSub(left, n)
+    }
+    return true
+  }
+
+  /** The block the next byte goes in: the last one, or one from `pool` when that is full or there is none. */
+  private tail(pool: HandlerBlockPool): HandlerBlock {
+    const last: HandlerBlock | null = this.last
+    if (last !== null && this.end < HANDLER_BLOCK_SIZE) {
+      return last
+    }
+    const block: HandlerBlock = pool.take()
+    if (last === null) {
+      this.first = block
+    } else {
+      last.next = block
+    }
+    this.last = block
+    this.end = 0
+    return block
+  }
+
+  /** Takes `n` sent bytes off the front, giving each block back to `pool` once its last byte is sent. */
+  sent(pool: HandlerBlockPool, n: i32): void {
+    if (n >= this.length) {
+      this.clear(pool)
+      return
+    }
+    let left: i32 = n
+    while (left > 0) {
+      const block: HandlerBlock | null = this.first
+      const here: i32 = this.firstLength()
+      if (block === null || left < here) {
+        this.start = handlerAdd(this.start, left)
+        this.length = handlerSub(this.length, left)
+        return
+      }
+      this.first = block.next
+      this.start = 0
+      this.length = handlerSub(this.length, here)
+      pool.give(block, block)
+      left = handlerSub(left, here)
+    }
+  }
+
+  /** Forgets every byte that waits and gives every block back to `pool`. */
+  clear(pool: HandlerBlockPool): void {
+    const first: HandlerBlock | null = this.first
+    const last: HandlerBlock | null = this.last
+    if (first !== null && last !== null) {
+      pool.give(first, last)
+    }
+    this.first = null
+    this.last = null
+    this.start = 0
+    this.end = 0
+    this.length = 0
+  }
+}
+
+/**
  * One request, whole: its head copied out of the carrier and its body. Every
  * position is an offset into `head` or `body`, which are the request's own
  * and stay valid until it is answered.
@@ -366,10 +531,10 @@ export class HttpRequest {
   /** The body, `body[0 .. bodyLength)`. */
   body: u8[]
   /**
-   * What the carrier had no room for yet: `pending[pendingStart .. pendingEnd)`.
+   * The response bytes the carrier had no room for yet.
    * @internal Written and flushed by `HttpHandler` in this module while it streams the response.
    */
-  pending: u8[]
+  waiting: HandlerWaiting
   /**
    * When the head was read, as the handler's turn saw it (`monotonicNanos`); `bodyTimeout` runs from here.
    * @internal Stamped and checked by `HttpHandler` in this module to close a connection whose body trickles past `bodyTimeout`.
@@ -439,16 +604,6 @@ export class HttpRequest {
    */
   state: i32 = 0
   /**
-   * Where the unsent bytes in `pending` start.
-   * @internal Advanced by `HttpHandler` in this module as the carrier takes pending bytes.
-   */
-  pendingStart: i32 = 0
-  /**
-   * Where the unsent bytes in `pending` end.
-   * @internal Advanced by `HttpHandler` in this module as `write` keeps what the carrier had no room for.
-   */
-  pendingEnd: i32 = 0
-  /**
    * The body bytes `holdBody` counted for its response, or 0.
    * @internal Set by `HttpHandler.holdBody` and cleared as the request goes back.
    */
@@ -495,7 +650,7 @@ export class HttpRequest {
     this.spans = []
     this.params = []
     this.body = []
-    this.pending = []
+    this.waiting = new HandlerWaiting()
     this.addedNames = []
     this.addedValues = []
   }
@@ -863,6 +1018,8 @@ export class HttpHandler {
   /** Every request the pool has made, and the indices of the free ones. */
   private requests: HttpRequest[]
   private free: i32[]
+  /** The blocks every response's waiting bytes are kept in. */
+  private blocks: HandlerBlockPool
   /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
   private heldTotal: u64 = 0
   /**
@@ -1001,6 +1158,7 @@ export class HttpHandler {
     this.listener = listener
     this.outputSize = limits.http.outputSize
     this.requests = []
+    this.blocks = new HandlerBlockPool()
     this.free = []
     this.queue = new HandlerQueue()
     this.behind = new HandlerQueue()
@@ -1363,7 +1521,7 @@ export class HttpHandler {
    */
   private unended(slot: i32): boolean {
     const r: HttpRequest | null = this.requestAt(this.currentOf(slot))
-    return r !== null && r.state === HANDLER_STREAMING && r.pendingEnd === r.pendingStart
+    return r !== null && r.state === HANDLER_STREAMING && r.waiting.length === 0
   }
 
   /**
@@ -1587,8 +1745,7 @@ export class HttpHandler {
     r.gen = gen
     r.since = this.turnAt
     r.state = HANDLER_READING
-    r.pendingStart = 0
-    r.pendingEnd = 0
+    r.waiting.clear(this.blocks)
     r.stepped = false
     r.added = 0
     this.route(r)
@@ -1815,30 +1972,28 @@ export class HttpHandler {
     }
   }
 
-  /** Hands the carrier as much of `r`'s pending bytes as it takes. */
+  /** Hands the carrier the bytes `r` has waiting, a block at a time, until it has no room or none is left. */
   private pushPending(r: HttpRequest, conn: Http1Connection): void {
-    const pending: u8[] = r.pending
-    const start: i32 = r.pendingStart
-    const end: i32 = r.pendingEnd
-    // `keep` holds `start <= end <= pending.length`; the test says so where
-    // the checker reads it, and an empty window has nothing to hand over.
-    if (start < 0 || start >= end || end > toI32(pending.length)) {
-      return
-    }
-    const taken: i32 = conn.write(pending, start, end - start)
-    if (taken > 0) {
-      r.pendingStart = handlerAdd(r.pendingStart, taken)
-    }
-    if (r.pendingStart === r.pendingEnd) {
-      r.pendingStart = 0
-      r.pendingEnd = 0
+    const waiting: HandlerWaiting = r.waiting
+    let block: HandlerBlock | null = waiting.first
+    while (block !== null) {
+      const size: i32 = waiting.firstLength()
+      const taken: i32 = conn.write(block.bytes, waiting.start, size)
+      if (taken <= 0) {
+        return
+      }
+      waiting.sent(this.blocks, taken)
+      if (taken < size) {
+        return
+      }
+      block = waiting.first
     }
   }
 
   /** Ends `r`'s response once nothing is pending, and hands `r` back; otherwise leaves it flushing. */
   private finish(r: HttpRequest, conn: Http1Connection): void {
     r.state = HANDLER_FLUSHING
-    if (r.pendingEnd > r.pendingStart) {
+    if (r.waiting.length > 0) {
       return
     }
     // `H1_AGAIN`: no room for the last chunk yet; `H1_WRITE` comes back here.
@@ -1901,6 +2056,7 @@ export class HttpHandler {
       this.heldTotal = this.heldTotal - toU64(r.held)
       r.held = 0
     }
+    r.waiting.clear(this.blocks)
     r.state = HANDLER_FREE
     this.free.push(r.index)
   }
@@ -1958,6 +2114,8 @@ export class HttpHandler {
     const r: HttpRequest | null = this.requestAt(current[slot])
     current[slot] = -1
     if (r !== null) {
+      // Nothing can be sent on a closed connection. The program may hold `r` for long yet, but not its blocks.
+      r.waiting.clear(this.blocks)
       if (r.state === HANDLER_READING || r.state === HANDLER_PARKED || r.state === HANDLER_FLUSHING) {
         this.release(r)
       }
@@ -2359,7 +2517,7 @@ export class HttpHandler {
     }
     // The carrier checks the length of what it takes; what is pending it has
     // not seen, so the check counts it here.
-    const owed: i32 = handlerSub(conn.responseLeft, handlerSub(r.pendingEnd, r.pendingStart))
+    const owed: i32 = handlerSub(conn.responseLeft, r.waiting.length)
     if (conn.responseFraming >= 0 && !conn.responseEmpty && len > owed) {
       this.abandon(r)
       return this.refused(
@@ -2367,7 +2525,7 @@ export class HttpHandler {
       )
     }
     let taken: i32 = 0
-    if (r.pendingEnd === r.pendingStart) {
+    if (r.waiting.length === 0) {
       // `handlerOutside` refused this window above; the test is here again,
       // next to the call, where the checker reads it.
       const end: i32 = handlerAdd(off, len)
@@ -2389,43 +2547,13 @@ export class HttpHandler {
         )
       }
     }
-    if (taken < len && !this.keep(r, buf, handlerAdd(off, taken), handlerSub(len, taken))) {
-      // `put` checked the window, so `keep` copies inside it; were it
+    if (taken < len && !r.waiting.append(this.blocks, buf, handlerAdd(off, taken), handlerSub(len, taken))) {
+      // `put` checked the window, so `append` copies inside it; were it
       // refused, the body cannot follow the head as declared.
       this.abandon(r)
       return this.refused(`HttpHandler.write: the ${len} byte(s) could not be kept to send`)
     }
     return HANDLER_SENT
-  }
-
-  /**
-   * Appends bytes to `r`'s pending buffer, growing it once to the largest
-   * response it has held. Answers `false`, with the pending bytes as they
-   * were, where a copy is refused.
-   */
-  private keep(r: HttpRequest, buf: u8[], off: i32, len: i32): boolean {
-    const live: i32 = handlerSub(r.pendingEnd, r.pendingStart)
-    const want: i32 = handlerAdd(live, len)
-    if (handlerSub(toI32(r.pending.length), r.pendingEnd) < len) {
-      if (r.pendingStart > 0 || toI32(r.pending.length) < want) {
-        // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
-        const target: u8[] =
-          toI32(r.pending.length) < want
-            ? handlerBytes(handlerGrown(toI32(r.pending.length), want < r.held ? r.held : want))
-            : r.pending
-        if (!tryCopyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)) {
-          return false
-        }
-        r.pending = target
-        r.pendingStart = 0
-        r.pendingEnd = live
-      }
-    }
-    if (!tryCopyBytes(r.pending, r.pendingEnd, buf, off, len)) {
-      return false
-    }
-    r.pendingEnd = handlerAdd(r.pendingEnd, len)
-    return true
   }
 
   /**
@@ -2465,7 +2593,7 @@ export class HttpHandler {
       this.release(r)
       return HANDLER_DROPPED
     }
-    const short: i32 = handlerSub(conn.responseLeft, handlerSub(r.pendingEnd, r.pendingStart))
+    const short: i32 = handlerSub(conn.responseLeft, r.waiting.length)
     if (conn.responseFraming >= 0 && short > 0 && !conn.responseEmpty) {
       this.abandon(r)
       return this.refused(

@@ -1,0 +1,157 @@
+// The server half of `net_static_memory_rounds`: an `HttpServer` with an
+// HTTP/1.1 and an h2c listener, and beside it an `HttpHandler`, each taking
+// the same four routes. One sends a file, one a body the program writes piece
+// by piece, one the same body without ever ending it, and one never answers.
+import { netClose, netLocalPort, tcpListen } from "nish:net"
+import { HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
+import { httpFieldBytes } from "nish/net/http-fields"
+import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
+import { Http1Config } from "nish/net/http1-server"
+import { Http2Config } from "nish/net/http2"
+import { Router, RouterLimits } from "nish/net/router"
+import { StaticFiles, StaticLimits } from "nish/net/static"
+
+/** The directory the program writes and serves, relative to the repository root the suite runs it from. */
+export const WWW: string = "build/link/net_static_memory_rounds/www"
+
+/** The size of every body, sent from the file or written by the program. */
+export const SIZE: i32 = 16000000
+
+/** `maxWaitingBytes`: one body and a little, so no request here is refused for it. */
+const LIMIT: i64 = toI64(SIZE) + 1000000
+
+/** How many bytes the program writes at a time, always from the same array. */
+const PIECE: i32 = 65536
+
+/** The routes, as `Router.add` numbers them. */
+const ROUTE_FILE: i32 = 0
+const ROUTE_MADE: i32 = 1
+const ROUTE_OPEN: i32 = 2
+
+/** The most connections of one listener, and requests of the `HttpServer`: more than any case holds at once. */
+const ROOM: i32 = 64
+
+/** The four routes, in the order the constants above number them. */
+const router = (): Router => {
+  const routes = new Router(new RouterLimits())
+  routes.add("GET", "/static/*")
+  routes.add("GET", "/made")
+  routes.add("GET", "/open")
+  routes.add("GET", "/hold")
+  return routes
+}
+
+/** Both servers, their listeners, and the program answering them. */
+export class RoundRig {
+  h: HttpServer
+  handler: HttpHandler
+  files: StaticFiles
+  listeners: i32[] = []
+  h1Port: i32 = 0
+  h2cPort: i32 = 0
+  handlerPort: i32 = 0
+  /** How many requests were taken, answered or not. */
+  taken: i32 = 0
+  /** The last request of `HttpServer`'s the program left open. */
+  private open: HttpServerRequest | null = null
+  private names: u8[][] = [httpFieldBytes("content-type")]
+  private values: u8[][] = [httpFieldBytes("text/plain")]
+  private piece: u8[] = new Array<u8>(PIECE)
+
+  /** `idleMs` is every carrier's timeout for a client that takes nothing. */
+  constructor(idleMs: i32) {
+    const limits = new HttpServerLimits()
+    limits.requests = ROOM
+    limits.idleTimeout = idleMs
+    this.h = new HttpServer(limits, router())
+    const config = new Http1Config()
+    config.idleTimeout = idleMs
+    const h1: i32 = tcpListen("127.0.0.1", 0, 16)
+    this.h.listenHttp1(h1, config, ROOM)
+    this.h1Port = netLocalPort(h1)
+    const h2c: i32 = tcpListen("127.0.0.1", 0, 16)
+    this.h.listenH2c(h2c, new Http2Config(), ROOM)
+    this.h2cPort = netLocalPort(h2c)
+    const own: i32 = tcpListen("127.0.0.1", 0, 16)
+    this.handlerPort = netLocalPort(own)
+    const handlerLimits = new HandlerLimits()
+    handlerLimits.slots = ROOM
+    handlerLimits.http.idleTimeout = idleMs
+    this.handler = new HttpHandler(handlerLimits, own, router())
+    const directory = new StaticLimits()
+    directory.maxWaitingBytes = LIMIT
+    this.files = new StaticFiles(WWW, directory)
+    this.listeners.push(h1)
+    this.listeners.push(h2c)
+    this.listeners.push(own)
+  }
+
+  /** Writes `SIZE` bytes to `r` from one array, and ends it unless the route leaves it open. */
+  private make(r: HttpServerRequest): void {
+    const h: HttpServer = this.h
+    h.start(r, 200, this.names, this.values, SIZE)
+    for (let left: i32 = SIZE; left > 0; left -= PIECE) {
+      h.write(r, this.piece, 0, left < PIECE ? left : PIECE)
+    }
+    if (r.route === ROUTE_MADE) {
+      h.end(r)
+    } else {
+      this.open = r
+    }
+  }
+
+  /** `make`, for a request of the `HttpHandler`. */
+  private makeOwn(r: HttpRequest): void {
+    const handler: HttpHandler = this.handler
+    handler.start(r, 200, this.names, this.values, SIZE)
+    for (let left: i32 = SIZE; left > 0; left -= PIECE) {
+      handler.write(r, this.piece, 0, left < PIECE ? left : PIECE)
+    }
+    if (r.route === ROUTE_MADE) {
+      handler.end(r)
+    }
+  }
+
+  /** One turn of both loops, and what its route says for every request either took. */
+  step(): void {
+    const h: HttpServer = this.h
+    h.wait(1)
+    while (h.ready()) {
+      const r: HttpServerRequest = h.take()
+      this.taken += 1
+      if (r.route === ROUTE_FILE) {
+        this.files.serve(h, r, r.tryParamStart(0).unwrapOr(0), r.tryParamEnd(0).unwrapOr(0))
+      } else if (r.route === ROUTE_MADE || r.route === ROUTE_OPEN) {
+        this.make(r)
+      }
+    }
+    const handler: HttpHandler = this.handler
+    handler.wait(0)
+    let req: HttpRequest | null = handler.take()
+    while (req !== null) {
+      this.taken += 1
+      if (req.route === ROUTE_FILE) {
+        this.files.tryServeHandler(handler, req, req.tryParamStart(0).unwrapOr(0), req.tryParamEnd(0).unwrapOr(0)).isOk()
+      } else if (req.route === ROUTE_MADE || req.route === ROUTE_OPEN) {
+        this.makeOwn(req)
+      }
+      req = handler.take()
+    }
+  }
+
+  /** Whether the server behind `port` has ended the response the program left open: over h2c its stream may go first, and elsewhere its connection. */
+  over(port: i32): boolean {
+    if (port === this.handlerPort) {
+      return this.handler.connections() === 0
+    }
+    const open: HttpServerRequest | null = this.open
+    return open !== null && open.hung
+  }
+
+  /** Closes the listeners, which are the program's. */
+  unlisten(): void {
+    for (const fd of this.listeners) {
+      netClose(fd)
+    }
+  }
+}
