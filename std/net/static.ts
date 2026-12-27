@@ -45,9 +45,9 @@
  * is not read. With nothing counted any file is sent, whatever its size, so
  * the bound is the larger of the limit and one body. The count belongs to the
  * `HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
- * The memory is the server's too, in blocks that later responses use again.
- * It keeps about as many bytes as ever waited at once, and does not return
- * them to the operating system while the program runs.
+ *
+ * The bytes wait in 16 KiB blocks, at least one for each body. The server keeps
+ * its blocks for later responses, and the operating system never gets them back.
  *
  * **A precompressed sibling is sent when it is asked for.** With
  * `precompressed` on, a request whose `Accept-Encoding` offers `br` or `gzip`
