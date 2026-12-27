@@ -57,7 +57,7 @@ const passes = {
   shaders: [new Map([[0, pipeline]])],
   storages: [],
   meshes: null,
-  images: { made: () => true, view: () => view },
+  images: { made: () => true, view: () => view, levels: () => undefined },
   window: { samples: 1, depth: 0, srgb: false },
   upscale: pipeline,
 }

@@ -20,8 +20,8 @@ branch's own files, on top of `main` `afdb9bd3`, except those into
 | `web/wasi.mjs` | The `stdin` reader `WasiHost` takes, and `#stdinRead`, which fills a read of fd 0 from it |
 
 The pipeline itself (`playground/pipeline.mjs`) is S2's. The deployed site's
-headers are `playground/_headers`, which `--serve` answers with too; how a
-release deploys the site, and the token that takes, is SC-36 in
+headers are `playground/_headers`, which `--serve` answers with too; how
+Cloudflare builds and deploys the site is SC-36 in
 [supply-chain.md](supply-chain.md).
 
 ## Threat model
@@ -87,7 +87,7 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 | A program's output waiting to be shown is bounded, so one that prints without end leaves the page answering and Stop working | `printer` sleeps while `control[2]` is at `OUTPUT_LIMIT` or more (`worker/run.mjs:63`), and the page takes off what the terminal has read (`main.mjs:356`) | `${name}: Chromium: a program that prints in an endless loop leaves the page answering, and Stop takes effect within a second` (`nowait`) |
 | A write longer than may wait to be shown reaches the terminal whole | `printer` sends every piece of it (`worker/run.mjs:59`), the page wakes it as the terminal reads (`main.mjs:356`), and stderr's colour goes round the whole write, not each piece | `${name}: Chromium: a write longer than may wait to be shown reaches the terminal whole, an escape sequence across a cut included` (`piece`, `nowake`, `recolour`) |
 | The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers of `playground/_headers`, which `serve` (`build.mjs:351`) gives every answer | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`); `${name}: the serve mode sends the headers dist/_headers gives a path` |
-| The deployed site is isolated the same way on every path, a missing one included, and no file is kept past a deploy without asking | the `/*` rule of `playground/_headers`, which Cloudflare Pages reads from `dist/` | `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`; `${name}: dist/_headers gives every path one Cache-Control, which revalidates` |
+| The deployed site is isolated the same way on every path, a missing one included, and no file is kept past a deploy without asking | the `/*` rule of `playground/_headers`, which Cloudflare reads from `dist/` | `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`; `${name}: dist/_headers gives every path one Cache-Control, which revalidates` |
 | `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:347`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
 
 `${name}` is `playground`. The share link's round trip is pinned by

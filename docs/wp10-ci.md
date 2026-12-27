@@ -391,9 +391,10 @@ runs every interop job.
 pull request that changes a file the site's build opens builds the site, and
 no other does. The build links the whole compiler and copies `std/`, so `src/`,
 `std/`, `runtime/`, `web/` and `playground/` are listed whole, and
-`node tests/run.js ci-scope` fails when a file its steps or `build.mjs` open is
-not on the list. It runs on no push to `main`: a release runs it at the tag and
-deploys what it built ([wp12-release.md](wp12-release.md)).
+`node tests/run.js ci-scope` fails when a file that script or `build.mjs` opens is
+not on the list. It runs on no push to `main` and deploys nothing: its one step is
+`playground/cloudflare.sh`, the command Cloudflare builds and deploys the site
+with ([playground/README.md](../playground/README.md#deploying)).
 
 Each `quic-interop-runner` client deals its cases into rows that run side
 by side: ten tests, the two rebindings, goodput and crosstraffic. In one

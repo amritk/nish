@@ -28,7 +28,8 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
 | `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run; the two large ones are gzipped (`*.gz`) and the worker inflates them |
 | `licenses/**` | the licence text of everything the site ships, listed in its `index.html`; a package with no text fails the build |
-| `_headers`, `404.html` | what Cloudflare Pages reads: every path's headers, and the answer to a path with no file |
+| `cloudflare.sh`, `wrangler.jsonc` | the command Cloudflare builds the site with, and the Worker it deploys `dist/` to |
+| `_headers`, `404.html` | what Cloudflare reads: every path's headers, and the answer to a path with no file |
 
 The runtime is compiled ahead of time because YoWASP ships no wasi-libc
 headers, and the objects are the same for every program. That build needs
@@ -102,31 +103,44 @@ opening such a link fills the editor and runs nothing. The page's security
 record is [`docs/security/playground.md`](../docs/security/playground.md).
 
 YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB. It ships gzipped, 22.6 MB,
-which the first Run downloads: Cloudflare Pages takes no file over 25 MiB.
+which the first Run downloads: Cloudflare serves no file over 25 MiB.
 
 ## Deploying
 
-Each release deploys the site: `release.yml`'s `playground` job calls
-`.github/workflows/playground.yml`, which builds `dist/` from the tag and
-uploads it to Cloudflare Pages with the `wrangler` that
-`deploy/package-lock.json` pins. To deploy by hand, run the `playground`
-workflow from `main` or a release's tag with `deploy` ticked. The last deploy
-to run is the live site, whatever its version: re-running an old release's job,
-or deploying an old tag, puts that version back. A pull request
-that touches a file the build reads builds the site and deploys nothing.
+Cloudflare deploys the site from `main`, and this repository holds no token for
+it. Workers Builds is connected to the repository, as it is for
+[`demos/`](../wrangler.jsonc): on a push to `main` that touches a watched path
+it runs `cloudflare.sh`, which writes `dist/`, and then deploys that as the
+Worker `nish-playground` (`wrangler.jsonc`). A build that fails leaves the last
+site up.
 
-The owner sets this up once. Until then the deploy step fails and names the
-secret that is missing.
+`cloudflare.sh` needs Ubuntu 24.04, `gcc`, `curl` and Node, and no root: it
+unpacks LLVM 18 and wasi-libc from Ubuntu's packages into `build/`. A pull
+request that touches a file the build reads runs the same script
+(`.github/workflows/playground.yml`) and deploys nothing.
 
-1. In Cloudflare, create a Pages project named `nish-playground` by Direct
-   Upload, with `main` as its production branch.
-2. Add `playground.nishlang.com` as the project's custom domain.
-3. Create an API token whose only permission is Account → Cloudflare Pages →
-   Edit, for that account alone.
-4. In this repository's Actions secrets, add `CLOUDFLARE_API_TOKEN` (the token)
-   and `CLOUDFLARE_ACCOUNT_ID`.
-5. Run the `playground` workflow from `main` with `deploy` ticked, and open
-   <https://playground.nishlang.com>.
+The owner sets this up once, in Cloudflare:
 
-The token's record is SC-36 in
+1. Create a Worker from the `amritk/nish` repository, named `nish-playground`,
+   with these build settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Production branch | `main` |
+   | Enable Preview Builds | off |
+   | Root directory | `/` |
+   | Build command | `bash playground/cloudflare.sh` |
+   | Deploy command | `npx wrangler deploy --config playground/wrangler.jsonc` |
+   | Build watch paths | `playground/*`, `package.json` |
+   | Build variables | `SKIP_DEPENDENCY_INSTALL` = `1` |
+
+2. Add `playground.nishlang.com` as the Worker's custom domain.
+
+Merging the Release PR changes the version in `package.json`, so those watch
+paths deploy the site then and whenever the page itself changes. Each deploy
+ships the compiler as `main` has it, which can be ahead of the last release. A
+change to `src/`, `std/`, `runtime/` or `web/` alone waits for the next deploy;
+a deploy hook for `main` (Settings > Builds > Deploy Hooks) starts one by hand.
+
+What this trusts Cloudflare's build with is SC-36 in
 [`docs/security/supply-chain.md`](../docs/security/supply-chain.md).
