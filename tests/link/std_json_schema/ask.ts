@@ -1,6 +1,6 @@
 // What units.ts and limits.ts share: compile a schema's text, validate a
 // value's text, and write the answer on one line.
-import { SCHEMA_UNUSABLE, SCHEMA_VALID, Schema, SchemaCompiler, SchemaResult } from "nish/json-schema";
+import { JSON_SCHEMA_MAX_WORK, SCHEMA_DRAFT_2020_12, SCHEMA_UNUSABLE, SCHEMA_VALID, Schema, SchemaCompiler, SchemaResult } from "nish/json-schema";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 
@@ -25,15 +25,59 @@ export const jsuTimes = (n: i32, one: string, between: string): string => {
   return parts.join(between);
 };
 
-/** `schema` compiled by `compiler`. */
-export const jsuCompile = (compiler: SchemaCompiler, schema: string): Result<Schema, string> => {
+/**
+ * What a schema is compiled with, set as on a `SchemaCompiler`. An exported
+ * function that takes the compiler itself is refused in a build with a C
+ * header, because the compiler holds a function reference.
+ */
+export class JsuOptions {
+  dialect: i32;
+  allErrors: boolean;
+  assertFormats: boolean;
+  maxWork: i64;
+
+  constructor(dialect: i32) {
+    this.dialect = dialect;
+    this.allErrors = false;
+    this.assertFormats = false;
+    this.maxWork = JSON_SCHEMA_MAX_WORK;
+  }
+
+  setAllErrors(all: boolean): void {
+    this.allErrors = all;
+  }
+
+  setAssertFormats(assert: boolean): void {
+    this.assertFormats = assert;
+  }
+
+  setMaxWork(steps: i64): void {
+    this.maxWork = steps;
+  }
+
+  /** `SchemaCompiler.compile` with these options. */
+  compile(doc: JsonDocument, value: i32): Result<Schema, string> {
+    const compiler = new SchemaCompiler();
+    compiler.setDialect(this.dialect);
+    compiler.setAllErrors(this.allErrors);
+    compiler.setAssertFormats(this.assertFormats);
+    compiler.setMaxWork(this.maxWork);
+    return compiler.compile(doc, value);
+  }
+}
+
+/** `schema` compiled with `options`. */
+export const jsuCompile = (options: JsuOptions, schema: string): Result<Schema, string> => {
   const text = new JsuText(schema);
-  return compiler.compile(text.doc, text.root);
+  return options.compile(text.doc, text.root);
 };
+
+/** The options for draft 2020-12, which the schemas of units.ts and limits.ts are written in unless they say otherwise. */
+export const jsuCompiler = (): JsuOptions => new JsuOptions(SCHEMA_DRAFT_2020_12);
 
 /** The reason `schema` does not compile, or `compiles`. */
 export const jsuRefusal = (schema: string): string => {
-  const compiled = jsuCompile(new SchemaCompiler(), schema);
+  const compiled = jsuCompile(jsuCompiler(), schema);
   return compiled.isErr() ? compiled.error : "compiles";
 };
 
@@ -52,9 +96,9 @@ export const jsuShow = (result: SchemaResult): string => {
   return lines.join("; ");
 };
 
-/** `value` validated against `schema` by `compiler`, on one line. */
-export const jsuAsk = (compiler: SchemaCompiler, schema: string, value: string): string => {
-  const compiled = jsuCompile(compiler, schema);
+/** `value` validated against `schema` with `options`, on one line. */
+export const jsuAsk = (options: JsuOptions, schema: string, value: string): string => {
+  const compiled = jsuCompile(options, schema);
   if (compiled.isErr()) {
     return `refused: ${compiled.error}`;
   }

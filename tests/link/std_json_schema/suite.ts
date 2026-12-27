@@ -4,11 +4,12 @@
 // lists below are what no answer is expected of yet, and tests/json-schema-suite/README.md
 // gives the reason for each. A listed group or test that starts to agree
 // fails the run, so no list can go stale.
-import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID } from "nish/json-schema";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { splitLines } from "nish/text";
+import { jsuCompiler } from "./ask";
 import { jftLoadCases } from "../std_json_format/cases";
 import { jftIsListed, jftListedCount, jftVerdict } from "../std_json_format/disagree";
 
@@ -108,17 +109,11 @@ const jsuNeedsDocument = (): string[] => [
 ];
 
 /**
- * The groups that need `$schema`'s vocabularies read, or the older drafts' `dependencies`, which a
- * draft 2020-12 validator may still enforce. After each is how many of its answers are not upstream's.
+ * The groups that need the vocabularies of the meta-schema `$schema` names, a document outside the
+ * schema. After each is how many of its answers are not upstream's.
  */
 const jsuNeedsKeyword = (): string[] => [
   "vocabulary: schema that uses custom metaschema with with no validation vocabulary: 1",
-  "optional/dependencies-compatibility: single dependency: 1",
-  "optional/dependencies-compatibility: multiple dependents required: 3",
-  "optional/dependencies-compatibility: dependencies with escaped characters: 2",
-  "optional/dependencies-compatibility: single schema dependency: 3",
-  "optional/dependencies-compatibility: boolean subschemas: 2",
-  "optional/dependencies-compatibility: schema dependencies with escaped characters: 3",
 ];
 
 /** The tests whose regular expression ECMA-262 has and `nish/regex`, which matches in linear time, does not: `format` refuses each. */
@@ -155,7 +150,7 @@ const jsuGroup = (tally: JsuTally, text: string, needsDocument: string[], needsK
   const count: i32 = doc.length(tests);
   const name: string = `${tally.file}: ${doc.string(doc.get(group, "description"))}`;
   tally.tests += count;
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   // The files under optional/format, and optional/format-assertion, are the ones that assert formats.
   compiler.setAssertFormats(tally.file.startsWith("optional/format"));
   const compiled = compiler.compile(doc, doc.get(group, "schema"));
@@ -247,8 +242,8 @@ export const jsuSuite = (t: Suite): void => {
     }
   }
   t.eqI32("suite: the list above names every group's file", groups, jsuRecords(lines));
-  t.eqI32("suite: the tests that ran", ran, 1455);
-  t.eqI32("suite: the tests that wait", waiting, 85);
+  t.eqI32("suite: the tests that ran", ran, 1488);
+  t.eqI32("suite: the tests that wait", waiting, 52);
   t.eqI32("suite: the regular expressions nish/regex does not have", refused, 2);
 };
 
@@ -265,7 +260,7 @@ const jsuRecords = (lines: string[]): i32 => {
 
 /** The format corpus with formats asserted: each case gets the suite's answer or is listed in ../std_json_format/disagree.ts. */
 export const jsuFormats = (t: Suite): void => {
-  const compiler = new SchemaCompiler();
+  const compiler = jsuCompiler();
   compiler.setAssertFormats(true);
   const wrong: string[] = [];
   let ran: i32 = 0;

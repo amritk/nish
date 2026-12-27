@@ -332,7 +332,7 @@ PASS  suite: unevaluatedProperties, 129 tests
 PASS  suite: vocabulary, 2 tests, 3 waiting
 PASS  suite: optional/anchor, 4 tests
 PASS  suite: optional/cross-draft, 0 tests, 1 waiting
-PASS  suite: optional/dependencies-compatibility, 3 tests, 33 waiting
+PASS  suite: optional/dependencies-compatibility, 36 tests
 PASS  suite: optional/dynamicRef, 2 tests
 PASS  suite: optional/ecmascript-regex, 74 tests
 PASS  suite: optional/format-assertion, 4 tests
