@@ -1452,11 +1452,12 @@ Some answers are stricter than you may expect:
 
 `uri` and its relatives are checked against RFC 3986 and RFC 3987 here rather
 than by `nish/net/url`, which refuses valid URIs that could mislead a client,
-such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
-`optional/format` for these formats gives the suite's answer, except two of
-`regex`, a backreference and a lookbehind, and 22 of `hostname` that need the
-Punycode decoded or IDNA's tables. Those 22, and the
-66 invalid `idn-email` and `idn-hostname` cases that answer unknown, are listed
+such as a percent-encoded host.
+
+For every format this module checks, each case of JSON-Schema-Test-Suite's
+`optional/format` gets the suite's answer, except two of `regex`, a
+backreference and a lookbehind, and 22 of `hostname` that need the Punycode
+decoded or IDNA's tables. Those 22, and the 66 invalid `idn-email` and `idn-hostname` cases that answer unknown, are listed
 by name in `tests/link/std_json_format/disagree.ts`.
 
 ## `nish/json-schema`

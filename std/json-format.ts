@@ -476,58 +476,52 @@ export const isIpv6 = (s: string): boolean => jfIpv6Range(s, 0, toI32(s.length))
 
 const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || jfIsDigit(c) || c === 45
 
+/**
+ * Whether `s[from, to)`, letters, digits and hyphens, is a label of a host name:
+ * 1 to 63 units, no hyphen at either end, and, when `--` is third and fourth, an
+ * `xn--` with two units or more after its last hyphen. One Punycode digit there
+ * is either cut short or spells U+0080, a control IDNA refuses.
+ */
+const jfIsHostLabel = (s: string, from: i32, to: i32): boolean => {
+  if (from < 0 || to < 1 || to <= from) {
+    return false
+  }
+  const n: i32 = to - from
+  if (n > 63 || jfUnitAt(s, from) === 45 || jfUnitAt(s, to - 1) === 45) {
+    return false
+  }
+  // `from + k` is spelled `to - (n - k)`, which `src/analysis/bounds.ts` proves.
+  if (n < 4 || jfUnitAt(s, to - (n - 3)) !== 45 || jfUnitAt(s, to - (n - 2)) !== 45) {
+    return true
+  }
+  return (
+    (jfUnitAt(s, from) | 32) === 120 && (jfUnitAt(s, to - (n - 1)) | 32) === 110 && jfUnitAt(s, to - 2) !== 45
+  )
+}
+
 /** Whether `s[from, to)` is an RFC 1123 host name whose reserved labels start with `xn--`. */
 const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
   // `from < to`, so the `u32` difference is exact.
   if (to <= from || toU32(to) - toU32(from) > 253) {
     return false
   }
-  // The label being read: its length, its first two units and its last two, and
-  // whether its third and fourth are both hyphens.
-  let n: i32 = 0
-  let first: i32 = -1
-  let second: i32 = -1
-  let beforeLast: i32 = -1
-  let last: i32 = -1
-  let reserved = false
+  // Where the label being read starts. The label is judged at its end, by
+  // index, so that a unit costs only its own test.
+  let start = from
   let i = from
-  while (i <= to) {
-    const c: i32 = i < to ? jfUnitAt(s, i) : 46
+  while (i < to) {
+    const c: i32 = jfUnitAt(s, i)
     if (c === 46) {
-      if (n === 0 || first === 45 || last === 45) {
+      if (!jfIsHostLabel(s, start, i)) {
         return false
       }
-      // One Punycode digit after the last hyphen is either cut short or spells
-      // U+0080, a control IDNA refuses.
-      if (reserved && ((first | 32) !== 120 || (second | 32) !== 110 || beforeLast === 45)) {
-        return false
-      }
-      n = 0
-      reserved = false
+      start = i + 1
     } else if (!jfIsLdh(c)) {
       return false
-    } else {
-      // A label longer than 63 units fails the name.
-      if (n >= 63) {
-        return false
-      }
-      if (n === 0) {
-        first = c
-      } else if (n === 1) {
-        second = c
-      } else if (n === 3) {
-        reserved = c === 45 && last === 45
-      }
-      beforeLast = last
-      last = c
-      n += 1
-    }
-    if (i >= to) {
-      return true
     }
     i += 1
   }
-  return true
+  return jfIsHostLabel(s, start, to)
 }
 
 /**

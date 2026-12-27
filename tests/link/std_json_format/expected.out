@@ -134,6 +134,7 @@ PASS  uri-template: a dotted name
 PASS  uri-template: a trailing dot
 PASS  uri-template: an empty expression
 PASS  uri-template: an unclosed expression
+PASS  uri-template: every ASCII unit as a literal
 PASS  uri-template: a space
 PASS  uri-template: an apostrophe
 PASS  uri-template: an apostrophe in an expression
@@ -163,4 +164,4 @@ PASS  suite: iri-reference 15/15
 PASS  suite: uri-template 42/42
 PASS  suite: regex 12/12
 PASS  suite: the unchecked formats are unknown in 198 cases
-std/json-format: 165 passed, 0 failed, 0 skipped
+std/json-format: 166 passed, 0 failed, 0 skipped

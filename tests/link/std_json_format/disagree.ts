@@ -143,10 +143,14 @@ export const jftIsListed = (c: JftCase): boolean => jftListed(c.format).indexOf(
 
 /**
  * What is wrong with how `c` was answered, or "" when nothing is: it agrees
- * with the suite and is not listed, or disagrees and is.
+ * with the suite and is not listed, or disagrees and is. A listed case is one
+ * the suite calls invalid: refusing valid text is a bug, never a listed limit.
  */
 export const jftVerdict = (c: JftCase, agrees: boolean): string => {
   const listed: boolean = jftIsListed(c);
+  if (listed && c.valid) {
+    return `${c.key} ${c.description}: the suite calls it valid, and only invalid cases may be listed in disagree.ts`;
+  }
   if (agrees && listed) {
     return `${c.key} ${c.description}: agrees with the suite now, so take it off disagree.ts (${jftReason(c.format)})`;
   }

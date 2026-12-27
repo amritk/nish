@@ -183,6 +183,16 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("uri-template: a trailing dot", isUriTemplate("{a.}"), false);
   t.eqBool("uri-template: an empty expression", isUriTemplate("{}"), false);
   t.eqBool("uri-template: an unclosed expression", isUriTemplate("{a"), false);
+  // Every ASCII unit as a literal, against the units RFC 6570 section 2.1 leaves out.
+  let wrong = "";
+  for (let c: i32 = 0; c < 128; c += 1) {
+    const unit: string = String.fromCharCode(c);
+    const literal: boolean = c > 32 && c < 127 && "\"%<>\\^`{|}".indexOf(unit) < 0;
+    if (isUriTemplate(`a${unit}b`) !== literal) {
+      wrong = `${wrong} ${c}`;
+    }
+  }
+  t.eqStr("uri-template: every ASCII unit as a literal", wrong, "");
   t.eqBool("uri-template: a space", isUriTemplate("a b"), false);
   t.eqBool("uri-template: an apostrophe", isUriTemplate("a'b"), true);
   t.eqBool("uri-template: an apostrophe in an expression", isUriTemplate("{a'b}"), false);
