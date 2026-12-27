@@ -19,4 +19,16 @@ export const declared = [
     changelog: "the C header writes enums, handle classes and declare class structs",
     why: "the header writes the numeric enums its laid-out classes name, which the release's skips; nothing in this program's own code differs",
   },
+  ...["cpp-import.mjs", "fault-eval.ll"].map((file) => ({
+    program: "src/tools/c-import/cpp-import.ts",
+    file,
+    changelog: "hex decoder from std/atoms/hex.ts",
+    why: "std/atoms/hex.ts keeps its table in a module-level constant, which numbers the storage and constant symbols after it one higher",
+  })),
+  {
+    program: "src/tools/c-import/cpp-import.ts",
+    file: "regex.ll",
+    changelog: "hex decoder from std/atoms/hex.ts",
+    why: "nish/regex declares and calls std/atoms/hex.ts's decoder in place of its own",
+  },
 ]
