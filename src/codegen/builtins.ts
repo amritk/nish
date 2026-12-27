@@ -524,8 +524,13 @@ const emitMulHigh = (emitter: Emitter, expr: Node): string => {
 /**
  * `enumOrdinal(k)`. An enum whose values are 0, 1, ... in order is its own
  * ordinal, so nothing is emitted: every string enum, and most numeric ones.
- * Any other is a `switch` from value to index, which a member written in the
- * call folds.
+ * Any other is a `switch` from value to index. A member written in the call
+ * folds to its index.
+ *
+ * In a wasm module the first kind is compared with the count, and a value that
+ * is no member answers 0. A page returns an enum from a host function and
+ * writes enums into the exported memory, and neither is checked on the way in,
+ * while the bounds check the ordinal's range removes is what would stop it.
  *
  * The default edge answers 0 and is not `unreachable`: `new Array<K>(n)` is
  * zero-filled, so an element of an enum with no member 0 can hold a value that
@@ -545,9 +550,6 @@ const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
       )
     )
   }
-  if (info.isDense()) {
-    return value
-  }
   const values = info.distinctValues()
   let i = 0
   for (const v of values) {
@@ -560,6 +562,13 @@ const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
     return "0"
   }
   const fn = emitter.fn
+  if (info.isDense()) {
+    if (!buildsWasmModule(emitter.opts)) {
+      return value
+    }
+    const member = fn.emitValue(`icmp ult i32 ${value}, ${values.length}`)
+    return fn.emitValue(`select i1 ${member}, i32 ${value}, i32 0`)
+  }
   const done = fn.newBlock("enum.ordinal")
   const incoming: string[] = [`[ 0, %${fn.current.label} ]`]
   const arms: IRBlock[] = []

@@ -1,0 +1,1 @@
+--target wasm32 --host tests/cases/enum_ordinal_wasm_host/page.ts

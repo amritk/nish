@@ -937,12 +937,15 @@ declare function mulHighIsNative(): boolean;
  * The 0-based index of `value` among its enum's distinct values, in declaration
  * order. It turns an enum into a table index:
  * `weights[enumOrdinal(level)]`. Members that share a value share an index, so
- * the answers are always `0` to `enumCount(value) - 1`.
+ * the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+ * build whose C host put a number that is no member of the enum in an array or
+ * an object: take an `i32` from a host and `switch` it into the enum.
  *
  * The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
  * it indexes an array known to hold `N` elements with no bounds check. An enum
  * whose values are `0` to `N-1` in order holds its index already, as every
- * string enum does, and the call costs nothing. Any other enum is a `switch`,
+ * string enum does, and the call costs nothing, or one comparison in a wasm
+ * module, whose page can pass any number. Any other enum is a `switch`,
  * and a member named in the call is a constant.
  *
  * `value` may be of any enum, numeric or string, or of a type parameter that

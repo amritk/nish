@@ -1159,8 +1159,10 @@ export function weight(level: Level): i32 {
 - **What they cost.** An enum whose values are exactly `0` to `N-1` in
   declaration order, which every string enum and every numeric enum without
   initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
-  (`enum_ordinal_dense`). Any other enum is a `switch` from value to index, and
-  a member named in the call folds to its index (`enum_ordinal_sparse`).
+  (`enum_ordinal_dense`). The exception is a wasm build, or one with
+  `--emit-dts`, where it is one compare and one `select`
+  (`enum_ordinal_wasm_host`). Any other enum is a `switch` from value to index,
+  and a member named in the call folds to its index (`enum_ordinal_sparse`).
   `enumCount` emits nothing but its argument.
 - **In a generic both take a type parameter.** Each instantiation is checked
   with `T` bound to its own type, so one body serves every enum
@@ -1176,11 +1178,15 @@ export function weight(level: Level): i32 {
   number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
   first member's (`enum_ordinal_zero_fill`), so the result is always in its
   range.
-- **An enum that holds its ordinal already is not checked**, as a ranged field
-  read from memory is not. An array, an object or a `Result` that holds enums
-  can cross to a C host, and a host that puts a number that is no member in one
-  breaks the range, so the unchecked index reads outside its table. Take an
-  `i32` from a host and `switch` it into the enum.
+  A page can hand a wasm module any number as an enum, from a host function or
+  through its exported memory, and a number that is no member has ordinal 0 too
+  (`enum_ordinal_wasm_host`).
+- **In a native build an enum that holds its ordinal already is not checked**,
+  as a ranged field read from memory is not. An array, an object or a
+  `Result` that holds enums can cross to a C host, and a host that puts a
+  number that is no member in one breaks the range, so the unchecked index
+  reads outside its table. Take an `i32` from a host and `switch` it into the
+  enum.
 
 ### String enums
 

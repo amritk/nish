@@ -4653,16 +4653,10 @@ function floatToNarrow(x: string, to: string): string -> @floatToNarrow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
-function isPath(node: Node): boolean -> @isPath
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isPath
-  pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:67 isPath -> @isPath
 function enumCall(walk: Walk, node: Node, name: string, args: Node, operands: Operands): string | null -> @enumCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckedProgram.enumNamed EnumInfo.distinctValues EnumInfo.isDense Operands.at TypeTable.enumBase TypeTable.nameOf TypeTable.typeName Walk.fail isPath nish.map$i32$str$fn.15.enumCall$arrow1 nish.map$str$str$fn.15.enumCall$arrow0 nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 typeOf
+  calls: CheckedProgram.enumNamed EnumInfo.distinctValues EnumInfo.isDense Operands.at TypeTable.enumBase TypeTable.nameOf TypeTable.typeName Walk.fail nish.map$i32$str$fn.15.enumCall$arrow1 nish.map$str$str$fn.15.enumCall$arrow0 nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 typeOf
   pointer walk: size=288 writesThrough=true captured=false passedTo=typeOf#0 Walk.fail#0
   pointer node: size=40 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
@@ -4670,9 +4664,7 @@ function enumCall(walk: Walk, node: Node, name: string, args: Node, operands: Op
   stackSites=0 stackLocals=0
   local -5:9 type: i32 (const)
   callee -5:16 typeOf -> @typeOf
-  local +3:11 count: i64 (const)
-  callee +4:12 isPath -> @isPath
-  callee +4:58 Operands.at -> @Operands.at
+  callee +4:22 Operands.at -> @Operands.at
   local +6:9 base: i32 (const)
   callee +6:16 TypeTable.enumBase -> @TypeTable.enumBase
   local +7:9 info: EnumInfo | null (const)

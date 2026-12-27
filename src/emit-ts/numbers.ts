@@ -1167,11 +1167,6 @@ const floatToI32 = (x: string, arg: Node, changed: boolean): string | null => {
 const floatToNarrow = (x: string, to: string): string =>
   to === "i8" ? `(Math.max(-128, Math.min(127, ${x})) | 0)` : `(Math.max(-32768, Math.min(32767, ${x})) | 0)`
 
-/** Whether reading `node` runs nothing: a name, or a field of one. */
-const isPath = (node: Node): boolean =>
-  node.kind === NodeKind.Ident ||
-  (node.kind === NodeKind.Member && node.children.length === 1 && isPath(node.children[0]))
-
 /**
  * `enumOrdinal(k)` and `enumCount(k)`, written out, since a value alone does
  * not say which enum it belongs to and the module may not import that enum. A
@@ -1188,8 +1183,8 @@ const enumCall = (walk: Walk, node: Node, name: string, args: Node, operands: Op
     walk.instanceChoice = true
   }
   if (name === "enumCount") {
-    const count = walk.program.nodeCaseValues[node.id]
-    return isPath(args.children[0]) ? `(${count})` : `(${operands.at(1)}, ${count})`
+    // The argument still runs; `void` keeps TypeScript from calling it unused.
+    return `(void (${operands.at(1)}), ${walk.program.nodeCaseValues[node.id]})`
   }
   const base = walk.table.enumBase(type)
   const info = walk.program.enumNamed(walk.table.nameOf(base))
