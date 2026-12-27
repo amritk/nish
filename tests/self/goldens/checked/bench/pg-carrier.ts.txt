@@ -44773,6 +44773,9 @@ import expose from "nish:secret" -> generic function expose
 import exposeWith from "nish:secret" -> generic function exposeWith
 import secret from "nish:secret" -> generic function secret
 import wipe from "nish:secret" -> generic function wipe
+import FsmRule from "nish/fsm" -> generic interface FsmRule
+import Machine from "nish/fsm" -> generic class Machine
+import fsmBuild from "nish/fsm" -> generic function fsmBuild
 import urlDecode from "nish/net/url" -> function @nish.urlDecode
 import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
@@ -44835,12 +44838,6 @@ const PG_ARRAY_ELEMENT: i32 = 0 [exported]
 const PG_ARRAY_NULL: i32 = -1 [exported]
 const PG_ARRAY_END: i32 = -2 [exported]
 const PG_ARRAY_BAD: i32 = -3 [exported]
-const PG_STATE_AUTH: i32 = 0
-const PG_STATE_SCRAM_FIRST: i32 = 1
-const PG_STATE_SCRAM_FINAL: i32 = 2
-const PG_STATE_STARTING: i32 = 3
-const PG_STATE_READY: i32 = 4
-const PG_STATE_FAILED: i32 = 5
 const PG_FE_PASSWORD: i32 = 112
 const PG_FE_PARSE: i32 = 80
 const PG_FE_DESCRIBE: i32 = 68
@@ -44967,12 +44964,13 @@ struct PgScramScratch (class) size=72 align=8 exported
   method tag -> @nish.PgScramScratch.tag
   method derive -> @nish.PgScramScratch.derive
   method sign -> @nish.PgScramScratch.sign
-struct PgHandshake (class) size=20 align=4 exported
-  field state: i32 index=0 offset=0
-  field inStart: i32 index=1 offset=4 initialized
-  field inEnd: i32 index=2 offset=8 initialized
-  field proven: boolean index=3 offset=12 initialized
-  field need: i32 index=4 offset=16 initialized
+struct PgHandshake (class) size=32 align=8 exported
+  field lifecycle: Machine<PgState, PgEvent, PgEffect> index=0 offset=0 readonly
+  field state: PgState index=1 offset=8
+  field inStart: i32 index=2 offset=12 initialized
+  field inEnd: i32 index=3 offset=16 initialized
+  field proven: boolean index=4 offset=20 initialized
+  field need: i32 index=5 offset=24 initialized
   constructor -> @nish.PgHandshake.constructor
   method start -> @nish.PgHandshake.start
   method inputEnd -> @nish.PgHandshake.inputEnd
@@ -45028,7 +45026,7 @@ struct PgArrayWalker (class) size=32 align=8 exported
   method refuse -> @nish.PgArrayWalker.refuse
   method next -> @nish.PgArrayWalker.next
   method copy -> @nish.PgArrayWalker.copy
-struct PgConnection (class) size=216 align=8 exported
+struct PgConnection (class) size=224 align=8 exported
   field failure: i32 index=0 offset=0 initialized
   field columns: i32 index=1 offset=4 initialized
   field txStatus: i32 index=2 offset=8 initialized
@@ -45068,9 +45066,10 @@ struct PgConnection (class) size=216 align=8 exported
   field arrayCount: i32 index=36 offset=184 initialized
   field arrayOid: i32 index=37 offset=188 initialized
   field arrayNulls: boolean index=38 offset=192 initialized
-  field state: i32 index=39 offset=196 initialized
-  field clientNonce: u8[] index=40 offset=200 initialized
-  field serverSignature: u8[] index=41 offset=208
+  field state: PgState index=39 offset=196
+  field lifecycle: Machine<PgState, PgEvent, PgEffect> index=40 offset=200 readonly
+  field clientNonce: u8[] index=41 offset=208 initialized
+  field serverSignature: u8[] index=42 offset=216
   constructor -> @nish.PgConnection.constructor
   method inputBuffer -> @nish.PgConnection.inputBuffer
   method inputEnd -> @nish.PgConnection.inputEnd
@@ -45177,22 +45176,23 @@ struct PgPoolSlot (class) size=48 align=8
   method oldest -> @nish.PgPoolSlot.oldest
   method leading -> @nish.PgPoolSlot.leading
   method setLeading -> @nish.PgPoolSlot.setLeading
-struct PgPool (class) size=96 align=8 exported
+struct PgPool (class) size=104 align=8 exported
   field ticket: i32 index=0 offset=0 initialized
   field size: i32 index=1 offset=4 readonly
   field config: PgConfig index=2 offset=8 readonly
   field carried: PgConfig | null index=3 offset=16 initialized
-  field password: PgPassword index=4 offset=24 readonly
-  field slots: PgPoolSlot[] index=5 offset=32 readonly
-  field queue: i32[] index=6 offset=40 readonly
-  field queueHead: i32 index=7 offset=48 initialized
-  field queueCount: i32 index=8 offset=52 initialized
-  field nextTicket: i32 index=9 offset=56 initialized
-  field building: i32 index=10 offset=60 initialized
-  field started: boolean index=11 offset=64 initialized
-  field names: string[] index=12 offset=72 readonly
-  field sqls: string[] index=13 offset=80 readonly
-  field types: i32[][] index=14 offset=88 readonly
+  field lifecycle: Machine<PgState, PgEvent, PgEffect> | null index=4 offset=24 readonly
+  field password: PgPassword index=5 offset=32 readonly
+  field slots: PgPoolSlot[] index=6 offset=40 readonly
+  field queue: i32[] index=7 offset=48 readonly
+  field queueHead: i32 index=8 offset=56 initialized
+  field queueCount: i32 index=9 offset=60 initialized
+  field nextTicket: i32 index=10 offset=64 initialized
+  field building: i32 index=11 offset=68 initialized
+  field started: boolean index=12 offset=72 initialized
+  field names: string[] index=13 offset=80 readonly
+  field sqls: string[] index=14 offset=88 readonly
+  field types: i32[][] index=15 offset=96 readonly
   constructor -> @nish.PgPool.constructor
   method settings -> @nish.PgPool.settings
   method carryTls -> @nish.PgPool.carryTls
@@ -45352,6 +45352,17 @@ function pgSslRequest(): u8[] -> @nish.pgSslRequest [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
+function pgLifecycle(): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> -> @nish.pgLifecycle [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
+  calls: nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
+  stackSites=13 stackLocals=1
+  local +0:9 rules: FsmRule<PgState, PgEvent, PgEffect>[] (const)
+  callee +15:10 fsmBuild<PgState, PgEvent, PgEffect> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect
+function pgAuthenticating(state: PgState): boolean -> @nish.pgAuthenticating
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: state
+  stackSites=0 stackLocals=0
 function PgError.constructor(this: PgError, severity: string, code: string, message: string, detail: string, hint: string, constraint: string, position: string): void -> @nish.PgError.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: code constraint detail hint message position severity
@@ -45509,9 +45520,29 @@ function pgCheckStatus(b: u8[], body: i32, end: i32): i32 -> @nish.pgCheckStatus
   callee +17:29 pgBytesAre -> @nish.pgBytesAre
   callee +26:7 pgBytesAre -> @nish.pgBytesAre
   callee +26:55 pgBytesAre -> @nish.pgBytesAre
-function pgCheckAuth(state: i32, code: i32, unproven: boolean, size: i32): i32 -> @nish.pgCheckAuth
+function pgFailed(lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState): PgState -> @nish.pgFailed
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: state
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  pointer lifecycle: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step#0 nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next#0
+  stackSites=1 stackLocals=1
+  local +0:9 moved: Result<u32, FsmStepError> (const)
+  callee +0:17 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee +1:21 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+function pgAuthEvent(code: i32): PgEvent -> @nish.pgAuthEvent
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
   stackSites=0 stackLocals=0
+function pgCheckAuth(lifecycle: Machine<PgState, PgEvent, PgEffect>, state: PgState, code: i32, unproven: boolean, size: i32): i32 -> @nish.pgCheckAuth
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code state
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can nish.pgAuthEvent
+  pointer lifecycle: size=56 writesThrough=false captured=false passedTo=nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can#0
+  stackSites=0 stackLocals=0
+  local +0:9 event: PgEvent (const)
+  callee +0:26 pgAuthEvent -> @nish.pgAuthEvent
+  local +4:9 allowed: boolean (const)
+  callee +4:28 Machine<PgState, PgEvent, PgEffect>.can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
 function pgScramOffered(b: u8[], body: i32, end: i32): i32 -> @nish.pgScramOffered
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: body end
@@ -45770,56 +45801,60 @@ function pgFieldsFill(b: u8[], body: i32, end: i32): boolean -> @nish.pgFieldsFi
   local +0:7 p: i32 (let)
   local +5:11 valueEnd: i32 (const)
   callee +5:27 pgFind -> @nish.pgFind
-function PgHandshake.constructor(this: PgHandshake, config: PgConfig): void -> @nish.PgHandshake.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=true sharedWrite=false
+function PgHandshake.constructor(this: PgHandshake, config: PgConfig, lifecycle: Machine<PgState, PgEvent, PgEffect>): void -> @nish.PgHandshake.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: lifecycle
   calls: nish.pgCheckStartup
-  pointer this: size=20 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   pointer config: size=88 writesThrough=false captured=false passedTo=nish.pgCheckStartup#0
+  pointer lifecycle: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:5 pgCheckStartup -> @nish.pgCheckStartup
 function PgHandshake.start(this: PgHandshake, config: PgConfig): u8[] -> @nish.PgHandshake.start [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pgStartupMessage
   calls: nish.pgStartupMessage
-  pointer this: size=20 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   pointer config: size=88 writesThrough=false captured=false passedTo=nish.pgStartupMessage#0
   stackSites=0 stackLocals=0
   callee +0:12 pgStartupMessage -> @nish.pgStartupMessage
 function PgHandshake.inputEnd(this: PgHandshake): i32 -> @nish.PgHandshake.inputEnd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=20 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgHandshake.received(this: PgHandshake, n: i32): void -> @nish.PgHandshake.received [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=20 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 end: i64 (const)
 function PgHandshake.ready(this: PgHandshake): boolean -> @nish.PgHandshake.ready [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=20 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgHandshake.failed(this: PgHandshake): boolean -> @nish.PgHandshake.failed [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=20 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgHandshake.fail(this: PgHandshake): u8[] -> @nish.PgHandshake.fail [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=20 writesThrough=true captured=false
+  calls: nish.pgFailed
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  callee +0:18 pgFailed -> @nish.pgFailed
 function PgHandshake.step(this: PgHandshake, config: PgConfig, scratch: PgScramScratch, password: Secret<u8[]>, clientNonce: u8[], input: u8[], signature: u8[]): u8[] -> @nish.PgHandshake.step [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.PgHandshake.fail nish.PgHandshake.take nish.copyBytes nish.getI32BE nish.pgCheckAuth nish.pgScramFinalMessage nish.pgScramFirstMessage nish.pgScramOffered nish.pgScramVerify nish.pgSpan nish.wipe$arr.u8
-  pointer this: size=20 writesThrough=true captured=false passedTo=nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.take#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step nish.PgHandshake.fail nish.PgHandshake.take nish.copyBytes nish.getI32BE nish.pgAuthEvent nish.pgAuthenticating nish.pgCheckAuth nish.pgScramFinalMessage nish.pgScramFirstMessage nish.pgScramOffered nish.pgScramVerify nish.pgSpan nish.wipe$arr.u8
+  pointer this: size=32 writesThrough=true captured=false passedTo=nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.take#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0 nish.PgHandshake.fail#0
   pointer config: size=88 writesThrough=false captured=false passedTo=nish.pgScramFinalMessage#0
   pointer scratch: size=72 writesThrough=false captured=false passedTo=nish.pgScramFinalMessage#1
   pointer password: size=8 writesThrough=false captured=false passedTo=nish.pgScramFinalMessage#2
   pointer clientNonce: size=0 writesThrough=false captured=false passedTo=nish.pgScramFirstMessage#0 nish.pgScramFinalMessage#3
   pointer input: size=0 writesThrough=true captured=false passedTo=nish.getI32BE#0 nish.copyBytes#0 nish.copyBytes#2 nish.PgHandshake.take#2 nish.getI32BE#0 nish.pgScramOffered#0 nish.pgScramFinalMessage#4 nish.pgScramVerify#0
   pointer signature: size=0 writesThrough=true captured=false passedTo=nish.pgScramFinalMessage#7 nish.pgScramVerify#3 nish.wipe$arr.u8#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local -26:13 at: i32 (const)
   local -25:13 inEnd: i32 (const)
   callee -22:16 PgHandshake.fail -> @nish.PgHandshake.fail
@@ -45835,36 +45870,47 @@ function PgHandshake.step(this: PgHandshake, config: PgConfig, scratch: PgScramS
   local +8:13 body: i32 (const)
   callee +10:14 PgHandshake.take -> @nish.PgHandshake.take
   callee +11:18 PgHandshake.fail -> @nish.PgHandshake.fail
-  callee +16:46 pgSpan -> @nish.pgSpan
+  callee +16:12 pgAuthenticating -> @nish.pgAuthenticating
+  callee +16:44 pgSpan -> @nish.pgSpan
   callee +17:16 PgHandshake.fail -> @nish.PgHandshake.fail
   callee +20:16 PgHandshake.fail -> @nish.PgHandshake.fail
   local +22:13 code: i32 (const)
   callee +22:25 getI32BE -> @nish.getI32BE
   local +23:13 data: i32 (const)
   callee +24:11 pgCheckAuth -> @nish.pgCheckAuth
-  callee +24:55 pgSpan -> @nish.pgSpan
+  callee +24:71 pgSpan -> @nish.pgSpan
   callee +25:16 PgHandshake.fail -> @nish.PgHandshake.fail
-  callee +30:13 pgScramOffered -> @nish.pgScramOffered
-  callee +31:18 PgHandshake.fail -> @nish.PgHandshake.fail
-  callee +34:16 pgScramFirstMessage -> @nish.pgScramFirstMessage
-  local +36:15 answer: u8[] | null (const)
-  callee +36:37 pgScramFinalMessage -> @nish.pgScramFinalMessage
-  callee +47:18 PgHandshake.fail -> @nish.PgHandshake.fail
-  callee +53:28 pgScramVerify -> @nish.pgScramVerify
-  callee +54:18 PgHandshake.fail -> @nish.PgHandshake.fail
-  callee +56:9 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +27:13 moved: Result<u32, FsmStepError> (const)
+  callee +27:21 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee +27:53 pgAuthEvent -> @nish.pgAuthEvent
+  callee +29:16 PgHandshake.fail -> @nish.PgHandshake.fail
+  callee +32:20 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+  callee +33:15 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
+  callee +37:15 pgScramOffered -> @nish.pgScramOffered
+  callee +38:20 PgHandshake.fail -> @nish.PgHandshake.fail
+  callee +40:18 pgScramFirstMessage -> @nish.pgScramFirstMessage
+  local +42:17 answer: u8[] | null (const)
+  callee +42:39 pgScramFinalMessage -> @nish.pgScramFinalMessage
+  callee +53:20 PgHandshake.fail -> @nish.PgHandshake.fail
+  callee +59:30 pgScramVerify -> @nish.pgScramVerify
+  callee +60:20 PgHandshake.fail -> @nish.PgHandshake.fail
+  callee +62:11 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +66:18 PgHandshake.fail -> @nish.PgHandshake.fail
 function PgHandshake.take(this: PgHandshake, type: i32, b: u8[], body: i32, end: i32): boolean -> @nish.PgHandshake.take [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: body end
-  calls: nish.pgCheckStatus nish.pgFieldsFill nish.pgSpan
-  pointer this: size=20 writesThrough=true captured=false
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step nish.pgCheckStatus nish.pgFieldsFill nish.pgSpan
+  pointer this: size=32 writesThrough=true captured=false
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.pgFieldsFill#0 nish.pgCheckStatus#0
-  stackSites=0 stackLocals=0
-  callee -26:14 pgFieldsFill -> @nish.pgFieldsFill
-  callee -23:14 pgCheckStatus -> @nish.pgCheckStatus
-  callee -12:14 pgSpan -> @nish.pgSpan
-  callee -7:7 pgSpan -> @nish.pgSpan
+  stackSites=1 stackLocals=1
+  callee -30:14 pgFieldsFill -> @nish.pgFieldsFill
+  callee -27:14 pgCheckStatus -> @nish.pgCheckStatus
+  callee -16:14 pgSpan -> @nish.pgSpan
+  callee -11:7 pgSpan -> @nish.pgSpan
+  local -4:11 moved: Result<u32, FsmStepError> (const)
+  callee -4:19 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee +0:18 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
 function PgText.reset(this: PgText): void -> @nish.PgText.reset [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -46112,43 +46158,44 @@ function PgArrayWalker.copy(this: PgArrayWalker, out: u8[], at: i32): i32 -> @ni
   local -13:11 last: i64 (const)
   local -12:11 end: i32 (const)
   local -8:9 k: i32 (let)
-function PgConnection.constructor(this: PgConnection, config: PgConfig, password: Secret<u8[]>, nonce: u8[]): void -> @nish.PgConnection.constructor [exported constructor]
+function PgConnection.constructor(this: PgConnection, config: PgConfig, password: Secret<u8[]>, nonce: u8[], lifecycle: Machine<PgState, PgEvent, PgEffect>): void -> @nish.PgConnection.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.PgConnection.putBytes
-  escaping: config
+  escaping: config lifecycle
   calls: nish.PgConnection.putBytes nish.PgPassword.constructor nish.base64StdPadEncode nish.pgBytesOf nish.pgCheckStartup nish.pgStartupMessage nish_alloc_struct nish_array_grow nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.putBytes#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.putBytes#0
   pointer config: size=88 writesThrough=true captured=true passedTo=nish.pgCheckStartup#0 nish.pgStartupMessage#0
   pointer password: size=8 writesThrough=false captured=false passedTo=nish.PgPassword.constructor#1
   pointer nonce: size=0 writesThrough=false captured=false
+  pointer lifecycle: size=56 writesThrough=true captured=true
   stackSites=1 stackLocals=1
   callee +0:5 pgCheckStartup -> @nish.pgCheckStartup
-  callee +4:21 new PgPassword -> @nish.PgPassword.constructor
-  local +5:11 inputSize: i32 (const)
-  local +13:11 head: u8[] (const)
-  local +14:14 i: i32 (let)
-  callee +17:24 pgBytesOf -> @nish.pgBytesOf
-  callee +17:34 base64StdPadEncode -> @nish.base64StdPadEncode
-  callee +19:5 PgConnection.putBytes -> @nish.PgConnection.putBytes
-  callee +19:19 pgStartupMessage -> @nish.pgStartupMessage
+  callee +6:21 new PgPassword -> @nish.PgPassword.constructor
+  local +7:11 inputSize: i32 (const)
+  local +15:11 head: u8[] (const)
+  local +16:14 i: i32 (let)
+  callee +19:24 pgBytesOf -> @nish.pgBytesOf
+  callee +19:34 base64StdPadEncode -> @nish.base64StdPadEncode
+  callee +21:5 PgConnection.putBytes -> @nish.PgConnection.putBytes
+  callee +21:19 pgStartupMessage -> @nish.pgStartupMessage
 function PgConnection.inputBuffer(this: PgConnection): u8[] -> @nish.PgConnection.inputBuffer [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.inputEnd(this: PgConnection): i32 -> @nish.PgConnection.inputEnd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.inputRoom(this: PgConnection): i32 -> @nish.PgConnection.inputRoom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
 function PgConnection.received(this: PgConnection, n: i32): void -> @nish.PgConnection.received [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.inputRoom nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0
   stackSites=0 stackLocals=0
   local -4:11 last: i64 (const)
   callee -3:22 PgConnection.inputRoom -> @nish.PgConnection.inputRoom
@@ -46157,7 +46204,7 @@ function PgConnection.receive(this: PgConnection, src: u8[], start: i32, length:
   sharedWrite: +0:5
   escaping: length start
   calls: nish.PgConnection.inputRoom nish.copyBytes nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytes#2
   stackSites=0 stackLocals=0
   local -4:11 room: i32 (const)
@@ -46166,21 +46213,21 @@ function PgConnection.receive(this: PgConnection, src: u8[], start: i32, length:
   callee -2:5 copyBytes -> @nish.copyBytes
 function PgConnection.outputBuffer(this: PgConnection): u8[] -> @nish.PgConnection.outputBuffer [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.outputStart(this: PgConnection): i32 -> @nish.PgConnection.outputStart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.outputEnd(this: PgConnection): i32 -> @nish.PgConnection.outputEnd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.sent(this: PgConnection, n: i32): void -> @nish.PgConnection.sent [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.compactOutput nish.PgConnection.outputEnd nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.outputEnd#0 nish.PgConnection.compactOutput#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.outputEnd#0 nish.PgConnection.compactOutput#0
   stackSites=0 stackLocals=0
   local -4:11 last: i64 (const)
   callee -3:31 PgConnection.outputEnd -> @nish.PgConnection.outputEnd
@@ -46189,34 +46236,34 @@ function PgConnection.closed(this: PgConnection): i32 -> @nish.PgConnection.clos
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.fail
   calls: nish.PgConnection.fail
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
   stackSites=0 stackLocals=0
   callee +0:14 PgConnection.fail -> @nish.PgConnection.fail
 function PgConnection.tlsFailed(this: PgConnection): i32 -> @nish.PgConnection.tlsFailed [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.fail
   calls: nish.PgConnection.fail
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
   stackSites=0 stackLocals=0
   callee +0:14 PgConnection.fail -> @nish.PgConnection.fail
 function PgConnection.passwordWiped(this: PgConnection): boolean -> @nish.PgConnection.passwordWiped [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PgPassword.wiped
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgPassword.wiped -> @nish.PgPassword.wiped
 function PgConnection.dispose(this: PgConnection): void -> @nish.PgConnection.dispose [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgPassword.wipe
   calls: nish.PgPassword.wipe
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 PgPassword.wipe -> @nish.PgPassword.wipe
 function PgConnection.next(this: PgConnection): i32 -> @nish.PgConnection.next [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.PgConnection.compact nish.PgConnection.dispatch nish.PgConnection.fail nish_panic nish_panic_slice
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.compact#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.compact#0 nish.PgConnection.dispatch#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.compact#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.compact#0 nish.PgConnection.dispatch#0
   stackSites=0 stackLocals=0
   local -38:13 at: i32 (const)
   local -37:13 inEnd: i32 (const)
@@ -46242,7 +46289,7 @@ function PgConnection.compact(this: PgConnection): void -> @nish.PgConnection.co
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.copyBytes
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:11 start: i32 (const)
   local -7:11 end: i32 (const)
@@ -46252,22 +46299,24 @@ function PgConnection.fail(this: PgConnection, code: i32): i32 -> @nish.PgConnec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: code
-  calls: nish.PgConnection.dispose nish.wipe$arr.u8
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.dispose#0
+  calls: nish.PgConnection.dispose nish.pgFailed nish.wipe$arr.u8
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.dispose#0
   stackSites=0 stackLocals=0
+  callee +0:18 pgFailed -> @nish.pgFailed
   callee +2:5 PgConnection.dispose -> @nish.PgConnection.dispose
   callee +3:5 wipe<u8[]> -> @nish.wipe$arr.u8
 function PgConnection.dispatch(this: PgConnection, type: i32, body: i32, end: i32): i32 -> @nish.PgConnection.dispatch [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: body end
-  calls: nish.PgConnection.authenticate nish.PgConnection.fail nish.PgConnection.readDescription nish.PgConnection.readError nish.PgConnection.readRow nish.getI32BE nish.getU16BE nish.pgBytesAre nish.pgCheckStatus nish.pgFind nish_panic_slice nish_str_eq nish_str_new
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.authenticate#0 nish.PgConnection.readError#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.readRow#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.readDescription#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
-  stackSites=0 stackLocals=0
-  local -26:11 state: i32 (const)
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step nish.PgConnection.authenticate nish.PgConnection.fail nish.PgConnection.readDescription nish.PgConnection.readError nish.PgConnection.readRow nish.getI32BE nish.getU16BE nish.pgAuthenticating nish.pgBytesAre nish.pgCheckStatus nish.pgFind nish_panic_slice nish_str_eq nish_str_new
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.authenticate#0 nish.PgConnection.readError#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.readRow#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.readDescription#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
+  stackSites=1 stackLocals=1
+  local -26:11 state: PgState (const)
   local -25:11 b: u8[] (const)
   callee -22:14 PgConnection.fail -> @nish.PgConnection.fail
   local -20:11 size: i32 (const)
+  callee -17:12 pgAuthenticating -> @nish.pgAuthenticating
   callee -16:16 PgConnection.fail -> @nish.PgConnection.fail
   callee -13:16 PgConnection.fail -> @nish.PgConnection.fail
   callee -11:14 PgConnection.authenticate -> @nish.PgConnection.authenticate
@@ -46276,39 +46325,45 @@ function PgConnection.dispatch(this: PgConnection, type: i32, body: i32, end: i3
   callee -7:37 PgConnection.readError -> @nish.PgConnection.readError
   callee -5:16 PgConnection.fail -> @nish.PgConnection.fail
   local -2:15 notices: i32 (const)
-  callee +7:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +10:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +17:13 refused: i32 (const)
-  callee +17:28 pgCheckStatus -> @nish.pgCheckStatus
-  callee +19:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +22:13 nameEnd: i32 (const)
-  callee +22:28 pgFind -> @nish.pgFind
-  callee +23:51 pgBytesAre -> @nish.pgBytesAre
-  callee +33:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee +38:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +40:25 getI32BE -> @nish.getI32BE
-  callee +46:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +48:13 status: i32 (const)
+  callee +7:10 Machine<PgState, PgEvent, PgEffect>.can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
+  callee +11:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +14:16 PgConnection.fail -> @nish.PgConnection.fail
+  local +21:13 refused: i32 (const)
+  callee +21:28 pgCheckStatus -> @nish.pgCheckStatus
+  callee +23:16 PgConnection.fail -> @nish.PgConnection.fail
+  local +26:13 nameEnd: i32 (const)
+  callee +26:28 pgFind -> @nish.pgFind
+  callee +27:51 pgBytesAre -> @nish.pgBytesAre
+  callee +36:9 pgAuthenticating -> @nish.pgAuthenticating
+  callee +37:14 PgConnection.fail -> @nish.PgConnection.fail
+  callee +42:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +44:25 getI32BE -> @nish.getI32BE
   callee +50:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +57:13 inFlight: i32 (const)
-  callee +59:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +67:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee +70:14 PgConnection.readRow -> @nish.PgConnection.readRow
-  callee +74:23 pgFind -> @nish.pgFind
-  callee +75:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +84:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +92:44 PgConnection.fail -> @nish.PgConnection.fail
-  callee +96:80 getU16BE -> @nish.getU16BE
-  callee +97:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +102:14 PgConnection.readDescription -> @nish.PgConnection.readDescription
-  callee +107:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +112:12 PgConnection.fail -> @nish.PgConnection.fail
+  local +52:13 status: i32 (const)
+  callee +54:16 PgConnection.fail -> @nish.PgConnection.fail
+  local +58:15 moved: Result<u32, FsmStepError> (const)
+  callee +58:23 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee +60:18 PgConnection.fail -> @nish.PgConnection.fail
+  callee +62:22 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+  local +65:13 inFlight: i32 (const)
+  callee +67:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +75:14 PgConnection.fail -> @nish.PgConnection.fail
+  callee +78:14 PgConnection.readRow -> @nish.PgConnection.readRow
+  callee +82:23 pgFind -> @nish.pgFind
+  callee +83:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +92:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +100:44 PgConnection.fail -> @nish.PgConnection.fail
+  callee +104:80 getU16BE -> @nish.getU16BE
+  callee +105:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +110:14 PgConnection.readDescription -> @nish.PgConnection.readDescription
+  callee +115:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +120:12 PgConnection.fail -> @nish.PgConnection.fail
 function PgConnection.reserveColumns(this: PgConnection, n: i32): void -> @nish.PgConnection.reserveColumns [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
   calls: nish_panic nish_panic_slice
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -13:11 have: i32 (const)
   local -7:11 size: i32 (const)
@@ -46320,7 +46375,7 @@ function PgConnection.readRow(this: PgConnection, body: i32, end: i32): i32 -> @
   sharedWrite: +0:7
   escaping: body
   calls: nish.PgConnection.fail nish.PgConnection.reserveColumns nish.getU16BE
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.reserveColumns#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.reserveColumns#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
   stackSites=0 stackLocals=0
   local -29:11 b: u8[] (const)
   callee -26:14 PgConnection.fail -> @nish.PgConnection.fail
@@ -46342,7 +46397,7 @@ function PgConnection.readDescription(this: PgConnection, body: i32, end: i32): 
   sharedWrite: +0:7
   escaping: body end
   calls: nish.PgConnection.fail nish.PgConnection.reserveColumns nish.getI32BE nish.getU16BE nish.pgFind
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.reserveColumns#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.reserveColumns#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.fail#0
   stackSites=0 stackLocals=0
   local -27:11 b: u8[] (const)
   callee -24:14 PgConnection.fail -> @nish.PgConnection.fail
@@ -46365,7 +46420,7 @@ function PgConnection.readError(this: PgConnection, body: i32, end: i32): PgErro
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: body end
   calls: nish.PgError.constructor nish.pgFind nish_alloc_struct nish_panic_slice nish_str_new
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 b: u8[] (const)
   local +4:9 severity: string (let)
@@ -46384,38 +46439,46 @@ function PgConnection.readError(this: PgConnection, body: i32, end: i32): PgErro
   callee +48:12 new PgError -> @nish.PgError.constructor
 function PgConnection.authenticate(this: PgConnection, code: i32, body: i32, end: i32): i32 -> @nish.PgConnection.authenticate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   escaping: body code end
-  calls: nish.PgConnection.dispose nish.PgConnection.fail nish.PgConnection.scramContinue nish.PgConnection.scramFinal nish.PgConnection.scramStart nish.pgCheckAuth nish.pgSpan
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.dispose#0 nish.PgConnection.scramStart#0 nish.PgConnection.scramContinue#0 nish.PgConnection.scramFinal#0
-  stackSites=0 stackLocals=0
-  local -7:11 state: i32 (const)
-  local -6:11 refused: i32 (const)
-  callee -6:26 pgCheckAuth -> @nish.pgCheckAuth
-  callee -6:84 pgSpan -> @nish.pgSpan
-  callee -4:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee -1:7 PgConnection.dispose -> @nish.PgConnection.dispose
-  callee +4:14 PgConnection.scramStart -> @nish.PgConnection.scramStart
-  callee +6:26 PgConnection.scramContinue -> @nish.PgConnection.scramContinue
-  callee +6:58 PgConnection.scramFinal -> @nish.PgConnection.scramFinal
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step nish.PgConnection.dispose nish.PgConnection.fail nish.PgConnection.scramContinue nish.PgConnection.scramFinal nish.PgConnection.scramStart nish.pgAuthEvent nish.pgCheckAuth nish.pgSpan
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.dispose#0 nish.PgConnection.scramStart#0 nish.PgConnection.scramContinue#0 nish.PgConnection.scramFinal#0 nish.PgConnection.fail#0
+  stackSites=1 stackLocals=1
+  local -17:11 lifecycle: Machine<PgState, PgEvent, PgEffect> (const)
+  local -16:11 state: PgState (const)
+  local -15:11 refused: i32 (const)
+  callee -15:26 pgCheckAuth -> @nish.pgCheckAuth
+  callee -10:7 pgSpan -> @nish.pgSpan
+  callee -7:14 PgConnection.fail -> @nish.PgConnection.fail
+  local -5:11 moved: Result<u32, FsmStepError> (const)
+  callee -5:19 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee -5:41 pgAuthEvent -> @nish.pgAuthEvent
+  callee -3:14 PgConnection.fail -> @nish.PgConnection.fail
+  callee +0:18 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+  callee +1:13 Machine<PgState, PgEvent, PgEffect>.effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
+  callee +3:9 PgConnection.dispose -> @nish.PgConnection.dispose
+  callee +6:16 PgConnection.scramStart -> @nish.PgConnection.scramStart
+  callee +8:16 PgConnection.scramContinue -> @nish.PgConnection.scramContinue
+  callee +10:16 PgConnection.scramFinal -> @nish.PgConnection.scramFinal
+  callee +12:16 PgConnection.fail -> @nish.PgConnection.fail
 function PgConnection.scramStart(this: PgConnection, body: i32, end: i32): i32 -> @nish.PgConnection.scramStart [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.PgConnection.fail
   escaping: body end
   calls: nish.PgConnection.fail nish.PgConnection.putBytes nish.pgScramFirstMessage nish.pgScramOffered
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.putBytes#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.putBytes#0
   stackSites=0 stackLocals=0
-  local -5:11 refused: i32 (const)
-  callee -5:26 pgScramOffered -> @nish.pgScramOffered
-  callee -3:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee -1:5 PgConnection.putBytes -> @nish.PgConnection.putBytes
-  callee -1:19 pgScramFirstMessage -> @nish.pgScramFirstMessage
+  local +0:11 refused: i32 (const)
+  callee +0:26 pgScramOffered -> @nish.pgScramOffered
+  callee +2:14 PgConnection.fail -> @nish.PgConnection.fail
+  callee +4:5 PgConnection.putBytes -> @nish.PgConnection.putBytes
+  callee +4:19 pgScramFirstMessage -> @nish.pgScramFirstMessage
 function PgConnection.scramContinue(this: PgConnection, body: i32, end: i32): i32 -> @nish.PgConnection.scramContinue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: body end
   calls: nish.PgConnection.dispose nish.PgConnection.fail nish.PgConnection.putBytes nish.pgScramAuthMessage nish.pgScramIterations nish.pgScramProofMessage nish.pgScramSalt nish.scramSha256ClientProof nish.scramSha256SaltedPassword nish.scramSha256ServerSignature nish.wipe$$Secret$arr.u8 nish.wipe$arr.u8
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.dispose#0 nish.PgConnection.putBytes#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0 nish.PgConnection.fail#0 nish.PgConnection.dispose#0 nish.PgConnection.putBytes#0
   stackSites=0 stackLocals=0
   local -13:11 b: u8[] (const)
   local -12:11 iterations: i32 (const)
@@ -46442,7 +46505,7 @@ function PgConnection.scramFinal(this: PgConnection, body: i32, end: i32): i32 -
   sharedWrite: +0:5
   escaping: body end
   calls: nish.PgConnection.fail nish.pgScramVerify nish.wipe$arr.u8
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.fail#0
   stackSites=0 stackLocals=0
   local -5:11 refused: i32 (const)
   callee -5:26 pgScramVerify -> @nish.pgScramVerify
@@ -46452,7 +46515,7 @@ function PgConnection.room(this: PgConnection, size: i64): boolean -> @nish.PgCo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.compactOutput
   calls: nish.PgConnection.compactOutput
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.compactOutput#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.compactOutput#0
   stackSites=0 stackLocals=0
   local +0:11 start: i32 (const)
   local +1:11 end: i32 (const)
@@ -46462,14 +46525,14 @@ function PgConnection.tailRoom(this: PgConnection, size: i64): void -> @nish.PgC
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.compactOutput
   calls: nish.PgConnection.compactOutput
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.compactOutput#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.compactOutput#0
   stackSites=0 stackLocals=0
   callee +0:7 PgConnection.compactOutput -> @nish.PgConnection.compactOutput
 function PgConnection.compactOutput(this: PgConnection): void -> @nish.PgConnection.compactOutput [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.copyBytes
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:11 shift: i32 (const)
   local -7:11 end: i32 (const)
@@ -46483,14 +46546,14 @@ function PgConnection.reserve(this: PgConnection, want: i64): void -> @nish.PgCo
   sharedWrite: via nish.PgConnection.grow
   escaping: want
   calls: nish.PgConnection.grow
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.grow#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.grow#0
   stackSites=0 stackLocals=0
   callee +0:7 PgConnection.grow -> @nish.PgConnection.grow
 function PgConnection.grow(this: PgConnection, want: i64): void -> @nish.PgConnection.grow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_panic nish_panic_slice
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 doubled: i64 (const)
   local -4:11 grown: u8[] (const)
@@ -46498,7 +46561,7 @@ function PgConnection.putByte(this: PgConnection, v: i32): void -> @nish.PgConne
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.reserve
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -3:11 end: i32 (const)
   local -2:11 b: u8[] (const)
@@ -46509,7 +46572,7 @@ function PgConnection.putI32(this: PgConnection, v: i32): void -> @nish.PgConnec
   sharedWrite: +0:7
   escaping: v
   calls: nish.PgConnection.reserve nish.setI32BE
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -4:11 end: i32 (const)
   local -3:11 b: u8[] (const)
@@ -46521,7 +46584,7 @@ function PgConnection.putI16(this: PgConnection, v: i32): void -> @nish.PgConnec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.reserve nish.setU16BE
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -8:11 end: i32 (const)
   callee -7:5 PgConnection.reserve -> @nish.PgConnection.reserve
@@ -46532,7 +46595,7 @@ function PgConnection.putString(this: PgConnection, text: string): void -> @nish
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.reserve
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -8:11 n: i32 (const)
   local -7:9 k: i32 (let)
@@ -46544,7 +46607,7 @@ function PgConnection.putCString(this: PgConnection, text: string): void -> @nis
   sharedWrite: via nish.PgConnection.putString
   escaping: text
   calls: nish.PgConnection.putByte nish.PgConnection.putString
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.putString#0 nish.PgConnection.putByte#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.putString#0 nish.PgConnection.putByte#0
   stackSites=0 stackLocals=0
   callee +0:5 PgConnection.putString -> @nish.PgConnection.putString
   callee +1:5 PgConnection.putByte -> @nish.PgConnection.putByte
@@ -46552,7 +46615,7 @@ function PgConnection.putBytes(this: PgConnection, bytes: u8[]): void -> @nish.P
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.reserve nish.tryCopyBytes
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
   local -4:11 n: i32 (const)
@@ -46564,7 +46627,7 @@ function PgConnection.startMessage(this: PgConnection, type: i32): i32 -> @nish.
   sharedWrite: via nish.PgConnection.putByte
   escaping: type
   calls: nish.PgConnection.putByte nish.PgConnection.putI32
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.putByte#0 nish.PgConnection.putI32#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.putByte#0 nish.PgConnection.putI32#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +1:5 PgConnection.putByte -> @nish.PgConnection.putByte
@@ -46573,7 +46636,7 @@ function PgConnection.endMessage(this: PgConnection, at: i32): void -> @nish.PgC
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.setI32BE
   calls: nish.setI32BE
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
   local +2:11 out: u8[] (const)
@@ -46581,14 +46644,14 @@ function PgConnection.endMessage(this: PgConnection, at: i32): void -> @nish.PgC
   callee +11:5 setI32BE -> @nish.setI32BE
 function PgConnection.canSend(this: PgConnection): boolean -> @nish.PgConnection.canSend [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.canOpen(this: PgConnection, size: i64): boolean -> @nish.PgConnection.canOpen [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: size
   calls: nish.PgConnection.canSend nish.PgConnection.room
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.canSend#0 nish.PgConnection.room#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.canSend#0 nish.PgConnection.room#0
   stackSites=0 stackLocals=0
   callee -9:10 PgConnection.canSend -> @nish.PgConnection.canSend
   callee -9:49 PgConnection.room -> @nish.PgConnection.room
@@ -46598,7 +46661,7 @@ function PgConnection.prepare(this: PgConnection, name: string, sql: string, par
   sharedWrite: via nish.PgConnection.canOpen
   escaping: name sql
   calls: nish.PgConnection.canOpen nish.PgConnection.endMessage nish.PgConnection.putByte nish.PgConnection.putCString nish.PgConnection.putI16 nish.PgConnection.putI32 nish.PgConnection.startMessage nish.pgHasNul
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putCString#0 nish.PgConnection.putCString#0 nish.PgConnection.putI16#0 nish.PgConnection.putI32#0 nish.PgConnection.endMessage#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.endMessage#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putCString#0 nish.PgConnection.putCString#0 nish.PgConnection.putI16#0 nish.PgConnection.putI32#0 nish.PgConnection.endMessage#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.endMessage#0
   pointer paramTypes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 nameLength: i32 (const)
@@ -46625,7 +46688,7 @@ function PgConnection.closeStatement(this: PgConnection, name: string): boolean 
   sharedWrite: via nish.PgConnection.canOpen
   escaping: name
   calls: nish.PgConnection.canOpen nish.PgConnection.endMessage nish.PgConnection.putByte nish.PgConnection.putCString nish.PgConnection.startMessage nish.pgHasNul
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.endMessage#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.endMessage#0
   stackSites=0 stackLocals=0
   callee +0:9 pgHasNul -> @nish.pgHasNul
   callee +0:63 PgConnection.canOpen -> @nish.PgConnection.canOpen
@@ -46639,7 +46702,7 @@ function PgConnection.bindStart(this: PgConnection, name: string): boolean -> @n
   sharedWrite: via nish.PgConnection.openBind
   escaping: name
   calls: nish.PgConnection.openBind
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.openBind#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.openBind#0
   stackSites=0 stackLocals=0
   callee +0:12 PgConnection.openBind -> @nish.PgConnection.openBind
 function PgConnection.bindStartBinary(this: PgConnection, name: string): boolean -> @nish.PgConnection.bindStartBinary [exported method]
@@ -46647,7 +46710,7 @@ function PgConnection.bindStartBinary(this: PgConnection, name: string): boolean
   sharedWrite: via nish.PgConnection.openBind
   escaping: name
   calls: nish.PgConnection.openBind
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.openBind#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.openBind#0
   stackSites=0 stackLocals=0
   callee +0:12 PgConnection.openBind -> @nish.PgConnection.openBind
 function PgConnection.openBind(this: PgConnection, name: string, binary: boolean): boolean -> @nish.PgConnection.openBind [exported method]
@@ -46655,7 +46718,7 @@ function PgConnection.openBind(this: PgConnection, name: string, binary: boolean
   sharedWrite: +0:5
   escaping: binary name
   calls: nish.PgConnection.canOpen nish.PgConnection.putByte nish.PgConnection.putCString nish.PgConnection.putI16 nish.PgConnection.startMessage nish.pgHasNul
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.canOpen#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putCString#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0
   stackSites=0 stackLocals=0
   local -9:11 opens: boolean (const)
   local -8:11 extra: i32 (const)
@@ -46670,7 +46733,7 @@ function PgConnection.startParam(this: PgConnection, size: i32): i32 -> @nish.Pg
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.noArrayOpen nish.PgConnection.putI32 nish.PgConnection.room
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
   stackSites=0 stackLocals=0
   callee -14:5 PgConnection.noArrayOpen -> @nish.PgConnection.noArrayOpen
   local -12:11 owed: i32 (const)
@@ -46682,7 +46745,7 @@ function PgConnection.startBinaryParam(this: PgConnection, size: i32): i32 -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.noArrayOpen nish.PgConnection.putI32 nish.PgConnection.room nish_array_grow
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
   stackSites=0 stackLocals=0
   callee -13:5 PgConnection.noArrayOpen -> @nish.PgConnection.noArrayOpen
   local -12:11 count: i32 (const)
@@ -46697,21 +46760,21 @@ function PgConnection.endParam(this: PgConnection, at: i32): void -> @nish.PgCon
   sharedWrite: via nish.setI32BE
   escaping: at
   calls: nish.setI32BE
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
   callee +5:5 setI32BE -> @nish.setI32BE
 function PgConnection.noArrayOpen(this: PgConnection): void -> @nish.PgConnection.noArrayOpen [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.paramText(this: PgConnection, value: string): boolean -> @nish.PgConnection.paramText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.startParam
   escaping: value
   calls: nish.PgConnection.endParam nish.PgConnection.putString nish.PgConnection.startParam
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putString#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putString#0 nish.PgConnection.endParam#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:21 PgConnection.startParam -> @nish.PgConnection.startParam
@@ -46722,7 +46785,7 @@ function PgConnection.paramBytes(this: PgConnection, bytes: u8[], start: i32, le
   sharedWrite: +0:5
   escaping: length start
   calls: nish.PgConnection.endParam nish.PgConnection.noArrayOpen nish.PgConnection.reserve nish.PgConnection.startParam nish.copyBytes
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.startParam#0 nish.PgConnection.reserve#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.startParam#0 nish.PgConnection.reserve#0 nish.PgConnection.endParam#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.copyBytes#2
   stackSites=0 stackLocals=0
   callee -15:5 PgConnection.noArrayOpen -> @nish.PgConnection.noArrayOpen
@@ -46736,7 +46799,7 @@ function PgConnection.paramNull(this: PgConnection): boolean -> @nish.PgConnecti
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.startParam
   calls: nish.PgConnection.startParam nish.setI32BE
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:21 PgConnection.startParam -> @nish.PgConnection.startParam
@@ -46746,7 +46809,7 @@ function PgConnection.paramInt(this: PgConnection, value: i64): boolean -> @nish
   sharedWrite: via nish.PgConnection.startParam
   escaping: value
   calls: nish.PgConnection.endParam nish.PgConnection.putDecimal nish.PgConnection.startParam
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putDecimal#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putDecimal#0 nish.PgConnection.endParam#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:21 PgConnection.startParam -> @nish.PgConnection.startParam
@@ -46757,7 +46820,7 @@ function PgConnection.putDecimal(this: PgConnection, value: i64): void -> @nish.
   sharedWrite: +0:7
   escaping: value
   calls: nish.PgConnection.reserve nish.pgDecimalLength nish.putDecimalI64
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -7:9 end: i32 (let)
   callee -7:20 putDecimalI64 -> @nish.putDecimalI64
@@ -46769,7 +46832,7 @@ function PgConnection.paramIntArray(this: PgConnection, values: i64[], start: i3
   sharedWrite: via nish.PgConnection.startParam
   escaping: start
   calls: nish.PgConnection.endParam nish.PgConnection.putByte nish.PgConnection.putDecimal nish.PgConnection.startParam nish.pgDecimalLength nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putDecimal#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putDecimal#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
   pointer values: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
@@ -46789,7 +46852,7 @@ function PgConnection.paramTextArray(this: PgConnection, items: string[]): boole
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.startParam
   calls: nish.PgConnection.endParam nish.PgConnection.putByte nish.PgConnection.startParam
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
   pointer items: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 size: i64 (let)
@@ -46817,7 +46880,7 @@ function PgConnection.paramInt4Array(this: PgConnection, values: i64[], start: i
   sharedWrite: via nish.PgConnection.paramBinaryInts
   escaping: count start
   calls: nish.PgConnection.paramBinaryInts nish.pgFitsInt4 nish.pgIntWindow nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.paramBinaryInts#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.paramBinaryInts#0
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.pgIntWindow#0 nish.PgConnection.paramBinaryInts#1
   stackSites=0 stackLocals=0
   callee +0:5 pgIntWindow -> @nish.pgIntWindow
@@ -46830,7 +46893,7 @@ function PgConnection.paramInt8Array(this: PgConnection, values: i64[], start: i
   sharedWrite: via nish.PgConnection.paramBinaryInts
   escaping: count start
   calls: nish.PgConnection.paramBinaryInts nish.pgIntWindow
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.paramBinaryInts#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.paramBinaryInts#0
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.pgIntWindow#0 nish.PgConnection.paramBinaryInts#1
   stackSites=0 stackLocals=0
   callee +0:5 pgIntWindow -> @nish.pgIntWindow
@@ -46840,7 +46903,7 @@ function PgConnection.paramBinaryInts(this: PgConnection, values: i64[], start: 
   sharedWrite: +0:7
   escaping: count oid start
   calls: nish.PgConnection.endParam nish.PgConnection.noArrayOpen nish.PgConnection.putArrayHeader nish.PgConnection.reserve nish.PgConnection.startBinaryParam nish.setI32BE nish.setI64BE
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.startBinaryParam#0 nish.PgConnection.reserve#0 nish.PgConnection.putArrayHeader#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.noArrayOpen#0 nish.PgConnection.startBinaryParam#0 nish.PgConnection.reserve#0 nish.PgConnection.putArrayHeader#0 nish.PgConnection.endParam#0
   pointer values: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -30:11 width: i32 (const)
@@ -46863,7 +46926,7 @@ function PgConnection.putArrayHeader(this: PgConnection, oid: i32, count: i32): 
   sharedWrite: via nish.PgConnection.putI32
   escaping: count oid
   calls: nish.PgConnection.putI32
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0
   stackSites=0 stackLocals=0
   callee +0:5 PgConnection.putI32 -> @nish.PgConnection.putI32
   callee +1:5 PgConnection.putI32 -> @nish.PgConnection.putI32
@@ -46874,7 +46937,7 @@ function PgConnection.arrayStart(this: PgConnection): boolean -> @nish.PgConnect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.putByte nish.PgConnection.startParam nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startParam#0 nish.PgConnection.putByte#0
   stackSites=0 stackLocals=0
   local -5:11 at: i32 (const)
   callee -5:21 PgConnection.startParam -> @nish.PgConnection.startParam
@@ -46882,13 +46945,13 @@ function PgConnection.arrayStart(this: PgConnection): boolean -> @nish.PgConnect
 function PgConnection.arrayOpen(this: PgConnection): void -> @nish.PgConnection.arrayOpen [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.elementRoom(this: PgConnection, size: i64): boolean -> @nish.PgConnection.elementRoom [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.room
   calls: nish.PgConnection.room
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.room#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.room#0
   stackSites=0 stackLocals=0
   local +0:11 total: i64 (const)
   callee +1:42 PgConnection.room -> @nish.PgConnection.room
@@ -46897,7 +46960,7 @@ function PgConnection.arrayElement(this: PgConnection, bytes: u8[], start: i32, 
   sharedWrite: +0:7
   escaping: length start
   calls: nish.PgConnection.arrayOpen nish.PgConnection.elementComma nish.PgConnection.elementRoom nish.PgConnection.putByte nish.PgConnection.reserve nish.copyBytes nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putByte#0 nish.PgConnection.reserve#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putByte#0 nish.PgConnection.reserve#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0 nish.PgConnection.putByte#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.copyBytes#2
   stackSites=0 stackLocals=0
   callee -28:5 PgConnection.arrayOpen -> @nish.PgConnection.arrayOpen
@@ -46920,7 +46983,7 @@ function PgConnection.arrayNull(this: PgConnection): boolean -> @nish.PgConnecti
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.elementRoom
   calls: nish.PgConnection.arrayOpen nish.PgConnection.elementComma nish.PgConnection.elementRoom nish.PgConnection.putString
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putString#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putString#0
   stackSites=0 stackLocals=0
   callee +0:5 PgConnection.arrayOpen -> @nish.PgConnection.arrayOpen
   callee +1:10 PgConnection.elementRoom -> @nish.PgConnection.elementRoom
@@ -46930,7 +46993,7 @@ function PgConnection.elementComma(this: PgConnection): void -> @nish.PgConnecti
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.putByte nish.pgCountUp
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.putByte#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.putByte#0
   stackSites=0 stackLocals=0
   local -4:11 count: i32 (const)
   callee -2:7 PgConnection.putByte -> @nish.PgConnection.putByte
@@ -46940,7 +47003,7 @@ function PgConnection.arrayInt(this: PgConnection, value: i64): boolean -> @nish
   sharedWrite: via nish.PgConnection.elementRoom
   escaping: value
   calls: nish.PgConnection.arrayOpen nish.PgConnection.elementComma nish.PgConnection.elementRoom nish.PgConnection.putDecimal nish.pgDecimalLength
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putDecimal#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.arrayOpen#0 nish.PgConnection.elementRoom#0 nish.PgConnection.elementComma#0 nish.PgConnection.putDecimal#0
   stackSites=0 stackLocals=0
   callee +0:5 PgConnection.arrayOpen -> @nish.PgConnection.arrayOpen
   callee +1:10 PgConnection.elementRoom -> @nish.PgConnection.elementRoom
@@ -46952,7 +47015,7 @@ function PgConnection.binaryArrayStart(this: PgConnection, elementOid: i32): boo
   sharedWrite: +0:5
   escaping: elementOid
   calls: nish.PgConnection.putArrayHeader nish.PgConnection.startBinaryParam nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.startBinaryParam#0 nish.PgConnection.putArrayHeader#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.startBinaryParam#0 nish.PgConnection.putArrayHeader#0
   stackSites=0 stackLocals=0
   local -5:11 at: i32 (const)
   callee -5:21 PgConnection.startBinaryParam -> @nish.PgConnection.startBinaryParam
@@ -46960,14 +47023,14 @@ function PgConnection.binaryArrayStart(this: PgConnection, elementOid: i32): boo
 function PgConnection.binaryArrayOpen(this: PgConnection): void -> @nish.PgConnection.binaryArrayOpen [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.binaryArrayInt(this: PgConnection, value: i64): boolean -> @nish.PgConnection.binaryArrayInt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: value
   calls: nish.PgConnection.binaryArrayOpen nish.PgConnection.putI32 nish.PgConnection.reserve nish.PgConnection.room nish.pgCountUp nish.pgFitsInt4 nish.setI64BE nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.binaryArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.binaryArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0 nish.PgConnection.putI32#0 nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   callee -19:5 PgConnection.binaryArrayOpen -> @nish.PgConnection.binaryArrayOpen
   local -18:11 width: i32 (const)
@@ -46983,7 +47046,7 @@ function PgConnection.binaryArrayNull(this: PgConnection): boolean -> @nish.PgCo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.binaryArrayOpen nish.PgConnection.putI32 nish.PgConnection.room nish.pgCountUp
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.binaryArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.binaryArrayOpen#0 nish.PgConnection.room#0 nish.PgConnection.putI32#0
   stackSites=0 stackLocals=0
   callee -5:5 PgConnection.binaryArrayOpen -> @nish.PgConnection.binaryArrayOpen
   callee -4:10 PgConnection.room -> @nish.PgConnection.room
@@ -46993,7 +47056,7 @@ function PgConnection.arrayEnd(this: PgConnection): void -> @nish.PgConnection.a
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.PgConnection.endParam nish.PgConnection.putByte nish.PgConnection.tailRoom nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.putByte#0 nish.PgConnection.endParam#0
   stackSites=0 stackLocals=0
   local -7:13 at: i32 (const)
   local -6:13 out: u8[] (const)
@@ -47007,7 +47070,7 @@ function PgConnection.bindEnd(this: PgConnection): boolean -> @nish.PgConnection
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.endMessage nish.PgConnection.putByte nish.PgConnection.putFormatCodes nish.PgConnection.putI16 nish.PgConnection.putI32 nish.PgConnection.startMessage nish.PgConnection.tailRoom nish_panic
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.putFormatCodes#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0 nish.PgConnection.endMessage#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putI32#0 nish.PgConnection.endMessage#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.putFormatCodes#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0 nish.PgConnection.putI16#0 nish.PgConnection.endMessage#0 nish.PgConnection.startMessage#0 nish.PgConnection.putByte#0 nish.PgConnection.putI32#0 nish.PgConnection.endMessage#0
   stackSites=0 stackLocals=0
   local -11:11 binary: boolean (const)
   callee -10:5 PgConnection.tailRoom -> @nish.PgConnection.tailRoom
@@ -47029,20 +47092,20 @@ function PgConnection.bindCancel(this: PgConnection): boolean -> @nish.PgConnect
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.dropBind
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.dropBind#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.dropBind#0
   stackSites=0 stackLocals=0
   callee -4:5 PgConnection.dropBind -> @nish.PgConnection.dropBind
   local -2:11 inFlight: i32 (const)
 function PgConnection.dropBind(this: PgConnection): void -> @nish.PgConnection.dropBind [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function PgConnection.putFormatCodes(this: PgConnection): void -> @nish.PgConnection.putFormatCodes [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.reserve nish.copyBytes
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.reserve#0
   stackSites=0 stackLocals=0
   local -17:11 from: i32 (const)
   local -16:11 count: i32 (const)
@@ -47062,7 +47125,7 @@ function PgConnection.sync(this: PgConnection): boolean -> @nish.PgConnection.sy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgConnection.endMessage nish.PgConnection.startMessage nish.PgConnection.tailRoom
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.startMessage#0 nish.PgConnection.endMessage#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.tailRoom#0 nish.PgConnection.startMessage#0 nish.PgConnection.endMessage#0
   stackSites=0 stackLocals=0
   callee +1:5 PgConnection.tailRoom -> @nish.PgConnection.tailRoom
   local +2:11 at: i32 (const)
@@ -47072,7 +47135,7 @@ function PgConnection.terminate(this: PgConnection): void -> @nish.PgConnection.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.dropBind
   calls: nish.PgConnection.dropBind nish.PgConnection.endMessage nish.PgConnection.startMessage nish.PgConnection.tailRoom
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.dropBind#0 nish.PgConnection.tailRoom#0 nish.PgConnection.startMessage#0 nish.PgConnection.endMessage#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.dropBind#0 nish.PgConnection.tailRoom#0 nish.PgConnection.startMessage#0 nish.PgConnection.endMessage#0
   stackSites=0 stackLocals=0
   callee +0:7 PgConnection.dropBind -> @nish.PgConnection.dropBind
   callee +2:5 PgConnection.tailRoom -> @nish.PgConnection.tailRoom
@@ -47083,25 +47146,25 @@ function PgConnection.colStart(this: PgConnection, c: i32): i32 -> @nish.PgConne
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.colLength(this: PgConnection, c: i32): i32 -> @nish.PgConnection.colLength [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.isNull(this: PgConnection, c: i32): boolean -> @nish.PgConnection.isNull [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.columnText(this: PgConnection, c: i32): string -> @nish.PgConnection.columnText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish_panic_index nish_panic_slice nish_str_new
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
   local +4:11 start: i32 (const)
@@ -47109,14 +47172,14 @@ function PgConnection.columnType(this: PgConnection, c: i32): i32 -> @nish.PgCon
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgConnection.int(this: PgConnection, c: i32): i64 -> @nish.PgConnection.int [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgText.int
   escaping: c
   calls: nish.PgText.int nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgText.int -> @nish.PgText.int
 function PgConnection.bool(this: PgConnection, c: i32): boolean -> @nish.PgConnection.bool [exported method]
@@ -47124,7 +47187,7 @@ function PgConnection.bool(this: PgConnection, c: i32): boolean -> @nish.PgConne
   sharedWrite: via nish.PgText.bool
   escaping: c
   calls: nish.PgText.bool nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgText.bool -> @nish.PgText.bool
 function PgConnection.binaryInt(this: PgConnection, c: i32): i64 -> @nish.PgConnection.binaryInt [exported method]
@@ -47132,7 +47195,7 @@ function PgConnection.binaryInt(this: PgConnection, c: i32): i64 -> @nish.PgConn
   sharedWrite: via nish.PgBinary.int
   escaping: c
   calls: nish.PgBinary.int nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgBinary.int -> @nish.PgBinary.int
 function PgConnection.binaryBool(this: PgConnection, c: i32): boolean -> @nish.PgConnection.binaryBool [exported method]
@@ -47140,7 +47203,7 @@ function PgConnection.binaryBool(this: PgConnection, c: i32): boolean -> @nish.P
   sharedWrite: via nish.PgBinary.bool
   escaping: c
   calls: nish.PgBinary.bool nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgBinary.bool -> @nish.PgBinary.bool
 function PgConnection.binaryFloat(this: PgConnection, c: i32): f64 -> @nish.PgConnection.binaryFloat [exported method]
@@ -47148,14 +47211,14 @@ function PgConnection.binaryFloat(this: PgConnection, c: i32): f64 -> @nish.PgCo
   sharedWrite: via nish.PgBinary.float
   escaping: c
   calls: nish.PgBinary.float nish_panic_index
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgBinary.float -> @nish.PgBinary.float
 function PgConnection.tagIs(this: PgConnection, word: string): boolean -> @nish.PgConnection.tagIs [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: word
   calls: nish.pgBytesAre
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   local +1:11 start: i32 (const)
@@ -47166,7 +47229,7 @@ function PgConnection.tagRows(this: PgConnection): i64 -> @nish.PgConnection.tag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.PgText.int
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -24:11 start: i32 (const)
   local -23:11 b: u8[] (const)
@@ -47227,26 +47290,29 @@ function PgPoolSlot.setLeading(this: PgPoolSlot, n: i32): void -> @nish.PgPoolSl
   local -6:11 leadCounts: i32[] (const)
   local -5:11 head: i32 (const)
 function PgPool.constructor(this: PgPool, config: PgConfig, password: Secret<u8[]>, size: i32, queueSize: i32): void -> @nish.PgPool.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.pgLifecycle
   escaping: config queueSize size
-  calls: nish.PgPassword.constructor nish.PgPoolSlot.constructor nish.pgCheckConfig nish_alloc_struct nish_array_grow nish_panic
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.PgPassword.constructor nish.PgPoolSlot.constructor nish.pgCheckConfig nish.pgLifecycle nish_alloc_struct nish_array_grow nish_panic
+  pointer this: size=104 writesThrough=true captured=false
   pointer config: size=88 writesThrough=true captured=true passedTo=nish.pgCheckConfig#0
   pointer password: size=8 writesThrough=false captured=false passedTo=nish.PgPassword.constructor#1
   stackSites=0 stackLocals=0
   callee +0:5 pgCheckConfig -> @nish.pgCheckConfig
-  callee +11:21 new PgPassword -> @nish.PgPassword.constructor
-  local +14:14 i: i32 (let)
-  callee +15:23 new PgPoolSlot -> @nish.PgPoolSlot.constructor
+  local +11:11 lifecycle: Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> (const)
+  callee +11:23 pgLifecycle -> @nish.pgLifecycle
+  callee +13:21 new PgPassword -> @nish.PgPassword.constructor
+  local +16:14 i: i32 (let)
+  callee +17:23 new PgPoolSlot -> @nish.PgPoolSlot.constructor
 function PgPool.settings(this: PgPool): PgConfig -> @nish.PgPool.settings [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=88
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgPool.carryTls(this: PgPool): void -> @nish.PgPool.carryTls [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_alloc_struct
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -14:11 c: PgConfig (const)
   local -13:11 plain: PgConfig (const)
@@ -47255,7 +47321,7 @@ function PgPool.register(this: PgPool, name: string, sql: string, paramTypes: i3
   sharedWrite: +0:5
   escaping: name sql
   calls: nish.pgHasNul nish_array_grow
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer paramTypes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -10:7 pgHasNul -> @nish.pgHasNul
@@ -47265,7 +47331,7 @@ function PgPool.register(this: PgPool, name: string, sql: string, paramTypes: i3
 function PgPool.request(this: PgPool): i32 -> @nish.PgPool.request [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -17:11 queue: i32[] (const)
   local -16:11 room: i32 (const)
@@ -47276,11 +47342,11 @@ function PgPool.request(this: PgPool): i32 -> @nish.PgPool.request [exported met
   local -1:11 ticket: i32 (const)
 function PgPool.waiting(this: PgPool): i32 -> @nish.PgPool.waiting [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function PgPool.inFlight(this: PgPool): i32 -> @nish.PgPool.inFlight [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (let)
   local +1:16 slot: PgPoolSlot (const)
@@ -47289,7 +47355,7 @@ function PgPool.dispatch(this: PgPool): i32 -> @nish.PgPool.dispatch [exported m
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.PgConnection.prepare nish.PgPool.connection nish.PgPool.dequeue nish.PgPool.slotAt nish.PgPoolSlot.push
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0 nish.PgPool.slotAt#0 nish.PgPool.dequeue#0 nish.PgPool.connection#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0 nish.PgPool.slotAt#0 nish.PgPool.dequeue#0 nish.PgPool.connection#0
   stackSites=0 stackLocals=0
   local -33:11 slots: PgPoolSlot[] (const)
   local -32:11 cap: i32 (const)
@@ -47321,7 +47387,7 @@ function PgPool.send(this: PgPool): boolean -> @nish.PgPool.send [exported metho
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.PgConnection.sync nish.PgPool.connection nish.PgPool.slotAt
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0 nish.PgPool.connection#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0 nish.PgPool.connection#0
   stackSites=0 stackLocals=0
   local -7:11 s: i32 (const)
   local -3:11 slot: PgPoolSlot | null (const)
@@ -47332,7 +47398,7 @@ function PgPool.send(this: PgPool): boolean -> @nish.PgPool.send [exported metho
   local +8:11 count: i32 (const)
 function PgPool.wanted(this: PgPool): i32 -> @nish.PgPool.wanted [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 slots: PgPoolSlot[] (const)
   local +1:14 s: i32 (let)
@@ -47341,18 +47407,19 @@ function PgPool.connect(this: PgPool, slot: i32, nonce: u8[]): void -> @nish.PgP
   sharedWrite: +0:5
   escaping: slot
   calls: nish.PgConnection.constructor nish.PgPool.slotAt nish_alloc_struct nish_panic
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.PgPool.slotAt#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.PgConnection.constructor#3
   stackSites=0 stackLocals=0
-  local -11:11 s: PgPoolSlot | null (const)
-  callee -11:34 PgPool.slotAt -> @nish.PgPool.slotAt
+  local -12:11 s: PgPoolSlot | null (const)
+  callee -12:34 PgPool.slotAt -> @nish.PgPool.slotAt
+  local -11:11 lifecycle: Machine<PgState, PgEvent, PgEffect> | null (const)
   local -4:11 carried: PgConfig | null (const)
   callee +0:14 new PgConnection -> @nish.PgConnection.constructor
 function PgPool.connection(this: PgPool, slot: i32): PgConnection -> @nish.PgPool.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=216
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=224
   escaping: slot
   calls: nish.PgPool.slotAt nish_panic
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.PgPool.slotAt#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.PgPool.slotAt#0
   stackSites=0 stackLocals=0
   local +0:11 s: PgPoolSlot | null (const)
   callee +0:34 PgPool.slotAt -> @nish.PgPool.slotAt
@@ -47362,7 +47429,7 @@ function PgPool.next(this: PgPool, slot: i32): i32 -> @nish.PgPool.next [exporte
   sharedWrite: +0:7
   escaping: slot
   calls: nish.PgConnection.next nish.PgPool.anyReady nish.PgPool.connection nish.PgPool.dequeue nish.PgPool.slotAt nish.PgPoolSlot.leading nish.PgPoolSlot.oldest nish.PgPoolSlot.pop nish.PgPoolSlot.push nish.PgPoolSlot.setLeading
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.PgPool.connection#0 nish.PgPool.slotAt#0 nish.PgPool.anyReady#0 nish.PgPool.dequeue#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.PgPool.connection#0 nish.PgPool.slotAt#0 nish.PgPool.anyReady#0 nish.PgPool.dequeue#0
   stackSites=0 stackLocals=0
   local -4:11 conn: PgConnection (const)
   callee -4:32 PgPool.connection -> @nish.PgPool.connection
@@ -47386,13 +47453,13 @@ function PgPool.next(this: PgPool, slot: i32): i32 -> @nish.PgPool.next [exporte
 function PgPool.slotAt(this: PgPool, slot: i32): PgPoolSlot | null -> @nish.PgPool.slotAt [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 slots: PgPoolSlot[] (const)
 function PgPool.dequeue(this: PgPool): i32 -> @nish.PgPool.dequeue [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 queue: i32[] (const)
   local -8:11 head: i32 (const)
@@ -47401,20 +47468,20 @@ function PgPool.dequeue(this: PgPool): i32 -> @nish.PgPool.dequeue [exported met
   local -1:11 after: i32 (const)
 function PgPool.anyReady(this: PgPool): boolean -> @nish.PgPool.anyReady [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 slot: PgPoolSlot (const)
 function PgPool.passwordWiped(this: PgPool): boolean -> @nish.PgPool.passwordWiped [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PgPassword.wiped
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 PgPassword.wiped -> @nish.PgPassword.wiped
 function PgPool.dispose(this: PgPool): void -> @nish.PgPool.dispose [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgPassword.wipe
   calls: nish.PgConnection.dispose nish.PgPassword.wipe
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 PgPassword.wipe -> @nish.PgPassword.wipe
   local +2:16 slot: PgPoolSlot (const)
@@ -47551,7 +47618,7 @@ function PgBatcher.takeDue(this: PgBatcher, conn: PgConnection, clock: PgBatchCl
   escaping: inFlight nowUs
   calls: nish.PgBatchClock.check nish.PgBatchClock.started nish.PgBatchClock.waiting nish.PgBatcher.take nish_panic
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.take#0
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgBatcher.take#1
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgBatcher.take#1
   pointer clock: size=120 writesThrough=true captured=false passedTo=nish.PgBatchClock.waiting#0 nish.PgBatchClock.check#0 nish.PgBatchClock.started#0
   stackSites=0 stackLocals=0
   callee +0:9 PgBatchClock.waiting -> @nish.PgBatchClock.waiting
@@ -47566,7 +47633,7 @@ function PgBatcher.take(this: PgBatcher, conn: PgConnection): i32 -> @nish.PgBat
   sharedWrite: +0:9
   calls: nish.PgBatchRun.reset nish.PgBatcher.bindKey nish.PgBatcher.grow nish.PgBatcher.sameKey nish.PgConnection.arrayEnd nish.PgConnection.arrayStart nish.PgConnection.bindCancel nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.bindStartBinary nish_panic
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.grow#0 nish.PgBatcher.sameKey#0 nish.PgBatcher.bindKey#0
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.bindStartBinary#0 nish.PgConnection.bindStart#0 nish.PgConnection.arrayStart#0 nish.PgConnection.bindCancel#0 nish.PgBatcher.bindKey#1 nish.PgConnection.bindCancel#0 nish.PgConnection.bindCancel#0 nish.PgConnection.arrayEnd#0 nish.PgConnection.bindEnd#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.bindStartBinary#0 nish.PgConnection.bindStart#0 nish.PgConnection.arrayStart#0 nish.PgConnection.bindCancel#0 nish.PgBatcher.bindKey#1 nish.PgConnection.bindCancel#0 nish.PgConnection.bindCancel#0 nish.PgConnection.arrayEnd#0 nish.PgConnection.bindEnd#0
   stackSites=0 stackLocals=0
   local -96:11 count: i32 (const)
   local -92:11 runs: PgBatchRun[] (const)
@@ -47638,7 +47705,7 @@ function PgBatcher.bindKey(this: PgBatcher, conn: PgConnection, q: i32): boolean
   escaping: q
   calls: nish.PgConnection.arrayElement nish.PgConnection.arrayInt
   pointer this: size=160 writesThrough=false captured=false
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.arrayInt#0 nish.PgConnection.arrayElement#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.arrayInt#0 nish.PgConnection.arrayElement#0
   stackSites=0 stackLocals=0
   local +0:13 ints: i64[] (const)
   callee +4:14 PgConnection.arrayInt -> @nish.PgConnection.arrayInt
@@ -47670,7 +47737,7 @@ function PgBatcher.row(this: PgBatcher, r: i32, conn: PgConnection): boolean -> 
   escaping: r
   calls: nish.PgBatcher.quietRun nish.PgConnection.binaryInt nish.PgConnection.int nish.PgConnection.isNull nish_arena_mark nish_arena_release
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.quietRun#0
-  pointer conn: size=216 writesThrough=false captured=false passedTo=nish.PgConnection.isNull#0 nish.PgConnection.binaryInt#0 nish.PgConnection.int#0
+  pointer conn: size=224 writesThrough=false captured=false passedTo=nish.PgConnection.isNull#0 nish.PgConnection.binaryInt#0 nish.PgConnection.int#0
   stackSites=0 stackLocals=0
   local -17:11 run: PgBatchRun | null (const)
   callee -17:36 PgBatcher.quietRun -> @nish.PgBatcher.quietRun
@@ -48134,6 +48201,114 @@ function scramSha256ServerSignature(saltedPassword: Secret<u8[]>, authMessage: u
   pointer authMessage: size=0 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.32.nish.scramServerSignatureExposed#1
   stackSites=0 stackLocals=0
   callee +0:3 exposeWith<u8[], u8[], u8[], scramServerSignatureExposed> -> @nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.32.nish.scramServerSignatureExposed
+module std/fsm.ts [package nish]
+const FSM_MAX_CELLS: i64 = 65535
+const FSM_NONE: u32 = 4294967295
+struct Machine<PgState, PgEvent, PgEffect> (class) size=56 align=8 exported
+  field initial: PgState index=0 offset=0 readonly
+  field stateCount: i32 index=1 offset=4 readonly
+  field eventCount: i32 index=2 offset=8 readonly
+  field matrix: u32[] index=3 offset=16 readonly
+  field stateAt: PgState[] index=4 offset=24 readonly
+  field effectAt: PgEffect[] index=5 offset=32 readonly
+  field masks: u64[] index=6 offset=40 readonly
+  field firstEffect: PgEffect index=7 offset=48 readonly
+  constructor -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.constructor
+  method step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  method next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+  method effect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect
+  method can -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can
+  method validEventsMask -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.validEventsMask
+struct FsmRule<PgState, PgEvent, PgEffect> (interface) size=16 align=4 exported
+  field from: PgState index=0 offset=0
+  field event: PgEvent index=1 offset=4
+  field to: PgState index=2 offset=8
+  field effect: PgEffect index=3 offset=12
+function hasUnreachable(matrix: u32[], events: u32, start: u32, seen: boolean[]): boolean -> @nish.hasUnreachable
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: start
+  calls: nish_arena_mark nish_arena_release nish_array_grow
+  pointer matrix: size=0 writesThrough=false captured=false
+  pointer seen: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -2:9 queue: u32[] (const)
+  local +2:12 head: u32 (let)
+  local +3:11 row: u32 (const)
+  local +4:14 e: u32 (let)
+  local +5:13 i: u32 (const)
+  local +6:13 cell: u32 (const)
+  local +7:13 to: u32 (const)
+function Machine<PgState, PgEvent, PgEffect>.constructor(this: Machine<PgState, PgEvent, PgEffect>, initial: PgState, stateCount: i32, eventCount: i32, matrix: u32[], stateAt: PgState[], effectAt: PgEffect[], masks: u64[], firstEffect: PgEffect): void -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: effectAt eventCount firstEffect initial masks matrix stateAt stateCount
+  pointer this: size=56 writesThrough=true captured=false
+  pointer matrix: size=0 writesThrough=true captured=true
+  pointer stateAt: size=0 writesThrough=true captured=true
+  pointer effectAt: size=0 writesThrough=true captured=true
+  pointer masks: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function Machine<PgState, PgEvent, PgEffect>.step(this: Machine<PgState, PgEvent, PgEffect>, state: PgState, event: PgEvent): Result<u32, FsmStepError> -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=12
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=3 stackLocals=0
+  local +0:11 matrix: u32[] (const)
+  local +3:11 i: u32 (const)
+  local +7:11 cell: u32 (const)
+function Machine<PgState, PgEvent, PgEffect>.next(this: Machine<PgState, PgEvent, PgEffect>, move: u32): PgState -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 stateAt: PgState[] (const)
+  local +1:11 i: u32 (const)
+function Machine<PgState, PgEvent, PgEffect>.effect(this: Machine<PgState, PgEvent, PgEffect>, move: u32): PgEffect -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.effect [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 effectAt: PgEffect[] (const)
+  local +1:11 i: u32 (const)
+function Machine<PgState, PgEvent, PgEffect>.can(this: Machine<PgState, PgEvent, PgEffect>, state: PgState, event: PgEvent): boolean -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.can [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 matrix: u32[] (const)
+  local +2:11 i: u32 (const)
+function Machine<PgState, PgEvent, PgEffect>.validEventsMask(this: Machine<PgState, PgEvent, PgEffect>, state: PgState): u64 -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.validEventsMask [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 masks: u64[] (const)
+  local +1:11 i: integer<0, 5> (const)
+function fsmBuild<PgState, PgEvent, PgEffect>(rules: readonly FsmRule<PgState, PgEvent, PgEffect>[], initial: PgState, allowUnreachable: boolean): Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError> -> @nish.fsmBuild$en$PgState$en$PgEvent$en$PgEffect [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: +0:3
+  escaping: initial
+  calls: nish.Machine$en$PgState$en$PgEvent$en$PgEffect.constructor nish.hasUnreachable nish_alloc_struct nish_array_grow
+  pointer rules: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -14:9 first: FsmRule<PgState, PgEvent, PgEffect> (const)
+  local -13:9 firstEffect: PgEffect (const)
+  local -12:9 states: i32 (const)
+  local -11:9 events: i32 (const)
+  local -10:9 product: i64 (const)
+  local -6:9 cells: i32 (const)
+  local -1:9 matrix: u32[] (const)
+  local +1:9 stateAt: PgState[] (const)
+  local +2:12 i: i32 (let)
+  local +5:9 effectAt: PgEffect[] (const)
+  local +6:9 effectNumber: i32[] (const)
+  local +8:9 masks: u64[] (const)
+  local +9:14 rule: FsmRule<PgState, PgEvent, PgEffect> (const)
+  local +10:11 from: integer<0, 5> (const)
+  local +11:11 event: integer<0, 6> (const)
+  local +12:11 to: integer<0, 5> (const)
+  local +13:11 effect: integer<0, 6> (const)
+  local +14:11 i: u32 (const)
+  local +25:11 known: i32 (const)
+  local +26:11 number: i32 (const)
+  local +39:11 seen: boolean[] (const)
+  callee +40:9 hasUnreachable -> @nish.hasUnreachable
+  callee +44:13 new Machine<PgState, PgEvent, PgEffect> -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.constructor
 module std/failure.ts [package nish]
 const CHAIN_LIMIT: i32 = 64
 const TRUNCATED: string = "(cause chain truncated)"
@@ -48623,7 +48798,7 @@ function PgCarrier.constructor(this: PgCarrier, limits: PgCarrierLimits, pool: P
   calls: nish.HttpHandler.watch nish.PgCarrierExecution.constructor nish.PgCarrierQuery.constructor nish.PgCarrierSlot.constructor nish.PgPool.carryTls nish.PgPool.settings nish.pgCarrierFault nish.pgCarrierTrust nish.pgSslRequest nish_alloc_struct nish_array_grow nish_net_address nish_panic nish_poll_create
   pointer this: size=248 writesThrough=true captured=false
   pointer limits: size=16 writesThrough=false captured=false passedTo=nish.pgCarrierFault#0
-  pointer pool: size=96 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgPool.carryTls#0
+  pointer pool: size=104 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgPool.carryTls#0
   pointer target: size=32 writesThrough=false captured=false passedTo=nish.pgCarrierFault#2
   pointer handler: size=368 writesThrough=true captured=true passedTo=nish.HttpHandler.watch#0
   pointer trust: size=8 writesThrough=true captured=true
@@ -48721,7 +48896,7 @@ function PgCarrier.request(this: PgCarrier): HttpRequest -> @nish.PgCarrier.requ
   callee +0:41 PgCarrier.queryAt -> @nish.PgCarrier.queryAt
   local +1:11 req: HttpRequest | null (const)
 function PgCarrier.connection(this: PgCarrier): PgConnection -> @nish.PgCarrier.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=216
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=224
   calls: nish_panic
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -48846,7 +49021,7 @@ function PgCarrier.serviceTls(this: PgCarrier, slot: PgCarrierSlot, fd: i32, con
   calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.failTls nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space nish.pgCarrierTlsStart nish_net_read nish_panic_slice
   pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.fail#0 nish.PgCarrier.fail#0 nish.PgCarrier.fail#0 nish.PgCarrier.failTls#0 nish.PgCarrier.fail#0 nish.PgCarrier.advanceTls#0
   pointer slot: size=48 writesThrough=true captured=false passedTo=nish.PgCarrier.fail#1 nish.PgCarrier.fail#1 nish.PgCarrier.fail#1 nish.PgCarrier.failTls#1 nish.PgCarrier.fail#1 nish.PgCarrier.advanceTls#1
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgCarrier.advanceTls#3
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgCarrier.advanceTls#3
   stackSites=0 stackLocals=0
   local -5:13 answer: u8[] (const)
   callee -3:9 PgCarrier.fail -> @nish.PgCarrier.fail
@@ -48873,7 +49048,7 @@ function PgCarrier.advanceTls(this: PgCarrier, slot: PgCarrierSlot, tls: TlsReco
   pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.failTls#0 nish.PgCarrier.fail#0 nish.PgCarrier.failTls#0
   pointer slot: size=48 writesThrough=true captured=false passedTo=nish.PgCarrier.failTls#1 nish.PgCarrier.fail#1 nish.PgCarrier.failTls#1
   pointer tls: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.interest#0 nish.TlsRecordClient.reject#0 nish.TlsRecordClient.authenticate#0 nish.TlsRecordClient.authenticate#0 nish.TlsRecordClient.failure#0 nish.TlsRecordClient.read#0 nish.TlsRecordClient.failure#0
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0 nish.PgConnection.inputBuffer#0 nish.PgConnection.inputEnd#0 nish.PgConnection.received#0 nish.PgConnection.inputRoom#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.inputRoom#0 nish.PgConnection.inputBuffer#0 nish.PgConnection.inputEnd#0 nish.PgConnection.received#0 nish.PgConnection.inputRoom#0
   stackSites=0 stackLocals=0
   callee -20:10 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
   local -19:13 trust: TlsClientTrust | null (const)
@@ -48951,7 +49126,7 @@ function PgCarrier.routePlain(this: PgCarrier, slot: PgCarrierSlot, held: PgCarr
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.PgCarrier.announce#0 nish.PgCarrier.announce#0 nish.PgCarrier.mapRemove#0 nish.PgCarrier.final#0 nish.PgCarrier.mapRemove#0 nish.PgCarrier.final#0
   pointer slot: size=48 writesThrough=false captured=false
   pointer held: size=24 writesThrough=true captured=false passedTo=nish.PgCarrier.announce#1 nish.PgCarrier.announce#1 nish.PgCarrier.final#1 nish.PgCarrier.final#1
-  pointer conn: size=216 writesThrough=false captured=false
+  pointer conn: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -4:7 PgCarrier.announce -> @nish.PgCarrier.announce
   callee +1:7 PgCarrier.announce -> @nish.PgCarrier.announce
@@ -48968,7 +49143,7 @@ function PgCarrier.routeBatch(this: PgCarrier, slot: PgCarrierSlot, exec: PgCarr
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.PgCarrier.batcher#0 nish.PgCarrier.mapRemove#0 nish.PgCarrier.freeExecution#0 nish.PgCarrier.startDrain#0 nish.PgCarrier.startDrain#0 nish.PgCarrier.mapRemove#0 nish.PgCarrier.freeExecution#0 nish.PgCarrier.startDrain#0
   pointer slot: size=48 writesThrough=false captured=false
   pointer exec: size=16 writesThrough=true captured=true passedTo=nish.PgCarrier.freeExecution#1 nish.PgCarrier.freeExecution#1
-  pointer conn: size=216 writesThrough=false captured=false passedTo=nish.PgBatcher.row#2
+  pointer conn: size=224 writesThrough=false captured=false passedTo=nish.PgBatcher.row#2
   stackSites=0 stackLocals=0
   local -13:11 id: i32 (const)
   local -12:11 batch: PgCarrierBatch | null (const)
@@ -49086,7 +49261,7 @@ function PgCarrier.pending(this: PgCarrier, slot: PgCarrierSlot, conn: PgConnect
   calls: nish.PgConnection.outputEnd nish.PgConnection.outputStart
   pointer this: size=248 writesThrough=false captured=false
   pointer slot: size=48 writesThrough=false captured=false
-  pointer conn: size=216 writesThrough=false captured=false passedTo=nish.PgConnection.outputEnd#0 nish.PgConnection.outputStart#0
+  pointer conn: size=224 writesThrough=false captured=false passedTo=nish.PgConnection.outputEnd#0 nish.PgConnection.outputStart#0
   stackSites=0 stackLocals=0
   local +0:11 phase: i32 (const)
   local +4:11 tls: TlsRecordClient | null (const)
@@ -49099,7 +49274,7 @@ function PgCarrier.flushSlot(this: PgCarrier, slot: PgCarrierSlot, conn: PgConne
   calls: nish.PgCarrier.flush nish.PgCarrier.flushTls nish.PgConnection.outputBuffer nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.sent nish.TlsRecordClient.write nish_net_write nish_panic_slice
   pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.flush#0 nish.PgCarrier.flushTls#0
   pointer slot: size=48 writesThrough=true captured=false
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgCarrier.flush#1 nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgCarrier.flush#1 nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
   stackSites=0 stackLocals=0
   local -18:11 phase: i32 (const)
   callee -16:14 PgCarrier.flush -> @nish.PgCarrier.flush
@@ -49135,7 +49310,7 @@ function PgCarrier.flush(this: PgCarrier, conn: PgConnection, fd: i32): i32 -> @
   sharedWrite: via nish_net_write
   calls: nish.PgConnection.outputBuffer nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.sent nish_net_write nish_panic_slice
   pointer this: size=248 writesThrough=false captured=false
-  pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
+  pointer conn: size=224 writesThrough=true captured=false passedTo=nish.PgConnection.outputStart#0 nish.PgConnection.outputEnd#0 nish.PgConnection.outputBuffer#0 nish.PgConnection.sent#0
   stackSites=0 stackLocals=0
   local +0:13 start: i32 (const)
   callee +0:26 PgConnection.outputStart -> @nish.PgConnection.outputStart
@@ -49289,7 +49464,7 @@ function pgCarrierFault(limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
   sharedWrite: via nish_net_address
   calls: nish.PgPool.settings nish_net_address
   pointer limits: size=16 writesThrough=false captured=false
-  pointer pool: size=96 writesThrough=false captured=false passedTo=nish.PgPool.settings#0 nish.PgPool.settings#0
+  pointer pool: size=104 writesThrough=false captured=false passedTo=nish.PgPool.settings#0 nish.PgPool.settings#0
   pointer target: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:7 PgPool.settings -> @nish.PgPool.settings
@@ -49299,7 +49474,7 @@ function openPgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, 
   sharedWrite: via nish.pgCarrierFault
   calls: nish.PgCarrier.constructor nish.PgPool.settings nish.pgCarrierFault nish.pgCarrierTryTrust nish_alloc_struct nish_poll_create nish_str_concat nish_str_from_i32
   pointer limits: size=16 writesThrough=false captured=false passedTo=nish.pgCarrierFault#0 nish.PgCarrier.constructor#1
-  pointer pool: size=96 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgCarrier.constructor#2
+  pointer pool: size=104 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgCarrier.constructor#2
   pointer target: size=32 writesThrough=false captured=false passedTo=nish.pgCarrierFault#2 nish.PgCarrier.constructor#3
   pointer handler: size=368 writesThrough=true captured=true passedTo=nish.PgCarrier.constructor#4
   stackSites=0 stackLocals=0
