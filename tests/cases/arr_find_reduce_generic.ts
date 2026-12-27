@@ -1,7 +1,8 @@
 // A generic body is checked once per instantiation, so the same `find` and
 // `reduce` are written once and called with another template each time: the one
 // for a scalar, for a string, and for records stored inline. A body that takes
-// a function is checked once per function it is handed, the same way.
+// a function is checked once per function it is handed, the same way, and
+// searches scalars: over inline records `find` takes an arrow only.
 interface P {
   x: i32
 }
@@ -19,14 +20,11 @@ const last = <T>(xs: T[], start: T): T => xs.reduce((a, v) => v, start)
 
 const count = <T>(xs: T[], start: i32): i32 => xs.reduce((n, x) => n + 1, start)
 
-const search = (ps: readonly P[], pred: (p: P) => boolean): i32 => {
-  const hit = ps.find(pred)
-  return hit === undefined ? -1 : hit.x
-}
+const search = (xs: readonly i32[], pred: (x: i32) => boolean): i32 => xs.find(pred) ?? -1
 
 const fold = (xs: i32[], step: (a: i32, x: i32) => i32): i32 => xs.reduce(step, 1)
 
-const isTwo = (p: P): boolean => p.x === 2
+const isTwo = (x: i32): boolean => x === 2
 
 export const main = (): number => {
   const ints: i32[] = [1, 2, 3]
@@ -38,13 +36,14 @@ export const main = (): number => {
   const none: P = { x: -7 }
   const other: P = { x: -7 }
   const empty: P[] = []
+  const nothing: i32[] = []
   console.log(`${first(ints, 0)} ${first(floats, 0)} ${first(words, "")}`)
   console.log(`${first(ps, none).x} ${first(empty, other).x}`)
   console.log(`${has(ints)} ${has(floats)} ${has(words)} ${has(ps)} ${has(empty)}`)
   console.log(`${last(ints, 0)} ${last(floats, 0)}`)
   console.log(`${count(ints, 0)} ${count(floats, 0)} ${count(words, 0)} ${count(ps, 0)} ${count(empty, 0)}`)
   const want: i32 = 3
-  console.log(`${search(ps, isTwo)} ${search(ps, (p) => p.x === want)} ${search(empty, isTwo)}`)
+  console.log(`${search(ints, isTwo)} ${search(ints, (x) => x === want)} ${search(nothing, isTwo)}`)
   console.log(`${fold(ints, (a, x) => a * x)} ${fold(ints, (a, x) => a - x)}`)
   return 0
 }

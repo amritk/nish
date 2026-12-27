@@ -790,12 +790,13 @@ const inlineCallWrite = (ctx: CheckContext, call: Node, elem: string): string =>
   const offset = callee === null || callee.owner === null ? 0 : 1
   let i = 0
   while (i < args.length) {
+    const arg = args[i]
     const at = i + offset
     const param: i32 = callee !== null && at < callee.paramTypes.length ? callee.paramTypes[at] : -1
-    if (handsInline(ctx, args[i], param, elem)) {
+    if (handsInline(ctx, arg, param, elem)) {
       return method !== "" && i === 0
         ? `calls \`${spelled}\``
-        : `calls \`${spelled}\` with \`${ctx.textOf(args[i])}\`, which may be or hold the array`
+        : `calls \`${spelled}\` with \`${ctx.textOf(arg)}\`, which may be or hold the array`
     }
     i = i + 1
   }
@@ -2720,15 +2721,21 @@ class RefWalk {
     }
     const sources: Node[] = []
     elementSources(this.program, this.table, target.children[0], sources)
+    let what = ""
+    let moved: Node | null = null
     for (const source of sources) {
-      const what = this.mutationOf(node.children[1], this.sourceOf(source))
-      if (what !== "") {
-        this.report(
-          target,
-          `\`${what}\` runs after this names an element of \`${rootText(this.program, this.table, source)}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
-        )
-        return
+      if (moved === null) {
+        what = this.mutationOf(node.children[1], this.sourceOf(source))
+        if (what !== "") {
+          moved = source
+        }
       }
+    }
+    if (moved !== null) {
+      this.report(
+        target,
+        `\`${what}\` runs after this names an element of \`${rootText(this.program, this.table, moved)}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
+      )
     }
   }
 
