@@ -1732,30 +1732,30 @@ function PgConnection.dispatch(this: PgConnection, type: i32, body: i32, end: i3
   local +26:13 nameEnd: i32 (const)
   callee +26:28 pgFind -> @nish.pgFind
   callee +27:51 pgBytesAre -> @nish.pgBytesAre
-  callee +36:9 pgAuthenticating -> @nish.pgAuthenticating
-  callee +37:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee +42:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +44:25 getI32BE -> @nish.getI32BE
-  callee +50:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +52:13 status: i32 (const)
-  callee +54:16 PgConnection.fail -> @nish.PgConnection.fail
-  local +58:15 moved: Result<u32, FsmStepError> (const)
-  callee +58:23 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
-  callee +60:18 PgConnection.fail -> @nish.PgConnection.fail
-  callee +62:22 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
-  local +65:13 inFlight: i32 (const)
-  callee +67:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +75:14 PgConnection.fail -> @nish.PgConnection.fail
-  callee +78:14 PgConnection.readRow -> @nish.PgConnection.readRow
-  callee +82:23 pgFind -> @nish.pgFind
-  callee +83:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +92:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +100:44 PgConnection.fail -> @nish.PgConnection.fail
-  callee +104:80 getU16BE -> @nish.getU16BE
-  callee +105:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +110:14 PgConnection.readDescription -> @nish.PgConnection.readDescription
-  callee +115:16 PgConnection.fail -> @nish.PgConnection.fail
-  callee +120:12 PgConnection.fail -> @nish.PgConnection.fail
+  callee +39:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +41:25 getI32BE -> @nish.getI32BE
+  callee +47:11 pgAuthenticating -> @nish.pgAuthenticating
+  callee +48:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +51:16 PgConnection.fail -> @nish.PgConnection.fail
+  local +53:13 status: i32 (const)
+  callee +55:16 PgConnection.fail -> @nish.PgConnection.fail
+  local +59:15 moved: Result<u32, FsmStepError> (const)
+  callee +59:23 Machine<PgState, PgEvent, PgEffect>.step -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.step
+  callee +61:18 PgConnection.fail -> @nish.PgConnection.fail
+  callee +63:22 Machine<PgState, PgEvent, PgEffect>.next -> @nish.Machine$en$PgState$en$PgEvent$en$PgEffect.next
+  local +66:13 inFlight: i32 (const)
+  callee +68:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +76:14 PgConnection.fail -> @nish.PgConnection.fail
+  callee +79:14 PgConnection.readRow -> @nish.PgConnection.readRow
+  callee +83:23 pgFind -> @nish.pgFind
+  callee +84:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +93:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +101:44 PgConnection.fail -> @nish.PgConnection.fail
+  callee +105:80 getU16BE -> @nish.getU16BE
+  callee +106:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +111:14 PgConnection.readDescription -> @nish.PgConnection.readDescription
+  callee +116:16 PgConnection.fail -> @nish.PgConnection.fail
+  callee +121:12 PgConnection.fail -> @nish.PgConnection.fail
 function PgConnection.reserveColumns(this: PgConnection, n: i32): void -> @nish.PgConnection.reserveColumns [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
