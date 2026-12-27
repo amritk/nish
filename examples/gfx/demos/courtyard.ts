@@ -16,6 +16,7 @@
 //   --frame-ms MS  step every frame by MS milliseconds, more than 0 up to 1000
 //   --held         after the --bench line, print a JSON line of the objects
 //                  drawn, the camera's pose and the spheres
+//   --held-each    print that line after every frame too, `each ` first
 //   --grid         after the run, print the last frame as a 64 by 36 grid
 //                  of each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --rgba         after the run, print the last frame's RGBA bytes as one
@@ -102,6 +103,12 @@ const rgbaOf = (pixels: u8[]): string => {
   return parts.join("")
 }
 
+/** A frame of the courtyard with `--held-each`: its line follows it. */
+const heldFrame = (alpha: f64): void => {
+  courtyardRunFrame(alpha)
+  console.log(`each ${courtyardRunHeldLine()}`)
+}
+
 /** Runs the courtyard on the harness: its flags and this demo's, the loop, then the --bench line, the --held line and, with --grid, the grid. */
 export const main = (): i32 => {
   const args = argv
@@ -113,6 +120,7 @@ export const main = (): i32 => {
   let grid: boolean = false
   let rgba: boolean = false
   let held: boolean = false
+  let each: boolean = false
   let value: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
     const flag = args[i]
@@ -124,6 +132,8 @@ export const main = (): i32 => {
       rgba = true
     } else if (flag === "--held") {
       held = true
+    } else if (flag === "--held-each") {
+      each = true
     } else if (flag === "--cull-off") {
       courtyardCulling(false)
     } else if (flag === "--play") {
@@ -141,7 +151,7 @@ export const main = (): i32 => {
     }
   }
   hudSetup(demoHud())
-  const app = new App(courtyardRunFrame)
+  const app = new App(each ? heldFrame : courtyardRunFrame)
   app.update = courtyardRunUpdate
   app.setup = courtyardRunSetup
   app.scene = courtyardRunScene

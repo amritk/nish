@@ -260,6 +260,20 @@ fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
 }
 @fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
   let layer = i32(in.matter.x + 0.5);
+  let flat = normalize(in.normal);
+  let eye = frame[8].xyz - in.place;
+  let far = length(eye);
+  let toEye = eye / far;
+  let clear = reflect(-toEye, flat);
+  // Every slope over the screen is taken here, before the loop of reads: pixels
+  // go round it a different number of times, and a slope taken after that may
+  // depend on which other pixels a device shades beside this one. So gfxBump
+  // gives the two ways a bump tilts the normal, and the texel is put in below.
+  let spread = min(max(length(dpdx(clear)), length(dpdy(clear))), 1.0);
+  let towardU = gfxBump(flat, in.place, in.uv, vec3<f32>(1.0, 0.5, 1.0));
+  let towardV = gfxBump(flat, in.place, in.uv, vec3<f32>(0.5, 1.0, 1.0));
+  let alongU = towardU / dot(towardU, flat) - flat;
+  let alongV = towardV / dot(towardV, flat) - flat;
   // Up to four reads along the way the picture is squeezed the most, as many as
   // the slant asks for, at a level this works out: what a sampler does at a
   // steep angle differs between drivers.
@@ -279,14 +293,9 @@ fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
     picture += textureSampleLevel(colours, repeating, uv, layer, level) * part;
     bump += textureSampleLevel(bumps, repeating, uv, layer, level) * part;
   }
-  let flat = normalize(in.normal);
-  let normal = gfxBump(flat, in.place, in.uv, bump.xyz);
-  let eye = frame[8].xyz - in.place;
-  let far = length(eye);
-  let toEye = eye / far;
+  let tilt = bump.xyz * 2.0 - 1.0;
+  let normal = normalize(alongU * tilt.x + alongV * tilt.y + flat * tilt.z);
   let metal = in.matter.y;
-  let clear = reflect(-toEye, flat);
-  let spread = min(max(length(dpdx(clear)), length(dpdy(clear))), 1.0);
   let rough = clamp(picture.a * in.matter.z, 0.08, 1.0);
   // A light's reflection is never sharper than a pixel, or on a small ball it is
   // one pixel that comes and goes, and the glow around it with it.

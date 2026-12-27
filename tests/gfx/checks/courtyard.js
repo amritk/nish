@@ -15,7 +15,7 @@
 // Last, the input: --play pushes mouse and finger events, and the --held line
 // says where the camera is going and which spheres were chosen.
 //
-// The kit's budget: one link and one for each of COPIES, one browser
+// The kit's budget: one link, one for QUICK and one for each of COPIES, one browser
 // compare, and every run within its frame limit.
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -131,6 +131,12 @@ const PROBES = {
   },
 }
 
+/**
+ * How many times rougher a frame whose edges are left as steps is, from pixel to
+ * pixel, than the smoothed one: 9.94 against 8.64 on lavapipe, 1.15 times.
+ */
+const ROUGHER = 1.07
+
 // Each copy: the part it loses, what is done to it, the file and the edits.
 // The first five lose the part PROBES names. `also` is what else must be seen
 // of a copy: what it does, whether it does, and what was measured.
@@ -157,7 +163,9 @@ const COPIES = [
     name: "bumps",
     what: "its bumps left out",
     target: SCENE,
-    edits: [["let normal = gfxBump(flat, in.place, in.uv, bump.xyz);", "let normal = flat;"]],
+    edits: [
+      ["let normal = normalize(alongU * tilt.x + alongV * tilt.y + flat * tilt.z);", "let normal = flat;"],
+    ],
   },
   {
     name: "light",
@@ -195,6 +203,16 @@ const COPIES = [
     // The lamps left off an object are those too far to light any of it, so
     // looking at them all changes no pixel. A device may round one by a step.
     also: ({ mean }) => ["draws the picture of those within reach", mean < LAMPS_APART, `mean ${mean}`],
+  },
+  {
+    name: "smoothing",
+    what: "its edges left as steps",
+    target: SCENE,
+    edits: [["if (step > 0.06) {", "if (step > 9.0) {"]],
+    also: ({ frame, own }) => {
+      const [steps, smoothed] = [frame, own.frame].map((f) => roughIn(f, [0, 0, 320, 180], brightness))
+      return ["changes more from pixel to pixel", steps > smoothed * ROUGHER, `${steps} against ${smoothed}`]
+    },
   },
   {
     name: "culling",
@@ -253,15 +271,18 @@ const DRAG = [
   [3, 2, 0, 200, 30],
   [4, 3, 0, 0, -120],
 ]
-/** Where the camera is after DRAG: an event a frame, or all of it in the frame `every`. */
-const eased = (exe, kit, every, frames, ms) =>
-  smallFor(
+/** Where the camera is at each frame of DRAG and after it: an event a frame, or all of it in the frame `every`. */
+const easedEach = (exe, kit, every, frames, ms) =>
+  smallEach(
     exe,
     kit,
     frames,
     ms,
     DRAG.map(([frame, ...rest]) => [every ?? frame, ...rest])
   )
+
+/** The last of `easedEach`'s lines, or null. */
+const eased = (...args) => easedEach(...args).at(-1) ?? null
 
 // What sits where at the first pose, in pixels of the 320x180 frame: the
 // middle sphere, the wall well above every sphere, and a floor's stretch.
@@ -591,6 +612,13 @@ const lineOf = (ran, first) => {
 /** The --held line a run printed, or null. */
 const held = (ran) => lineOf(ran, "ready")
 
+/** The --held-each lines a run printed: one after each frame, the first at 0. */
+const heldEach = (ran) =>
+  (ran?.stdout ?? "")
+    .split("\n")
+    .filter((l) => l.startsWith("each "))
+    .map((l) => JSON.parse(l.slice(5)))
+
 /** The harness's line a run printed, or null. */
 const benched = (ran) => lineOf(ran, "demo")
 
@@ -622,6 +650,19 @@ const distance = (a, b) => {
     }
   }
   return { mean: sum / ((a.length / 4) * 3), far: far / (a.length / 4) }
+}
+
+/** Which pixels of two RGBA frames of SIZE differ: how many, by how much at most, and where that is. */
+const furthest = (a, b) => {
+  let [pixels, most, at] = [0, 0, 0]
+  for (let i = 0; i < Math.min(a.length, b.length); i += 4) {
+    const d = Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c])))
+    pixels += d > 0 ? 1 : 0
+    if (d > most) {
+      ;[most, at] = [d, i / 4]
+    }
+  }
+  return { pixels, most, x: at % 320, y: Math.floor(at / 320) }
 }
 
 /** The grid lines a run printed: every line of `r,g,b` cells. */
@@ -714,15 +755,16 @@ const broken = (frame) =>
     .map(([name, probe]) => [name, probe.of(frame)])
     .filter(([name, value]) => !PROBES[name].keeps(value))
 
-/** Whether the camera is put behind its goal and gets there, and what it measured. */
+/** Whether the camera is put behind its goal and gets there, what it measured, and the pose after six frames of 50 ms. */
 const easesIn = (exe, kit) => {
   const early = eased(exe, kit, null, 6, 16)
-  const late = eased(exe, kit, null, 24, 50)
+  const lates = easedEach(exe, kit, null, 24, 50)
+  const late = lates.at(-1) ?? null
   // A sixtieth of a second a frame: two frames after the wheel the camera has
   // most of the way to go. Twenty frames of 50 ms after it, it is there.
   const behind = early !== null && apart(early.pose, early.goal) > 0.5
   const there = late !== null && apart(late.pose, late.goal) < 0.01
-  return { behind, there, shown: JSON.stringify({ early, late }) }
+  return { behind, there, sixth: lates[5] ?? null, shown: JSON.stringify({ early, late }) }
 }
 
 /** How far apart the camera is after the same half second at 60 frames a second and at 30. */
@@ -736,12 +778,12 @@ const ratesApart = (exe, kit) => {
 // The pose one half second in: 0.00003 apart eased by the second, 0.2 by the frame.
 const RATES_APART = 0.01
 
-/** The held line after `frames` frames of `ms` with `events` pushed, in a picture of `size`. */
-const playedFor = (exe, kit, frames, ms, events, size = SIZE) =>
-  held(
+/** The held line after each of `frames` frames of `ms` with `events` pushed, in a picture of `size`: an empty array when the run failed, or stopped short. */
+const playedEach = (exe, kit, frames, ms, events, size = SIZE) => {
+  const lines = heldEach(
     kit.run(exe, [
       ...size,
-      "--held",
+      "--held-each",
       "--frames",
       String(kit.frames(frames)),
       "--frame-ms",
@@ -749,15 +791,17 @@ const playedFor = (exe, kit, frames, ms, events, size = SIZE) =>
       ...(events.length === 0 ? [] : ["--play", events.join()]),
     ])
   )
+  return lines.length === frames ? lines : []
+}
 
 /**
- * `playedFor` in a picture a tenth as wide and high, with the events' pixels a
+ * `playedEach` in a picture a tenth as wide and high, with the events' pixels a
  * tenth as well, for a run that reads the camera and no pixel: a drag turns it
  * by its share of the picture, and a small one is drawn in half the time. An
  * event's pixel is whole, so what is given here is a multiple of ten.
  */
-const smallFor = (exe, kit, frames, ms, events) =>
-  playedFor(
+const smallEach = (exe, kit, frames, ms, events) =>
+  playedEach(
     exe,
     kit,
     frames,
@@ -768,6 +812,9 @@ const smallFor = (exe, kit, frames, ms, events) =>
     SMALL
   )
 
+/** The last of `smallEach`'s lines, or null. */
+const smallFor = (...args) => smallEach(...args).at(-1) ?? null
+
 /** A drag of `down` pixels, then the wheel by `wheel`, which is positive towards the person and backs away. */
 const pulled = (down, wheel) => [
   [1, 0, 0, 100, 0],
@@ -777,10 +824,9 @@ const pulled = (down, wheel) => [
 ]
 
 /** What the camera may not do, whatever the input and however long a frame takes. */
-const cameraChecks = (helpers, kit, exe) => {
+const cameraChecks = (helpers, kit, exe, longest) => {
   const { check } = helpers
   const long = eased(exe, kit, null, 6, 1000)
-  const longest = eased(exe, kit, null, 6, 50)
   check(
     "gfx: a frame of a second moves the courtyard's camera as one of 50 ms does",
     long !== null && longest !== null && apart(long.pose, longest.pose) === 0,
@@ -802,8 +848,10 @@ const cameraChecks = (helpers, kit, exe) => {
 
   // It turns 0.09 of a radian a second, which fades in over the first one. A
   // drag that has just ended is left alone for three.
-  const alone = smallFor(exe, kit, 100, 50, [])
-  const [soon, before, after] = [10, 55, 105].map((frames) => smallFor(exe, kit, frames, 50, pulled(0, 0)))
+  const left = smallEach(exe, kit, 100, 50, [])
+  const alone = left.at(-1) ?? null
+  const dragged = smallEach(exe, kit, 105, 50, pulled(0, 0))
+  const [soon, before, after] = [10, 55, 105].map((frames) => dragged[frames - 1] ?? null)
   const turned = (from, to) => (from === null || to === null ? Number.NaN : to.goal[0] - from.goal[0])
   check(
     "gfx: the courtyard's camera turns by itself from the start, and again three seconds after a drag",
@@ -814,7 +862,7 @@ const cameraChecks = (helpers, kit, exe) => {
     JSON.stringify({ alone, soon, before, after })
   )
   // Each is over within frame 60, on the wall: no frame ends with one going on.
-  const quiet = smallFor(exe, kit, 61, 50, [])
+  const quiet = left[60] ?? null
   for (const [name, ...events] of [
     ["click", [60, 0, 0, ...WALL], [60, 2, 0, ...WALL]],
     ["tap", [60, 4, 0, ...WALL], [60, 6, 0, ...WALL]],
@@ -846,7 +894,7 @@ const copyChecks = (helpers, kit, env, own) => {
       continue
     }
     const part = PROBES[name] === undefined ? "" : name
-    const apartFromOwn = distance(frame, own.whole)
+    const apartFromOwn = distance(frame, own.frame)
     check(
       part === ""
         ? `${said} keeps every part of the picture`
@@ -867,67 +915,124 @@ const copyChecks = (helpers, kit, env, own) => {
       )
     }
     if (also !== undefined) {
-      const [does, holds, detail] = also({ h, own, exe, kit, ...apartFromOwn })
+      const [does, holds, detail] = also({ h, frame, own, exe, kit, ...apartFromOwn })
       check(`${said} ${does}`, holds, detail)
     }
   }
 }
 
-/** What the mouse and the fingers do, by the --held line. */
+/** How many frames of 16 ms a case of input has to itself. Its events are in the first five. */
+const TURN = 6
+
+/**
+ * Cases of input played one after another in one run, TURN frames each.
+ *
+ * @returns every frame's line, and for each case by name the `line` after its
+ *   last frame (null when the run failed) and the one it began `from`
+ */
+const playedInTurn = (exe, kit, cases) => {
+  const events = cases.flatMap(([, own], turn) =>
+    own.map(([frame, ...rest]) => [turn * TURN + frame, ...rest])
+  )
+  const lines = playedEach(exe, kit, cases.length * TURN, 16, events)
+  const first = { goal: POSE, chosen: 0 }
+  const after = new Map(
+    cases.map(([name], turn) => [
+      name,
+      { line: lines[turn * TURN + TURN - 1] ?? null, from: lines[turn * TURN - 1] ?? first },
+    ])
+  )
+  return { lines, after }
+}
+
+/**
+ * The demo with pictures of 16 by 16 in place of 512 by 512, for the checks
+ * that read only where the camera is and what is chosen. Making the pictures
+ * is most of what a run costs before its first frame. The kit counts it among
+ * the mutants, for it is linked from a changed copy.
+ */
+const QUICK = {
+  from: DEMOS,
+  program: "courtyard.ts",
+  target: "courtyard-images.ts",
+  edits: [
+    ["const SIDE: i32 = 512", "const SIDE: i32 = 16"],
+    ["const SIDE_F: f64 = 512.0", "const SIDE_F: f64 = 16.0"],
+    ["new Array<u8>(1048576)", "new Array<u8>(1024)"],
+  ],
+}
+
+/** What the mouse and the fingers do, by the lines of --held-each. */
 const inputChecks = ({ check }, kit, exe) => {
-  const play = (events, frames = 6, ms = 16) => playedFor(exe, kit, frames, ms, events)
-  for (const [name, events, goal, chosen] of INPUTS) {
-    const h = play(events)
-    const round = h === null ? 0 : Math.abs(h.goal[0] - POSE[0])
+  // Many cases share a run, for a run costs far more than its frames. A case
+  // that may turn the view comes after those that may not, and one that leaves
+  // the window without focus ends its run.
+  const order = ([, events, goal]) => {
+    if (events.findLast(([, kind]) => kind === 7)?.[2] === 0) {
+      return 3
+    }
+    if (goal === STILL) {
+      return 0
+    }
+    return goal === null ? 1 : 2
+  }
+  const cases = INPUTS.toSorted((one, other) => order(one) - order(other))
+  const halves = [0, 1].map((half) => cases.filter((_, i) => i % 2 === half))
+  const runs = halves.map((half) => playedInTurn(exe, kit, half))
+  for (const [name, { line, from }] of runs.flatMap((run) => [...run.after])) {
+    const [, , goal, chosen] = INPUTS.find(([one]) => one === name)
     check(
       `gfx: in the courtyard ${name}`,
-      h !== null &&
-        h.chosen === chosen &&
-        (goal !== MOVED || round > 0.3) &&
-        (goal !== STILL || apart(h.goal, POSE) < 0.01),
-      JSON.stringify(h)
+      line !== null &&
+        line.chosen - from.chosen === chosen &&
+        (goal !== MOVED || Math.abs(line.goal[0] - from.goal[0]) > 0.3) &&
+        (goal !== STILL || apart(line.goal, from.goal) < 0.01),
+      JSON.stringify({ line, from })
     )
   }
   // Turned, lowered to the ground and drawn back, the camera sees spheres 2
   // and 3 over the edge of a stone block: the first pixel is on sphere 2, the
   // second on the block, with the foot of sphere 3 behind it.
-  const over = (x, y) =>
-    play(
-      [
-        [1, 0, 0, 20, 60],
-        [2, 1, 0, 282, 0],
-        [3, 2, 0, 282, 0],
-        [4, 3, 0, 0, 480],
-        [22, 0, 0, x, y],
-        [22, 2, 0, x, y],
-      ],
-      26,
-      50
-    )
-  const seen = over(221, 95)
-  const behind = over(219, 109)
+  const past = playedEach(exe, kit, 31, 50, [
+    [1, 0, 0, 20, 60],
+    [2, 1, 0, 282, 0],
+    [3, 2, 0, 282, 0],
+    [4, 3, 0, 0, 480],
+    [22, 0, 0, 221, 95],
+    [22, 2, 0, 221, 95],
+    [27, 0, 0, 219, 109],
+    [27, 2, 0, 219, 109],
+  ])
+  const [before, seen, behind] = [21, 25, 30].map((frame) => past[frame] ?? null)
   check(
     "gfx: a click on a courtyard sphere past a block chooses it, and one on the block before it does not",
-    seen !== null && behind !== null && seen.chosen === 1 && seen.glows[2] > 0.1 && behind.chosen === 0,
-    `${JSON.stringify(seen)} ${JSON.stringify(behind)}`
+    behind !== null && before.chosen === 0 && seen.chosen === 1 && seen.glows[2] > 0.1 && behind.chosen === 1,
+    JSON.stringify({ before, seen, behind })
   )
-  const wheel = play([[1, 3, 0, 0, -120]])
+  const nearer = playedInTurn(exe, kit, [
+    [
+      "pinch",
+      [
+        [1, 4, 1, 100, 91],
+        [1, 4, 2, 220, 91],
+        [2, 5, 2, 260, 91],
+        [3, 6, 2, 260, 91],
+        [3, 6, 1, 100, 91],
+      ],
+    ],
+    ["wheel", [[1, 3, 0, 0, -120]]],
+  ]).after
+  const wheel = nearer.get("wheel")
   check(
     "gfx: a wheel turned up brings the courtyard's camera nearer, and turns nothing",
-    wheel !== null &&
-      wheel.goal[2] < POSE[2] - 1 &&
-      Math.abs(wheel.goal[0] - POSE[0]) < 0.01 &&
-      wheel.goal[1] === POSE[1] &&
-      wheel.chosen === 0,
+    wheel.line !== null &&
+      wheel.line.goal[2] < wheel.from.goal[2] - 1 &&
+      Math.abs(wheel.line.goal[0] - wheel.from.goal[0]) < 0.01 &&
+      wheel.line.goal[1] === wheel.from.goal[1] &&
+      wheel.line.chosen === 0,
     JSON.stringify(wheel)
   )
-  const pinch = play([
-    [1, 4, 1, 100, 91],
-    [1, 4, 2, 220, 91],
-    [2, 5, 2, 260, 91],
-    [3, 6, 2, 260, 91],
-    [3, 6, 1, 100, 91],
-  ])
+  const pinch = nearer.get("pinch").line
   check(
     "gfx: two fingers moved apart bring the courtyard's camera nearer by as much, and turn nothing",
     pinch !== null &&
@@ -937,37 +1042,21 @@ const inputChecks = ({ check }, kit, exe) => {
   )
   // The glow eases toward 2 by 6 a second: 0.18 after one step of 16 ms, where
   // a glow set at once would be 2 and one not begun 0.
-  const early = play(
-    [
-      [1, 0, 0, ...BALL],
-      [1, 2, 0, ...BALL],
-    ],
-    2
-  )
+  const early = runs[0].lines.find((line) => line.chosen === 1) ?? null
   check(
     "gfx: a sphere chosen in the courtyard brightens over some frames, not at once",
     early !== null && early.chosen === 1 && early.glows[0] > 0.1 && early.glows[0] < 0.6,
     JSON.stringify(early)
   )
-  // Frame 14 is 0.6 s after the first click, and 34 a second after the second.
-  const lit = play(
-    [
-      [1, 0, 0, ...BALL],
-      [2, 2, 0, ...BALL],
-    ],
-    14,
-    50
-  )
-  const out = play(
-    [
-      [1, 0, 0, ...BALL],
-      [2, 2, 0, ...BALL],
-      [14, 0, 0, ...BALL],
-      [15, 2, 0, ...BALL],
-    ],
-    35,
-    50
-  )
+  // After 14 frames it is 0.6 s from the first click, and after 35 a second
+  // from the second.
+  const glowing = playedEach(exe, kit, 35, 50, [
+    [1, 0, 0, ...BALL],
+    [2, 2, 0, ...BALL],
+    [14, 0, 0, ...BALL],
+    [15, 2, 0, ...BALL],
+  ])
+  const [lit, out] = [13, 34].map((frame) => glowing[frame] ?? null)
   check(
     "gfx: a sphere chosen in the courtyard glows, no other does, and chosen again it stops",
     lit !== null &&
@@ -1030,11 +1119,10 @@ const demoChecks = (helpers, kit, env) => {
   // and from the pose a drag leaves, which sees other objects.
   const turned = ["--frames", "20", "--frame-ms", "32", "--play", "1,0,0,60,91,2,1,0,150,111,3,2,0,150,111"]
   const whole = []
-  for (const [name, args] of [
-    ["at its first pose", ["--frames", "1"]],
-    ["turned by a drag", turned],
+  for (const [name, args, some] of [
+    ["at its first pose", ["--frames", "1"], ran],
+    ["turned by a drag", turned, kit.run(exe, [...SIZE, "--held", "--rgba", ...turned])],
   ]) {
-    const some = kit.run(exe, [...SIZE, "--held", "--rgba", ...args])
     const every = kit.run(exe, [...SIZE, "--held", "--rgba", ...args, "--cull-off"])
     const [a, b] = [held(some), held(every)]
     const pixels = rgbaOf(every)
@@ -1050,7 +1138,7 @@ const demoChecks = (helpers, kit, env) => {
         b.drawn === b.total &&
         pixels.length > 0 &&
         between.mean === 0,
-      JSON.stringify({ some: a, every: b, apart: between })
+      JSON.stringify({ apart: between, where: furthest(rgbaOf(some), pixels), some: a, every: b })
     )
   }
   check(
@@ -1059,22 +1147,32 @@ const demoChecks = (helpers, kit, env) => {
     `${whole[0].drawn} and ${whole[1].drawn} drawn`
   )
 
-  const { behind, there, shown: line } = easesIn(exe, kit)
+  const quick = kit.mutant("quick", QUICK, env)
+  const made = quick.exe === null ? null : held(kit.run(quick.exe, [...SMALL, "--frames", "1", "--held"]))
+  check(
+    "gfx: the courtyard with small pictures, for the checks of its camera and input, links and draws",
+    made !== null && made.ready === 1 && made.scenes === 1 && made.drawn === h.drawn,
+    quick.why || JSON.stringify(made)
+  )
+  if (quick.exe === null) {
+    return
+  }
+  const { behind, there, sixth, shown: line } = easesIn(quick.exe, kit)
   check(
     "gfx: the courtyard's camera follows a drag and the wheel behind its goal, and gets there",
     behind && there,
     line
   )
-  const far = ratesApart(exe, kit)
+  const far = ratesApart(quick.exe, kit)
   check(
     "gfx: the courtyard's camera is in one place at 60 and at 30 frames a second",
     far < RATES_APART,
     `${far} apart`
   )
 
-  cameraChecks(helpers, kit, exe)
-  copyChecks(helpers, kit, env, { total: h.total, whole: whole[0].pixels })
-  inputChecks(helpers, kit, exe)
+  cameraChecks(helpers, kit, quick.exe, sixth)
+  copyChecks(helpers, kit, env, { total: h.total, frame })
+  inputChecks(helpers, kit, quick.exe)
 
   // A click and a finger's tap are in it, so the input's path is counted too.
   const bench = benched(
@@ -1127,7 +1225,7 @@ const demoChecks = (helpers, kit, env) => {
   // A window taller than it is wide sees more above and below, and as much
   // from side to side as a square one: each sphere is as far across it.
   const [square, tall] = ["120x120", "120x200"].map((size) =>
-    held(kit.run(exe, ["--offscreen", "--size", size, "--time", "0", "--frames", "1", "--held"]))
+    held(kit.run(quick.exe, ["--offscreen", "--size", size, "--time", "0", "--frames", "1", "--held"]))
   )
   check(
     "gfx: a tall window sees as much of the courtyard from side to side as a square one",
