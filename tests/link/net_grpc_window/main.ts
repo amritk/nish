@@ -9,8 +9,9 @@
 // each answer with the one it must be: every length prefix, every message and
 // the status message after them.
 import { netAddress, netLocalPort, netRead, netWrite, tcpConnect, tcpListenFlags } from "nish:net"
+import { equalBytes } from "nish/bytes"
 import { Suite } from "nish/testing"
-import { GRPC_CALL, GRPC_INTERNAL, GRPC_OK, GrpcLimits, GrpcServer } from "nish/net/grpc"
+import { GRPC_CALL, GRPC_DEADLINE_EXCEEDED, GRPC_INTERNAL, GRPC_OK, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_FRAME_DATA, H2_FRAME_HEADERS, H2_FRAME_RST_STREAM, http2ParseFrame, http2ReadHeader, Http2Frame, http2WriteData, http2WriteHeaders, http2WriteRstStream, http2WriteWindowUpdate } from "nish/net/http2-frame"
 import { HpackDecoder } from "nish/net/hpack"
@@ -77,17 +78,7 @@ const wanted = (call: i32): u8[] => {
 const text = (bytes: u8[]): string => String.fromBytes(bytes, ZERO, toI32(bytes.length))
 
 /** Whether `a` and `b` hold the same bytes. */
-const same = (a: u8[], b: u8[]): boolean => {
-  if (a.length !== b.length) {
-    return false
-  }
-  for (let k: i32 = 0; k < toI32(a.length) && k < toI32(b.length); k++) {
-    if (a[k] !== b[k]) {
-      return false
-    }
-  }
-  return true
-}
+const same = (a: u8[], b: u8[]): boolean => a.length === b.length && equalBytes(a, ZERO, b, ZERO, toI32(a.length))
 
 /** The server and the program answering it: calls are numbered from 0 in the order they arrive. */
 class WindowRig {
@@ -311,11 +302,11 @@ class WindowClient {
   }
 }
 
-/** Checks that `a` is all of call `call`'s answer, ended by its own status and by `message`. */
-const whole = (t: Suite, name: string, a: Answer, call: i32, message: string): void => {
+/** Checks that `a` is all of call `call`'s answer, ended by `status` and by `message`. */
+const whole = (t: Suite, name: string, a: Answer, call: i32, status: i32, message: string): void => {
   t.ok(`${name}: every byte of its messages`, same(a.data, wanted(call)))
   t.ok(`${name}: nothing past the window`, !a.overrun)
-  t.ok(`${name}: its status`, a.status === `${statusOf(call)}`)
+  t.ok(`${name}: its status`, a.status === `${status}`)
   t.ok(`${name}: its message`, a.message === message)
 }
 
@@ -326,7 +317,7 @@ const slowly = (t: Suite): void => {
   t.ok("a slow reader: the call is taken", c.taken(1))
   t.ok("a slow reader: nothing leaves on a closed window", a.data.length === 0 && !a.ended)
   t.ok("a slow reader: the answer ends", c.drain(0, 3))
-  whole(t, "a slow reader", a, 0, escaped(0))
+  whole(t, "a slow reader", a, 0, statusOf(0), escaped(0))
 }
 
 /** Four calls at once, every one answered before a byte of any leaves. */
@@ -338,7 +329,7 @@ const together = (t: Suite): void => {
   t.ok("four calls at once: all are taken", c.taken(4))
   t.ok("four calls at once: every answer ends", c.drain(0, 7))
   for (let k: i32 = 0; k < 4; k++) {
-    whole(t, `four calls at once, call ${k}`, c.answers[k], k, escaped(k))
+    whole(t, `four calls at once, call ${k}`, c.answers[k], k, statusOf(k), escaped(k))
   }
 }
 
@@ -351,7 +342,7 @@ const inTurn = (t: Suite): void => {
     t.ok(`one after another, call ${k}: it is taken`, c.taken(k + 1))
     t.ok(`one after another, call ${k}: at the same index`, c.rig.indexes[k] === c.rig.indexes[0])
     t.ok(`one after another, call ${k}: the answer ends`, c.drain(k, 50))
-    whole(t, `one after another, call ${k}`, c.answers[k], k, bare ? "" : escaped(k))
+    whole(t, `one after another, call ${k}`, c.answers[k], k, statusOf(k), bare ? "" : escaped(k))
   }
 }
 
@@ -364,7 +355,7 @@ const afterReset = (t: Suite): void => {
   t.ok("after a reset: the second call is taken", c.taken(2))
   t.ok("after a reset: the second call has the first one's index", c.rig.indexes[1] === c.rig.indexes[0])
   t.ok("after a reset: the second answer ends", c.drain(1, 3))
-  whole(t, "after a reset", c.answers[1], 1, escaped(1))
+  whole(t, "after a reset", c.answers[1], 1, statusOf(1), escaped(1))
   t.ok("after a reset: nothing more of the first", first.data.length === 0 && first.status === "")
 }
 
@@ -377,14 +368,12 @@ const afterDeadline = (t: Suite): void => {
     c.turn()
   }
   t.ok("after a deadline: the first answer ends", c.drain(0, 50))
-  t.ok("after a deadline: every byte of the first one's messages", same(first.data, wanted(0)))
-  t.ok("after a deadline: the first one's status", first.status === "4")
-  t.ok("after a deadline: the first one has no message", first.message === "")
+  whole(t, "after a deadline, the first call", first, 0, GRPC_DEADLINE_EXCEEDED, "")
   c.call("Full", "", 0)
   t.ok("after a deadline: the second call is taken", c.taken(2))
   t.ok("after a deadline: the second call has the first one's index", c.rig.indexes[1] === c.rig.indexes[0])
   t.ok("after a deadline: the second answer ends", c.drain(1, 3))
-  whole(t, "after a deadline", c.answers[1], 1, escaped(1))
+  whole(t, "after a deadline", c.answers[1], 1, statusOf(1), escaped(1))
 }
 
 export const main = (): i32 => {

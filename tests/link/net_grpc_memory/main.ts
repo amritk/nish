@@ -29,6 +29,7 @@ import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_FRAME_DATA, H2_FRAME_HEADER
 import { Http2Config } from "nish/net/http2"
 import { Router, RouterLimits } from "nish/net/router"
 import { FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
+import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 
 /** The calls before the first reading and before the second. */
 const FEW: i32 = 1000
@@ -133,8 +134,7 @@ class MemoryRig {
       const r: HttpServerRequest = this.held[k]
       // The server hands a stream whose client left to `pump`, which ends it.
       if (this.grpc.expired(r) || (r.route !== QUIET && this.h.hungUp(r))) {
-        this.held[k] = this.held[this.held.length - 1]
-        this.held.pop()
+        this.drop(k)
         if (r.route === QUIET) {
           this.grpc.finish(r, GRPC_OK, "")
           this.open[r.index] = false
@@ -150,6 +150,12 @@ class MemoryRig {
   private hold(r: HttpServerRequest): void {
     this.held.push(r)
     this.waited = this.waited + 1
+  }
+
+  /** Takes the held call at `k` off the list. */
+  private drop(k: i32): void {
+    this.held[k] = this.held[this.held.length - 1]
+    this.held.pop()
   }
 
   private reply(r: HttpServerRequest): void {
@@ -226,8 +232,7 @@ class MemoryRig {
       }
       for (let k: i32 = toI32(this.held.length) - 1; k >= 0; k--) {
         if (this.held[k].index === r.index) {
-          this.held[k] = this.held[this.held.length - 1]
-          this.held.pop()
+          this.drop(k)
         }
       }
       this.open[r.index] = false
@@ -435,37 +440,6 @@ const messages = (count: i32, flag: i32, n: i32): u8[] => {
   return out
 }
 
-declare function open(path: string, flags: i32): i32
-declare function read(fd: i32, buf: u8[], n: u64): i64
-declare function close(fd: i32): i32
-
-/** This process's resident set in KiB, the `VmRSS` line of /proc/self/status; 0 off Linux, -1 unread. */
-const rssKib = (): i64 => {
-  if (platform !== "linux") {
-    return 0
-  }
-  const fd: i32 = open("/proc/self/status", 0)
-  if (fd < 0) {
-    return -1
-  }
-  const buf: u8[] = new Array<u8>(8192)
-  const n: i32 = toI32(read(fd, buf, toU64(buf.length)))
-  close(fd)
-  if (n <= 0) {
-    return -1
-  }
-  const status: string = String.fromBytes(buf, 0, n)
-  const at: i32 = status.indexOf("VmRSS:")
-  if (at < 0) {
-    return -1
-  }
-  let from: i32 = at + 6
-  while (from < status.length && (status.charCodeAt(from) === 32 || status.charCodeAt(from) === 9)) {
-    from += 1
-  }
-  return toI64(parseInt(status.substring(from, status.indexOf(" kB", at))))
-}
-
 /** Checks one call of `shape` on a new server, then the resident set after `FEW` and after `MANY` more. */
 const measure = (t: Suite, shape: Shape): void => {
   const c = new MemoryClient(new MemoryRig())
@@ -482,7 +456,7 @@ const measure = (t: Suite, shape: Shape): void => {
   const after: i64 = rssKib()
   // Every answer brings as many message bytes as the checked one; a cancelled call may be cut off before its own.
   t.ok(`${shape.name}: ${MANY} calls answered`, many && (shape.cancels || c.data === each * (MANY + 1)))
-  if (shape.waits) {
+  if (shape.waits || shape.cancels) {
     // A call that arrives past its deadline is never held. Half of them held is still growth the ceiling catches.
     t.ok(`${shape.name}: the program held them`, c.rig.waited >= MANY / 2)
   }
@@ -540,12 +514,10 @@ export const main = (): i32 => {
   measure(t, quiet)
   const cancelled = new Shape("a cancelled call", "Held", "", one, "")
   cancelled.cancels = true
-  cancelled.waits = true
   measure(t, cancelled)
   const left = new Shape("a cancelled stream", "Quiet", "", one, "")
   left.cancels = true
   left.ends = false
-  left.waits = true
   measure(t, left)
 
   return t.done()
