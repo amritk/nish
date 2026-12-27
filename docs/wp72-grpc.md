@@ -232,8 +232,8 @@ offset into `r.body`, and the length of a message it is part way through.
   arrive, each piece handed back with `consume` once copied, so the peer is
   credited window for it and the body never has to hold the whole message.
   The buffer belongs to the request index, not the call. It grows with the
-  bytes that arrive, not to the length declared, at least doubling each time
-  from 1 KiB and never past `maxMessage`, and stays with the index for its
+  bytes that arrive, not to the length declared: from 1 KiB, each time to at
+  least double or to `maxMessage`, whichever is less, and stays with the index for its
   next call, since the server's memory is given back only when the server goes
   (GR-7 in the [record](security/grpc.md)).
 - **A prefix split across pieces** (fewer than 5 bytes) waits, unconsumed.

@@ -628,8 +628,8 @@ the record that found it. The notes below the table name each such finding.
     when it grows, where each call allocated its own. GR-8 (Medium) was fixed
     after that: the arrays an answer is written from are kept and used again,
     where each answer allocated its own. GR-1 to GR-4 are properties and are
-    not counted. The Total moves by GR-5, and then by GR-8: fixed +1 Medium
-    each.
+    not counted. The Total moves by GR-5, then GR-7, then GR-8: fixed +1
+    Medium each.
 34. GFX-1 (Low) was fixed in the stage that wrote the record: a bind group
     entry of size 0 that aborted the process in wgpu-native. GFX-2 to GFX-5
     (Low) are open. The Total moves by this row: fixed +1 Low, open +4 Low.
