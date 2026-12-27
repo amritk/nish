@@ -1151,6 +1151,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-socket.mjs",
       "runtime/page-datagram.mjs",
       "runtime/page-fetch.mjs",
+      "runtime/page-device.mjs",
     ].filter((f) => on([f]).lanes.gfx_macos !== true)
     // The Windows row's own paths: the shim's std side, the link and fetch
     // scripts, and the two files its readback runs from.
@@ -4525,6 +4526,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-socket.mjs",
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
+          "runtime/page-device.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
@@ -4602,6 +4604,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-socket.mjs",
           "runtime/page-datagram.mjs",
           "runtime/page-fetch.mjs",
+          "runtime/page-device.mjs",
           // ... which it reaches through the table of parts;
           // tests/gfx/checks/parts.js mutates both.
           "runtime/page-parts.mjs",
