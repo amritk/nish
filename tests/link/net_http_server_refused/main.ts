@@ -7,7 +7,7 @@
 // docs/security/http-server.md, HTTPSRV-40.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
-import { netAddress, netClose, netRead, netWrite, tcpConnect } from "nish:net"
+import { netClose } from "nish:net"
 import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
@@ -16,9 +16,9 @@ import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
 import { getOf } from "../net_http2/peer"
 import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, h3Cat, h3ClientParams, h3ClientSettings, h3Frame, h3Section, h3Varint } from "../net_http3/peer"
-import { ascii, ZERO } from "../net_tls_record_common/bytes"
-import { QuicClient, TURNS, h3Answer } from "../net_http_server_carriers/client"
-import { h2cOpen, h2cUntil } from "../net_http_server_matrix/rows"
+import { ascii } from "../net_tls_record_common/bytes"
+import { QuicClient, h3Answer } from "../net_http_server_carriers/client"
+import { H1Client, h2cOpen, h2cUntil } from "../net_http_server_matrix/rows"
 import { REFLECT_BOTH, REFLECT_SEND, REFLECT_STEP, REFLECT_STREAM, REFLECT_TRAILERS, REFLECT_TYPE, RIG_HUGE, Rig, rigLimits } from "../net_http_server_carriers/rig"
 
 /** The pool: fewer requests than each version is refused, so one that was not handed back would run it dry. */
@@ -48,41 +48,6 @@ const modeName = (mode: i32): string => {
       return "start, trailers"
     default:
       return "content type"
-  }
-}
-
-/** One HTTP/1.1 connection, kept open across requests. */
-class H1Client {
-  fd: i32
-
-  constructor(port: i32) {
-    const addr: u8[] = new Array<u8>(18)
-    netAddress(addr, "127.0.0.1", port)
-    this.fd = tcpConnect(addr)
-  }
-
-  /** What one `method path` is answered: everything read until `needle` came, or the server closed. */
-  ask(rig: Rig, key: Secret<u8[]>, method: string, path: string, needle: string): string {
-    const out: u8[] = ascii(`${method} ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`)
-    const size: i32 = toI32(out.length)
-    const buf: u8[] = new Array<u8>(16384)
-    let sent: i32 = 0
-    let got: string = ""
-    for (let turn: i32 = 0; turn < TURNS && got.indexOf(needle) < 0; turn++) {
-      if (sent < size) {
-        const w: i32 = netWrite(this.fd, out, sent, size - sent)
-        sent = w > 0 ? sent + w : sent
-      }
-      rig.step(n32(1), key, null, null)
-      const n: i32 = netRead(this.fd, buf, ZERO, toI32(buf.length))
-      if (n === 0) {
-        return `${got}<closed>`
-      }
-      for (let k: i32 = 0; k < n && k < toI32(buf.length); k++) {
-        got = got + String.fromCharCode(toI32(buf[k]))
-      }
-    }
-    return got
   }
 }
 

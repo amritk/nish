@@ -538,7 +538,17 @@ A filter is what a session runs before pushing: one for every section or
 program the change touches. CI's `test` shards run every check that reads a
 changed file, judged per
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
-to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
+to the suite itself or a fork PR. To see what CI's shards will run for a branch:
+
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+`shards=[]` is nothing to run, and a `plan` whose `args` hold `--shard` is the
+whole suite; any other gives each shard's exact lists. The preview takes every
+file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines: a
+deleted or renamed file selects the whole suite, and an added one can.
 
 **`--sections`, `--links` and `--cases` take exact names**, comma-separated: a
 key of `tests/suite/sections.js`, a program of `tests/link/`, a case of
@@ -663,45 +673,6 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
-
-### A receipt from `ci:local`
-
-This is the last step before every push to a pull request, in a cloud session
-too. `npm run ci:local` runs what the change selects of the suite and records it
-on the unpushed commit, so CI's `test` shards do not run it again
-([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
-rule). Commit, then start it once in the background with its output in a file,
-and push when it exits 0. A one-line change to `src/analysis/` took 29 minutes in
-a 4-core cloud session, on 2026-12-26. See what the change selects first:
-
-```bash
-git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
-```
-
-`shards=[]` is nothing to run, and a `plan` whose `args` hold `--shard` is the
-whole suite; any other gives each shard's exact lists. The preview takes every
-file as modified, so it holds only when
-`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. A
-deleted or renamed file selects the whole suite, and an added one can. Do not run `ci:local` when:
-
-- **The change selects the whole suite and this is a cloud session.** It can
-  take about three hours there, past the 2-hour limit of one background command.
-- **The account is not a maintainer's.** CI accepts a receipt only when the pull
-  request's author and the login that triggered the run are both in the
-  repository variable `NISH_RECEIPT_LOGINS`, which holds the maintainers' and so
-  their cloud sessions'. For anyone else CI runs as before, and the command does
-  not check, so the time is lost.
-- **The change voids a receipt anyway.** It touches `tests/run.js` without a
-  `tests/suite/` file of sections beside it, a path in `RECEIPT_VOIDS` or a file
-  of a `PLATFORM_LANES` job (both lists are in `scripts/ci-scope.mjs`). The
-  command exits 2.
-- **The machine lacks a tool it needs.** It exits 2 and names what is missing;
-  that is no failed check.
-
-With a receipt CI still runs `lint`, the side jobs a change selects (`nish-cmp`,
-`fuzz-smoke` and `examples` for one to `src/`) and the sections the trailer names in
-`rest`. One tree in ten is run in full anyway. A commit made after the receipt
-has none until the command is run on it, before it is pushed.
 
 ## Fuzzing
 
