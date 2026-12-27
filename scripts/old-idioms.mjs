@@ -837,13 +837,17 @@ const sitesOf = new Map()
 const keptOf = new Map()
 const keptUsed = new Set()
 const keptProblems = [...keptList.problems]
+/** `rule file` for each pair with a kept row: only their sites need the function each sits in. */
+const keepsIn = new Set([...keptList.rows.keys()].map((key) => key.split(" ").slice(0, 2).join(" ")))
 for (const f of files) {
   const source = fs.readFileSync(path.join(root, f), "utf8")
   const src = blank(source)
   const found = scan(source, src, f, listedFamilies)
   for (const rule of RULES) {
     if (found[rule].length > 0) {
-      const { counted, kept, problems } = withoutKept(rule, f, src, found[rule], keptList.rows, keptUsed)
+      const { counted, kept, problems } = keepsIn.has(`${rule} ${f}`)
+        ? withoutKept(rule, f, src, found[rule], keptList.rows, keptUsed)
+        : { counted: found[rule].map(({ line }) => line), kept: [], problems: [] }
       keptProblems.push(...problems)
       keptOf.set(`${rule} ${f}`, kept)
       sitesOf.set(`${rule} ${f}`, counted)

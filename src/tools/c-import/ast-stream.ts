@@ -17,13 +17,13 @@ const AST_CHUNK: i32 = 65536
 
 /** What `AstStream.next` answers. */
 export enum AstNext {
-  /** `AstStream.next`: there is another declaration, in `element`. */
+  /** There is another declaration, in `element`. */
   Item = 0,
-  /** `AstStream.next`: the dump ended where it should. */
+  /** The dump ended where it should. */
   End = 1,
-  /** `AstStream.next`: the dump is not one JSON object with one `inner` array. */
+  /** The dump is not one JSON object with one `inner` array. */
   Bad = 2,
-  /** `AstStream.next`: one declaration is past the limit given to `open`. */
+  /** One declaration is past the limit given to `open`. */
   Big = 3,
 }
 

@@ -33,11 +33,11 @@ const NS_PER_MS: i64 = 1000000
 
 /** `installChannel`'s answer: how this compiler was installed. */
 enum ChannelKind {
-  /** `installChannel`'s answer: `install.sh` put the compiler at `<dir>/libexec/nish`. */
+  /** `install.sh` put the compiler at `<dir>/libexec/nish`. */
   Curl = 0,
-  /** `installChannel`'s answer: npm installed a prebuilt compiler. */
+  /** npm installed a prebuilt compiler. */
   Npm = 1,
-  /** `installChannel`'s answer: anything else, which is a build from a checkout. */
+  /** Anything else, which is a build from a checkout. */
   Source = 2,
 }
 
@@ -203,7 +203,7 @@ const rawBase = (): string => baseFromEnv("RELEASE_RAW_URL", RAW_REPOSITORY)
 
 /** How the compiler was installed, and where: `installChannel`'s answer. */
 class InstallChannel {
-  /** `ChannelKind.Curl`, `ChannelKind.Npm` or `ChannelKind.Source` (2, the default). */
+  /** How the compiler was installed; a source build until something says otherwise. */
   kind: ChannelKind = ChannelKind.Source
   /** The `--dir` of a curl install; empty otherwise. */
   dir: string = ""

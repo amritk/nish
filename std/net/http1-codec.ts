@@ -1432,15 +1432,15 @@ const http1Tally = (p: Http1Parser, name: string, word: string): Http1ListTally 
 enum Http1Field {
   /** None of them. */
   None = 0,
-  /** `http1FramingField`: a Host field. */
+  /** A Host field. */
   Host = 1,
-  /** `http1FramingField`: a Content-Length field. */
+  /** A Content-Length field. */
   Length = 2,
-  /** `http1FramingField`: a Transfer-Encoding field. */
+  /** A Transfer-Encoding field. */
   Coding = 3,
-  /** `http1FramingField`: a Connection field. */
+  /** A Connection field. */
   Connection = 4,
-  /** `http1FramingField`: an Upgrade field. */
+  /** An Upgrade field. */
   Upgrade = 5,
 }
 

@@ -218,13 +218,13 @@ enum CarrierPhase {
 const PG_CARRIER_AGAIN_PASS: i32 = -1
 /** A slot's TLS phase. */
 enum CarrierTls {
-  /** A slot's TLS phase: none, the connection is cleartext. */
+  /** None: the connection is cleartext. */
   Off = 0,
-  /** A slot's TLS phase: the SSLRequest is being sent, or its answer awaited. */
+  /** The SSLRequest is being sent, or its answer awaited. */
   Ask = 1,
-  /** A slot's TLS phase: the server said `S`; the handshake is under way. */
+  /** The server said `S`; the handshake is under way. */
   Handshake = 2,
-  /** A slot's TLS phase: the handshake is done; the protocol runs inside it. */
+  /** The handshake is done; the protocol runs inside it. */
   Open = 3,
 }
 

@@ -233,7 +233,7 @@ const grpcPutPrefix = (out: u8[], len: i32): void => {
 
 /** What a `GrpcServer` keeps for the call at one request index. */
 class GrpcCall {
-  /** `GrpcState.Idle` (0), `GrpcState.Open`, `GrpcState.Begun` or `GrpcState.Over`. */
+  /** Where the call stands. */
   state: GrpcState = GrpcState.Idle
   /** How many bytes at the front of `body` `next` has read and not yet handed back with `consume`. */
   readAt: i32 = 0

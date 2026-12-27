@@ -967,11 +967,11 @@ export class JsonRaw {
 
 /** What `jsonNumericShape` answers. */
 enum JsonNumeric {
-  /** `jsonNumericShape`'s answer for bytes that are not one JSON number. */
+  /** Bytes that are not one JSON number. */
   None = 0,
-  /** `jsonNumericShape`'s answer for a number with no fraction or exponent whose magnitude fits a `u64`. */
+  /** A number with no fraction or exponent whose magnitude fits a `u64`. */
   Digits = 1,
-  /** `jsonNumericShape`'s answer for any other JSON number. */
+  /** Any other JSON number. */
   Other = 2,
 }
 
