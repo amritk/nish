@@ -245,6 +245,8 @@ const HTTP_SERVER_NANOS_PER_MS: i64 = 1000000
 const HTTP_SERVER_H1_LINE_OVERHEAD: i64 = 44
 // The most `Http3Server.receive` bursts one turn takes.
 const HTTP_SERVER_H3_ROUNDS: i32 = 64
+// The requests a turn's ready sockets may queue before the next turn takes fewer sockets (`pace`).
+const HTTP_SERVER_TURN_REQUESTS: i32 = 256
 const HTTP_SERVER_TOOK_ONE: i32 = 256
 const HTTP_SERVER_TOOK_THREE: i32 = 768
 const HTTP_SERVER_MAX_REQUESTS: i32 = 65536
@@ -280,7 +282,11 @@ export class HttpServerLimits {
   altSvcMaxAge: i32 = 86400
   /** The port Alt-Svc names; 0 names the HTTP/3 socket's own. */
   altSvcPort: i32 = 0
-  /** The most readiness events one `wait` takes. */
+  /**
+   * The most readiness events one `wait` takes. It takes fewer while each
+   * ready connection brings many requests, as HTTP/2 connections with many
+   * streams do; the rest stay ready for the next `wait`.
+   */
   maxEvents: i32 = 256
   /**
    * How many readiness events a `wait` gathers once the first is ready,
@@ -1171,8 +1177,14 @@ export class HttpServer {
   private blocks: HandlerBlockPool
   /** Whole requests waiting for `take`, a ring of `queue.length` with `queueCount` from `queueStart`. */
   private queue: i32[]
-  /** `pollWait`'s output. */
-  private readyFds: i32[]
+  /**
+   * `pollWait`'s outputs, which it fills no further than their length: the
+   * first has room for one event, each next one for twice as many, and the
+   * last for `maxEvents`.
+   */
+  private readySets: i32[][]
+  /** The one of `readySets` the next turn waits with (`pace`). */
+  private readySet: i32 = 0
   /** Per watched id: whether its descriptor was ready in the last turn. */
   private watchedFired: boolean[]
   /** `json` and `problem` write here. */
@@ -1366,7 +1378,11 @@ export class HttpServer {
     this.poolSize = limits.requests
     this.queue = httpServerZeros(toI64(limits.requests), toI32(0))
     this.streamRoutes = []
-    this.readyFds = httpServerZeros(toI64(2) * toI64(limits.maxEvents), toI32(0))
+    this.readySets = []
+    for (let k: i32 = 0; k < 31 && 1 << k < limits.maxEvents; k++) {
+      this.readySets.push(httpServerZeros(toI64(2) * toI64(1 << k), toI32(0)))
+    }
+    this.readySets.push(httpServerZeros(toI64(2) * toI64(limits.maxEvents), toI32(0)))
     this.watchedFired = new Array<boolean>(HANDLER_MAX_WATCHED)
     this.scratch = httpServerZeros(toI64(limits.jsonBytes), toU8(0))
     this.writer = new JsonWriter(this.scratch, HTTP_SERVER_ZERO)
@@ -1834,18 +1850,23 @@ export class HttpServer {
       }
     }
     timeout = this.sweepCap(now, timeout)
+    const { readySets: sets, readySet: set } = this
+    if (set < 0 || set >= toI32(sets.length)) {
+      return this.queueCount
+    }
+    const ready: i32[] = sets[set]
     // A turn with work in hand (timeout 0) takes what is ready and goes.
     const n: i32 =
       this.minEvents > 1 && this.maxWaitUs > 0 && timeout !== 0
-        ? pollWaitBatchUs(this.loop, this.readyFds, timeout, this.minEvents, this.maxWaitUs)
-        : pollWait(this.loop, this.readyFds, timeout)
+        ? pollWaitBatchUs(this.loop, ready, timeout, this.minEvents, this.maxWaitUs)
+        : pollWait(this.loop, ready, timeout)
     now = monotonicNanos()
     this.turnAt = now
     if (h2 !== null) {
       h2.tick(now)
     }
     this.h3Readable = false
-    const ready: i32[] = this.readyFds
+    const held: i32 = this.queueCount
     for (let k: i32 = 0; k < n; k++) {
       // `pollWait` fills at most `slots / 2` pairs.
       const at: i32 = toI32(toI64(2) * toI64(k))
@@ -1876,6 +1897,7 @@ export class HttpServer {
         this.h1Serve(token, events, key)
       }
     }
+    this.pace(n, toI64(this.queueCount) - toI64(held))
     if (h3 !== null && key !== null) {
       this.h3Turn(h3, now, key)
     }
@@ -1897,6 +1919,39 @@ export class HttpServer {
       h2.tick(0)
     }
     return this.queueCount
+  }
+
+  /**
+   * Sets how many events the next turn takes, after one that took `n` and
+   * queued `queued` requests from them. A turn reads all its requests before
+   * the program answers the first, so one that reads thousands (64 HTTP/2
+   * connections of 100 streams) answers each from memory the later ones have
+   * pushed out of the cache, and holds a pooled request for every one. So a
+   * turn past `HTTP_SERVER_TURN_REQUESTS` leaves the next about half as many
+   * events, down to one, and a turn that filled its room with at most half
+   * that many requests leaves the next twice the room. The room starts at one
+   * event, so that a first burst is bounded too. An event not taken stays
+   * ready in the loop, ahead of those just reported.
+   */
+  private pace(n: i32, queued: i64): void {
+    const { readySets: sets, readySet: set } = this
+    if (set < 0 || set >= toI32(sets.length)) {
+      return
+    }
+    if (queued > toI64(HTTP_SERVER_TURN_REQUESTS)) {
+      // A room this turn did not fill would take as many again, so those are passed over.
+      let next: i32 = set
+      while (next > 0 && next < toI32(sets.length) && toI64(sets[next].length) >= toI64(2) * toI64(n)) {
+        next -= 1
+      }
+      this.readySet = next
+    } else if (
+      set + 1 < toI32(sets.length) &&
+      toI64(sets[set].length) <= toI64(2) * toI64(n) &&
+      queued <= toI64(HTTP_SERVER_TURN_REQUESTS / 2)
+    ) {
+      this.readySet = set + 1
+    }
   }
 
   /**
