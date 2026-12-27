@@ -2013,9 +2013,9 @@ transitions the trace holds, and `at(i)` is one of them as a `u64`, where 0 is
 the oldest: read it with `fsmTraceFrom`, `fsmTraceEvent` and `fsmTraceTo`, which
 answer an `enumOrdinal`. `at` answers `FSM_NO_ENTRY` past the end.
 
-Each export wants a name for every distinct value of the three enums. `dump` wants one
-only for the states and events the trace holds. A table without a name that is
-needed gives `FsmExportError.MissingName`.
+Each export wants a name for every distinct value of the three enums. `dump`
+wants one only for the states and events the trace holds. A table without a name
+that is needed gives `FsmExportError.MissingName`.
 
 `--emit-ts` writes the module once for the whole program, so it can refuse a
 program that builds two machines, for example when their state enums have a

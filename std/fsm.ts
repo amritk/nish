@@ -353,7 +353,7 @@ export class Machine<S, E, Eff> {
     effectNames: readonly string[],
     dot: boolean
   ): Result<string, FsmExportError> {
-    const { stateCount, eventCount } = this
+    const { stateCount, eventCount, matrix } = this
     if (
       toI32(stateNames.length) < stateCount ||
       toI32(eventNames.length) < eventCount ||
@@ -361,6 +361,8 @@ export class Machine<S, E, Eff> {
     ) {
       return Err(FsmExportError.MissingName)
     }
+    // The names are all there now. The tests on a table's length below are what
+    // the compiler needs to see at the reads.
     const lines: string[] = [dot ? "digraph {\n  start [shape=point];\n" : "stateDiagram-v2\n"]
     for (let s: i32 = 0; s < stateCount && s < toI32(stateNames.length); s++) {
       const name = escapeName(stateNames[s], dot)
@@ -368,14 +370,11 @@ export class Machine<S, E, Eff> {
     }
     const start = enumOrdinal(this.initial)
     lines.push(dot ? `  start -> s${start};\n` : `  [*] --> s${start}\n`)
-    const matrix = this.matrix
     for (let from: u32 = 0; from < toU32(stateCount); from++) {
       for (let event: u32 = 0; event < toU32(eventCount); event++) {
         const i = from * toU32(eventCount) + event
         const cell = i < toU32(matrix.length) ? matrix[i] : FSM_NONE
         const effect = toU32(enumOrdinal(this.effect(cell)))
-        // The names are there, by the test above. These two are what the
-        // compiler needs to see at the reads.
         if (cell !== FSM_NONE && event < toU32(eventNames.length) && effect < toU32(effectNames.length)) {
           const eventName = eventNames[event]
           const effectName = effectNames[effect]
