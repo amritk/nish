@@ -46,18 +46,7 @@ selected. That leans to less: the Release PR's run holds the rest, and the
 `ci:full` label asks for everything. Run
 the whole `npm test` locally only when the change is to the suite itself
 (`tests/run.js`, `tests/pool.js`, the harness in `tests/suite/`) or CI cannot answer (a fork PR),
-and say so in the PR body; `ci:local`, next, is the one other local run of it.
-
-**`npm run ci:local` comes last, before every push to a pull request, in a
-cloud session too**: on a finished, clean commit that is not pushed yet. The
-exceptions are few
-([when not to run it](.claude/testing.md#a-receipt-from-cilocal)): in a cloud
-session, a change that still selects the whole suite is one. It runs the
-`test` job's work here and amends that commit with a `Checked-Locally:` trailer,
-so CI's `test` job does not repeat it; every other job still runs. Any commit
-added after it, a merge of `main` included, needs a new run. Never write the
-trailer by hand: it records that the checks ran, and is no way round one that
-fails.
+and say so in the PR body.
 
 **`npm run lint` is not CI's lint job.** Before pushing, also run
 `npm run lint:dead` and `node docs/check-links.mjs` (the job's full list is in
@@ -193,12 +182,9 @@ Every call re-reads the whole context, so cost is context size × calls.
 
 - **One deliverable per session.** Asked for a new, separate one after
   shipping, offer a short handoff for a fresh session instead.
-- **`npm run ci:local` runs the suite's part, once, and CI takes its word.**
-  While you work, run the targeted sections in the
-  [definition of done](#definition-of-done); run `ci:local` when the commit is
-  finished, not after each edit. Where that section rules it out, let CI's
-  shards answer. Unsharded, `npm test` takes 40 to 70 minutes in a 4-core cloud
-  session.
+- **CI runs the suite, not the session.** Run the targeted sections in the
+  [definition of done](#definition-of-done) and let CI's shards answer for the
+  rest. Unsharded, `npm test` takes 40 to 70 minutes in a 4-core cloud session.
 - **Wait for a long run without polling.** Commit first, start it once in the
   background with output to a file, and end the turn. No `sleep` loops, no
   scheduled check-ins on a local run (an open PR does get one: `AGENTS.md` →

@@ -126,6 +126,7 @@ import {
   H3_NEED_MORE,
   H3_REQUEST,
   H3_RESET,
+  H3_WRITABLE,
   Http3Config,
   Http3Connection,
 } from "nish/net/http3"
@@ -401,6 +402,11 @@ export class HttpServerRequest {
    * @internal Set by `HttpServer` in this module for a streaming request, and cleared by `take` or when it goes back.
    */
   again: boolean = false
+  /**
+   * Whether the HTTP/3 stream's send buffer took less than was offered, and no `H3_WRITABLE` has named it since.
+   * @internal Set and read by `HttpServer` in this module, so a full stream is offered nothing until it has room.
+   */
+  blocked: boolean = false
   /** The connection's slot in its carrier. */
   slot: i32 = 0
   /**
@@ -1337,6 +1343,8 @@ export class HttpServer {
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
   private jsonBegun: boolean = false
   private h3Readable: boolean = false
+  /** What `http3BodyOffers` answers. */
+  private h3Offers: u64 = 0
 
   /**
    * A server routing through `router`, held to `limits`. It has no listener
@@ -1914,6 +1922,27 @@ export class HttpServer {
       h2.tick(0)
     }
     return this.queueCount
+  }
+
+  /**
+   * How many times the HTTP/3 listener's date has read the wall clock.
+   *
+   * @returns the count since `listenHttp3`, for a test that checks a turn reads once; 0 without an HTTP/3 listener
+   * @internal Read by the tests.
+   */
+  http3ClockReads(): i64 {
+    const h3: Http3Server | null = this.h3
+    return h3 !== null ? h3.date.clockReads() : 0
+  }
+
+  /**
+   * How many times a response's body, or its end, was offered to an HTTP/3 stream, taken or refused.
+   *
+   * @returns the count since the server was made, for a test that checks a full stream is not offered again
+   * @internal Read by the tests.
+   */
+  http3BodyOffers(): i64 {
+    return toI64(this.h3Offers)
   }
 
   /**
@@ -2990,6 +3019,7 @@ export class HttpServer {
     r.since = this.turnAt
     r.state = HTTP_SERVER_READING
     r.hung = false
+    r.blocked = false
     r.quiet = r.methodIs("HEAD")
     r.left = -1
     r.ended = false
@@ -4038,8 +4068,10 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
+        this.h3Offers += toU64(1)
         taken = h3.connection(r.slot).writeData(r.stream, buf, off, len, last)
       }
+      r.blocked = taken === H3_AGAIN || (taken >= 0 && taken < len)
       if (taken === H3_AGAIN) {
         return 0
       }
@@ -4253,8 +4285,10 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
+        this.h3Offers += toU64(1)
         done = h3.connection(r.slot).writeData(r.stream, r.body, zero, zero, true)
       }
+      r.blocked = done === H3_AGAIN
       if (done === H3_AGAIN) {
         return 0
       }
@@ -5522,6 +5556,8 @@ export class HttpServer {
   private h3Turn(h3: Http3Server, now: i64, key: Secret<u8[]>): void {
     const ms: i64 = now / HTTP_SERVER_NANOS_PER_MS
     h3.clock(now / toI64(1000))
+    // Every lookup of a connection brings the date up to now: one clock read serves the turn.
+    h3.date.hold()
     if (this.h3Readable) {
       let round: i32 = 0
       while (
@@ -5537,6 +5573,7 @@ export class HttpServer {
       this.h3Serve(h3, slot)
       slot = h3.ready()
     }
+    h3.date.unhold()
     h3.flush(ms)
   }
 
@@ -5628,7 +5665,7 @@ export class HttpServer {
     const end: i32 = this.h3End(slot)
     for (let e: i32 = this.h3Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
       const r: HttpServerRequest | null = this.requestAt(reqs[e])
-      if (r !== null) {
+      if (r !== null && !r.blocked) {
         this.moves(r)
       }
     }
@@ -5693,6 +5730,8 @@ export class HttpServer {
       if (r.state === HTTP_SERVER_READING) {
         this.enqueue(r)
       }
+    } else if (event === H3_WRITABLE) {
+      r.blocked = false
     } else if (event === H3_RESET) {
       // A request still read, or flushed after its answer, is the server's
       // alone; one queued or the program's goes back when it is answered.
