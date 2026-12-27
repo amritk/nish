@@ -15261,12 +15261,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 244,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 on `to` refuses nothing, because `to` is at least the distance, which is 8 or more here. A bound of 1 on `from` would refuse a match that reaches back to index 0 of out. A caller that decodes to index 0 can make one, but every generated test writes from index 5."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 252,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 refuses nothing: the distance is 1 here and never passes the bytes already written, so `to` is at least 1."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15276,17 +15276,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 267,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. The rows kill a lower bound of 1."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 289,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. The rows kill a lower bound of 1."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 300,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 would refuse only a block written at index 0 of out, which `fixedDeflateRun` can do. No row calls it, and the matches that also come here write at 1 or later."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16811,7 +16811,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1589,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. The rows kill a lower bound of 1."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16971,7 +16971,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1657,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. The rows kill a lower bound of 1."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17146,7 +17146,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1742,
-      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. The rows kill a lower bound of 1."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17311,7 +17311,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1819,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
+      "reason": "A symbol counted twice changes the shape of the Huffman tree, as any weight does, and the block still decodes. It also makes the count test beside it refuse a block that uses one length symbol more than 8192 times. A caller can make such a block, but no row's compression does."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18006,7 +18006,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2101,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
+      "reason": "A symbol counted twice changes the shape of the Huffman tree, as any weight does, and the block still decodes. It also makes the count test beside it refuse a block that uses one length symbol more than 8192 times. A caller can make such a block, but no row's compression does."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18046,7 +18046,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2120,
-      "reason": "The range of an integer<…> type, which only the prover reads."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 refuses nothing: `inserted` is already past the match's first byte, so it is at least 1."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20171,7 +20171,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4324,
-      "reason": "The range of an integer<…> type, which only the prover reads."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 would refuse a read at index 0 of src after the block header. Only an `Inflater` that resumes on a new buffer does that. The rows make one-shot calls, which have read the 3 header bits by then."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20301,7 +20301,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4478,
-      "reason": "The range of an integer<…> type, which only the prover reads."
+      "reason": "The range of an integer<…> type, checked at run time. A lower bound of -1 only lets in a value that is never passed. A bound of 1 would refuse a read at index 0 of src after the block header. The rows make one-shot calls, which have read the 3 header bits by then."
     },
     {
       "file": "std/compress/deflate.ts",
