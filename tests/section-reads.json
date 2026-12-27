@@ -52434,7 +52434,8 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "std/fsm.ts",
-        "tests/link/std_fsm/*.ts"
+        "tests/link/std_fsm/*.ts",
+        "tests/link/std_fsm_diag/*.ts"
       ]
     },
     "stdJsonRecover": {
