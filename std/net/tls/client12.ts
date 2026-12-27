@@ -161,13 +161,13 @@ export const tls12OfferedSuites = (): i32[] => [
 ]
 
 /** Whether `suite` is authenticated by an ECDSA certificate; the profile's others are by an RSA one. */
-const tls12SuiteIsEcdsa = (suite: i32): boolean =>
+const suiteIsEcdsa = (suite: i32): boolean =>
   suite === TLS12_ECDHE_ECDSA_AES_128_GCM_SHA256 ||
   suite === TLS12_ECDHE_ECDSA_AES_256_GCM_SHA384 ||
   suite === TLS12_ECDHE_ECDSA_CHACHA20_POLY1305_SHA256
 
 /** Whether the profile lets a ServerKeyExchange be signed with `scheme`. P-384 is offered for the chain alone. */
-const tls12SignsKeyExchange = (scheme: i32): boolean =>
+const signsKeyExchange = (scheme: i32): boolean =>
   scheme === TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 ||
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 ||
   scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA384 ||
@@ -177,7 +177,7 @@ const tls12SignsKeyExchange = (scheme: i32): boolean =>
   scheme === TLS_SIGNATURE_RSA_PKCS1_SHA512
 
 /** Whether `signature` under `scheme` verifies over `content` with the RSA key `key`. */
-const tls12VerifyRsa = (key: RsaPublicKey, scheme: i32, content: u8[], signature: u8[]): boolean => {
+const verifyRsaSignature = (key: RsaPublicKey, scheme: i32, content: u8[], signature: u8[]): boolean => {
   if (scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA256) {
     return rsaVerifyPss(key, RSA_HASH_SHA256, SHA256_SIZE, content, signature)
   }
@@ -193,7 +193,9 @@ const tls12VerifyRsa = (key: RsaPublicKey, scheme: i32, content: u8[], signature
   if (scheme === TLS_SIGNATURE_RSA_PKCS1_SHA384) {
     return rsaVerifyPkcs1v15(key, RSA_HASH_SHA384, content, signature)
   }
-  return scheme === TLS_SIGNATURE_RSA_PKCS1_SHA512 && rsaVerifyPkcs1v15(key, RSA_HASH_SHA512, content, signature)
+  return (
+    scheme === TLS_SIGNATURE_RSA_PKCS1_SHA512 && rsaVerifyPkcs1v15(key, RSA_HASH_SHA512, content, signature)
+  )
 }
 
 /**
@@ -352,12 +354,20 @@ export class Tls12ClientHandshake {
     return alert === 0 ? this.hashMessage(message, length) : alert
   }
 
-  /** Whether the server's flight is read and waits for the caller's verdict. */
+  /**
+   * Whether the server's flight is read and waits for the caller's verdict.
+   *
+   * @returns true from the ServerHelloDone until the client's second flight is written
+   */
   awaitsAuth(): boolean {
     return this.step === TLS12_STEP_AUTH
   }
 
-  /** Whether the server's Finished was read and checked. */
+  /**
+   * Whether the server's Finished was read and checked.
+   *
+   * @returns true once the handshake is complete
+   */
   isDone(): boolean {
     return this.step === TLS12_STEP_DONE
   }
@@ -404,7 +414,7 @@ export class Tls12ClientHandshake {
       shareLength < 0 ||
       shareLength > 255 ||
       this.groups.indexOf(view.shareGroup) < 0 ||
-      !tls12SignsKeyExchange(view.scheme)
+      !signsKeyExchange(view.scheme)
     ) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
@@ -472,7 +482,7 @@ export class Tls12ClientHandshake {
     if (leaf === null) {
       return TLS_ALERT_BAD_CERTIFICATE
     }
-    if (tls12SuiteIsEcdsa(this.suite)) {
+    if (suiteIsEcdsa(this.suite)) {
       if (leaf.keyType !== X509_KEY_P256) {
         return TLS_ALERT_BAD_CERTIFICATE
       }
@@ -490,7 +500,7 @@ export class Tls12ClientHandshake {
     if (key === null) {
       return TLS_ALERT_BAD_CERTIFICATE
     }
-    return tls12VerifyRsa(key, this.scheme, this.content, this.signature) ? 0 : TLS_ALERT_DECRYPT_ERROR
+    return verifyRsaSignature(key, this.scheme, this.content, this.signature) ? 0 : TLS_ALERT_DECRYPT_ERROR
   }
 
   /**
@@ -534,7 +544,11 @@ export class Tls12ClientHandshake {
     tls12WriteClientKeyExchange(out, certificateEnd, own)
     // The session hash covers everything up to and including ClientKeyExchange (RFC 7627 §3).
     const hashed: boolean = this.transcript.tryUpdate(out, TLS12_CLIENT_FROM, toI32(out.length))
-    const master: Secret<u8[]> | null = tls12ExtendedMasterSecret(this.hashLength, shared, this.transcript.hash())
+    const master: Secret<u8[]> | null = tls12ExtendedMasterSecret(
+      this.hashLength,
+      shared,
+      this.transcript.hash()
+    )
     wipe(shared)
     if (master === null) {
       return TLS_ALERT_INTERNAL_ERROR
@@ -556,7 +570,12 @@ export class Tls12ClientHandshake {
     if (this.step !== TLS12_STEP_CLIENT_FINISHED) {
       return none
     }
-    const verifyData: u8[] | null = tls12VerifyData(this.hashLength, this.master, true, this.transcript.hash())
+    const verifyData: u8[] | null = tls12VerifyData(
+      this.hashLength,
+      this.master,
+      true,
+      this.transcript.hash()
+    )
     if (verifyData === null) {
       return none
     }
@@ -602,7 +621,9 @@ export class Tls12ClientHandshake {
       serverIv
     )
     const installed: boolean =
-      derived && write.install(this.suite, clientKey, clientIv) && read.install(this.suite, serverKey, serverIv)
+      derived &&
+      write.install(this.suite, clientKey, clientIv) &&
+      read.install(this.suite, serverKey, serverIv)
     secureZero(clientKey)
     secureZero(serverKey)
     secureZero(clientIv)
@@ -614,9 +635,13 @@ export class Tls12ClientHandshake {
     return installed
   }
 
-  /** Whether the master secret is all zeros: before it is derived, and once it is wiped. */
+  /**
+   * Whether the master secret is all zeros.
+   *
+   * @returns true before the secret is derived, and once it is wiped
+   */
   masterIsWiped(): boolean {
-    return expose(this.master, tls12HeldIsZero)
+    return expose(this.master, heldIsZero)
   }
 
   /** Zeroes the master secret; the handshake takes no message after it. A second call changes nothing. */
@@ -633,12 +658,14 @@ export class Tls12ClientHandshake {
     if (length < 0 || length > 16777215) {
       return TLS_ALERT_INTERNAL_ERROR
     }
-    return this.transcript.tryUpdate(message, TLS12_CLIENT_FROM, TLS12_BODY + length) ? 0 : TLS_ALERT_INTERNAL_ERROR
+    return this.transcript.tryUpdate(message, TLS12_CLIENT_FROM, TLS12_BODY + length)
+      ? 0
+      : TLS_ALERT_INTERNAL_ERROR
   }
 }
 
 /** Whether every byte of `held` is zero, for `expose` to run on the master secret. */
-const tls12HeldIsZero = (held: u8[]): boolean => {
+const heldIsZero = (held: u8[]): boolean => {
   let any: u8 = 0
   for (const b of held) {
     any = any | b

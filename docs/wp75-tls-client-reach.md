@@ -75,7 +75,13 @@ that has no TLS 1.3, and such a server sends no sentinel.
 | no `supported_versions`, no sentinel, `legacy_version` 0x0303, first answer to the ClientHello | `protocol_version` | the profile above |
 | the same, after a HelloRetryRequest | `protocol_version` | `illegal_parameter` |
 | no `supported_versions`, no sentinel, `legacy_version` below 0x0303 | `protocol_version` | `protocol_version` |
+| no `supported_versions`, no sentinel, `legacy_version` above 0x0303 | `protocol_version` | `protocol_version` |
+| `supported_versions` names 0x0304, `legacy_version` is not 0x0303 | `illegal_parameter` | `illegal_parameter` |
 | a first HelloRetryRequest without `supported_versions` | `protocol_version` | `protocol_version` |
+| a second HelloRetryRequest, whatever it carries | `unexpected_message` | `unexpected_message` |
+
+A HelloRetryRequest is told from a ServerHello by its random before any other
+row is read, so the ServerHello rows never apply to one.
 
 A HelloRetryRequest has already chosen 0x0304, and the ServerHello after it
 must keep that version (RFC 8446 §4.1.4). So the opted-in client tests for an
@@ -90,6 +96,14 @@ These are the rules S5 builds that TLS 1.3 does not have, or has differently.
 extension and `extended_master_secret`. It does not send
 `TLS_EMPTY_RENEGOTIATION_INFO_SCSV`, the other signal RFC 5746 §3.4 allows, so
 the server's `renegotiation_info` always answers an extension the client sent.
+
+**Refusals.** A ServerHello without `extended_master_secret` or
+`renegotiation_info`, or whose `renegotiated_connection` is not empty, is
+`handshake_failure` (RFC 7627 §5.3, RFC 5746 §3.4). An extension the client did
+not offer is `unsupported_extension` (RFC 5246 §7.4.1.4). A ServerKeyExchange
+that names a signature scheme outside the profile is `illegal_parameter`, and
+one whose signature does not verify is `decrypt_error`. A certificate whose key
+is not of the suite's kind is `bad_certificate`.
 
 **Groups.** The ClientHello keeps X25519MLKEM768 in `supported_groups`, since
 TLS 1.3 can still pick it. TLS 1.2 cannot: a ServerKeyExchange that names it,
@@ -120,6 +134,17 @@ Finished and right before the server's (RFC 5246 §7.1). It installs the
 server's keys, so the Finished that follows must open under them. One at any
 other point, a second one, or a Finished without one is `unexpected_message`.
 `Tls12RecordProtection.open` already refuses one that arrives under keys.
+
+"After the client's own Finished" is an order of processing, which is all a
+client can see: a server's record that arrives early, while the caller is still
+deciding about the certificate, is held and read once the client's Finished is
+sealed. The client sends its own ChangeCipherSpec, the same one-byte record in
+the clear, between its ClientKeyExchange and its Finished.
+
+**Bytes at the key change.** Handshake bytes left over, whole messages or part
+of one, when a ChangeCipherSpec arrives or behind the ServerHelloDone, are
+`unexpected_message`: they were read in the clear, and must not be continued by
+bytes read under keys.
 
 ## 3. Suites
 

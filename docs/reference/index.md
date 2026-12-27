@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 67 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
 
 </scalar-card>
 
@@ -328,9 +328,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
 | [`nish/net/tls/client-auth`](net/tls/client-auth.md) | Reads the certificate a TLS client proves itself with from PEM text, for `TlsClientConfig.clientCertificate`. |
 | [`nish/net/tls/client`](net/tls/client.md) | The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. |
+| [`nish/net/tls/client12`](net/tls/client12.md) | The TLS 1.2 half of the client handshake, for a `TlsClient` whose configuration allows TLS 1.2 and whose server picked it: from the ServerHello to the server's Finished, under the profile of `docs/wp75-tls-client-reach.md` and nothing wider. |
 | [`nish/net/tls/codec`](net/tls/codec.md) | The TLS 1.3 handshake messages a server and a client read and write (RFC 8446 §4), as bytes. |
 | [`nish/net/tls/prf12`](net/tls/prf12.md) | The TLS 1.2 key schedule of the opt-in client profile (`docs/wp75-tls-client-reach.md`): the PRF of RFC 5246 §5, the extended master secret of RFC 7627 §4, the key expansion of RFC 5246 §6.3 and the Finished verify_data of RFC 5246 §7.4.9, for the six AEAD suites the profile offers. |
-| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS 1.3 client over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
+| [`nish/net/tls/record-client`](net/tls/record-client.md) | A TLS client over a byte stream, TLS 1.3 and, when `TlsClientConfig.allowTls12` lets the server pick it, TLS 1.2: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls/client`'s `TlsClient`, sans-IO. |
 | [`nish/net/tls/record-server`](net/tls/record-server.md) | A TLS 1.3 server over a byte stream: the record layer of `nish/net/tls/record` wrapped around `nish/net/tls`'s `TlsServer`, sans-IO. |
 | [`nish/net/tls/record`](net/tls/record.md) | The TLS 1.3 record layer (RFC 8446 §5): the framing of a byte stream into records, the protection of one direction of it under a traffic secret, and the next secret a KeyUpdate moves to. |
 | [`nish/net/tls/record12`](net/tls/record12.md) | TLS 1.2 record protection for the opt-in client profile (`docs/wp75-tls-client-reach.md`): RFC 5246 §6.2.3.3 AEAD records under AES-GCM (RFC 5288) and ChaCha20-Poly1305 (RFC 7905). |

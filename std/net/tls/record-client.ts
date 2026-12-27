@@ -671,10 +671,10 @@ export class TlsRecordClient {
    */
   private handleApplicationRecord(length: i32): i32 {
     const type: i32 = this.contentType
-    const tls: TlsClient = this.tls
+    const tls12: boolean = this.tls.tls12 !== null
     // A TLS 1.2 message sent in part is held by `TlsClient`, a TLS 1.3 one here.
     const partial: boolean =
-      this.postHandshakeLength > 0 || this.ticketLeft > 0 || (tls.tls12 !== null && tls.inputLength > 0)
+      this.postHandshakeLength > 0 || this.ticketLeft > 0 || (tls12 && this.tls.inputLength > 0)
     if (partial && type !== TLS_CONTENT_HANDSHAKE) {
       return TLS_ALERT_UNEXPECTED_MESSAGE
     }
@@ -713,7 +713,7 @@ export class TlsRecordClient {
         if (length === 0) {
           return TLS_ALERT_UNEXPECTED_MESSAGE
         }
-        return tls.tls12 !== null ? this.handleHelloRequests(length) : this.handlePostHandshake(length)
+        return tls12 ? this.handleHelloRequests(length) : this.handlePostHandshake(length)
       default:
         return TLS_ALERT_UNEXPECTED_MESSAGE
     }

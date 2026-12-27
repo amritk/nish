@@ -4232,6 +4232,8 @@ them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
 blocking `tlsConnect` put the client on a TCP socket and check the server
 themselves, against the system's roots or ones you name. For a server that asks
 for a client certificate, `nish/net/tls/client-auth` reads yours from PEM.
+`nish/net/tls/client12` is the TLS 1.2 handshake the client uses when its config
+sets `allowTls12`, which is off by default.
 [TLS client](tls-client.md) shows them.
 
 `nish/net/tls/prf12` and `nish/net/tls/record12` are two parts of TLS 1.2 for a

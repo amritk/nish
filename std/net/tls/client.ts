@@ -49,18 +49,20 @@
  * ServerHello with the downgrade sentinel (RFC 8446 §4.1.3) is refused
  * whether TLS 1.2 is allowed or not.
  *
- * **What is offered.** TLS 1.3, and nothing older unless `allowTls12` is set, with a 32-byte `legacy_session_id` for
- * middlebox compatibility (§D.4). The suites, groups and first key share are
- * the configuration's: by default the three suites this tree negotiates, the
- * groups X25519MLKEM768, x25519 and secp256r1 in that order, and a first share
- * of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation
- * key then an x25519 key, 1216 bytes, whose shared secret is the ML-KEM
- * secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
- * classical group instead. `signature_algorithms` lists ECDSA
- * P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
- * IP literal (RFC 6066 §3); ALPN is the configuration's. One
- * HelloRetryRequest is answered (§4.1.4); resumption and 0-RTT are not
- * here, and a NewSessionTicket is read and dropped.
+ * **What is offered.** TLS 1.3, and nothing older unless `allowTls12` is set,
+ * with a 32-byte `legacy_session_id` for middlebox compatibility (§D.4).
+ *
+ * The suites, groups and first key share are the configuration's: by default
+ * the three suites this tree negotiates, the groups X25519MLKEM768, x25519 and
+ * secp256r1 in that order, and a first share of X25519MLKEM768
+ * (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation key then an x25519
+ * key, 1216 bytes, whose shared secret is the ML-KEM secret then the x25519
+ * one, 64 bytes. A HelloRetryRequest may pick either classical group instead.
+ * `signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS;
+ * `server_name` is sent unless the name is an IP literal (RFC 6066 §3); ALPN
+ * is the configuration's. One HelloRetryRequest is answered (§4.1.4);
+ * resumption and 0-RTT are not here, and a NewSessionTicket is read and
+ * dropped.
  *
  * **Client certificates.** A server's CertificateRequest (§4.3.2) is answered
  * with the configuration's chain and an `ecdsa_secp256r1_sha256`

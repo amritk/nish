@@ -2,7 +2,7 @@
 
 # nish/net/tls/client
 
-The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`.
+The client side of a TLS 1.3 handshake (RFC 8446), from its ClientHello to its Finished, carrier-agnostic and sans-IO: the mirror of `nish/net/tls`'s `TlsServer`. A configuration can also allow TLS 1.2, whose handshake `nish/net/tls/client12` runs.
 
 ```ts
 import {
@@ -107,22 +107,38 @@ either, and nothing proves the peer is who `serverName` says until then
 
 </scalar-detail>
 
-<scalar-detail title="What is offered">
+<scalar-detail title="TLS 1.2">
 
-TLS 1.3 only, with a 32-byte `legacy_session_id` for
-middlebox compatibility (§D.4). The suites, groups and first key share are
-the configuration's: by default the three suites this tree negotiates, the
-groups X25519MLKEM768, x25519 and secp256r1 in that order, and a first share
-of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation
-key then an x25519 key, 1216 bytes, whose shared secret is the ML-KEM
-secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
-classical group instead. `signature_algorithms` lists ECDSA
-P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
-IP literal (RFC 6066 §3); ALPN is the configuration's. One
-HelloRetryRequest is answered (§4.1.4); resumption and 0-RTT are not
-here, and a NewSessionTicket is read and dropped.
+With `allowTls12` set the ClientHello also offers the TLS 1.2
+profile of `docs/wp75-tls-client-reach.md`, and a server that picks it is
+taken through the same states: its flight arrives at the Initial level and
+ends at `TLS_CLIENT_STATE_WAIT_AUTH`, and only its Finished is at the
+Handshake level, under keys `tls12` holds and not `secrets()`. The caller
+still judges the chain; `authenticate(true)` itself checks the
+ServerKeyExchange signature and the key kind the suite names. A
+ServerHello with the downgrade sentinel (RFC 8446 §4.1.3) is refused
+whether TLS 1.2 is allowed or not.
 
 </scalar-detail>
+
+<scalar-detail title="What is offered">
+
+TLS 1.3, and nothing older unless `allowTls12` is set,
+with a 32-byte `legacy_session_id` for middlebox compatibility (§D.4).
+
+</scalar-detail>
+
+The suites, groups and first key share are the configuration's: by default
+the three suites this tree negotiates, the groups X25519MLKEM768, x25519 and
+secp256r1 in that order, and a first share of X25519MLKEM768
+(draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation key then an x25519
+key, 1216 bytes, whose shared secret is the ML-KEM secret then the x25519
+one, 64 bytes. A HelloRetryRequest may pick either classical group instead.
+`signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS;
+`server_name` is sent unless the name is an IP literal (RFC 6066 §3); ALPN
+is the configuration's. One HelloRetryRequest is answered (§4.1.4);
+resumption and 0-RTT are not here, and a NewSessionTicket is read and
+dropped.
 
 <scalar-detail title="Client certificates">
 
@@ -214,9 +230,9 @@ class TlsClient
 | `state: i32` | Where the handshake is: one of the `TLS_CLIENT_STATE_*` values, `TLS_CLIENT_STATE_CONNECTED` once it has finished and `TLS_CLIENT_STATE_FAILED` once `alert` is set. |
 | `suite: i32` | The negotiated cipher suite, or 0 before the ServerHello (or HelloRetryRequest) is read. |
 | `alpn(): string` | The ALPN protocol the server chose, or empty when it chose none. |
-| `authenticate(ok: boolean): i32` | The caller's verdict on the server's chain and signature, at `TLS_CLIENT_STATE_WAIT_AUTH`: `true` goes on to the server's Finished, reading what was held meanwhile; `false` is `reject(bad_certificate)`. Answers 0 or the alert; in any other state the client fails with `internal_error`. |
+| `authenticate(ok: boolean): i32` | The caller's verdict on the server's chain and signature, at `TLS_CLIENT_STATE_WAIT_AUTH`: `true` goes on to the server's Finished, reading what was held meanwhile; `false` is `reject(bad_certificate)`. Answers 0 or the alert; in any other state the client fails with `internal_error`.<br><br>Under TLS 1.2 `true` is a verdict on the chain alone: the client checks the ServerKeyExchange signature under the leaf's key here, answers `decrypt_error` or `bad_certificate` when it does not hold, and only then writes its ClientKeyExchange and Finished. |
 | `peerCertificates(): u8[][]` | The server's DER certificates, leaf first; empty before its Certificate is read. |
-| `receive(level: i32, data: u8[], off: i32, len: i32): i32` | Takes the handshake bytes `data[off .. off + len)` the server sent at `level`, a whole message, part of one or several, and reads every message they complete. Answers 0, or the alert the client fails with.<br><br>A level other than the one the state expects is `unexpected_message`, as is a byte left over once a message ends the server's flight at its level (a ServerHello, a HelloRetryRequest or a Finished): RFC 8446 §5.1 forbids a message to straddle a key change. A window outside `data` is `internal_error`. At `TLS_CLIENT_STATE_WAIT_AUTH` the bytes are held until `authenticate`. Once connected, the Application level takes NewSessionTickets, which are checked and dropped; anything else there is `unexpected_message`, KeyUpdate being the record layer's. |
+| `receive(level: i32, data: u8[], off: i32, len: i32): i32` | Takes the handshake bytes `data[off .. off + len)` the server sent at `level`, a whole message, part of one or several, and reads every message they complete. Answers 0, or the alert the client fails with.<br><br>A level other than the one the state expects is `unexpected_message`, as is a byte left over once a message ends the server's flight at its level (a ServerHello, a HelloRetryRequest or a Finished): RFC 8446 §5.1 forbids a message to straddle a key change. A window outside `data` is `internal_error`. At `TLS_CLIENT_STATE_WAIT_AUTH` the bytes are held until `authenticate`. Once connected, the Application level takes NewSessionTickets, which are checked and dropped; anything else there is `unexpected_message`, KeyUpdate being the record layer's.<br><br>Under TLS 1.2 the flight that ends at the Initial level ends with the ServerHelloDone, not the ServerHello, and nothing is held at `TLS_CLIENT_STATE_WAIT_AUTH`: a byte there is `unexpected_message`. Once connected, a HelloRequest is ignored and any other message is `unexpected_message`, so a connection has one handshake. |
 | `reject(alert: i32): i32` | Refuses the server at `TLS_CLIENT_STATE_WAIT_AUTH` with `alert`, the caller's reason (`bad_certificate`, `certificate_expired`, `unknown_ca`, `decrypt_error`…): the client fails with it and answers it. An alert outside 1 to 255 is taken as `bad_certificate`. In any other state the client fails with `internal_error`. |
 | `secrets(): TlsSecretPool` | The pool of the negotiated hash: SHA-384's for a SHA-384 suite, SHA-256's otherwise. |
 | `start(): i32` | Writes the first ClientHello at the Initial level. Answers 0, or the alert the client failed with; a second call is `internal_error`. |
@@ -224,6 +240,7 @@ class TlsClient
 | `verifyContent(): u8[]` | What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a zero byte and the transcript hash. |
 | `verifyScheme(): i32` | The CertificateVerify scheme (`TLS_SIGNATURE_*`); 0 before it is read. |
 | `verifySignature(): u8[]` | The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS. |
+| `version(): i32` | The version the server's ServerHello picked. |
 | `wipe(): void` | Wipes every secret the client holds, the private keys, the ML-KEM seed and both pools, and fails it: a wiped client has nothing left to go on with. `fail` calls it, and the carriers when a connection ends; wiped without a failure, it answers `internal_error` from then on. |
 
 ### TlsClientCertificate
@@ -257,7 +274,8 @@ class TlsClientConfig
 
 | Member | |
 | --- | --- |
-| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, an X25519MLKEM768 share and no client certificate. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
+| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, an X25519MLKEM768 share, no client certificate and TLS 1.3 only. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
+| `allowTls12: boolean` | Whether a server may pick TLS 1.2; false by default. When true the ClientHello also offers TLS 1.2 with six ECDHE suites, and `groups` must hold x25519 or secp256r1, the groups that version uses. The first suite list, `suites`, stays TLS 1.3's alone. |
 | `alpn: string[]` | The ALPN protocols offered, most preferred first; empty sends no ALPN. Each is 1 to 255 bytes. |
 | `clientCertificate: TlsClientCertificate \| null` | What a server that asks for a client certificate is answered with; `null`, the default, sends an empty Certificate. It is borrowed: a `TlsClient` never wipes it, so its owner does, once no handshake under this configuration is running. |
 | `groups: i32[]` | The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. |

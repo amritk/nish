@@ -42,6 +42,7 @@ import { secretHex } from "../net_tls_common/secrets";
 import { x25519BasePlain } from "../crypto_x25519/plain";
 import { bytesOf, fromHex, sameBytes, toHex } from "../crypto_x509/hex";
 import { leafCertificate, leafPrivate, leafPublic, newServer, serverPrivate, signWithLeaf, tcpConfig } from "../net_tls_common/server";
+import { tls12Refusals } from "./tls12";
 
 const ZERO: i32 = 0;
 const SUPPORTED_VERSIONS: i32 = 0x002b;
@@ -849,5 +850,6 @@ export const main = (): i32 => {
   const empty: TlsSecretPool = new TlsSecretPool(-1);
   t.eqI32("a secret pool of a negative hash length: no client Finished", toI32(empty.clientFinished.length), ZERO);
   t.eqI32("a secret pool of a negative hash length: no CertificateVerify input", toI32(empty.toBeSigned.length), ZERO);
+  tls12Refusals(t);
   return t.done();
 };

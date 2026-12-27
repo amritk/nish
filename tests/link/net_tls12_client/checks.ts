@@ -293,6 +293,10 @@ const checkRenegotiation = (t: Suite): void => {
   t.eqI32("a ChangeCipherSpec in the clear", cipher.feed(changeCipherSpec()), TLS_ALERT_UNEXPECTED_MESSAGE);
 };
 
+/** A sealed record of 2^14 bytes, and the two records 20,000 bytes make. */
+const FULL_RECORD: i32 = 16413;
+const TWO_RECORDS: i32 = 20058;
+
 /** What the record layer does with the keys once it has them. */
 const checkRecords = (t: Suite): void => {
   const s: Session = opened();
@@ -303,9 +307,9 @@ const checkRecords = (t: Suite): void => {
   }
   t.eqI32("a write past one record", s.client.write(big, ZERO, toI32(big.length)), 20000);
   const sent: u8[] = s.take();
-  t.eqI32("is sealed as two", toI32(sent.length), 20000 + 2 * 29);
-  const head: u8[] = s.server.openRecord(range(sent, ZERO, 16384 + 29));
-  const tail: u8[] = s.server.openRecord(range(sent, 16384 + 29, toI32(sent.length)));
+  t.eqI32("is sealed as two", toI32(sent.length), TWO_RECORDS);
+  const head: u8[] = s.server.openRecord(range(sent, ZERO, FULL_RECORD));
+  const tail: u8[] = s.server.openRecord(range(sent, FULL_RECORD, toI32(sent.length)));
   t.eqStr("of the same bytes", toHex(cat([head, tail])), toHex(big));
 
   // The last record of a direction is the close_notify, which is why the data stops one short of the limit.
