@@ -4247,6 +4247,7 @@ import Emitter from "../../codegen/emit" -> struct Emitter
 import LoopTarget from "../../codegen/emit" -> struct LoopTarget
 import FactsTable from "../../analysis/attributes" -> struct FactsTable
 import internalErrorFor from "../../support/ice" -> function @internalErrorFor
+import chainReceiver from "../../codegen/util" -> function @chainReceiver
 import coalescesMaybe from "../../codegen/util" -> function @coalescesMaybe
 import intrinsicType from "../../codegen/util" -> function @intrinsicType
 import isOptionalChain from "../../codegen/util" -> function @isOptionalChain
@@ -4267,6 +4268,7 @@ import MAP_NONE from "../../checker/program" -> const MAP_NONE
 import MAP_RESERVE from "../../checker/program" -> const MAP_RESERVE
 import StructInfo from "../../checker/program" -> struct StructInfo
 import declareResultTypes from "../../codegen/result" -> function @declareResultTypes
+import loadSlot from "../../codegen/result" -> function @loadSlot
 import packResultObject from "../../codegen/result" -> function @packResultObject
 import unpackReturnedResult from "../../codegen/result" -> function @unpackReturnedResult
 import resultLayout from "../../checker/result" -> function @resultLayout
@@ -4816,8 +4818,8 @@ function valueReaderOf(probe: FunctionSig): FunctionSig | null -> @valueReaderOf
 function emitFind(emitter: Emitter, call: Node): MaybeParts -> @emitFind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via Emitter.emitExpression
-  calls: Emitter.emitExpression Emitter.llvm Emitter.llvmAbi Emitter.pointerBytes FunctionSig.resultAbi IRFunction.emitValue MaybeParts.constructor TypeTable.isPointer TypeTable.passesResultByValue TypeTable.refOf TypeTable.resultByValue TypeTable.travelsAsArms declareResultTypes internalErrorFor loadResultField nish_alloc_struct nish_exit nish_panic_index nish_str_concat payloadOf resultLayout
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.llvm#0 Emitter.llvmAbi#0 payloadOf#0 payloadOf#0 declareResultTypes#0 Emitter.pointerBytes#0 loadResultField#0 loadResultField#0
+  calls: Emitter.emitExpression Emitter.llvm Emitter.llvmAbi Emitter.pointerBytes FunctionSig.resultAbi IRFunction.emitValue MaybeParts.constructor TypeTable.isPointer TypeTable.passesResultByValue TypeTable.refOf TypeTable.resultByValue TypeTable.travelsAsArms declareResultTypes internalErrorFor loadSlot nish_alloc_struct nish_exit nish_panic_index nish_str_concat payloadOf resultLayout
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.llvm#0 Emitter.llvmAbi#0 payloadOf#0 payloadOf#0 declareResultTypes#0 Emitter.pointerBytes#0 loadSlot#0 loadSlot#0
   pointer call: size=40 writesThrough=true captured=true passedTo=Emitter.emitExpression#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -4859,9 +4861,9 @@ function emitFind(emitter: Emitter, call: Node): MaybeParts -> @emitFind
   callee +27:18 resultLayout -> @resultLayout
   callee +27:44 Emitter.pointerBytes -> @Emitter.pointerBytes
   local +28:9 ok: string (const)
-  callee +28:14 loadResultField -> @loadResultField
+  callee +28:14 loadSlot -> @loadSlot
   local +29:9 value: string (const)
-  callee +29:17 loadResultField -> @loadResultField
+  callee +29:17 loadSlot -> @loadSlot
   callee +30:10 new MaybeParts -> @MaybeParts.constructor
 function payloadOf(emitter: Emitter, type: i32, bits: string, slot: string): string -> @payloadOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4878,20 +4880,6 @@ function payloadOf(emitter: Emitter, type: i32, bits: string, slot: string): str
   callee +5:36 IRFunction.emitValue -> @IRFunction.emitValue
   callee +6:10 isFloat -> @isFloat
   callee +6:26 IRFunction.emitValue -> @IRFunction.emitValue
-function loadResultField(emitter: Emitter, receiver: string, struct: string, index: i32, type: i32): string -> @loadResultField
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Emitter.llvm
-  escaping: type
-  calls: Emitter.alignSuffix Emitter.llvm IRFunction.emitValue nish_str_concat nish_str_from_i32
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.alignSuffix#0
-  stackSites=0 stackLocals=0
-  local +0:9 ty: string (const)
-  local +1:9 llvm: string (const)
-  callee +1:16 Emitter.llvm -> @Emitter.llvm
-  local +2:9 ptr: string (const)
-  callee +2:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:63 Emitter.alignSuffix -> @Emitter.alignSuffix
 function emitMaybe(emitter: Emitter, maybe: Node): MaybeParts -> @emitMaybe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via maybeLocalIndex
@@ -5206,13 +5194,14 @@ function emitChainStatement(emitter: Emitter, chain: Node): void -> @emitChainSt
   callee +10:3 IRFunction.emit -> @IRFunction.emit
   callee +11:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function optionalLinks(chain: Node): i32 -> @optionalLinks
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: chain
-  calls: nish_panic_index nish_panic_overflow
+  calls: chainReceiver nish_panic_overflow
   pointer chain: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:7 count: i32 (let)
   local +1:7 node: Node (let)
+  callee +6:12 chainReceiver -> @chainReceiver
 function emitChainTest(emitter: Emitter, receiver: Node, value: string): void -> @emitChainTest [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

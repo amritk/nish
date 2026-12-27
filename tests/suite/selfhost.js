@@ -3506,6 +3506,7 @@ export const main = (): i32 => {
       ["NL4011", "reject_emit_ts_signal"],
       ["NL4012", "reject_emit_ts_compound"],
       ["NL4013", "reject_emit_ts_instances", 10],
+      ["NL4013", "reject_emit_ts_instances_literal", 4],
       ["NL4013", "reject_emit_ts_instances_zero", 5],
       ["NL4013", "reject_emit_ts_instances_zero_string", 5],
       ["NL4014", "refused/uncalled-zero", 4],

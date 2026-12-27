@@ -4324,7 +4324,7 @@ const WAIT_REFUSAL: string = "--emit-ts cannot write readable or writable from n
 const CANCEL_REFUSAL: string = "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 const ASYNC_LEND_SPECIFIER: string = "nish:async"
 const REGION_REFUSAL: string = "--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native" [exported]
-const INSTANCES_REFUSAL: string = "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type"
+const INSTANCES_REFUSAL: string = "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types whose zeros, literals or arithmetic differ; write a function per element type"
 const UNTYPED_REFUSAL: string = "--emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type"
 const FOREIGN_REFUSAL: string = "--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi"
 const MATH_ROUTED: string = " sinF64 cosF64 tanF64 expF64 logF64 powF64 atan2F64 hypotF64 quietBitsF64 quietBitsF32 numberExact parseFloatExact "
@@ -4901,11 +4901,11 @@ function changedText(walk: Walk, node: Node, out: Operands, slot: i32): void -> 
   callee +121:17 stringsRow -> @stringsRow
   callee +124:17 recordsRow -> @recordsRow
   callee +127:17 controlRow -> @controlRow
-  callee +131:40 Walk.spanOf -> @Walk.spanOf
-  callee +140:14 hasEffect -> @hasEffect
-  callee +140:33 mayPanic -> @mayPanic
-  callee +144:23 Walk.spanOf -> @Walk.spanOf
-  callee +151:23 splice -> @splice
+  callee +131:63 Walk.spanOf -> @Walk.spanOf
+  callee +143:14 hasEffect -> @hasEffect
+  callee +143:33 mayPanic -> @mayPanic
+  callee +147:23 Walk.spanOf -> @Walk.spanOf
+  callee +154:23 splice -> @splice
 function changedAcrossInstances(walk: Walk, node: Node, out: Operands, slot: i32): void -> @changedAcrossInstances
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4915,29 +4915,27 @@ function changedAcrossInstances(walk: Walk, node: Node, out: Operands, slot: i32
   pointer node: size=40 writesThrough=true captured=true passedTo=changedText#1
   pointer out: size=40 writesThrough=false captured=false passedTo=changedText#2
   stackSites=0 stackLocals=0
-  local -16:9 program: CheckedProgram (const)
-  local -15:7 k: i32 (let)
-  local -14:7 first: boolean (let)
-  local -13:7 firstChanged: boolean (let)
-  local -12:7 firstText: string (let)
-  local -9:9 temps: i32 (const)
-  local -8:7 tempsAfter: i32 (let)
-  local -7:9 effects: boolean (const)
-  local -6:9 choiceBefore: boolean (const)
-  local -5:7 choice: boolean (let)
+  local -14:9 program: CheckedProgram (const)
+  local -13:7 k: i32 (let)
+  local -12:7 first: boolean (let)
+  local -11:7 firstChanged: boolean (let)
+  local -10:7 firstText: string (let)
+  local -7:9 temps: i32 (const)
+  local -6:7 tempsAfter: i32 (let)
+  local -5:9 effects: boolean (const)
   local -3:9 choicesFrom: i32 (const)
   local -2:7 firstChoices: i32 (let)
   callee +2:5 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
-  callee +8:5 changedText -> @changedText
-  callee +12:5 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
-  callee +21:17 sameAnswer -> @sameAnswer
-  local +22:13 differs: Node | null (const)
-  callee +22:23 differingChoice -> @differingChoice
-  callee +26:9 Walk.refuse -> @Walk.refuse
-  local +28:15 at: i32 (const)
-  callee +29:9 Walk.fail -> @Walk.fail
-  callee +30:77 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +30:103 SourceFile.columnOf -> @SourceFile.columnOf
+  callee +7:5 changedText -> @changedText
+  callee +10:5 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  callee +19:17 sameAnswer -> @sameAnswer
+  local +20:13 differs: Node | null (const)
+  callee +20:23 differingChoice -> @differingChoice
+  callee +24:9 Walk.refuse -> @Walk.refuse
+  local +26:15 at: i32 (const)
+  callee +27:9 Walk.fail -> @Walk.fail
+  callee +28:77 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +28:103 SourceFile.columnOf -> @SourceFile.columnOf
 function differingChoice(walk: Walk, from: i32, firstEnd: i32): Node | null -> @differingChoice
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_panic_overflow nish_str_eq

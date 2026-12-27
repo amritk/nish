@@ -1143,9 +1143,6 @@ const enumCall = (walk: Walk, node: Node, name: string, args: Node, operands: Op
   if (type < 0) {
     return null
   }
-  if (walk.inInstance) {
-    walk.instanceChoice = true
-  }
   if (name === "enumCount") {
     // The argument still runs; `void` keeps TypeScript from calling it unused.
     return `(void (${operands.at(1)}), ${walk.program.nodeCaseValues[node.id]})`

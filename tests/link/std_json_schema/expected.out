@@ -166,6 +166,123 @@ PASS  reuse: a kept schema answers as a new one, the first error
 PASS  reuse: some of those stop part way, the first error
 PASS  reuse: a kept schema answers as a new one, every error
 PASS  reuse: some of those stop part way, every error
+PASS  across: "$ref":"#/definitions/a","type":"string","definitions":{"a":{}} on 1
+PASS  across: "items":[{"type":"null"}] on [1]
+PASS  across: "items":[true],"additionalItems":false on [1,2]
+PASS  across: "items":[],"additionalItems":false on [1]
+PASS  across: "items":true,"additionalItems":false on [1,2]
+PASS  across: "prefixItems":[true],"additionalItems":false on [1,2]
+PASS  across: "prefixItems":[{"type":"null"}] on [1]
+PASS  across: "maximum":1,"exclusiveMaximum":true on 1
+PASS  across: "maximum":1,"exclusiveMaximum":false on 1
+PASS  across: "minimum":1,"exclusiveMinimum":true on 1
+PASS  across: "exclusiveMaximum":1 on 1
+PASS  across: "exclusiveMinimum":1 on 1
+PASS  across: "type":"integer" on 1.0
+PASS  across: "type":"integer" on 1e0
+PASS  across: "type":"integer" on 1E0
+PASS  across: "id":"http://a/b","definitions":{"x":{"id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}} on {"k":1}
+PASS  across: "$id":"http://a/b","definitions":{"x":{"$id":"c","type":"null"}},"properties":{"k":{"$ref":"http://a/c"}} on {"k":1}
+PASS  across: "definitions":{"x":{"id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
+PASS  across: "definitions":{"x":{"$id":"#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
+PASS  across: "$id":"http://a/r","definitions":{"x":{"$id":"http://a/r#x","type":"null"}},"properties":{"k":{"$ref":"#x"}} on {"k":1}
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"},"b":{"$id":"http://a/x","type":"string"}},"allOf":[{"$ref":"http://a/x"}] on "s"
+PASS  across: "definitions":{"b":{"$id":"http://a/x","type":"string"},"a":{"$id":"http://a/x#foo","type":"null"}},"allOf":[{"$ref":"http://a/x"}] on "s"
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"},"b":{"$id":"http://a/x","type":"string"}},"allOf":[{"$ref":"http://a/x#foo"}] on "s"
+PASS  across: "definitions":{"a":{"$id":"http://a/x#foo","type":"null"}},"allOf":[{"$ref":"http://a/x#foo"}] on "s"
+PASS  across: "const":1 on 2
+PASS  across: "contains":true on []
+PASS  across: "propertyNames":false on {"a":1}
+PASS  across: "if":true,"then":false on 1
+PASS  across: "if":false,"else":false on 1
+PASS  across: "if":5 on 1
+PASS  across: "then":5 on 1
+PASS  across: "else":5 on 1
+PASS  across: "id":5 on 1
+PASS  across: "$id":5 on 1
+PASS  across: "additionalItems":5 on 1
+PASS  across: "$recursiveAnchor":5 on 1
+PASS  across: "$recursiveRef":5 on 1
+PASS  across: "dependencies":{"a":["b"]} on {"a":1}
+PASS  across: "dependencies":{"a":false} on {"a":1}
+PASS  across: "dependentRequired":{"a":["b"]} on {"a":1}
+PASS  across: "dependentSchemas":{"a":false} on {"a":1}
+PASS  across: "unevaluatedItems":false on [1]
+PASS  across: "unevaluatedProperties":false on {"a":1}
+PASS  across: "contains":{"type":"number"},"unevaluatedItems":false on [1]
+PASS  across: "contains":true,"minContains":2 on [1]
+PASS  across: "contains":true,"maxContains":1 on [1,2]
+PASS  across: "contentSchema":5 on 1
+PASS  across: "$defs":{"a":5} on 1
+PASS  across: "definitions":{"a":5} on 1
+PASS  across: "allOf":[{"$ref":"#a"}],"not":{"$anchor":"a","type":"null"} on 1
+PASS  across: "allOf":[{"$ref":"#a:b"}],"not":{"$anchor":"a:b","type":"null"} on 1
+PASS  across: "allOf":[{"$ref":"#a"}],"not":{"$dynamicAnchor":"a","type":"null"} on 1
+PASS  across: "allOf":[{"$dynamicRef":"#a"}],"not":{"$dynamicAnchor":"a","type":"null"} on 1
+PASS  across: "type":"object","properties":{"a":{"$recursiveRef":"#"}} on {"a":1}
+PASS  across: "properties":{"a":{"$recursiveRef":"#/x"}} on 1
+PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,"type":["string","array"],"items":{"$recursiveRef":"#"}}} on {"k":["s"]}
+PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","$recursiveAnchor":true,"type":["string","array"],"items":{"$recursiveRef":"#"},"definitions":{"y":{"$recursiveAnchor":true}}}} on {"k":["s"]}
+PASS  across: "$recursiveRef":"#" on 1
+PASS  across: "$id":"http://a/r","$recursiveAnchor":true,"not":{"type":"string"},"properties":{"k":{"$ref":"x"}},"definitions":{"x":{"$id":"x","type":["string","array"],"items":{"$recursiveRef":"#"}}} on {"k":["s"]}
+PASS  says: 4 {"maximum":1,"exclusiveMaximum":true} on 1
+PASS  says: 4 {"minimum":1,"exclusiveMinimum":true} on 1
+PASS  says: 7 {"items":[{"type":"null"}],"additionalItems":false} on [1,2,3]
+PASS  says: 7 {"items":[true],"additionalItems":{"type":"null"}} on [1,2]
+PASS  says: 7 {"items":[],"additionalItems":false} on [1]
+PASS  says: 7 {"dependencies":{"a":["b"],"c":{"maxProperties":1}}} on {"a":1,"c":2}
+PASS  says: 2019 {"type":"object","properties":{"a":{"$recursiveRef":"#"}}} on {"a":1}
+PASS  says: 2019 {"type":"object","properties":{"a":{"$recursiveRef":"#","unevaluatedProperties":false}}} on {"a":{"a":5}}
+PASS  says: 4 {"exclusiveMaximum":1} on 1
+PASS  says: 6 {"exclusiveMaximum":true} on 1
+PASS  says: 2019 {"$recursiveAnchor":1} on 1
+PASS  says: 2019 {"$recursiveRef":"#"} on 1
+PASS  says: 2019 {"$recursiveRef":"#/a"} on 1
+PASS  says: 2019 {"$id":"http://a/b#c"} on 1
+PASS  says: 7 {"$id":"#/c"} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a"}},"$ref":"http://a/x"} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a","definitions":{"t":{}}},"b":{"$id":"http://a/x#b","not":{"$ref":"#/definitions/t"}}}} on 1
+PASS  says: 7 {"definitions":{"a":{"$id":"http://a/x#a"},"b":{"$id":"http://a/x"},"c":{"$id":"http://a/x"}}} on 1
+PASS  says: 7 {"dependencies":{"a":1}} on 1
+PASS  says: 7 {"dependencies":5} on 1
+PASS  says: 4 {"$schema":"http://json-schema.org/draft-07/schema#","const":1} on 2
+PASS  says: 4 {"$schema":"http://example.com/mine","const":1} on 2
+PASS  says: 4 {"$schema":5,"const":1} on 2
+PASS  says: 0 {"$schema":"https://json-schema.org/draft-04/schema","const":1} on 2
+PASS  says: 0 {"$schema":"http://json-schema.org/draft/2020-12/schema#","prefixItems":[false]} on [1]
+PASS  says: 0 true on 1
+PASS  says: 0 false on 1
+PASS  says: 0 {"allOf":[{"$schema":"http://json-schema.org/draft-04/schema#","const":1}]} on 2
+PASS  says: 0 {"$schema":"http://example.com/mine"} on 1
+PASS  says: 0 {"$schema":"http://json-schema.org/schema#"} on 1
+PASS  says: 0 {"$schema":"http://json-schema.org/draft-07/schema##"} on 1
+PASS  says: 0 {"$schema":""} on 1
+PASS  says: 0 {"$schema":7} on 1
+PASS  says: 5 true on 1
+PASS  choice: a schema inside a document does not take the document's $schema
+PASS  plain: a format is an annotation
+PASS  plain: the first error is the only one
+PASS  plain: no $schema is draft-07
+PASS  plain: a draft-04 schema
+PASS  plain: then one with no $schema
+PASS  plain: then a 2020-12 schema
+PASS  plain: then a draft-04 schema again
+PASS  pattern: a text in two places is one pattern
+PASS  pattern: each text is translated once
+PASS  pattern: refused as written
+PASS  pattern: a refused key
+PASS  pattern: lookahead is refused
+PASS  pattern: a backreference is refused
+PASS  pattern: translated, it matches
+PASS  pattern: an error names it as written
+PASS  pattern: a translated key matches
+PASS  pattern: a path names the key as written
+PASS  pattern: a translated key counts for additionalProperties
+PASS  pattern: a refused translation is shown
+PASS  pattern: a refused translation of a key
+PASS  pattern: the limits measure the translation
+PASS  pattern: compiling is charged for the translation's property classes
+PASS  pattern: a match is charged for the size of the translation
 PASS  compile: 100000 subschemas
 PASS  compile: 100001 subschemas
 PASS  compile: 4096 resources
@@ -280,6 +397,259 @@ PASS  steps: $dynamicRef
 PASS  steps: $dynamicRef under more schemas
 PASS  steps: unevaluatedItems of two items
 PASS  steps: unevaluatedItems after two marks
+PASS  draft4: additionalItems, 17 tests
+PASS  draft4: additionalProperties, 16 tests
+PASS  draft4: allOf, 27 tests
+PASS  draft4: anyOf, 15 tests
+PASS  draft4: default, 7 tests
+PASS  draft4: definitions, 0 tests, 2 waiting
+PASS  draft4: dependencies, 29 tests
+PASS  draft4: enum, 49 tests
+PASS  draft4: format, 36 tests
+PASS  draft4: infinite-loop-detection, 2 tests
+PASS  draft4: items, 21 tests
+PASS  draft4: maxItems, 4 tests
+PASS  draft4: maxLength, 5 tests
+PASS  draft4: maxProperties, 8 tests
+PASS  draft4: maximum, 14 tests
+PASS  draft4: minItems, 4 tests
+PASS  draft4: minLength, 5 tests
+PASS  draft4: minProperties, 8 tests
+PASS  draft4: minimum, 17 tests
+PASS  draft4: multipleOf, 11 tests
+PASS  draft4: not, 20 tests
+PASS  draft4: oneOf, 23 tests
+PASS  draft4: optional/bignum, 9 tests
+PASS  draft4: optional/ecmascript-regex, 74 tests
+PASS  draft4: optional/float-overflow, 1 tests
+PASS  draft4: optional/format/date-time, 43 tests
+PASS  draft4: optional/format/email, 71 tests
+PASS  draft4: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft4: optional/format/ipv4, 41 tests
+PASS  draft4: optional/format/ipv6, 51 tests
+PASS  draft4: optional/format/unknown, 7 tests
+PASS  draft4: optional/format/uri, 48 tests
+PASS  draft4: optional/id, 3 tests
+PASS  draft4: optional/non-bmp-regex, 12 tests
+PASS  draft4: optional/zeroTerminatedFloats, 1 tests
+PASS  draft4: pattern, 9 tests
+PASS  draft4: patternProperties, 18 tests
+PASS  draft4: properties, 24 tests
+PASS  draft4: ref, 43 tests, 2 waiting
+PASS  draft4: refRemote, 0 tests, 17 waiting
+PASS  draft4: required, 17 tests
+PASS  draft4: type, 79 tests
+PASS  draft4: uniqueItems, 69 tests
+PASS  draft4: the tests that agree
+PASS  draft4: every listed group is in the pack
+PASS  draft4: every listed test is in the pack
+PASS  draft4: the tests the format corpus lists
+PASS  draft6: additionalItems, 19 tests
+PASS  draft6: additionalProperties, 16 tests
+PASS  draft6: allOf, 30 tests
+PASS  draft6: anyOf, 18 tests
+PASS  draft6: boolean_schema, 18 tests
+PASS  draft6: const, 54 tests
+PASS  draft6: contains, 19 tests
+PASS  draft6: default, 7 tests
+PASS  draft6: definitions, 0 tests, 2 waiting
+PASS  draft6: dependencies, 36 tests
+PASS  draft6: enum, 47 tests
+PASS  draft6: exclusiveMaximum, 4 tests
+PASS  draft6: exclusiveMinimum, 4 tests
+PASS  draft6: format, 54 tests
+PASS  draft6: infinite-loop-detection, 2 tests
+PASS  draft6: items, 28 tests
+PASS  draft6: maxItems, 6 tests
+PASS  draft6: maxLength, 7 tests
+PASS  draft6: maxProperties, 10 tests
+PASS  draft6: maximum, 8 tests
+PASS  draft6: minItems, 6 tests
+PASS  draft6: minLength, 7 tests
+PASS  draft6: minProperties, 10 tests
+PASS  draft6: minimum, 11 tests
+PASS  draft6: multipleOf, 11 tests
+PASS  draft6: not, 38 tests
+PASS  draft6: oneOf, 27 tests
+PASS  draft6: optional/bignum, 9 tests
+PASS  draft6: optional/ecmascript-regex, 74 tests
+PASS  draft6: optional/float-overflow, 1 tests
+PASS  draft6: optional/format/date-time, 47 tests
+PASS  draft6: optional/format/email, 71 tests
+PASS  draft6: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft6: optional/format/ipv4, 41 tests
+PASS  draft6: optional/format/ipv6, 51 tests
+PASS  draft6: optional/format/json-pointer, 40 tests
+PASS  draft6: optional/format/unknown, 7 tests
+PASS  draft6: optional/format/uri, 48 tests
+PASS  draft6: optional/format/uri-reference, 31 tests
+PASS  draft6: optional/format/uri-template, 48 tests
+PASS  draft6: optional/id, 7 tests
+PASS  draft6: optional/non-bmp-regex, 12 tests
+PASS  draft6: optional/unknownKeyword, 3 tests
+PASS  draft6: pattern, 9 tests
+PASS  draft6: patternProperties, 23 tests
+PASS  draft6: properties, 28 tests
+PASS  draft6: propertyNames, 22 tests
+PASS  draft6: ref, 68 tests, 2 waiting
+PASS  draft6: refRemote, 0 tests, 23 waiting
+PASS  draft6: required, 18 tests
+PASS  draft6: type, 80 tests
+PASS  draft6: uniqueItems, 69 tests
+PASS  draft6: the tests that agree
+PASS  draft6: every listed group is in the pack
+PASS  draft6: every listed test is in the pack
+PASS  draft6: the tests the format corpus lists
+PASS  draft7: additionalItems, 19 tests
+PASS  draft7: additionalProperties, 16 tests
+PASS  draft7: allOf, 30 tests
+PASS  draft7: anyOf, 18 tests
+PASS  draft7: boolean_schema, 18 tests
+PASS  draft7: const, 54 tests
+PASS  draft7: contains, 21 tests
+PASS  draft7: default, 7 tests
+PASS  draft7: definitions, 0 tests, 2 waiting
+PASS  draft7: dependencies, 36 tests
+PASS  draft7: enum, 47 tests
+PASS  draft7: exclusiveMaximum, 4 tests
+PASS  draft7: exclusiveMinimum, 4 tests
+PASS  draft7: format, 102 tests
+PASS  draft7: if-then-else, 30 tests
+PASS  draft7: infinite-loop-detection, 2 tests
+PASS  draft7: items, 28 tests
+PASS  draft7: maxItems, 6 tests
+PASS  draft7: maxLength, 7 tests
+PASS  draft7: maxProperties, 10 tests
+PASS  draft7: maximum, 8 tests
+PASS  draft7: minItems, 6 tests
+PASS  draft7: minLength, 7 tests
+PASS  draft7: minProperties, 10 tests
+PASS  draft7: minimum, 11 tests
+PASS  draft7: multipleOf, 11 tests
+PASS  draft7: not, 38 tests
+PASS  draft7: oneOf, 27 tests
+PASS  draft7: optional/bignum, 9 tests
+PASS  draft7: optional/content, 6 tests, 4 waiting
+PASS  draft7: optional/cross-draft, 0 tests, 2 waiting
+PASS  draft7: optional/ecmascript-regex, 74 tests
+PASS  draft7: optional/float-overflow, 1 tests
+PASS  draft7: optional/format/date, 81 tests
+PASS  draft7: optional/format/date-time, 47 tests
+PASS  draft7: optional/format/ecmascript-regex, 10 tests, 2 waiting
+PASS  draft7: optional/format/email, 71 tests
+PASS  draft7: optional/format/hostname, 44 tests, 22 waiting
+PASS  draft7: optional/format/idn-email, 16 tests, 8 waiting
+PASS  draft7: optional/format/idn-hostname, 43 tests, 58 waiting
+PASS  draft7: optional/format/ipv4, 41 tests
+PASS  draft7: optional/format/ipv6, 51 tests
+PASS  draft7: optional/format/iri, 26 tests
+PASS  draft7: optional/format/iri-reference, 21 tests
+PASS  draft7: optional/format/json-pointer, 40 tests
+PASS  draft7: optional/format/regex, 18 tests
+PASS  draft7: optional/format/relative-json-pointer, 26 tests
+PASS  draft7: optional/format/time, 56 tests
+PASS  draft7: optional/format/unknown, 7 tests
+PASS  draft7: optional/format/uri, 48 tests
+PASS  draft7: optional/format/uri-reference, 31 tests
+PASS  draft7: optional/format/uri-template, 48 tests
+PASS  draft7: optional/id, 7 tests
+PASS  draft7: optional/non-bmp-regex, 12 tests
+PASS  draft7: optional/unknownKeyword, 3 tests
+PASS  draft7: pattern, 9 tests
+PASS  draft7: patternProperties, 23 tests
+PASS  draft7: properties, 28 tests
+PASS  draft7: propertyNames, 22 tests
+PASS  draft7: ref, 76 tests, 2 waiting
+PASS  draft7: refRemote, 0 tests, 23 waiting
+PASS  draft7: required, 18 tests
+PASS  draft7: type, 80 tests
+PASS  draft7: uniqueItems, 69 tests
+PASS  draft7: the tests that agree
+PASS  draft7: every listed group is in the pack
+PASS  draft7: every listed test is in the pack
+PASS  draft7: the tests the format corpus lists
+PASS  draft2019-09: additionalItems, 19 tests
+PASS  draft2019-09: additionalProperties, 21 tests
+PASS  draft2019-09: allOf, 30 tests
+PASS  draft2019-09: anchor, 8 tests
+PASS  draft2019-09: anyOf, 18 tests
+PASS  draft2019-09: boolean_schema, 18 tests
+PASS  draft2019-09: const, 54 tests
+PASS  draft2019-09: contains, 21 tests
+PASS  draft2019-09: content, 18 tests
+PASS  draft2019-09: default, 7 tests
+PASS  draft2019-09: defs, 0 tests, 2 waiting
+PASS  draft2019-09: dependentRequired, 20 tests
+PASS  draft2019-09: dependentSchemas, 20 tests
+PASS  draft2019-09: enum, 53 tests
+PASS  draft2019-09: exclusiveMaximum, 4 tests
+PASS  draft2019-09: exclusiveMinimum, 4 tests
+PASS  draft2019-09: format, 114 tests
+PASS  draft2019-09: if-then-else, 30 tests
+PASS  draft2019-09: infinite-loop-detection, 2 tests
+PASS  draft2019-09: items, 28 tests
+PASS  draft2019-09: maxContains, 14 tests
+PASS  draft2019-09: maxItems, 6 tests
+PASS  draft2019-09: maxLength, 7 tests
+PASS  draft2019-09: maxProperties, 10 tests
+PASS  draft2019-09: maximum, 8 tests
+PASS  draft2019-09: minContains, 28 tests
+PASS  draft2019-09: minItems, 6 tests
+PASS  draft2019-09: minLength, 7 tests
+PASS  draft2019-09: minProperties, 10 tests
+PASS  draft2019-09: minimum, 11 tests
+PASS  draft2019-09: multipleOf, 11 tests
+PASS  draft2019-09: not, 40 tests
+PASS  draft2019-09: oneOf, 27 tests
+PASS  draft2019-09: optional/anchor, 4 tests
+PASS  draft2019-09: optional/bignum, 9 tests
+PASS  draft2019-09: optional/cross-draft, 0 tests, 3 waiting
+PASS  draft2019-09: optional/dependencies-compatibility, 36 tests
+PASS  draft2019-09: optional/ecmascript-regex, 74 tests
+PASS  draft2019-09: optional/float-overflow, 1 tests
+PASS  draft2019-09: optional/format/date, 81 tests
+PASS  draft2019-09: optional/format/date-time, 47 tests
+PASS  draft2019-09: optional/format/duration, 52 tests
+PASS  draft2019-09: optional/format/ecmascript-regex, 10 tests, 2 waiting
+PASS  draft2019-09: optional/format/email, 71 tests
+PASS  draft2019-09: optional/format/hostname, 44 tests, 22 waiting
+PASS  draft2019-09: optional/format/idn-email, 16 tests, 8 waiting
+PASS  draft2019-09: optional/format/idn-hostname, 43 tests, 58 waiting
+PASS  draft2019-09: optional/format/ipv4, 41 tests
+PASS  draft2019-09: optional/format/ipv6, 51 tests
+PASS  draft2019-09: optional/format/iri, 26 tests
+PASS  draft2019-09: optional/format/iri-reference, 21 tests
+PASS  draft2019-09: optional/format/json-pointer, 40 tests
+PASS  draft2019-09: optional/format/regex, 18 tests
+PASS  draft2019-09: optional/format/relative-json-pointer, 26 tests
+PASS  draft2019-09: optional/format/time, 56 tests
+PASS  draft2019-09: optional/format/unknown, 7 tests
+PASS  draft2019-09: optional/format/uri, 48 tests
+PASS  draft2019-09: optional/format/uri-reference, 31 tests
+PASS  draft2019-09: optional/format/uri-template, 48 tests
+PASS  draft2019-09: optional/format/uuid, 29 tests
+PASS  draft2019-09: optional/id, 3 tests
+PASS  draft2019-09: optional/no-schema, 3 tests
+PASS  draft2019-09: optional/non-bmp-regex, 12 tests
+PASS  draft2019-09: optional/refOfUnknownKeyword, 10 tests
+PASS  draft2019-09: optional/unknownKeyword, 3 tests
+PASS  draft2019-09: pattern, 9 tests
+PASS  draft2019-09: patternProperties, 23 tests
+PASS  draft2019-09: properties, 28 tests
+PASS  draft2019-09: propertyNames, 22 tests
+PASS  draft2019-09: recursiveRef, 34 tests
+PASS  draft2019-09: ref, 79 tests, 2 waiting
+PASS  draft2019-09: refRemote, 0 tests, 31 waiting
+PASS  draft2019-09: required, 18 tests
+PASS  draft2019-09: type, 80 tests
+PASS  draft2019-09: unevaluatedItems, 56 tests
+PASS  draft2019-09: unevaluatedProperties, 129 tests
+PASS  draft2019-09: uniqueItems, 69 tests
+PASS  draft2019-09: vocabulary, 2 tests, 3 waiting
+PASS  draft2019-09: the tests that agree
+PASS  draft2019-09: every listed group is in the pack
+PASS  draft2019-09: every listed test is in the pack
+PASS  draft2019-09: the tests the format corpus lists
 PASS  suite: const, 54 tests
 PASS  suite: enum, 53 tests
 PASS  suite: uniqueItems, 69 tests
@@ -332,7 +702,7 @@ PASS  suite: unevaluatedProperties, 129 tests
 PASS  suite: vocabulary, 2 tests, 3 waiting
 PASS  suite: optional/anchor, 4 tests
 PASS  suite: optional/cross-draft, 0 tests, 1 waiting
-PASS  suite: optional/dependencies-compatibility, 3 tests, 33 waiting
+PASS  suite: optional/dependencies-compatibility, 36 tests
 PASS  suite: optional/dynamicRef, 2 tests
 PASS  suite: optional/ecmascript-regex, 74 tests
 PASS  suite: optional/format-assertion, 4 tests
@@ -342,12 +712,12 @@ PASS  suite: optional/non-bmp-regex, 12 tests
 PASS  suite: optional/refOfUnknownKeyword, 10 tests
 PASS  suite: optional/unknownKeyword, 3 tests
 PASS  suite: optional/format/ecmascript-regex, 10 tests, 2 waiting
-PASS  suite: the list above names every group's file
-PASS  suite: the tests that ran
-PASS  suite: the tests that wait
-PASS  suite: the regular expressions nish/regex does not have
+PASS  suite: the tests that agree
+PASS  suite: every listed group is in the pack
+PASS  suite: every listed test is in the pack
+PASS  suite: the tests the format corpus lists
 PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 352 passed, 0 failed, 0 skipped
+std/json-schema: 722 passed, 0 failed, 0 skipped

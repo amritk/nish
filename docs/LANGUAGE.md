@@ -15877,7 +15877,10 @@ is the runtime's `sliceArray`, which applies the same check with the same
 words, so the two agree on every input; `map`, `filter`, `some`, `every`,
 `find`, `findIndex`, `forEach` and `reduce` are the platform's own `Array.prototype` methods
 there, and an answer that holds records inline is copied with the runtime's
-`copyRecords`, as the native `push` copies.
+`copyRecords`, as the native `push` copies. In a `?.` chain the two are written
+as links of it, `sliceOf(h?.xs)?.(1)` and `.map(copyIn)`, so a missing link
+skips them and their arguments, as the native chain does
+(`optional_chain_array_method`).
 
 ### Bulk writes: `set` and `fill`
 
@@ -20089,9 +20092,11 @@ holds a call, a step or an element read, which would then run twice
 
 The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
-one instance and by reference in another (`P` and `P | null`), or element
-types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
-`reject_emit_ts_instances`). Write a function per element type.
+one instance and by reference in another (`P` and `P | null`), or two
+element types whose zeros in `new Array<T>(n)`, whose literals (`0` and `0n`)
+or whose arithmetic (`+` over `i32` and `f64`) differ (NL4013,
+`reject_emit_ts_instances`, `reject_emit_ts_instances_literal`). Write a
+function per element type.
 
 A generic no instance reaches (a function, a method, or the methods and
 constructor of a class no type argument list names) has no types and no native
