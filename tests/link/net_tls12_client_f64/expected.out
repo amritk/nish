@@ -1,0 +1,193 @@
+PASS  suite 49195, x25519: the handshake completes
+PASS  suite 49195, x25519: the server agrees
+PASS  suite 49195, x25519: the version
+PASS  suite 49195, x25519: a write
+PASS  suite 49195, x25519: the server reads it
+PASS  suite 49195, x25519: the client reads the answer
+PASS  suite 49195, x25519: its close_notify
+PASS  suite 49195, x25519: the server's
+PASS  suite 49195, secp256r1: the handshake completes
+PASS  suite 49195, secp256r1: the server agrees
+PASS  suite 49195, secp256r1: the version
+PASS  suite 49195, secp256r1: a write
+PASS  suite 49195, secp256r1: the server reads it
+PASS  suite 49195, secp256r1: the client reads the answer
+PASS  suite 49195, secp256r1: its close_notify
+PASS  suite 49195, secp256r1: the server's
+PASS  suite 49196, x25519: the handshake completes
+PASS  suite 49196, x25519: the server agrees
+PASS  suite 49196, x25519: the version
+PASS  suite 49196, x25519: a write
+PASS  suite 49196, x25519: the server reads it
+PASS  suite 49196, x25519: the client reads the answer
+PASS  suite 49196, x25519: its close_notify
+PASS  suite 49196, x25519: the server's
+PASS  suite 49196, secp256r1: the handshake completes
+PASS  suite 49196, secp256r1: the server agrees
+PASS  suite 49196, secp256r1: the version
+PASS  suite 49196, secp256r1: a write
+PASS  suite 49196, secp256r1: the server reads it
+PASS  suite 49196, secp256r1: the client reads the answer
+PASS  suite 49196, secp256r1: its close_notify
+PASS  suite 49196, secp256r1: the server's
+PASS  suite 52393, x25519: the handshake completes
+PASS  suite 52393, x25519: the server agrees
+PASS  suite 52393, x25519: the version
+PASS  suite 52393, x25519: a write
+PASS  suite 52393, x25519: the server reads it
+PASS  suite 52393, x25519: the client reads the answer
+PASS  suite 52393, x25519: its close_notify
+PASS  suite 52393, x25519: the server's
+PASS  suite 52393, secp256r1: the handshake completes
+PASS  suite 52393, secp256r1: the server agrees
+PASS  suite 52393, secp256r1: the version
+PASS  suite 52393, secp256r1: a write
+PASS  suite 52393, secp256r1: the server reads it
+PASS  suite 52393, secp256r1: the client reads the answer
+PASS  suite 52393, secp256r1: its close_notify
+PASS  suite 52393, secp256r1: the server's
+PASS  suite 49199, x25519: the handshake completes
+PASS  suite 49199, x25519: the server agrees
+PASS  suite 49199, x25519: the version
+PASS  suite 49199, x25519: a write
+PASS  suite 49199, x25519: the server reads it
+PASS  suite 49199, x25519: the client reads the answer
+PASS  suite 49199, x25519: its close_notify
+PASS  suite 49199, x25519: the server's
+PASS  suite 49199, secp256r1: the handshake completes
+PASS  suite 49199, secp256r1: the server agrees
+PASS  suite 49199, secp256r1: the version
+PASS  suite 49199, secp256r1: a write
+PASS  suite 49199, secp256r1: the server reads it
+PASS  suite 49199, secp256r1: the client reads the answer
+PASS  suite 49199, secp256r1: its close_notify
+PASS  suite 49199, secp256r1: the server's
+PASS  suite 49200, x25519: the handshake completes
+PASS  suite 49200, x25519: the server agrees
+PASS  suite 49200, x25519: the version
+PASS  suite 49200, x25519: a write
+PASS  suite 49200, x25519: the server reads it
+PASS  suite 49200, x25519: the client reads the answer
+PASS  suite 49200, x25519: its close_notify
+PASS  suite 49200, x25519: the server's
+PASS  suite 49200, secp256r1: the handshake completes
+PASS  suite 49200, secp256r1: the server agrees
+PASS  suite 49200, secp256r1: the version
+PASS  suite 49200, secp256r1: a write
+PASS  suite 49200, secp256r1: the server reads it
+PASS  suite 49200, secp256r1: the client reads the answer
+PASS  suite 49200, secp256r1: its close_notify
+PASS  suite 49200, secp256r1: the server's
+PASS  suite 52392, x25519: the handshake completes
+PASS  suite 52392, x25519: the server agrees
+PASS  suite 52392, x25519: the version
+PASS  suite 52392, x25519: a write
+PASS  suite 52392, x25519: the server reads it
+PASS  suite 52392, x25519: the client reads the answer
+PASS  suite 52392, x25519: its close_notify
+PASS  suite 52392, x25519: the server's
+PASS  suite 52392, secp256r1: the handshake completes
+PASS  suite 52392, secp256r1: the server agrees
+PASS  suite 52392, secp256r1: the version
+PASS  suite 52392, secp256r1: a write
+PASS  suite 52392, secp256r1: the server reads it
+PASS  suite 52392, secp256r1: the client reads the answer
+PASS  suite 52392, secp256r1: its close_notify
+PASS  suite 52392, secp256r1: the server's
+PASS  signature 1025: the handshake completes
+PASS  signature 1025: the server agrees
+PASS  signature 1025: the version
+PASS  signature 1025: a write
+PASS  signature 1025: the server reads it
+PASS  signature 1025: the client reads the answer
+PASS  signature 1025: its close_notify
+PASS  signature 1025: the server's
+PASS  signature 1281: the handshake completes
+PASS  signature 1281: the server agrees
+PASS  signature 1281: the version
+PASS  signature 1281: a write
+PASS  signature 1281: the server reads it
+PASS  signature 1281: the client reads the answer
+PASS  signature 1281: its close_notify
+PASS  signature 1281: the server's
+PASS  signature 1537: the handshake completes
+PASS  signature 1537: the server agrees
+PASS  signature 1537: the version
+PASS  signature 1537: a write
+PASS  signature 1537: the server reads it
+PASS  signature 1537: the client reads the answer
+PASS  signature 1537: its close_notify
+PASS  signature 1537: the server's
+PASS  the server's flight is taken
+PASS  and the verdict asked for
+PASS  with nothing sent before it
+PASS  a verdict of no
+PASS  sends the alert in the clear, and no key exchange
+PASS  and leaves no master secret
+PASS  a ServerKeyExchange with a bad signature still asks for the verdict
+PASS  and is refused whatever the verdict
+PASS  before any key exchange
+PASS  a server that asks for a certificate
+PASS  is answered with an empty one, and no CertificateVerify
+PASS  and both sides agree
+PASS  a flight in one record
+PASS  opens too
+PASS  and a byte at a time
+PASS  a server that picks a protocol
+PASS  has it named
+PASS  a ChangeCipherSpec before the verdict waits for it
+PASS  and is read once the client's own Finished is sealed
+PASS  under the keys both sides hold
+PASS  so the server's Finished opens the connection
+PASS  as it would have
+PASS  a ChangeCipherSpec before a TLS 1.2 ServerHello
+PASS  a ChangeCipherSpec inside the server's flight
+PASS  the ChangeCipherSpec
+PASS  a second one
+PASS  an empty ChangeCipherSpec
+PASS  a ChangeCipherSpec of 2
+PASS  a ChangeCipherSpec of two bytes
+PASS  a Finished in the clear, with no ChangeCipherSpec
+PASS  a Finished in the clear after it
+PASS  part of a message before the ChangeCipherSpec
+PASS  bytes left behind the ServerHelloDone
+PASS  a Finished that does not verify
+PASS  leaves no master secret
+PASS  bytes left behind the Finished
+PASS  a HelloRequest behind each message before the ServerHelloDone is ignored
+PASS  and is in no transcript
+PASS  one after the handshake is ignored
+PASS  two in a record are too
+PASS  and answered with nothing
+PASS  and the connection goes on
+PASS  one where the server owes its Finished
+PASS  a flood of them ends the connection
+PASS  after a bounded number
+PASS  a second ServerHello
+PASS  a NewSessionTicket
+PASS  a HelloRequest over two records
+PASS  leaves nothing held
+PASS  one before the ServerHello, where no version is known
+PASS  a ChangeCipherSpec in the clear
+PASS  TLS 1.2 has no KeyUpdate
+PASS  a write past one record
+PASS  is sealed as two
+PASS  of the same bytes
+PASS  the last write under the limit
+PASS  is sent
+PASS  the next one is not
+PASS  a close_notify is
+PASS  which the server can open
+PASS  a record with a flipped bit
+PASS  gives no byte
+PASS  a replayed record
+PASS  a fatal alert from the server
+PASS  a close_notify ends the reads
+PASS  and the client's own the connection
+PASS  an open connection with nothing to read
+PASS  the master secret is held until the server's Finished
+PASS  and is gone once it verified
+PASS  the traffic keys are held
+PASS  until the connection is wiped
+PASS  a connection wiped inside its handshake has none either
+net/tls/client12: 192 passed, 0 failed, 0 skipped
