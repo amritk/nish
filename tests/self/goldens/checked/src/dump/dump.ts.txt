@@ -231,6 +231,14 @@ function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @emitTemplateAppend$arrow0
+function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: arrowRefused$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (item) => ... -> @arrowRefused$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -4372,7 +4380,7 @@ function bodyTables(program: CheckedProgram, source: SourceFile, table: TypeTabl
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via walkBody
   calls: nish_panic_index walkBody
-  pointer program: size=1144 writesThrough=false captured=false passedTo=walkBody#0
+  pointer program: size=1152 writesThrough=false captured=false passedTo=walkBody#0
   pointer source: size=56 writesThrough=false captured=false passedTo=walkBody#1
   pointer table: size=256 writesThrough=true captured=true passedTo=walkBody#2
   pointer sig: size=344 writesThrough=false captured=false
@@ -4384,7 +4392,7 @@ function walkBody(program: CheckedProgram, source: SourceFile, table: TypeTable,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckedProgram.localText TypeTable.typeName nish_array_grow nish_panic_index nish_str_concat position walkBody
-  pointer program: size=1144 writesThrough=false captured=false passedTo=CheckedProgram.localText#0 walkBody#0
+  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.localText#0 walkBody#0
   pointer source: size=56 writesThrough=false captured=false passedTo=position#0 position#0 position#0 walkBody#1
   pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0 walkBody#2
   pointer node: size=40 writesThrough=false captured=false

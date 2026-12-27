@@ -9,3 +9,5 @@ openCursor name: true
 openCursor columns: true
 keyText: true
 seek: true
+createFunction: true
+no call: true
