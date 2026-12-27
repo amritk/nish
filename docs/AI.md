@@ -2942,7 +2942,8 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 Every module of the program's own package is held to no panic by default:
 every place it could stop with a panic is an error (NL2457) until a proof
 removes it. Four kinds are allowed, because no guard removes them or the
-module opted in: `oom` (out of memory), `unchecked` (a `nish:unsafe` read),
+module opted in: `oom` (out of memory), `unchecked` (an unchecked `nish:unsafe`
+read or write, whose import warns),
 `misuse` (a `nish:panic` call, allowed unless `--deny-misuse` is passed) and
 `map-seed` (a `Map` or `Set` key's secret, drawn before `main`).
 `--allow-panics` relaxes

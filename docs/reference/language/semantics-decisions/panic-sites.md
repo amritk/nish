@@ -769,8 +769,8 @@ each is an `ffi-null` site above)
   author's word that the index is in range, not a
   proof, and the `nish:unsafe` import its module must write is the opt-in to
   that word, so it is listed with `"allowed": true` and, like `oom`, never
-  makes a function one that may panic (`tests/cases/deny_panics_unsafe`). The
-  import warns (NL9032), and the site does not
+  makes a function one that may panic (`tests/cases/deny_panics_unsafe`). In
+  the root package the import warns (NL9032), and the site does not
 
 ### `misuse`: a panic only a wrong program reaches
 

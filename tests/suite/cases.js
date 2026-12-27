@@ -2303,14 +2303,10 @@ export const unsafeGetSetSections = () => {
   // default. The four that cannot, a dependency's import and the standard library's
   // are silent, and what refuses is still `--deny unsafe`.
   if (!only || "unsafe_import_warns".includes(only)) {
-    const run = (file, extra = []) =>
-      spawnNish(
-        [file, "-o", path.join(buildDir, `unsafe_import_${path.basename(file, ".ts")}.ll`), ...extra],
-        {
-          cwd: root,
-          encoding: "utf8",
-        }
-      )
+    const compileTo = (out, file, extra = []) =>
+      spawnNish([file, "-o", out, ...extra], { cwd: root, encoding: "utf8" })
+    const run = (file, extra) =>
+      compileTo(path.join(buildDir, `unsafe_import_${path.basename(file, ".ts")}.ll`), file, extra)
     const ofCase = (name, extra) => run(path.join("tests", "cases", `${name}.ts`), extra)
     const reads = "nothing checks its index, so a wrong one reads memory the array does not own"
     const getWarning = `performance: \`uncheckedGet\` is unsafe: ${reads}`
@@ -2374,17 +2370,14 @@ export const unsafeGetSetSections = () => {
 
     const linkOut = path.join(buildDir, "unsafe_import_dep")
     fs.mkdirSync(linkOut, { recursive: true })
-    const dep = spawnNish(
-      [path.join("tests", "link", "caps_dep_unsafe_import", "main.ts"), "-o", `${linkOut}/`],
-      {
-        cwd: root,
-        encoding: "utf8",
-      }
-    )
+    const dep = compileTo(`${linkOut}/`, path.join("tests", "link", "caps_dep_unsafe_import", "main.ts"))
     check(
-      "caps_dep_unsafe_import: the root's import warns and the granted dependency's does not",
-      says(dep, [`4:1 ${getWarning}`]) &&
-        dep.stderr.includes("caps_dep_unsafe_import/main.ts:4:1: performance: "),
+      "caps_dep_unsafe_import: an import in each module of the root package warns and the granted dependency's does not",
+      dep.status === 0 &&
+        warnings(dep).length === 2 &&
+        ["main.ts:5:1", "last.ts:2:1"].every((at) =>
+          dep.stderr.includes(`caps_dep_unsafe_import/${at}: ${getWarning}`)
+        ),
       shown(dep)
     )
 
@@ -2405,13 +2398,14 @@ export const unsafeGetSetSections = () => {
     const memory = ["uncheckedGet", "uncheckedSet", "readCString", "readStruct", "readCBytes", "writeCBytes"]
     const dts = fs.readFileSync(path.join(root, "runtime", "nish.d.ts"), "utf8").split("\n")
     /** The first line of the doc comment over each declaration of `name`. */
-    const openings = (name) =>
-      dts.flatMap((line, at) => {
-        if (!new RegExp(`^\\s*(?:declare|export) function ${name}\\b`).test(line)) {
-          return []
-        }
-        return [dts[dts.lastIndexOf(line.startsWith(" ") ? "  /**" : "/**", at) + 1].trim()]
-      })
+    const openings = (name) => {
+      const declares = new RegExp(`^\\s*(?:declare|export) function ${name}\\b`)
+      return dts.flatMap((line, at) =>
+        declares.test(line)
+          ? [dts[dts.lastIndexOf(line.startsWith(" ") ? "  /**" : "/**", at) + 1].trim()]
+          : []
+      )
+    }
     const unmarked = memory.filter((name) => {
       const opens = openings(name)
       return opens.length !== 2 || !opens[0].startsWith("* Unsafe: `") || opens[0] !== opens[1]
@@ -2422,27 +2416,46 @@ export const unsafeGetSetSections = () => {
       `not so: ${unmarked.join(", ")}`
     )
 
-    // Every page that names the module says what importing it does.
+    // Every page that names the module says what importing it does, and so does
+    // every passage that calls the import an opt-in. The two references also explain
+    // unrelated warnings, so there it is the code that shows the rule is stated.
     const pages = ["docs/guide", "skills"].flatMap((dir) =>
       fs
         .readdirSync(path.join(root, dir), { recursive: true })
         .map((file) => path.join(dir, String(file)))
         .filter((file) => file.endsWith(".md"))
     )
-    const naming = [...pages, "docs/LANGUAGE.md", "docs/AI.md"].filter((file) =>
-      fs.readFileSync(path.join(root, file), "utf8").includes("nish:unsafe")
-    )
-    const mute = naming.filter((file) => {
-      const paragraphs = fs.readFileSync(path.join(root, file), "utf8").split(/\n\s*\n/)
+    const references = ["docs/LANGUAGE.md", "docs/AI.md"]
+    const read = (file) => ({ file, text: fs.readFileSync(path.join(root, file), "utf8") })
+    const naming = [...pages, ...references].map(read).filter(({ text }) => text.includes("nish:unsafe"))
+    const mute = naming.filter(({ file, text }) => {
+      const paragraphs = text.split(/\n\s*\n/)
       return !paragraphs.some(
         (p) =>
-          /\bimport/i.test(p) && /\bwarns?\b/.test(p) && /unsafe|`(?:unchecked|read|write|cErrno)/.test(p)
+          /\bimport/i.test(p) &&
+          /\bwarns?\b/.test(p) &&
+          (references.includes(file)
+            ? p.includes("NL9032")
+            : /unsafe|`(?:unchecked|read|write|cErrno)/.test(p))
       )
     })
     check(
-      "unsafe_import_warns: every guide and skill page that names nish:unsafe says its import warns",
+      "unsafe_import_warns: every guide, skill and reference page that names nish:unsafe says its import warns",
       naming.length > 2 && mute.length === 0,
-      `silent about it: ${mute.join(", ")}`
+      `silent about it: ${mute.map(({ file }) => file).join(", ")}`
+    )
+    // One passage is one paragraph, bullet or table row.
+    const optIns = [...naming, read("docs/wp36-capability-policy.md")].flatMap(({ file, text }) =>
+      text
+        .split(/\n\s*\n|\n(?=\s*(?:[-*] |\|))/)
+        .filter((p) => p.includes("nish:unsafe") && /\bopt(?:s|ed)?[- ]in\b/i.test(p))
+        .map((p) => ({ file, p }))
+    )
+    const unsaid = optIns.filter(({ p }) => !/\bwarns?\b/.test(p))
+    check(
+      "unsafe_import_warns: every passage that calls the nish:unsafe import an opt-in says it warns",
+      optIns.length > 4 && unsaid.length === 0,
+      unsaid.map(({ file, p }) => `${file}: ${p.trim().slice(0, 80)}`).join("; ")
     )
   }
 

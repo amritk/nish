@@ -53217,10 +53217,18 @@
         "runtime/nish.mjs",
         "runtime/node.mjs",
         "runtime/shim.mjs",
+        "tests/cases/perf_unsafe_import.ts",
         "tests/cases/unsafe_get_set.out",
         "tests/cases/unsafe_get_set.ts",
+        "tests/cases/unsafe_import_quiet.ts",
+        "tests/cases/unsafe_import_warns.ts",
         "tests/cases/unsafe_wrapping.out",
-        "tests/cases/unsafe_wrapping.ts"
+        "tests/cases/unsafe_wrapping.ts",
+        "tests/link/caps_dep_unsafe_import/last.ts",
+        "tests/link/caps_dep_unsafe_import/main.ts",
+        "tests/link/caps_dep_unsafe_import/node_modules/pkg_raw/package.json",
+        "tests/link/caps_dep_unsafe_import/node_modules/pkg_raw/src/index.ts",
+        "tests/link/caps_dep_unsafe_import/package.json"
       ]
     },
     "wasiLinks": {

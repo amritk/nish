@@ -5972,7 +5972,8 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
   `nish:unsafe` export anywhere in its closure
   (`tests/link/caps_policy_deny_unsafe`) — and never allowed: the import is
   the opt-in, so an allowlist does not refuse it and `--allow unsafe` is a
-  usage error. One that names a function that can break memory warns (NL9032).
+  usage error. In the root package, an import that names a function that can
+  break memory warns (NL9032).
 - `unsafe` travels like every other capability — to each caller, however far
   up, and to the module and package above it, including a dependency that
   imports `nish:unsafe` when the entry package does not — and keeps a program
