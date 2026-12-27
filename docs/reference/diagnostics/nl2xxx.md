@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 930 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 931 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2335,7 +2335,7 @@ The message of an error contains:
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
-**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause falls into the next as in TypeScript now (tests/cases/cf_switch_fallthrough)
+**Retired**: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2940 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
 
 ## NL2167
 
@@ -17542,4 +17542,12 @@ export const main = (): i32 => {
 
 ```log
 A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+`: end it with `break` or `return`; if both labels should do the same work, write them together (`
 ```

@@ -152,9 +152,8 @@ jump cannot leave an arrow function for a label outside it.
 
 A `switch` takes an integer or an [enum](../../reference/language/declarations.md#enums), and every
 `case` label is a constant: a literal, a module constant or an enum member.
-A clause falls through into the next one, as in TypeScript, unless it ends in
-`break`, `return`, `continue` or `process.exit`. An empty clause falls through
-too, which is how several labels share one body:
+An empty clause shares the body of the next one, which is how several labels
+get one body:
 
 <!-- nish:ok -->
 ```ts
@@ -174,37 +173,71 @@ export const main = (): i32 => {
 };
 ```
 
-A clause with statements falls through the same way, so leaving out a
-`break` runs the next clause as well:
+A clause that has statements must not run into the next one. JavaScript would
+run the next clause as well, which is nearly always a forgotten `break`, so the
+compiler refuses it:
 
-<!-- nish:ok -->
+<!-- nish:err NL2940 -->
 ```ts
-const medals = (stars: i32): string => {
-  const won: string[] = [];
-  switch (stars) {
-    case 3:
-      won.push("gold");
-    case 2:
-      won.push("silver");
+const medal = (place: i32): string => {
+  let won = "none";
+  switch (place) {
     case 1:
-      won.push("bronze");
+      won = "gold";
+    case 2:
+      won = "silver";
       break;
     default:
-      won.push("none");
+      won = "bronze";
   }
-  return won.join(" ");
+  return won;
 };
 
 export const main = (): i32 => {
-  console.log(medals(3));   // gold silver bronze
-  console.log(medals(1));   // bronze
-  console.log(medals(7));   // none
+  console.log(medal(1));
   return 0;
 };
 ```
 
-A clause reached by falling into it can be reached with either label's value,
-so a `case` on a union's tag does not narrow there.
+End the clause with `break` or `return`. A `continue`, a `process.exit` or a
+`panic` ends it too, and so does an `if` / `else` that leaves by both branches.
+The last clause has nothing after it, so it needs no `break`.
+
+When two labels should do the same work, write them together, as `case 0:` and
+`case 6:` are above. When one does something extra first, put the shared part
+in a function both clauses call:
+
+<!-- nish:ok -->
+```ts
+const greet = (name: string): void => {
+  console.log(`hello ${name}`);
+};
+
+const visit = (count: i32, name: string): void => {
+  switch (count) {
+    case 0:
+      console.log("first visit");
+      greet(name);
+      break;
+    case 1:
+      greet(name);
+      break;
+    default:
+      console.log("back again");
+  }
+};
+
+export const main = (): i32 => {
+  visit(0, "Ada");   // first visit, then hello Ada
+  visit(1, "Ada");   // hello Ada
+  visit(2, "Ada");   // back again
+  return 0;
+};
+```
+
+A body that several labels share can be reached with any of their values, so on
+a union's tag it does not know which variant it holds: give a variant whose
+fields you read a clause of its own.
 
 To declare a variable inside a clause, wrap its body in a block. A `switch`
 on a string is refused; write an `if` / `else if` chain.

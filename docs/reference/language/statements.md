@@ -228,15 +228,29 @@ Labels are distinct (``Duplicate `case` label `1` in this `switch` ``,
 `default` (`` `switch` has more than one `default` clause `` *(CLI only)*),
 which may appear anywhere among the clauses.
 
-**A clause falls through, as in TypeScript.** A clause whose statements do
-not end in `break`, `return`, `continue` or `process.exit` runs on into the
-next clause's statements; the IR branches into the next clause's block, with
-no flag (`tests/cases/cf_switch_fallthrough`, `cf_label_walks`). An **empty**
-clause falls through the same way, which is how `case 1: case 2:` gives
-several labels one body (`tests/cases/cf_switch`). A clause reached by
-falling into it is reached with either label's value: a tag test does not
-narrow there (`reject_switch_fall_narrow`), and a local the clauses above it
-assigned holds its declared type.
+**A clause does not run into the next one.** A clause that has a statement
+and another clause after it must terminate (see
+[Termination](#termination-definite-return-and-unreachable-code)), or it is
+NL2940, in both dialects: `` `case 2` runs into `case 1`: end it with `break`
+or `return` `` (`tests/cases/reject_switch_fallthrough`, into and out of a
+`default` in `reject_switch_fallthrough_default` and
+`reject_switch_fallthrough_from_default`, a block body in
+`reject_switch_fallthrough_block`, a `{}` alone in
+`reject_switch_fallthrough_braces`). The last clause has nothing to run into.
+JavaScript runs the next clause's statements; to share work, write the labels
+together, or call one function from both clauses.
+
+**What needs no `break`** is a body that already leaves by another way: one
+that ends in a nested `switch` whose clauses all leave, an endless loop, an
+`if`/`else` that leaves by both arms or a `panic`
+(`tests/cases/cf_switch_leaves`). A body that already has an error is not
+reported a second time (`reject_switch_fallthrough_held`).
+
+An **empty** clause shares the body of the next, which is how
+`case 1: case 2:` gives several labels one body (`tests/cases/cf_switch`).
+That body is reached with any of its labels' values, so on a union's tag it
+narrows to all the variants they name, never to one
+(`reject_switch_fall_narrow`).
 
 A clause cannot declare a variable directly; wrap its body in a block
 (``A `case` clause cannot declare a variable directly ``,

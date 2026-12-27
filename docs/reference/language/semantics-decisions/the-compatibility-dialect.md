@@ -212,11 +212,12 @@ escapes are read, so `"\u00e9"` and `"é"`, or a template and the literal it
 spells, are the same label (`compat_string_switch_duplicate_spelling`,
 `compat_string_switch_duplicate_template`).
 
-Fallthrough, into and out of a `default` in any place, an empty case group,
-`return` from a case, `break` and a labelled `break` out of an enclosing loop,
-and `continue` of an enclosing loop mean what they mean in Node, and the
-discriminant is run once, before the first comparison
-(`tests/cases/compat_string_switch_flow`).
+A `default` in any place, an empty case group, `return` from a case, `break`
+and a labelled `break` out of an enclosing loop, and `continue` of an enclosing
+loop mean what they mean in Node, and the discriminant is run once, before the
+first comparison (`tests/cases/compat_string_switch_flow`). A case that runs
+into the next one is NL2940, as in an integer switch
+(`reject_switch_fallthrough_string`).
 
 A nullable discriminant, `string | null`, is no `string` and keeps the strict
 refusal, naming no feature. The switch compares the discriminant with each label

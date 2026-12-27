@@ -2176,7 +2176,12 @@ export const rejectConstRefusedInitializerSections = () => {
   // and each case here uses one afterwards; the count is what says those uses
   // stayed silent rather than each reporting `Unknown identifier` or `Unknown function`.
   for (const name of picks("constRefused")
-    ? ["reject_const_refused_initializer", "reject_rng_array_zero_fill", "reject_arrow_as_value"]
+    ? [
+        "reject_const_refused_initializer",
+        "reject_rng_array_zero_fill",
+        "reject_arrow_as_value",
+        "reject_switch_fallthrough_held",
+      ]
     : []) {
     if (only && !name.includes(only)) {
       continue

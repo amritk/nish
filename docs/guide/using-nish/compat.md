@@ -294,9 +294,10 @@ That prints `letter`, `greeting` and `other`. A label is a string literal or a
 module constant of type `string`, since a label is compared without being run;
 a label the compiler would have to run, such as a parameter or a call, is
 refused (`NL2799`), and so are two labels with the same text, however each is
-spelled (`"\u00e9"` and `"é"` are one label). Fallthrough, `default`,
-`break`, `return` and `continue` mean what they mean in Node, and the word is
-worked out once, before the first comparison. A `string | null` word is not a
+spelled (`"\u00e9"` and `"é"` are one label). `default`, `break`, `return` and
+`continue` mean what they mean in Node, and the word is worked out once, before
+the first comparison. A case that runs into the next one is refused here too
+(`NL2940`): end it with `break` or `return`. A `string | null` word is not a
 `string`, so its switch gets the strict refusal, which names no feature to
 add: check it for `null` first. The compiler compares the
 word with each label in turn, so a switch with many cases costs a comparison
