@@ -11,10 +11,19 @@ const headers = (programs, why) =>
 const modules = (file, programs, why) => programs.map((program) => ({ program, file, changelog, why }))
 
 const enumFields = [
+  "src/break/levels.ts",
+  "src/checker/types.ts",
   "src/codegen/runtime.ts",
   "src/driver/link-inputs.ts",
   "src/driver/manifest.ts",
+  "src/tools/c-import/ast-stream.ts",
+  "src/tools/c-import/cjson.ts",
   "src/tools/c-import/handles.ts",
+]
+
+const temporalPrograms = [
+  "tests/link/std_temporal_deny_panics/main.ts",
+  "tests/link/temporal_global_own_class/main.ts",
 ]
 
 export const declared = [
@@ -24,8 +33,13 @@ export const declared = [
   ),
   ...modules(
     "temporal.ll",
-    ["tests/link/std_temporal_deny_panics/main.ts", "tests/link/temporal_global_own_class/main.ts"],
+    temporalPrograms,
     "nish/temporal's modes are an enum, so a Result that holds one is a type of its own and the metadata behind it is renumbered"
+  ),
+  ...modules(
+    "main.h",
+    temporalPrograms,
+    "the header writes nish/temporal's mode enums as `int32_t` typedefs, where the release had constants or skipped the struct"
   ),
   {
     program: "bench/std-net-static.ts",

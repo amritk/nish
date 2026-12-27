@@ -4330,7 +4330,6 @@ import headerHandles from "./abi" -> function @headerHandles
 import HeaderRecord from "./abi" -> struct HeaderRecord
 import headerLayouts from "./abi" -> function @headerLayouts
 import holdsLink from "./abi" -> function @holdsLink
-import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import resultDefinitions from "./abi" -> function @resultDefinitions
 import spaceAfter from "./abi" -> function @spaceAfter
@@ -4342,7 +4341,6 @@ import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FieldInfo from "../checker/program" -> struct FieldInfo
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
-import STRUCT_CLASS from "../checker/program" -> const STRUCT_CLASS
 import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
 import handleFreeSymbol from "../features/handles/handles" -> function @handleFreeSymbol
 import isSecretStruct from "../features/secret/secret" -> function @isSecretStruct

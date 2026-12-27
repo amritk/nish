@@ -20,13 +20,7 @@ import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NumberMode } from "./context"
-import {
-  AliasInfo,
-  CheckedProgram,
-  ExportedLayout,
-  StructInfo,
-  StructKind,
-} from "./program"
+import { AliasInfo, CheckedProgram, ExportedLayout, StructInfo, StructKind } from "./program"
 import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
