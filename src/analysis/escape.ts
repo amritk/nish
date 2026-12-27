@@ -2056,10 +2056,11 @@ class EscapeAnalysis {
    * Whether the array `call` answers is this function's: one `callee`
    * allocated, or one of its arguments that is this function's already. An
    * answer it does not vouch for (`returnsForeign`) is judged by the older
-   * memory the callee can reach. A root (`Options.holdsRoots`) and a capture
-   * are reached without being handed over. Of what it is handed, a helper may
-   * answer its argument, or a field of it, or store the array it answers
-   * there, which a parameter that does not outlive the call does not rule out.
+   * memory the callee can reach. A root (`Options.holdsRoots`), a capture and
+   * `process.argv` are reached without being handed over. Of what it is
+   * handed, a helper may answer its argument, or a field of it, or store the
+   * array it answers there, which a parameter that does not outlive the call
+   * does not rule out.
    */
   answersOwn(call: Node, callee: FunctionSig, visiting: Local[]): boolean {
     const g = this.facts.get(callee.name)
@@ -2069,7 +2070,7 @@ class EscapeAnalysis {
     if (!g.returnsForeign) {
       return true
     }
-    if (this.opts.holdsRoots || !capturesNoMemory(this.table, callee)) {
+    if (this.opts.holdsRoots || g.handsArgv || !capturesNoMemory(this.table, callee)) {
       return false
     }
     let at = 0
@@ -2280,10 +2281,10 @@ const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
  *    one mutable global is module storage, whose elements are pointer-free
  *    unless it is root storage (WP55), and a program that declares any is
  *    never asked this (`Options.holdsRoots`);
- *    every other module constant is a scalar or a string, a class has no
- *    `static` member, and `process.argv` refuses every store and `push`
- *    (`reject_argv_assign`, `reject_argv_push`). A callee can
- *    reach no more than it is handed, and what it is handed is either one of
+ *    every other module constant is a scalar or a string, and a class has no
+ *    `static` member. `process.argv` is reached without being handed over
+ *    too, so the reader of `contained` asks `FunctionFacts.handsArgv`. A
+ *    callee can reach no more than it is handed, and that is either one of
  *    these parameters, something reached through them, or memory allocated
  *    during the call. C holds none of them past a call either: the only
  *    pointers this compiler allocated that cross the C boundary are a

@@ -1187,6 +1187,13 @@ export class FunctionFacts {
    * call allocated, whatever `contained` reads off its roots.
    */
   feedsTasks: boolean
+  /**
+   * Reads `process.argv` as an array rather than for an element or its length,
+   * directly or through a callee (fixpoint). The checker refuses a write
+   * spelled on `process.argv`, but not one through another name for it, so
+   * what this function grows may be that array, which no parameter names.
+   */
+  handsArgv: boolean
   /** Calls to pointer-returning user functions and where each result flows. */
   callSites: CallSite[]
   /** `EscapeResult.escapingNodes`: the sites whose value escapes. */
@@ -1393,6 +1400,7 @@ export class FunctionFacts {
     this.makesBuilders = false
     this.builderScope = false
     this.feedsTasks = false
+    this.handsArgv = false
     this.callSites = []
     this.escapingNodes = []
     this.carriedStores = []
@@ -5441,6 +5449,13 @@ class FactCollector {
     }
     if (name === "process.argv") {
       this.facts.readsMemory = true
+      const parent = this.unit.parents.parentOf(node)
+      if (
+        parent === null ||
+        (parent.kind !== NodeKind.Index && (parent.kind !== NodeKind.Member || parent.text !== "length"))
+      ) {
+        this.facts.handsArgv = true
+      }
     } else if (name === "process.platform") {
       this.facts.callees.add("nish_platform")
     } else if (name === "process.arch") {
@@ -6673,7 +6688,8 @@ export const analyzeFunctions = (
     f.arenaScope = f.directArena && !f.allocLeaks && !f.returnsAllocation && !f.feedsTasks
     // What a function stores into a parameter it fills is its caller's, so
     // no scope of its own may release it; nor what a task it spawned holds.
-    f.contained = (f.contained || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
+    // Parameters that hold no pointer prove nothing about `process.argv`.
+    f.contained = ((f.contained && !f.handsArgv) || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
   }
   scopeParallelBodies(units, facts)
   settleCalleeScopes(facts)
@@ -7767,6 +7783,10 @@ const propagateCallee = (
     }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {
       f.feedsTasks = true
+      changed = true
+    }
+    if (calleeFacts.handsArgv && !f.handsArgv) {
+      f.handsArgv = true
       changed = true
     }
   }
