@@ -107,7 +107,6 @@ docs/reference/net/quic.md 1
 docs/reference/net/serve.md 2
 docs/reference/net/static.md 1
 docs/reference/net/tls.md 2
-docs/reference/net/tls/client.md 1
 docs/reference/net/tls/verify.md 1
 docs/reference/net/webtransport.md 1
 docs/reference/nish-net.md 4
