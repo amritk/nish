@@ -411,10 +411,11 @@ says `.c` is not compiled as C++ through a symbolic link. What differs is in
 An exception a source throws and catches itself is caught under every native
 profile as long as every function between the two is C++. One that has to pass
 through a C function (a C++ callback a C library calls) is caught under
-`debug` and ends the program (`std::terminate`, exit 134) under `speed` and
-`size`, which compile C with no unwind tables. One that leaves an `extern "C"` function for Nish's frames is C++'s
-undefined behaviour, as it is in a C program, and nothing here stops it. The
-shim `nish c-import --lang c++` writes does
+`debug`. Under `speed` and `size`, which compile C with no unwind tables, it
+ends the program (`std::terminate`, exit 134) unless the optimiser inlined that
+C function away, so do not rely on catching it. One that leaves an
+`extern "C"` function for Nish's frames is C++'s undefined behaviour, as it is
+in a C program, and nothing here stops it. The shim `nish c-import --lang c++` writes does
 ([c-import.md](c-import.md#what-the-header-can-write-into-the-c-shim)).
 
 Tests: `link/pkg_link_cpp` (a `.cpp`, a `.cc` and a `.c`, with the package's

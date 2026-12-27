@@ -108,3 +108,7 @@ struct Right { Right(); int side(); };
 struct Both : Left, Right { Both(); };
 
 struct Node { Node(); const Node &next() const; Node &next(); };
+
+// clang refuses the method for the class whose own member hides it.
+struct Hid { Hid(); int size() const; };
+struct Sub : Hid { Sub(); enum { size }; };

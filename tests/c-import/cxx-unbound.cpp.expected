@@ -299,6 +299,41 @@ extern "C" void cxx_cxx_unbound_newNode() noexcept {
   }
 }
 
+extern "C" void cxx_cxx_unbound_Hid_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Hid>::value, "the destructor may throw");
+  delete static_cast<::Hid *>(nish_self);
+}
+
+extern "C" int cxx_cxx_unbound_Hid_size(const void *nish_self) noexcept {
+  try {
+    return static_cast<int>(static_cast<const ::Hid *>(nish_self)->size());
+  } catch (...) {
+    nish_caught();
+  }
+  return 0;
+}
+
+extern "C" void cxx_cxx_unbound_newHid() noexcept {
+  try {
+    nish_made = new ::Hid();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
+extern "C" void cxx_cxx_unbound_Sub_delete(void *nish_self) noexcept {
+  static_assert(::std::is_nothrow_destructible<::Sub>::value, "the destructor may throw");
+  delete static_cast<::Sub *>(nish_self);
+}
+
+extern "C" void cxx_cxx_unbound_newSub() noexcept {
+  try {
+    nish_made = new ::Sub();
+  } catch (...) {
+    nish_caught();
+  }
+}
+
 extern "C" int cxx_cxx_unbound_hidden() noexcept {
   try {
     return static_cast<int>(::n::detail::hidden());

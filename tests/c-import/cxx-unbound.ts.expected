@@ -9,6 +9,7 @@ export const Level_high: i32 = 1
 export const Shade_dark: i32 = 0
 export const Shade_light: i32 = 1
 export const One: i32 = 0
+export const size: i32 = 0
 
 declare function cxx_cxx_unbound_error(): string | null
 declare function cxx_cxx_unbound_made(): CPtr | null
@@ -48,6 +49,11 @@ declare function cxx_cxx_unbound_Both_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_newBoth(): void
 declare function cxx_cxx_unbound_Node_delete(self: CPtr | null): void
 declare function cxx_cxx_unbound_newNode(): void
+declare function cxx_cxx_unbound_Hid_delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_Hid_size(self: CPtr | null): i32
+declare function cxx_cxx_unbound_newHid(): void
+declare function cxx_cxx_unbound_Sub_delete(self: CPtr | null): void
+declare function cxx_cxx_unbound_newSub(): void
 declare function cxx_cxx_unbound_hidden(): i32
 declare function cxx_cxx_unbound_Status_int(code: i32): i32
 declare function cxx_cxx_unbound_Status_long(code: i64): i32
@@ -380,6 +386,53 @@ export class Node {
   }
 }
 
+export class Hid {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newHid` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_unbound_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_unbound_Hid_delete(self)
+    }
+  }
+
+  size(): Result<i32, string> {
+    const self = this.ptr
+    if (self === null) {
+      return Err("Hid.size: an empty handle")
+    }
+    const result = cxx_cxx_unbound_Hid_size(self)
+    const error = cxx_cxx_unbound_error()
+    if (error !== null) {
+      return Err(error)
+    }
+    return Ok(result)
+  }
+}
+
+export class Sub {
+  readonly ptr: CPtr | null
+
+  /** Takes the object a `newSub` function just made; anywhere else it is an empty handle. */
+  constructor() {
+    this.ptr = cxx_cxx_unbound_made()
+  }
+
+  /** Runs the C++ destructor and frees the object. */
+  [Symbol.dispose](): void {
+    const self = this.ptr
+    if (self !== null) {
+      cxx_cxx_unbound_Sub_delete(self)
+    }
+  }
+}
+
 export const newWhole = (): Result<Whole, string> => {
   cxx_cxx_unbound_newWhole()
   const error = cxx_cxx_unbound_error()
@@ -524,6 +577,24 @@ export const newNode = (): Result<Node, string> => {
   return Ok(new Node())
 }
 
+export const newHid = (): Result<Hid, string> => {
+  cxx_cxx_unbound_newHid()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Hid())
+}
+
+export const newSub = (): Result<Sub, string> => {
+  cxx_cxx_unbound_newSub()
+  const error = cxx_cxx_unbound_error()
+  if (error !== null) {
+    return Err(error)
+  }
+  return Ok(new Sub())
+}
+
 export const hidden = (): Result<i32, string> => {
   const result = cxx_cxx_unbound_hidden()
   const error = cxx_cxx_unbound_error()
@@ -641,4 +712,5 @@ export const count = (count: i8): Result<i64, string> => {
  *   Both::side: a method two of its bases have
  *   Node::next: its result is a class, and nothing says who frees it
  *   Node::next: a method with a `const` overload
+ *   Sub::size: clang does not compile a call of it from outside
  */
