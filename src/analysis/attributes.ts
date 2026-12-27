@@ -177,6 +177,7 @@ import { Local, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "../checker/sym
 import { checksOverflow, isAwait, isBuiltinConversion } from "./bounds"
 import { isResultConstructorCall, resultMethodName } from "../codegen/result"
 import { isResultConstructor, resultLayout } from "../checker/result"
+import { arrayMethodOfLocal } from "../checker/std-modules"
 import {
   isForeignBuffer,
   isHostWindow,
@@ -1188,10 +1189,11 @@ export class FunctionFacts {
    */
   feedsTasks: boolean
   /**
-   * Reads `process.argv` as an array rather than for an element or its length,
-   * directly or through a callee (fixpoint). The checker refuses a write
-   * spelled on `process.argv`, but not one through another name for it, so
-   * what this function grows may be that array, which no parameter names.
+   * Does more with `process.argv`, or a local it initialises, than read it
+   * (`FactCollector.onlyReadsArgv`), directly or through a callee (fixpoint).
+   * The checker refuses a write spelled on `process.argv`, but not one through
+   * another name for it, so what this function grows may be that array, which
+   * no parameter names.
    */
   handsArgv: boolean
   /** Calls to pointer-returning user functions and where each result flows. */
@@ -2589,6 +2591,36 @@ const pointerTarget = (table: TypeTable, type: i32): i32 => {
     return sole >= 0 ? sole : type
   }
   return type
+}
+
+/**
+ * Whether the use of the `string[]` at `node` only reads it: an element, its
+ * length, a walk, or a method whose answer is not the array. `slice` answers a
+ * copy, and the checker has made it a call with the array in front
+ * (`arrayMethodOfLocal`). Anything not named here may give the array a name it
+ * can be grown through.
+ */
+const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
+  const parent = parents.parentOf(node)
+  if (parent === null) {
+    return false
+  }
+  if (parent.kind === NodeKind.List) {
+    const call = parents.parentOf(parent)
+    return (
+      call !== null &&
+      call.kind === NodeKind.Call &&
+      call.children[0].kind === NodeKind.Ident &&
+      arrayMethodOfLocal(call.children[0].text) === "slice"
+    )
+  }
+  if (parent.kind === NodeKind.ForOf) {
+    return parent.children[1] === node
+  }
+  if (parent.kind === NodeKind.Member) {
+    return parent.text === "length" || parent.text === "indexOf"
+  }
+  return parent.kind === NodeKind.Index
 }
 
 /** Whether `callee`'s parameter `index` is an array, `null` allowed. */
@@ -5425,6 +5457,40 @@ class FactCollector {
   }
 
   /**
+   * Whether `process.argv` at `node` is only read, there or through the local
+   * it initialises. The checker's refusal of a write covers the first and not
+   * the local, so a use of that has to be a read as well (`args[0] = word`).
+   */
+  onlyReadsArgv(node: Node): boolean {
+    const program = this.unit.program
+    const parent = this.unit.parents.parentOf(node)
+    if (parent === null || parent.kind !== NodeKind.VarDecl) {
+      return readsArrayOnly(this.unit.parents, node)
+    }
+    const body = this.sig.body()
+    const local = program.nodeLocals[parent.id]
+    if (
+      body === null ||
+      local === null ||
+      local.storage !== STORAGE_LOCAL ||
+      this.namedInArrow(body, local)
+    ) {
+      return false
+    }
+    const refs: Node[] = []
+    collectRefs(program, body, local, refs)
+    for (const ref of refs) {
+      if (
+        !readsArrayOnly(this.unit.parents, ref) ||
+        classifyUse(this.unit, this.table, ref).kind === USE_WRITE
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /**
    * The namespace properties that are not constants. The load of `@nish_argv`
    * reads memory the function does not own, so the caller is at most
    * `readonly`; `process.platform` and `process.arch` are one `readnone`
@@ -5449,11 +5515,7 @@ class FactCollector {
     }
     if (name === "process.argv") {
       this.facts.readsMemory = true
-      const parent = this.unit.parents.parentOf(node)
-      if (
-        parent === null ||
-        (parent.kind !== NodeKind.Index && (parent.kind !== NodeKind.Member || parent.text !== "length"))
-      ) {
+      if (!this.onlyReadsArgv(node)) {
         this.facts.handsArgv = true
       }
     } else if (name === "process.platform") {

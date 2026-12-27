@@ -63,6 +63,42 @@ const growBelow = (word: string): i32 => {
   return t[0];
 };
 
+class Words {
+  items: string[] = [];
+}
+
+const keep = (words: Words, word: string): Words => {
+  words.items.push(`${word}.`);
+  return words;
+};
+
+// Only reads the array, so what it builds is still released.
+const lastRead = (word: string): i32 => {
+  const words = keep(new Words(), word);
+  for (const arg of process.argv) {
+    words.items.push(arg);
+  }
+  for (const arg of process.argv.slice(1)) {
+    words.items.push(arg);
+  }
+  return words.items.length - process.argv.length - process.argv.indexOf(word);
+};
+
+// Reads it through a local of its own, which is released too.
+const lastNamed = (word: string): i32 => {
+  const all = process.argv;
+  const words = keep(new Words(), word);
+  return all[all.length - 1] === word ? words.items.length + all.length : -1;
+};
+
+// Stores into it through the local, so what it stores is kept.
+const storeLast = (word: string): i32 => {
+  const all = process.argv;
+  const built = [1, 2, 3];
+  all[all.length - 1] = `${word}${built.length}`;
+  return built[0];
+};
+
 export const main = (): i32 => {
   const n = process.argv.length;
   growArgs("a");
@@ -73,5 +109,9 @@ export const main = (): i32 => {
   show("loop", n);
   growBelow("d");
   show("below", n);
+  console.log(`read ${lastRead("d")}`);
+  console.log(`named ${lastNamed("d")}`);
+  storeLast("e");
+  show("store", n);
   return 0;
 };

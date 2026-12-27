@@ -2,3 +2,6 @@ args a 20
 after b 60
 loop c 220
 below d 380
+read 160
+named 382
+store e3 380
