@@ -35,9 +35,9 @@ const ZERO: f64 = 0.0
 /** 1 when `b`, else 0, for a line. */
 const bit = (b: boolean): i32 => (b ? 1 : 0)
 
-/** A window event of ten words, as the native runner reads them. */
+/** A window event of eleven words, as the native runner reads them. */
 const win = (kind: i32, key: i32, button: i32, w: i32, h: i32): i32[] => {
-  return [kind, key, button, 0, 4, 4, 0, 0, w, h]
+  return [kind, key, button, 0, 4, 4, 0, 0, w, h, 0]
 };
 
 export const main = (): number => {
@@ -53,7 +53,7 @@ export const main = (): number => {
   console.log(`ring taken ${taken} read ${keys.step.events.length} again ${gfxReadInput().step.events.length}`)
 
   // A short window event is refused before any word is read.
-  const short: i32[] = [1, 0, 0, 0, 0, 0, 0, 0, 0]
+  const short: i32[] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   console.log(`window short ${gfxPushWindowEvent(short)}`)
 
   // Touch and pad slots by index: out of range is null.

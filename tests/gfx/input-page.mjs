@@ -8,7 +8,7 @@ import { target } from "./input-target.mjs"
 
 const { startGfx } = await import(pathToFileURL(process.argv[2]).href)
 const INPUT_AT = 4096
-const INPUT_WORDS = 2 + 64 * 7
+const INPUT_WORDS = 2 + 64 * 8
 /** GFX_APP's word for the run mode, and its value for a loop that waits for events. */
 const APP_MODE = 3
 const GFX_RUN_WAIT_EVENTS = 1
@@ -51,7 +51,7 @@ const start = async (options = {}, mode = 0) => {
     page.fire("pointerlockchange", {})
   }
   const has = (type) => {
-    for (let i = 2; i < INPUT_WORDS; i += 7) {
+    for (let i = 2; i < INPUT_WORDS; i += 8) {
       if (input[i] === type) {
         return true
       }

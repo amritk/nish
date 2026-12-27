@@ -200,6 +200,7 @@ import {
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_STARTED,
+  GFX_APP_STEP_AT,
   GFX_APP_STEPS_PER_SECOND,
   GFX_APP_WIDTH,
   GFX_APP_WINDOW_DEPTH,
@@ -333,9 +334,11 @@ import {
 import {
   GFX_PAD_RUMBLE,
   GFX_PADS,
+  GFX_TIME_FIXED,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
+  gfxEventTime,
   gfxLockPointer,
   gfxPointerLockChange,
   gfxPointerLocked,
@@ -848,7 +851,7 @@ const gfxFramesInFlight = (app: App): i32 => {
  *
  * @param app the game
  * @param sched the loop's scheduler, which the frame begins on
- * @param nowMs the frame's time in milliseconds
+ * @param nowMs the frame's time in milliseconds since the app opened, which `input.at` counts from
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
@@ -859,6 +862,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
   GFX_FRAME_TIME[0] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
+    GFX_APP[GFX_APP_STEP_AT] = clock.stepAt(i, steps)
     if (step !== null) {
       step()
     }
@@ -867,6 +871,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
       app.stepsRun = ran + 1
     }
   }
+  GFX_APP[GFX_APP_STEP_AT] = nowMs
   const update = app.update
   if (update !== null) {
     update(sched.clock.frameMs / 1000.0)
@@ -977,12 +982,12 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   return gfxLoop(gpu, native, app)
 }
 
-/** The loop's clock: the real one, or turn times `fakeFrameMs`. */
-const gfxNow = (app: App, turn: i32): f64 => {
+/** The app's clock: milliseconds since `opened`, on the machine's, or turn times `fakeFrameMs`. */
+const gfxNow = (app: App, turn: i32, opened: f64): f64 => {
   if (app.fakeFrameMs > 0.0) {
     return toF64(turn) * app.fakeFrameMs
   }
-  return toF64(monotonicNanos()) / 1000000.0
+  return toF64(monotonicNanos()) / 1000000.0 - opened
 }
 
 /**
@@ -1105,10 +1110,11 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
   const sched = appScheduler(app)
+  const opened: f64 = toF64(monotonicNanos()) / 1000000.0
   // The window's first event is its size in device pixels, which a HiDPI
   // display makes larger than the points it was opened at: taken before the
   // setup, so the targets it declares and the first frame see that size.
-  let running = !native.drain(gpu, sched, event)
+  let running = !native.drain(gpu, sched, event, app, 0, opened)
   gfxTakeFirstSize(event, toI32(gpu.width), toI32(gpu.height))
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
@@ -1259,7 +1265,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
       if (gfxTakeRedraw()) {
         sched.request()
       }
-      if (native.drain(gpu, sched, event)) {
+      if (native.drain(gpu, sched, event, app, turn, opened)) {
         running = false
       }
       if (native.takeDisplayChanged()) {
@@ -1270,7 +1276,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
       const stale: boolean = gpu.width !== sceneWidth || gpu.height !== sceneHeight
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
-        runFrame(app, sched, gfxNow(app, turn))
+        runFrame(app, sched, gfxNow(app, turn, opened))
         if (gfxTakeRedraw()) {
           sched.request()
         }
@@ -1554,7 +1560,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         }
         if (gpu.windowed) {
           native.wait(gpu)
-          if (native.drain(gpu, sched, event)) {
+          if (native.drain(gpu, sched, event, app, turn, opened)) {
             running = false
           }
         }
@@ -1968,17 +1974,21 @@ class GfxNative {
    * @param gpu the context
    * @param sched the loop's scheduler
    * @param event a buffer of `GFX_WINDOW_EVENT_WORDS` words
+   * @param app the app, whose clock the events' ages count back from
+   * @param turn the loop's turn, which a fake clock counts
+   * @param opened when the loop began, on the machine's clock
    * @returns true when the window asked to close or a resize failed
    */
-  drain(gpu: GpuContext, sched: FrameScheduler, event: i32[]): boolean {
+  drain(gpu: GpuContext, sched: FrameScheduler, event: i32[], app: App, turn: i32, opened: f64): boolean {
     const w = gpu.window
     if (w === null) {
       gfxPlayAudio()
       return false
     }
-    // The event's last two words, a resize's new width and height.
+    // A resize's new height, after its width, and then the event's age.
     const last: i32 = 9
-    if (last >= toI32(event.length)) {
+    const time: i32 = 10
+    if (time >= toI32(event.length)) {
       return false
     }
     let quit = false
@@ -1992,6 +2002,10 @@ class GfxNative {
         }
         if (toI32(event.length) > 0 && event[0] === NISHGFX_EVENT_DISPLAY_CHANGED) {
           this.displayChanged = true
+        }
+        if (time < toI32(event.length)) {
+          // Read at each event: a resize before it, or an earlier round, took time.
+          event[time] = gfxEventTime(gfxNow(app, turn, opened) - toF64(event[time]) / toF64(GFX_TIME_FIXED))
         }
         const pushed = gfxPushWindowEvent(event)
         if (pushed === GFX_WINDOW_QUIT) {

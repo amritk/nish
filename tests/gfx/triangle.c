@@ -708,8 +708,8 @@ int main(void) {
   /* Touch and gamepads from outside: a finger's id keeps its low 31 bits and
    * its place is scaled to the window's 64 x 64 pixels; a pad button or axis
    * from a joystick in no slot, an added pad that cannot be opened and a
-   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 words and saturates a place past an
-   * int32 and masks a key's top bit. */
+   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 and 10
+   * words, saturates a place past an int32 and masks a key's top bit. */
   {
     while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
     }
@@ -754,7 +754,8 @@ int main(void) {
     in.key.key = (SDL_Keycode)0xffffffffu;
     if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
     nishgfx_events_poll(win);
-    int32_t short_read = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1);
+    int32_t short_read = nishgfx_event_read(win, words, 9);
+    if (nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1) != -1) return fail("a read a word short was taken");
     int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
     int saturated = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == INT32_MAX && words[5] == INT32_MIN;
     int32_t keyed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
@@ -768,6 +769,34 @@ int main(void) {
     }
     printf("triangle: finger 5 at 32,16; a stray pad button, axis, add and remove queue nothing; a 9-word read is refused, "
            "a place past an int32 saturates and a key's top bit is masked\n");
+  }
+
+  /* An event's last word is its age in 1/8 ms: 500 ms for a finger that landed
+   * half a second ago, 0 for one ahead of SDL's clock. */
+  {
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_FINGER_DOWN;
+    in.tfinger.fingerID = 6;
+    int32_t words[NISHGFX_EVENT_WORDS];
+    while (SDL_GetTicksNS() < 500000001ull) SDL_Delay(10);
+    const uint64_t from = SDL_GetTicksNS();
+    in.common.timestamp = from - 500000000ull;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    in.common.timestamp = from + 60000000000ull;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    nishgfx_events_poll(win);
+    const int32_t first = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    const int32_t past = words[10];
+    const int32_t slack = (int32_t)((SDL_GetTicksNS() - from) / 125000) + 1;
+    const int32_t second = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    const int32_t ahead = words[10];
+    if (first != NISHGFX_EVENT_TOUCH_DOWN || second != NISHGFX_EVENT_TOUCH_DOWN || past < 4000 || past > 4000 + slack ||
+        ahead != 0) {
+      fprintf(stderr, "triangle: a finger 500 ms old read an age of %d, one ahead of now %d\n", past, ahead);
+      return 1;
+    }
+    printf("triangle: a finger 500 ms old reads an age of 4000 eighths, and one ahead of now 0\n");
   }
 
   /* The offscreen driver is none of wayland, x11 or cocoa, so there is no

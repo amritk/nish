@@ -6,10 +6,11 @@
 // calls it.
 import zlib from "node:zlib"
 
-/** The names the program prints: the named cases, then `prop0` to `prop299`. */
+/** The names the program prints: the named cases, then `prop0` to `prop299` and `skewed0` to `skewed59`. */
 export const CASES = [
   "empty", "one", "eight", "nine", "a70k", "noise64k", "d32768", "d32769", "feed", "feeds",
   ...Array.from({ length: 300 }, (_, k) => `prop${k}`),
+  ...Array.from({ length: 60 }, (_, k) => `skewed${k}`),
 ]
 
 /** The first block's type (RFC 1951 §3.2.3): 0 stored, 1 fixed, 2 dynamic. */

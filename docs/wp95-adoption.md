@@ -1136,7 +1136,6 @@ S2 and S3 sections above say how each figure was measured.
 | `index-loop` | `std/crypto/x509.ts` | `x509IsUtf8Name` | 1 | +16 bytes of crypto-x509-parse `.text` |
 | `index-loop` | `std/gfx/actions.ts` | `gfxBindingPressed` | 1 | one `if` that returns `true`: S7 rewrites it |
 | `index-loop` | `std/gfx/input.ts` | `GfxInput.touchCount` | 1 | +1 `overflow` panic site |
-| `index-loop` | `std/gfx/touch.ts` | `GfxDrag.update` | 1 | +1 `overflow` panic site |
 | `index-loop` | `std/net/hpack.ts` | `HpackHuffman.constructor` | 1 | +650,188 instructions and +240 bytes of std-net-qpack |
 | `index-loop` | `std/net/quic.ts` | `QuicConnection.acksSkipped` | 1 | +16 bytes of crypto-tls13 `.text` |
 | `index-loop` | `std/term.ts` | `KeyDecoder.merged` | 1 | moves the golden `tests/link/std_term/term.ll` (S3) |

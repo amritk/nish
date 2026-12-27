@@ -90,6 +90,37 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "writeCBytes"
 
 /**
+ * What a caller of a `nish:unsafe` memory function has to hold true, as the
+ * warning on its import says it (`Compilation.warnUnsafeImports`), or `""` for
+ * a name that cannot break memory: the wrapping functions are defined for
+ * every operand, and `cErrno` reads a number the runtime keeps.
+ *
+ * Every text opens with "nothing checks", which is part of the registry
+ * fragment NL9032 is matched by, so a new one opens with it too.
+ */
+export const unsafeMemoryHazard = (name: string): string => {
+  if (name === "uncheckedGet") {
+    return "nothing checks its index, so a wrong one reads memory the array does not own"
+  }
+  if (name === "uncheckedSet") {
+    return "nothing checks its index, so a wrong one writes memory the array does not own"
+  }
+  if (name === "readCString") {
+    return "nothing checks that its pointer is to text a `NUL` ends, so a wrong one reads memory the text does not own"
+  }
+  if (name === "readStruct") {
+    return "nothing checks that its pointer is to a whole struct, so a wrong one reads memory the struct does not own"
+  }
+  if (name === "readCBytes") {
+    return "nothing checks that its count of bytes is at its pointer, so a wrong one reads memory the buffer does not own"
+  }
+  if (name === "writeCBytes") {
+    return "nothing checks that its bytes fit at its pointer, so a wrong one writes memory the buffer does not own"
+  }
+  return ""
+}
+
+/**
  * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
  * misuse of an API that a fixed program never reaches. It lowers and exits
  * as `panic` does; the no-panic scope lists it as allowed, the way it lists

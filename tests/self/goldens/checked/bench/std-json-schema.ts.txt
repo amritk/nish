@@ -18,6 +18,7 @@ import isJsonPointer from "nish/json-pointer" -> function @nish.isJsonPointer
 import isRelativeJsonPointer from "nish/json-pointer" -> function @nish.isRelativeJsonPointer
 import jsonPointerEscape from "nish/json-pointer" -> function @nish.jsonPointerEscape
 import jsonPointerParse from "nish/json-pointer" -> function @nish.jsonPointerParse
+import JSON_DEFAULT_MAX_STRING_BYTES from "nish/json-tokenizer" -> const JSON_DEFAULT_MAX_STRING_BYTES
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
 import JSON_VALUE_ARRAY from "nish/json-value" -> const JSON_VALUE_ARRAY
 import JSON_VALUE_BOOLEAN from "nish/json-value" -> const JSON_VALUE_BOOLEAN
@@ -47,6 +48,7 @@ const SCHEMA_INVALID: i32 = 0 [exported]
 const SCHEMA_UNUSABLE: i32 = -1 [exported]
 const JSON_SCHEMA_MAX_DEPTH: i32 = 4096 [exported]
 const JSON_SCHEMA_MAX_WORK: i64 = 16777216 [exported]
+const JSON_SCHEMA_MAX_NAME_BYTES: i32 = 1048576 [exported]
 const JSON_SCHEMA_MAX_NODES: i32 = 100000 [exported]
 const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096 [exported]
 const JSON_SCHEMA_MAX_PATTERN_BYTES: i32 = 475000000 [exported]
@@ -2292,7 +2294,7 @@ function JsonSchemaRun.propertyNames(this: JsonSchemaRun, a: i32): void -> @nish
   callee -9:25 JsonSchemaRun.key -> @nish.JsonSchemaRun.key
   callee -8:5 JsonDocument.clear -> @nish.JsonDocument.clear
   local -7:11 name: i32 (const)
-  callee -7:23 JsonDocument.newString -> @nish.JsonDocument.newString
+  callee -7:77 JsonDocument.newString -> @nish.JsonDocument.newString
   callee -5:7 JsonSchemaRun.stop -> @nish.JsonSchemaRun.stop
   local -2:11 object: i32 (const)
   callee -1:5 JsonSchemaRun.enter -> @nish.JsonSchemaRun.enter

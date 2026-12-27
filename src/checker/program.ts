@@ -2389,9 +2389,10 @@ export class CheckedProgram {
   /**
    * The `nish:unsafe` imports of this module, in source order, and every call
    * of one of its functions, in the order the checker met them (each once,
-   * however many instantiations check the body it is in). Nothing in the
-   * compiler reads them yet: they are the facts `--emit-checked` prints, so a
-   * report of where a program opts out of a check only has to print them.
+   * however many instantiations check the body it is in). They are the
+   * facts `--emit-checked` prints, so a report of where a program opts out of a
+   * check only has to print them, and the driver warns at the imports that take
+   * a memory function (`Compilation.warnUnsafeImports`).
    */
   unsafeImports: ImportBinding[]
   unsafeCalls: UnsafeCall[]

@@ -310,14 +310,23 @@ const deflateStore64 = (b: u8[], p: integer<0, 2147483639>, w: u64): void => {
   uncheckedSet(b, p + 7, toU8(w >> toU64(56)))
 }
 
-/** The number of trailing zero bits of a nonzero `x`. */
-const deflateCtz64 = (x: u64): i32 => {
-  // Both halves, then a select rather than a branch on which is nonzero.
-  const lo: u32 = toU32(x)
-  const hi: u32 = toU32(x >> toU64(32))
-  const low: i32 = toI32(31) - Math.clz32(lo & (toU32(0) - lo))
-  const high: i32 = toI32(63) - Math.clz32(hi & (toU32(0) - hi))
-  return lo !== 0 ? low : high
+/** The top bit of each of a word's eight bytes. */
+const DEFLATE_BYTE_TOPS: u64 = 0x8080808080808080
+
+/** The low bit of each of a word's eight bytes. */
+const DEFLATE_BYTE_ONES: u64 = 0x101010101010101
+
+/**
+ * How many of the low bytes of `x` are zero, when `x` is not zero: the bytes
+ * two words agree on, from their exclusive or. It takes no branch, because
+ * where a match ends is what the processor cannot predict.
+ */
+const equalLowBytes = (x: u64): i32 => {
+  // `below` is ones under the lowest set bit of `x`, so a byte's top bit is
+  // in it when that byte and every one under it are zero. The multiply adds
+  // those bits up in its top byte.
+  const below: u64 = ~x & (x - toU64(1))
+  return toI32((((below & DEFLATE_BYTE_TOPS) >> toU64(7)) * DEFLATE_BYTE_ONES) >> toU64(56))
 }
 
 /**
@@ -359,7 +368,7 @@ const deflateMatchLength = (src: u8[], a: i32, b: i32, max: i32): i32 => {
     const pb: i32 = b + k
     const x: u64 = deflateLoad64(src, pa) ^ deflateLoad64(src, pb)
     if (x !== toU64(0)) {
-      return k + (deflateCtz64(x) >> 3)
+      return k + (equalLowBytes(x) & 255)
     }
     k += 8
   }
@@ -370,26 +379,6 @@ const deflateMatchLength = (src: u8[], a: i32, b: i32, max: i32): i32 => {
     k += 1
   }
   return k
-}
-
-/**
- * The length of the match `dist` bytes before `p` when it is longer than
- * `best`, which is 3 or more, and otherwise 0 or a length no longer than
- * `best`; it ends at `end` or before. The four bytes that end at `best` are
- * compared first: a longer match agrees there, and most candidates do not.
- */
-const longerMatch = (src: u8[], p: i32, dist: i32, best: i32, end: i32): i32 => {
-  const a: i32 = p - dist
-  const max: i32 = end - p
-  if (a < 0 || best < 3 || best >= max || best >= DEFLATE_MAX_MATCH || p > 1073741823 || a > 1073741823) {
-    return 0
-  }
-  const at: i32 = a + (best - 3)
-  const pt: i32 = p + (best - 3)
-  if (at < 0 || pt < 0 || deflateLoad32(src, at) !== deflateLoad32(src, pt)) {
-    return 0
-  }
-  return deflateMatchLength(src, a, p, max < DEFLATE_MAX_MATCH ? max : DEFLATE_MAX_MATCH)
 }
 
 /** `code`'s low `len` bits in the reverse order, as DEFLATE packs a Huffman code (§3.1.1). */
@@ -559,71 +548,61 @@ const deflateFixedLitCode = (s: i32): i32 => {
 }
 
 /**
- * Fills `codes[0 .. n)` with the canonical code (§3.2.2) of the lengths
- * `lens[0 .. n)`, each already bit-reversed for the LSB-first stream. `count`
- * and `next` are scratch of at least 16 entries. A length of 0 gets code 0.
- * Answers false, filling nothing, when a table is smaller than that, `n`
- * is past 288, the largest alphabet, or the lengths oversubscribe the code;
- * the lengths `deflateLengths` sets and every caller's tables rule all three
- * out.
+ * Sets `codes[s]` to the canonical code (§3.2.2) of each symbol `s` that
+ * `deflateLengths` last gave a length in `lens`, already bit-reversed for
+ * the LSB-first stream; `used` is what it answered, and `w` the scratch it
+ * left the symbols and the counts per length in. The code of a symbol
+ * without a length is left as it was: nothing reads it. `next` is scratch of
+ * at least 16 entries. Answers false when a table is smaller than that, a
+ * symbol lies outside `lens` or `codes`, or the lengths oversubscribe the
+ * code, all of which `deflateLengths` and every caller's tables rule out.
  */
-const deflateCanonical = (lens: i32[], n: i32, codes: i32[], count: i32[], next: i32[]): boolean => {
+const deflateCanonical = (
+  lens: i32[],
+  used: i32,
+  codes: i32[],
+  w: DeflateHuffmanScratch,
+  next: i32[]
+): boolean => {
+  const { order, perLength: per } = w
+  const n: i32 = toI32(codes.length)
   if (
-    n < 0 ||
-    n > 288 ||
+    used > 288 ||
     n > toI32(lens.length) ||
-    n > toI32(codes.length) ||
-    toI32(count.length) < 16 ||
+    toI32(order.length) < 288 ||
+    toI32(per.length) < 33 ||
     toI32(next.length) < 16
   ) {
     return false
   }
-  for (let i: i32 = 0; i < 16; i += 1) {
-    count[i] = 0
-  }
-  for (let s: i32 = 0; s < n; s += 1) {
-    const l: i32 = lens[s]
-    if (l >= 0 && l < 16) {
-      const c: i32 = count[l]
-      if (c >= 288) {
-        return false
-      }
-      count[l] = c + 1
-    }
-  }
-  count[0] = 0
+  // Each length's next code is kept bit-reversed, as it is written, and
+  // incremented that way: clear the ones below its highest zero and set it.
   let code: i32 = 0
   for (let l: i32 = 1; l < 16; l += 1) {
     // The codes of lengths below `l` take at most the first 2^(l - 1) of
     // its prefixes, so a code that fits never passes 2^14 here; lengths
     // that oversubscribe the code fail.
-    const c: i32 = count[l - 1]
+    const c: i32 = per[l - 1]
     if (c < 0 || c > 288 || code < 0 || code > 16384) {
       return false
     }
     code = (code + c) << 1
-    next[l] = code
+    next[l] = deflateReverse(code, l)
   }
-  // Each length's next code is kept bit-reversed, as it is written, and
-  // incremented that way: clear the ones below its highest zero and set it.
-  for (let l: i32 = 1; l < 16; l += 1) {
-    next[l] = deflateReverse(next[l], l)
-  }
-  for (let s: i32 = 0; s < n; s += 1) {
-    const l: i32 = lens[s]
-    if (l > 0 && l < 16) {
-      const r: i32 = next[l]
-      codes[s] = r
-      // `top` is the `l` low bits. Flipping `r` from its highest zero below
-      // `l` up clears the ones above that zero and sets it.
-      const top: i32 = ~(toI32(-1) << l)
-      if (r !== top) {
-        const from: i32 = toI32(-1) << (31 - toI32(Math.clz32(toU32(r ^ top))))
-        next[l] = r ^ (top & from)
-      }
-    } else {
-      codes[s] = 0
+  for (let i: i32 = 0; i < used; i += 1) {
+    const s: i32 = uncheckedGet(order, i)
+    if (s < 0 || s >= n) {
+      return false
     }
+    const l: i32 = uncheckedGet(lens, s) & 15
+    const r: i32 = uncheckedGet(next, l)
+    uncheckedSet(codes, s, r)
+    // `top` is the `l` low bits. Flipping `r` from its highest zero below
+    // `l` up clears the ones above that zero and sets it. After the last
+    // code, which is all ones, no zero is left and nothing reads `next[l]`.
+    const top: i32 = ~(toI32(-1) << l)
+    const from: i32 = toI32(-1) << (31 - toI32(Math.clz32(toU32((r ^ top) | 1))))
+    uncheckedSet(next, l, r ^ (top & from))
   }
   return true
 }
@@ -638,20 +617,20 @@ export class DeflateHuffmanScratch {
   /** @internal Used by `deflateLengths`. Their frequencies, then (in place) the tree, then their lengths. */
   readonly keys: i32[]
   /** @internal Used by `deflateLengths`. The other half of each radix pass. */
-  readonly tmpSyms: i32[]
-  /** @internal Used by `deflateLengths`. */
   readonly tmpKeys: i32[]
+  /** @internal The symbols `deflateLengths` last gave a length, in ascending order. */
+  readonly order: i32[]
   /** @internal Used by `deflateLengths`. The radix pass's 256 buckets. */
   readonly buckets: u16[]
-  /** @internal Used by `deflateLengths`. How many codes have each length, 0 to 32. */
+  /** @internal Used by `deflateLengths`. How many codes have each length, 0 to 32, which `deflateCanonical` reads. */
   readonly perLength: i32[]
 
   /** Allocates the scratch. */
   constructor() {
     this.syms = new Array<i32>(288)
     this.keys = new Array<i32>(288)
-    this.tmpSyms = new Array<i32>(288)
     this.tmpKeys = new Array<i32>(288)
+    this.order = new Array<i32>(288)
     this.buckets = new Array<u16>(256)
     this.perLength = new Array<i32>(33)
   }
@@ -664,18 +643,20 @@ export class DeflateHuffmanScratch {
  * then, if a length passed `limit`, the counts per length repaired until the
  * Kraft sum is exactly 1 again. A symbol of frequency 0 gets length 0. With
  * fewer than two used symbols, symbols are given length 1 until two have
- * one, so the code is always complete. Answers false, setting nothing, when
- * the alphabet or `limit` is outside the scratch's sizes or a frequency is
- * 2^16 or more, which every caller's tables and blocks rule out. Those
- * bounds keep every weight below 2^25 and every count at most 288, which
- * the guards below check where the bounds prover reads them; one that fails
- * answers false with `lens[0 .. n)` already zeroed.
+ * one, so the code is always complete. Answers how many symbols have a
+ * length, and leaves them in `w.order` and the counts per length in
+ * `w.perLength`, which `deflateCanonical` reads. Answers -1, setting no
+ * length, when the alphabet or `limit` is outside the scratch's sizes or a
+ * frequency is 2^16 or more, which every caller's tables and blocks rule
+ * out. Those bounds keep every weight below 2^25 and every count at most
+ * 288, which the guards below check where the bounds prover reads them; one
+ * that fails answers -1 with `lens[0 .. n)` already zeroed.
  */
-const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: DeflateHuffmanScratch): boolean => {
+const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: DeflateHuffmanScratch): i32 => {
   const syms: i32[] = w.syms
   const keys: i32[] = w.keys
-  const tsyms: i32[] = w.tmpSyms
   const tkeys: i32[] = w.tmpKeys
+  const order: i32[] = w.order
   const buckets: u16[] = w.buckets
   const per: i32[] = w.perLength
   if (
@@ -685,104 +666,100 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
     n > toI32(lens.length) ||
     toI32(syms.length) < 288 ||
     toI32(keys.length) < 288 ||
-    toI32(tsyms.length) < 288 ||
     toI32(tkeys.length) < 288 ||
+    toI32(order.length) < 288 ||
     toI32(buckets.length) < 256 ||
     toI32(per.length) < 33 ||
     limit < 1 ||
     limit > 15
   ) {
-    return false
+    return -1
   }
-  // The used symbols, by a two-pass radix sort on the 16-bit frequency.
+  // The used symbols, each stored whether it is used or not and kept by the
+  // count: which symbols a block uses follows no pattern a branch predictor
+  // learns. `used` is at most `s`, so both stores are inside 288 entries.
   let used: i32 = 0
   let wide: i32 = 0
   for (let s: i32 = 0; s < n; s += 1) {
     const f: i32 = freq[s]
-    if (f > 65535) {
-      return false
-    }
-    if (f > 0) {
-      wide = wide | f
-      uncheckedSet(tsyms, used, s)
-      uncheckedSet(tkeys, used, f)
-      used += 1
-    }
+    wide = wide | f
+    uncheckedSet(order, used, s)
+    uncheckedSet(tkeys, used, (f << 9) | s)
+    used += f !== 0 ? 1 : 0
+  }
+  if (wide < 0 || wide > 65535) {
+    return -1
   }
   for (let s: i32 = 0; s < n; s += 1) {
     lens[s] = 0
   }
   if (used < 2) {
     // One code or none: every decoder wants a complete code, so give two
-    // symbols one bit each.
-    let given: i32 = 0
-    for (let s: i32 = 0; s < n && given < 2; s += 1) {
-      if (freq[s] > 0) {
-        lens[s] = 1
-        given += 1
-      }
+    // symbols one bit each, the used one and the lowest other.
+    const one: i32 = used === 1 ? uncheckedGet(order, 0) : 0
+    if (one < 0 || one >= n) {
+      return -1
     }
-    for (let s: i32 = 0; s < n && given < 2; s += 1) {
-      if (lens[s] === 0) {
-        lens[s] = 1
-        given += 1
-      }
+    lens[one] = 1
+    const other: i32 = one === 0 ? 1 : 0
+    lens[other] = 1
+    order[0] = one === 0 ? 0 : other
+    order[1] = one === 0 ? 1 : one
+    for (let l: i32 = 0; l < 33; l += 1) {
+      per[l] = 0
     }
-    return true
+    per[1] = 2
+    return 2
   }
-  // Every frequency below 256 needs only the low pass.
+  // Sorted by frequency, then by symbol: a radix sort on the 16-bit
+  // frequency, which each entry holds above its 9-bit symbol. Every
+  // frequency below 256 needs only the low pass, and a pass only the
+  // buckets the largest one reaches.
   const passes: i32 = wide > 255 ? 2 : 1
   for (let pass: i32 = 0; pass < passes; pass += 1) {
-    const shift: i32 = pass === 0 ? 0 : 8
-    for (let b: i32 = 0; b < 256; b += 1) {
+    const shift: i32 = pass === 0 ? 9 : 17
+    const reach: i32 = passes === 2 && pass === 0 ? 256 : ((wide >> (shift - 9)) & 255) + 1
+    for (let b: i32 = 0; b < reach; b += 1) {
       uncheckedSet(buckets, b, toU16(0))
     }
-    const fromSyms: i32[] = pass === 0 ? tsyms : syms
-    const fromKeys: i32[] = pass === 0 ? tkeys : keys
-    const toSyms: i32[] = pass === 0 ? syms : tsyms
-    const toKeys: i32[] = pass === 0 ? keys : tkeys
+    const from: i32[] = pass === 0 ? tkeys : syms
+    const to: i32[] = pass === 0 ? syms : tkeys
     for (let i: i32 = 0; i < used; i += 1) {
-      const b: i32 = (uncheckedGet(fromKeys, i) >> shift) & 255
+      const b: i32 = (uncheckedGet(from, i) >> shift) & 255
       // A bucket holds at most `used`, at most 288, symbols.
-      const c: i32 = toI32(uncheckedGet(buckets, b))
-      if (c >= 288) {
-        return false
-      }
-      uncheckedSet(buckets, b, toU16(c + 1))
+      uncheckedSet(buckets, b, toU16(toI32(uncheckedGet(buckets, b)) + 1))
     }
     // Each bucket's first slot. The counts are 16-bit, so 256 of them cannot
     // overflow `sum`. They are never negative, so every prefix is at most the
     // total: when that is `used`, at most 288, no slot stored here lost a
     // bit to `toU16`, and when it is not, the sort fails.
-    let sum: i32 = 0
-    for (let b: i32 = 0; b < 256; b += 1) {
+    let sum: u32 = 0
+    for (let b: i32 = 0; b < reach; b += 1) {
       const c: u16 = uncheckedGet(buckets, b)
       uncheckedSet(buckets, b, toU16(sum))
-      sum += toI32(c)
+      sum += toU32(c)
     }
-    if (sum !== used) {
-      return false
+    if (sum !== toU32(used)) {
+      return -1
     }
     for (let i: i32 = 0; i < used; i += 1) {
-      const k: i32 = uncheckedGet(fromKeys, i)
+      const k: i32 = uncheckedGet(from, i)
       const b: i32 = (k >> shift) & 255
       // Each bucket's next slot is below `used`, so inside the 288 entries
-      // `toSyms` and `toKeys` hold.
+      // `to` holds.
       const at: i32 = toI32(uncheckedGet(buckets, b))
       if (at >= 288) {
-        return false
+        return -1
       }
       uncheckedSet(buckets, b, toU16(at + 1))
-      uncheckedSet(toSyms, at, uncheckedGet(fromSyms, i))
-      uncheckedSet(toKeys, at, k)
+      uncheckedSet(to, at, k)
     }
   }
-  // Two passes leave the sorted run back in `tsyms` / `tkeys`.
-  if (passes === 2) {
-    for (let i: i32 = 0; i < used; i += 1) {
-      uncheckedSet(syms, i, uncheckedGet(tsyms, i))
-      uncheckedSet(keys, i, uncheckedGet(tkeys, i))
-    }
+  const sorted: i32[] = passes === 2 ? tkeys : syms
+  for (let i: i32 = 0; i < used; i += 1) {
+    const k: i32 = uncheckedGet(sorted, i)
+    uncheckedSet(keys, i, k >> 9)
+    uncheckedSet(syms, i, k & 511)
   }
   // Moffat and Katajainen, phase 1: each internal node's weight, and each
   // node's parent, in place over the ascending weights. A weight is at most
@@ -790,7 +767,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   const w0: i32 = uncheckedGet(keys, 0)
   const w1: i32 = uncheckedGet(keys, 1)
   if (w0 < 0 || w0 > 33554431 || w1 < 0 || w1 > 33554431) {
-    return false
+    return -1
   }
   uncheckedSet(keys, 0, w0 + w1)
   let root: i32 = 0
@@ -798,7 +775,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   for (let next: i32 = 1; next < used - 1; next += 1) {
     // `root` names an internal node, below `next`, so below 287.
     if (root > 286) {
-      return false
+      return -1
     }
     if (leaf >= used || uncheckedGet(keys, root) < uncheckedGet(keys, leaf)) {
       uncheckedSet(keys, next, uncheckedGet(keys, root))
@@ -809,13 +786,13 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
       leaf += 1
     }
     if (root > 286) {
-      return false
+      return -1
     }
     const first: i32 = uncheckedGet(keys, next)
     if (leaf >= used || (root < next && uncheckedGet(keys, root) < uncheckedGet(keys, leaf))) {
       const second: i32 = uncheckedGet(keys, root)
       if (first < 0 || first > 33554431 || second < 0 || second > 33554431) {
-        return false
+        return -1
       }
       uncheckedSet(keys, next, first + second)
       uncheckedSet(keys, root, next)
@@ -823,7 +800,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
     } else {
       const second: i32 = uncheckedGet(keys, leaf)
       if (first < 0 || first > 33554431 || second < 0 || second > 33554431) {
-        return false
+        return -1
       }
       uncheckedSet(keys, next, first + second)
       leaf += 1
@@ -835,7 +812,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   for (let next: i32 = used - 3; next >= 0; next -= 1) {
     const up: i32 = uncheckedGet(keys, uncheckedGet(keys, next))
     if (up > 286) {
-      return false
+      return -1
     }
     uncheckedSet(keys, next, up + 1)
   }
@@ -852,11 +829,11 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   root = used - 2
   while (avail > 0) {
     if (depth < 0 || depth >= 288) {
-      return false
+      return -1
     }
     while (root >= 0 && uncheckedGet(keys, root) === depth) {
       if (usedHere >= 288) {
-        return false
+        return -1
       }
       usedHere += 1
       root -= 1
@@ -869,7 +846,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
     while (avail > usedHere && avail > 0) {
       const c: i32 = per[slot]
       if (c >= 288) {
-        return false
+        return -1
       }
       per[slot] = c + 1
       avail -= 1
@@ -884,7 +861,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   if (over > 0) {
     const kept: i32 = per[limit]
     if (kept > 288 || over > 288) {
-      return false
+      return -1
     }
     per[limit] = kept + over
     per[limit + 1] = 0
@@ -894,7 +871,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
     for (let l: i32 = 1; l <= limit; l += 1) {
       const c: i32 = per[l]
       if (c < 0 || c > 288 || total < 0 || total > 8388607) {
-        return false
+        return -1
       }
       total = total * 2 + c
     }
@@ -905,7 +882,7 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
     while (total > want && total > 0) {
       const most: i32 = per[limit]
       if (most < 1) {
-        return false
+        return -1
       }
       per[limit] = most - 1
       let l: i32 = limit - 1
@@ -913,19 +890,19 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
         l -= 1
       }
       if (l <= 0) {
-        return false
+        return -1
       }
       const c: i32 = per[l]
       const below: i32 = per[l + 1]
       if (c < 1 || below > 286) {
-        return false
+        return -1
       }
       per[l] = c - 1
       per[l + 1] = below + 2
       total -= 1
     }
     if (total !== want) {
-      return false
+      return -1
     }
   }
   // The most frequent symbols take the shortest lengths; the counts per
@@ -934,18 +911,48 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   for (let l: i32 = 1; l <= limit; l += 1) {
     for (let c: i32 = per[l]; c > 0; c -= 1) {
       if (j <= 0) {
-        return false
+        return -1
       }
       j -= 1
       const s: i32 = uncheckedGet(syms, j)
       if (s < 0 || s >= n) {
-        return false
+        return -1
       }
       lens[s] = l
     }
   }
-  return j === 0
+  return j === 0 ? used : -1
 }
+
+/** How many repeat bits follow code-length symbol `s` (§3.2.7): 2, 3 and 7 for 16, 17 and 18. */
+const codeRepeatBits = (s: i32): i32 => {
+  if (s < 16) {
+    return 0
+  }
+  if (s === 16) {
+    return 2
+  }
+  return s === 17 ? 3 : 7
+}
+
+/**
+ * What `writeSymbols` writes for a match of `len3 + 3` bytes, whose length
+ * symbol is `257 + s`: the symbol in bits 0 to 8, how many extra bits it has
+ * in bits 9 to 11, and the extra bits from bit 12.
+ */
+const symbolEntryOf = (len3: i32, s: i32): i32 => {
+  if (len3 < 0 || len3 > 255 || s < 0 || s > 28) {
+    return 0
+  }
+  const x: i32 = len3 + 3 - deflateLengthBase(s)
+  return (257 + s) | (deflateLengthExtra(s) << 9) | (x << 12)
+}
+
+/**
+ * What `writeSymbols` needs of distance symbol `d`: its base in bits 0 to 15,
+ * how many extra bits it has in bits 16 to 19, and `d` from bit 20.
+ */
+const distEntryOf = (d: i32): i32 => deflateDistBase(d) | (deflateDistExtra(d) << 16) | (d << 20)
 
 /**
  * A DEFLATE compressor at one level: the match finder's tables, one block of
@@ -972,6 +979,8 @@ export class Deflater {
   private readonly clLens: i32[]
   private readonly clCodes: i32[]
   private readonly rle: i32[]
+  /** The symbols with a length, `place << 4 | length`, as `buildRle` reads them. */
+  private readonly coded: i32[]
   /** The fixed code (§3.2.6). */
   private readonly fixedLitLens: i32[]
   private readonly fixedLitCodes: i32[]
@@ -980,17 +989,19 @@ export class Deflater {
   /** Length - 3 to length symbol - 257; distance to distance symbol, as `deflateDistSymbol` reads it. */
   private readonly lengthSymbol: u8[]
   private readonly distSymbol: u8[]
-  /**
-   * Base and extra bits of each length and distance symbol. A base is a
-   * `u16` so the writer's `length - base` is an `i32` difference whose
-   * range the prover knows without a guard.
-   */
-  private readonly lengthBase: u16[]
+  /** The extra bits of each length and distance symbol. */
   private readonly lengthExtra: u8[]
-  private readonly distBase: u16[]
   private readonly distExtra: u8[]
+  /**
+   * What a token's low nine bits write, as `symbolEntryOf` packs it:
+   * a literal is its own symbol, without extra bits, so counting symbols
+   * takes no branch on which a token is. And what a match's distance writes,
+   * as `distEntryOf` packs it: distance `d` up to 256 at `d`, a longer
+   * one at `((d - 1) >> 7) + 257`. Entry 0 is no distance's.
+   */
+  private readonly symbolEntry: i32[]
+  private readonly distEntry: i32[]
   /** Canonical-code and length-building scratch. */
-  private readonly countScratch: i32[]
   private readonly nextScratch: i32[]
   private readonly scratch: DeflateHuffmanScratch
   /** Bits written but not yet stored, low bit first, and how many. */
@@ -1102,6 +1113,7 @@ export class Deflater {
     this.clLens = new Array<i32>(19)
     this.clCodes = new Array<i32>(19)
     this.rle = new Array<i32>(320)
+    this.coded = new Array<i32>(320)
     this.rleCount = 0
     this.fixedLitLens = new Array<i32>(288)
     this.fixedLitCodes = new Array<i32>(288)
@@ -1109,18 +1121,16 @@ export class Deflater {
     this.fixedDistCodes = new Array<i32>(32)
     this.lengthSymbol = new Array<u8>(256)
     this.distSymbol = new Array<u8>(512)
-    this.lengthBase = new Array<u16>(29)
     this.lengthExtra = new Array<u8>(29)
-    this.distBase = new Array<u16>(30)
     this.distExtra = new Array<u8>(30)
-    this.countScratch = new Array<i32>(16)
+    this.symbolEntry = new Array<i32>(512)
+    this.distEntry = new Array<i32>(513)
     this.nextScratch = new Array<i32>(16)
     this.scratch = new DeflateHuffmanScratch()
     this.bitBuf = 0
     this.bitCount = 0
     this.overrun = false
     for (let s: i32 = 0; s < 29; s += 1) {
-      this.lengthBase[s] = toU16(deflateLengthBase(s))
       this.lengthExtra[s] = toU8(deflateLengthExtra(s))
     }
     for (let s: i32 = 0; s < 29; s += 1) {
@@ -1138,7 +1148,6 @@ export class Deflater {
       }
     }
     for (let d: i32 = 0; d < 30; d += 1) {
-      this.distBase[d] = toU16(deflateDistBase(d))
       this.distExtra[d] = toU8(deflateDistExtra(d))
     }
     // Distances 1 to 256 directly; above, by (distance - 1) >> 7 from 256 on.
@@ -1159,6 +1168,12 @@ export class Deflater {
           }
         }
       }
+    }
+    for (let t: i32 = 0; t < 512; t += 1) {
+      this.symbolEntry[t] = t < 256 ? t : symbolEntryOf(t & 255, toI32(this.lengthSymbol[t & 255]))
+    }
+    for (let i: i32 = 0; i < 512; i += 1) {
+      this.distEntry[i + 1] = distEntryOf(toI32(this.distSymbol[i]))
     }
     for (let s: i32 = 0; s < 288; s += 1) {
       this.fixedLitLens[s] = deflateFixedLitLength(s)
@@ -1660,7 +1675,7 @@ export class Deflater {
       let l: i32 = 0
       if (roomy) {
         const x: u64 = deflateLoad64(src, ci) ^ deflateLoad64(src, at)
-        l = x !== toU64(0) ? deflateCtz64(x) >> 3 : deflateMatchLength(src, ci, p, DEFLATE_MAX_MATCH)
+        l = x !== toU64(0) ? equalLowBytes(x) : deflateMatchLength(src, ci, p, DEFLATE_MAX_MATCH)
       } else if (((deflateLoad32(src, ci) ^ word) & mask) === 0) {
         l = deflateMatchLength(src, ci, p, maxLen)
       }
@@ -1770,7 +1785,7 @@ export class Deflater {
               const b4: i32 = p + 4
               const x: u64 = deflateLoad64(src, a4) ^ deflateLoad64(src, b4)
               if (x !== toU64(0)) {
-                l = toI32(4) + (deflateCtz64(x) >> 3)
+                l = toI32(4) + (equalLowBytes(x) & 255)
               } else {
                 const m: i32 = deflateMatchLength(src, ci + 12, p + 12, DEFLATE_MAX_MATCH - 12)
                 if (m < 0 || m > 246) {
@@ -1859,14 +1874,14 @@ export class Deflater {
    */
   private collectSmall(src: u8[], start: i32, end: i32, histStart: i32): i32 {
     this.startBlock()
-    const { head, tokens, litFreq: lf, distFreq: df, lengthSymbol: lsym, distSymbol: dsym } = this
+    const { head, tokens, litFreq: lf, distFreq: df, symbolEntry: se, distEntry: de } = this
     if (
       toI32(head.length) !== DEFLATE_HASH_SIZE ||
       toI32(tokens.length) !== DEFLATE_BLOCK_TOKENS ||
       toI32(lf.length) < 288 ||
       toI32(df.length) < 32 ||
-      toI32(lsym.length) < 256 ||
-      toI32(dsym.length) < 512
+      toI32(se.length) < 512 ||
+      toI32(de.length) < 513
     ) {
       return -1
     }
@@ -1904,30 +1919,71 @@ export class Deflater {
         return -1
       }
       if (held < SMALL_LAZY) {
-        const slot: i32 = deflateHash(deflateLoad32(src, at), SMALL_HASH_SHIFT) << 1
+        const word: u32 = deflateLoad32(src, at)
+        const slot: i32 = deflateHash(word, SMALL_HASH_SHIFT) << 1
         const newer: i32 = uncheckedGet(head, slot)
         const older: i32 = uncheckedGet(head, slot | 1)
         uncheckedSet(head, slot | 1, newer)
         uncheckedSet(head, slot, v)
         const back: i32 = at - histStart
-        const span: i32 = back < DEFLATE_WINDOW ? back : DEFLATE_WINDOW
-        if (newer >= 0) {
-          const dist: i32 = v - newer
-          if (dist >= 1 && dist <= span) {
-            const l: i32 = longerMatch(src, at, dist, best, end)
-            if (l > best) {
-              best = l
-              bestDist = dist
+        const left: i32 = end - at
+        const max: i32 = left < DEFLATE_MAX_MATCH ? left : DEFLATE_MAX_MATCH
+        if (back < 0 || best < 3 || best > 258) {
+          return -1
+        }
+        // The newer position, then the older. One is in reach when it is 1
+        // to `span` before `v`: an empty place holds 0 and an earlier
+        // stream's position lies further back, so one unsigned comparison
+        // refuses both. The four bytes that end at `best` are compared
+        // first, as a longer match agrees there and most candidates do not.
+        // A match held from the position before may be longer than `max`,
+        // and then nothing here can beat it. The two are written out, and
+        // each position's range is tested apart from its load, because as a
+        // helper called twice the search is 4% of the whole encoder slower.
+        const span: u32 = toU32(back < DEFLATE_WINDOW ? back : DEFLATE_WINDOW)
+        if (best >= 3 && best < max && best <= 258) {
+          const tail: i32 = at + (best - 3)
+          if (tail < 0 || tail > 2147483639) {
+            return -1
+          }
+          const want: integer<0, 2147483639> = tail
+          const near: u32 = toU32(v) - toU32(newer)
+          if (near - 1 < span) {
+            const dist: i32 = toI32(near & 65535)
+            const from: i32 = tail - dist
+            if (from < 0 || from > 2147483639) {
+              return -1
+            }
+            const have: integer<0, 2147483639> = from
+            if (deflateLoad32(src, have) === deflateLoad32(src, want)) {
+              const l: i32 = deflateMatchLength(src, at - dist, at, max)
+              if (l > best) {
+                best = l
+                bestDist = dist
+              }
             }
           }
         }
-        if (older >= 0) {
-          const dist: i32 = v - older
-          if (dist >= 1 && dist <= span) {
-            const l: i32 = longerMatch(src, at, dist, best, end)
-            if (l > best) {
-              best = l
-              bestDist = dist
+        if (best >= 3 && best < max && best <= 258) {
+          const tail: i32 = at + (best - 3)
+          if (tail < 0 || tail > 2147483639) {
+            return -1
+          }
+          const want: integer<0, 2147483639> = tail
+          const far: u32 = toU32(v) - toU32(older)
+          if (far - 1 < span) {
+            const dist: i32 = toI32(far & 65535)
+            const from: i32 = tail - dist
+            if (from < 0 || from > 2147483639) {
+              return -1
+            }
+            const have: integer<0, 2147483639> = from
+            if (deflateLoad32(src, have) === deflateLoad32(src, want)) {
+              const l: i32 = deflateMatchLength(src, at - dist, at, max)
+              if (l > best) {
+                best = l
+                bestDist = dist
+              }
             }
           }
         }
@@ -1949,6 +2005,12 @@ export class Deflater {
         if (held < 0 || held > 258) {
           return -1
         }
+        const ds: i32 = uncheckedGet(de, heldDist <= 256 ? heldDist : ((heldDist - 1) >> 7) + 257) >> 20
+        const dc: i32 = uncheckedGet(df, ds)
+        if (dc >= DEFLATE_BLOCK_TOKENS) {
+          return -1
+        }
+        uncheckedSet(df, ds, dc + 1)
         uncheckedSet(tokens, n, (heldDist << 9) | (253 + held))
         n += 1
         const stop: i32 = at - 1 + held
@@ -1970,6 +2032,12 @@ export class Deflater {
       if (held < 0 || held > 258 || n < 0 || n > room || p < 1 || p > 1073741823) {
         return -1
       }
+      const ds: i32 = uncheckedGet(de, heldDist <= 256 ? heldDist : ((heldDist - 1) >> 7) + 257) >> 20
+      const dc: i32 = uncheckedGet(df, ds)
+      if (dc >= DEFLATE_BLOCK_TOKENS) {
+        return -1
+      }
+      uncheckedSet(df, ds, dc + 1)
       uncheckedSet(tokens, n, (heldDist << 9) | (253 + held))
       n += 1
       p = p - 1 + held
@@ -1983,24 +2051,12 @@ export class Deflater {
     // its registers.
     for (let i: i32 = 0; i < n; i += 1) {
       const t: i32 = uncheckedGet(tokens, i)
-      if (t < 256) {
-        const c: i32 = uncheckedGet(lf, t)
-        if (c >= DEFLATE_BLOCK_TOKENS) {
-          return -1
-        }
-        uncheckedSet(lf, t, c + 1)
-      } else {
-        const ls: i32 = 257 + toI32(uncheckedGet(lsym, t & 255))
-        const d: i32 = (t >> 9) - 1
-        const ds: i32 = toI32(uncheckedGet(dsym, d < 256 ? d : (d >> 7) + 256))
-        const lc: i32 = uncheckedGet(lf, ls)
-        const dc: i32 = uncheckedGet(df, ds)
-        if (lc >= DEFLATE_BLOCK_TOKENS || dc >= DEFLATE_BLOCK_TOKENS) {
-          return -1
-        }
-        uncheckedSet(lf, ls, lc + 1)
-        uncheckedSet(df, ds, dc + 1)
+      const sym: i32 = uncheckedGet(se, t & 511) & 511
+      const lc: i32 = uncheckedGet(lf, sym)
+      if (lc >= DEFLATE_BLOCK_TOKENS) {
+        return -1
       }
+      uncheckedSet(lf, sym, lc + 1)
     }
     this.count = n
     return p
@@ -2220,108 +2276,93 @@ export class Deflater {
   }
 
   /**
-   * Builds the run-length coded lengths of the dynamic header (§3.2.7) for
-   * `hlit` literal/length and `hdist` distance lengths, and their
-   * frequencies in `clFreq`. Answers false, the scratch then unusable, when
-   * it is not its size, the counts are past the format's or a length is past
-   * 15, which the constructor, `writeBlock` and the length builder rule out.
+   * Builds the run-length coded lengths of the dynamic header (§3.2.7), and
+   * their frequencies in `clFreq`, from the `used` symbols with a length
+   * that `coded` lists: the literal/length symbols, then the distance
+   * symbols, each at its place among the header's lengths. The places it
+   * skips have length 0. Answers false, the scratch then unusable, when it
+   * is not its size or a place is past the format's 320 or out of order,
+   * which the constructor and `writeBlock` rule out.
    */
-  private buildRle(hlit: i32, hdist: i32): boolean {
+  private buildRle(used: i32): boolean {
     const rle: i32[] = this.rle
     const freq: i32[] = this.clFreq
-    const ll: i32[] = this.litLens
-    const dl: i32[] = this.distLens
+    const coded: i32[] = this.coded
     freq.fill(0)
     if (
       toI32(rle.length) < 320 ||
       toI32(freq.length) < 19 ||
-      hlit < 0 ||
-      hlit > 288 ||
-      hdist < 0 ||
-      hdist > 32
+      toI32(coded.length) < 320 ||
+      used < 0 ||
+      used > 320
     ) {
       return false
     }
     // At most 320 lengths, each giving at most one entry, and each count is
     // at most the number of entries: the checks below fail only on a scratch
     // or length table this writer did not fill.
-    const total: i32 = hlit + hdist
     let n: i32 = 0
     let i: i32 = 0
-    while (i < total) {
-      const at: i32 = i
-      if (at < 0) {
+    let place: i32 = 0
+    while (i < used) {
+      const e: i32 = uncheckedGet(coded, i) & 16383
+      const l: i32 = e & 15
+      const at: i32 = e >> 4
+      let left: i32 = at - (place & 1023)
+      if (left < 0 || at >= 320) {
         return false
       }
-      const l: i32 = at < hlit ? uncheckedGet(ll, at) : uncheckedGet(dl, at - hlit)
-      let run: i32 = 1
-      while (
-        run < 320 &&
-        at + run < total &&
-        (at + run < hlit ? uncheckedGet(ll, at + run) : uncheckedGet(dl, at + run - hlit)) === l
-      ) {
-        run += 1
-      }
-      const k: i32 = run
-      if (k < 1 || k > 320) {
-        return false
-      }
-      i = at + k
-      let left: i32 = k
-      if (l === 0) {
-        while (left >= 11) {
-          const r0: i32 = left
-          const r: i32 = r0 < 138 ? r0 : 138
-          const at18: i32 = n
-          const f18: i32 = freq[18]
-          if (r < 11 || r > 138 || r0 > 320 || at18 < 0 || at18 >= 320 || f18 < 0 || f18 >= 320) {
-            return false
-          }
-          uncheckedSet(rle, at18, ((r - 11) << 8) | 18)
-          n = at18 + 1
-          freq[18] = f18 + 1
-          left = r0 - r
-        }
-        const r3: i32 = left
-        if (r3 >= 3) {
-          const at17: i32 = n
-          const f17: i32 = freq[17]
-          if (r3 > 10 || at17 < 0 || at17 >= 320 || f17 < 0 || f17 >= 320) {
-            return false
-          }
-          uncheckedSet(rle, at17, ((r3 - 3) << 8) | 17)
-          n = at17 + 1
-          freq[17] = f17 + 1
-          left = 0
-        }
-      } else {
-        const next: i32 = this.rlePut(n, l)
-        if (next < 0) {
+      while (left >= 11) {
+        const r0: i32 = left
+        const r: i32 = r0 < 138 ? r0 : 138
+        n = this.rlePut(n, 18, r - 11)
+        if (n < 0) {
           return false
         }
-        n = next
-        left = k - 1
-        while (left >= 3) {
-          const r0: i32 = left
-          const r: i32 = r0 < 6 ? r0 : 6
-          const at16: i32 = n
-          const f16: i32 = freq[16]
-          if (r < 3 || r > 6 || r0 > 320 || at16 < 0 || at16 >= 320 || f16 < 0 || f16 >= 320) {
-            return false
-          }
-          uncheckedSet(rle, at16, ((r - 3) << 8) | 16)
-          n = at16 + 1
-          freq[16] = f16 + 1
-          left = r0 - r
-        }
+        left = r0 - r
+      }
+      if (left >= 3) {
+        n = this.rlePut(n, 17, left - 3)
+        left = 0
       }
       while (left > 0) {
-        const next: i32 = this.rlePut(n, l)
-        if (next < 0) {
+        n = this.rlePut(n, 0, 0)
+        if (n < 0) {
           return false
         }
-        n = next
         left -= 1
+      }
+      // The symbols after it with its length and no gap between them have
+      // entries one place, 16, apart.
+      let run: i32 = 1
+      while (run < 320 && i + run < used) {
+        if (uncheckedGet(coded, i + run) !== e + run * 16) {
+          break
+        }
+        run += 1
+      }
+      i += run
+      place = at + run
+      n = this.rlePut(n, l, 0)
+      left = run - 1
+      while (left >= 3) {
+        const r0: i32 = left
+        const r: i32 = r0 < 6 ? r0 : 6
+        n = this.rlePut(n, 16, r - 3)
+        if (n < 0) {
+          return false
+        }
+        left = r0 - r
+      }
+      while (left > 0) {
+        n = this.rlePut(n, l, 0)
+        if (n < 0) {
+          return false
+        }
+        left -= 1
+      }
+      if (n < 0) {
+        return false
       }
     }
     this.rleCount = n
@@ -2329,25 +2370,26 @@ export class Deflater {
   }
 
   /**
-   * Appends length `l` at `rle[n]` and counts it in `clFreq`; answers -1,
-   * writing nothing, when `n` is outside the 320-entry scratch, `l` is not a
-   * code length 0 to 15, or its count would pass 320.
+   * Appends code-length symbol `sym` and its repeat bits at `rle[n]` and
+   * counts it in `clFreq`; answers -1, writing nothing, when `n` is outside
+   * the 320-entry scratch or `sym` is not one of the 19.
    * @param n The entry's position in `rle`.
-   * @param l The code length to append.
+   * @param sym The code-length symbol, 0 to 18.
+   * @param repeat What its repeat bits hold; 0 for a symbol without any.
    * @returns The next entry's position, or -1.
    */
-  private rlePut(n: i32, l: i32): i32 {
+  private rlePut(n: i32, sym: i32, repeat: i32): i32 {
     const rle: i32[] = this.rle
     const freq: i32[] = this.clFreq
-    if (n < 0 || n >= 320 || l < 0 || l > 15 || toI32(rle.length) < 320 || toI32(freq.length) < 19) {
+    if (n < 0 || n >= 320 || sym < 0 || sym > 18 || toI32(rle.length) < 320 || toI32(freq.length) < 19) {
       return -1
     }
-    const f: i32 = uncheckedGet(freq, l)
+    const f: i32 = uncheckedGet(freq, sym)
     if (f < 0 || f >= 320) {
       return -1
     }
-    uncheckedSet(rle, n, l)
-    uncheckedSet(freq, l, f + 1)
+    uncheckedSet(rle, n, (repeat << 8) | sym)
+    uncheckedSet(freq, sym, f + 1)
     return n + 1
   }
 
@@ -2377,46 +2419,109 @@ export class Deflater {
       start < 0 ||
       end < start ||
       op < 0 ||
+      oe < 0 ||
       oe < op
     ) {
       return -1
     }
     lf[256] = 1
-    if (!deflateLengths(lf, 286, 15, ll, this.scratch) || !deflateLengths(df, 30, 15, dl, this.scratch)) {
+    const w: DeflateHuffmanScratch = this.scratch
+    const litUsed: i32 = deflateLengths(lf, 286, 15, ll, w)
+    if (litUsed < 0 || !deflateCanonical(ll, litUsed, this.litCodes, w, this.nextScratch)) {
       return -1
     }
-    ll[286] = 0
-    ll[287] = 0
-    dl[30] = 0
-    dl[31] = 0
+    let extraSum: u32 = 0
+    let dynSum: u32 = 0
+    let fixSum: u32 = 3
+    const lx: u8[] = this.lengthExtra
+    const dx: u8[] = this.distExtra
+    const fl: i32[] = this.fixedLitLens
+    const order: i32[] = w.order
+    const coded: i32[] = this.coded
     if (
-      !deflateCanonical(ll, 286, this.litCodes, this.countScratch, this.nextScratch) ||
-      !deflateCanonical(dl, 30, this.distCodes, this.countScratch, this.nextScratch)
+      litUsed > 286 ||
+      toI32(coded.length) < 320 ||
+      toI32(order.length) < 288 ||
+      toI32(lx.length) < 29 ||
+      toI32(dx.length) < 30 ||
+      toI32(fl.length) < 288 ||
+      toI32(df.length) < 30
     ) {
       return -1
     }
-    let hlit: i32 = 286
-    while (hlit > 257 && ll[hlit - 1] === 0) {
-      hlit -= 1
+    // The three sizes, exactly, are summed on the way through the symbols in
+    // use, and the last symbol with a length ends each half of the header's
+    // lengths. Extra bits are the same in both codes. A block holds at most
+    // 16,384 symbols of at most 15 bits and 13 extra bits, so every count is
+    // at most 16,384, every length and extra below 16, and every sum below
+    // 2^24 (16,777,216). The masks alone keep a sum below 2^32, so it is
+    // whole in 32 bits, and the check after the loops fails only on tables
+    // the constructor and the match finders rule out.
+    let hlit: i32 = 0
+    for (let i: i32 = 0; i < litUsed; i += 1) {
+      const s: i32 = uncheckedGet(order, i)
+      if (s < 0 || s > 285) {
+        return -1
+      }
+      const f: i32 = uncheckedGet(lf, s) & 32767
+      const l: i32 = uncheckedGet(ll, s) & 15
+      uncheckedSet(coded, i, (s << 4) | l)
+      hlit = s + 1
+      dynSum += toU32(f * l)
+      fixSum += toU32(f * (uncheckedGet(fl, s) & 15))
+      extraSum += toU32(s >= 257 ? f * (toI32(uncheckedGet(lx, s - 257)) & 15) : toI32(0))
     }
-    let hdist: i32 = 30
-    while (hdist > 1 && dl[hdist - 1] === 0) {
-      hdist -= 1
+    const nl: i32 = hlit
+    if (nl < 257 || nl > 286) {
+      return -1
+    }
+    const distUsed: i32 = deflateLengths(df, 30, 15, dl, w)
+    if (
+      distUsed < 0 ||
+      distUsed > 30 ||
+      !deflateCanonical(dl, distUsed, this.distCodes, w, this.nextScratch)
+    ) {
+      return -1
+    }
+    let hdist: i32 = 0
+    for (let i: i32 = 0; i < distUsed; i += 1) {
+      const d: i32 = uncheckedGet(order, i)
+      if (d < 0 || d > 29) {
+        return -1
+      }
+      const f: i32 = uncheckedGet(df, d) & 32767
+      const l: i32 = uncheckedGet(dl, d) & 15
+      uncheckedSet(coded, litUsed + i, ((nl + d) << 4) | l)
+      hdist = d + 1
+      dynSum += toU32(f * l)
+      fixSum += toU32(f * 5)
+      extraSum += toU32(f * (toI32(uncheckedGet(dx, d)) & 15))
+    }
+    const symBits: i32 = toI32(dynSum)
+    const fixBits: i32 = toI32(fixSum)
+    const extra: i32 = toI32(extraSum)
+    if (
+      symBits < 0 ||
+      symBits > 16777215 ||
+      fixBits < 0 ||
+      fixBits > 16777215 ||
+      extra < 0 ||
+      extra > 16777215
+    ) {
+      return -1
     }
     // The call may move any of `this`'s tables, as far as the bounds prover
     // knows, so their sizes are checked again.
     if (
-      !this.buildRle(hlit, hdist) ||
+      !this.buildRle(litUsed + distUsed) ||
       toI32(cf.length) < 19 ||
       toI32(cl.length) < 19 ||
       toI32(cc.length) < 19
     ) {
       return -1
     }
-    if (
-      !deflateLengths(cf, 19, 7, cl, this.scratch) ||
-      !deflateCanonical(cl, 19, cc, this.countScratch, this.nextScratch)
-    ) {
+    const clUsed: i32 = deflateLengths(cf, 19, 7, cl, w)
+    if (clUsed < 0 || !deflateCanonical(cl, clUsed, cc, w, this.nextScratch)) {
       return -1
     }
     let hclen: i32 = 19
@@ -2430,105 +2535,27 @@ export class Deflater {
       }
       hclen -= 1
     }
-    // The three sizes, exactly. Extra bits are the same in both codes. A
-    // block holds at most 16,384 symbols of at most 15 bits and 13 extra
-    // bits, so every count is at most 16,384, every length and extra below
-    // 16, and every sum below 2^24 (16,777,216); the checks tell the bounds
-    // prover so, and fail only on tables the constructor and the match
-    // finders rule out.
     const lens: i32 = hclen
     if (lens < 4 || lens > 19) {
       return -1
     }
-    let extra: i32 = 0
-    let dynBits: i32 = lens * 3 + 17
-    let fixBits: i32 = 3
-    const lx: u8[] = this.lengthExtra
-    const dx: u8[] = this.distExtra
-    const fl: i32[] = this.fixedLitLens
-    if (toI32(lx.length) < 29 || toI32(dx.length) < 30 || toI32(fl.length) < 286 || toI32(df.length) < 30) {
-      return -1
-    }
-    for (let s: i32 = 0; s < 286; s += 1) {
-      const f: i32 = uncheckedGet(lf, s)
-      const dyn: i32 = uncheckedGet(ll, s)
-      const fix: i32 = uncheckedGet(fl, s)
-      const x: i32 = s >= 257 ? toI32(uncheckedGet(lx, s - 257)) : 0
-      if (
-        f < 0 ||
-        f > 16384 ||
-        dyn < 0 ||
-        dyn > 15 ||
-        fix < 0 ||
-        fix > 15 ||
-        x < 0 ||
-        x > 15 ||
-        dynBits < 0 ||
-        dynBits > 16777215 ||
-        fixBits < 0 ||
-        fixBits > 16777215 ||
-        extra < 0 ||
-        extra > 16777215
-      ) {
-        return -1
-      }
-      dynBits += f * dyn
-      fixBits += f * fix
-      extra += f * x
-    }
-    for (let d: i32 = 0; d < 30; d += 1) {
-      const f: i32 = uncheckedGet(df, d)
-      const dyn: i32 = uncheckedGet(dl, d)
-      const x: i32 = toI32(uncheckedGet(dx, d))
-      if (
-        f < 0 ||
-        f > 16384 ||
-        dyn < 0 ||
-        dyn > 15 ||
-        x < 0 ||
-        x > 15 ||
-        dynBits < 0 ||
-        dynBits > 16777215 ||
-        fixBits < 0 ||
-        fixBits > 16777215 ||
-        extra < 0 ||
-        extra > 16777215
-      ) {
-        return -1
-      }
-      dynBits += f * dyn
-      fixBits += f * 5
-      extra += f * x
-    }
+    let dynBits: i32 = symBits + (lens * 3 + 17)
     // The header's code-length symbols, each with its code and, for 16, 17
     // and 18, its 2, 3 or 7 repeat bits; `buildRle` writes at most 320.
     for (let s: i32 = 0; s < 19; s += 1) {
       const f: i32 = cf[s]
       const len: i32 = cl[s]
-      let rep: i32 = 0
-      if (s === 16) {
-        rep = 2
-      } else if (s === 17) {
-        rep = 3
-      } else if (s === 18) {
-        rep = 7
-      }
+      const rep: i32 = codeRepeatBits(s)
       if (f < 0 || f > 320 || len < 0 || len > 7 || rep < 0 || rep > 7 || dynBits < 0 || dynBits > 16777215) {
         return -1
       }
       dynBits += f * (len + rep)
     }
-    if (
-      dynBits < 0 ||
-      dynBits > 16777215 ||
-      fixBits < 0 ||
-      fixBits > 16777215 ||
-      extra < 0 ||
-      extra > 16777215
-    ) {
+    const headed: i32 = dynBits
+    if (headed < 0 || headed > 16777215) {
       return -1
     }
-    const dynSize: i32 = dynBits + extra
+    const dynSize: i32 = headed + extra
     const fixSize: i32 = fixBits + extra
     const bc: i32 = this.bitCount
     if (bc < 0 || bc > 63) {
@@ -2548,9 +2575,17 @@ export class Deflater {
     }
     const dynamic: boolean = dynSize < fixSize
     const bytes: i32 = dynamic ? (bc + dynSize + 7) >> 3 : (bc + fixSize + 7) >> 3
-    if (bytes > oe - op) {
+    // Where the block ends, `op + bytes`, as `oe` less the room the bytes
+    // leave, which cannot overflow.
+    const room: i32 = oe - op
+    if (bytes < 0 || room < 0) {
       return -1
     }
+    const spare: i32 = room - bytes
+    if (spare < 0) {
+      return -1
+    }
+    const limit: i32 = oe - spare
     let o: i32 = this.putBits(
       out,
       op,
@@ -2558,20 +2593,28 @@ export class Deflater {
       toI32(3)
     )
     if (dynamic) {
-      // `hlit` and `hdist` are 257 to 286 and 1 to 30; the check tells the
-      // bounds prover so.
-      const nl: i32 = hlit
+      // `hdist` is 1 to 30; the check tells the bounds prover so.
       const nd: i32 = hdist
-      if (nl < 257 || nl > 286 || nd < 1 || nd > 30) {
+      if (nd < 1 || nd > 30) {
         return -1
       }
       o = this.putBits(out, o, (nl - 257) | ((nd - 1) << 5) | ((lens - 4) << 10), toI32(14))
+      // Fields go to `putBits` together, as many as its 32 bits hold: one is
+      // at most 14 bits, a 7-bit code and 7 repeat bits.
+      let bits: i32 = 0
+      let held: i32 = 0
       for (let i: i32 = 0; i < lens; i += 1) {
         const k: i32 = deflateClOrder(i)
         if (k < 0 || k >= 19) {
           return -1
         }
-        o = this.putBits(out, o, cl[k], toI32(3))
+        if (held > 17) {
+          o = this.putBits(out, o, bits, held)
+          bits = 0
+          held = 0
+        }
+        bits = bits | ((cl[k] & 7) << held)
+        held += 3
       }
       const rle: i32[] = this.rle
       const runs: i32 = this.rleCount
@@ -2581,16 +2624,17 @@ export class Deflater {
         if (sym < 0 || sym >= 19) {
           return -1
         }
-        o = this.putBits(out, o, cc[sym], cl[sym])
-        if (sym === 16) {
-          o = this.putBits(out, o, e >> 8, toI32(2))
-        } else if (sym === 17) {
-          o = this.putBits(out, o, e >> 8, toI32(3))
-        } else if (sym === 18) {
-          o = this.putBits(out, o, e >> 8, toI32(7))
+        if (held > 17) {
+          o = this.putBits(out, o, bits, held)
+          bits = 0
+          held = 0
         }
+        const len: i32 = cl[sym] & 7
+        bits = bits | ((cc[sym] | ((e >> 8) << len)) << held)
+        held += len + codeRepeatBits(sym)
       }
-      o = this.writeSymbols(this.litCodes, this.litLens, this.distCodes, this.distLens, out, o)
+      o = this.putBits(out, o, bits, held)
+      o = this.writeSymbols(this.litCodes, this.litLens, this.distCodes, this.distLens, out, o, limit)
     } else {
       o = this.writeSymbols(
         this.fixedLitCodes,
@@ -2598,7 +2642,8 @@ export class Deflater {
         this.fixedDistCodes,
         this.fixedDistLens,
         out,
-        o
+        o,
+        limit
       )
     }
     return o
@@ -2607,114 +2652,100 @@ export class Deflater {
   /**
    * Writes the block's symbols and its end-of-block code under the given
    * code into `out` at `op`; answers the new position, or -1 when a table is
-   * not its size, which the constructor rules out. The room was checked by
-   * the block's exact size.
+   * not its size, which the constructor rules out. `limit` is where the
+   * block's last bit falls, which the caller works out exactly and has
+   * checked is inside `out`: nothing from `limit` on is stored to.
    */
-  private writeSymbols(lc: i32[], ll: i32[], dc: i32[], dl: i32[], out: u8[], op: i32): i32 {
+  private writeSymbols(lc: i32[], ll: i32[], dc: i32[], dl: i32[], out: u8[], op: i32, limit: i32): i32 {
     const tokens: i32[] = this.tokens
     const n: i32 = this.count
-    const lsym: u8[] = this.lengthSymbol
-    const lbase: u16[] = this.lengthBase
-    const lextra: u8[] = this.lengthExtra
-    const dsym: u8[] = this.distSymbol
-    const dbase: u16[] = this.distBase
-    const dextra: u8[] = this.distExtra
+    const se: i32[] = this.symbolEntry
+    const de: i32[] = this.distEntry
+    let c: i32 = this.bitCount
     if (
       toI32(lc.length) < 288 ||
       toI32(ll.length) < 288 ||
       toI32(dc.length) < 32 ||
       toI32(dl.length) < 32 ||
       n > toI32(tokens.length) ||
-      toI32(lsym.length) < 256 ||
-      toI32(lbase.length) < 29 ||
-      toI32(lextra.length) < 29 ||
-      toI32(dsym.length) < 512 ||
-      toI32(dbase.length) < 30 ||
-      toI32(dextra.length) < 30
+      toI32(se.length) < 512 ||
+      toI32(de.length) < 513 ||
+      op < 0 ||
+      limit < 0 ||
+      limit > toI32(out.length) ||
+      c < 0 ||
+      c > 31
     ) {
       return -1
     }
-    // Each token adds at most 15 + 5 bits of length and 15 + 13 of
-    // distance, flushing a word after each half, so the count stays under
-    // 64; the checks tell the bounds prover so, and fail only on tables the
-    // constructor rules out.
+    // A token is gathered whole and stored once: at most 15 + 5 + 15 + 13
+    // bits, which with the 7 the token before leaves behind fit in a word.
+    // The store is of eight bytes while those lie before `limit`, and after
+    // that byte by byte. An array of 2^31 - 1 bytes has no room for a stream
+    // in its last eight, as for `fixedDeflateRun`, so that the eight bytes
+    // are one range test and one store.
     let bb: u64 = this.bitBuf
-    let bc: i32 = this.bitCount
     let o: i32 = op
-    for (let i: i32 = 0; i < n; i += 1) {
-      const c0: i32 = bc
-      if (c0 < 0 || c0 > 31) {
+    while (c >= 8) {
+      if (o < 0 || o >= limit) {
+        this.overrun = true
         return -1
       }
+      uncheckedSet(out, o, toU8(bb))
+      o += 1
+      bb = bb >> toU64(8)
+      c -= 8
+    }
+    const word: i32 = limit - 8
+    for (let i: i32 = 0; i < n; i += 1) {
       const t: i32 = uncheckedGet(tokens, i)
-      let c: i32 = c0
+      let bits: u64 = 0
+      let c4: i32 = c & 7
       if (t < 256) {
-        const a: i32 = uncheckedGet(ll, t)
-        if (a < 0 || a > 15) {
-          return -1
-        }
-        bb = bb | (toU64(toU32(uncheckedGet(lc, t))) << toU64(c0))
-        c = c0 + a
+        bits = toU64(toU32(uncheckedGet(lc, t)))
+        c4 += uncheckedGet(ll, t) & 15
       } else {
-        // The low byte of a match token is its length less 3: bits 0 to 8 hold
-        // 253 + length, 256 to 511, so bit 8 is always set.
-        const len3: i32 = t & 255
         const dist: i32 = t >> 9
-        const s: i32 = toI32(uncheckedGet(lsym, len3))
-        const ls: i32 = 257 + s
-        const a: i32 = uncheckedGet(ll, ls)
-        if (a < 0 || a > 15) {
-          return -1
-        }
-        const x: i32 = toI32(uncheckedGet(lextra, s))
-        bb = bb | (toU64(toU32(uncheckedGet(lc, ls))) << toU64(c0))
-        const c1: i32 = c0 + a
-        bb = bb | (toU64(toU32(len3 + 3 - toI32(uncheckedGet(lbase, s)))) << toU64(c1))
-        const c2: i32 = c1 + x
-        let c3: i32 = c2
-        if (c2 >= 32) {
-          if (o >= 0 && o <= toI32(out.length) - 4) {
-            uncheckedSet(out, o, toU8(bb))
-            uncheckedSet(out, o + 1, toU8(bb >> toU64(8)))
-            uncheckedSet(out, o + 2, toU8(bb >> toU64(16)))
-            uncheckedSet(out, o + 3, toU8(bb >> toU64(24)))
-            o += 4
-          } else {
+        const e: i32 = uncheckedGet(se, t & 511)
+        const d: i32 = uncheckedGet(de, dist <= 256 ? dist : ((dist - 1) >> 7) + 257)
+        const sym: i32 = e & 511
+        const ds: i32 = d >> 20
+        const c1: i32 = uncheckedGet(ll, sym) & 15
+        const c2: i32 = c1 + ((e >> 9) & 7)
+        const c3: i32 = c2 + (uncheckedGet(dl, ds) & 15)
+        bits =
+          toU64(toU32(uncheckedGet(lc, sym))) |
+          (toU64(toU32(e >> 12)) << toU64(c1)) |
+          (toU64(toU32(uncheckedGet(dc, ds))) << toU64(c2)) |
+          (toU64(toU32(dist - (d & 65535))) << toU64(c3))
+        c4 += c3 + ((d >> 16) & 15)
+      }
+      bb = bb | (bits << toU64(c & 7))
+      const oc: i32 = o
+      if (oc < 0 || oc > 2147483639) {
+        this.overrun = true
+        return -1
+      }
+      if (oc <= word) {
+        const oi: integer<0, 2147483639> = oc
+        deflateStore64(out, oi, bb)
+        o = oc + ((c4 >> 3) & 7)
+        bb = bb >> toU64(c4 & 56)
+      } else {
+        for (let k: i32 = c4 >> 3; k > 0; k -= 1) {
+          if (o < 0 || o >= limit) {
             this.overrun = true
+            return -1
           }
-          bb = bb >> toU64(32)
-          c3 = c2 - 32
-        }
-        const d: i32 = toI32(
-          dist <= 256 ? uncheckedGet(dsym, dist - 1) : uncheckedGet(dsym, ((dist - 1) >> 7) + 256)
-        )
-        const da: i32 = uncheckedGet(dl, d)
-        if (da < 0 || da > 15) {
-          return -1
-        }
-        const dx: i32 = toI32(uncheckedGet(dextra, d))
-        bb = bb | (toU64(toU32(uncheckedGet(dc, d))) << toU64(c3))
-        const c4: i32 = c3 + da
-        bb = bb | (toU64(toU32(dist - toI32(uncheckedGet(dbase, d)))) << toU64(c4))
-        c = c4 + dx
-      }
-      bc = c
-      if (c >= 32) {
-        if (o >= 0 && o <= toI32(out.length) - 4) {
           uncheckedSet(out, o, toU8(bb))
-          uncheckedSet(out, o + 1, toU8(bb >> toU64(8)))
-          uncheckedSet(out, o + 2, toU8(bb >> toU64(16)))
-          uncheckedSet(out, o + 3, toU8(bb >> toU64(24)))
-          o += 4
-        } else {
-          this.overrun = true
+          o += 1
+          bb = bb >> toU64(8)
         }
-        bb = bb >> toU64(32)
-        bc = c - 32
       }
+      c = c4 & 7
     }
     this.bitBuf = bb
-    this.bitCount = bc
+    this.bitCount = c
     return this.putBits(out, o, lc[256], ll[256])
   }
 }
@@ -2963,7 +2994,7 @@ export const fixedDeflateRun = (
               return DEFLATE_NO_ROOM
             }
             if (x !== toU64(0)) {
-              matched = deflateCtz64(x) >> 3
+              matched = equalLowBytes(x)
             } else {
               const more: i32 = deflateMatchLength(src, cand + 8, pc + 8, max - 8)
               if (more < 0 || more > 250) {
