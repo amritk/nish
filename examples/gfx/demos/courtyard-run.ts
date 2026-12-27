@@ -68,7 +68,7 @@ const SIDE: f64 = 540.0
 const CLICK_ROOM: f64 = 0.012
 const TAP_ROOM: f64 = 0.03
 /** How brightly a chosen sphere glows, and how quickly it comes and goes, a second. */
-const BRIGHT: f64 = 2.6
+const BRIGHT: f64 = 2.0
 const GLOW_RATE: f64 = 6.0
 
 const STATE = new Float64Array(16)

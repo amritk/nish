@@ -290,7 +290,7 @@ const balls = (): void => {
     place(sphereX(i), sphereFoot(i) + r - 0.02, sphereZ(i), 0.0, r, r, r, r, 2.0, 1.0)
   }
   for (let i: i32 = 0; i < COURTYARD_LAMPS; i = i + 1) {
-    stuff(COURTYARD_STONE, 0.0, 1.0, 1.0, 0.62, 0.27, 9.0)
+    stuff(COURTYARD_STONE, 0.0, 1.0, 1.0, 0.66, 0.36, 14.0)
     place(lampX(i), 2.85, lampZ(i), 0.0, 0.2, 0.2, 0.2, 0.2, 1.0, 1.0)
     const at: i32 = i * 4
     if (at >= 0 && at + 3 < COURTYARD_LIGHTS.length) {

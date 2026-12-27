@@ -97,8 +97,8 @@ const NEAR: f64 = 0.2
 const FAR: f64 = 140.0
 /** The glow: how bright a place must be to have one, and how much of it is added. */
 const BLOOM_LEVELS: i32 = 5
-const BLOOM_FROM: f64 = 1.6
-const BLOOM_SHARE: f64 = 0.2
+const BLOOM_FROM: f64 = 1.2
+const BLOOM_SHARE: f64 = 0.24
 
 // IDS: the targets, the images, then the shaders.
 const MAP: i32 = 0
@@ -244,7 +244,7 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   let uv = vec2<f32>(select(along, from_.x + way.x * wall, back < side), -high) * 0.5;
   let brick = textureSampleLevel(colours, repeating, uv, 0, 2.0 + log2(1.0 + wall)).rgb;
   let faces = select(vec3<f32>(-sign(way.x), 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), back < side);
-  let light = vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.2 * max(dot(faces, sun.xyz), 0.0));
+  let light = vec3<f32>(1.0, 0.66, 0.4) * (sun.w * 0.13 * max(dot(faces, sun.xyz), 0.0));
   return brick * (dusk(faces) + light);
 }
 @fragment fn fs(in: Seen) -> @location(0) vec4<f32> {
@@ -290,7 +290,8 @@ fn court(from_: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
   } else {
     light += skyColour(vec3<f32>(mirror.x, abs(mirror.y), mirror.z)) * edge * (gloss * open);
   }
-  light += in.paint.rgb * in.paint.w * (0.45 + 0.55 * nv);
+  // Squared, so a bright sphere keeps its own colour instead of turning white.
+  light = light * (1.0 - 0.2 * min(in.paint.w, 2.5)) + in.paint.rgb * in.paint.rgb * in.paint.w * (0.25 + 0.75 * nv);
   return vec4<f32>(hazed(light, -toEye, far), 1.0);
 }
 `
