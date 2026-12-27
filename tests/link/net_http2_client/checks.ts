@@ -391,11 +391,38 @@ const limitChecks = (t: Suite): void => {
   setting(d, H2_SETTINGS_MAX_CONCURRENT_STREAMS, toI64(3));
   t.eqStr("raised with nothing waiting, it is none", d.outcome(), " | SETTINGS ack");
 
+  // What a carrier that shares the connection asks before it hands a stream to the next request.
+  const f: Scripted = new Scripted(new Http2ClientConfig());
+  f.conn.start();
+  t.eqI32("before the server's SETTINGS there is room for one stream", f.conn.openable(), toI32(1));
+  f.get();
+  t.eqI32("and for no second", f.conn.openable(), ZERO);
+  const g: Scripted = fresh();
+  setting(g, H2_SETTINGS_MAX_CONCURRENT_STREAMS, toI64(3));
+  g.outcome();
+  g.get();
+  t.eqI32("after them there is room up to the server's limit", g.conn.openable(), toI32(2));
+  setting(g, H2_SETTINGS_MAX_CONCURRENT_STREAMS, toI64(0));
+  g.outcome();
+  t.eqI32("a limit below what is open leaves none", g.conn.openable(), ZERO);
+  setting(g, H2_SETTINGS_MAX_CONCURRENT_STREAMS, toI64(1000000));
+  g.outcome();
+  t.eqI32("a high one leaves the client's own", g.conn.openable(), toI32(g.conn.streams.length) - toI32(1));
+  g.wire.goaway(toI32(1), H2_NO_ERROR);
+  g.outcome();
+  t.eqI32("a GOAWAY leaves none", g.conn.openable(), ZERO);
+
+  const bad: Http2ClientConfig = new Http2ClientConfig();
+  bad.maxFrameSize = 16777216;
+  t.eqI32("a refused configuration has no room", new Http2ClientConnection(bad).openable(), ZERO);
+
   // The last stream id there is, reached by moving the connection next to it.
   const e: Scripted = fresh();
+  t.ok("a connection with stream ids left has room", e.conn.openable() > 0);
   e.conn.lastOpened = 2147483645;
   t.eqI32("the last stream id", e.get(), toI32(2147483647));
   t.eqI32("has none after it", e.get(), H2_CLIENT_CLOSED);
+  t.eqI32("nor room for one", e.conn.openable(), ZERO);
 };
 
 const resetChecks = (t: Suite): void => {
