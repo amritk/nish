@@ -17,8 +17,27 @@ declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #2
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
-  %short = icmp ult i64 %n, 32
-  br i1 %short, label %small, label %libc
+  %k = sub i64 %n, 16
+  %mid = icmp ult i64 %k, 17
+  br i1 %mid, label %vec, label %rest
+
+vec:
+  %ap = bitcast i8* %p to <16 x i8>*
+  %a = load <16 x i8>, <16 x i8>* %ap, align 1
+  %zp = getelementptr inbounds i8, i8* %p, i64 %k
+  %zq = bitcast i8* %zp to <16 x i8>*
+  %z = load <16 x i8>, <16 x i8>* %zq, align 1
+  %am = icmp eq <16 x i8> %a, zeroinitializer
+  %zm = icmp eq <16 x i8> %z, zeroinitializer
+  %m = or <16 x i1> %am, %zm
+  %x = sext <16 x i1> %m to <16 x i8>
+  %q = bitcast <16 x i8> %x to i128
+  %hit = icmp ne i128 %q, 0
+  ret i1 %hit
+
+rest:
+  %tiny = icmp ult i64 %n, 16
+  br i1 %tiny, label %small, label %libc
 
 libc:
   %nul = call i8* @strchr(i8* %p, i32 0)
@@ -27,53 +46,26 @@ libc:
   ret i1 %early
 
 small:
-  %tiny = icmp ult i64 %n, 8
-  br i1 %tiny, label %byte, label %two
+  %e = icmp ult i64 %n, 8
+  br i1 %e, label %byte, label %two
 
 two:
   %last = sub i64 %n, 8
-  %ap = getelementptr inbounds i8, i8* %p, i64 0
-  %aq = bitcast i8* %ap to i64*
-  %a = load i64, i64* %aq, align 1
-  %aless = sub i64 %a, 72340172838076673
-  %aflip = xor i64 %a, -1
+  %aq = bitcast i8* %p to i64*
+  %wa = load i64, i64* %aq, align 1
+  %aless = sub i64 %wa, 72340172838076673
+  %aflip = xor i64 %wa, -1
   %aboth = and i64 %aless, %aflip
-  %am = and i64 %aboth, -9187201950435737472
-  %zp = getelementptr inbounds i8, i8* %p, i64 %last
-  %zq = bitcast i8* %zp to i64*
-  %z = load i64, i64* %zq, align 1
-  %zless = sub i64 %z, 72340172838076673
-  %zflip = xor i64 %z, -1
+  %wzp = getelementptr inbounds i8, i8* %p, i64 %last
+  %wzq = bitcast i8* %wzp to i64*
+  %wz = load i64, i64* %wzq, align 1
+  %zless = sub i64 %wz, 72340172838076673
+  %zflip = xor i64 %wz, -1
   %zboth = and i64 %zless, %zflip
-  %zm = and i64 %zboth, -9187201950435737472
-  %az = or i64 %am, %zm
-  %wide = icmp ugt i64 %n, 16
-  br i1 %wide, label %four, label %two.done
-
-two.done:
+  %o = or i64 %aboth, %zboth
+  %az = and i64 %o, -9187201950435737472
   %twohit = icmp ne i64 %az, 0
   ret i1 %twohit
-
-four:
-  %mid = sub i64 %n, 16
-  %w8p = getelementptr inbounds i8, i8* %p, i64 8
-  %bq = bitcast i8* %w8p to i64*
-  %b = load i64, i64* %bq, align 1
-  %bless = sub i64 %b, 72340172838076673
-  %bflip = xor i64 %b, -1
-  %bboth = and i64 %bless, %bflip
-  %bm = and i64 %bboth, -9187201950435737472
-  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
-  %yq = bitcast i8* %yp to i64*
-  %y = load i64, i64* %yq, align 1
-  %yless = sub i64 %y, 72340172838076673
-  %yflip = xor i64 %y, -1
-  %yboth = and i64 %yless, %yflip
-  %ym = and i64 %yboth, -9187201950435737472
-  %by = or i64 %bm, %ym
-  %all = or i64 %az, %by
-  %fourhit = icmp ne i64 %all, 0
-  ret i1 %fourhit
 
 byte:
   %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]

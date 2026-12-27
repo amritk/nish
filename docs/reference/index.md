@@ -50,7 +50,7 @@ Drawing into a frame of pixels and making short sounds: 54 modules.
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 12 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 14 modules.
 
 </scalar-card>
 
@@ -246,6 +246,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/host/datagram`](host/datagram.md) | `nish/host/datagram` on a native target, where no page runs the game and so nothing pumps a session: the same exports as the `wasm32` module, which is the one the reference describes, and a `datagramConnect` that answers `false` with `DATAGRAM_UNSUPPORTED`. |
 | [`nish/host/datagram.wasm32`](host/datagram.wasm32.md) | Unreliable datagrams for a game built for `wasm32`, over one WebTransport session pumped by the page that runs it. |
+| [`nish/host/device`](host/device.md) | `nish/host/device` on a native target, where no page runs the program and so nothing can vibrate or share for it: the same exports as the `wasm32` module, which is the one the reference describes. |
+| [`nish/host/device.wasm32`](host/device.wasm32.md) | A phone's vibration and its share sheet for a program built for `wasm32`, reached through the page that runs it. |
 | [`nish/host/fetch`](host/fetch.md) | `nish/host/fetch` on a native target, where no page runs the program and so nothing makes its request: the same exports as the `wasm32` module, which is the one the reference describes, and a `fetchGet` that answers `false` with `FETCH_UNSUPPORTED`. |
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |

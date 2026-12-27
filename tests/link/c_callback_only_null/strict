@@ -1,0 +1,1 @@
+The default rule is what this program tests: a call that passes only `null` for a callback runs none, so the harness adds no flag.

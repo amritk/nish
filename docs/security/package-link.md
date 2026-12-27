@@ -28,7 +28,7 @@ name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
 changed source, or anything it `#include`s, links again. Each property, PL-1
-to PL-6 and PL-11 and PL-12, names the tests that pin it; a claim with no test beside it is stated
+to PL-6, PL-11, PL-12 and PL-14 (C in a page), names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
 Low), and one after it (PL-F3, Medium). Five limits are accepted: PL-7 (the C runs with every power the
 program has), PL-8 (`-l` takes whatever the linker finds), PL-9 (a
@@ -50,7 +50,9 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
 | `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |
-| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath` |
+| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
+| `runtime/page-libc.c` | what a page's C stands on: `_initialize`, the heap (`malloc` and its family), the answers for the console, the clock and the environment, one-thread `pthread_*` and `sem_*` |
+| `runtime/page-libc/check.mjs`, `runtime/page-libc/*.h` | the check of what a page's C imports; the declarations of `pthread.h` and `semaphore.h` |
 
 ## What the check covers
 
@@ -316,20 +318,64 @@ checks; `package-link: a \`pkg-config\` that fails refuses the link, and nothing
 
 ### PL-12: a link refuses a key it cannot use
 
-A wasm link refuses every entry of every key; a link that is not for macOS
-refuses `frameworks`, and a Windows one refuses `rpath` (NL3060, `linkEntry`).
+The compiler refuses every entry of every key for a wasm link; a link that is
+not for macOS refuses `frameworks`, and a Windows one refuses `rpath` (NL3060, `linkEntry`).
 Two things are left out of a link without a word: a directory `pkg-config`
 names that does not exist (PL-11), and the `includeDirs` and `defines`, its own
 or from `pkg-config`, of a package with no `sources`, which have nothing to
 apply to. A compile that does not link takes every key, so a macOS package can
 be checked on Linux.
-`scripts/build.sh` refuses the same again for another caller (exit 2).
+`scripts/build.sh` refuses the same again for another caller (exit 2), except
+that a page (`wasm` and `wasm-host`) takes C, which is PL-14.
 
 Tests: `link/pkg_link_wasm_refused` and the ten `package-link: a wasm link
 refuses …` checks; `package-link: a Windows link refuses \`rpath\``;
 `package-link: a link that is not macOS's refuses \`frameworks\`, and a compile to IR takes it`.
 What a macOS link is handed is checked with a stand-in compiler, not a Mac:
 `cross_link: scripts/build.sh on macOS hands the link a package's framework, …`.
+
+### PL-14: C in a page has the page's power and no more
+
+`scripts/build.sh --profile wasm` and `--profile wasm-host` take sources,
+include directories, defines and prebuilt wasm (`--link-source`,
+`--link-include`, `--link-define`, `--link-prebuilt`, or the same flags in a
+`--link-file`), and `--link-lib` for `m`, `c` and `pthread`. Those three are in
+the C library every such page links, so a name adds no other library; one on
+its own still makes the page a page with C, with that library, a 1 MiB stack,
+and the need for a sysroot and for `node`, which runs the check below. Every
+other `--link-` flag is refused (exit 2), but `--link-depends`, which links
+nothing and lists what a page's C reads, by the flags it is compiled with.
+
+The C is compiled against the user's WASI sysroot, and what it asks a WASI
+host for is answered by `runtime/page-libc.c` or refused, so the page imports
+nothing for it.
+
+`runtime/page-libc/check.mjs` reads the import section of the linked module and
+fails closed: an import that is neither `nish.panic` nor declared by the
+program's own IR is refused by its name, a WASI call it has never heard of
+included, and so is a module it cannot read; the module is then removed.
+
+The answers in `runtime/page-libc.c` give nothing of the user's: output is
+counted and dropped, the clock and random bytes answer an error, the
+environment is empty, and `exit` traps.
+
+Four things the check does not claim:
+
+- C and Nish share one memory. A stray write in C can change Nish's data and the
+  arena, as it can natively (PL-7); the browser's sandbox is what holds the page.
+- An import the program's IR declares is the page's, and C that declares the
+  same one can call it.
+- C that marks a function `export_name` adds an export to the page. The loader
+  calls none it does not know.
+- The heap keeps its header beside each block and checks only that a freed
+  block is in use. It finds a second `free` of a block whose memory has not been
+  handed out again, and no overflow.
+  Its size is `--c-heap`; `malloc` answers null when that is spent, and a spent
+  stack traps, being below everything else in memory.
+
+Tests: `node tests/run.js page-c` (each refusal by name, the traps, the heap
+at its limit, the stack's size and place, what `--link-depends` lists, and that
+the page has no import).
 
 ## Findings fixed
 

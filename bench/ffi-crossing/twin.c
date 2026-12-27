@@ -85,6 +85,16 @@ int main(int argc, char **argv) {
   } else if (strcmp(shape, "str-1024") == 0) {
     char *s = text(1024);
     for (int32_t i = 0; i < n; i++) sum = add(sum, ffi_str(s));
+  } else if (strcmp(shape, "str-16-each") == 0 || strcmp(shape, "str-1024-each") == 0) {
+    size_t len = strcmp(shape, "str-16-each") == 0 ? 16 : 1024;
+    char *s = text(len);
+    char *other = text(len);
+    for (int32_t i = 0; i < n; i++) {
+      sum = add(sum, ffi_str(s));
+      char *t = s;
+      s = other;
+      other = t;
+    }
   } else if (strcmp(shape, "result") == 0) {
     for (int32_t i = 0; i < n; i++) sum = add(sum, (int64_t)strlen(ffi_name()));
   } else if (strcmp(shape, "result-or-null") == 0) {
