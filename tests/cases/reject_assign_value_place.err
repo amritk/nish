@@ -5,13 +5,16 @@ reject_assign_value_place.ts:23:36: error: `n++` is a statement, not a value: pu
 reject_assign_value_place.ts:24:28: error: `n = ...` is a statement, not a value: put this statement in braces; there, write two statements, `n = ...` and then `k += n`
 reject_assign_value_place.ts:30:18: error: `i = ...` is a statement, not a value: put this statement in braces; there, write it on the line above, then read `i`
 reject_assign_value_place.ts:31:15: error: `i = ...` is a statement, not a value: put this statement in braces; there, write it on the line above, then read `i`
-reject_assign_value_place.ts:39:12: error: `k = ...` is a statement, not a value: move the initializer above the loop; there, write two statements, `k = ...` and then `i = k`
-reject_assign_value_place.ts:39:30: error: `k += ...` is a statement, not a value: move the incrementor to the end of the body, and before each `continue`; there, write two statements, `k += ...` and then `i = k`
-reject_assign_value_place.ts:40:16: error: `n++` is a statement, not a value: move the initializer above the loop; there, read `n` first, and write `n++` on the next line
-reject_assign_value_place.ts:41:27: error: `k++` is a statement, not a value: move the incrementor to the end of the body, and before each `continue`; there, read `k` first, and write `k++` on the next line
-reject_assign_value_place.ts:48:14: error: `c.next++` is a statement, not a value: read `c.next` first, and write `c.next += 1` on the next line
-reject_assign_value_place.ts:49:16: error: `--c.next` is a statement, not a value: write `c.next -= 1` on the line above, then read `c.next`
-reject_assign_value_place.ts:50:17: error: `++c.next` is a statement, not a value: nest an `if` and write `c.next += 1` on a line of its own in there, because on the line above it would always run
-reject_assign_value_place.ts:57:27: error: `c = ...` is a statement, not a value: move the test into the body: loop with `while (true)`, write `c = ...` on a line of its own where the test would have reached it, and `break` where the test fails
-reject_assign_value_place.ts:60:27: error: `c = ...` is a statement, not a value: move the test into the body: leave the header's condition empty, write `c = ...` on a line of its own where the test would have reached it, and `break` where the test fails
-reject_assign_value_place.ts:61:11: error: `c = ...` is a statement, not a value: move the test into the body: leave the header's condition empty, write `c = ...` on a line of its own, and `break` where the test fails
+reject_assign_value_place.ts:32:28: error: `i = ...` is a statement, not a value: put this statement in braces; there, nest an `if` and write it on a line of its own in there, because on the line above it would always run
+reject_assign_value_place.ts:33:19: error: `i++` is a statement, not a value: put this statement in braces; there, move the initializer above the loop; there, read `i` first, and write `i++` on the next line
+reject_assign_value_place.ts:39:20: error: `++i` is a statement, not a value: give each name a declaration of its own; there, write it on the line above, then read `i`
+reject_assign_value_place.ts:40:23: error: `i++` is a statement, not a value: move the initializer above the loop; there, give each name a declaration of its own; there, read `i` first, and write `i++` on the next line
+reject_assign_value_place.ts:41:19: error: `i++` is a statement, not a value: read `i` first, and write `i++` on the next line
+reject_assign_value_place.ts:49:12: error: `k = ...` is a statement, not a value: move the initializer above the loop; there, write two statements, `k = ...` and then `i = k`
+reject_assign_value_place.ts:49:30: error: `k += ...` is a statement, not a value: move the incrementor to the end of the body, and before each `continue`; there, write two statements, `k += ...` and then `i = k`
+reject_assign_value_place.ts:50:16: error: `n++` is a statement, not a value: move the initializer above the loop; there, read `n` first, and write `n++` on the next line
+reject_assign_value_place.ts:51:27: error: `k++` is a statement, not a value: move the incrementor to the end of the body, and before each `continue`; there, read `k` first, and write `k++` on the next line
+reject_assign_value_place.ts:58:14: error: `c.next++` is a statement, not a value: read `c.next` first, and write `c.next += 1` on the next line
+reject_assign_value_place.ts:59:16: error: `--c.next` is a statement, not a value: write `c.next -= 1` on the line above, then read `c.next`
+reject_assign_value_place.ts:60:17: error: `++c.next` is a statement, not a value: nest an `if` and write `c.next += 1` on a line of its own in there, because on the line above it would always run
+reject_assign_value_place.ts:67:27: error: `c = ...` is a statement, not a value: move the test into the body: loop with `while (true)`, write `c = ...` on a line of its own where the test would have reached it, and `break` where the test fails

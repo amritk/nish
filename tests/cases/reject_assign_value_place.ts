@@ -29,7 +29,17 @@ const unbracedReturn = (c: boolean): i32 => {
   let i = 0
   if (c) return (i = 2)
   if (c) if ((i = 3) === 3) return i
+  if (c) console.log(c && (i = 4) > 3)
+  if (c) for (i = i++; i < 9; i++) console.log(i)
   return i
+}
+
+const sharedDeclaration = (n: i32): i32 => {
+  let i = n
+  const a = i, b = ++i
+  for (let j = 0, k = i++; j < k; j++) i += j
+  const [x, y] = [i++, 1]
+  return a + b + x + y
 }
 
 const headers = (a: i32[]): i32 => {
@@ -64,7 +74,7 @@ const skippedLoops = (s: string): i32 => {
 
 export const main = (): void => {
   console.log(
-    unbracedIf(true, 1) + unbracedLoops([1]) + unbracedReturn(true) + headers([1]) + fields(new Counter()) + skippedLoops("a b!"),
+    unbracedIf(true, 1) + unbracedLoops([1]) + unbracedReturn(true) + sharedDeclaration(1) + headers([1]) + fields(new Counter()) + skippedLoops("a b!"),
   )
 }
 

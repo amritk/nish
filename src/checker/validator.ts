@@ -194,6 +194,9 @@ const isShapeMutation = (member: string): boolean =>
  * not refuse: a call's arguments, a receiver, the operand of a unary `-`.
  */
 const isNumericIndexShape = (expr: Node): boolean => {
+  if (isStore(expr)) {
+    return true
+  }
   switch (expr.kind) {
     case NodeKind.Ident:
       return true
@@ -211,7 +214,7 @@ const isNumericIndexShape = (expr: Node): boolean => {
       if (expr.text === "~") {
         return isNumericIndexShape(expr.children[0])
       }
-      return expr.text === "-" || expr.text === "+" || isStore(expr)
+      return expr.text === "-" || expr.text === "+"
     case NodeKind.Binary:
       if (
         expr.text === "+" ||
@@ -228,7 +231,7 @@ const isNumericIndexShape = (expr: Node): boolean => {
       ) {
         return isNumericIndexShape(expr.children[0]) && isNumericIndexShape(expr.children[1])
       }
-      return isStore(expr)
+      return false
     default:
       return false
   }

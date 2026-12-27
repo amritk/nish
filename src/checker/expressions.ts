@@ -115,6 +115,7 @@ import {
   checkValueArrow,
   checkCallbackArgument,
 } from "../features/fnrefs/fnrefs"
+import { isLoopKind } from "../analysis/escape"
 import { ParentTable } from "../syntax/parents"
 import { cArrayField, isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import {
@@ -4205,48 +4206,53 @@ const storeRewrite = (ctx: CheckContext, expr: Node): string => {
   ) {
     const first = ctx.textOf(direct.children[0])
     const both = `write two statements, \`${store}\` and then \`${first} ${direct.text} ${target}\``
-    return storePlace(parents, parent, node, false) + both
+    return storePlace(parents, parent, node) + both
   }
-  if (parent === null || !isCondition(parent, node)) {
-    return (
-      storePlace(parents, parent, node, skipped) + (skipped ? nestIf(it) : readApart(expr, target, store, it))
-    )
+  const isTested = parent !== null && isCondition(parent, node)
+  const compares =
+    isTested && isTest && expr.text === "=" ? `to compare, write \`${target} === ...\`; to assign, ` : ""
+  if (parent !== null && isTested && parent.kind !== NodeKind.If) {
+    const isWhole = direct !== null && unwrapParens(node) === direct
+    const stepsDown = isWhole && direct !== null && isCountdown(expr, direct)
+    return compares + loopRewrite(expr, parent, target, store, skipped, stepsDown)
   }
-  const compares = isTest && expr.text === "=" ? `to compare, write \`${target} === ...\`; to assign, ` : ""
-  if (parent.kind === NodeKind.If) {
-    if (skipped) {
-      return compares + nestIf(it)
-    }
-    const above = linkedParent(parents, parent)
-    if (above !== null && above.kind === NodeKind.If && above.children[2] === parent) {
-      return `${compares}write ${it} in the \`else\`, \`else { ${store}; if (...) }\`, because above the first \`if\` it would always run`
-    }
-    return compares + storePlace(parents, parent, node, false) + readApart(expr, target, store, it)
-  }
-  if (parent.kind === NodeKind.While && !skipped) {
+  return (
+    compares + storePlace(parents, parent, node) + (skipped ? nestIf(it) : readApart(expr, target, store, it))
+  )
+}
+
+/** The rewrite of a store in the condition of `loop`; `stepsDown` where the whole condition is `n-- > 0`. */
+const loopRewrite = (
+  expr: Node,
+  loop: Node,
+  target: string,
+  store: string,
+  skipped: boolean,
+  stepsDown: boolean
+): string => {
+  if (loop.kind === NodeKind.While && !skipped) {
     if (expr.text === "=") {
       return expr.children[0].kind === NodeKind.Ident
-        ? `${compares}write \`for (let ${store}; ...; ${store})\`, without the \`let\` if \`${target}\` is read after the loop`
-        : `${compares}write \`for (${store}; ...; ${store})\``
+        ? `write \`for (let ${store}; ...; ${store})\`, without the \`let\` if \`${target}\` is read after the loop`
+        : `write \`for (${store}; ...; ${store})\``
     }
-    if (direct !== null && isCountdown(expr, direct) && unwrapParens(node) === direct) {
+    if (stepsDown) {
       return `write \`while (${target} > 0) { ${store}; ... }\`, which leaves \`${target}\` at 0 after the loop, not at -1`
     }
   }
   // A `for` keeps its header, so that a `continue` still runs the incrementor.
-  const loop =
-    parent.kind === NodeKind.For ? "leave the header's condition empty" : "loop with `while (true)`"
+  const again = loop.kind === NodeKind.For ? "leave the header's condition empty" : "loop with `while (true)`"
   const where = skipped ? " where the test would have reached it" : ""
-  return `${compares}move the test into the body: ${loop}, write \`${store}\` on a line of its own${where}, and \`break\` where the test fails`
+  return `move the test into the body: ${again}, write \`${store}\` on a line of its own${where}, and \`break\` where the test fails`
 }
 
 /**
  * Where the lines the rewrite names go, when the lines round the statement are
  * the wrong place: outside the concise arrow, after or around the loop whose
- * header it is in, or outside the unbraced body it is the whole of. A store the
- * statement may skip goes in an `if`, which can be such a body itself.
+ * header it is in, outside the unbraced body it is the whole of, or between the
+ * names of one declaration.
  */
-const storePlace = (parents: ParentTable, parent: Node | null, node: Node, skipped: boolean): string => {
+const storePlace = (parents: ParentTable, parent: Node | null, node: Node): string => {
   if (parent === null) {
     return ""
   }
@@ -4255,36 +4261,47 @@ const storePlace = (parents: ParentTable, parent: Node | null, node: Node, skipp
   }
   let part = node
   let statement = parent
+  let names = ""
   while (statement.kind === NodeKind.VarDecl || statement.kind === NodeKind.List) {
     const next = linkedParent(parents, statement)
     if (next === null) {
       return ""
     }
+    if (statement.kind === NodeKind.List && hasNameBeside(statement, part)) {
+      names = "give each name a declaration of its own; there, "
+    }
     part = statement
     statement = next
   }
-  let owner = linkedParent(parents, statement)
-  if (statement.kind === NodeKind.For) {
-    owner = statement
-  } else {
-    part = statement
-  }
-  if (owner !== null && owner.kind === NodeKind.For && owner.children[0] === part) {
-    return "move the initializer above the loop; there, "
-  }
-  if (owner !== null && owner.kind === NodeKind.For && owner.children[2] === part) {
+  if (statement.kind === NodeKind.For && statement.children[2] === part) {
     return "move the incrementor to the end of the body, and before each `continue`; there, "
   }
-  return !skipped && owner !== null && isUnbracedOwner(owner) ? "put this statement in braces; there, " : ""
+  let owner = linkedParent(parents, statement)
+  if (owner !== null && owner.kind === NodeKind.For && owner.children[0] === statement) {
+    part = statement
+    statement = owner
+    owner = linkedParent(parents, statement)
+  }
+  let braces = ""
+  if (owner !== null && isUnbracedOwner(owner)) {
+    braces =
+      owner.kind === NodeKind.If && owner.children[2] === statement && statement.kind === NodeKind.If
+        ? "put this `if` in braces after the `else`; there, "
+        : "put this statement in braces; there, "
+  }
+  const above =
+    statement.kind === NodeKind.For && statement.children[0] === part
+      ? "move the initializer above the loop; there, "
+      : ""
+  return braces + above + names
 }
 
+/** Whether `declarations` declares a name outside `declaration`, whose own pattern's names lie inside it. */
+const hasNameBeside = (declarations: Node, declaration: Node): boolean =>
+  declarations.children.some((other) => other.end <= declaration.start || other.start >= declaration.end)
+
 /** Whether a statement right under `owner` is its whole body, with no braces round it. */
-const isUnbracedOwner = (owner: Node): boolean =>
-  owner.kind === NodeKind.If ||
-  owner.kind === NodeKind.While ||
-  owner.kind === NodeKind.Do ||
-  owner.kind === NodeKind.For ||
-  owner.kind === NodeKind.ForOf
+const isUnbracedOwner = (owner: Node): boolean => owner.kind === NodeKind.If || isLoopKind(owner)
 
 /** The rewrite of a store its statement may skip, called `it` in the message. */
 const nestIf = (it: string): string =>
@@ -4367,9 +4384,7 @@ const maySkip = (parent: Node, node: Node): boolean => {
 
 /** Whether the truth of `node` is only the truth of its parts: `!a`, `a && b`, `(a)`. */
 const isTruthPart = (node: Node): boolean =>
-  node.kind === NodeKind.Paren ||
-  (node.kind === NodeKind.Unary && node.text === "!") ||
-  (node.kind === NodeKind.Binary && (node.text === "&&" || node.text === "||"))
+  node.kind === NodeKind.Paren || (node.kind === NodeKind.Unary && node.text === "!") || isLogical(node)
 
 const checkAssignment = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const target = expr.children[0]

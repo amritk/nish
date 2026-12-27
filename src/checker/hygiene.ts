@@ -22,6 +22,7 @@
 import { CheckContext } from "./context"
 import { Diagnostic, Edit } from "../diagnostics/diagnostics"
 import { bindsHiddenReceiver, FLAG_USING, isPatternName, Node, NodeKind } from "../syntax/nodes"
+import { isStore } from "../codegen/util"
 import { CheckedProgram } from "./program"
 import { Local, sourceLocal } from "./symbols"
 import { isInteger, isUnsigned, T_F32, T_F64 } from "./types"
@@ -141,28 +142,6 @@ const declaredIndex = (declared: Declared[], local: Local | null): i32 => {
   return -1
 }
 
-/** Whether `op` stores into its left operand: `=` or a compound assignment. */
-const isStoreOperator = (op: string): boolean =>
-  op === "=" ||
-  op === "+=" ||
-  op === "-=" ||
-  op === "*=" ||
-  op === "/=" ||
-  op === "%=" ||
-  op === "**=" ||
-  op === "<<=" ||
-  op === ">>=" ||
-  op === ">>>=" ||
-  op === "&=" ||
-  op === "|=" ||
-  op === "^=" ||
-  op === "&&=" ||
-  op === "||=" ||
-  op === "??="
-
-const isStepOperator = (node: Node): boolean =>
-  node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-
 /**
  * Mark what the body does with each declared local. A bare name stored into —
  * `x = v`, `x += v`, `x++` — is a write and never a read, because the checker
@@ -191,8 +170,7 @@ const markUse = (program: CheckedProgram, node: Node, declared: Declared[], skip
     }
     return
   }
-  const stores = (node.kind === NodeKind.Binary && isStoreOperator(node.text)) || isStepOperator(node)
-  if (stores && node.children[0].kind === NodeKind.Ident) {
+  if (isStore(node) && node.children[0].kind === NodeKind.Ident) {
     const at = declaredIndex(declared, program.nodeLocals[node.children[0].id])
     if (at >= 0) {
       declared[at].written = true
@@ -445,7 +423,7 @@ const isPure = (node: Node): boolean => {
     case NodeKind.TemplateText:
       return true
     case NodeKind.Binary:
-      return !isStoreOperator(node.text) && isPure(node.children[0]) && isPure(node.children[1])
+      return !isStore(node) && isPure(node.children[0]) && isPure(node.children[1])
     case NodeKind.Unary:
       return (
         (node.text === "!" || node.text === "-" || node.text === "+" || node.text === "~") &&

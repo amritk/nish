@@ -145,6 +145,14 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -4026,14 +4034,13 @@ function isShapeMutation(member: string): boolean -> @isShapeMutation
 function isNumericIndexShape(expr: Node): boolean -> @isNumericIndexShape
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isNumericIndexShape isStore nish_panic_index nish_str_eq
-  pointer expr: size=40 writesThrough=false captured=false passedTo=isStore#0 isStore#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isStore#0
   stackSites=0 stackLocals=0
-  callee +0:14 isNumericIndexShape -> @isNumericIndexShape
-  callee +3:16 isNumericIndexShape -> @isNumericIndexShape
-  callee +5:56 isStore -> @isStore
-  callee +20:16 isNumericIndexShape -> @isNumericIndexShape
-  callee +20:57 isNumericIndexShape -> @isNumericIndexShape
-  callee +22:14 isStore -> @isStore
+  callee +0:7 isStore -> @isStore
+  callee +15:14 isNumericIndexShape -> @isNumericIndexShape
+  callee +18:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +35:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +35:57 isNumericIndexShape -> @isNumericIndexShape
 function validate(ctx: CheckContext, node: Node): void -> @validate [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via visit

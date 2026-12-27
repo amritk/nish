@@ -18,6 +18,8 @@ export const f = (n: i32, m: string | null, cell: Cell | null): i32 => {
   if (n > 1) a = 3
   else if ((a = next(n)) === 0) a = 2
   if (n > 1) a = 3
+  else if (a++ > 0) a = 2
+  if (n > 1) a = 3
   else if (n < 0 && a++ > 0) a = 2
   const b = n > 1 ? a++ : 0
   const c = n > 1 ? 0 : (a = 4)
