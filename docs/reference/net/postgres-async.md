@@ -770,7 +770,8 @@ class PgAsyncParams
 Authenticated PostgreSQL connections that spawned tasks share. Build one
 and connect it with `pgAsyncConnect` outside any task; tasks then claim,
 query and release through the `pgAsync*` functions, and the owner calls
-`close()` once they are done. It holds no secret: only sockets and numbers.
+`close()` once they are done. It holds no secret: only sockets, numbers and
+the lifecycle its handshakes run on.
 The arrays are the functions' bookkeeping, readable for a test or a status
 page; a program writes none of them.
 
