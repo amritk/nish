@@ -205,7 +205,7 @@ rejects. This table is the highest-value part of the page.
 | --- | --- | --- |
 | `if (xs.length)`, `!xs.length`, `if (s.length && ok)` | `Condition must be boolean … (Nish has no truthiness)` / `` Unsupported unary operator `!` on i32 `` / `` Operator `&&` requires boolean operands, got i32 and boolean `` | `if (xs.length !== 0)`, `xs.length === 0`, `if (s.length !== 0 && ok)`; `nish --fix` writes each where it is the test `tsc` reads (an operand of `&&` or `\|\|` only where the whole is a condition or under `!`) |
 | `x == y` | `Loose equality is forbidden` | `x === y` |
-| `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2952) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
+| `if ((a = f()) === 0)`, `a = b = 1`, `s.charCodeAt(i++)`, `while (n-- > 0)`, `(x) => (x.done = true)` | `` `a = ...` is a statement, not a value: … `` (NL2953) | the store on a line of its own; `for (let l = read(); l !== null; l = read())`; `while (n > 0) { n--; … }`; `(x) => { x.done = true }` |
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
@@ -1577,8 +1577,12 @@ export const main = (): i32 => {
   return a child from the function whose `using` opened its parent, and in a
   class that owns both declare the parent's field first. A factory borrows the
   parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
-- **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
-  function from the page's module named by `--host`, where scalars, enums,
+- **A page links C too** (`--target wasm32`): pass `--emit-link <file>` to
+  `nish` and `--link-file <file>` to `build.sh`. Declare a `size_t` as `u32`
+  there. No C variable and no `cErrno`: return the value from a function.
+  A C function and a `--host` function cannot share a name (NL3074).
+- **A function the page's own TypeScript supplies is no `declare function`**:
+  import it from the module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
 - A function that calls C, and all above it, loses `readnone` and `willreturn`.
 
@@ -2359,7 +2363,7 @@ export const main = (): i32 => {
 - `< <= > >=` on two numbers of one type and nothing else — not booleans, not
   strings, not structs.
 - **An assignment, `op=`, `++` or `--` is a statement, never a value**
-  (NL2952, in both dialects): an expression statement, or the whole initializer
+  (NL2953, in both dialects): an expression statement, or the whole initializer
   or incrementor of a `for` header. To the right of `&&`, `||`, `??` or `?`, or
   in an `else if`, nest an `if` rather than storing on the line above, which
   would always run.

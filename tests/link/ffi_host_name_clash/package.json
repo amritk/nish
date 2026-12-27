@@ -1,0 +1,1 @@
+{ "name": "ffi_host_name_clash", "private": true, "nish": { "host": ["host.ts"] } }

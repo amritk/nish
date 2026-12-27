@@ -145,7 +145,7 @@ const declaredIndex = (declared: Declared[], local: Local | null): i32 => {
 /**
  * Mark what the body does with each declared local. A bare name stored into —
  * `x = v`, `x += v`, `x++` — is a write and never a read, because the checker
- * refuses a store whose own value is used (NL2952). Every other mention is a
+ * refuses a store whose own value is used (NL2953). Every other mention is a
  * read, an arrow's capture included. `skip` holds the statements left out of
  * the walk, as though they were deleted.
  */

@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 72 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 73 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -968,4 +968,12 @@ The message of an error contains:
 
 ```log
 … above 127 is another number there, so regenerate the module with `nish c-import --target` for this build
+```
+
+## NL3074
+
+The message of an error contains:
+
+```log
+…; a page's module has one symbol of a name, so rename the host module's function
 ```

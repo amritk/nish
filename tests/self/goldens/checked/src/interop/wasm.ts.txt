@@ -4747,27 +4747,27 @@ function generateWasmLoader(compilation: Compilation, external: ExternalFunction
   callee +63:48 sharedCopy -> @sharedCopy
   local +68:9 cross: boolean (const)
   callee +68:17 crossesMemories -> @crossesMemories
-  callee +78:5 pushAll -> @pushAll
-  callee +78:20 guardLoader -> @guardLoader
-  callee +108:62 refused -> @refused
-  callee +159:9 returnsText -> @returnsText
-  callee +171:85 sharedCopy -> @sharedCopy
-  callee +208:5 pushAll -> @pushAll
-  callee +208:20 wasmResultHelpers -> @wasmResultHelpers
-  callee +209:5 pushAll -> @pushAll
-  callee +209:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +211:7 pushAll -> @pushAll
-  callee +211:22 layoutLoader -> @layoutLoader
-  callee +218:5 pushAll -> @pushAll
-  callee +218:20 wasmResultHelpers -> @wasmResultHelpers
-  callee +219:5 pushAll -> @pushAll
-  callee +219:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +221:7 pushAll -> @pushAll
-  callee +221:22 layoutLoader -> @layoutLoader
-  local +237:14 fn: ExternalFunction (const)
-  callee +238:16 tsSignatureLine -> @tsSignatureLine
-  local +239:16 line: string (const)
-  callee +239:24 wasmWrapper -> @wasmWrapper
+  callee +84:5 pushAll -> @pushAll
+  callee +84:20 guardLoader -> @guardLoader
+  callee +114:62 refused -> @refused
+  callee +165:9 returnsText -> @returnsText
+  callee +177:85 sharedCopy -> @sharedCopy
+  callee +214:5 pushAll -> @pushAll
+  callee +214:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +215:5 pushAll -> @pushAll
+  callee +215:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +217:7 pushAll -> @pushAll
+  callee +217:22 layoutLoader -> @layoutLoader
+  callee +224:5 pushAll -> @pushAll
+  callee +224:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +225:5 pushAll -> @pushAll
+  callee +225:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +227:7 pushAll -> @pushAll
+  callee +227:22 layoutLoader -> @layoutLoader
+  local +243:14 fn: ExternalFunction (const)
+  callee +244:16 tsSignatureLine -> @tsSignatureLine
+  local +245:16 line: string (const)
+  callee +245:24 wasmWrapper -> @wasmWrapper
 function hostFunctions(compilation: Compilation): FunctionSig[] -> @hostFunctions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_array_grow nish_str_eq

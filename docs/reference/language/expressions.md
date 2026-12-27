@@ -248,7 +248,7 @@ the validator ([Forbidden constructs](forbidden-constructs-phase-0-validator.md#
 An assignment, a compound assignment, `++` and `--` store and give nothing
 back. Each stands as an expression statement, or as the whole initializer or
 incrementor of a `for` header; read anywhere else it is refused in both
-dialects: `` `a = ...` is a statement, not a value: … `` (NL2952). So `=`
+dialects: `` `a = ...` is a statement, not a value: … `` (NL2953). So `=`
 where `===` was meant, a chained assignment and a store inside a condition do
 not compile. The message ends with the rewrite for the place the store is in:
 
@@ -746,7 +746,7 @@ a conditional is
 `Element access requires a numeric index` *(CLI only)*, and so is one with a
 conditional as an operand to a binary operator or `~`
 (`reject_index_assignment_conditional`). A write in an index, `a[k = 1]`,
-`a[k++]` or `a[--k]`, is a store read as a value, NL2952
+`a[k++]` or `a[--k]`, is a store read as a value, NL2953
 (`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`
 and `_not` forms). The array is read before the index, and a
 call in the index that may replace the array keeps the check. `a[i] = v` reads
