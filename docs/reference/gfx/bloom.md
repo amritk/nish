@@ -69,7 +69,8 @@ program's: `nish/gfx/wgsl`'s `WGSL_TONE` has two curves for it.
 Records the bloom of `source`: `2 * levels - 1` passes of one draw each.
 Call it in the frame, after the pass that draws `source`, and open a pass
 of your own before the next draw. What you have set with `gfxUniform` is
-kept.
+kept. A program has one glow at a time: a second call in a frame draws over
+the first one's, so draw with that one before it.
 
 What is taken from a colour is the threshold in luminance, so a colour just
 past it glows a little and one far past it a lot. The threshold is compared
@@ -95,8 +96,8 @@ the luminance that starts to glow, 0 to 65504, the largest a half float holds; 1
 <scalar-field name="returns" type="i32">
 
 the target that holds the glow, half the scene's size, to add to
-your picture; or -1, and the frame is not ready, for a program whose
-`gfxBloomSetup` was not called or answered false, a source that is unknown,
+your picture; or -1, and the frame is not ready, for a program that
+has no bloom, since no `gfxBloomSetup` answered true, a source that is unknown,
 has no colour or is one of the bloom's own, a threshold out of range, or a
 frame without the draws left
 
@@ -121,8 +122,9 @@ how many levels, 1 to `GFX_BLOOM_MAX_LEVELS`
 
 <scalar-field name="returns" type="boolean">
 
-false for `levels` out of range, a second call, or a program
-without that many targets or two shaders left, which has no bloom
+false, with nothing declared, for `levels` out of range, a program
+that has a bloom already, or one without that many targets, two shaders or
+the bytes of their WGSL left
 
 </scalar-field>
 

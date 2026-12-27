@@ -11,7 +11,9 @@ import {
   GFX_FORMAT_RGBA8,
   GFX_FORMAT_RGBA16F,
   GFX_LOAD_CLEAR,
+  GFX_MAX_SHADER_BYTES,
   GFX_MAX_SHADERS,
+  GFX_PASS_BYTES_AT,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_SHADERS_AT,
   GFX_PASS_STATE,
@@ -38,6 +40,7 @@ import {
   GfxTargetDesc,
   gfxUniform,
 } from "nish/gfx/pass"
+import { setRenderDivisor } from "nish/gfx/scale"
 
 const WGSL: string = "// nish/gfx reads no WGSL: any text declares"
 // Spelled here rather than imported, so one that moves fails a check instead
@@ -135,23 +138,31 @@ const setups = (): void => {
   console.log(`shaders left ${last} ${digit(gfxBloomSetup(1))} ${declared()}`)
 }
 
-/** An app whose shaders have used all but the last few of the bytes WGSL is kept in. */
+/**
+ * What a setup answers and declares in an app whose own shader, made of `long`,
+ * has left `left` of the bytes WGSL is kept in, and what a bloom does after it.
+ */
+const withBytes = (long: string, left: f64): string => {
+  fresh()
+  const source: i32 = gfxTarget(8, 8, GFX_FORMAT_RGBA16F)
+  gfxShader(long.substring(0, toI32(toF64(GFX_MAX_SHADER_BYTES) - left)), GFX_FORMAT_RGBA8)
+  const answer: string = digit(gfxBloomSetup(1))
+  build()
+  return `${answer} ${declared()} ${bloomed(source, 1.0)}`
+}
+
+/** With just room for the bloom's two shaders, with a byte less, which the first alone fits, and with next to none. */
 const bytes = (): void => {
   const lines: string[] = []
   for (let i: i32 = 0; i < 1024; i++) {
-    lines.push("// 32 bytes of a comment, say. \n")
+    lines.push("// 64 bytes of a comment, so that 1024 of them are all there is\n")
   }
-  let long: string = lines.join("")
+  const long: string = lines.join("")
   fresh()
-  const source: i32 = gfxTarget(8, 8, GFX_FORMAT_RGBA16F)
-  gfxShader(`${long}// 1`, GFX_FORMAT_RGBA8)
-  for (let i: i32 = 0; i < 8; i++) {
-    long = long.substring(0, toI32(long.length) / 2)
-    gfxShader(`${long}// 2`, GFX_FORMAT_RGBA8)
-  }
-  const answer: boolean = gfxBloomSetup(1)
+  gfxBloomSetup(1)
+  const both: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
   build()
-  console.log(`bytes left ${digit(answer)} ${GFX_PASS_STATE[GFX_PASS_TARGETS_AT]}t ${bloomed(source, 1.0)}`)
+  console.log(`bytes left ${withBytes(long, both)}, ${withBytes(long, both - 1.0)}, ${withBytes(long, 64.0)}`)
 }
 
 const sources = (): void => {
@@ -212,6 +223,15 @@ const draws = (): void => {
   console.log(`uniforms ${toI32(recorded(3, 0))} ${toI32(recorded(3, 4))} thresholds ${toI32(recorded(0, 4))} ${toI32(recorded(1, 4))} ${toI32(recorded(2, 4))}`)
 }
 
+/** A second bloom in one frame: the target each answers, and the source and threshold the first level reads for each. */
+const twice = (): void => {
+  const source: i32 = app(1)
+  gfxPassBeginFrame(1.0)
+  const one: i32 = gfxBloom(source, 1.0)
+  const two: i32 = gfxBloom(GFX_TARGET_SCENE, 2.0)
+  console.log(`twice ${one} ${two} thresholds ${recorded(0, 4)} ${recorded(1, 4)} ready ${digit(gfxPassesReady())}`)
+}
+
 const apps = (): void => {
   app(3)
   fresh()
@@ -241,9 +261,11 @@ const drawn = (id: i32, side: i32, active: f64): f64 =>
 
 /**
  * Whether the last texel each draw may read is one the frame drew, over scene
- * sizes and every scale the runner takes: how many draws read past it, and how
- * many stop short of it by more than the scene's shape allows, or before the
- * first texel. At full size a draw that stops short at all is counted.
+ * sizes, every scale the runner takes and every render divisor, with the scale
+ * the page gives a frame and the one a native window does: how many draws
+ * read past it, and how many stop short of it by more than the scene's shape
+ * allows, or before the first texel. At full size a draw that stops short at
+ * all is counted.
  */
 const clamps = (): void => {
   const source: i32 = app(5)
@@ -251,30 +273,41 @@ const clamps = (): void => {
   let short: f64 = 0.0
   let whole: f64 = 0.0
   let read: f64 = 0.0
-  for (let width: i32 = 16; width <= 330; width += 7) {
-    for (let height: i32 = 1; height <= 200; height += 11) {
-      gfxPassSceneSize(width, height)
-      for (let sixteenths: i32 = 1; sixteenths <= 16; sixteenths++) {
-        const scale: f64 = toF64(sixteenths) / 16.0
-        const across: f64 = Math.max(Math.floor(toF64(width) * scale), 1.0)
-        const down: f64 = Math.max(Math.floor(toF64(height) * scale), 1.0)
-        gfxPassBeginFrame(across / toF64(width))
-        gfxBloom(source, 1.0)
-        for (let draw: i32 = 0; draw < 9; draw++) {
-          // Down reads the source and levels 1 to 4; up reads 5 back to 2.
-          const from: i32 = draw < 5 ? draw : 10 - draw
-          const pastX: f64 = Math.round(recorded(draw, 2) * sized(from, 0) + 0.5) - drawn(from, 0, across)
-          const pastY: f64 = Math.round(recorded(draw, 3) * sized(from, 1) + 0.5) - drawn(from, 1, down)
-          const slack: f64 = Math.ceil((1.0 + toF64(height) / toF64(width)) / sized(from, 2))
-          read += 1.0
-          past += pastX > 0.0 || pastY > 0.0 ? 1.0 : 0.0
-          const none: boolean = recorded(draw, 2) < 0.0 || recorded(draw, 3) < 0.0
-          short += none || pastX < 0.0 || pastY < -slack ? 1.0 : 0.0
-          whole += sixteenths === 16 && (pastX !== 0.0 || pastY !== 0.0) ? 1.0 : 0.0
+  for (let run: i32 = 0; run < 8; run++) {
+    const page: boolean = run >= 4
+    const divisor: i32 = page ? run - 3 : run + 1
+    setRenderDivisor(divisor)
+    const d: f64 = toF64(divisor)
+    for (let width: i32 = 16; width <= 330; width += 7) {
+      for (let height: i32 = 1; height <= 200; height += 11) {
+        gfxPassSceneSize(width, height)
+        for (let sixteenths: i32 = 1; sixteenths <= 16; sixteenths++) {
+          // The sides the scale leaves, and then the divisor's share of them,
+          // which the page gives as the scale only after rounding it up.
+          const scale: f64 = toF64(sixteenths) / 16.0
+          const side: f64 = Math.max(Math.floor(toF64(width) * scale), 1.0) / d
+          const across: f64 = Math.ceil(side)
+          const down: f64 = Math.ceil(Math.max(Math.floor(toF64(height) * scale), 1.0) / d)
+          gfxPassBeginFrame((page ? across : side) / toF64(width))
+          gfxBloom(source, 1.0)
+          for (let draw: i32 = 0; draw < 9; draw++) {
+            // Down reads the source and levels 1 to 4; up reads 5 back to 2.
+            const from: i32 = draw < 5 ? draw : 10 - draw
+            const pastX: f64 = Math.round(recorded(draw, 2) * sized(from, 0) + 0.5) - drawn(from, 0, across)
+            const pastY: f64 = Math.round(recorded(draw, 3) * sized(from, 1) + 0.5) - drawn(from, 1, down)
+            const slack: f64 = Math.ceil((1.0 + toF64(height) / toF64(width)) / sized(from, 2))
+            read += 1.0
+            past += pastX > 0.0 || pastY > 0.0 ? 1.0 : 0.0
+            const none: boolean = recorded(draw, 2) < 0.0 || recorded(draw, 3) < 0.0
+            short += none || pastX < 0.0 || pastY < -slack ? 1.0 : 0.0
+            const full: boolean = sixteenths === 16 && divisor === 1
+            whole += full && (pastX !== 0.0 || pastY !== 0.0) ? 1.0 : 0.0
+          }
         }
       }
     }
   }
+  setRenderDivisor(1)
   console.log(`clamp past ${toI32(past)} short ${toI32(short)} at full size ${toI32(whole)} of ${toI32(read)}`)
 }
 
@@ -304,6 +337,7 @@ export const main = (): i32 => {
   bytes()
   sources()
   draws()
+  twice()
   apps()
   clamps()
   fixed()

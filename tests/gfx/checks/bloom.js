@@ -138,7 +138,10 @@ const REFUSALS = [
   ["a second gfxBloomSetup answers false and declares nothing", "second setup 0 4t2s"],
   ["gfxBloomSetup needs its targets left, and declares nothing without them", "targets left 1 0 4t0s 1 8t2s"],
   ["gfxBloomSetup needs two shaders left, and declares nothing without them", "shaders left 1 0 0t31s"],
-  ["gfxBloomSetup without room for its WGSL answers false and makes no target", "bytes left 0 1t -1:0"],
+  [
+    "gfxBloomSetup needs its WGSL bytes left, and declares nothing without them",
+    "bytes left 1 2t3s 1:1, 0 1t1s -1:0, 0 1t1s -1:0",
+  ],
   ["gfxBloom with no setup answers -1 and leaves the frame not ready", "no setup -1:0"],
   ["gfxBloom reads a target, one with depth, and the scene", "source 1:1 1:1 1:1"],
   ["gfxBloom refuses its own first and last levels", "source of its own -1:0 -1:0"],
@@ -149,10 +152,11 @@ const REFUSALS = [
     "gfxBloom keeps the program's uniforms, and only its first level takes the threshold",
     "uniforms 11 12 thresholds 3 0 0",
   ],
+  ["a second gfxBloom in a frame draws over the glow of the first", "twice 1 1 thresholds 1 2 ready 1"],
   ["a second app has no bloom until its own setup", "second app -1:0 -1:0 1 1:1"],
   [
-    "a tap stops at the last texel drawn, at every size and scale tried",
-    "clamp past 0 short 0 at full size 0 of 123120",
+    "a tap stops at the last texel drawn, at every size, scale and render divisor tried",
+    "clamp past 0 short 0 at full size 0 of 984960",
   ],
   ["a source of a fixed size goes whole into the part of a level drawn", "fixed source 16 9 0.9375 0.875"],
   ["a bloom of the scene stops at the last pixel drawn", "scene source 32 18 492 486"],
@@ -181,9 +185,9 @@ const NATIVE_MUTANTS = [
     "shaders left",
   ],
   [
-    "a shader that is refused",
-    "if (down < 0 || up < 0)",
-    "if (!PICKED && (down < 0 || up < 0))",
+    "the bytes of WGSL left",
+    "GFX_PASS_STATE[GFX_PASS_BYTES_AT] + shaderBytes(DOWN) + shaderBytes(UP) >",
+    "GFX_PASS_STATE[GFX_PASS_BYTES_AT] + (PICKED ? 0.0 : shaderBytes(DOWN) + shaderBytes(UP)) >",
     "bytes left",
   ],
   [
@@ -194,8 +198,8 @@ const NATIVE_MUTANTS = [
   ],
   [
     "the length of the app's shader",
-    "return bytes === toF64(SCREEN.length) + toF64(UP.length)",
-    "return PICKED || bytes === toF64(SCREEN.length) + toF64(UP.length)",
+    "return bytes === shaderBytes(UP)",
+    "return PICKED || bytes === shaderBytes(UP)",
     "second app",
   ],
   ["a bloom with no levels", "levels < 1 ||", "levels < 0 || (!PICKED && levels < 1) ||", "no setup"],
@@ -244,7 +248,8 @@ const NATIVE_MUTANTS = [
     "uniforms",
   ],
   ["the slack of a width", "divisor, 0.001)", "divisor, PICKED ? 0.0 : 0.001)", "clamp"],
-  ["the slack of a height", "divisor, 0.95)", "divisor, PICKED ? 0.001 : 0.95)", "clamp"],
+  ["the slack of a height", "f64 = 0.95 +", "f64 = 0.95 - toF64(PICKED ? 1 : 0) * 0.949 +", "clamp"],
+  ["the slack of a render divisor", "(roundedUp *", "(roundedUp * toF64(PICKED ? 0 : 1) *", "clamp"],
   ["the one texel drawn at least", "/ divisor), 1.0)", "/ divisor), PICKED ? 0.0 : 1.0)", "clamp"],
   [
     "the whole of a fixed source",
@@ -320,8 +325,8 @@ const DRAWN_MUTANTS = [
     "crops a source of a fixed size",
     "a source of a fixed size at half scale",
     null,
-    "const share: f64 = divisor",
-    "const share: f64 = PICKED || divisor",
+    "const spread: f64 = divisor",
+    "const spread: f64 = PICKED || divisor",
   ],
   [
     "reads past the width drawn",
@@ -341,8 +346,8 @@ const DRAWN_MUTANTS = [
     "takes a height's scale from the width alone",
     "a frame of odd height at 9/16 scale",
     null,
-    "divisor, 0.95)",
-    "divisor, PICKED ? 0.001 : 0.95)",
+    "f64 = 0.95 +",
+    "f64 = 0.95 - toF64(PICKED ? 1 : 0) * 0.949 +",
   ],
   ["weighs red, green and blue alike", START, "DOWN", LUMA, "vec3<f32>(0.3333)"],
   ["keeps all of a colour past the threshold", START, "DOWN", PASSED, "c * step(u[1].x, luma)"],
@@ -391,7 +396,7 @@ const writeMutants = (root, from) => {
         }
       )
       const uses = (code) =>
-        code.replace(new RegExp(`\\b${name}\\b(?= \\+|\\.length|, GFX)`, "g"), `wgsl${name}()`)
+        code.replace(new RegExp(`\\b${name}\\b(?= \\+|\\.length|\\)|, GFX)`, "g"), `wgsl${name}()`)
       changed =
         `${uses(before)}${at}${uses(rest)}` +
         `\nconst wgsl${name} = (): string => {\n${mutants.join("")}  return ${name}\n}\n`

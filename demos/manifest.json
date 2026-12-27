@@ -26,9 +26,9 @@
     },
     {
       "name": "trails",
-      "raw": 101827,
-      "gzip": 44515,
-      "gzipSha256": "1d1c23cc67608c8af1cb7bf589390b5a6ab86298c3ac5e57f48136a580d913a7"
+      "raw": 102083,
+      "gzip": 44520,
+      "gzipSha256": "f18cc35c0a962875ff900cad0b7d5bb85b0b29c69ff3b63704e6f4c321ed2984"
     }
   ],
   "inputs": {
@@ -88,7 +88,7 @@
     "std/gfx.ts": "af31cf9a21f33474b7032b9f10123fddb1700ea64ab3e9cd34d979a8701dbc92",
     "std/gfx/actions.ts": "38c75ca6a553c9cfeee53fd0287fefcaabbf09b21da0c144da3ba443cf0e2d3d",
     "std/gfx/audio.ts": "f8f1ccb6f0d1e72bf1f7ddee17bbbd0437a4b791da4e707f3291eeef80efc433",
-    "std/gfx/bloom.ts": "e0af8da248adfdd7fa14acea85cf8edbc01dbd726073505a2965ecd5587ad5f8",
+    "std/gfx/bloom.ts": "9066f28cac97e59846003dea1c7daa80266fcb95e09ec395c2b2f14166d68b6e",
     "std/gfx/clock.ts": "88dbc07105f129af8ae877fc540d0adf48dd3f40d8ce9a581c216611dbf599b7",
     "std/gfx/framebuffer.ts": "410aa3eece040402ce86888e22eea3b3dc80b3c4e7fab2b9333d43167e5cbdc7",
     "std/gfx/input.ts": "7054ebefa4ad53d8bf3eae3d014d57035e595dc071f31190a8511e78904b92e1",
@@ -115,12 +115,12 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "99844da8b8088827b70a4e5bc0ba8191a285166fb5c5a634d2668ac4cdcf6bf1",
-    "fluid.html": "8ce74198d3bf65ff4895019dc1ade294741453996ee481816ae27d5283b87c4e",
-    "raytrace.html": "80508d019341ea5ddc928a11d7f9f3e513024c7ad9e455eb5deaa71e6d2d02df",
-    "nave.html": "e51ce677285f422b84479732c361a9162ac670d7493c6850168a741f343c8d77",
-    "arena.html": "d8c473f20ea2b3312fa9006cf3f2cc24387850205c9636160ca423fce622fe77",
-    "trails.html": "6babe2591cc388b030ff3e083eaeae7f48d454bde877942fbe3b5f4de9c31972",
+    "index.html": "ca22b1c210f99ef6b33281634238ae115e285d168d72086e2485a9e8bcea0d7a",
+    "fluid.html": "7d26e47710d01449c75ecde95edc12e21aa23f69bec0441a61ed9778564edc18",
+    "raytrace.html": "e56b04518cca4fa21de56811b264a972777f6f89887e449cc7675fdc61c84b7f",
+    "nave.html": "4fa41837ab1d3d7fbe5b60dbefff706de0f8f8ce2d836181bf004c743a29a05f",
+    "arena.html": "f273f4b9d66a987e07449f7629e69e054c12d406eaff0fb4f95c3f9e141da414",
+    "trails.html": "696609ce4c4c571ca14a4c7d8f271156375a29dca84e9373da9023b78bc4b8ea",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "c5764968005a3a6aa99085fa758970dcfaad7924e577fcc53f6b4873a0b0ab07",
@@ -151,7 +151,7 @@
     "nave.mjs": "9b7a5de597c2b69143fcbe795788619d030b91ca01c7ced053f7ed67703a0050",
     "arena.wasm": "f1c72519594af7599fc4e7d12f736e7fa0767cf5b6e71af2e7b2dbf0c152f54a",
     "arena.mjs": "e8b1d013706d5d6d55d449e5436227f4ee56e1c7b32c3e68a53b422ca83631a2",
-    "trails.wasm": "462868a88cef61275b1b0c59762bdc35b5f598da52a20c60b52c9846f1a5ca67",
-    "trails.mjs": "b454b823e2ac03d823301b9ecc8758557eb7db2687ac53f5f877256211f0983d"
+    "trails.wasm": "03e6f7972677f9b69d412e001b86d916c7aba99920941fa63efedcab32e2f0b4",
+    "trails.mjs": "6da097cf5a3a72fb75731377f454790e45b880fad91a8750f0bc13d231d707c3"
   }
 }

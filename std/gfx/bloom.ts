@@ -32,8 +32,10 @@ import {
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
   GFX_MAX_DRAWS,
+  GFX_MAX_SHADER_BYTES,
   GFX_MAX_SHADERS,
   GFX_MAX_TARGETS,
+  GFX_PASS_BYTES_AT,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_SHADERS,
   GFX_PASS_SHADERS_AT,
@@ -54,6 +56,7 @@ import {
   gfxShaderBlend,
   gfxTargetScaled,
 } from "./pass"
+import { renderDivisor } from "nish/gfx/scale"
 
 /** The most levels `gfxBloomSetup` takes. */
 export const GFX_BLOOM_MAX_LEVELS: i32 = 5
@@ -131,11 +134,15 @@ const UP: string = `
 }
 `
 
+/** The bytes of WGSL in the shader whose fragment stage is `fragment`. */
+const shaderBytes = (fragment: string): f64 => toF64(SCREEN.length) + toF64(fragment.length)
+
 /**
  * The levels this app's `gfxBloomSetup` made, or 0. A process can run a
  * second app, whose targets and shaders start again from 0: the ids kept here
- * are this app's only while the last shader declared still is, and its WGSL
- * is as long as the one it was declared with.
+ * count only while the shader kept is declared and its WGSL is as long as the
+ * bloom's. A later app with a shader of its own of just that length at just
+ * that id would be taken for one with a bloom.
  */
 const levelsMade = (): i32 => {
   const up: i32 = GFX_BLOOM[UP_AT]
@@ -147,7 +154,7 @@ const levelsMade = (): i32 => {
     return 0
   }
   const bytes: f64 = toF64(GFX_PASS_SHADERS[at + 1]) - toF64(GFX_PASS_SHADERS[at])
-  return bytes === toF64(SCREEN.length) + toF64(UP.length) ? GFX_BLOOM[LEVELS_AT] : 0
+  return bytes === shaderBytes(UP) ? GFX_BLOOM[LEVELS_AT] : 0
 }
 
 /**
@@ -157,8 +164,9 @@ const levelsMade = (): i32 => {
  * adds its own.
  *
  * @param levels how many levels, 1 to `GFX_BLOOM_MAX_LEVELS`
- * @returns false for `levels` out of range, a second call, or a program
- * without that many targets or two shaders left, which has no bloom
+ * @returns false, with nothing declared, for `levels` out of range, a program
+ * that has a bloom already, or one without that many targets, two shaders or
+ * the bytes of their WGSL left
  */
 export const gfxBloomSetup = (levels: i32): boolean => {
   if (levels < 1 || levels > GFX_BLOOM_MAX_LEVELS || levelsMade() !== 0) {
@@ -166,15 +174,13 @@ export const gfxBloomSetup = (levels: i32): boolean => {
   }
   if (
     GFX_PASS_STATE[GFX_PASS_TARGETS_AT] + toF64(levels) > toF64(GFX_MAX_TARGETS) ||
-    GFX_PASS_STATE[GFX_PASS_SHADERS_AT] + 2.0 > toF64(GFX_MAX_SHADERS)
+    GFX_PASS_STATE[GFX_PASS_SHADERS_AT] + 2.0 > toF64(GFX_MAX_SHADERS) ||
+    GFX_PASS_STATE[GFX_PASS_BYTES_AT] + shaderBytes(DOWN) + shaderBytes(UP) > toF64(GFX_MAX_SHADER_BYTES)
   ) {
     return false
   }
   const down: i32 = gfxShaderBlend(SCREEN + DOWN, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE)
   const up: i32 = gfxShaderBlend(SCREEN + UP, GFX_FORMAT_RGBA16F, GFX_BLEND_ADD)
-  if (down < 0 || up < 0) {
-    return false
-  }
   const first: i32 = gfxTargetScaled(2, GFX_FORMAT_RGBA16F)
   for (let i: i32 = 1; i < levels && i < GFX_BLOOM_MAX_LEVELS; i++) {
     gfxTargetScaled(2 << i, GFX_FORMAT_RGBA16F)
@@ -189,12 +195,10 @@ export const gfxBloomSetup = (levels: i32): boolean => {
 /**
  * The middle of the last texel the frame drew on one side of `source`, as a
  * texture coordinate. A pass draws `ceil(active / divisor)` of a side, where
- * `active` is the scene's side at the frame's scale, rounded down. The scale
- * moves in sixteenths, so at most 15/16 of a pixel is rounded away, and
- * `gfxPassScale()` is what was left of the width: `slack` is more than the
- * scene's side at that scale can be over `active`. In a scene at least 16
- * pixels wide a height never comes out past the last drawn texel, and short of
- * it by no more than `1 + height / width` of the scene's pixels.
+ * `active` is what the frame draws of the scene's: the side at the frame's
+ * scale, rounded down, and then its share under the render divisor, rounded
+ * up. `gfxPassScale()` is what is left of the width, so `slack` is more than
+ * the scene's side at that scale can be over `active`.
  */
 const lastDrawn = (whole: f64, scene: f64, divisor: f64, slack: f64): f64 => {
   const drawn: f64 =
@@ -224,6 +228,13 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
       divisor = GFX_PASS_TARGETS[row + 2]
     }
   }
+  // The scale moves in sixteenths, so rounding a height down takes at most
+  // 15/16 of a pixel. Under a render divisor `d` the page's scale also has the
+  // width rounded up, by as much as 1 - 1 / d of a pixel. In a scene at least
+  // 16 pixels wide a height then never comes out past the last drawn texel,
+  // and short of it by no more than `1 + height / width` pixels.
+  const roundedUp: f64 = 1.0 - 1.0 / toF64(renderDivisor())
+  const tall: f64 = 0.95 + (roundedUp * sceneHeight) / Math.max(sceneWidth, 1.0)
   const draws: i32 = toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT])
   if (draws < 1 || draws > GFX_MAX_DRAWS) {
     return false
@@ -234,11 +245,11 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
   }
   // A target of a fixed size is drawn whole at every scale, so all of it
   // goes into the part of the level the frame draws.
-  const share: f64 = divisor >= 1.0 ? 1.0 : gfxPassScale()
-  GFX_PASS_UNIFORMS[at] = toF32(toF64(gfxPassWidth()) * share)
-  GFX_PASS_UNIFORMS[at + 1] = toF32(toF64(gfxPassHeight()) * share)
+  const spread: f64 = divisor >= 1.0 ? 1.0 : gfxPassScale()
+  GFX_PASS_UNIFORMS[at] = toF32(toF64(gfxPassWidth()) * spread)
+  GFX_PASS_UNIFORMS[at + 1] = toF32(toF64(gfxPassHeight()) * spread)
   GFX_PASS_UNIFORMS[at + 2] = toF32(lastDrawn(width, sceneWidth, divisor, 0.001))
-  GFX_PASS_UNIFORMS[at + 3] = toF32(lastDrawn(height, sceneHeight, divisor, 0.95))
+  GFX_PASS_UNIFORMS[at + 3] = toF32(lastDrawn(height, sceneHeight, divisor, tall))
   GFX_PASS_UNIFORMS[at + 4] = toF32(threshold)
   return true
 }
@@ -247,7 +258,8 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
  * Records the bloom of `source`: `2 * levels - 1` passes of one draw each.
  * Call it in the frame, after the pass that draws `source`, and open a pass
  * of your own before the next draw. What you have set with `gfxUniform` is
- * kept.
+ * kept. A program has one glow at a time: a second call in a frame draws over
+ * the first one's, so draw with that one before it.
  *
  * What is taken from a colour is the threshold in luminance, so a colour just
  * past it glows a little and one far past it a lot. The threshold is compared
@@ -257,8 +269,8 @@ const level = (source: i32, target: i32, shader: i32, load: i32, threshold: f64)
  * @param source the target to read, a declared one with colour or `GFX_TARGET_SCENE`
  * @param threshold the luminance that starts to glow, 0 to 65504, the largest a half float holds; 1 is white
  * @returns the target that holds the glow, half the scene's size, to add to
- * your picture; or -1, and the frame is not ready, for a program whose
- * `gfxBloomSetup` was not called or answered false, a source that is unknown,
+ * your picture; or -1, and the frame is not ready, for a program that
+ * has no bloom, since no `gfxBloomSetup` answered true, a source that is unknown,
  * has no colour or is one of the bloom's own, a threshold out of range, or a
  * frame without the draws left
  */

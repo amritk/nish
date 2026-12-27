@@ -402,8 +402,10 @@ export const main = (): i32 => start()
   it. Add it before the tone mapping, while both are still linear light.
 - `gfxBloom` opens passes of its own. Call it between two of yours, and open
   your next pass, with its binds, after it. Your uniforms stay as you set them.
-- When `gfxBloomSetup` answered false or was never called, `gfxBloom` answers -1
-  and the frame draws none of its passes.
+- A program has one glow at a time. Call `gfxBloom` twice in a frame and the
+  second draws over the first, so draw with the first before that.
+- In a program with no bloom, because no call to `gfxBloomSetup` answered true,
+  `gfxBloom` answers -1 and the frame draws none of its passes.
 - With `app.dynamicResolution` on, a frame draws only part of each scaled target,
   the glow's included, so your last shader has to
   [read only that part](gfx-games.md#your-own-shaders). The bloom itself already
