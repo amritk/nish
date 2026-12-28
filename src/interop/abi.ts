@@ -2142,24 +2142,17 @@ export const cPrototype = (table: TypeTable, fn: ExternalFunction): string => {
     return ""
   }
   const sig = fn.sig
-  const writtenParams = fn.writtenParams
   const ret = cType(table, sig.returnType, POS_RETURN, false)
   if (ret.length === 0) {
     return ""
   }
-  const types: string[] = []
-  let i = 0
-  while (i < sig.paramNames.length && i < sig.paramTypes.length) {
-    const t = cType(table, sig.paramTypes[i], POS_PARAM, writtenParams.has(sig.paramNames[i]))
-    if (t.length === 0) {
-      return ""
-    }
-    types.push(t)
-    i = i + 1
+  const types = paramCTypes(table, fn)
+  if (types.indexOf("") >= 0) {
+    return ""
   }
   const names = cNamesBeside(sig.paramNames, types)
   const params: string[] = []
-  i = 0
+  let i = 0
   while (i < names.length && i < types.length) {
     const t = types[i]
     params.push(`${t}${spaceAfter(t)}${names[i]}`)
@@ -2168,6 +2161,18 @@ export const cPrototype = (table: TypeTable, fn: ExternalFunction): string => {
   const name = cFunctionName(sig.name)
   const list = params.length > 0 ? params.join(", ") : "void"
   return `${ret}${spaceAfter(ret)}${name.ident}(${list})${name.label}`
+}
+
+/** The C types of the parameters, `""` for one with no C spelling. */
+export const paramCTypes = (table: TypeTable, fn: ExternalFunction): string[] => {
+  const sig = fn.sig
+  const types: string[] = []
+  let i = 0
+  while (i < sig.paramNames.length && i < sig.paramTypes.length) {
+    types.push(cType(table, sig.paramTypes[i], POS_PARAM, fn.writtenParams.has(sig.paramNames[i])))
+    i = i + 1
+  }
+  return types
 }
 
 /** A pointer type already ends in `*`; every other one needs a space before the name. */

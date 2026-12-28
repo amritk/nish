@@ -37,9 +37,10 @@ import {
   headerEnums,
   headerHandles,
   headerLayouts,
+  HeaderRecord,
   isCKeyword,
   isIncludedName,
-  POS_PARAM,
+  paramCTypes,
   POS_RETURN,
   pushAll,
   sigNameNode,
@@ -707,25 +708,42 @@ const memberName = (fn: ExternalFunction, className: string): string => {
   return freeName(`${name}_`, taken)
 }
 
-/** `::std::int32_t tryPair(::std::string_view name)`: a declaration, and a definition's first line. */
-const heading = (table: TypeTable, fn: ExternalFunction, space: string, name: string): string => {
+/** One parameter of a wrapper: its name, and how it is taken and passed on. */
+class CppParam {
+  name: string
+  way: Crossing
+
+  constructor(name: string, way: Crossing) {
+    this.name = name
+    this.way = way
+  }
+}
+
+/** The parameters a wrapper lists: a method's receiver is the object it is called on. */
+const cppParams = (table: TypeTable, fn: ExternalFunction, space: string): CppParam[] => {
   const sig = fn.sig
   const method = methodOwner(fn) !== null
   const types = paramCTypes(table, fn)
   const names = paramNames(sig.paramNames, types)
-  const params: string[] = []
+  const out: CppParam[] = []
   let i = 0
   while (i < names.length && i < types.length && i < sig.paramTypes.length) {
-    const param = names[i]
-    // A method's receiver is the object it is called on.
     if (i > 0 || !method) {
-      const t = goingIn(table, fn, sig.paramTypes[i], types[i], space).cpp
-      params.push(`${t}${t.endsWith("&") ? "" : spaceAfter(t)}${param}`)
+      out.push(new CppParam(names[i], goingIn(table, fn, sig.paramTypes[i], types[i], space)))
     }
     i = i + 1
   }
+  return out
+}
+
+/** `::std::int32_t tryPair(::std::string_view name)`: a declaration, and a definition's first line. */
+const heading = (table: TypeTable, fn: ExternalFunction, space: string, name: string): string => {
+  const params = cppParams(table, fn, space).map((p): string => {
+    const t = p.way.cpp
+    return `${t}${t.endsWith("&") ? "" : spaceAfter(t)}${p.name}`
+  })
   const ret = returned(table, fn, space)
-  return `${ret}${spaceAfter(ret)}${name}(${params.join(", ")})${method ? " const" : ""}`
+  return `${ret}${spaceAfter(ret)}${name}(${params.join(", ")})${methodOwner(fn) === null ? "" : " const"}`
 }
 
 /** The definition of one wrapper: convert, call the C function, convert back. */
@@ -733,19 +751,12 @@ const wrapper = (table: TypeTable, fn: ExternalFunction, space: string): string[
   const sig = fn.sig
   const owner = methodOwner(fn)
   const ident = cFunctionName(sig.name).ident
-  const types = paramCTypes(table, fn)
-  const names = paramNames(sig.paramNames, types)
   const args: string[] = []
-  let i = 0
-  while (i < names.length && i < types.length && i < sig.paramTypes.length) {
-    const param = names[i]
-    if (i === 0 && owner !== null) {
-      args.push("::nish::detail::need(this->handle_)")
-    } else {
-      const way = goingIn(table, fn, sig.paramTypes[i], types[i], space)
-      args.push(`${way.before}${param}${way.after}`)
-    }
-    i = i + 1
+  if (owner !== null) {
+    args.push("::nish::detail::need(this->handle_)")
+  }
+  for (const p of cppParams(table, fn, space)) {
+    args.push(`${p.way.before}${p.name}${p.way.after}`)
   }
   const call = `::${ident}(${args.join(", ")})`
   const className = owner === null ? "" : cStructName(owner.symbol)
@@ -762,7 +773,7 @@ const wrapper = (table: TypeTable, fn: ExternalFunction, space: string): string[
   const word = table.resultByValue(t)
   const read = word ? "result.as." : "result->"
   const whole = returned(table, fn, space)
-  const bad = comingOut(table, fn, table.errOf(t), cFieldType(table, table.errOf(t)), space)
+  const bad = armOut(table, fn, table.errOf(t), space)
   lines.push(`  const auto result = ${call};`)
   lines.push(`  if (!${word ? "result.ok" : "result->ok"}) {`)
   lines.push(`    return ${whole}(::nish::unexpect, ${bad.before}${read}error${bad.after});`)
@@ -770,12 +781,16 @@ const wrapper = (table: TypeTable, fn: ExternalFunction, space: string): string[
   if (table.okOf(t) === T_VOID) {
     lines.push(`  return ${whole}(::std::in_place);`)
   } else {
-    const good = comingOut(table, fn, table.okOf(t), cFieldType(table, table.okOf(t)), space)
+    const good = armOut(table, fn, table.okOf(t), space)
     lines.push(`  return ${whole}(::std::in_place, ${good.before}${read}value${good.after});`)
   }
   lines.push("}")
   return lines
 }
+
+/** How the value or the error of a `Result`, a field of the C struct, is given back. */
+const armOut = (table: TypeTable, fn: ExternalFunction, t: i32, space: string): Crossing =>
+  comingOut(table, fn, t, cFieldType(table, t), space)
 
 /** The C++ type a wrapper returns. */
 const returned = (table: TypeTable, fn: ExternalFunction, space: string): string => {
@@ -785,21 +800,9 @@ const returned = (table: TypeTable, fn: ExternalFunction, space: string): string
   }
   const ok = table.okOf(t)
   const err = table.errOf(t)
-  const good = ok === T_VOID ? "void" : comingOut(table, fn, ok, cFieldType(table, ok), space).cpp
-  const bad = comingOut(table, fn, err, cFieldType(table, err), space).cpp
+  const good = ok === T_VOID ? "void" : armOut(table, fn, ok, space).cpp
+  const bad = armOut(table, fn, err, space).cpp
   return `::nish::result<${good}, ${bad}>`
-}
-
-/** The C types of the parameters, as `cPrototype` spells them. */
-const paramCTypes = (table: TypeTable, fn: ExternalFunction): string[] => {
-  const sig = fn.sig
-  const types: string[] = []
-  let i = 0
-  while (i < sig.paramNames.length && i < sig.paramTypes.length) {
-    types.push(cType(table, sig.paramTypes[i], POS_PARAM, fn.writtenParams.has(sig.paramNames[i])))
-    i = i + 1
-  }
-  return types
 }
 
 /** The C prototype's parameter names, less the macros only the C++ library brings. */
@@ -811,6 +814,12 @@ const paramNames = (names: string[], types: string[]): string[] => {
   }
   return spelled.map((name): string => (isLibraryMacro(name) ? freeName(`${name}_`, taken) : name))
 }
+
+/** `cpp` through the `::nish` function `helper`, or for `| null` an optional through its `maybe_` one. */
+const converted = (maybe: boolean, cpp: string, helper: string): Crossing =>
+  maybe
+    ? new Crossing(`::std::optional<${cpp}>`, `::nish::maybe_${helper}(`, ")")
+    : new Crossing(cpp, `::nish::${helper}(`, ")")
 
 /** How an argument of type `t`, `c` in the C prototype, is taken and passed on. */
 const goingIn = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, space: string): Crossing => {
@@ -824,16 +833,12 @@ const goingIn = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
       : new Crossing(`${name} &`, "::nish::detail::need(", ".get())")
   }
   if (bare === T_STRING) {
-    return maybe
-      ? new Crossing("::std::optional<::std::string_view>", "::nish::maybe_str(", ")")
-      : new Crossing("::std::string_view", "::nish::str(", ")")
+    return converted(maybe, "::std::string_view", "str")
   }
   // The C header's `const` does not follow a write made once `| null` is ruled out.
   const elem = cppElementOf(table, bare, maybe ? "" : c)
   if (elem.length > 0) {
-    return maybe
-      ? new Crossing(`::std::optional<::nish::span<${elem}>>`, `::nish::maybe_array<${elem}>(`, ")")
-      : new Crossing(`::nish::span<${elem}>`, `::nish::array<${elem}>(`, ")")
+    return converted(maybe, `::nish::span<${elem}>`, `array<${elem}>`)
   }
   return new Crossing(qualified(c), "", "")
 }
@@ -848,15 +853,11 @@ const comingOut = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, sp
     return new Crossing(name, `${name}(`, ")")
   }
   if (bare === T_STRING) {
-    return maybe
-      ? new Crossing("::std::optional<::std::string_view>", "::nish::maybe_text(", ")")
-      : new Crossing("::std::string_view", "::nish::text(", ")")
+    return converted(maybe, "::std::string_view", "text")
   }
   const elem = cppElementOf(table, bare, c)
   if (elem.length > 0) {
-    return maybe
-      ? new Crossing(`::std::optional<::nish::span<${elem}>>`, `::nish::maybe_view<${elem}>(`, ")")
-      : new Crossing(`::nish::span<${elem}>`, `::nish::view<${elem}>(`, ")")
+    return converted(maybe, `::nish::span<${elem}>`, `view<${elem}>`)
   }
   return new Crossing(qualified(c), "", "")
 }
@@ -903,11 +904,11 @@ const isLibraryMacro = (name: string): boolean => {
   return name.length > 1
 }
 
+const isCppLetter = (c: i32): boolean =>
+  (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) || (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z)
+
 const isCppIdentifierByte = (c: i32): boolean =>
-  (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) ||
-  (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z) ||
-  (c >= CHAR_ZERO && c <= CHAR_NINE) ||
-  c === CHAR_UNDERSCORE
+  isCppLetter(c) || (c >= CHAR_ZERO && c <= CHAR_NINE) || c === CHAR_UNDERSCORE
 
 const isCppIdentifier = (name: string): boolean => {
   let i = 0
@@ -925,12 +926,7 @@ const namespaceName = (outFile: string): string => {
   const stem = stripHeaderSuffix(basename(outFile))
   const out = new StringBuilder()
   // C++ reserves a global name that starts with `_`.
-  const first = stem.length > 0 ? stem.charCodeAt(0) : CHAR_UNDERSCORE
-  if (
-    !isCppIdentifierByte(first) ||
-    first === CHAR_UNDERSCORE ||
-    (first >= CHAR_ZERO && first <= CHAR_NINE)
-  ) {
+  if (stem.length === 0 || !isCppLetter(stem.charCodeAt(0))) {
     out.add("n")
   }
   let i = 0
@@ -981,8 +977,9 @@ class GlobalName {
 export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
   const file = basename(compilation.opts.emitHpp)
   const space = namespaceName(file)
+  const handles = headerHandles(compilation, fns)
   let ok = true
-  for (const g of globalNames(compilation, fns)) {
+  for (const g of globalNames(compilation, fns, handles)) {
     let why = ""
     let fix = "rename it"
     if (g.ident === space) {
@@ -997,7 +994,7 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
       ok = false
     }
   }
-  for (const h of headerHandles(compilation, fns)) {
+  for (const h of handles) {
     const at = h.info.decl.children[0]
     if (isWrapperMember(h.info.symbol)) {
       const why = `every handle's class has a member \`${h.info.name}\``
@@ -1012,7 +1009,11 @@ export const acceptsHpp = (compilation: Compilation, fns: ExternalFunction[]): b
 const isWrapperMember = (symbol: string): boolean => handleMembers().indexOf(cStructName(symbol)) >= 0
 
 /** Every name the C header declares at file scope. */
-const globalNames = (compilation: Compilation, fns: ExternalFunction[]): GlobalName[] => {
+const globalNames = (
+  compilation: Compilation,
+  fns: ExternalFunction[],
+  handles: HeaderRecord[]
+): GlobalName[] => {
   const table = compilation.table
   const out: GlobalName[] = []
   const declared = fns.filter((fn) => declaredInC(table, fn))
@@ -1036,7 +1037,6 @@ const globalNames = (compilation: Compilation, fns: ExternalFunction[]): GlobalN
       out.push(new GlobalName(unit, info.decl.children[0], cStructName(info.symbol), info.name))
     }
   }
-  const handles = headerHandles(compilation, fns)
   const frees = handles.map((h) => cFunctionName(handleFreeSymbol(h.info)).ident)
   i = 0
   while (i < handles.length && i < frees.length) {
