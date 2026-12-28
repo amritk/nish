@@ -3983,6 +3983,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
     canvas.focus?.({ preventScroll: true });
+    // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
     input.pointerDown(e);
   });
@@ -3999,7 +4000,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
   look.listen(on);
-  // Last, since its fullscreen request uses a gesture up.
+  // Last, for that fullscreen request.
   screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
