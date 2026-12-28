@@ -751,14 +751,9 @@ const wrapper = (table: TypeTable, fn: ExternalFunction, space: string): string[
   const sig = fn.sig
   const owner = methodOwner(fn)
   const ident = cFunctionName(sig.name).ident
-  const args: string[] = []
-  if (owner !== null) {
-    args.push("::nish::detail::need(this->handle_)")
-  }
-  for (const p of cppParams(table, fn, space)) {
-    args.push(`${p.way.before}${p.name}${p.way.after}`)
-  }
-  const call = `::${ident}(${args.join(", ")})`
+  const given = cppParams(table, fn, space).map((p): string => `${p.way.before}${p.name}${p.way.after}`)
+  const own = owner === null ? "" : `::nish::detail::need(this->handle_)${given.length === 0 ? "" : ", "}`
+  const call = `::${ident}(${own}${given.join(", ")})`
   const className = owner === null ? "" : cStructName(owner.symbol)
   const name = owner === null ? ident : `${className}::${memberName(fn, className)}`
   const lines: string[] = []
