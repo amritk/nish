@@ -55,6 +55,14 @@ export const PARTS = [
     beforeStep: (pump) => pump.beforeStep(),
     close: (pump) => pump.close(),
   },
+  {
+    // nish/host/save: one text kept in the browser's storage.
+    key: "SAVE_CTRL",
+    option: "save",
+    load: () => import("./page-save.mjs").then((file) => file.attachSave),
+    afterStep: (pump) => pump.afterStep(),
+    close: (pump) => pump.close(),
+  },
 ];
 
 /**
