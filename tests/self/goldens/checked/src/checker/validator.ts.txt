@@ -95,14 +95,22 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -4273,6 +4281,7 @@ import LANGUAGE from "../driver/branding" -> const LANGUAGE
 import CheckContext from "./context" -> struct CheckContext
 import Edit from "../diagnostics/diagnostics" -> struct Edit
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
+import isStore from "../codegen/util" -> function @isStore
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import isIteratorMethod from "../features/parallel/parallel" -> function @isIteratorMethod
 import isThreadsSource from "../features/parallel/parallel" -> function @isThreadsSource
@@ -4324,13 +4333,14 @@ function isShapeMutation(member: string): boolean -> @isShapeMutation
   stackSites=0 stackLocals=0
 function isNumericIndexShape(expr: Node): boolean -> @isNumericIndexShape
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isNumericIndexShape nish_panic_index nish_str_eq
-  pointer expr: size=40 writesThrough=false captured=false
+  calls: isNumericIndexShape isStore nish_panic_index nish_str_eq
+  pointer expr: size=40 writesThrough=false captured=false passedTo=isStore#0
   stackSites=0 stackLocals=0
-  callee +0:14 isNumericIndexShape -> @isNumericIndexShape
-  callee +3:16 isNumericIndexShape -> @isNumericIndexShape
-  callee +20:16 isNumericIndexShape -> @isNumericIndexShape
-  callee +20:57 isNumericIndexShape -> @isNumericIndexShape
+  callee +0:7 isStore -> @isStore
+  callee +15:14 isNumericIndexShape -> @isNumericIndexShape
+  callee +18:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +35:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +35:57 isNumericIndexShape -> @isNumericIndexShape
 function validate(ctx: CheckContext, node: Node): void -> @validate [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via visit

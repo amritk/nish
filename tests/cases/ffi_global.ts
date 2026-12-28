@@ -54,8 +54,10 @@ export const run = (): i32 => {
   console.log(`counter ${before} then ${counter}, limit ${limit}, shadowed ${shadow(1)}`)
   counter = 5
   counter += limit
-  const old = counter++
-  const now = --counter
+  const old = counter
+  counter++
+  --counter
+  const now = counter
   counter *= 2
   console.log(`old ${old}, now ${now}, in C ${counterInC()}`)
   flags |= 0x30

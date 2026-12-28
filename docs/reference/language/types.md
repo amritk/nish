@@ -657,12 +657,11 @@ A narrowing ends at any assignment to the variable (`cur = cur.next` reads
 the narrowed `cur` on the right and then drops it) and before a loop whose
 body, condition, or update assigns the variable, because the second
 iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-`reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-`&&` or `||` chain the same holds operand by operand: an operand that
-assigns the variable ends its narrowing for every operand after it and for
-the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-is refused, and a test after the assignment narrows again
-(`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+`reject_null_narrowing_leaks` for a use after the guarded block). Inside
+the guarded block the same holds statement by statement: after
+`if (p !== null) { p = null`, a test that reads `p.v` is refused, and a new
+test of `p` narrows it again
+(`tests/cases/reject_null_narrowing_assigned_in_chain`).
 Constants and parameters keep their narrowing for the whole region.
 Property paths are not narrowed: `if (n.next !== null) n.next.v` is
 rejected; copy into a local first *(CLI only)*.
@@ -917,9 +916,8 @@ declared (`tests/cases/union_narrowing_join`; `reject_union_narrow_or_if`,
 `reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
 `reject_enum_narrow_and_false`).
 
-The test may read the variable through an assignment, which answers the
-value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
-`(k = next()) === Kind.A` narrows an enum `k`
+A variable stored on the line before the test narrows as any other does:
+`t = next()`, then `t.kind === Kind.Square`
 (`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
 `reject_enum_narrow_assign`).
 
@@ -1257,11 +1255,6 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
 **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
 loop, not followed through it.
-
-**A store inside an expression.** An assignment that is an argument,
-`keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
-inner store of a chain, `k = j = Kind.C`, rather than a statement of its
-own.
 
 **A value the pass cannot read.** A store of a field or a method call
 read through anything but `this`, a local or parameter the loop does not

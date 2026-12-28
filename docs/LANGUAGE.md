@@ -783,12 +783,11 @@ value, so nothing is boxed; `null` takes its type from context. A
   the narrowed `cur` on the right and then drops it) and before a loop whose
   body, condition, or update assigns the variable, because the second
   iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-  `reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-  `&&` or `||` chain the same holds operand by operand: an operand that
-  assigns the variable ends its narrowing for every operand after it and for
-  the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-  is refused, and a test after the assignment narrows again
-  (`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+  `reject_null_narrowing_leaks` for a use after the guarded block). Inside
+  the guarded block the same holds statement by statement: after
+  `if (p !== null) { p = null`, a test that reads `p.v` is refused, and a new
+  test of `p` narrows it again
+  (`tests/cases/reject_null_narrowing_assigned_in_chain`).
   Constants and parameters keep their narrowing for the whole region.
   Property paths are not narrowed: `if (n.next !== null) n.next.v` is
   rejected; copy into a local first *(CLI only)*.
@@ -1030,9 +1029,8 @@ const area = (s: Shape): i32 => {
   `reject_enum_narrow_or_if`, `reject_enum_narrow_or_ternary`,
   `reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
   `reject_enum_narrow_and_false`).
-- The test may read the variable through an assignment, which answers the
-  value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
-  `(k = next()) === Kind.A` narrows an enum `k`
+- A variable stored on the line before the test narrows as any other does:
+  `t = next()`, then `t.kind === Kind.Square`
   (`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
   `reject_enum_narrow_assign`).
 - The variable is a parameter or a `let` or `const` local; a narrowed `const`
@@ -1351,10 +1349,6 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
 - **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
   loop, not followed through it.
-- **A store inside an expression.** An assignment that is an argument,
-  `keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
-  inner store of a chain, `k = j = Kind.C`, rather than a statement of its
-  own.
 - **A value the pass cannot read.** A store of a field or a method call
   read through anything but `this`, a local or parameter the loop does not
   declare, or a field of one — an element, `j = gs[0].b` or
@@ -1569,8 +1563,8 @@ and hold after an `if` whose other branch cannot fall through:
 | `r.isOk() ? a : b` | in `a` (and in `b` for `isErr()`) |
 
 A field or element holding a `Result` is not narrowed; bind it to a local
-first, exactly as for a nullable. An assignment inside an `&&` or `||` chain
-ends the narrowing for the operands after it, as for a nullable
+first, exactly as for a nullable. An assignment to the variable ends the
+narrowing for what comes after it, as for a nullable
 (`tests/cases/reject_result_narrowing_assigned_in_chain`).
 
 **A proof stays with its variable.** What a test proved is seen only by a
@@ -4066,7 +4060,7 @@ export const main = (): i32 => {
   read through `this`, and the result of a generic call that returns its
   argument (`reject_generic_member_through_local`); a field of `new Box<T>(t)`,
   an element of `[t]` (`reject_generic_member_through_expression`); and a
-  `Result<T, E>`'s `value`, `pop()` on a `T[]`, an assignment's value and `this`
+  `Result<T, E>`'s `value`, `pop()` on a `T[]` and `this`
   copied into a local (`reject_generic_member_through_payload`). What decides it is where
   the value came from, never its type — at `T = Point` a `T` and a `Point` are
   one type, and only the `T` is refused
@@ -4537,8 +4531,12 @@ export const main = (): i32 => {
   `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
   (NL2760, `reject_fnref_arg_element_nullable`,
   `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
-  later argument of the same call assigns is refused, since the call reads it
-  after its arguments where JavaScript reads it before them:
+  statement inside an arrow in a later argument of the same call assigns is
+  refused, since the call reads it
+  after its arguments where JavaScript reads it before them. Passing a `const`
+  instead settles the read and not the store, because an arrow argument never
+  assigns a local of the function it is written in: the assignment moves
+  before or after the call:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
   (NL2761, `reject_fnarg_ref_assigned_later`). A reference of
   another signature is refused as any other function argument is (NL2340,
@@ -4815,9 +4813,8 @@ export const main = (): void => {
   `Result<T, F>`, including through a generic's type parameter — is refused,
   `` `Result<(i32) => i32, string>` cannot hold a function reference in an arm: ... ``
   (NL2762, `reject_fnref_result`, `reject_fnref_result_generic`); an array of references in an arm holds the
-  element place and compiles (`fnref_result_array`). An assignment used as a value,
-  `k((r = inc))`, stores into its target and hands the same function on
-  (`fnref_assign_value`). A set past
+  element place and compiles (`fnref_result_array`). A local assigned a function
+  hands the same one on wherever it is read next (`fnref_assign_value`). A set past
   eight members is warning NL9017, a choice at run time where a direct call
   makes none (`tests/wordings/nl9017_fnref_wide_set`): when each member is
   called with the reference's own arguments, the dispatcher loads it from a
@@ -5356,7 +5353,7 @@ const serveOne = async (fd: i32): Promise<void> => {
   (NL2954, `reject_async_outcome_condition`, `reject_async_outcome_not`,
   `reject_async_outcome_and`).
 - **`WaitOutcome` comes from `nish:async`.** The library module that declares
-  it, `nish/async`, is not written in an import (NL2953, `reject_async_std_spelling`).
+  it, `nish/async`, is not written in an import (NL2955, `reject_async_std_spelling`).
 - **The cancellation calls are plain calls**, written anywhere, the task's
   handle an `i64`: `` `cancel` from `nish:async` takes one `i64`, a task's
   handle from `taskId()` `` (NL2693, `reject_async_cancel_argument`).
@@ -6924,13 +6921,13 @@ export const main = (): i32 => {
   array's `length` stays unproven and is refused (`atomic_index_no_lower`,
   `atomic_index_no_upper`, `atomic_index_other_length`, and
   `atomic_index_unproven` with no guard at all). The index is judged as it
-  stands once it is evaluated, before the later arguments run, so a later
-  argument that rebinds it proves nothing (`atomic_index_later_arg`). The
+  stands once it is evaluated, before the later arguments run. No later argument
+  can rebind it, because an assignment is not a value (`atomic_index_later_arg`,
+  `atomic_index_later_write`). The
   method checks it in its body, after every argument has run, so what that
   check passes on is known only past the call: a later argument's `x[i]`
   learns nothing from it (`atomic_index_later_read`), and the call leaves
-  `0 <= i < a.length` behind only when no later argument assigns or calls
-  anything. Rebinding `a` after the guard drops its facts, as for an array
+  `0 <= i < a.length` behind only when no later argument calls anything. Rebinding `a` after the guard drops its facts, as for an array
   (`atomic_index_rebound`). The
   method itself still lists its own `index` site, at its declaration, since
   its body is the check; a caller does not inherit it (`callerProven`), so
@@ -10360,10 +10357,10 @@ Rules (`src/checker/hygiene.ts`):
   `for...of` binding included, that nothing reads is
   `` `x` is declared but never read `` (`reject_unread_local`,
   `reject_unread_for_of`). Storing into a local is not reading it: `n++` or
-  `n += 1` on a line of its own, or as a `for` loop's step, writes `n` and
+  `n += 1`, a line of its own or a `for` loop's step, writes `n` and
   uses nothing, so a counter nothing reports is
   `` `n` is assigned but its value is never read ``
-  (`reject_unread_local_written`); `const m = n++` reads it. A capture by an
+  (`reject_unread_local_written`). A capture by an
   arrow is a read. A lone name on its own line, `x;`, is not a read
   (`reject_unread_lone_name`). A name that starts with `_` is never reported,
   which is how a loop that only counts its turns is written:
@@ -10507,10 +10504,10 @@ under [Semantics decisions](#semantics-decisions).
 | `c ? a : b` | `boolean`, two of one type | that type |
 | `a ?? d` | a `Map.get` result | `V` |
 | `a ?? d` | a `T \| null` | `T` or `T \| null` |
-| `x = e` | a mutable target | the target's type |
-| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | the target's type |
-| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | the target's type |
-| `++x --x x++ x--` | numeric mutable local | new / old value |
+| `x = e` | a mutable target | nothing: [a statement](#an-assignment-is-a-statement-not-a-value) |
+| `x op= e` (`+= -= *= /= %=`) | a numeric mutable target | nothing: a statement |
+| `x op= e` (`&= \|= ^= <<= >>= >>>=`) | an integer mutable target | nothing: a statement |
+| `++x --x x++ x--` | numeric mutable local | nothing: a statement |
 | `,` | forbidden | – |
 | `a?.b ?? d`, `a?.m() ?? d` | a `T \| null` chain | the last link's type |
 | `await f(x)` | a direct `async` call | the call's `T` |
@@ -10676,8 +10673,8 @@ is evaluated exactly once.
   `reject_arr_element_bitwise_f64`;
   `tests/differential/corpus/bit_compound_target`
 
-**`++x --x x++ x--`** work on a numeric mutable local only, and give the new
-/ old value.
+**`++x --x x++ x--`** work on a numeric mutable local only, and are statements:
+neither form gives a value, so the two spellings mean the same.
 
 - *Lowering:* load, `add 1`, store.
 - *Tests:* `cf_incdec`; `reject_cf_incdec_param`, `reject_cls_field_incdec`
@@ -10724,6 +10721,42 @@ the validator ([Forbidden constructs](#expressions-1)).
 **`+x`** is not supported.
 
 - *Tests:* `Unsupported unary operator` *(CLI only)*
+
+### An assignment is a statement, not a value
+
+An assignment, a compound assignment, `++` and `--` store and give nothing
+back. Each stands as an expression statement, or as the whole initializer or
+incrementor of a `for` header; read anywhere else it is refused in both
+dialects: `` `a = ...` is a statement, not a value: … `` (NL2953). So `=`
+where `===` was meant, a chained assignment and a store inside a condition do
+not compile. The message ends with the rewrite for the place the store is in:
+
+| Refused | Written instead |
+| --- | --- |
+| `if ((a = next()) === 0)` | `a = next()` on the line above, then `if (a === 0)` |
+| `if (ok && (a = next()) === 0)`, and to the right of `\|\|`, `??` or `?` | an `if` nested in the first, because the line above would always store |
+| `else if ((a = next()) === 0)` | `else { a = next(); if (a === 0) … }` |
+| `while ((line = read()) !== null)` | `for (let line = read(); line !== null; line = read())` |
+| `while (n-- > 0)` | `while (n > 0) { n--; … }`, which leaves `n` at 0 after the loop, not one past it |
+| `while (i++ < 3)` | `while (true)`, then `const old = i`, `i++`, and a `break` where the test of `old` fails |
+| any other store in a loop's condition | `while (true)`, the store on a line of its own, and a `break` where the test fails: at the top of the body, or for a `do` at its end and before each `continue` |
+| `a = b = 1` | `b = 1` and then `a = b` |
+| `const id = next++`, `s.charCodeAt(i++)` | `const old = next` and `next++` above the statement, and `old` in it |
+| `if (a = b)` | `a === b` to compare, or `a = b` on the line above to assign |
+| `(x) => (x.done = true)` | a block body, `(x) => { x.done = true }` |
+
+Parentheses are looked through: `(n = 2);` and `for ((n = 0); n < 3; (n++))`
+compile. Only the outermost store of a `for` header is a statement, so
+`for (i = k = 0; …; i = k += 1)` is refused twice. A concise arrow body is a
+value even where its type is `void`, so the rule never depends on a type. A
+parenthesised destructuring assignment keeps its own refusal, NL2773.
+
+- *Lowering:* a store lowers to its `load`, arithmetic and `store`; nothing
+  reads the result.
+- *Tests:* `assign_statement`; `reject_assign_value`,
+  `reject_assign_value_compat`, `reject_assign_value_skipped`,
+  `reject_assign_value_compare`, `reject_assign_value_arrow`,
+  `reject_assign_value_step`
 
 ### Checked integer division
 
@@ -11037,23 +11070,22 @@ that, for a local and a path alike:
 
   - in `a && b` and `a || b`, `a`'s facts are proved before `b` runs, so they
     reach the code the condition guards only if nothing `b` does can undo
-    them. A call, an assignment or a field store in `b` drops them by the
-    rules below, and `i < xs.length && xs.pop() > 0` proves nothing about
-    `xs[i]` (`arr_bounds_cond_effect`, `arr_bounds_cond_assign`, and the path
+    them. A call in `b` drops them by the rules below, and
+    `i < xs.length && xs.pop() > 0` proves nothing about
+    `xs[i]` (`arr_bounds_cond_effect`, and the path
     forms `arr_path_cond_*`: a call, a store, a root reassignment, `||`, a
-    ternary, a `while`, a string path, a generic class and f64 mode);
+    ternary, a `while`, a string path, a generic class and f64 mode). A store
+    between the test and the index drops them too (`arr_bounds_cond_assign`);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
     `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
-    only if `v` leaves alone `a`, every local the index reads and any length it
-    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
-    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
-    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    only if `v` leaves alone `a` and any length the index is taken from:
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keeps
+    its check (`arr_index_bitwise_rebound`). A callee known only to read `xs`
+    leaves it proven. `v` cannot store into a local the index reads: a value
+    that is a store is refused (`arr_bounds_store_rhs`,
     `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
-    the last one proven. A field store evaluates its receiver before
-    its value, and `g.hs[i].n = (i = 0)` is judged that way round
-    (`arr_path_store_rhs_field`);
+    `arr_path_store_rhs_compound`, `arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
     body *and* from every `continue`, so they are judged against what holds
     on all of those edges: a `continue` branch that rebinds the array, moves
@@ -11145,8 +11177,8 @@ A function every call to which the compiler can see is **entered with what
 every call site proves** about its parameters: a floor and an upper bound of
 an integer parameter, and length facts about a holder read off a parameter or
 `this` — `this.v.length >= 6`, `i < this.v.length`. Each site is judged once
-its arguments have run, a fact about the local an argument named is carried
-only while no later argument writes it (`arr_range_call_arg_rebind`), and an
+its arguments have run, none of which can store into a local another one named
+(`arr_range_call_arg_rebind`), and an
 argument handed to a parameter of a different integer type carries nothing.
 The sites are joined — the weaker floor, the higher bound, the shorter
 length, a relation only where every site states it
@@ -11186,17 +11218,16 @@ is an index outside the "numeric-shaped" forms listed under
 use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
 the same expression bound to a local does, and a mask or a shift that bounds the
 index drops the check as it does there (`arr_index_bitwise`). An index that is
-a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
-`Element access requires a numeric index` *(CLI only)*, and so is one with such
-an operand to a binary operator or `~` (`reject_index_assignment`, and its
-`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
-operand of a unary `-` and a call's arguments are not looked into, so
-`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
-it needs `--allow-panics`. The array is read before the index, and a
+a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with a
+conditional as an operand to a binary operator or `~`
+(`reject_index_assignment_conditional`). A write in an index, `a[k = 1]`,
+`a[k++]` or `a[--k]`, is a store read as a value, NL2953
+(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`
+and `_not` forms). The array is read before the index, and a
 call in the index that may replace the array keeps the check. `a[i] = v` reads
-both before `v` and checks after it, so a call or a write in `v` that may change
-what was read keeps the check too (`arr_index_bitwise_rebound`,
-`arr_index_bitwise_rewritten`).
+both before `v` and checks after it, so a call in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`).
 
 ### Array literals
 
@@ -12774,12 +12805,9 @@ path by path rather than counted, because "wiped on one arm of an `if`" is not
     other use of it leaves a second name. Reading an integer element or field,
     `.length`, an array method on it, `===`, iterating over it, `wipe`, and
     handing it to a builtin, or to a function or method the whole-program
-    facts say keeps nothing of it, are all such uses. An initialiser, an
-    assignment's value, a field or element store, a literal's element, a
-    ternary arm, either side of `??`, the argument of `Ok` or `Err`, an
-    assignment to it used as a value (`alias = raw = [1]`, `xs.push(raw =
-    [1])`; one whose value is dropped, as a statement or in a `for` header,
-    is not), a later declarator of the same statement, a `return`, an argument of a method of
+    facts say keeps nothing of it, are all such uses. An initialiser, the
+    right-hand side of an assignment, a field or element store, a literal's element, a
+    ternary arm, either side of `??`, the argument of `Ok` or `Err`, a later declarator of the same statement, a `return`, an argument of a method of
     another value (`rows.push(raw)`, `m.set(k, raw)`), a read by an arrow
     that captures it (a data-parallel body or a spawned task), and a function or constructor
     that keeps it each leave one.
@@ -15602,14 +15630,13 @@ swaps them into order, as JavaScript does, so it never panics.
   that removes a bounds check ([Element access](#element-access)), and a
   literal `0` is proven for every string, since none has a negative length.
   Each bound is proven against the facts that hold **where that
-  bound is evaluated** — the arguments run left to right and the receiver's
-  length is read before either of them, so an assignment in argument 1
-  cannot prove argument 0 and an argument that rebinds the receiver takes the
-  proof with it (`perf_clamp_order`, `perf_clamp_rebind`). A bound it could
+  bound is evaluated**, and no argument can store into a local that the
+  receiver or another bound reads (`perf_clamp_order`, `perf_clamp_rebind`).
+  A bound it could
   not prove keeps the clamp and is reported by the performance warning
   below.
 - *Tests:* `str_bytes`, `perf_clamp_quiet`, `perf_clamp_order`,
-  `perf_clamp_rebind`; `reject_str_substring_arity`.
+  `reject_str_substring_arity`.
 
 **`s.slice(start, end)`** does not clamp: `start` and `end` must satisfy
 `0 <= start <= end <= s.length` and anything else **panics** with
@@ -16405,11 +16432,10 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   (`map_fused_this_field`, `map_fused_literal_key`). Between the probe and the
   write — inside the value, and between the `has` and the branch's first
   statement — there is no call of any kind, no `new`, array or object literal,
-  template literal or string `+`, and no assignment, `++`, `--` or compound
-  assignment; `&&`, `||`, `??` and the ternary may stay, and a `??` default
+  template literal or string `+`; `&&`, `||`, `??` and the ternary may stay, and a `??` default
   still runs only where the key is missing. A pattern outside these rules is
   not an error: it compiles as the separate calls it is, one probe each, and
-  prints what they print (`map_fused_no_call`, `map_fused_no_assign`,
+  prints what they print (`map_fused_no_call`,
   `map_fused_no_key_spelling`, `map_fused_no_element_receiver`,
   `map_fused_no_template`, `map_fused_no_statement_before`). The places are
   compared, not what they hold, so an alias of the receiver is not fused
@@ -18582,9 +18608,7 @@ keeps the values stored:
   runs, after a join could have released it.
 
 Only a `string` or a `string | null` is carried this way. An array or an object
-holds pointers of its own, which no caller follows a level further down. Only a
-store that is its own statement is carried: an assignment's value is its
-right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+holds pointers of its own, which no caller follows a level further down.
 
 Inside the function the value is still in memory. A loop whose pass stores into
 an `xs` declared outside it gets no pass scope, and a `using a = arena()` block
@@ -20463,7 +20487,7 @@ are not all in `[0, length)`; and the second check of a compound store
   local after the guard drops what it proved.
 
   Every bound is a literal, a constant, a local, a `.length`, or a sum or
-  difference of them, and no later argument assigns or calls anything but a
+  difference of them, and no later argument calls anything but a
   builtin integer conversion, since the check reads the length after every
   argument has run. A proven check is left out of the IR, but for an array's
   `slice`, whose check `std/array.ts` still makes and its caller does not follow
@@ -20775,8 +20799,7 @@ and its check is followed as any call's is
   `readonly` (`fault_contract_literal_object`; `fault_contract_literal_mutable`
   stays unproven). The run follows Nish's own semantics on `i32`, `i64`,
   `boolean` and `string` values, string `.length` and `.charCodeAt(i)` and
-  template text included (a compound assignment reads its target before its
-  right side runs, `fault_contract_literal_order`), and answers *unknown*, which
+  template text included, and answers *unknown*, which
   proves nothing, on an overflow (`fault_contract_literal_overflow`, and
   `fault_contract_literal_wide` for an `i64` past what the run computes
   exactly), a division by zero (`fault_contract_literal_divide`), a shift past
@@ -21593,8 +21616,7 @@ strict dialect has none to give it. A chain that is a statement of its own,
 does nothing from the first one that is `null` or `undefined`, as in Node: the
 arguments of a call it skips are not evaluated
 (`tests/cases/compat_optional_chain_statement`, refused in the strict dialect as
-`reject_optional_chain_statement`), so an enum value one of them assigns is,
-after the call, one the variable may or may not hold, as `?:` has it
+`reject_optional_chain_statement`). None of them can be an assignment
 (`tests/link/compat_optional_skipped_enum`).
 
 `?.[i]` is admitted inside a chain that a member, a method call or a `??`

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 945 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 946 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -14362,12 +14362,16 @@ type F = (x: i32) => i32;
 const sq = (x: i32): i32 => x * x;
 const inc = (x: i32): i32 => x + 1;
 
-const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
-const k = (f: F): i32 => f(1);
+const apply = (f: (x: i32) => i32, before: () => void): i32 => {
+  before();
+  return f(1);
+};
 
 export const main = (): i32 => {
   let h: F = sq;
-  return apply(h, k((h = inc)));
+  return apply(h, () => {
+    h = inc;
+  });
 };
 ```
 
@@ -17603,7 +17607,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`: import `WaitOutcome` from `
+` is a statement, not a value: …
 ```
 
 ## NL2954
@@ -17612,4 +17616,12 @@ The message of an error contains:
 
 ```log
 A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2955
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
 ```

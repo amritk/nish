@@ -1,4 +1,4 @@
-// `std/async.ts` is the builtin module `nish:async`, imported by that one name (NL2953).
+// `std/async.ts` is the builtin module `nish:async`, imported by that one name (NL2955).
 import { WaitOutcome } from "nish/async"
 
 const isReady = (outcome: WaitOutcome): boolean => outcome === WaitOutcome.Ready

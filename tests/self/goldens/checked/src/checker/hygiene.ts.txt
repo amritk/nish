@@ -45,6 +45,22 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasNameBeside$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @hasNameBeside$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.18.callsBefore$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: callsBefore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @callsBefore$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -171,14 +187,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: writesLocalIn$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4275,6 +4283,7 @@ import bindsHiddenReceiver from "../syntax/nodes" -> function @bindsHiddenReceiv
 import FLAG_USING from "../syntax/nodes" -> const FLAG_USING
 import isPatternName from "../syntax/nodes" -> function @isPatternName
 import Node from "../syntax/nodes" -> struct Node
+import isStore from "../codegen/util" -> function @isStore
 import CheckedProgram from "./program" -> struct CheckedProgram
 import Local from "./symbols" -> struct Local
 import sourceLocal from "./symbols" -> function @sourceLocal
@@ -4364,41 +4373,25 @@ function declaredIndex(declared: Declared[], local: Local | null): i32 -> @decla
   local +0:9 source: Local | null (const)
   callee +0:18 sourceLocal -> @sourceLocal
   local +4:7 i: i32 (let)
-function isStoreOperator(op: string): boolean -> @isStoreOperator
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  stackSites=0 stackLocals=0
-function isStepOperator(node: Node): boolean -> @isStepOperator
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function markUse(program: CheckedProgram, node: Node, declared: Declared[], valueUsed: boolean, skip: Node[]): void -> @markUse
+function markUse(program: CheckedProgram, node: Node, declared: Declared[], skip: Node[]): void -> @markUse
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: valueUsed
-  calls: declaredIndex isStepOperator isStoreOperator markUse nish_panic_index nish_panic_overflow nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false passedTo=markUse#0 markUse#0 markUse#0 markUse#0 markUse#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=isStepOperator#0
-  pointer declared: size=0 writesThrough=true captured=false passedTo=declaredIndex#0 markUse#2 markUse#2 markUse#2 declaredIndex#0 markUse#2 markUse#2
-  pointer skip: size=0 writesThrough=false captured=false passedTo=markUse#4 markUse#4 markUse#4 markUse#4 markUse#4
+  calls: declaredIndex isStore markUse nish_panic_index
+  pointer program: size=1152 writesThrough=false captured=false passedTo=markUse#0 markUse#0 markUse#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=isStore#0
+  pointer declared: size=0 writesThrough=true captured=false passedTo=declaredIndex#0 markUse#2 declaredIndex#0 markUse#2 markUse#2
+  pointer skip: size=0 writesThrough=false captured=false passedTo=markUse#3 markUse#3 markUse#3
   stackSites=0 stackLocals=0
   local -8:14 s: Node (const)
   local -2:11 at: i32 (const)
   callee -2:16 declaredIndex -> @declaredIndex
   callee +8:7 markUse -> @markUse
-  local +13:9 index: i32 (let)
-  local +14:16 child: Node (const)
-  callee +15:7 markUse -> @markUse
-  callee +21:5 markUse -> @markUse
-  local +24:9 stores: boolean (const)
-  callee +24:52 isStoreOperator -> @isStoreOperator
-  callee +24:83 isStepOperator -> @isStepOperator
-  local +26:11 at: i32 (const)
-  callee +26:16 declaredIndex -> @declaredIndex
-  callee +35:7 markUse -> @markUse
-  local +39:14 child: Node (const)
-  callee +40:5 markUse -> @markUse
+  callee +12:7 isStore -> @isStore
+  local +13:11 at: i32 (const)
+  callee +13:16 declaredIndex -> @declaredIndex
+  callee +18:7 markUse -> @markUse
+  local +22:14 child: Node (const)
+  callee +23:5 markUse -> @markUse
 function reportUnread(ctx: CheckContext, body: Node, d: Declared): void -> @reportUnread
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding
@@ -4532,12 +4525,12 @@ function hygieneUnwrap(node: Node): Node -> @hygieneUnwrap
   local +0:7 at: Node (let)
 function isPure(node: Node): boolean -> @isPure
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isPure isStoreOperator nish_panic_index nish_str_eq
-  pointer node: size=40 writesThrough=false captured=false
+  calls: isPure isStore nish_panic_index nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false passedTo=isStore#0
   stackSites=0 stackLocals=0
-  callee +0:15 isStoreOperator -> @isStoreOperator
-  callee +0:45 isPure -> @isPure
-  callee +0:73 isPure -> @isPure
+  callee +0:15 isStore -> @isStore
+  callee +0:32 isPure -> @isPure
+  callee +0:60 isPure -> @isPure
   callee +4:9 isPure -> @isPure
   callee +9:14 isPure -> @isPure
   local +14:18 child: Node (const)
@@ -4589,11 +4582,11 @@ function isFloating(ctx: CheckContext, node: Node): boolean -> @isFloating
   callee +1:46 TypeTable.isVector -> @TypeTable.isVector
 function checkSameOperands(ctx: CheckContext, scope: HygieneScope, node: Node, statement: Node | null, deletable: boolean): void -> @checkSameOperands
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via holdFinding
-  calls: CheckContext.deleteStatement CheckContext.edit CheckContext.textOf deletionApplies holdFinding isFloating nish_panic_index nish_str_concat nish_str_eq sameValue
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0 holdFinding#0 CheckContext.edit#0 CheckContext.textOf#0 CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
+  sharedWrite: via deletionApplies
+  calls: CheckContext.deleteStatement CheckContext.textOf deletionApplies holdFinding isFloating nish_panic_index nish_str_concat nish_str_eq sameValue
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
   pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1 holdFinding#1 holdFinding#1 holdFinding#1 CheckContext.textOf#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1 holdFinding#1 holdFinding#1 CheckContext.textOf#1
   pointer statement: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
@@ -4603,22 +4596,19 @@ function checkSameOperands(ctx: CheckContext, scope: HygieneScope, node: Node, s
   local +10:13 message: string (const)
   callee +10:28 CheckContext.textOf -> @CheckContext.textOf
   callee +10:60 CheckContext.textOf -> @CheckContext.textOf
-  callee +12:9 holdFinding -> @holdFinding
-  callee +12:42 CheckContext.edit -> @CheckContext.edit
-  callee +12:73 CheckContext.textOf -> @CheckContext.textOf
-  local +15:13 deletion: Edit[] (const)
-  callee +15:45 CheckContext.deleteStatement -> @CheckContext.deleteStatement
-  local +16:13 applies: boolean (const)
-  callee +16:36 deletionApplies -> @deletionApplies
-  callee +17:7 holdFinding -> @holdFinding
-  local +21:9 ordered: boolean (const)
-  local +22:9 comparison: boolean (const)
-  local +24:9 other: boolean (const)
-  callee +36:8 sameValue -> @sameValue
-  callee +39:19 isFloating -> @isFloating
-  callee +42:3 holdFinding -> @holdFinding
-  callee +45:41 CheckContext.textOf -> @CheckContext.textOf
-  callee +45:69 CheckContext.textOf -> @CheckContext.textOf
+  local +11:13 deletion: Edit[] (const)
+  callee +11:67 CheckContext.deleteStatement -> @CheckContext.deleteStatement
+  local +12:13 applies: boolean (const)
+  callee +12:58 deletionApplies -> @deletionApplies
+  callee +13:7 holdFinding -> @holdFinding
+  local +17:9 ordered: boolean (const)
+  local +18:9 comparison: boolean (const)
+  local +20:9 other: boolean (const)
+  callee +32:8 sameValue -> @sameValue
+  callee +35:19 isFloating -> @isFloating
+  callee +38:3 holdFinding -> @holdFinding
+  callee +41:41 CheckContext.textOf -> @CheckContext.textOf
+  callee +41:69 CheckContext.textOf -> @CheckContext.textOf
 function checkRepeatedCondition(ctx: CheckContext, node: Node): void -> @checkRepeatedCondition
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding

@@ -334,43 +334,45 @@ entry:
   %1 = add nsw i32 %n, 1
   %2 = call %union.tagged* @pick(i32 %1)
   store %union.tagged* %2, %union.tagged** %t.addr, align 8
-  %3 = getelementptr inbounds %union.tagged, %union.tagged* %2, i32 0, i32 0
-  %4 = load i32, i32* %3, align 4
-  switch i32 %4, label %sw.default [
+  %3 = load %union.tagged*, %union.tagged** %t.addr, align 8
+  %4 = getelementptr inbounds %union.tagged, %union.tagged* %3, i32 0, i32 0
+  %5 = load i32, i32* %4, align 4
+  switch i32 %5, label %sw.default [
     i32 0, label %sw.case
   ]
 
 sw.case:
-  %5 = load %union.tagged*, %union.tagged** %t.addr, align 8
-  %6 = bitcast %union.tagged* %5 to %struct.Circle*
-  %7 = getelementptr inbounds %struct.Circle, %struct.Circle* %6, i32 0, i32 1
-  %8 = load i32, i32* %7, align 4, !tbaa !5
+  %6 = load %union.tagged*, %union.tagged** %t.addr, align 8
+  %7 = bitcast %union.tagged* %6 to %struct.Circle*
+  %8 = getelementptr inbounds %struct.Circle, %struct.Circle* %7, i32 0, i32 1
+  %9 = load i32, i32* %8, align 4, !tbaa !5
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %8
+  ret i32 %9
 
 sw.default:
   br label %sw.end
 
 sw.end:
-  %9 = add nsw i32 %n, 3
-  %10 = call %union.tagged* @pick(i32 %9)
-  store %union.tagged* %10, %union.tagged** %t.addr, align 8
-  %11 = getelementptr inbounds %union.tagged, %union.tagged* %10, i32 0, i32 0
-  %12 = load i32, i32* %11, align 4
-  %13 = icmp ne i32 %12, 1
-  br i1 %13, label %if.then, label %if.end
+  %10 = add nsw i32 %n, 3
+  %11 = call %union.tagged* @pick(i32 %10)
+  store %union.tagged* %11, %union.tagged** %t.addr, align 8
+  %12 = load %union.tagged*, %union.tagged** %t.addr, align 8
+  %13 = getelementptr inbounds %union.tagged, %union.tagged* %12, i32 0, i32 0
+  %14 = load i32, i32* %13, align 4
+  %15 = icmp ne i32 %14, 1
+  br i1 %15, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
-  %14 = load %union.tagged*, %union.tagged** %t.addr, align 8
-  %15 = bitcast %union.tagged* %14 to %struct.Square*
-  %16 = getelementptr inbounds %struct.Square, %struct.Square* %15, i32 0, i32 1
-  %17 = load i32, i32* %16, align 4, !tbaa !8
+  %16 = load %union.tagged*, %union.tagged** %t.addr, align 8
+  %17 = bitcast %union.tagged* %16 to %struct.Square*
+  %18 = getelementptr inbounds %struct.Square, %struct.Square* %17, i32 0, i32 1
+  %19 = load i32, i32* %18, align 4, !tbaa !8
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %17
+  ret i32 %19
 }
 
 define void @nish_main() #2 {

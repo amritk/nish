@@ -247,7 +247,7 @@ into a local the guard tests (`const end = this.end`), and a write to that
 local after the guard drops what it proved.
 
 Every bound is a literal, a constant, a local, a `.length`, or a sum or
-difference of them, and no later argument assigns or calls anything but a
+difference of them, and no later argument calls anything but a
 builtin integer conversion, since the check reads the length after every
 argument has run. A proven check is left out of the IR, but for an array's
 `slice`, whose check `std/array.ts` still makes and its caller does not follow
@@ -560,8 +560,7 @@ A `const` of an object type counts only when every field of its interface is
 `readonly` (`fault_contract_literal_object`; `fault_contract_literal_mutable`
 stays unproven). The run follows Nish's own semantics on `i32`, `i64`,
 `boolean` and `string` values, string `.length` and `.charCodeAt(i)` and
-template text included (a compound assignment reads its target before its
-right side runs, `fault_contract_literal_order`), and answers *unknown*, which
+template text included, and answers *unknown*, which
 proves nothing, on an overflow (`fault_contract_literal_overflow`, and
 `fault_contract_literal_wide` for an `i64` past what the run computes
 exactly), a division by zero (`fault_contract_literal_divide`), a shift past
