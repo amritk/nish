@@ -7,6 +7,7 @@ JSON Schemas kept in files: compile one by its path, with every file its referen
 ```ts
 import {
   JSON_SCHEMA_FILE_MAX_BYTES,
+  JSON_SCHEMA_FILE_MAX_FILES,
   SchemaFileLoader,
 } from "nish/json-schema-file";
 ```
@@ -23,7 +24,7 @@ if (!files.setRoot("schemas")) {
 }
 const compiled = files.compileFile("schemas/order.yaml")
 if (compiled.isErr()) {
-  return 1                                // compiled.error names the file and what is wrong
+  return 1                                // compiled.error says where and what is wrong
 }
 ```
 
@@ -45,9 +46,8 @@ A schema's file is its base URI, `file:///srv/schemas/order.yaml`,
 so a relative reference is read beside the file that has it, or where that
 file's `$id` says. An absolute `file:` URI is read as it stands: its host is
 empty or `localhost`, and it has no query. A reference to any other scheme is
-an error, unless the caller gave the compiler that resource with
-`addResource`, and so is a file that cannot be read: a schema that reaches it
-is not compiled.
+an error, unless you gave the compiler that document with `addResource`, and
+so is a file that cannot be read: a schema that reaches it is not compiled.
 
 </scalar-detail>
 
@@ -65,8 +65,12 @@ the reference has, not that of a file a link leads to.
 After `setRoot`, only files under that directory are read, the
 first one included. What is compared is the path with every symbolic link
 resolved, so neither `../` nor a link leads out. A file outside and one that
-does not exist get the same error. Without a root a reference may name any
-file the process can read: set one when the schemas are not your own.
+does not exist get the same error when a reference names them. Without a root
+a reference may name any file the process can read: set one when the schemas
+are not your own, and before the first of them is compiled. What the compiler
+holds by then stays in reach of every schema, from under the root or not. A
+path that leaves the root and comes back in through a link outside is read,
+so whoever writes a schema can learn whether such a link exists.
 
 </scalar-detail>
 
@@ -77,16 +81,19 @@ matters.
 
 <scalar-callout type="warning">
 
-**Limits.** One `compile` or `compileFile` reads at most `maxBytes` bytes over
-all its files, a file read under two names counting twice. Only a regular
+**Limits.** One `compile` or `compileFile` reads at most `maxFiles` files and
+`maxBytes` bytes over all of them, a file read under two names counting twice.
+Each file that is found only through the one before compiles all of them
+again, so a long chain costs the square of its length. Only a regular
 file is opened: a directory, a pipe or a device is an error, and none is
 waited for.
 
 </scalar-callout>
 
-What was loaded stays in the compiler, so a file is read once however many
-schemas refer to it, and a change to it is not seen. Use a new compiler to
-read the files again.
+A file that a reference led to stays in the compiler, so it is read once
+however many schemas refer to it, and a change to it is not seen. Use a new
+compiler to read those files again. The file given to `compileFile` is read
+at each call.
 
 Paths are POSIX paths, with `/` between their names.
 
@@ -106,11 +113,14 @@ class SchemaFileLoader
 | --- | --- |
 | `new SchemaFileLoader(compiler: SchemaCompiler)` | A loader over a compiler, with no root: any file may be read. |
 | `maxBytes: i32` | The most bytes one `compile` or `compileFile` reads over all its files. |
-| `compile(doc: JsonDocument, value: JsonValue): Result<Schema, string>` | Compile a schema that is already in a document, with every file it leads to. Give the compiler the schema's own URI first (`setBaseUri`): its relative references resolve against that, and against `json-schema:///`, where there is no file, without it. |
+| `maxFiles: i32` | The most files one `compile` or `compileFile` reads. |
+| `compile(doc: JsonDocument, value: JsonValue): Result<Schema, string>` | Compile a schema that is already in a document, with every file it leads to. Give the compiler the schema's own URI first (`setBaseUri`). Its relative references resolve against the last one the compiler was given, by `setBaseUri` or by a `compileFile` that found its directory. With none they resolve against `json-schema:///`, where there is no file. |
 | `compileFile(path: string): Result<Schema, string>` | Compile the schema in a file, with every file it leads to. |
-| `setRoot(path: string): boolean` | Read only files under a directory from now on. |
+| `setRoot(path: string): boolean` | Read only files under a directory from now on. What the compiler already holds is not taken away: call this before anything is compiled. |
 
 ## Limits
+
+<scalar-grid cols="2">
 
 <scalar-card title="JSON_​DEFAULT_​MAX_​TOTAL_​BYTES" icon="phosphor/regular/hash">
 
@@ -119,3 +129,13 @@ class SchemaFileLoader
 The most bytes one `compile` reads over all its files, unless `SchemaFileLoader.maxBytes` is set.
 
 </scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`JSON_SCHEMA_FILE_MAX_FILES: i32`
+
+The most files one `compile` reads, unless `SchemaFileLoader.maxFiles` is set.
+
+</scalar-card>
+
+</scalar-grid>

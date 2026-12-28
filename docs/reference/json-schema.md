@@ -330,7 +330,9 @@ The most schema resources (a root, or a subschema with an `$id`) in one schema.
 
 `JSON_SCHEMA_MAX_ROUNDS: i32`
 
-The longest chain of references each found only through the one before, outside the places a keyword puts a subschema.
+The longest chain of references each found only through the one before,
+outside the places a keyword puts a subschema or in another resource that
+`addResource` gave.
 
 </scalar-card>
 
