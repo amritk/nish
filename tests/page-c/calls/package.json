@@ -1,0 +1,7 @@
+{
+  "name": "page-c-calls",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/points.c", "c/count.c"], "includeDirs": ["inc"], "defines": ["GAIN=3"] }
+  }
+}

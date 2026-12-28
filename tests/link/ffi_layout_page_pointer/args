@@ -1,0 +1,1 @@
+--emit-dts build/test/link/ffi_layout_page_pointer.d.ts

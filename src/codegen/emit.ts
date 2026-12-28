@@ -293,6 +293,7 @@ import { Local, Storage } from "../checker/symbols"
 import {
   cExtendsNarrow,
   HARDENING_ATTRS,
+  SIMD128_ATTRS,
   hardeningModuleFlags,
   resolveTarget,
   targetHeader,
@@ -636,7 +637,7 @@ export class Emitter {
     this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
-    this.cExtends = isWasmBuild(opts) || cExtendsNarrow(opts.target)
+    this.cExtends = buildsWasmModule(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -655,6 +656,9 @@ export class Emitter {
     }
     if (!isWasmBuild(opts)) {
       this.module.definitionAttrs = HARDENING_ATTRS
+    } else if (opts.simd128) {
+      this.module.definitionAttrs = SIMD128_ATTRS
+      this.module.rawAttrs = SIMD128_ATTRS
     }
     if (opts.target.length > 0) {
       // The driver validated the spec; an unknown one here is a programming error.

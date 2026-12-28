@@ -219,8 +219,8 @@ export class CheckContext {
   wasmFreestanding: boolean
   /**
    * The build makes a module a page instantiates (`buildsPageModule`): a
-   * freestanding wasm build or an `--emit-dts` compile, where `declare
-   * function` is refused. Set with `wasm`, and false everywhere else.
+   * freestanding wasm build or an `--emit-dts` compile, where a C global and
+   * `cErrno` are refused. Set with `wasm`, and false everywhere else.
    */
   pageModule: boolean
   /**

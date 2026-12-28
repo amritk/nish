@@ -12,7 +12,7 @@ import { refuseTopLevelForm, skipBlanks } from "./checker"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
 import { Lexer } from "../syntax/lexer"
-import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames } from "./nish-modules"
+import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames, unsafeModule } from "./nish-modules"
 import { STD_PREFIX } from "../driver/branding"
 import { parseBareSpecifier } from "../driver/packages"
 import { rejectStoredMask } from "../features/simd/simd"
@@ -638,15 +638,6 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
   }
   if (foreign && ctx.source.host) {
     checkHostSignature(ctx, sig, decl, name)
-  } else if (foreign && ctx.pageModule) {
-    // A module a page loads links no C, so the declaration would name an
-    // import nothing on the page provides: the browser refuses it at
-    // instantiation, long after the build said yes (WP50 §3). An `--emit-dts`
-    // compile is one too, linked by `scripts/build.sh --profile wasm-host`.
-    ctx.error(
-      decl.children[0],
-      `\`declare function ${name}\` declares a C function, and a wasm module a page loads links no C: export \`${name}\` from a host module the page provides (\`--host\`) and import it from there`
-    )
   } else if (foreign) {
     checkForeignSignature(ctx, sig, decl, name)
   } else {
@@ -1255,8 +1246,15 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
     ctx.program.importsDyn = true
     ctx.table.hasDyn = true
   }
+  const pageOffWasm = ctx.pageModule && !ctx.wasmFreestanding && specifier === unsafeModule()
   for (const spec of specs.children) {
     const importedName = spec.children[0].text
+    // A call is refused where the target is wasm32. An `--emit-dts` compile
+    // with no `--target` emits for the host, so only its import says it here,
+    // before `scripts/build.sh` meets a slot no page's runtime defines.
+    if (pageOffWasm && importedName === "cErrno") {
+      ctx.error(spec, "`cErrno` reaches the operating system, and a wasm32 build has none to reach")
+    }
     ctx.program.imports.push(new ImportBinding(specifier, importedName, spec.text, spec, decl))
     // An imported name may be written as a type before pass 1b can say what
     // it is; `resolveType` resolves it provisionally and binding rejects the
