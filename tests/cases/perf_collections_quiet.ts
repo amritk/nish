@@ -193,6 +193,27 @@ const pairs = (m: Map<i32, i32>, a: i32[], b: i32[]): i32 => {
   return n;
 };
 
+// A pass that takes from the array it copied changes it, also when an arrow
+// captured the array.
+const keptCopy = (xs: i32[], ys: i32[]): i32 => {
+  const sizes = ys.map((y): i32 => {
+    let n = 0;
+    for (let i = 0; i < 2; i++) {
+      const c = xs.slice();
+      if (xs.length > 0) {
+        xs.pop();
+      }
+      n += c.length;
+    }
+    return n + y;
+  });
+  let total = 0;
+  for (const size of sizes) {
+    total += size;
+  }
+  return total;
+};
+
 export const test = (): number => {
   const xs: i32[] = [1, 2, 3, 4, 5];
   const m = new Map<string, i32>();
@@ -217,6 +238,7 @@ export const test = (): number => {
     setBetween(m, "k") +
     keptFilter(xs) +
     partCopies(xs) +
-    sameKey(m, "", "k")
+    sameKey(m, "", "k") +
+    keptCopy([1, 2, 3], [1, 2])
   );
 };

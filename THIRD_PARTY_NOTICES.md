@@ -631,13 +631,30 @@ commit `89e83a7` are packed into one file, and every file of its `tests/draft4/`
 `tests/draft6/`, `tests/draft7/` and `tests/draft2019-09/` into four more (all
 pinned by sha256), one test group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
-drops the whitespace between tokens and changes nothing else. The packs ship
-in no package: `tests/link/std_json_schema` and
-`tests/json-schema-suite/drive.js` read all five, and `tests/link/std_json_equal`,
+drops the whitespace between tokens and changes nothing else. Its `remotes/`,
+the documents those groups refer to, are in `remotes.txt` the same way, one
+document per line. The packs ship in no package: `tests/link/std_json_schema`
+reads all six, `tests/json-schema-suite/drive.js` the five of groups, and `tests/link/std_json_equal`,
 `tests/link/std_json_number` and `tests/link/std_json_pointer` read the first.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
+```
+
+### `tests/json-schema-suite/LICENSE-json-schema-spec`
+
+The meta-schemas of [JSON Schema](https://github.com/json-schema-org/json-schema-spec),
+Copyright (c) 2022 JSON Schema Specification Authors, under the BSD-3-Clause
+licence (upstream offers the AFL 3.0 as the alternative). The licence text is
+upstream's `LICENSE`, verbatim. The nineteen documents of draft-04 to 2020-12,
+as `json-schema.org` serves them, are packed into `metaschemas.txt` (pinned by
+sha256), one per line, by
+[`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
+drops the whitespace between tokens and changes nothing else. The pack ships in
+no package: `tests/link/std_json_schema` reads it.
+
+```notice
+The meta-schemas of JSON Schema (https://github.com/json-schema-org/json-schema-spec). Copyright (c) 2022 JSON Schema Specification Authors. Used under the BSD-3-Clause licence; see tests/json-schema-suite/LICENSE-json-schema-spec.
 ```
 
 ### `tests/json-schema-suite-format/LICENSE-json-schema-test-suite`
@@ -946,6 +963,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/json-schema-suite/cases-draft6.txt` | JSON-Schema-Test-Suite `tests/draft6/` at `89e83a7`: all 277 groups (1,364 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite/cases-draft7.txt` | JSON-Schema-Test-Suite `tests/draft7/` at `89e83a7`: all 322 groups (1,862 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite/cases-draft2019-09.txt` | JSON-Schema-Test-Suite `tests/draft2019-09/` at `89e83a7`: all 449 groups (2,315 tests) of every file, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/remotes.txt` | JSON-Schema-Test-Suite `remotes/` at `89e83a7`: the 61 documents the groups refer to, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/metaschemas.txt` | `json-schema.org`: the 19 meta-schemas of draft-04 to 2020-12, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | BSD-3-Clause | `tests/json-schema-suite/LICENSE-json-schema-spec` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (commit `89e83a74014617ffbe79a56d83d14d054cd11417`): all 884 cases of 20 files of `tests/draft2020-12/optional/format/`, packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |

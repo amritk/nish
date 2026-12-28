@@ -638,8 +638,8 @@ const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
 }
 
 /**
- * `process.argv` as the runtime's `argv()`: the program then its arguments, a
- * fresh copy on each read, which Node's own global is not (it holds `node`
+ * `process.argv` as the runtime's `argv()`: the program then its arguments, the
+ * same array on each read, which Node's own global is not (it holds `node`
  * first). A local or constant named `process` is the program's and stays.
  */
 const processArgv = (walk: Walk, node: Node): string | null => {

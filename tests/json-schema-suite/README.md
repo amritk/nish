@@ -99,6 +99,17 @@ The older drafts are packed whole: every file under `tests/<draft>/`, those of
 | [`cases-draft7.txt`](cases-draft7.txt) | `tests/draft7/` | 64 | 322 | 1,862 |
 | [`cases-draft2019-09.txt`](cases-draft2019-09.txt) | `tests/draft2019-09/` | 78 | 449 | 2,315 |
 
+The documents the groups refer to are packed beside them, one per line, and
+`tests/link/std_json_schema` hands each to the compiler that asks for it:
+
+| Pack | From | Documents |
+| --- | --- | --- |
+| [`remotes.txt`](remotes.txt) | the suite's `remotes/`, at the commit pinned here, less `draft3/` and `v1/` | 61 |
+| [`metaschemas.txt`](metaschemas.txt) | the meta-schemas of the five drafts and their vocabularies, from `json-schema.org` | 19 |
+
+The meta-schemas are Copyright (c) 2022 JSON Schema Specification Authors, under
+the BSD-3-Clause licence in [`LICENSE-json-schema-spec`](LICENSE-json-schema-spec).
+
 ## The format
 
 UTF-8 text, one record per line, `\n` line ends. The first five lines start
@@ -120,6 +131,9 @@ line is one test group:
 
 Groups are in the table's file order, then upstream's.
 
+A record of the two document packs is `<uri> <document>` instead: the absolute
+URI the document is found at, then its JSON text, squeezed the same way.
+
 ## The validator's runner
 
 [`tests/link/std_json_schema/suite.ts`](../link/std_json_schema/suite.ts)
@@ -139,33 +153,13 @@ groups and tests the validator does not answer as upstream does. A listed one
 must still fail the way it is listed, so one that starts to agree fails the run
 until it is taken off the list, and one that is not in the pack fails it too.
 
-| Pack | Agree | Need a document | A vocabulary | The format corpus | One by one |
-| --- | --- | --- | --- | --- | --- |
-| draft-04 | 990 | 21 | 0 | 0 | 1 |
-| draft-06 | 1,336 | 27 | 0 | 0 | 1 |
-| draft-07 | 1,739 | 29 | 0 | 88 | 6 |
-| 2019-09 | 2,184 | 38 | 3 | 88 | 2 |
-| 2020-12 | 1,488 | 49 | 3 | 0 | 2 |
-
-**A document the schema does not hold.** The schema refers to another document:
-a file the suite expects at `http://localhost:1234/`, or a draft's metaschema.
-`compile` opens nothing, so it refuses each with "leads nowhere in this
-document". They wait for the stage that lets a program hand other documents to
-the compiler (stage S3 of #3908).
-
-| File | Group | Packs |
-| --- | --- | --- |
-| `definitions` | validate definition against metaschema | draft-04 to draft-07 |
-| `defs` | validate definition against metaschema | 2019-09, 2020-12 |
-| `dynamicRef` | strict-tree schema, guards against misspelled properties | 2020-12 |
-| `dynamicRef` | tests for implementation dynamic anchor and reference link | 2020-12 |
-| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $defs first | 2020-12 |
-| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $ref first | 2020-12 |
-| `dynamicRef` | $ref to $dynamicRef finds detached $dynamicAnchor | 2020-12 |
-| `ref` | remote ref, containing refs itself | all |
-| `refRemote` | every group | all |
-| `optional/cross-draft` | refs to future drafts are processed as future drafts | draft-07, 2019-09 |
-| `optional/cross-draft` | refs to historic drafts are processed as historic drafts | 2019-09, 2020-12 |
+| Pack | Agree | A vocabulary | The format corpus | One by one |
+| --- | --- | --- | --- | --- |
+| draft-04 | 1,011 | 0 | 0 | 1 |
+| draft-06 | 1,363 | 0 | 0 | 1 |
+| draft-07 | 1,768 | 0 | 88 | 6 |
+| 2019-09 | 2,222 | 3 | 88 | 2 |
+| 2020-12 | 1,537 | 3 | 0 | 2 |
 
 **A vocabulary that is not read** (one group of `vocabulary`, 3 tests, in 2019-09
 and in 2020-12: schema that uses custom metaschema with with no validation
@@ -244,6 +238,9 @@ does. The counts per keyword are in
 node tests/json-schema-suite/pack.js            # clone the pin into build/json-schema-suite (or reuse it) and rewrite every pack
 node tests/json-schema-suite/pack.js --check    # verify every pack; nothing is fetched or written
 ```
+
+Rewriting downloads the meta-schemas from `json-schema.org`; behind a proxy set
+`NODE_USE_ENV_PROXY=1`, or Node connects directly.
 
 `--check` checks the header, the group count, each record's shape and the
 body against its sha256, and when the cached checkout is at the pinned commit

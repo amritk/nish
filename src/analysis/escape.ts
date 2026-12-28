@@ -54,6 +54,7 @@ import {
   isArenaCall,
   intrinsicType,
   isAssignmentOperator,
+  isAssignmentTarget,
   isJoinCall,
   isPushCall,
   isStringAllocCall,
@@ -1521,8 +1522,9 @@ class EscapeAnalysis {
    * In a listing (`this.listing`), `expr` is an array whose elements may be
    * new, and the use in front of it could hand one on where the walk does not
    * follow: an argument (the callee may keep or return an element it reads),
-   * `pop`, or anything else but `.length`, `join`, `indexOf` and `push`. An
-   * element read, a `for...of`, a local and a `return` are followed already.
+   * `pop`, or anything else but `.length`, `join`, `indexOf`, `includes` and
+   * `push`. An element read, a `for...of`, a local and a `return` are followed
+   * already.
    */
   handsOutElements(expr: Node): boolean {
     const program = this.unit.program
@@ -1542,7 +1544,7 @@ class EscapeAnalysis {
     const above = this.unit.parents.parentOf(access)
     if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
       const method = arrayMethodName(program, this.table, above)
-      return method !== "join" && method !== "indexOf" && method !== "push"
+      return method !== "join" && method !== "indexOf" && method !== "includes" && method !== "push"
     }
     return access.text !== "length"
   }
@@ -1948,7 +1950,8 @@ class EscapeAnalysis {
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
       let escapes = true
-      if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
+      const asked: Local[] = []
+      if (v !== null && this.ownsArray(v, asked)) {
         const visiting: Local[] = []
         const outcome = this.localOutcome(v, visiting)
         owned = outcome.flow === FLOW_LOCAL
@@ -1980,23 +1983,138 @@ class EscapeAnalysis {
     return false
   }
 
-  /** `v` was initialised by an allocation site of this function, directly or through an alias. */
-  ownsSite(v: Local): boolean {
-    const decl = this.declarationOf(v)
-    if (decl === null || decl.children[2].kind === NodeKind.Empty) {
+  /**
+   * Whether every array `v` can name is one this function allocated: what
+   * initialised it and, for a `let`, everything assigned to it since. False
+   * whenever that cannot be told, which takes the array for the caller's.
+   *
+   * `visiting` holds the locals being asked about: `a = b; b = a` comes back
+   * to one, and the way back brings no array the rest of the walk has not seen.
+   *
+   * The checker refuses an arrow that assigns a captured `let`. Should it
+   * accept one, `refsOf` might miss the assignment, so a captured `let` is
+   * taken for the caller's.
+   */
+  ownsArray(v: Local, visiting: Local[]): boolean {
+    if (v.storage !== STORAGE_LOCAL) {
       return false
     }
-    const init = unwrapParens(decl.children[2])
+    if (holdsLocal(visiting, v)) {
+      return true
+    }
+    const decl = this.declarationOf(v)
+    if (decl === null || (v.mutable && this.isCaptured(v))) {
+      return false
+    }
+    visiting.push(v)
+    if (!this.ownsValue(decl.children[2], visiting)) {
+      return false
+    }
+    if (!v.mutable) {
+      return true
+    }
+    for (const ref of this.refsOf(v)) {
+      const parent = this.unit.parents.parentOf(ref)
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, ref) &&
+        !this.ownsValue(parent.children[1], visiting)
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** `ownsArray` for the value of `expr`. */
+  ownsValue(expr: Node, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(expr)
+    if (e.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[e.id]
+      return local !== null && this.ownsArray(local, visiting)
+    }
+    const callee: FunctionSig | null = e.kind === NodeKind.Call ? program.nodeCallees[e.id] : null
+    if (callee !== null) {
+      return this.answersOwn(e, callee, visiting)
+    }
     for (const site of this.sites) {
-      if (site.node === init) {
+      if (site.node === e) {
         return true
       }
     }
-    if (init.kind !== NodeKind.Ident) {
+    return false
+  }
+
+  /**
+   * Whether the array `call` answers is this function's: one `callee`
+   * allocated, or one of its arguments that is this function's already. An
+   * answer that may be older than the call (`answersOlder`) is judged by the
+   * older memory the callee can reach. A root (`Options.holdsRoots`), a capture
+   * and `process.argv` are reached without being handed over. Of what it is
+   * handed, a helper may answer its argument, or a field of it, or store the
+   * array it answers there, which a parameter that does not outlive the call
+   * does not rule out.
+   *
+   * An `import function` answers no array the checker accepts, so
+   * `callee.foreign()` only makes sure that one which did would be kept.
+   */
+  answersOwn(call: Node, callee: FunctionSig, visiting: Local[]): boolean {
+    const g = this.facts.get(callee.name)
+    // `m.get(k)` is recorded as a call of `probe`, whose number says nothing of
+    // the array the map holds.
+    if (g === null || callee.foreign() || !this.table.isArray(this.table.stripNull(callee.returnType))) {
       return false
     }
-    const alias = this.unit.program.nodeLocals[init.id]
-    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
+    // A callee that also keeps such an array, in a field or a root, is not ruled
+    // out here: it leaks what it allocates, and the round after this one gives
+    // no scope to a caller of a function that does.
+    if (!g.answersOlder) {
+      return true
+    }
+    if (this.opts.holdsRoots || g.handsArgv || !capturesNoMemory(this.table, callee)) {
+      return false
+    }
+    let at = 0
+    // An array's method that is written in Nish, as `sort` is, was checked as a
+    // call of a plain function whose first argument is the array.
+    if (callee.owner !== null) {
+      const receiver = methodReceiver(call)
+      if (receiver === null || !this.handsNothingOlder(receiver, g, at, visiting)) {
+        return false
+      }
+      at = 1
+    }
+    for (const arg of call.children[1].children) {
+      if (!this.handsNothingOlder(arg, g, at, visiting)) {
+        return false
+      }
+      at = at + 1
+    }
+    return true
+  }
+
+  /** A callee handed `arg` as its parameter `at` can neither answer older memory through it nor keep its answer in it. */
+  handsNothingOlder(arg: Node, g: FunctionFacts, at: i32, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(arg)
+    const type = program.nodeTypes[e.id]
+    if (e.kind === NodeKind.Null || holdsNoMemory(this.table, type)) {
+      return true
+    }
+    // A function answers what it captured, so one is harmless only when it is
+    // written here and captures plain values.
+    const named = program.nodeFnRefs[e.id]
+    const lifted = named === null && e.kind === NodeKind.Arrow ? program.nodeCallees[e.id] : named
+    if (lifted !== null) {
+      return capturesNoMemory(this.table, lifted)
+    }
+    const array = this.table.stripNull(type)
+    return (
+      this.table.isArray(array) &&
+      holdsNoMemory(this.table, this.table.refOf(array)) &&
+      (!outlivesCall(g, at) || this.ownsValue(e, visiting))
+    )
   }
 
   declarationOf(v: Local): Node | null {
@@ -2132,6 +2250,27 @@ export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
   isNumeric(type) || type === T_BOOL || table.enumBase(type) >= 0 || table.isHostHandle(type)
 
 /**
+ * Whether a value of `type` holds no memory: a number, a ranged integer, a
+ * `boolean`, an enum or a string, or any of them through `| null` or the
+ * `| undefined` a `get` answers. A type the checker did not record may hold
+ * anything.
+ */
+export const holdsNoMemory = (table: TypeTable, type: i32): boolean => {
+  if (type < 0) {
+    return false
+  }
+  let t = table.stripNull(type)
+  if (table.isMaybe(t)) {
+    t = table.stripNull(table.refOf(t))
+  }
+  return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+}
+
+/** Whether everything `sig` captured holds no memory, so that calling it hands nothing over. */
+const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
+  sig.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))
+
+/**
  * Whether nothing that existed before a call to `sig` can be made to hold a
  * pointer while it runs: every parameter, `this` included, is a scalar, a
  * string, or an object whose every field is a number, a boolean or an enum.
@@ -2144,10 +2283,10 @@ export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
  *    one mutable global is module storage, whose elements are pointer-free
  *    unless it is root storage (WP55), and a program that declares any is
  *    never asked this (`Options.holdsRoots`);
- *    every other module constant is a scalar or a string, a class has no
- *    `static` member, and `process.argv` refuses every store and `push`
- *    (`reject_argv_assign`, `reject_argv_push`). A callee can
- *    reach no more than it is handed, and what it is handed is either one of
+ *    every other module constant is a scalar or a string, and a class has no
+ *    `static` member. `process.argv` is reached without being handed over
+ *    too, so the reader of `contained` asks `FunctionFacts.handsArgv`. A
+ *    callee can reach no more than it is handed, and that is either one of
  *    these parameters, something reached through them, or memory allocated
  *    during the call. C holds none of them past a call either: the only
  *    pointers this compiler allocated that cross the C boundary are a

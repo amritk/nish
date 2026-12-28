@@ -1,0 +1,6 @@
+PASS  layout: eight control words
+PASS  layout: the text's storage
+PASS  layout: the states
+PASS  read: closed
+PASS  state: closed
+save: 5 passed, 0 failed, 0 skipped

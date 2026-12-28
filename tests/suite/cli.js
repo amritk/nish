@@ -8332,7 +8332,7 @@ export const main = (): i32 => {
           `compat: \`${flag}\` names a feature this compiler has not built: a usage error that names it, and no IR`,
           refused.r.status === 2 &&
             refused.r.stderr.includes(
-              `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, and a bare \`--compat\` allows every one`
+              `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, \`labels\`, and a bare \`--compat\` allows every one`
             ) &&
             refused.ir === "",
           shownRun(refused.r)
@@ -8349,10 +8349,10 @@ export const main = (): i32 => {
           checkedCompat.status === 0 &&
           checkedPinned.status === 0 &&
           checkedCompat.stdout.startsWith(
-            "compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n"
+            "compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date,labels]\n"
           ) &&
           checkedPinned.stdout ===
-            `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n${checkedStrict.stdout}` &&
+            `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date,labels]\n${checkedStrict.stdout}` &&
           !checkedStrict.stdout.includes("compat "),
         shownRun(checkedCompat) + shownRun(checkedPinned)
       )
@@ -8781,6 +8781,7 @@ export const main = (): void => {
       const admittedRejects = [
         "reject_arr_forof_non_array",
         "reject_ffi_handle_walk_optional_param",
+        "reject_label_strict",
         "reject_nullish",
         "reject_nullish_nullable",
         "reject_optional_chain_element_inner",
@@ -8793,6 +8794,11 @@ export const main = (): void => {
         "reject_switch_string",
       ].filter((name) => cases.includes(name))
       const admittedDialect = [
+        "cf_label_block",
+        "cf_label_dispose",
+        "cf_label_loops",
+        "cf_label_switch",
+        "cf_label_walks",
         "compat_for_of_string",
         "compat_for_of_string_fresh",
         "compat_for_of_string_invalid",
@@ -8807,6 +8813,8 @@ export const main = (): void => {
         "compat_overloads",
         "compat_string_switch",
         "compat_string_switch_flow",
+        "perf_arena_unbounded_pass",
+        "perf_arena_unbounded_quiet",
       ].filter((name) => cases.includes(name))
       check(
         "compat-erasure: every positive case is byte-identical under `--compat`, and every reject case is rejected with the same exit, code and words",
