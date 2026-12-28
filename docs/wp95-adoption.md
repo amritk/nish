@@ -1036,6 +1036,38 @@ Every constant of these families is exported, so all of them stay:
 - `std/ui/display-list.ts`: `OP_`
 - `std/ui/layout.ts`: `PACK_`, `ALIGN_`, `FLOW_`, `WRAP_`
 
+### No-regress
+
+`node scripts/no-regress.mjs`, base `b21815a26` against this branch after its
+merge of that base. It measured 119 rows and none rises. It exits 1, on one
+row whose base was not repeatable: std-net-multipart-random's two base runs
+read 108,160,185 and 108,161,025 (840 apart), and `NONDETERMINISTIC` in the
+script does not name the row. Six more runs of each side read 108,160,007 to 108,161,507
+at the base and 108,159,181 to 108,161,103 here, so the row's noise is wider
+than any difference between the two. S3 met the same row.
+
+std-net-static is not among the 119. Its program adds `files.coding`, an `i32`
+at the base and a `StaticCoding` here, so no one source of it builds on both
+sides. It was measured on each side with that side's own source, twice at the
+base: 14,335,491 instructions, 37,071 bytes of `.text`, 1,769,904 of peak heap
+and 2,425,424 allocated, the same in all three runs.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 11,554,929,251 → 11,554,669,784 (−259,467) | 8,149,749 → 8,149,749 (0) | 2,325,736,497 → 2,325,019,009 (−717,488) | 2,496,877,853 → 2,496,290,957 (−586,896) |
+
+Every other row held on all four figures, apart from the clock noise of the
+rows `NONDETERMINISTIC` names.
+
+`node scripts/same-ir.mjs` against the same base: 3,154 builds of 1,585
+programs, with 115,721 functions identical and 47 changes. 42 of those are
+seven functions of `std/temporal.ts` (`temporalParseMode`, the two settings
+readers and four `round` methods) in three programs and two targets; the rows
+that reach that file, std-temporal-arith, std-temporal-format and
+std-temporal-parse, held on every figure. The other five are programs
+`wasm32` refuses on both sides. The one compared by hand, std-credential, has
+the same errors two lines lower.
+
 ### Sites kept from every rule
 
 `scripts/old-idioms.mjs` reads this table and takes each row's sites out of
