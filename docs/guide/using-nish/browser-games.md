@@ -261,19 +261,29 @@ $ node build.mjs
 `page-parts.mjs` and `page.mjs`, and four a page downloads only when its game
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
 `nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch` and
-`page-device.mjs` for `nish/host/device`. It finds the
+`page-device.mjs` for `nish/host/device`. Beside them are the files that
+[put the game on a phone's home screen](#installing-on-a-phone):
+`manifest.webmanifest`, the icons, `sw.js` and `register.mjs`. It finds the
 toolchain in the installed package (`node_modules/nish`) and the `nish` command
 in `node_modules/.bin`; `--nish <path>` names another compiler,
-`--out <dir>` another directory and `--memory <MiB>` the memory size. The
+`--out <dir>` another directory and `--memory <MiB>` the memory size, and
+`--no-install` leaves out `sw.js` and `register.mjs`. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
 your own can run instead (`$NISH` is `node_modules/nish`):
 
 ```console
-$ nish game.ts --target wasm32 --emit-dts out/game.d.ts -o ll/
+$ nish game.ts --target wasm32 --emit-dts out/game.d.ts --emit-link link.txt -o ll/
 $ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
-    --profile wasm-host --memory 16
+    --profile wasm-host --memory 16 --link-file link.txt
 ```
+
+`link.txt` carries the C files your `package.json` names in `nish.link` from
+the first command to the second, and is empty when there are none, so a game
+can [have C of its own](c-in-a-page.md) with no change to `build.mjs`. Such a
+game needs a WASI sysroot (`WASI_SYSROOT`) and more memory for C's stack and
+heap: the starter with one C file does not link at `--memory 16`, and does at
+`--memory 32`.
 
 `--emit-dts` writes `game.mjs`, the loader, next to `game.d.ts`; the page
 imports it from beside the `.wasm`. The link also writes
@@ -287,7 +297,8 @@ the page reads, which holds a copy of the framebuffer and the rest of the
 game's storage, brought up to date as each call returns, plus 1 MiB through
 which a call's values cross (`--exchange <MiB>` sizes it); that one is
 about 3.5 MB on top of `--memory`. For Safari, which runs only one memory,
-pass `--memories 1` to both commands. A game that keeps its
+pass `--memories 1` to both commands, or run
+`NISH_WASM_MEMORIES=1 node build.mjs`. A game that keeps its
 world in root storage needs room on top for the runtime to move it, several
 times the world's size when it is many small objects. The worst-case
 formula in [sizing](interop.md#keeping-objects-between-calls-root-storage) is
@@ -355,6 +366,72 @@ for a quick look:
 
 ```console
 $ python3 -m http.server --directory dist
+```
+
+## Installing on a phone
+
+A player can add the starter's page to a phone's home screen. It then has an
+icon, opens without the browser's bars, and plays with no network once the
+browser has stored it.
+
+| | Android | iPhone |
+| --- | --- | --- |
+| The address | HTTPS | HTTPS |
+| The build | `node build.mjs` | `NISH_WASM_MEMORIES=1 node build.mjs`, because Safari runs [one memory](#building) |
+| The player | in Chrome, opens the menu and picks Install app or Add to Home screen; Chrome may offer it by itself | in Safari, taps Share, then Add to Home Screen; an iPhone never offers it |
+| The icon | `icon-192.png`, `icon-512.png` and `icon-maskable-512.png`, named in the manifest | `apple-touch-icon.png`, named in `index.html` |
+| Before playing offline | opens the game once with a network | opens the game once from its new icon with a network |
+
+The one-memory build plays on Android too, so one build can serve both.
+
+To make it your game, change these in your copy:
+
+- `install/manifest.webmanifest`: `name`, `short_name` (the text under the
+  icon) and the two colours;
+- the four PNGs in `install/`, keeping their names and sizes. Android may cut
+  `icon-maskable-512.png` to a circle, so keep its drawing in the middle 80%;
+- `index.html`: the `<title>` and the `theme-color`.
+
+Every file in `install/` is copied to `dist/`, except `sw.mjs`, which `sw.js`
+is written from.
+
+### Playing with no network
+
+`sw.js` is a service worker: a script the browser keeps, which answers the
+page's requests. `build.mjs` writes into it the list of the files it built and
+one hash of them all. The first visit stores every file, and later visits read
+those files from the store. A request for anything else, such as a score sent
+to your server, goes to the network as before.
+
+Browsers run a service worker only on an HTTPS page or on `localhost`. Over
+plain HTTP, such as a phone opening your laptop's address, the game plays
+without one and needs its server each time.
+
+To publish a new version, build and replace the files on the server. The
+browser compares `sw.js` in the background when the game is opened, and stores
+a new build beside the one being played. An opening after that plays the new
+build and deletes the old one. While another tab has the game open, or when a
+file of the new build fails to arrive, the player keeps the old build whole.
+
+### Taking the worker away
+
+`node build.mjs --no-install` builds a game that always loads from its server.
+Use it from the start. Publishing it over a build that had the worker changes
+nothing for a player who has already visited: their browser keeps the old
+worker, which keeps answering with the old build. To release those players,
+publish this as `sw.js` beside the new build:
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => {
+  const leave = async () => {
+    const mine = `game-starter ${self.registration.scope} `;
+    const names = (await caches.keys()).filter((name) => name.startsWith(mine));
+    await Promise.all(names.map((name) => caches.delete(name)));
+    await self.registration.unregister();
+  };
+  event.waitUntil(leave());
+});
 ```
 
 ## Talking to a server

@@ -131,6 +131,7 @@ import {
   nishRunnerSections,
   wasiLinksSections,
   wasmHostExportsSections,
+  gameInstallSections,
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
@@ -317,6 +318,7 @@ fbS4CountedPanicsSections()
 speedFlagsSections()
 playgroundLlvmSections()
 hostDatagramE2eSections()
+gameInstallSections()
 await playgroundSections()
 closureNoAllocSections()
 await closureSignalsWasiSections()

@@ -15,7 +15,8 @@
 //                   registers it; --no-install writes neither
 //
 // A game with C of its own names the files in its package.json's `nish.link`,
-// and they are linked in; that needs a WASI sysroot (WASI_SYSROOT).
+// and they are linked in. That needs a WASI sysroot (WASI_SYSROOT) and room for
+// C's own stack and heap, which --memory 32 has and the default does not.
 //
 // The toolchain is the installed `nish` package (`npm install nish`): its
 // scripts/build.sh and runtime/ link the module, and the `nish` command in
@@ -192,7 +193,7 @@ fs.writeFileSync(path.join(out, "index.html"), install ? page : page.replace(REG
 // What the home screen needs, and what keeps the game for when there is no network.
 const WORKER = "sw.mjs"
 for (const file of fs.readdirSync(path.join(here, "install"))) {
-  if (!file.startsWith(".") && file !== WORKER && (install || file !== "register.mjs")) {
+  if (file !== WORKER && (install || file !== "register.mjs")) {
     fs.copyFileSync(path.join(here, "install", file), path.join(out, file))
   }
 }

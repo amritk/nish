@@ -6690,7 +6690,7 @@ export const wasiLinksSections = async () => {
           encoding: "utf8",
         })
         // The count is pinned, as page-frame's is: a check that goes missing is caught.
-        const GAME_PAGE_CHECKS = 76
+        const GAME_PAGE_CHECKS = 81
         /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
         const runChecks = (checksDir) => {
           const res = spawnSync(
@@ -7619,6 +7619,134 @@ export const hostDatagramE2eSections = () => {
           7
         )
       }
+    }
+  }
+}
+
+export const gameInstallSections = () => {
+  if (!picks("gameInstall")) {
+    return
+  }
+  // --- The starter game with C in it, and installed to a home screen (WP115 S6) ---
+  // examples/game-starter/build.mjs hands the game's `nish.link` to the link, which a copy of the
+  // starter with one C file shows. tests/game-install/check.mjs then opens three builds of the
+  // starter in headless Chromium: installable, one build replacing another, and no server. The
+  // section is after the stop for the reason host-datagram-e2e is: only shard 1 has Chromium.
+  if (!only || "game-install".includes(only)) {
+    const why = wasmHostTools()
+    if (why !== null) {
+      skip(`game-install: ${why}`)
+      return
+    }
+    const dir = path.join(buildDir, "game-install")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const starter = path.join(root, "examples", "game-starter")
+    /** A copy of the starter in `dir/<name>-src`. */
+    const copy = (name) => {
+      const to = path.join(dir, `${name}-src`)
+      fs.cpSync(starter, to, { recursive: true, filter: (from) => path.basename(from) !== "dist" })
+      return to
+    }
+    /** The starter at `from` built into `dir/<name>`. */
+    const build = (from, name, ...flags) =>
+      spawnSync(
+        process.execPath,
+        [path.join(from, "build.mjs"), "--nish", NISH, "--out", path.join(dir, name), ...flags],
+        {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 300000,
+          env: { ...process.env, WASI_SYSROOT: WASI_SYSROOT ?? "" },
+        }
+      )
+
+    if (!WASI_SYSROOT || !has("clang")) {
+      skip("game-install: needs clang and a WASI sysroot (set WASI_SYSROOT) to link C into the starter")
+    } else {
+      const from = copy("with-c")
+      fs.writeFileSync(
+        path.join(from, "package.json"),
+        JSON.stringify({ name: "my-game", private: true, nish: { link: { sources: ["one.c"] } } })
+      )
+      fs.writeFileSync(path.join(from, "one.c"), "int one_more(int n) { return n + 1; }\n")
+      fs.appendFileSync(
+        path.join(from, "game.ts"),
+        [
+          "",
+          "declare function one_more(n: i32): i32",
+          "/** What the C file answers. */",
+          "export const oneMore = (n: i32): i32 => one_more(n)",
+          "",
+        ].join("\n")
+      )
+      const built = build(from, "with-c", "--memory", "32")
+      if (
+        check(
+          "game-install: a copy of the starter with one C file in nish.link builds",
+          built.status === 0,
+          shown(built)
+        )
+      ) {
+        const ran = spawnSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import fs from "node:fs"
+             const { load } = await import(${JSON.stringify(pathToFileURL(path.join(dir, "with-c", "game.mjs")).href)})
+             const game = await load(fs.readFileSync(${JSON.stringify(path.join(dir, "with-c", "game.wasm"))}))
+             console.log(game.oneMore(41))`,
+          ],
+          { cwd: root, encoding: "utf8", timeout: 60000 }
+        )
+        check("game-install: and its C runs in the built module", ran.stdout === "42\n", shown(ran))
+        const played = spawnSync(
+          process.execPath,
+          [path.join(root, "tests", "game-page", "check.mjs"), path.join(dir, "with-c")],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        check(
+          "game-install: and the game with C in it passes every check game-page makes",
+          played.status === 0 && /^checks: \d+$/m.test(played.stdout) && !/^not ok /m.test(played.stdout),
+          shown(played)
+        )
+      }
+    }
+
+    const playgroundPackage = path.join(root, "playground", "package.json")
+    try {
+      createRequire(playgroundPackage).resolve("playwright")
+    } catch {
+      skip("game-install: no Playwright to drive Chromium (npm ci --prefix playground)")
+      return
+    }
+    const second = copy("second")
+    const page = path.join(second, "index.html")
+    fs.writeFileSync(
+      page,
+      fs.readFileSync(page, "utf8").replace(/<title>.*<\/title>/, "<title>second build</title>")
+    )
+    fs.writeFileSync(path.join(second, "install", "level #1.txt"), "kept\n")
+    const builds = [
+      build(starter, "first"),
+      build(second, "second", "--memory", "17"),
+      build(starter, "bare", "--no-install"),
+    ]
+    if (
+      check(
+        "game-install: the starter builds, again with a change, and with --no-install",
+        builds.every((res) => res.status === 0),
+        builds.map(shown).join("")
+      )
+    ) {
+      relayDatagram(
+        "game-install",
+        ["..", "game-install", "check.mjs"],
+        [dir, playgroundPackage],
+        "the checks ran to the end",
+        18
+      )
     }
   }
 }

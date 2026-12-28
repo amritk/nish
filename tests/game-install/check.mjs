@@ -5,7 +5,8 @@
 // resolves from:
 //
 //   first/    the starter as it is
-//   second/   the starter with another title and another memory size
+//   second/   the starter with another title, another memory size, and a file
+//             whose name an address has to escape
 //   bare/     the starter built with --no-install
 //
 // It prints `ok <name>` or `not ok <name>\t<detail>` a check, then `checks: N`,
@@ -52,9 +53,10 @@ const TYPES = {
  * hold. Every request's path is in `asked`.
  */
 const serve = async (build) => {
-  const site = { build, missing: "", asked: [] };
+  // A long life in the browser's own cache, so that a worker which reads through it is caught.
+  const site = { build, missing: "", asked: [], caching: "max-age=3600" };
   const server = http.createServer((req, res) => {
-    const name = new URL(req.url, "http://localhost").pathname.slice(1) || "index.html";
+    const name = decodeURIComponent(new URL(req.url, "http://localhost").pathname.slice(1)) || "index.html";
     site.asked.push(name);
     if (name === "data") {
       res.writeHead(200, { "content-type": "text/plain" }).end(`${req.method} ${site.asked.length}`);
@@ -65,8 +67,7 @@ const serve = async (build) => {
       res.writeHead(404).end();
       return;
     }
-    // A long life in the browser's own cache, so that a worker which reads through it is caught.
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)], "cache-control": "max-age=3600" });
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "text/plain", "cache-control": site.caching });
     res.end(fs.readFileSync(file));
   });
   await new Promise((up) => server.listen(0, "127.0.0.1", up));
@@ -200,14 +201,16 @@ try {
 
   // --- Requests the build does not hold -------------------------------------
   await page.goto(site.url);
+  site.asked.length = 0;
   const asked = await evaluate(page, async () => {
     const text = async (init) => (await fetch("./data", init)).text();
-    return [await text({ cache: "no-store" }), await text({ cache: "no-store" }), await text({ method: "POST" })];
+    await fetch("./game.wasm", { method: "POST" });
+    return [await text({ cache: "no-store" }), await text({ cache: "no-store" })];
   });
   check(
-    "a request for anything else goes to the server each time",
-    /^GET \d+$/.test(asked[0]) && asked[1] !== asked[0] && /^GET/.test(asked[1]) && /^POST/.test(asked[2]),
-    asked
+    "a request for anything else goes to the server each time, and so does a POST to a kept file",
+    /^GET \d+$/.test(asked[0]) && /^GET \d+$/.test(asked[1]) && asked[1] !== asked[0] && site.asked.includes("game.wasm"),
+    { asked, server: site.asked }
   );
 
   // --- A new build ------------------------------------------------------------
@@ -253,12 +256,32 @@ try {
   check("a second tab opens the build the first is playing", plays(beside, "first"), beside);
   await other.close();
 
+  // A tab whose question to its worker is lost.
+  const unheard = await context.newPage();
+  await unheard.addInitScript(() => {
+    const send = ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage = function (message, ...rest) {
+      if (message !== "hand over") {
+        send.call(this, message, ...rest);
+      }
+    };
+  });
+  const unanswered = await play(unheard, site.url);
+  check("an opening whose worker does not answer plays the build it had", plays(unanswered, "first"), unanswered);
+  await unheard.close();
+
+  // What another game at the same origin keeps, by the name its own worker would give it.
+  const neighbour = `game-starter ${site.url}other/ 0`;
+  await evaluate(page, async (name) => void (await caches.open(name)), neighbour);
   const next = await play(page, site.url);
   const after = await worker(page, "active");
   check("the next opening plays the new build", plays(next, "second"), next);
   check(
-    "the new build's store is the only one left",
-    after.stores.length === 1 && after.stores[0] !== first.stores[0] && after.waiting === undefined,
+    "the old build's store is gone, and another game's at the same origin is left",
+    after.stores.length === 2 &&
+      after.stores.includes(neighbour) &&
+      !after.stores.includes(first.stores[0]) &&
+      after.waiting === undefined,
     after
   );
 
@@ -273,6 +296,33 @@ try {
   check("a new tab plays with the server stopped", plays(again, "second"), again);
   await context.close();
 
+  // --- When the worker or its store is missing --------------------------------------
+  const loose = await serve("first");
+  // Every file the worker does not answer has to be asked for, not found in the browser's cache.
+  loose.caching = "no-store";
+  const loosely = await profile("loose");
+  const loosePage = loosely.pages()[0];
+  loose.missing = "sw.js";
+  const unregistered = await play(loosePage, loose.url);
+  check(
+    "the game plays when its worker cannot be registered",
+    plays(unregistered, "first") && loose.asked.includes("sw.js"),
+    unregistered
+  );
+  loose.missing = "";
+  await loosePage.goto(loose.url);
+  await worker(loosePage, "active");
+  await evaluate(loosePage, async () => Promise.all((await caches.keys()).map((name) => caches.delete(name))));
+  loose.asked.length = 0;
+  const emptied = await play(loosePage, loose.url);
+  check(
+    "a browser that has dropped the store gets the game from its server",
+    plays(emptied, "first") && loose.asked.includes("game.wasm"),
+    { emptied, asked: loose.asked }
+  );
+  await loosely.close();
+  await loose.stop();
+
   // --- Where there is no worker ---------------------------------------------------
   const bare = await serve("bare");
   const plain = await profile("bare");
@@ -280,8 +330,11 @@ try {
   const without = await play(barePage, bare.url);
   const none = await evaluate(barePage, async () => (await navigator.serviceWorker.getRegistrations()).length);
   check(
-    "a build with --no-install plays, and registers no worker",
-    plays(without, "bare") && none === 0 && !bare.asked.some((name) => /^(sw|register)\./.test(name)),
+    "a build with --no-install plays, has no worker and registers none",
+    plays(without, "bare") &&
+      none === 0 &&
+      !bare.asked.some((name) => /^(sw|register)\./.test(name)) &&
+      !["sw.js", "sw.mjs", "register.mjs"].some((name) => fs.existsSync(path.join(dir, "bare", name))),
     { without, none, asked: bare.asked }
   );
   await plain.close();

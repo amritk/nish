@@ -88,6 +88,7 @@ export const KEYED_SECTIONS = [
   "speedFlags",
   "playgroundLlvm",
   "hostDatagramE2e",
+  "gameInstall",
   "playground",
   "closureNoAlloc",
   "closureSignalsWasi",

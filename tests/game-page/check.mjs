@@ -678,6 +678,59 @@ const without = (strip) => ({
   check("socket: stopping the game closes its socket", before === 0 && made[0].closes === 1, `${before} ${made[0].closes}`);
 }
 
+// --- What the home screen needs ----------------------------------------------
+
+/** The width and height a PNG's header gives, as a manifest writes them. */
+const sizeOf = (name) => {
+  const png = fs.readFileSync(path.join(dir, name));
+  return png.toString("latin1", 1, 4) === "PNG" ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : "not a PNG";
+};
+{
+  const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+  /** The attributes of the page's one tag that has `having`. */
+  const tag = (having) => page.match(/<(?:meta|link|canvas)\b[^>]*>/g).filter((t) => t.includes(having)).join();
+  check(
+    "install: the page fits a phone's screen, names its colour, and leaves a finger on the canvas to the game",
+    tag('name="viewport"').includes("width=device-width") &&
+      /content="#[0-9a-f]{6}"/.test(tag('name="theme-color"')) &&
+      /canvas \{[^}]*touch-action: none;/.test(page),
+    page
+  );
+  const apple = /href="\.\/([^"]+)"/.exec(tag('rel="apple-touch-icon"'))?.[1];
+  check("install: the icon an iPhone reads is in the build, 180 by 180", apple && sizeOf(apple) === "180x180", apple);
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(dir, /href="\.\/([^"]+)"/.exec(tag('rel="manifest"'))[1]), "utf8")
+  );
+  check(
+    "install: the manifest works from any directory, full screen and either way up",
+    manifest.start_url === "./" &&
+      manifest.scope === "./" &&
+      manifest.display === "fullscreen" &&
+      manifest.display_override.join() === "fullscreen,standalone" &&
+      manifest.orientation === "any",
+    JSON.stringify(manifest)
+  );
+  const icons = manifest.icons.map((icon) => `${icon.sizes} ${sizeOf(icon.src)} ${icon.purpose ?? "any"}`);
+  check(
+    "install: its icons are the sizes it says, 192 and 512, and one is maskable",
+    icons.join() === "192x192 192x192 any,512x512 512x512 any,512x512 512x512 maskable",
+    icons.join()
+  );
+  const worker = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+  const listed = JSON.parse(/^const FILES = (\[[^\]]*\])$/m.exec(worker)[1]);
+  const built = fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .filter((name) => name !== "sw.js" && !name.startsWith(".") && !name.endsWith(".d.ts"))
+    .map((name) => (name === "index.html" ? "./" : name));
+  check(
+    "install: the worker keeps every file the build wrote but the typings, and names the build by a hash",
+    /^const BUILD = "[0-9a-f]{64}"$/m.test(worker) && listed.toSorted().join() === built.toSorted().join(),
+    `${listed.toSorted().join()} against ${built.toSorted().join()}`
+  );
+}
+
 await settle();
 for (const line of results) {
   console.log(line);
