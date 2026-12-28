@@ -84,7 +84,12 @@ export const main = (): i32 => {
   const last = buffer.lineCount() - 1
   if (process.argv.length > 1) {
     const place = process.argv[1]
-    const line: i32 = place === "start" ? toI32(0) : place === "middle" ? last >> 1 : last
+    let line: i32 = last
+    if (place === "start") {
+      line = 0
+    } else if (place === "middle") {
+      line = last >> 1
+    }
     console.log(`${place}: ${time(buffer, cursor, line)} ns an edit`)
     return 0
   }

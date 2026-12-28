@@ -210,7 +210,9 @@ export const uiProgramsSections = () => {
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(only)
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_ png_".includes(
+        only
+      )
     ) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }

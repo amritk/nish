@@ -56,7 +56,7 @@ const pairOf = (b: i32): string => {
 
 const quotesOf = (b: i32): string => {
   if (b === 34) {
-    return "\"\""
+    return '""'
   }
   if (b === 39) {
     return "''"
@@ -70,24 +70,23 @@ const isCloserByte = (b: i32): boolean => b === 41 || b === 93 || b === 125 || i
 
 // The byte that closes what this one opens, or -1.
 const closerOf = (b: i32): i32 => {
-  if (isQuoteByte(b)) {
-    return b
+  if (b === 40) {
+    return 41
   }
-  return b === 40 ? 41 : b === 91 ? 93 : b === 123 ? 125 : -1
+  if (b === 91) {
+    return 93
+  }
+  if (b === 123) {
+    return 125
+  }
+  return isQuoteByte(b) ? b : -1
 }
 
 const isBlankByte = (b: i32): boolean => b === 32 || b === 9
 
 const isBreakByte = (b: i32): boolean => b === 10 || b === 13
 
-const hasLineFeed = (text: string): boolean => {
-  for (let i: i32 = 0; i < toI32(text.length); i++) {
-    if (toI32(text.charCodeAt(i)) === 10) {
-      return true
-    }
-  }
-  return false
-}
+const hasLineFeed = (text: string): boolean => text.indexOf("\n") >= 0
 
 // A step of indent that is none is left out, so that it cannot be refused halfway.
 const indentUnit = (unit: string): string => {
@@ -178,7 +177,7 @@ export const typeText = (
   buffer: TextBuffer,
   selection: Selection,
   text: string,
-  now: f64,
+  now: f64
 ): Result<boolean, BufferError> => {
   const from = selection.start()
   const to = selection.end()
@@ -212,7 +211,14 @@ export const typeText = (
 }
 
 const surround = (buffer: TextBuffer, selection: Selection, opener: string): Result<boolean, BufferError> => {
-  const closer = opener === "(" ? ")" : opener === "[" ? "]" : opener === "{" ? "}" : opener
+  let closer = opener
+  if (opener === "(") {
+    closer = ")"
+  } else if (opener === "[") {
+    closer = "]"
+  } else if (opener === "{") {
+    closer = "}"
+  }
   if (isAstray(buffer, selection)) {
     return Err(BufferError.Range)
   }
@@ -234,7 +240,7 @@ const erase = (
   from: i32,
   to: i32,
   kind: EditKind,
-  now: f64,
+  now: f64
 ): Result<boolean, BufferError> => {
   const isBreak = buffer.lineOf(from) !== buffer.lineOf(to)
   buffer.begin(selection, isBreak ? EditKind.Command : kind, now)
@@ -257,7 +263,11 @@ const erase = (
  * @param now The time in milliseconds, as `TextBuffer.begin` takes it.
  * @returns Whether the text changed. An error is a selection outside the text.
  */
-export const eraseBack = (buffer: TextBuffer, selection: Selection, now: f64): Result<boolean, BufferError> => {
+export const eraseBack = (
+  buffer: TextBuffer,
+  selection: Selection,
+  now: f64
+): Result<boolean, BufferError> => {
   const to = selection.end()
   if (!selection.isEmpty()) {
     return erase(buffer, selection, selection.start(), to, EditKind.Command, now)
@@ -276,7 +286,11 @@ export const eraseBack = (buffer: TextBuffer, selection: Selection, now: f64): R
  * @param now The time in milliseconds, as `TextBuffer.begin` takes it.
  * @returns Whether the text changed. An error is a selection outside the text.
  */
-export const eraseAhead = (buffer: TextBuffer, selection: Selection, now: f64): Result<boolean, BufferError> => {
+export const eraseAhead = (
+  buffer: TextBuffer,
+  selection: Selection,
+  now: f64
+): Result<boolean, BufferError> => {
   const from = selection.start()
   if (!selection.isEmpty()) {
     return erase(buffer, selection, from, selection.end(), EditKind.Command, now)
@@ -294,7 +308,11 @@ export const eraseAhead = (buffer: TextBuffer, selection: Selection, now: f64): 
  * @param unit One step of indent: at most 8 spaces or tabs. Any other text counts as none.
  * @returns `true`, or why the text could not be changed.
  */
-export const newLine = (buffer: TextBuffer, selection: Selection, unit: string): Result<boolean, BufferError> => {
+export const newLine = (
+  buffer: TextBuffer,
+  selection: Selection,
+  unit: string
+): Result<boolean, BufferError> => {
   if (isAstray(buffer, selection)) {
     return Err(BufferError.Range)
   }
@@ -317,7 +335,7 @@ export const newLine = (buffer: TextBuffer, selection: Selection, unit: string):
   const lines: i32 = isBetween ? 2 : 1
   const room = buffer.room(
     bufferMinus(added, bufferMinus(to, from)),
-    bufferMinus(lines, bufferMinus(buffer.lineOf(to), line)),
+    bufferMinus(lines, bufferMinus(buffer.lineOf(to), line))
   )
   if (room.isErr()) {
     return Err(room.error)
@@ -341,7 +359,11 @@ export const newLine = (buffer: TextBuffer, selection: Selection, unit: string):
  * @param unit One step of indent: at most 8 spaces or tabs. Any other text counts as none.
  * @returns Whether the text changed, or why it could not.
  */
-export const indentLines = (buffer: TextBuffer, selection: Selection, unit: string): Result<boolean, BufferError> => {
+export const indentLines = (
+  buffer: TextBuffer,
+  selection: Selection,
+  unit: string
+): Result<boolean, BufferError> => {
   const first = firstLine(buffer, selection)
   const last = lastLine(buffer, selection)
   const step = indentUnit(unit)
@@ -462,7 +484,11 @@ const followLines = (buffer: TextBuffer, at: i32, linesEnd: i32, bytes: i32, bel
  * @param isDown `true` for down.
  * @returns Whether the text changed, or why it could not.
  */
-export const moveLines = (buffer: TextBuffer, selection: Selection, isDown: boolean): Result<boolean, BufferError> => {
+export const moveLines = (
+  buffer: TextBuffer,
+  selection: Selection,
+  isDown: boolean
+): Result<boolean, BufferError> => {
   const first = firstLine(buffer, selection)
   const last = lastLine(buffer, selection)
   if (isDown ? bufferPlus(last, 1) >= buffer.lineCount() : first <= 0) {
@@ -489,14 +515,14 @@ export const moveLines = (buffer: TextBuffer, selection: Selection, isDown: bool
     const below = bufferPlus(last, 2)
     selection.select(
       followLines(buffer, anchor, end, size, below),
-      followLines(buffer, head, end, size, below),
+      followLines(buffer, head, end, size, below)
     )
   } else {
     putCopy(buffer, putCopy(buffer, end, otherEnd, start), otherStart, otherEnd)
     putText(buffer, otherStart, start, "")
     selection.select(
       anchor > end ? buffer.lineStart(last) : bufferMinus(anchor, size),
-      head > end ? buffer.lineStart(last) : bufferMinus(head, size),
+      head > end ? buffer.lineStart(last) : bufferMinus(head, size)
     )
   }
   buffer.commit(selection)
@@ -526,10 +552,7 @@ export const duplicateLines = (buffer: TextBuffer, selection: Selection): Result
   buffer.begin(selection, EditKind.Command, 0)
   putCopy(buffer, putText(buffer, end, end, lineBreak), start, end)
   const below = bufferPlus(bufferPlus(last, lines), 1)
-  selection.select(
-    followLines(buffer, anchor, end, size, below),
-    followLines(buffer, head, end, size, below),
-  )
+  selection.select(followLines(buffer, anchor, end, size, below), followLines(buffer, head, end, size, below))
   buffer.commit(selection)
   return Ok(true)
 }

@@ -151,24 +151,33 @@ export class Selection {
 }
 
 // An element of a column, or 0 for a place that it does not have.
-const bufferGet = (column: i32[], at: i32): i32 =>
+const elementAt = (column: i32[], at: i32): i32 =>
   at >= 0 && at < toI32(column.length) ? column[at] : toI32(0)
 
-const bufferPut = (column: i32[], at: i32, value: i32): void => {
+const putElement = (column: i32[], at: i32, value: i32): void => {
   if (at >= 0 && at < toI32(column.length)) {
     column[at] = value
   }
 }
 
 /** @internal Two counts together, neither of them over `MAX_BYTES`. */
-export const bufferPlus = (a: i32, b: i32): i32 => (a >= 0 && a <= MAX_BYTES && b >= 0 && b <= MAX_BYTES ? a + b : 0)
+export const bufferPlus = (a: i32, b: i32): i32 =>
+  a >= 0 && a <= MAX_BYTES && b >= 0 && b <= MAX_BYTES ? a + b : 0
 
 /** @internal One count without another, or 0 where the other is larger. */
 export const bufferMinus = (a: i32, b: i32): i32 => (b >= 0 && a >= b ? a - b : 0)
 
+/** @internal A number held between two others. */
+export const bufferClamp = (value: i32, low: i32, high: i32): i32 => {
+  if (value <= low) {
+    return low
+  }
+  return value < high ? value : high
+}
+
 // How many line feeds a text has, or -1 where it is not UTF-8. A form longer than it
 // has to be, half of a surrogate pair and a number past U+10FFFF are not.
-const bufferLineFeeds = (text: string): i32 => {
+const lineFeedsOf = (text: string): i32 => {
   let feeds: i32 = 0
   // How many bytes of the character are to come, and the range that the next is in.
   let more: i32 = 0
@@ -189,9 +198,20 @@ const bufferLineFeeds = (text: string): i32 => {
       if (b < 0xc2 || b > 0xf4) {
         return -1
       }
-      more = b < 0xe0 ? 1 : b < 0xf0 ? 2 : 3
-      low = b === 0xe0 ? 0xa0 : b === 0xf0 ? 0x90 : 0x80
-      high = b === 0xed ? 0x9f : b === 0xf4 ? 0x8f : 0xbf
+      more = 1
+      if (b >= 0xe0) {
+        more = b < 0xf0 ? 2 : 3
+      }
+      if (b === 0xe0) {
+        low = 0xa0
+      } else if (b === 0xf0) {
+        low = 0x90
+      }
+      if (b === 0xed) {
+        high = 0x9f
+      } else if (b === 0xf4) {
+        high = 0x8f
+      }
     }
   }
   return more > 0 ? toI32(-1) : feeds
@@ -292,7 +312,7 @@ export class TextBuffer {
    */
   boundary(offset: i32): i32 {
     const length = this.length()
-    let at: i32 = offset < 0 ? 0 : offset > length ? length : offset
+    let at: i32 = bufferClamp(offset, 0, length)
     while (at > 0 && (this.byteAt(at) & 0xc0) === 0x80 && at < length) {
       at -= 1
     }
@@ -377,7 +397,7 @@ export class TextBuffer {
     const to = room < bufferMinus(end, from) ? this.boundary(bufferPlus(from, room)) : end
     const { bytes, gapStart } = this
     // What is before the gap, then what is after it.
-    const middle = gapStart <= from ? from : gapStart < to ? gapStart : to
+    const middle = bufferClamp(gapStart, from, to)
     const head = bufferMinus(middle, from)
     tryCopyBytes(out, 0, bytes, from, head)
     tryCopyBytes(out, head, bytes, bufferPlus(middle, this.gapSize()), bufferMinus(to, middle))
@@ -405,7 +425,7 @@ export class TextBuffer {
     const { gapStart } = this
     const first = this.boundary(from)
     const last = this.boundary(to)
-    const middle = gapStart <= first ? first : gapStart < last ? gapStart : last
+    const middle = bufferClamp(gapStart, first, last)
     const gap = this.gapSize()
     return this.held(first, middle) + this.held(bufferPlus(middle, gap), bufferPlus(last, gap))
   }
@@ -570,8 +590,8 @@ export class TextBuffer {
         this.forget()
       } else {
         const last = this.stepAt(bufferMinus(this.stepsUsed, 1))
-        bufferPut(this.anchorsAfter, last, selection.anchor)
-        bufferPut(this.headsAfter, last, selection.head)
+        putElement(this.anchorsAfter, last, selection.anchor)
+        putElement(this.headsAfter, last, selection.head)
         this.isRunning = this.kind !== EditKind.Command && !this.isBroken
         this.runAnchor = selection.anchor
         this.runHead = selection.head
@@ -617,13 +637,13 @@ export class TextBuffer {
       return false
     }
     const step = this.stepAt(stepsUsed - 1)
-    const records = bufferGet(this.counts, step)
+    const records = elementAt(this.counts, step)
     for (let i: i32 = 0; i < records; i++) {
       this.recordsUsed = bufferMinus(this.recordsUsed, 1)
       const record = (this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)
-      const at = bufferGet(this.places, record & RECORDS_MASK)
-      const gone = bufferGet(this.removed, record & RECORDS_MASK)
-      const come = bufferGet(this.added, record & RECORDS_MASK)
+      const at = elementAt(this.places, record & RECORDS_MASK)
+      const gone = elementAt(this.removed, record & RECORDS_MASK)
+      const come = elementAt(this.added, record & RECORDS_MASK)
       this.ringUsed = bufferMinus(bufferMinus(this.ringUsed, come), gone)
       this.cut(at, bufferPlus(at, come))
       this.restore(this.ringUsed, gone)
@@ -631,7 +651,7 @@ export class TextBuffer {
     this.stepsUsed = stepsUsed - 1
     this.stepsAhead = stepsAhead + 1
     this.isRunning = false
-    selection.select(bufferGet(this.anchorsBefore, step), bufferGet(this.headsBefore, step))
+    selection.select(elementAt(this.anchorsBefore, step), elementAt(this.headsBefore, step))
     return true
   }
 
@@ -647,12 +667,12 @@ export class TextBuffer {
       return false
     }
     const step = this.stepAt(stepsUsed)
-    const records = bufferGet(this.counts, step)
+    const records = elementAt(this.counts, step)
     for (let i: i32 = 0; i < records; i++) {
       const record = (this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)
-      const at = bufferGet(this.places, record & RECORDS_MASK)
-      const gone = bufferGet(this.removed, record & RECORDS_MASK)
-      const come = bufferGet(this.added, record & RECORDS_MASK)
+      const at = elementAt(this.places, record & RECORDS_MASK)
+      const gone = elementAt(this.removed, record & RECORDS_MASK)
+      const come = elementAt(this.added, record & RECORDS_MASK)
       this.recordsUsed = bufferPlus(this.recordsUsed, 1)
       this.cut(at, bufferPlus(at, gone))
       this.restore(bufferPlus(this.ringUsed, gone), come)
@@ -661,7 +681,7 @@ export class TextBuffer {
     this.stepsUsed = stepsUsed + 1
     this.stepsAhead = stepsAhead - 1
     this.isRunning = false
-    selection.select(bufferGet(this.anchorsAfter, step), bufferGet(this.headsAfter, step))
+    selection.select(elementAt(this.anchorsAfter, step), elementAt(this.headsAfter, step))
     return true
   }
 
@@ -684,7 +704,13 @@ export class TextBuffer {
   }
 
   private isRange(from: i32, to: i32): boolean {
-    return from >= 0 && from <= to && to <= this.length() && this.boundary(from) === from && this.boundary(to) === to
+    return (
+      from >= 0 &&
+      from <= to &&
+      to <= this.length() &&
+      this.boundary(from) === from &&
+      this.boundary(to) === to
+    )
   }
 
   // `Ok` with the line feeds of the new text, or why it cannot go there.
@@ -696,7 +722,7 @@ export class TextBuffer {
     if (toI32(text.length) > bufferPlus(this.gapSize(), gone)) {
       return Err(BufferError.Bytes)
     }
-    const feeds = bufferLineFeeds(text)
+    const feeds = lineFeedsOf(text)
     if (feeds < 0) {
       return Err(BufferError.Utf8)
     }
@@ -723,7 +749,7 @@ export class TextBuffer {
       }
       before -= 1
       after -= 1
-      bufferPut(starts, after, this.fromEnd(start))
+      putElement(starts, after, this.fromEnd(start))
     }
     while (before >= 0 && before < toI32(starts.length) && after >= 0 && after < toI32(starts.length)) {
       const start = this.fromEnd(starts[after])
@@ -813,9 +839,9 @@ export class TextBuffer {
         this.dropOldest()
       }
       const step = this.stepAt(this.stepsUsed)
-      bufferPut(this.counts, step, 0)
-      bufferPut(this.anchorsBefore, step, this.openAnchor)
-      bufferPut(this.headsBefore, step, this.openHead)
+      putElement(this.counts, step, 0)
+      putElement(this.anchorsBefore, step, this.openAnchor)
+      putElement(this.headsBefore, step, this.openHead)
       this.stepsUsed = bufferPlus(this.stepsUsed, 1)
     }
     this.stepsAhead = 0
@@ -833,16 +859,20 @@ export class TextBuffer {
     const next = ((this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)) & RECORDS_MASK
     const last = (next + RECORDS_MASK) & RECORDS_MASK
     const step = this.stepAt(bufferMinus(this.stepsUsed, 1))
-    const records = bufferGet(this.counts, step)
+    const records = elementAt(this.counts, step)
     // Typing on from where the last record ended makes that one longer.
-    if (gone === 0 && records > 0 && bufferPlus(bufferGet(this.places, last), bufferGet(this.added, last)) === from) {
-      bufferPut(this.added, last, bufferPlus(bufferGet(this.added, last), count))
+    if (
+      gone === 0 &&
+      records > 0 &&
+      bufferPlus(elementAt(this.places, last), elementAt(this.added, last)) === from
+    ) {
+      putElement(this.added, last, bufferPlus(elementAt(this.added, last), count))
       return true
     }
-    bufferPut(this.places, next, from)
-    bufferPut(this.removed, next, gone)
-    bufferPut(this.added, next, count)
-    bufferPut(this.counts, step, bufferPlus(records, 1))
+    putElement(this.places, next, from)
+    putElement(this.removed, next, gone)
+    putElement(this.added, next, count)
+    putElement(this.counts, step, bufferPlus(records, 1))
     this.recordsUsed = bufferPlus(this.recordsUsed, 1)
     this.keep(from, to)
     return true
@@ -854,11 +884,11 @@ export class TextBuffer {
   }
 
   private dropOldest(): void {
-    const records = bufferGet(this.counts, this.stepAt(0))
+    const records = elementAt(this.counts, this.stepAt(0))
     let size: i32 = 0
     for (let i: i32 = 0; i < records; i++) {
       const record = ((this.recordsStart & RECORDS_MASK) + (i & RECORDS_MASK)) & RECORDS_MASK
-      size = bufferPlus(bufferPlus(size, bufferGet(this.removed, record)), bufferGet(this.added, record))
+      size = bufferPlus(bufferPlus(size, elementAt(this.removed, record)), elementAt(this.added, record))
     }
     this.recordsStart = ((this.recordsStart & RECORDS_MASK) + (records & RECORDS_MASK)) & RECORDS_MASK
     this.recordsUsed = bufferMinus(this.recordsUsed, records)
