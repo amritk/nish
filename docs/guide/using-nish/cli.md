@@ -260,7 +260,9 @@ showing `wasm-function[N]`. A module built without `-g` has neither:
 
 **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
 the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
-thing in both modes. [`--compat`](compat.md) implies it.
+thing in both modes. [`--compat`](compat.md) implies it. Without either, a bare
+`number` in your own files gets a [deprecation warning](#reading-diagnostics)
+(`NL7003`), and `--fix` rewrites it to `i32`.
 
 **`--target <triple>` or `--target host`** — stamps the IR with a target's
 data layout, for cross-compiling or for reading optimised IR by hand.
@@ -673,7 +675,9 @@ $ nish bad.ts --json
   anchor, `docs/reference/diagnostics/nl1xxx.md#nl1047` for `NL1047`. Open it
   for the rule's explanation and an example of what it refuses.
 - **`severity`** is `"error"`, `"performance"`, `"portability"` or
-  `"deprecation"`. Only errors fail a compile.
+  `"deprecation"`. Only errors fail a compile. A deprecation marks a form that
+  a later release removes, or one kept only for ported code, such as a bare
+  `number`.
 - **`package`**, after `message`, names the dependency when the diagnostic is
   in a package's own source (`node_modules/<pkg>/…`); it is absent for your
   program's files and the standard library's.

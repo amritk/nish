@@ -75,8 +75,10 @@ exclusive:
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
   TypeScript reading answers differently, print only under
-  `--warn-portability`; a deprecation warning names a call a later release
-  takes away and what to write instead, and always prints.
+  `--warn-portability`; a deprecation warning names a form a later release
+  takes away, or one kept only for ported code, and what to write instead, and
+  always prints. The one you will meet is `NL7003`: write `i32` or `f64`, never
+  a bare `number`.
 - **Bands**: `NL1xxx` the Phase 0 forbidden-syntax sweep, `NL2xxx` the checker,
   `NL3xxx` the driver and modules, `NL4xxx` the interop sidecars, `NL7xxx`
   deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001` syntax, `NL0002` toolchain, `NL0003` internal,
@@ -190,8 +192,7 @@ everywhere, a template literal instead of `String(n)`.
   Declare every function above the first statement, and pass a function what it
   needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
-  returns `void` or an `i32`-lowered `number` — the process exit code. Under
-  `--number-mode f64`, declare it `main(): i32`.
+  returns `void` or `i32` — the process exit code.
 - `number` is `i32` by default and `f64` under `--number-mode f64`. Write the
   explicit width (`i32`, `f64`) when you mean one; it reads the same in both
   modes.
@@ -348,7 +349,7 @@ compatible only when their types are identical.
 
 | Type | Is | Notes |
 | --- | --- | --- |
-| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
+| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
 | `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
