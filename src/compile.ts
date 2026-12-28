@@ -1105,7 +1105,7 @@ const commandMain = (): number => {
     } else if (value === "--emit-rust") {
       productFlag = productFlag.length === 0 ? value : productFlag
       arg = arg + 1
-      if (arg >= process.argv.length) {
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
         console.error("compile: --emit-rust needs a file")
         return 2
       }
@@ -1113,7 +1113,7 @@ const commandMain = (): number => {
     } else if (value === "--emit-cargo") {
       notForRun = notForRun.length === 0 ? value : notForRun
       arg = arg + 1
-      if (arg >= process.argv.length) {
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
         console.error("compile: --emit-cargo needs a file")
         return 2
       }
@@ -1647,6 +1647,10 @@ const commandMain = (): number => {
       problem = "--emit-rust and --emit-header name one file; give the Rust file its own"
     } else if (opts.emitHpp.length > 0 && place === outputPlace(opts.emitHpp)) {
       problem = "--emit-rust and --emit-hpp name one file; give the Rust file its own"
+    } else if (opts.emitDts.length > 0 && place === outputPlace(opts.emitDts)) {
+      problem = "--emit-rust and --emit-dts name one file; give the Rust file its own"
+    } else if (link.length > 0 && place === outputPlace(link)) {
+      problem = "--emit-rust and --link name one file; give the Rust file its own"
     }
     if (problem.length > 0) {
       console.error(`compile: ${problem}`)
@@ -2164,6 +2168,12 @@ const commandMain = (): number => {
       return 2
     }
   }
+  if (writesOverModule(compilation, "--emit-cargo", emitCargo)) {
+    return 2
+  }
+  if (writesOverModule(compilation, "--emit-rust", opts.emitRust)) {
+    return 2
+  }
   if (emitCargo.length > 0) {
     if (headerSymbols(compilation, fns).length === 0) {
       console.error(NO_EXPORTS)
@@ -2193,7 +2203,8 @@ const commandMain = (): number => {
         opts.debugInfo,
         opts.threads,
         debugArena,
-        arenaRange
+        arenaRange,
+        cross
       )
     }
     const darwin = linkPlace(opts.target, profile, true, false).darwin
@@ -2566,6 +2577,26 @@ const outputPlace = (path: string): string => {
   }
   const dir = dirname(path)
   return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
+}
+
+/**
+ * Whether `path`, the file `flag` names or "", is a module the program read:
+ * writing it would destroy the source. It says so when it is.
+ */
+const writesOverModule = (compilation: Compilation, flag: string, path: string): boolean => {
+  if (path.length === 0) {
+    return false
+  }
+  const place = outputPlace(path)
+  for (const unit of compilation.modules) {
+    if (outputPlace(unit.path) === place) {
+      console.error(
+        `compile: ${flag} would write over ${unit.path}, a module of the program; write it to another file`
+      )
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -3390,16 +3421,16 @@ const readLinkIncludes = (
   debugInfo: boolean,
   threads: boolean,
   debugArena: boolean,
-  arenaRange: boolean
+  arenaRange: boolean,
+  cross: CrossLink
 ): void => {
-  const native = nativeLink()
   for (const source of links.sources) {
     const scratch = makeScratchFile(cacheRoot, ".d")
     let paths: string[] | null = null
     if (scratch.length > 0) {
       const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source.path]
       pushAll(argv, source.flags)
-      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, native)
+      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
       const read = readFileSync(scratch)
       if (status === 0 && read.isOk()) {
@@ -3462,7 +3493,18 @@ const cachedBinary = (
     return cached
   }
   const file = runBinaryName(name)
-  readLinkIncludes(links, pkg.root, cacheRoot, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+  readLinkIncludes(
+    links,
+    pkg.root,
+    cacheRoot,
+    profile,
+    cpu,
+    debugInfo,
+    threads,
+    debugArena,
+    arenaRange,
+    nativeLink()
+  )
   // Hashed once, for this key and for the SQLite entry's below it.
   const sqliteLines = links.sqlite ? sqliteFingerprint(pkg.root, sqliteCflags()) : ""
   const key = runCacheKey(

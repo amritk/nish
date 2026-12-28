@@ -445,7 +445,8 @@ The other direction starts at cargo. The module `--emit-cargo` writes runs one
 program, `$NISH` or else the `nish` on `PATH`, with an argument list and no
 shell. It adds no grant: that compile reads the same `package.json`, and an
 ungranted dependency stops it as it stops any other (PL-3). What it prints for
-cargo is read from the generated file's own `// cargo:` lines. A path or name
+cargo is read from the generated file's own `// cargo:` lines, less the fixed
+lines that name the library in `OUT_DIR` and the variables to watch. A path or name
 that holds a line break, which could start a directive of its own, is refused
 with exit 2.
 

@@ -8,6 +8,7 @@ import { Compilation } from "../driver/compilation"
 import { LinkSet } from "../driver/run-cache"
 import { hexDigitLower, StringBuilder } from "../support/strings"
 import { banner, isIdentByteOf, pushAll } from "./abi"
+import { isRustKeyword } from "./rust"
 
 /** What starts a directive's line in the bindings, before cargo's own `cargo:`. */
 const DIRECTIVE: string = "// cargo:"
@@ -36,7 +37,7 @@ const rustQuote = (text: string): string => {
   return out.toText()
 }
 
-/** `stem` as the name of the library, its bindings and the module that includes them. */
+/** `stem` as the name of the library, its bindings and the module that includes them, never a Rust keyword. */
 export const cargoName = (stem: string): string => {
   const out = new StringBuilder()
   let i = 0
@@ -48,7 +49,8 @@ export const cargoName = (stem: string): string => {
     out.addChar(isIdentByteOf(c) ? c : 95)
     i = i + 1
   }
-  return out.toText()
+  const name = out.toText()
+  return name === "_" || isRustKeyword(name) ? `${name}_` : name
 }
 
 /**
@@ -89,11 +91,13 @@ const ARGUMENTS: &[&str] = &[`)
 pub fn build() {
     let set = |name: &str| {
         std::env::var_os(name)
-            .unwrap_or_else(|| panic!("{name} is not set: only a build script can call build()"))
+            .unwrap_or_else(|| panic!("{} is not set: only a build script can call build()", name))
     };
     let out = std::path::PathBuf::from(set("OUT_DIR"));
     let bindings = out.join("${name}.rs");
-    println!("cargo:rerun-if-env-changed=NISH");
+    for name in ["NISH", "CC", "NISH_SYSROOT", "NISH_SQLITE_CFLAGS"] {
+        println!("cargo:rerun-if-env-changed={}", name);
+    }
     let nish = std::env::var_os("NISH").unwrap_or_else(|| "nish".into());
     let status = std::process::Command::new(&nish)
         .args(ARGUMENTS)
@@ -109,10 +113,10 @@ pub fn build() {
         .arg(&bindings)
         .stdout(std::process::Stdio::null())
         .status()
-        .unwrap_or_else(|error| panic!("cannot run {nish:?}: {error}"));
-    assert!(status.success(), "{nish:?} could not build the library \`${name}\`: {status}");
+        .unwrap_or_else(|error| panic!("cannot run {:?}: {}", nish, error));
+    assert!(status.success(), "{:?} could not build the library \`${name}\`: {}", nish, status);
     let directives = std::fs::read_to_string(&bindings)
-        .unwrap_or_else(|error| panic!("cannot read {bindings:?}: {error}"));
+        .unwrap_or_else(|error| panic!("cannot read {:?}: {}", bindings, error));
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=nish_${name}");
     for line in directives.lines().filter(|line| line.starts_with("${DIRECTIVE}")) {
@@ -163,7 +167,11 @@ export const cargoDirectives = (
   out.push(`${DIRECTIVE}rustc-link-lib=m`)
   pushAll(
     out,
-    links.rpaths.map((rpath): string => `${DIRECTIVE}rustc-link-arg=-Wl,-rpath,${rpath}`)
+    links.rpaths.map((rpath): string => {
+      // As scripts/build.sh spells it for macOS, whose loader has no `$ORIGIN`.
+      const run = darwin && rpath.startsWith("$ORIGIN") ? `@loader_path${rpath.slice(7)}` : rpath
+      return `${DIRECTIVE}rustc-link-arg=-Wl,-rpath,${run}`
+    })
   )
   return out
 }

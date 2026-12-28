@@ -118,8 +118,8 @@ refused beside `--emit-cargo` because the build script chooses them, such as
 Nish modules, the C files, their headers and the prebuilt files you list, each
 `package.json` and `nish-capabilities.lock.json` it read, and the `libraries`
 it found in your `libraryDirs`. It does not see a system library, a
-`pkg-config` package or a file you add later: for those, run `cargo clean`
-first.
+`pkg-config` package, a file you add later or a new version of the compiler:
+for those, run `cargo clean` first.
 
 An error in the Nish code fails the build and is in cargo's output. The script
 runs the `nish` on the `PATH`; set `NISH` to use another one.
@@ -141,11 +141,12 @@ header it goes with: `--emit-header spool.h --emit-rust spool.rs`. With
 | `Result<T, E>`, returned | `Result<T, E>` |
 | a numeric enum | an enum with the same members |
 | a handle class | a type that closes the handle when it is dropped, with the exported methods |
-| any other class or interface, returned | a view that borrows, with a method for each field |
+| any other class or interface, returned | a view that borrows, with a method for each field Rust has a type for |
 | `i32`, `i64`, `u8`, `f64`, `boolean`, and the other numbers | `i32`, `i64`, `u8`, `f64`, `bool`, and so on |
 
 A name that is a Rust keyword, or that the file uses itself, gets a `_` at its
-end: `type` becomes `type_`.
+end: `type` becomes `type_`. So does the module of an entry file named
+`type.ts`.
 
 **`Text` is bytes, because a Nish string may hold bytes that are not UTF-8.**
 `to_str()` gives a `&str` or an error, `to_string_lossy()` replaces what is not
@@ -155,17 +156,25 @@ Text may hold a NUL in either direction.
 **An enum value with no member ends the call with a Rust panic.** A Nish enum
 can hold a number none of its members has, and a Rust enum cannot.
 
-**A function that needs an address or a layout is not on `Nish`.** A comment
-in the file names each one: a constructor, a function that takes a class that
-is not a handle, or an array of strings, for example. You can still call those
-through the `ffi` module, whose functions are `unsafe` and follow
-[the C header](building-a-library.md). A function that C cannot spell is named
-as not declared, and there is no way to call it.
+**A function that no safe signature fits is not on `Nish`.** A comment in the
+file names each one, and says why:
+
+- a constructor;
+- a function that takes a `declare class` with fields, a `Result`, an array of
+  anything but numbers, or one member of an enum (`Level.High`) as a type;
+- a function that could leave a handle's pointer in an object that outlives
+  the handle. Such an object has a `declare class` with fields somewhere in
+  it, and the function also takes a handle or a second such object, or
+  returns a handle.
+
+You can still call those through the `ffi` module, whose functions are `unsafe`
+and follow [the C header](building-a-library.md). A function that C cannot
+spell is named as not declared, and there is no way to call it.
 
 ### One `Nish` at a time
 
-The library has one [arena](../language/memory.md) for the process, and
-`Nish` stands for it. That gives these rules:
+`Nish` stands for the library's [arena](../language/memory.md), which the
+bindings use from one thread at a time. That gives these rules:
 
 - `Nish::init()` panics while another `Nish` is alive. Make one in `main` and
   pass `&nish` down.
@@ -202,7 +211,9 @@ integer and say so in the method's documentation, so check the value first.
 
 The Nish code is part of what you trust. If it calls C functions, or uses
 [`nish:unsafe`](../../reference/nish-unsafe.md) on a number it was given, a
-mistake there is as serious as one in an `unsafe` block.
+mistake there is as serious as one in an `unsafe` block. A C function that
+keeps one handle's pointer inside another is such a mistake: the bindings
+cannot see it, and Rust may close the two in either order.
 
 ## Linking a Rust crate into a Nish program
 
@@ -285,19 +296,29 @@ $ nish run main.ts
 3 words
 ```
 
-Build the crate first: the compiler checks that the library is there before it
-does anything else, so any `nish` command that reads `package.json` fails
-without it. When the Rust code changes, run `cargo build` again, and repeat the
-other steps if a signature changed.
+Build the crate first: `nish run` and every other compile of the package fail
+while the library is not there. When the Rust code changes, run `cargo build`
+again, and repeat the other steps if a signature changed.
+
+A crate may need system libraries of its own.
+`cargo rustc --release -- --print native-static-libs` lists them: put the ones
+the link misses in `libraries`, beside `staticLibraries`.
 
 **A Rust panic must not cross into Nish.** Rust ends the process when a panic
 reaches the edge of an `extern "C"` function. Catch it inside with
 `std::panic::catch_unwind` and return a code if the program should go on.
 
 **A type with an open and a close function becomes a handle** if the header
-says which function closes it. cbindgen copies an attribute from a doc comment:
-`/// cbindgen:postfix=__attribute__((ownership_returns(ring_free)))` above
-`ring_new` gives a class that [`using`](../language/memory.md) closes. There is
+says which function closes it. cbindgen copies an attribute from a doc comment,
+and both functions need one:
+
+- above `ring_new`,
+  `/// cbindgen:postfix=__attribute__((ownership_returns(ring_free)))`;
+- above `ring_free`,
+  `/// cbindgen:postfix=__attribute__((ownership_takes(ring_free, 1)))`.
+
+`nish c-import` then writes a class that [`using`](../language/memory.md)
+closes. There is
 [a complete example](https://github.com/amritk/nish/blob/main/tests/link/rust_static_library/README.md)
 in the repository.
 

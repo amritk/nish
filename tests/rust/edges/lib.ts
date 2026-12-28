@@ -90,6 +90,17 @@ export class Line {
     this.id = id
     this.wire = wire_open(id)
   }
+  /** Leaves this line's pointer in `slot`. */
+  fill(slot: Slot): void {
+    const wire = this.wire
+    if (wire !== null) {
+      port_fill(slot.port, wire)
+    }
+  }
+  /** Reads `mark`, which has no place for a pointer. */
+  matches(mark: Mark): boolean {
+    return mark.id === this.id
+  }
   [Symbol.dispose](): void {
     const wire = this.wire
     if (wire !== null) {
@@ -100,6 +111,61 @@ export class Line {
 export const openLine = (id: i32): Line => new Line(id)
 /** Opened from `line`, so the bindings close it first. */
 export const branch = (line: Line): Line => new Line(line.id + 1)
+
+// What a call may leave a handle's pointer in: C writes `Port.peer`, and its
+// value may be any handle that is live now.
+declare class Port {
+  peer: CPtr | null
+  id: i32
+}
+declare function port_fill(port: Port, wire: Wire): void
+
+/** An object with a place for a handle's pointer. */
+export class Slot {
+  readonly port: Port
+  constructor(id: i32) {
+    this.port = new Port()
+    this.port.id = id
+  }
+  id(): i32 {
+    return this.port.id
+  }
+  /** Beside a second one, which may have a pointer already. */
+  take(other: Slot): void {
+    this.port.peer = other.port.peer
+  }
+  /** Beside the handle itself. */
+  hold(line: Line): void {
+    line.fill(this)
+  }
+}
+/** An object that reaches one. */
+export class Rack {
+  readonly slot: Slot
+  constructor(slot: Slot) {
+    this.slot = slot
+  }
+}
+/** An object with no place for one, which any call may take. */
+export class Mark {
+  readonly id: i32
+  constructor(id: i32) {
+    this.id = id
+  }
+}
+export const newSlot = (id: i32): Slot => new Slot(id)
+export const newRack = (id: i32): Rack => new Rack(new Slot(id))
+export const newMark = (id: i32): Mark => new Mark(id)
+export const slotId = (slot: Slot): i32 => slot.id()
+export const fillSlot = (line: Line, slot: Slot): void => line.fill(slot)
+export const fillRack = (line: Line, rack: Rack): void => line.fill(rack.slot)
+export const moveSlot = (to: Slot, from: Slot): void => to.take(from)
+/** What it opens may hold what `slot` has. */
+export const openSlot = (slot: Slot): Line => new Line(slot.id())
+export const tryOpenSlot = (slot: Slot): Result<Line, string> => Ok(new Line(slot.id()))
+
+/** Takes one member, and a Rust enum has them all. */
+export const onlyHigh = (level: Level.High): i32 => level === Level.High ? 1 : 0
 
 export const length = (text: string): i32 => text.length
 

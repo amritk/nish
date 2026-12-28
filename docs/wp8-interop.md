@@ -136,16 +136,23 @@ What the C header names as not declared, this file names too.
   panic: it could free what the outer call holds. A handle dropped there is
   left open, for the same reason.
 - **Only in `ffi`,** with a comment that says why: constructors, `declare
-  class` structs, a `Result` parameter, an array of anything but numbers, and
-  an address.
+  class` structs, a `Result` parameter, an array of anything but numbers, a
+  parameter whose type is one member of an enum, and an address. So is a call
+  that could leave a handle's pointer in an object that outlives the handle.
+  The object is one that reaches a `declare class` struct, where C may keep a
+  pointer, and the call has it beside a handle, beside a second such object,
+  or with a handle to answer. What C keeps inside a handle it was given is a
+  matter of the C contract: the bindings cannot see it.
 - **Names.** A Rust keyword, or a name the file uses itself, takes a `_`.
 
 `--emit-cargo <file.rs>` (`src/interop/cargo.ts`) writes the build script's
 half, with no crate to depend on. It holds the flags of the command that wrote
 it, and runs that compile under cargo with `--lib static`, cargo's target and
-`OUT_DIR`. The link lines and each `rerun-if-changed` are the `// cargo:`
-comments that `--emit-rust` ends its file with, so the compiler alone knows
-what a library was built from.
+`OUT_DIR`. It prints the line that links that library and a
+`rerun-if-env-changed` for each variable the compile reads. Every other link
+line and each `rerun-if-changed` are the `// cargo:` comments that
+`--emit-rust` ends its file with, so the compiler alone knows what a library
+was built from.
 
 `tests/rust/` holds the hosts. `tests/rust/refused/` holds the ones the borrow
 checker must refuse, each with the line and the error. `node tests/run.js rust`

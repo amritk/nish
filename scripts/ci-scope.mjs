@@ -377,6 +377,7 @@ export const LANES = [
     // of its own. The modules tests/run.js only imports for other sections are
     // left to the shards, which fail to start without them. So is the guide's
     // page: a shard holds its code to tests/rust/guide.md, which the job builds.
+    // The libraries it builds import std/, which no shard links to a Rust host.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -387,6 +388,7 @@ export const LANES = [
       "tests/suite/harness.js",
       "tests/suite/sections.js",
       "tests/suite/link.js",
+      "std/**",
       "tests/rust/**",
       "tests/hpp/**",
       "tests/link/rust_static_library/**",

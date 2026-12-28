@@ -3786,7 +3786,8 @@ export const workflowPermissionsSections = async () => {
 
     // No shard has a Rust toolchain, so no shard stands in for this lane: a pull
     // request must turn it on for each of these, programs included.
-    const rustOff = [...rustOwn, "src/interop/rust.ts", "runtime/nish.h", "scripts/build.sh"].filter((f) => {
+    const rustRead = ["src/interop/rust.ts", "std/text.ts", "runtime/nish.h", "scripts/build.sh"]
+    const rustOff = [...rustOwn, ...rustRead].filter((f) => {
       const changed = [{ path: f, status: "modified" }]
       return !ciScope.decide({ event: "pull_request", files: changed, jobs: [], tree }).lanes.rust
     })
@@ -3800,6 +3801,14 @@ export const workflowPermissionsSections = async () => {
       "ci-scope: a pull request that changes a file only the rust section reads runs the rust job, and one that changes another case does not",
       rustOff.length === 0 && rustUnasked === false,
       `left off: ${rustOff.join(", ") || "none"}; on for another case: ${rustUnasked}`
+    )
+    const rustJob = ciJob(ciYmlText, "rust")
+    check(
+      "ci.yml: the rust job fails without a Rust toolchain, on a skip and on a summary with no pass",
+      /^ +NISH_REQUIRE_RUST: "1"$/m.test(rustJob) &&
+        rustJob.includes("grep -E '^[1-9][0-9]* passed, 0 failed'") &&
+        rustJob.includes("if grep -E '^SKIP  '"),
+      rustJob
     )
 
     // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope:

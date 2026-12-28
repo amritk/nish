@@ -59,6 +59,18 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
       "--emit-rust and --emit-hpp name one file",
     ],
     ["--emit-rust with no file", ["--emit-rust"], "--emit-rust needs a file"],
+    ["--emit-rust of an empty name", ["--emit-header", h, "--emit-rust", ""], "--emit-rust needs a file"],
+    ["--emit-cargo of an empty name", ["--emit-cargo", ""], "--emit-cargo needs a file"],
+    [
+      "--emit-rust over the declarations",
+      ["--emit-header", h, "--emit-dts", rs, "--emit-rust", rs],
+      "--emit-rust and --emit-dts name one file",
+    ],
+    [
+      "--emit-rust over the library",
+      ["--emit-header", h, "--lib", "static", "--link", rs, "--emit-rust", rs],
+      "--emit-rust and --link name one file",
+    ],
     [
       "--emit-rust with --emit-ts",
       ["--emit-ts", `${work}/`, "--emit-rust", rs],
@@ -91,6 +103,34 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
       shown(r)
     )
   })
+
+  // A copy, so that a compiler that writes over it spoils no other check.
+  const source = path.join(work, "source.ts")
+  const text = fs.readFileSync(one, "utf8")
+  for (const args of [
+    ["--emit-cargo", source],
+    ["--emit-header", h, "--emit-rust", source],
+  ]) {
+    fs.writeFileSync(source, text)
+    const r = await nish([source, ...args])
+    check(
+      `rust: ${args.at(-2)} over the program itself is refused, and leaves it as it was`,
+      r.status === 2 && r.stderr.includes("would write over") && fs.readFileSync(source, "utf8") === text,
+      shown(r)
+    )
+  }
+
+  // The stem names a Rust module, and `type` is a keyword.
+  const keyword = path.join(work, "type.ts")
+  fs.writeFileSync(keyword, text)
+  const stem = await nish([keyword, "--emit-cargo", rs])
+  const names = stem.status === 0 ? fs.readFileSync(rs, "utf8") : ""
+  check(
+    "rust: --emit-cargo gives a file named after a Rust keyword a module that Rust can name",
+    names.includes("mod type_ {") && names.includes("libnish_type_.a"),
+    `${shown(stem)}\n${names}`
+  )
+  fs.rmSync(rs, { force: true })
 
   const none = path.join(work, "none.ts")
   fs.writeFileSync(none, "const one = (): i32 => 1;\nexport interface P {\n  x: i32;\n}\n")
@@ -163,6 +203,53 @@ const buildVendored = async (dir, factor) => {
     : compiled
 }
 
+/**
+ * A source's headers, for a build that `--target` sends to the other Linux
+ * architecture: the ones that machine's compile reads. No runner has the
+ * other glibc, so `CC` is a clang that hears of the target only where it is
+ * asked for a file's dependencies, and otherwise builds for this machine.
+ */
+const checkCrossDirectives = async ({ nish, root, check, shown }, copy, line) => {
+  if (process.platform !== "linux") {
+    return
+  }
+  const arm = process.arch === "arm64"
+  const target = arm ? "x86_64-unknown-linux-gnu" : "aarch64-unknown-linux-gnu"
+  const dir = path.join(copy, "nish")
+  const source = path.join(dir, "scale.c")
+  const before = fs.readFileSync(source, "utf8")
+  fs.writeFileSync(path.join(dir, "x64.h"), "")
+  fs.writeFileSync(path.join(dir, "arm64.h"), "")
+  const pick = '#ifdef __aarch64__\n#include "arm64.h"\n#else\n#include "x64.h"\n#endif\n'
+  // No system header: the other machine's are not here.
+  fs.writeFileSync(source, pick + before.replace("#include <stdint.h>", "typedef __INT32_TYPE__ int32_t;"))
+  const cc = path.join(copy, "cc")
+  fs.writeFileSync(
+    cc,
+    `#!/usr/bin/env bash
+kept=()
+for arg in "$@"; do
+  [ "$arg" != -M ] || exec clang "$@"
+  case "$arg" in --target=* | -mbranch-protection=* | -fcf-protection*) ;; *) kept+=("$arg") ;; esac
+done
+exec clang "\${kept[@]}"
+`
+  )
+  fs.chmodSync(cc, 0o755)
+  const out = path.join(copy, "cross")
+  const args = [line[0], "-o", `${out}/`, "--emit-header", path.join(out, "lib.h")]
+  args.push("--emit-rust", path.join(out, "lib.rs"), "--lib", "static", "--link", path.join(out, "lib.a"))
+  const built = await nish([...args, "--target", target], root, { CC: cc, NISH_SYSROOT: "/" })
+  const got = built.status === 0 ? directivesOf(fs.readFileSync(path.join(out, "lib.rs"), "utf8")) : []
+  const watched = (name) => got.includes(`cargo:rerun-if-changed=${path.join(dir, name)}`)
+  check(
+    "rust: --emit-rust with --target names the headers that machine's compile reads",
+    watched(arm ? "x64.h" : "arm64.h") && !watched(arm ? "arm64.h" : "x64.h"),
+    `${shown(built)}\n${got.join("\n")}`
+  )
+  fs.writeFileSync(source, before)
+}
+
 /** What the build script reads, for a library of two files and a C one. */
 const checkDirectives = async ({ work, nish, root, check, shown }) => {
   const copy = path.join(work, "directives")
@@ -194,6 +281,7 @@ const checkDirectives = async ({ work, nish, root, check, shown }) => {
       ["dl", "factor", "pthread", "m"].every((name) => got.includes(`cargo:rustc-link-lib=${name}`)),
     `${shown(built)}\n${got.join("\n")}`
   )
+  await checkCrossDirectives({ nish, root, check, shown }, copy, line)
   const plain = await nish(line)
   check(
     "rust: --emit-rust without --lib static prints no line for cargo",
@@ -244,13 +332,17 @@ const checkHosts = async ({ work, nish, root, check, shown }) => {
 
 const checkEndings = async ({ out, check, shown }) => {
   for (const [how, stdout, stderr] of [
-    ["panic", "hook: no\n", "no"],
-    ["range", "hook: value out of range: expected integer<0, 9>\n", "value out of range"],
+    ["panic", "hook: no\n", "no\n"],
+    [
+      "range",
+      "hook: value out of range: expected integer<0, 9>\n",
+      "value out of range: expected integer<0, 9>\n",
+    ],
   ]) {
     const r = await run(path.join(out, "host"), [how], limit)
     check(
       `rust edges: a ${how} in Nish calls the hook, then ends the process with nothing of the host run after`,
-      r.status === 1 && r.stdout === stdout && r.stderr.includes(stderr),
+      r.status === 1 && r.stdout === stdout && r.stderr === stderr,
       shown(r)
     )
   }
@@ -283,6 +375,15 @@ const checkRefusedHosts = async ({ work, out, root, check, shown }) => {
     const accepted = await compile(rest)
     check(`rust refused/${name}: without that line it compiles`, accepted.status === 0, shown(accepted))
   })
+}
+
+/** The oldest edition the bindings say they build under, where `panic!` takes no name from its scope. */
+const checkOldEdition = async ({ work, out, check, shown }) => {
+  const file = path.join(work, "old.rs")
+  fs.writeFileSync(file, 'pub mod nish {\n    include!(env!("NISH_BINDINGS"));\n}\n')
+  const line = ["--crate-type", "lib", "--edition", "2018", "-D", "warnings", "--emit=metadata"]
+  const r = await run("rustc", [...line, "--out-dir", work, file], withBindings(out))
+  check("rust edges: the bindings build under edition 2018 with no warning", r.status === 0, shown(r))
 }
 
 /** Two copies of one file would each believe theirs the only `Nish`. */
@@ -375,6 +476,8 @@ const checkIntoNish = async ({ work, nish, root, check, shown }) => {
   const from = path.join(root, "tests", "link", "rust_static_library")
   const dir = path.join(work, "into-nish")
   fs.cpSync(from, dir, { recursive: true })
+  // The copy's own would answer for an import that wrote nothing.
+  fs.rmSync(path.join(dir, "ring.ts"))
   const imported = await nish(
     [
       "c-import",
@@ -454,7 +557,8 @@ export const runRustChecks = async ({ has, hasClang, check, skip, shown, nishFil
   const work = path.join(buildDir, "rust")
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true })
-  const nish = (args, cwd = root) => run(nishFile, withAllowPanics(nishFile, args), { cwd, ...limit })
+  const nish = (args, cwd = root, env = {}) =>
+    run(nishFile, withAllowPanics(nishFile, args), { cwd, env: { ...process.env, ...env }, ...limit })
   const kit = { work, nish, nishFile, root, check, shown }
 
   checkGuideCopy(kit)
@@ -471,7 +575,12 @@ export const runRustChecks = async ({ has, hasClang, check, skip, shown, nishFil
   const hosts = checkHosts(kit).then(async (built) => {
     if (built.edges) {
       const edges = { ...kit, out: built.edges }
-      await Promise.all([checkEndings(edges), checkRefusedHosts(edges), checkTwoCopies(edges)])
+      await Promise.all([
+        checkEndings(edges),
+        checkRefusedHosts(edges),
+        checkTwoCopies(edges),
+        checkOldEdition(edges),
+      ])
     }
   })
   await Promise.all([hosts, checkDirectives(kit), checkCargo(kit), checkIntoNish(kit), checkGuide(kit)])

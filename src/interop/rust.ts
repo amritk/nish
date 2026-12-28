@@ -5,7 +5,7 @@
 // and no `//!`, and everything sits in one module whose private fields stay
 // private wherever the file is included.
 //
-// What safe code may assume rests on five rules:
+// What safe code may assume rests on six rules:
 //
 //   - `Nish` is the one permission to call in. It is claimed once per process,
 //     stays on its thread, and every call marks it busy, so a Rust function
@@ -14,6 +14,8 @@
 //     memory is ever made, so nothing dangles after a later call or `reset`.
 //   - A handle and an object borrow the `Nish`, and `reset` needs it whole.
 //   - A handle closes once, on drop, and never after one it was opened over.
+//   - No call can leave a handle's pointer in an object that outlives the
+//     handle (`leavesPointer`): the object's lifetime could not say so.
 //   - An enum's number is checked on its way out, and text is bytes until the
 //     host asks for UTF-8.
 //
@@ -33,6 +35,7 @@
 
 import { Compilation, ModuleUnit } from "../driver/compilation"
 import { StructInfo } from "../checker/program"
+import { isNativePointer } from "../checker/structs"
 import {
   banner,
   cFieldType,
@@ -77,6 +80,10 @@ const RUST_KEYWORDS: string =
   "as async await break const continue crate dyn else enum extern false fn for gen if impl in let loop " +
   "match mod move mut pub ref return self Self static struct super trait true type unsafe use where while " +
   "abstract become box do final macro override priv try typeof unsized virtual yield"
+
+/** Whether Rust keeps `name` for itself. */
+export const isRustKeyword = (name: string): boolean =>
+  splitByte(RUST_KEYWORDS, CHAR_SPACE).indexOf(name) >= 0
 
 /** What the generated text calls by a bare name, so no declared type may take it. */
 const TYPE_NAMES: string =
@@ -366,6 +373,10 @@ const rustGoingIn = (file: RustFile, t: i32, mutable: boolean, life: string): Ru
   if (!optional && isScalar(table, bare)) {
     return new RustCrossing(file.ffiType(cType(table, bare, POS_RETURN, false)), "", "", false)
   }
+  // `Kind.Circle` takes one number, and its Rust enum is every one of them.
+  if (table.isEnumMemberType(bare)) {
+    return null
+  }
   const member = enumIn(table, bare)
   if (!optional && member.length > 0) {
     return new RustCrossing(file.enumName(member), "", " as i32", false)
@@ -519,6 +530,90 @@ const rangeNotes = (
     }
     i = i + 1
   }
+}
+
+/** The class, interface or `declare class` that `t` is, whichever module declares it, or `null`. */
+const structOf = (file: RustFile, t: i32): StructInfo | null => {
+  const bare = file.table.stripNull(t)
+  if (file.table.kindOf(bare) !== K_STRUCT) {
+    return null
+  }
+  for (const unit of file.compilation.modules) {
+    const info = unit.checker.program.structByType(bare)
+    if (info !== null) {
+      return info
+    }
+  }
+  return null
+}
+
+/** Whether a value of type `t` is a handle, perhaps null or in a `Result`. */
+const isHandleOut = (file: RustFile, t: i32): boolean => {
+  const table = file.table
+  const bare = table.stripNull(t)
+  if (table.kindOf(bare) === K_RESULT) {
+    return isHandleOut(file, table.okOf(bare)) || isHandleOut(file, table.errOf(bare))
+  }
+  const info = structOf(file, bare)
+  return info !== null && info.handle
+}
+
+/**
+ * Whether a call can leave a handle's pointer in a value of type `t`. An
+ * object has a place for one in a field that is a pointer or a `declare class`,
+ * which C may answer with a part of the handle itself, or in an object it
+ * names. A handle's own pointers are written once, by its constructor, so only
+ * the objects it names count. A type this cannot read is taken to have a
+ * place. `seen` is each class already asked about, which may name itself.
+ */
+const keepsPointer = (file: RustFile, t: i32, seen: i32[]): boolean => {
+  const table = file.table
+  const bare = table.stripNull(t)
+  if (isNativePointer(table, bare)) {
+    return true
+  }
+  if (bare === T_STRING || table.enumBase(bare) >= 0 || isScalar(table, bare)) {
+    return false
+  }
+  if (table.kindOf(bare) === K_ARRAY) {
+    return keepsPointer(file, table.refOf(bare), seen)
+  }
+  if (table.kindOf(bare) === K_RESULT) {
+    return keepsPointer(file, table.okOf(bare), seen) || keepsPointer(file, table.errOf(bare), seen)
+  }
+  if (seen.indexOf(bare) >= 0) {
+    return false
+  }
+  const info = structOf(file, bare)
+  if (info === null || info.layout) {
+    return true
+  }
+  seen.push(bare)
+  return info.fields.some(
+    (field): boolean =>
+      !(info.handle && isNativePointer(table, field.type)) && keepsPointer(file, field.type, seen)
+  )
+}
+
+/**
+ * Whether a call of `fn` can leave a handle's pointer in an object that
+ * outlives the handle. The call sees an object with a place for one beside a
+ * handle, beside a second such object, which may have a pointer already, or
+ * with a handle to answer. The lifetime in `Slot<'_>` says how long the object
+ * is good for, and no signature can shorten it for the caller's other copies.
+ */
+const leavesPointer = (file: RustFile, fn: ExternalFunction): boolean => {
+  let keepers: i32 = 0
+  let handles: i32 = 0
+  for (const t of fn.sig.paramTypes) {
+    const info = structOf(file, t)
+    if (info !== null && keepsPointer(file, t, [])) {
+      keepers += 1
+    } else if (info !== null && info.handle) {
+      handles += 1
+    }
+  }
+  return keepers > 1 || (keepers === 1 && (handles > 0 || isHandleOut(file, fn.sig.returnType)))
 }
 
 /** The safe function over `fn`, or no lines when one of its types keeps it in `ffi`. */
@@ -761,7 +856,7 @@ const rustEnum = (e: HeaderEnum, name: string): string[] => {
   lines.push("        fn from_c(value: i32) -> Self {")
   lines.push("            match value {")
   pushAll(lines, arms)
-  lines.push(`                _ => panic!("${name} has no member {value}"),`)
+  lines.push(`                _ => panic!("${name} has no member {}", value),`)
   lines.push("            }")
   lines.push("        }")
   lines.push("    }")
@@ -1140,6 +1235,16 @@ export const generateRust = (
     pushAll(externs, externLine(file, fn, ffiName))
     if (fn.sig.decl.kind === NodeKind.Constructor) {
       free.push(unwrappedLine(table, fn, `only \`ffi::${ffiName}\`; it fills memory the caller has.`))
+      continue
+    }
+    if (leavesPointer(file, fn)) {
+      free.push(
+        unwrappedLine(
+          table,
+          fn,
+          `only \`ffi::${ffiName}\`; it could leave a handle's pointer in an object that outlives the handle.`
+        )
+      )
       continue
     }
     const receiver = rustReceiver(file, fn)

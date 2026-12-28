@@ -22,6 +22,18 @@ extern "C" fn wire_close(wire: *mut c_void) {
     println!("close {}", wire.addr());
 }
 
+/// `struct Port` of the C header.
+#[repr(C)]
+struct Port {
+    peer: *mut c_void,
+    id: i32,
+}
+
+#[no_mangle]
+extern "C" fn port_fill(port: *mut Port, wire: *mut c_void) {
+    unsafe { (*port).peer = wire };
+}
+
 struct Loud;
 
 impl Drop for Loud {
@@ -95,6 +107,10 @@ fn main() {
         let second = nish.branch(&first);
         let third = nish.branch(&second);
         println!("line {}", third.as_ptr().is_null());
+        // Objects a handle's pointer has no way into, or that meet no handle.
+        println!("marks {} {}", second.matches(nish.newMark(2)), second.matches(nish.newMark(3)));
+        let slot = nish.newSlot(7);
+        println!("slots {} {} {}", slot.id(), nish.slotId(slot), nish.slotId(nish.newRack(8).slot()));
     }
     nish.reset();
     drop(nish);
