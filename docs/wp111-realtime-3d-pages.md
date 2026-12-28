@@ -83,6 +83,8 @@ inside the band.
   so there is one kind of pass, target and shader. On wasm32 its buffers are
   linked only when a program imports it. The native runner has to import it, and
   there the buffers are zero pages that nothing touches until a mesh is drawn.
+  A mesh's vertices and indices are in none of them: `gfxMesh` sends both to the
+  GPU before it returns (WP114 S1).
 - **The network is module storage and a page half,** as in
   [wp102 §2](wp102-host-socket.md#2-the-shape-storage-rings-pumped-at-the-step-boundary).
   A program declares no import, and a page whose program does not use the module
@@ -137,8 +139,12 @@ a new key may not repeat one:
 | `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
 | `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
 
-This prints all 55 from the source, and `LAST` of `std/ui/node`, which has no
-key: its slots hold references, and the page is given no view of those.
+This prints 83 names from the source: the 55 above, the 20 under
+[Keys this package adds](#keys-this-package-adds), seven that are in no table
+here (`GFX_BLOOM`, `GFX_EVENT_AT`, `GFX_NATIVE_LOCK`, `GFX_NATIVE_MOTION`,
+`GFX_STREAM`, `GFX_STREAM_RING` and `GFX_WINDOW_VIEW`), and `LAST` of
+`std/ui/node`, which has no key: its slots hold references, and the page is given
+no view of those.
 
 ```bash
 grep -rhoE '^(export )?const [A-Z][A-Z0-9_]*(: [^=]+)? = new [A-Za-z0-9]*Array\b' std --include=*.ts |
@@ -155,9 +161,7 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 192 KiB of vertices, 49,152 floats | here |
-| `GFX_MESH_INDICES` | `nish/gfx/mesh`, S3 | 64 KiB of 16-bit indices, two an int | here |
-| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Where each mesh sits in the pool | here |
+| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Each of 1,024 meshes' floats, indices and largest index, and whether all of it was sent, 4 ints a mesh | here |
 | `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
 | `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
