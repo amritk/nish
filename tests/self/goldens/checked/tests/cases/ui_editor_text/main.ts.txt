@@ -275,7 +275,9 @@ struct TextBuffer (class) size=184 align=8 exported
   method restore -> @nish.TextBuffer.restore
   method keep -> @nish.TextBuffer.keep
   method note -> @nish.TextBuffer.note
+  method finish -> @nish.TextBuffer.finish
   method stepAt -> @nish.TextBuffer.stepAt
+  method recordAt -> @nish.TextBuffer.recordAt
   method dropOldest -> @nish.TextBuffer.dropOldest
   method forget -> @nish.TextBuffer.forget
 function Selection.place(this: Selection, at: i32): void -> @nish.Selection.place [exported method]
@@ -480,11 +482,11 @@ function TextBuffer.load(this: TextBuffer, text: string): Result<i32, BufferErro
   callee -1:5 TextBuffer.forget -> @nish.TextBuffer.forget
   callee +1:15 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
 function TextBuffer.replace(this: TextBuffer, from: i32, to: i32, text: string): Result<i32, BufferError> -> @nish.TextBuffer.replace [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: via nish.Selection.select
   escaping: from text to
-  calls: nish.Selection.place nish.Selection.select nish.TextBuffer.begin nish.TextBuffer.commit nish.TextBuffer.cut nish.TextBuffer.keep nish.TextBuffer.note nish.TextBuffer.refusal nish.TextBuffer.write
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.refusal#0 nish.TextBuffer.begin#0 nish.TextBuffer.note#0 nish.TextBuffer.cut#0 nish.TextBuffer.write#0 nish.TextBuffer.keep#0 nish.TextBuffer.commit#0
+  calls: nish.Selection.select nish.TextBuffer.begin nish.TextBuffer.cut nish.TextBuffer.finish nish.TextBuffer.note nish.TextBuffer.refusal nish.TextBuffer.write
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.refusal#0 nish.TextBuffer.begin#0 nish.TextBuffer.note#0 nish.TextBuffer.cut#0 nish.TextBuffer.write#0 nish.TextBuffer.finish#0
   stackSites=3 stackLocals=1
   local +0:11 refused: Result<i32, BufferError> (const)
   callee +0:21 TextBuffer.refusal -> @nish.TextBuffer.refusal
@@ -496,16 +498,13 @@ function TextBuffer.replace(this: TextBuffer, from: i32, to: i32, text: string):
   callee +10:20 TextBuffer.note -> @nish.TextBuffer.note
   callee +11:5 TextBuffer.cut -> @nish.TextBuffer.cut
   callee +12:5 TextBuffer.write -> @nish.TextBuffer.write
-  local +13:11 end: i32 (const)
-  callee +15:7 TextBuffer.keep -> @nish.TextBuffer.keep
-  callee +18:7 Selection.place -> @nish.Selection.place
-  callee +19:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee +13:15 TextBuffer.finish -> @nish.TextBuffer.finish
 function TextBuffer.copy(this: TextBuffer, at: i32, from: i32, to: i32): Result<i32, BufferError> -> @nish.TextBuffer.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: via nish.Selection.place
   escaping: at from to
-  calls: nish.Selection.place nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.commit nish.TextBuffer.cut nish.TextBuffer.gapSize nish.TextBuffer.isRange nish.TextBuffer.keep nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.TextBuffer.note nish.TextBuffer.put nish.bufferMinus
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.isRange#0 nish.TextBuffer.isRange#0 nish.TextBuffer.gapSize#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.begin#0 nish.TextBuffer.note#0 nish.TextBuffer.cut#0 nish.TextBuffer.put#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.keep#0 nish.TextBuffer.commit#0
+  calls: nish.Selection.place nish.TextBuffer.begin nish.TextBuffer.byteAt nish.TextBuffer.cut nish.TextBuffer.finish nish.TextBuffer.gapSize nish.TextBuffer.isRange nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.TextBuffer.note nish.TextBuffer.put nish.bufferMinus
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.isRange#0 nish.TextBuffer.isRange#0 nish.TextBuffer.gapSize#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.begin#0 nish.TextBuffer.note#0 nish.TextBuffer.cut#0 nish.TextBuffer.put#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.finish#0
   stackSites=4 stackLocals=0
   callee +0:10 TextBuffer.isRange -> @nish.TextBuffer.isRange
   callee +0:37 TextBuffer.isRange -> @nish.TextBuffer.isRange
@@ -528,10 +527,7 @@ function TextBuffer.copy(this: TextBuffer, at: i32, from: i32, to: i32): Result<
   local +20:14 i: i32 (let)
   callee +21:7 TextBuffer.put -> @nish.TextBuffer.put
   callee +21:16 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  local +26:11 end: i32 (const)
-  callee +28:7 TextBuffer.keep -> @nish.TextBuffer.keep
-  callee +31:7 Selection.place -> @nish.Selection.place
-  callee +32:7 TextBuffer.commit -> @nish.TextBuffer.commit
+  callee +26:15 TextBuffer.finish -> @nish.TextBuffer.finish
 function TextBuffer.room(this: TextBuffer, bytes: i32, lines: i32): Result<i32, BufferError> -> @nish.TextBuffer.room [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=12
   calls: nish.TextBuffer.gapSize nish.TextBuffer.lineCount nish.bufferMinus
@@ -579,8 +575,8 @@ function TextBuffer.canRedo(this: TextBuffer): boolean -> @nish.TextBuffer.canRe
 function TextBuffer.undo(this: TextBuffer, selection: Selection): boolean -> @nish.TextBuffer.undo [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Selection.select nish.TextBuffer.cut nish.TextBuffer.restore nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.cut#0 nish.TextBuffer.restore#0
+  calls: nish.Selection.select nish.TextBuffer.cut nish.TextBuffer.recordAt nish.TextBuffer.restore nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.cut#0 nish.TextBuffer.restore#0
   pointer selection: size=12 writesThrough=true captured=false passedTo=nish.Selection.select#0
   stackSites=0 stackLocals=0
   local -7:11 stepsUsed: i32 (const)
@@ -592,6 +588,7 @@ function TextBuffer.undo(this: TextBuffer, selection: Selection): boolean -> @ni
   local -1:14 i: i32 (let)
   callee +0:26 bufferMinus -> @nish.bufferMinus
   local +1:13 record: i32 (const)
+  callee +1:22 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
   local +2:13 at: i32 (const)
   callee +2:18 elementAt -> @nish.elementAt
   local +3:13 gone: i32 (const)
@@ -609,8 +606,8 @@ function TextBuffer.undo(this: TextBuffer, selection: Selection): boolean -> @ni
 function TextBuffer.redo(this: TextBuffer, selection: Selection): boolean -> @nish.TextBuffer.redo [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Selection.select nish.TextBuffer.cut nish.TextBuffer.restore nish.TextBuffer.stepAt nish.bufferPlus nish.elementAt
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.cut#0 nish.TextBuffer.restore#0
+  calls: nish.Selection.select nish.TextBuffer.cut nish.TextBuffer.recordAt nish.TextBuffer.restore nish.TextBuffer.stepAt nish.bufferPlus nish.elementAt
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.cut#0 nish.TextBuffer.restore#0
   pointer selection: size=12 writesThrough=true captured=false passedTo=nish.Selection.select#0
   stackSites=0 stackLocals=0
   local -11:11 stepsUsed: i32 (const)
@@ -621,6 +618,7 @@ function TextBuffer.redo(this: TextBuffer, selection: Selection): boolean -> @ni
   callee -6:21 elementAt -> @nish.elementAt
   local -5:14 i: i32 (let)
   local -4:13 record: i32 (const)
+  callee -4:22 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
   local -3:13 at: i32 (const)
   callee -3:18 elementAt -> @nish.elementAt
   local -2:13 gone: i32 (const)
@@ -669,8 +667,8 @@ function TextBuffer.refusal(this: TextBuffer, from: i32, to: i32, text: string):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=12
   escaping: from text to
   calls: nish.TextBuffer.gapSize nish.TextBuffer.isRange nish.TextBuffer.lineCount nish.TextBuffer.lineOf nish.bufferMinus nish.bufferPlus nish.lineFeedsOf
-  pointer this: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.isRange#0 nish.TextBuffer.gapSize#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineOf#0
-  stackSites=5 stackLocals=0
+  pointer this: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.isRange#0 nish.TextBuffer.gapSize#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineCount#0 nish.TextBuffer.lineOf#0 nish.TextBuffer.lineOf#0
+  stackSites=6 stackLocals=0
   callee +0:10 TextBuffer.isRange -> @nish.TextBuffer.isRange
   local +3:11 gone: i32 (const)
   callee +3:18 bufferMinus -> @nish.bufferMinus
@@ -678,13 +676,15 @@ function TextBuffer.refusal(this: TextBuffer, from: i32, to: i32, text: string):
   callee +4:41 TextBuffer.gapSize -> @nish.TextBuffer.gapSize
   local +7:11 feeds: i32 (const)
   callee +7:19 lineFeedsOf -> @nish.lineFeedsOf
-  local +11:11 kept: i32 (const)
-  callee +11:18 bufferMinus -> @nish.bufferMinus
-  callee +11:30 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
-  callee +11:48 bufferMinus -> @nish.bufferMinus
-  callee +11:60 TextBuffer.lineOf -> @nish.TextBuffer.lineOf
-  callee +11:77 TextBuffer.lineOf -> @nish.TextBuffer.lineOf
-  callee +12:17 bufferMinus -> @nish.bufferMinus
+  callee +12:18 bufferMinus -> @nish.bufferMinus
+  callee +12:41 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
+  local +15:11 kept: i32 (const)
+  callee +15:18 bufferMinus -> @nish.bufferMinus
+  callee +15:30 TextBuffer.lineCount -> @nish.TextBuffer.lineCount
+  callee +15:48 bufferMinus -> @nish.bufferMinus
+  callee +15:60 TextBuffer.lineOf -> @nish.TextBuffer.lineOf
+  callee +15:77 TextBuffer.lineOf -> @nish.TextBuffer.lineOf
+  callee +16:17 bufferMinus -> @nish.bufferMinus
 function TextBuffer.cut(this: TextBuffer, from: i32, to: i32): void -> @nish.TextBuffer.cut [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -758,11 +758,11 @@ function TextBuffer.keep(this: TextBuffer, from: i32, to: i32): void -> @nish.Te
   callee +0:25 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
   callee +6:21 bufferPlus -> @nish.bufferPlus
 function TextBuffer.note(this: TextBuffer, from: i32, to: i32, count: i32): boolean -> @nish.TextBuffer.note [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: count from to
-  calls: nish.TextBuffer.dropOldest nish.TextBuffer.keep nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt nish.putElement
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.dropOldest#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.dropOldest#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.keep#0
+  calls: nish.TextBuffer.dropOldest nish.TextBuffer.keep nish.TextBuffer.recordAt nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt nish.putElement nish_panic_overflow
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.dropOldest#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.dropOldest#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.stepAt#0 nish.TextBuffer.keep#0
   stackSites=0 stackLocals=0
   local -5:11 gone: i32 (const)
   callee -5:18 bufferMinus -> @nish.bufferMinus
@@ -773,39 +773,56 @@ function TextBuffer.note(this: TextBuffer, from: i32, to: i32, count: i32): bool
   callee +6:7 putElement -> @nish.putElement
   callee +7:7 putElement -> @nish.putElement
   callee +8:24 bufferPlus -> @nish.bufferPlus
-  local +11:11 size: i32 (const)
-  callee +11:18 bufferPlus -> @nish.bufferPlus
-  callee +12:29 bufferPlus -> @nish.bufferPlus
-  callee +14:9 TextBuffer.dropOldest -> @nish.TextBuffer.dropOldest
-  local +22:11 next: i32 (const)
-  local +23:11 last: i32 (const)
-  local +24:11 step: i32 (const)
-  callee +24:18 TextBuffer.stepAt -> @nish.TextBuffer.stepAt
-  callee +24:30 bufferMinus -> @nish.bufferMinus
-  local +25:11 records: i32 (const)
-  callee +25:21 elementAt -> @nish.elementAt
-  callee +30:7 bufferPlus -> @nish.bufferPlus
-  callee +30:18 elementAt -> @nish.elementAt
-  callee +30:48 elementAt -> @nish.elementAt
-  callee +32:7 putElement -> @nish.putElement
-  callee +32:36 bufferPlus -> @nish.bufferPlus
-  callee +32:47 elementAt -> @nish.elementAt
-  callee +35:5 putElement -> @nish.putElement
-  callee +36:5 putElement -> @nish.putElement
-  callee +37:5 putElement -> @nish.putElement
-  callee +38:5 putElement -> @nish.putElement
-  callee +38:35 bufferPlus -> @nish.bufferPlus
-  callee +39:24 bufferPlus -> @nish.bufferPlus
-  callee +40:5 TextBuffer.keep -> @nish.TextBuffer.keep
+  callee +12:38 bufferMinus -> @nish.bufferMinus
+  local +15:11 size: i32 (const)
+  callee +15:18 bufferPlus -> @nish.bufferPlus
+  callee +16:29 bufferPlus -> @nish.bufferPlus
+  callee +18:9 TextBuffer.dropOldest -> @nish.TextBuffer.dropOldest
+  local +26:11 next: i32 (const)
+  callee +26:18 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
+  local +27:11 last: i32 (const)
+  local +28:11 step: i32 (const)
+  callee +28:18 TextBuffer.stepAt -> @nish.TextBuffer.stepAt
+  callee +28:30 bufferMinus -> @nish.bufferMinus
+  local +29:11 records: i32 (const)
+  callee +29:21 elementAt -> @nish.elementAt
+  callee +34:7 bufferPlus -> @nish.bufferPlus
+  callee +34:18 elementAt -> @nish.elementAt
+  callee +34:48 elementAt -> @nish.elementAt
+  callee +36:7 putElement -> @nish.putElement
+  callee +36:36 bufferPlus -> @nish.bufferPlus
+  callee +36:47 elementAt -> @nish.elementAt
+  callee +39:5 putElement -> @nish.putElement
+  callee +40:5 putElement -> @nish.putElement
+  callee +41:5 putElement -> @nish.putElement
+  callee +42:5 putElement -> @nish.putElement
+  callee +42:35 bufferPlus -> @nish.bufferPlus
+  callee +43:24 bufferPlus -> @nish.bufferPlus
+  callee +44:5 TextBuffer.keep -> @nish.TextBuffer.keep
+function TextBuffer.finish(this: TextBuffer, from: i32, isKept: boolean, isAlone: boolean): i32 -> @nish.TextBuffer.finish [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextBuffer.keep
+  escaping: from
+  calls: nish.Selection.place nish.TextBuffer.commit nish.TextBuffer.keep
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.keep#0 nish.TextBuffer.commit#0
+  stackSites=0 stackLocals=0
+  local +0:11 end: i32 (const)
+  callee +2:7 TextBuffer.keep -> @nish.TextBuffer.keep
+  callee +5:7 Selection.place -> @nish.Selection.place
+  callee +6:7 TextBuffer.commit -> @nish.TextBuffer.commit
 function TextBuffer.stepAt(this: TextBuffer, step: i32): i32 -> @nish.TextBuffer.stepAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function TextBuffer.recordAt(this: TextBuffer, record: i32): i32 -> @nish.TextBuffer.recordAt [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TextBuffer.dropOldest(this: TextBuffer): void -> @nish.TextBuffer.dropOldest [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt
-  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.stepAt#0
+  calls: nish.TextBuffer.recordAt nish.TextBuffer.stepAt nish.bufferMinus nish.bufferPlus nish.elementAt
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.stepAt#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.recordAt#0 nish.TextBuffer.stepAt#0
   stackSites=0 stackLocals=0
   local -6:11 records: i32 (const)
   callee -6:21 elementAt -> @nish.elementAt
@@ -813,10 +830,12 @@ function TextBuffer.dropOldest(this: TextBuffer): void -> @nish.TextBuffer.dropO
   local -5:9 size: i32 (let)
   local -4:14 i: i32 (let)
   local -3:13 record: i32 (const)
+  callee -3:22 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
   callee -2:14 bufferPlus -> @nish.bufferPlus
   callee -2:25 bufferPlus -> @nish.bufferPlus
   callee -2:42 elementAt -> @nish.elementAt
   callee -2:76 elementAt -> @nish.elementAt
+  callee +0:25 TextBuffer.recordAt -> @nish.TextBuffer.recordAt
   callee +1:24 bufferMinus -> @nish.bufferMinus
   callee +3:21 bufferMinus -> @nish.bufferMinus
   callee +4:23 TextBuffer.stepAt -> @nish.TextBuffer.stepAt
@@ -1792,7 +1811,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +7:3 checkLimits -> @checkLimits
   callee +8:10 Suite.done -> @nish.Suite.done
 function (text) => ...(text: string, buffer: TextBuffer): boolean -> @checkUtf8$arrow0
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuffer.replace
   escaping: text
   calls: errorOf nish.TextBuffer.replace nish.makeBuffer nish_str_eq
@@ -1802,7 +1821,7 @@ function (text) => ...(text: string, buffer: TextBuffer): boolean -> @checkUtf8$
   callee +0:13 TextBuffer.replace -> @nish.TextBuffer.replace
   callee +0:55 makeBuffer -> @nish.makeBuffer
 function $ref.0.fr1.str.bool.0($t: (string) => boolean, $a0: string): boolean -> @$ref.0.fr1.str.bool.0
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkUtf8$arrow0
   escaping: $a0
   calls: checkUtf8$arrow0

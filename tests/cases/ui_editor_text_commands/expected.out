@@ -117,6 +117,26 @@ PASS  back over quotes
 PASS  back over quotes: its answer
 PASS  back over quotes: one undo step
 PASS  back over quotes: undone
+PASS  back over the end of a string
+PASS  back over the end of a string: its answer
+PASS  back over the end of a string: one undo step
+PASS  back over the end of a string: undone
+PASS  back over an escaped quote
+PASS  back over an escaped quote: its answer
+PASS  back over an escaped quote: one undo step
+PASS  back over an escaped quote: undone
+PASS  back over the end of an empty string
+PASS  back over the end of an empty string: its answer
+PASS  back over the end of an empty string: one undo step
+PASS  back over the end of an empty string: undone
+PASS  back between two strings
+PASS  back between two strings: its answer
+PASS  back between two strings: one undo step
+PASS  back between two strings: undone
+PASS  back over quotes before a bracket
+PASS  back over quotes before a bracket: its answer
+PASS  back over quotes before a bracket: one undo step
+PASS  back over quotes before a bracket: undone
 PASS  back over half a pair
 PASS  back over half a pair: its answer
 PASS  back over half a pair: one undo step
@@ -398,6 +418,8 @@ PASS  no room for a pair
 PASS  no room for a pair: nothing changes
 PASS  no room for a new line
 PASS  no room for a new line: nothing changes
+PASS  no room for two deep indents
+PASS  no room for two deep indents: nothing changes
 PASS  no room for an indent
 PASS  no room for an indent: nothing changes
 PASS  no room for a comment
@@ -437,4 +459,4 @@ PASS  leaves one byte of room
 PASS  every command from every place is made
 PASS  and allocates nothing
 PASS  and undone
-ui editor text commands: 439 passed, 0 failed, 0 skipped
+ui editor text commands: 461 passed, 0 failed, 0 skipped

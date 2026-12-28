@@ -114,216 +114,229 @@
 @.str.104 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"back over a curly one\00" }, align 8
 @.str.105 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"back over quotes\00" }, align 8
 @.str.106 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"\22|\22\00" }, align 8
-@.str.107 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"back over half a pair\00" }, align 8
-@.str.108 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|]\00" }, align 8
-@.str.109 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"back over a closing bracket\00" }, align 8
-@.str.110 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"back over CRLF\00" }, align 8
-@.str.111 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0D\0A|b\00" }, align 8
-@.str.112 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"back at the start\00" }, align 8
-@.str.113 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"back over a selection\00" }, align 8
-@.str.114 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"(>a\0Ab<)\00" }, align 8
-@.str.115 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"ahead over a character\00" }, align 8
-@.str.116 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a|e\CC\81b\00" }, align 8
-@.str.117 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"ahead leaves a pair\00" }, align 8
-@.str.118 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"|()\00" }, align 8
-@.str.119 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|)\00" }, align 8
-@.str.120 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"ahead over CRLF\00" }, align 8
-@.str.121 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|\0D\0Ab\00" }, align 8
-@.str.122 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ahead at the end\00" }, align 8
-@.str.123 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a|\00" }, align 8
-@.str.124 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"ahead over a selection\00" }, align 8
-@.str.125 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a<bc>d\00" }, align 8
-@.str.126 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a|d\00" }, align 8
-@.str.127 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a new line\00" }, align 8
-@.str.128 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ab|c\00" }, align 8
-@.str.129 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"  \00" }, align 8
-@.str.130 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"ab\0A|c\00" }, align 8
-@.str.131 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"it keeps the indent\00" }, align 8
-@.str.132 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"  \09ab|\00" }, align 8
-@.str.133 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"  \09ab\0A  \09|\00" }, align 8
-@.str.134 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"from inside the indent it keeps that much\00" }, align 8
-@.str.135 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"  |  a\00" }, align 8
-@.str.136 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"  \0A  |  a\00" }, align 8
-@.str.137 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"it steps in after {\00" }, align 8
-@.str.138 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" if {|\00" }, align 8
-@.str.139 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\09\00" }, align 8
-@.str.140 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" if {\0A \09|\00" }, align 8
-@.str.141 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"with blanks after the {\00" }, align 8
-@.str.142 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"{  |a\00" }, align 8
-@.str.143 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"{  \0A  |a\00" }, align 8
-@.str.144 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"between { and }\00" }, align 8
-@.str.145 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"  {|}\00" }, align 8
-@.str.146 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"  {\0A    |\0A  }\00" }, align 8
-@.str.147 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"between them with CRLF\00" }, align 8
-@.str.148 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"{\0D\0A  |\0D\0A}\0D\0A\00" }, align 8
-@.str.149 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"before } alone\00" }, align 8
-@.str.150 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a|}\00" }, align 8
-@.str.151 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"a\0A|}\00" }, align 8
-@.str.152 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"the last line breaks as the one before it\00" }, align 8
-@.str.153 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0D\0Ab|\00" }, align 8
-@.str.154 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a\0D\0Ab\0D\0A|\00" }, align 8
-@.str.155 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"in place of a selection\00" }, align 8
-@.str.156 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" {<a\0Ab>c\00" }, align 8
-@.str.157 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" {\0A   |c\00" }, align 8
-@.str.158 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a { of the line before is not counted\00" }, align 8
-@.str.159 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"{\0A|\00" }, align 8
-@.str.160 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"{\0A\0A|\00" }, align 8
-@.str.161 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a step that is no indent\00" }, align 8
-@.str.162 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"{|\00" }, align 8
-@.str.163 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"or is too long\00" }, align 8
-@.str.164 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"         \00" }, align 8
-@.str.165 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"indent a line\00" }, align 8
-@.str.166 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0Ab|c\00" }, align 8
-@.str.167 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a\0A  b|c\00" }, align 8
-@.str.168 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an empty line alone\00" }, align 8
-@.str.169 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"  |\00" }, align 8
-@.str.170 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"indent lines but the empty\00" }, align 8
-@.str.171 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a<b\0A\0Ac>d\00" }, align 8
-@.str.172 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"\09a<b\0A\0A\09c>d\00" }, align 8
-@.str.173 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"not one the selection only reaches\00" }, align 8
-@.str.174 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c">a\0Ab\0A<c\00" }, align 8
-@.str.175 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"  >a\0A  b\0A<c\00" }, align 8
-@.str.176 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"only empty lines\00" }, align 8
-@.str.177 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"<\0A\0A>a\00" }, align 8
-@.str.178 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"by a step that is none\00" }, align 8
-@.str.179 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c" x\00" }, align 8
-@.str.180 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"unindent a line\00" }, align 8
-@.str.181 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"    a|\00" }, align 8
-@.str.182 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"  a|\00" }, align 8
-@.str.183 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"by a tab\00" }, align 8
-@.str.184 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"\09\09a|\00" }, align 8
-@.str.185 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"\09a|\00" }, align 8
-@.str.186 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a tab and no space after it\00" }, align 8
-@.str.187 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\09  a|\00" }, align 8
-@.str.188 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"by what there is\00" }, align 8
-@.str.189 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c" a|\00" }, align 8
-@.str.190 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"    \00" }, align 8
-@.str.191 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"with the cursor in the indent\00" }, align 8
-@.str.192 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" |   a\00" }, align 8
-@.str.193 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"|  a\00" }, align 8
-@.str.194 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"lines with and without\00" }, align 8
-@.str.195 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"<  a\0Ab\0A\09c>\00" }, align 8
-@.str.196 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"<a\0Ab\0Ac>\00" }, align 8
-@.str.197 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"nothing to take\00" }, align 8
-@.str.198 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"comment a line\00" }, align 8
-@.str.199 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"  // a|\00" }, align 8
-@.str.200 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"uncomment it\00" }, align 8
-@.str.201 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"with no space after it\00" }, align 8
-@.str.202 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"//a|\00" }, align 8
-@.str.203 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and one of two\00" }, align 8
-@.str.204 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"//  a|\00" }, align 8
-@.str.205 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"lines at the least indent\00" }, align 8
-@.str.206 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"<    a\0A\0A  b>\00" }, align 8
-@.str.207 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"<  //   a\0A\0A  // b>\00" }, align 8
-@.str.208 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"one of them a comment\00" }, align 8
-@.str.209 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"<a\0A// b>\00" }, align 8
-@.str.210 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"// <a\0A// // b>\00" }, align 8
-@.str.211 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"all of them comments\00" }, align 8
-@.str.212 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"<// a\0D\0A \0D\0A  //b>\00" }, align 8
-@.str.213 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"<a\0D\0A \0D\0A  b>\00" }, align 8
-@.str.214 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a slash is not a comment\00" }, align 8
-@.str.215 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"/ a|\00" }, align 8
-@.str.216 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"// / a|\00" }, align 8
-@.str.217 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a blank line\00" }, align 8
-@.str.218 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"down\00" }, align 8
-@.str.219 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a|b\0Ac\0Ad\00" }, align 8
-@.str.220 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"c\0Aa|b\0Ad\00" }, align 8
-@.str.221 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"down to the end\00" }, align 8
-@.str.222 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"x\0Aa|\0Alast\00" }, align 8
-@.str.223 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"x\0Alast\0Aa|\00" }, align 8
-@.str.224 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"down from the end\00" }, align 8
-@.str.225 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"a\0Ab|\00" }, align 8
-@.str.226 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"down, whole lines\00" }, align 8
-@.str.227 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"<a\0Ab\0A>c\0Ad\00" }, align 8
-@.str.228 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"c\0A<a\0Ab\0A>d\00" }, align 8
-@.str.229 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"down, whole lines, to the end\00" }, align 8
-@.str.230 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"c\0A>a\0Ab<\00" }, align 8
-@.str.231 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"down, CRLF\00" }, align 8
-@.str.232 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a|\0D\0Abc\0D\0A\00" }, align 8
-@.str.233 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"bc\0D\0Aa|\0D\0A\00" }, align 8
-@.str.234 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"down past an empty line\00" }, align 8
-@.str.235 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|\0A\0Ab\00" }, align 8
-@.str.236 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\0Aa|\0Ab\00" }, align 8
-@.str.237 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"up\00" }, align 8
-@.str.238 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0Ab\0Ac|d\0Ae\00" }, align 8
-@.str.239 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0Ac|d\0Ab\0Ae\00" }, align 8
-@.str.240 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"up from the start\00" }, align 8
-@.str.241 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"|a\0Ab\00" }, align 8
-@.str.242 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"up from the end\00" }, align 8
-@.str.243 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a\0Ab<c>\00" }, align 8
-@.str.244 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"b<c>\0Aa\00" }, align 8
-@.str.245 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"up, whole lines\00" }, align 8
-@.str.246 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0A<b\0Ac\0A>d\00" }, align 8
-@.str.247 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"<b\0Ac\0A>a\0Ad\00" }, align 8
-@.str.248 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"up, CRLF\00" }, align 8
-@.str.249 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ab\0D\0Ac|\0D\0Ad\00" }, align 8
-@.str.250 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"c|\0D\0Aab\0D\0Ad\00" }, align 8
-@.str.251 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"duplicate a line\00" }, align 8
-@.str.252 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|b\0Ac\00" }, align 8
-@.str.253 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ab\0Aa|b\0Ac\00" }, align 8
-@.str.254 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"the only line\00" }, align 8
-@.str.255 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"ab\0Aa|b\00" }, align 8
-@.str.256 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"the last line of CRLF\00" }, align 8
-@.str.257 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a\0D\0Ab\0D\0Ab|\00" }, align 8
-@.str.258 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a line of CRLF\00" }, align 8
-@.str.259 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"|a\0D\0Ab\00" }, align 8
-@.str.260 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a\0D\0A|a\0D\0Ab\00" }, align 8
-@.str.261 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"lines\00" }, align 8
-@.str.262 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"x\0Aa<b\0Ac>d\0Ae\00" }, align 8
-@.str.263 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"x\0Aab\0Acd\0Aa<b\0Ac>d\0Ae\00" }, align 8
-@.str.264 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"whole lines\00" }, align 8
-@.str.265 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"<a\0Ab\0A>c\00" }, align 8
-@.str.266 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a\0Ab\0A<a\0Ab\0A>c\00" }, align 8
-@.str.267 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"delete a line\00" }, align 8
-@.str.268 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ab\0Ac|d\0Aefg\00" }, align 8
-@.str.269 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"ab\0Ae|fg\00" }, align 8
-@.str.270 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"the last line\00" }, align 8
-@.str.271 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a\0D\0Abc|\00" }, align 8
-@.str.272 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"the only one\00" }, align 8
-@.str.273 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"an empty text\00" }, align 8
-@.str.274 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"an empty last line\00" }, align 8
-@.str.275 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ab\0A|\00" }, align 8
-@.str.276 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"|ab\00" }, align 8
-@.str.277 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"delete lines\00" }, align 8
-@.str.278 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"x\0Aa<b\0Ac>d\0Ay\00" }, align 8
-@.str.279 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x\0Ay|\00" }, align 8
-@.str.280 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"delete whole lines\00" }, align 8
-@.str.281 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|c\00" }, align 8
-@.str.282 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"delete all lines\00" }, align 8
-@.str.283 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"<a\0Ab>\00" }, align 8
-@.str.284 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"array length out of range\00" }, align 8
-@.str.285 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c": nothing changes\00" }, align 8
-@.str.286 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"{}\0A\00" }, align 8
-@.str.287 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"no room to type\00" }, align 8
-@.str.288 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
-@.str.289 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no room for a pair\00" }, align 8
-@.str.290 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no room for a new line\00" }, align 8
-@.str.291 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no room for an indent\00" }, align 8
-@.str.292 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no room for a comment\00" }, align 8
-@.str.293 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no room to move a line\00" }, align 8
-@.str.294 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no room for a copy\00" }, align 8
-@.str.295 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to type\00" }, align 8
-@.str.296 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\0A\00" }, align 8
-@.str.297 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no more lines to break\00" }, align 8
-@.str.298 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to copy\00" }, align 8
-@.str.299 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to move\00" }, align 8
-@.str.300 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a\C3\A9\00" }, align 8
-@.str.301 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"not UTF-8\00" }, align 8
-@.str.302 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"typing past the end\00" }, align 8
-@.str.303 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"typing inside a character\00" }, align 8
-@.str.304 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pair from inside one\00" }, align 8
-@.str.305 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pair to past the end\00" }, align 8
-@.str.306 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a new line past the end\00" }, align 8
-@.str.307 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a new line inside a character\00" }, align 8
-@.str.308 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"erasing past the end\00" }, align 8
-@.str.309 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"erasing from before the start\00" }, align 8
-@.str.310 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"a line break in place of two bytes\00" }, align 8
-@.str.311 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"leaves one byte of room\00" }, align 8
-@.str.312 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"if (\C3\A9) {\0D\0A  \22a\22 [b]\0A}\0A\0A// end\00" }, align 8
-@.str.313 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"every command from every place is made\00" }, align 8
-@.str.314 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"and allocates nothing\00" }, align 8
-@.str.315 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and undone\00" }, align 8
-@.str.316 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"ui editor text commands\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"back over the end of a string\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22a\22|\22b\22\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22a|\22b\22\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"back over an escaped quote\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"back over the end of an empty string\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"\22\22|\22\00" }, align 8
+@.str.113 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"back between two strings\00" }, align 8
+@.str.114 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\22a.\22|\22b\22\00" }, align 8
+@.str.115 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22a.|\22b\22\00" }, align 8
+@.str.116 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"back over quotes before a bracket\00" }, align 8
+@.str.117 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"(\22|\22)\00" }, align 8
+@.str.118 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"back over half a pair\00" }, align 8
+@.str.119 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|]\00" }, align 8
+@.str.120 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"back over a closing bracket\00" }, align 8
+@.str.121 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"back over CRLF\00" }, align 8
+@.str.122 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0D\0A|b\00" }, align 8
+@.str.123 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"back at the start\00" }, align 8
+@.str.124 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"back over a selection\00" }, align 8
+@.str.125 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"(>a\0Ab<)\00" }, align 8
+@.str.126 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"ahead over a character\00" }, align 8
+@.str.127 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a|e\CC\81b\00" }, align 8
+@.str.128 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"ahead leaves a pair\00" }, align 8
+@.str.129 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"|()\00" }, align 8
+@.str.130 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|)\00" }, align 8
+@.str.131 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"ahead over CRLF\00" }, align 8
+@.str.132 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|\0D\0Ab\00" }, align 8
+@.str.133 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ahead at the end\00" }, align 8
+@.str.134 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a|\00" }, align 8
+@.str.135 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"ahead over a selection\00" }, align 8
+@.str.136 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a<bc>d\00" }, align 8
+@.str.137 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a|d\00" }, align 8
+@.str.138 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a new line\00" }, align 8
+@.str.139 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ab|c\00" }, align 8
+@.str.140 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"  \00" }, align 8
+@.str.141 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"ab\0A|c\00" }, align 8
+@.str.142 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"it keeps the indent\00" }, align 8
+@.str.143 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"  \09ab|\00" }, align 8
+@.str.144 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"  \09ab\0A  \09|\00" }, align 8
+@.str.145 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"from inside the indent it keeps that much\00" }, align 8
+@.str.146 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"  |  a\00" }, align 8
+@.str.147 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"  \0A  |  a\00" }, align 8
+@.str.148 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"it steps in after {\00" }, align 8
+@.str.149 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" if {|\00" }, align 8
+@.str.150 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\09\00" }, align 8
+@.str.151 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" if {\0A \09|\00" }, align 8
+@.str.152 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"with blanks after the {\00" }, align 8
+@.str.153 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"{  |a\00" }, align 8
+@.str.154 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"{  \0A  |a\00" }, align 8
+@.str.155 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"between { and }\00" }, align 8
+@.str.156 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"  {|}\00" }, align 8
+@.str.157 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"  {\0A    |\0A  }\00" }, align 8
+@.str.158 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"between them with CRLF\00" }, align 8
+@.str.159 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"{\0D\0A  |\0D\0A}\0D\0A\00" }, align 8
+@.str.160 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"before } alone\00" }, align 8
+@.str.161 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a|}\00" }, align 8
+@.str.162 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"a\0A|}\00" }, align 8
+@.str.163 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"the last line breaks as the one before it\00" }, align 8
+@.str.164 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0D\0Ab|\00" }, align 8
+@.str.165 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a\0D\0Ab\0D\0A|\00" }, align 8
+@.str.166 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"in place of a selection\00" }, align 8
+@.str.167 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" {<a\0Ab>c\00" }, align 8
+@.str.168 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" {\0A   |c\00" }, align 8
+@.str.169 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a { of the line before is not counted\00" }, align 8
+@.str.170 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"{\0A|\00" }, align 8
+@.str.171 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"{\0A\0A|\00" }, align 8
+@.str.172 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a step that is no indent\00" }, align 8
+@.str.173 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"{|\00" }, align 8
+@.str.174 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"or is too long\00" }, align 8
+@.str.175 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"         \00" }, align 8
+@.str.176 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"indent a line\00" }, align 8
+@.str.177 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a\0Ab|c\00" }, align 8
+@.str.178 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a\0A  b|c\00" }, align 8
+@.str.179 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an empty line alone\00" }, align 8
+@.str.180 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"  |\00" }, align 8
+@.str.181 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"indent lines but the empty\00" }, align 8
+@.str.182 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a<b\0A\0Ac>d\00" }, align 8
+@.str.183 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"\09a<b\0A\0A\09c>d\00" }, align 8
+@.str.184 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"not one the selection only reaches\00" }, align 8
+@.str.185 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c">a\0Ab\0A<c\00" }, align 8
+@.str.186 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"  >a\0A  b\0A<c\00" }, align 8
+@.str.187 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"only empty lines\00" }, align 8
+@.str.188 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"<\0A\0A>a\00" }, align 8
+@.str.189 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"by a step that is none\00" }, align 8
+@.str.190 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c" x\00" }, align 8
+@.str.191 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"unindent a line\00" }, align 8
+@.str.192 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"    a|\00" }, align 8
+@.str.193 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"  a|\00" }, align 8
+@.str.194 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"by a tab\00" }, align 8
+@.str.195 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"\09\09a|\00" }, align 8
+@.str.196 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"\09a|\00" }, align 8
+@.str.197 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a tab and no space after it\00" }, align 8
+@.str.198 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\09  a|\00" }, align 8
+@.str.199 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"by what there is\00" }, align 8
+@.str.200 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c" a|\00" }, align 8
+@.str.201 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"    \00" }, align 8
+@.str.202 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"with the cursor in the indent\00" }, align 8
+@.str.203 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" |   a\00" }, align 8
+@.str.204 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"|  a\00" }, align 8
+@.str.205 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"lines with and without\00" }, align 8
+@.str.206 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"<  a\0Ab\0A\09c>\00" }, align 8
+@.str.207 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"<a\0Ab\0Ac>\00" }, align 8
+@.str.208 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"nothing to take\00" }, align 8
+@.str.209 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"comment a line\00" }, align 8
+@.str.210 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"  // a|\00" }, align 8
+@.str.211 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"uncomment it\00" }, align 8
+@.str.212 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"with no space after it\00" }, align 8
+@.str.213 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"//a|\00" }, align 8
+@.str.214 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and one of two\00" }, align 8
+@.str.215 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"//  a|\00" }, align 8
+@.str.216 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"lines at the least indent\00" }, align 8
+@.str.217 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"<    a\0A\0A  b>\00" }, align 8
+@.str.218 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"<  //   a\0A\0A  // b>\00" }, align 8
+@.str.219 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"one of them a comment\00" }, align 8
+@.str.220 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"<a\0A// b>\00" }, align 8
+@.str.221 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"// <a\0A// // b>\00" }, align 8
+@.str.222 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"all of them comments\00" }, align 8
+@.str.223 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"<// a\0D\0A \0D\0A  //b>\00" }, align 8
+@.str.224 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"<a\0D\0A \0D\0A  b>\00" }, align 8
+@.str.225 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a slash is not a comment\00" }, align 8
+@.str.226 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"/ a|\00" }, align 8
+@.str.227 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"// / a|\00" }, align 8
+@.str.228 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a blank line\00" }, align 8
+@.str.229 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"down\00" }, align 8
+@.str.230 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"a|b\0Ac\0Ad\00" }, align 8
+@.str.231 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"c\0Aa|b\0Ad\00" }, align 8
+@.str.232 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"down to the end\00" }, align 8
+@.str.233 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"x\0Aa|\0Alast\00" }, align 8
+@.str.234 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"x\0Alast\0Aa|\00" }, align 8
+@.str.235 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"down from the end\00" }, align 8
+@.str.236 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"a\0Ab|\00" }, align 8
+@.str.237 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"down, whole lines\00" }, align 8
+@.str.238 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"<a\0Ab\0A>c\0Ad\00" }, align 8
+@.str.239 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"c\0A<a\0Ab\0A>d\00" }, align 8
+@.str.240 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"down, whole lines, to the end\00" }, align 8
+@.str.241 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"c\0A>a\0Ab<\00" }, align 8
+@.str.242 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"down, CRLF\00" }, align 8
+@.str.243 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a|\0D\0Abc\0D\0A\00" }, align 8
+@.str.244 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"bc\0D\0Aa|\0D\0A\00" }, align 8
+@.str.245 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"down past an empty line\00" }, align 8
+@.str.246 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|\0A\0Ab\00" }, align 8
+@.str.247 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\0Aa|\0Ab\00" }, align 8
+@.str.248 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"up\00" }, align 8
+@.str.249 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0Ab\0Ac|d\0Ae\00" }, align 8
+@.str.250 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0Ac|d\0Ab\0Ae\00" }, align 8
+@.str.251 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"up from the start\00" }, align 8
+@.str.252 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"|a\0Ab\00" }, align 8
+@.str.253 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"up from the end\00" }, align 8
+@.str.254 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a\0Ab<c>\00" }, align 8
+@.str.255 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"b<c>\0Aa\00" }, align 8
+@.str.256 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"up, whole lines\00" }, align 8
+@.str.257 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"a\0A<b\0Ac\0A>d\00" }, align 8
+@.str.258 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"<b\0Ac\0A>a\0Ad\00" }, align 8
+@.str.259 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"up, CRLF\00" }, align 8
+@.str.260 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"ab\0D\0Ac|\0D\0Ad\00" }, align 8
+@.str.261 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"c|\0D\0Aab\0D\0Ad\00" }, align 8
+@.str.262 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"duplicate a line\00" }, align 8
+@.str.263 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a|b\0Ac\00" }, align 8
+@.str.264 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"ab\0Aa|b\0Ac\00" }, align 8
+@.str.265 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"the only line\00" }, align 8
+@.str.266 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"ab\0Aa|b\00" }, align 8
+@.str.267 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"the last line of CRLF\00" }, align 8
+@.str.268 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a\0D\0Ab\0D\0Ab|\00" }, align 8
+@.str.269 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a line of CRLF\00" }, align 8
+@.str.270 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"|a\0D\0Ab\00" }, align 8
+@.str.271 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"a\0D\0A|a\0D\0Ab\00" }, align 8
+@.str.272 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"lines\00" }, align 8
+@.str.273 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"x\0Aa<b\0Ac>d\0Ae\00" }, align 8
+@.str.274 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"x\0Aab\0Acd\0Aa<b\0Ac>d\0Ae\00" }, align 8
+@.str.275 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"whole lines\00" }, align 8
+@.str.276 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"<a\0Ab\0A>c\00" }, align 8
+@.str.277 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a\0Ab\0A<a\0Ab\0A>c\00" }, align 8
+@.str.278 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"delete a line\00" }, align 8
+@.str.279 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ab\0Ac|d\0Aefg\00" }, align 8
+@.str.280 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"ab\0Ae|fg\00" }, align 8
+@.str.281 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"the last line\00" }, align 8
+@.str.282 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"a\0D\0Abc|\00" }, align 8
+@.str.283 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"the only one\00" }, align 8
+@.str.284 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"an empty text\00" }, align 8
+@.str.285 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"an empty last line\00" }, align 8
+@.str.286 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ab\0A|\00" }, align 8
+@.str.287 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"|ab\00" }, align 8
+@.str.288 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"delete lines\00" }, align 8
+@.str.289 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"x\0Aa<b\0Ac>d\0Ay\00" }, align 8
+@.str.290 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x\0Ay|\00" }, align 8
+@.str.291 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"delete whole lines\00" }, align 8
+@.str.292 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"|c\00" }, align 8
+@.str.293 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"delete all lines\00" }, align 8
+@.str.294 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"<a\0Ab>\00" }, align 8
+@.str.295 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"array length out of range\00" }, align 8
+@.str.296 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c": nothing changes\00" }, align 8
+@.str.297 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"{}\0A\00" }, align 8
+@.str.298 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"no room to type\00" }, align 8
+@.str.299 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
+@.str.300 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no room for a pair\00" }, align 8
+@.str.301 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no room for a new line\00" }, align 8
+@.str.302 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"{}\00" }, align 8
+@.str.303 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"no room for two deep indents\00" }, align 8
+@.str.304 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no room for an indent\00" }, align 8
+@.str.305 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no room for a comment\00" }, align 8
+@.str.306 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no room to move a line\00" }, align 8
+@.str.307 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no room for a copy\00" }, align 8
+@.str.308 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to type\00" }, align 8
+@.str.309 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\0A\00" }, align 8
+@.str.310 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"no more lines to break\00" }, align 8
+@.str.311 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to copy\00" }, align 8
+@.str.312 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no more lines to move\00" }, align 8
+@.str.313 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"a\C3\A9\00" }, align 8
+@.str.314 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"not UTF-8\00" }, align 8
+@.str.315 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"typing past the end\00" }, align 8
+@.str.316 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"typing inside a character\00" }, align 8
+@.str.317 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pair from inside one\00" }, align 8
+@.str.318 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"a pair to past the end\00" }, align 8
+@.str.319 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a new line past the end\00" }, align 8
+@.str.320 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a new line inside a character\00" }, align 8
+@.str.321 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"erasing past the end\00" }, align 8
+@.str.322 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"erasing from before the start\00" }, align 8
+@.str.323 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"a line break in place of two bytes\00" }, align 8
+@.str.324 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"leaves one byte of room\00" }, align 8
+@.str.325 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"if (\C3\A9) {\0D\0A  \22a\22 [b]\0A}\0A\0A// end\00" }, align 8
+@.str.326 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"every command from every place is made\00" }, align 8
+@.str.327 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"and allocates nothing\00" }, align 8
+@.str.328 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and undone\00" }, align 8
+@.str.329 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"ui editor text commands\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -382,7 +395,9 @@ declare void @nish.TextBuffer.write(%struct.TextBuffer* noundef nonnull align 8 
 declare void @nish.TextBuffer.restore(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #2
 declare void @nish.TextBuffer.keep(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #2
 declare noundef zeroext i1 @nish.TextBuffer.note(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.TextBuffer.finish(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #2
 declare noundef i32 @nish.TextBuffer.stepAt(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #1
+declare noundef i32 @nish.TextBuffer.recordAt(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #1
 declare void @nish.TextBuffer.dropOldest(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #2
 declare void @nish.TextBuffer.forget(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #2
 declare noundef zeroext i1 @nish.deleteLines(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, %struct.Selection* noundef nonnull align 8 dereferenceable(12) nocapture) #0
@@ -1224,102 +1239,107 @@ entry:
   call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.103 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.57 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
   call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.104 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.53 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
   call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.105 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.106 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.107 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.61 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.108 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.109 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.99 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.44 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.110 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.111 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.112 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.47 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.47 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.113 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.114 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.44 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.115 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.116 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.117 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.118 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.119 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.120 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.121 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.122 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.124 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.125 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.126 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.107 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.108 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.109 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.110 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.78 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.77 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.111 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.112 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.106 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.113 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.114 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.115 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.116 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.117 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.44 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.118 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.61 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.119 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.120 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.99 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.44 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.121 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.122 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.47 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.47 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.124 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.125 to i8*), i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.44 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.126 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.127 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.128 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.129 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.130 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.131 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.132 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.133 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.135 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.136 to i8*), i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.137 to i8*))
   ret void
 }
 
 define internal void @checkNewLine(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.127 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.128 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.130 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.131 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.132 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.133 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.134 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.135 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.136 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.137 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.138 to i8*), i32 3, i8* bitcast ({ i64, [2 x i8] }* @.str.139 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.140 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.141 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.142 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.143 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.144 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.145 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [14 x i8] }* @.str.146 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.147 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.42 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.148 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.149 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.150 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.151 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.152 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.153 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.154 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.155 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.156 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.157 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.158 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.159 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.160 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.161 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.162 to i8*), i32 3, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.159 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.163 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.162 to i8*), i32 3, i8* bitcast ({ i64, [10 x i8] }* @.str.164 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.159 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.138 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.139 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.141 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.142 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.143 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.144 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.145 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.146 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.147 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.148 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.149 to i8*), i32 3, i8* bitcast ({ i64, [2 x i8] }* @.str.150 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.151 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.152 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.153 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.154 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.155 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.156 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [14 x i8] }* @.str.157 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.158 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.42 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.159 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.160 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.161 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.162 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.163 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.164 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.165 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.166 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.167 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.168 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.169 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.170 to i8*), i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.171 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.172 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.173 to i8*), i32 3, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.170 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.174 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.173 to i8*), i32 3, i8* bitcast ({ i64, [10 x i8] }* @.str.175 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.170 to i8*))
   ret void
 }
 
 define internal void @checkIndent(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.165 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.166 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.167 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.168 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.169 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.170 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.171 to i8*), i32 4, i8* bitcast ({ i64, [2 x i8] }* @.str.139 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.172 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [35 x i8] }* @.str.173 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.174 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.175 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.176 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.177 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.177 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.178 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.179 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.180 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.181 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.182 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.183 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.184 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.185 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.186 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.187 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.182 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.188 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.189 to i8*), i32 5, i8* bitcast ({ i64, [5 x i8] }* @.str.190 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.191 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.192 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.193 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.194 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.195 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.196 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.197 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.176 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.177 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.178 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.179 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.180 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.181 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.182 to i8*), i32 4, i8* bitcast ({ i64, [2 x i8] }* @.str.150 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.183 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [35 x i8] }* @.str.184 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.185 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.186 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.187 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.188 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.188 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.189 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*), i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.190 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.191 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.192 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.193 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.194 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.195 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.196 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.197 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.198 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.193 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.199 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.200 to i8*), i32 5, i8* bitcast ({ i64, [5 x i8] }* @.str.201 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.203 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.204 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.205 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.206 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.207 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.208 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*), i32 5, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
   ret void
 }
 
 define internal void @checkComment(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.198 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.182 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.199 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.200 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.199 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.182 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.201 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.202 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.203 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.204 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.189 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.205 to i8*), i8* bitcast ({ i64, [13 x i8] }* @.str.206 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [19 x i8] }* @.str.207 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.208 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.209 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [15 x i8] }* @.str.210 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.211 to i8*), i8* bitcast ({ i64, [17 x i8] }* @.str.212 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.213 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.214 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.215 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.216 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.217 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.169 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.169 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.209 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.193 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.210 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.211 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.210 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.193 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.212 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.213 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.214 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.215 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.200 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.216 to i8*), i8* bitcast ({ i64, [13 x i8] }* @.str.217 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [19 x i8] }* @.str.218 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.219 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [15 x i8] }* @.str.221 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.222 to i8*), i8* bitcast ({ i64, [17 x i8] }* @.str.223 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.224 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.225 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.226 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.227 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.228 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.180 to i8*), i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.180 to i8*))
   ret void
 }
 
 define internal void @checkMoving(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [5 x i8] }* @.str.218 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.219 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.220 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.221 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.222 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.223 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.224 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.225 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.225 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.226 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.227 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.228 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.229 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.174 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.230 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.231 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.232 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.233 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.234 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.235 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.236 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [3 x i8] }* @.str.237 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.238 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.239 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.240 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.241 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.241 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.242 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.243 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.244 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.245 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.246 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.247 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.248 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.249 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.250 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [5 x i8] }* @.str.229 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.230 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.231 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.232 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.233 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.234 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.235 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.236 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.236 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.237 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.238 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.239 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.240 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.185 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.241 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.242 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.243 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.244 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.245 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.246 to i8*), i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.247 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [3 x i8] }* @.str.248 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.249 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.250 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.251 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.252 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.252 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.253 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.254 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.255 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.256 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.257 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.258 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.259 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.260 to i8*), i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.261 to i8*))
   ret void
 }
 
 define internal void @checkCopying(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.251 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.252 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.253 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.254 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.255 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.256 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.153 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.257 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.258 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.259 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.260 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.261 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.262 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [18 x i8] }* @.str.263 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.264 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.265 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.266 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.267 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.268 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.269 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.270 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.271 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.123 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.272 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.128 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.273 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.274 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.275 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.276 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.277 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.278 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.279 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.280 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.265 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.281 to i8*))
-  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.282 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.283 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.262 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.263 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.264 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.265 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.17 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.266 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.267 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.164 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.268 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.269 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.270 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.271 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.272 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.273 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [18 x i8] }* @.str.274 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.275 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.276 to i8*), i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.277 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.279 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.280 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.281 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.282 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.134 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.283 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.139 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [14 x i8] }* @.str.284 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.285 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.286 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.287 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.288 to i8*), i8* bitcast ({ i64, [12 x i8] }* @.str.289 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.290 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.291 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.276 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.292 to i8*))
+  call void @check(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.293 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.294 to i8*), i32 10, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
   ret void
 }
 
@@ -1355,7 +1375,7 @@ cond.end:
   br i1 %11, label %len.ok, label %len.fail
 
 len.fail:
-  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.284 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.295 to i8*))
   unreachable
 
 len.ok:
@@ -1399,7 +1419,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef nonnull align 8 i8* @lineFeeds(i32 noundef %count) #0 {
+define internal noundef nonnull align 8 i8* @repeated(i8 noundef %byte, i32 noundef %count) #0 {
 entry:
   %bytes.addr = alloca %struct.nish_array*, align 8
   %0 = icmp sgt i32 %count, 0
@@ -1418,7 +1438,7 @@ cond.end:
   br i1 %3, label %len.ok, label %len.fail
 
 len.fail:
-  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.284 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.295 to i8*))
   unreachable
 
 len.ok:
@@ -1442,7 +1462,7 @@ len.ok:
   %16 = load i8*, i8** %15, align 8, !alias.scope !10, !noalias !11, !tbaa !17
   %17 = bitcast i8* %16 to i8*
   %18 = getelementptr inbounds i8, i8* %17, i64 0
-  call void @llvm.memset.p0i8.i64(i8* %18, i8 10, i64 %14, i1 false), !alias.scope !11, !noalias !10
+  call void @llvm.memset.p0i8.i64(i8* %18, i8 %byte, i64 %14, i1 false), !alias.scope !11, !noalias !10
   %19 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
   %20 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
   %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
@@ -1507,7 +1527,7 @@ land.rhs:
 land.end:
   %24 = phi i1 [ false, %land.end.1 ], [ %23, %land.rhs ]
   store i1 %24, i1* %isSame.addr, align 1
-  %25 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [18 x i8] }* @.str.285 to i8*))
+  %25 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [18 x i8] }* @.str.296 to i8*))
   %26 = load i1, i1* %isSame.addr, align 1
   br i1 %26, label %land.rhs.2, label %land.end.2
 
@@ -1525,6 +1545,7 @@ land.end.2:
 define internal void @checkRefusals(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
   %full.addr = alloca %struct.TextBuffer*, align 8
+  %deep.addr = alloca %struct.TextBuffer*, align 8
   %tall.addr = alloca %struct.TextBuffer*, align 8
   %buffer.addr = alloca %struct.TextBuffer*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
@@ -1532,102 +1553,110 @@ entry:
   %cursor.addr = alloca %struct.Selection*, align 8
   %Selection.obj = alloca %struct.Selection, align 8
   %0 = call i64 @nish_arena_mark()
-  %1 = call i8* @filled(i8* bitcast ({ i64, [4 x i8] }* @.str.286 to i8*), i32 1048576)
+  %1 = call i8* @filled(i8* bitcast ({ i64, [4 x i8] }* @.str.297 to i8*), i32 1048576)
   %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
   %3 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %2)
   store %struct.TextBuffer* %3, %struct.TextBuffer** %full.addr, align 8
   %4 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.287 to i8*), %struct.TextBuffer* %4, i32 1, i32 1, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.288 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.298 to i8*), %struct.TextBuffer* %4, i32 1, i32 1, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.299 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
   %5 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.289 to i8*), %struct.TextBuffer* %5, i32 0, i32 1, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.300 to i8*), %struct.TextBuffer* %5, i32 0, i32 1, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
   %6 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.290 to i8*), %struct.TextBuffer* %6, i32 1, i32 1, i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
-  %7 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.291 to i8*), %struct.TextBuffer* %7, i32 0, i32 4, i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
-  %8 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.292 to i8*), %struct.TextBuffer* %8, i32 0, i32 4, i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
-  %9 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.293 to i8*), %struct.TextBuffer* %9, i32 4, i32 4, i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
-  %10 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.294 to i8*), %struct.TextBuffer* %10, i32 0, i32 0, i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
-  %11 = sub nsw i32 50000, 1
-  %12 = call i64 @nish_arena_mark()
-  %13 = call i8* @lineFeeds(i32 %11)
-  %14 = call i8* @nish_arena_keep(i64 %12, i8* %13)
-  %15 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %14)
-  store %struct.TextBuffer* %15, %struct.TextBuffer** %tall.addr, align 8
-  %16 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.295 to i8*), %struct.TextBuffer* %16, i32 0, i32 0, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.296 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
-  %17 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.297 to i8*), %struct.TextBuffer* %17, i32 0, i32 0, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
-  %18 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.298 to i8*), %struct.TextBuffer* %18, i32 0, i32 0, i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
-  %19 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.299 to i8*), %struct.TextBuffer* %19, i32 0, i32 0, i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
-  %20 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [4 x i8] }* @.str.300 to i8*))
-  store %struct.TextBuffer* %20, %struct.TextBuffer** %buffer.addr, align 8
-  %21 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
-  store i64 1, i64* %22, align 8, !alias.scope !10, !noalias !11, !tbaa !15
-  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 1, i64* %23, align 8, !alias.scope !10, !noalias !11, !tbaa !16
-  %24 = bitcast [1 x i8]* %arr.data to i8*
-  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
-  store i8* %24, i8** %25, align 8, !alias.scope !10, !noalias !11, !tbaa !17
-  %26 = bitcast i8* %24 to i8*
-  %27 = getelementptr inbounds i8, i8* %26, i64 0
-  store i8 195, i8* %27, align 1, !alias.scope !11, !noalias !10, !tbaa !19
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.301 to i8*), %struct.TextBuffer* %6, i32 1, i32 1, i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %7 = call i64 @nish_arena_mark()
+  %8 = call i8* @repeated(i8 32, i32 600000)
+  %9 = call i8* @nish_arena_keep(i64 %7, i8* %8)
+  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [3 x i8] }* @.str.302 to i8*))
+  %11 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %10)
+  store %struct.TextBuffer* %11, %struct.TextBuffer** %deep.addr, align 8
+  %12 = load %struct.TextBuffer*, %struct.TextBuffer** %deep.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [29 x i8] }* @.str.303 to i8*), %struct.TextBuffer* %12, i32 600001, i32 600001, i32 3, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %13 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.304 to i8*), %struct.TextBuffer* %13, i32 0, i32 4, i32 4, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %14 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.305 to i8*), %struct.TextBuffer* %14, i32 0, i32 4, i32 6, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %15 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.306 to i8*), %struct.TextBuffer* %15, i32 4, i32 4, i32 8, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %16 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.307 to i8*), %struct.TextBuffer* %16, i32 0, i32 0, i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*))
+  %17 = sub nsw i32 50000, 1
+  %18 = call i64 @nish_arena_mark()
+  %19 = call i8* @repeated(i8 10, i32 %17)
+  %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
+  %21 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %20)
+  store %struct.TextBuffer* %21, %struct.TextBuffer** %tall.addr, align 8
+  %22 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.308 to i8*), %struct.TextBuffer* %22, i32 0, i32 0, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.309 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
+  %23 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.310 to i8*), %struct.TextBuffer* %23, i32 0, i32 0, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
+  %24 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.311 to i8*), %struct.TextBuffer* %24, i32 0, i32 0, i32 9, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
+  %25 = load %struct.TextBuffer*, %struct.TextBuffer** %tall.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.312 to i8*), %struct.TextBuffer* %25, i32 0, i32 0, i32 7, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*))
+  %26 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [4 x i8] }* @.str.313 to i8*))
+  store %struct.TextBuffer* %26, %struct.TextBuffer** %buffer.addr, align 8
+  %27 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
-  %29 = load i64, i64* %28, align 8, !alias.scope !10, !noalias !11, !tbaa !15
-  %30 = icmp ule i64 0, 1
-  %31 = icmp ule i64 1, %29
-  %32 = and i1 %30, %31
-  br i1 %32, label %bytes.ok, label %bytes.fail
+  store i64 1, i64* %28, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 1, i64* %29, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %30 = bitcast [1 x i8]* %arr.data to i8*
+  %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %30, i8** %31, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %32 = bitcast i8* %30 to i8*
+  %33 = getelementptr inbounds i8, i8* %32, i64 0
+  store i8 195, i8* %33, align 1, !alias.scope !11, !noalias !10, !tbaa !19
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  %35 = load i64, i64* %34, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %36 = icmp ule i64 0, 1
+  %37 = icmp ule i64 1, %35
+  %38 = and i1 %36, %37
+  br i1 %38, label %bytes.ok, label %bytes.fail
 
 bytes.fail:
-  call void @nish_panic_slice(i64 0, i64 1, i64 %29)
+  call void @nish_panic_slice(i64 0, i64 1, i64 %35)
   unreachable
 
 bytes.ok:
-  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
-  %34 = load i8*, i8** %33, align 8, !alias.scope !10, !noalias !11, !tbaa !17
-  %35 = getelementptr inbounds i8, i8* %34, i64 0
-  %36 = sub i64 1, 0
-  %37 = call i8* @nish_str_new(i8* %35, i64 %36)
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.301 to i8*), %struct.TextBuffer* %21, i32 0, i32 0, i32 0, i8* %37, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*))
-  %38 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.302 to i8*), %struct.TextBuffer* %38, i32 9, i32 9, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.288 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %39 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.303 to i8*), %struct.TextBuffer* %39, i32 2, i32 2, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.288 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %40 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.304 to i8*), %struct.TextBuffer* %40, i32 0, i32 2, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %41 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.305 to i8*), %struct.TextBuffer* %41, i32 9, i32 0, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %42 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.306 to i8*), %struct.TextBuffer* %42, i32 0, i32 9, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %43 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.307 to i8*), %struct.TextBuffer* %43, i32 2, i32 3, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  %40 = load i8*, i8** %39, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %41 = getelementptr inbounds i8, i8* %40, i64 0
+  %42 = sub i64 1, 0
+  %43 = call i8* @nish_str_new(i8* %41, i64 %42)
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.314 to i8*), %struct.TextBuffer* %27, i32 0, i32 0, i32 0, i8* %43, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*))
   %44 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.308 to i8*), %struct.TextBuffer* %44, i32 0, i32 9, i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.315 to i8*), %struct.TextBuffer* %44, i32 9, i32 9, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.299 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
   %45 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
-  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.309 to i8*), %struct.TextBuffer* %45, i32 -1, i32 1, i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
-  %46 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 0
-  store i32 0, i32* %46, align 4, !tbaa !4
-  %47 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 1
-  store i32 0, i32* %47, align 4, !tbaa !5
-  %48 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 2
-  store i32 -1, i32* %48, align 4, !tbaa !6
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.316 to i8*), %struct.TextBuffer* %45, i32 2, i32 2, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.299 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %46 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.317 to i8*), %struct.TextBuffer* %46, i32 0, i32 2, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %47 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.318 to i8*), %struct.TextBuffer* %47, i32 9, i32 0, i32 0, i8* bitcast ({ i64, [2 x i8] }* @.str.33 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %48 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.319 to i8*), %struct.TextBuffer* %48, i32 0, i32 9, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %49 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.320 to i8*), %struct.TextBuffer* %49, i32 2, i32 3, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %50 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.321 to i8*), %struct.TextBuffer* %50, i32 0, i32 9, i32 1, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %51 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  call void @refuse(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.322 to i8*), %struct.TextBuffer* %51, i32 -1, i32 1, i32 2, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*))
+  %52 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 0
+  store i32 0, i32* %52, align 4, !tbaa !4
+  %53 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 1
+  store i32 0, i32* %53, align 4, !tbaa !5
+  %54 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 2
+  store i32 -1, i32* %54, align 4, !tbaa !6
   store %struct.Selection* %Selection.obj, %struct.Selection** %cursor.addr, align 8
-  %49 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
-  call void @nish.Selection.select(%struct.Selection* %49, i32 3, i32 5)
-  %50 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  %51 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
-  %52 = call i8* @press(%struct.TextBuffer* %50, %struct.Selection* %51, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*))
-  %53 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [35 x i8] }* @.str.310 to i8*), i8* %52, i8* bitcast ({ i64, [8 x i8] }* @.str.1 to i8*))
-  %54 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
-  %55 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %54)
-  %56 = sub nsw i32 1048576, 1
-  %57 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.311 to i8*), i32 %55, i32 %56)
+  %55 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
+  call void @nish.Selection.select(%struct.Selection* %55, i32 3, i32 5)
+  %56 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  %57 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
+  %58 = call i8* @press(%struct.TextBuffer* %56, %struct.Selection* %57, i32 3, i8* bitcast ({ i64, [1 x i8] }* @.str.10 to i8*))
+  %59 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [35 x i8] }* @.str.323 to i8*), i8* %58, i8* bitcast ({ i64, [8 x i8] }* @.str.1 to i8*))
+  %60 = load %struct.TextBuffer*, %struct.TextBuffer** %full.addr, align 8
+  %61 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %60)
+  %62 = sub nsw i32 1048576, 1
+  %63 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.324 to i8*), i32 %61, i32 %62)
   ret void
 }
 
@@ -1801,7 +1830,7 @@ cond.end.3:
 ovf.ok.4:
   store i32 %75, i32* %changes.addr, align 4
   %77 = load i32, i32* %changes.addr, align 4
-  %78 = call { i1, i32, i32 } @nish.newLine(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*))
+  %78 = call { i1, i32, i32 } @nish.newLine(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*))
   %79 = extractvalue { i1, i32, i32 } %78, 0
   %80 = getelementptr inbounds %struct.nish_result.bool.en$BufferError, %struct.nish_result.bool.en$BufferError* %nish_result.bool.en$BufferError.obj.4, i32 0, i32 0
   store i1 %79, i1* %80, align 1
@@ -1833,7 +1862,7 @@ cond.end.4:
 ovf.ok.5:
   store i32 %91, i32* %changes.addr, align 4
   %93 = load i32, i32* %changes.addr, align 4
-  %94 = call { i1, i32, i32 } @nish.indentLines(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*))
+  %94 = call { i1, i32, i32 } @nish.indentLines(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*))
   %95 = extractvalue { i1, i32, i32 } %94, 0
   %96 = getelementptr inbounds %struct.nish_result.bool.en$BufferError, %struct.nish_result.bool.en$BufferError* %nish_result.bool.en$BufferError.obj.5, i32 0, i32 0
   store i1 %95, i1* %96, align 1
@@ -1993,7 +2022,7 @@ cond.end.9:
 ovf.ok.10:
   store i32 %171, i32* %changes.addr, align 4
   %173 = load i32, i32* %changes.addr, align 4
-  %174 = call i1 @nish.unindentLines(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.129 to i8*))
+  %174 = call i1 @nish.unindentLines(%struct.TextBuffer* %buffer, %struct.Selection* %cursor, i8* bitcast ({ i64, [3 x i8] }* @.str.140 to i8*))
   br i1 %174, label %cond.true.10, label %cond.false.10
 
 cond.true.10:
@@ -2074,7 +2103,7 @@ entry:
   %before.addr = alloca i64, align 8
   %changes.addr = alloca i32, align 4
   %isFree.addr = alloca i1, align 1
-  store i8* bitcast ({ i64, [31 x i8] }* @.str.312 to i8*), i8** %text.addr, align 8
+  store i8* bitcast ({ i64, [31 x i8] }* @.str.325 to i8*), i8** %text.addr, align 8
   %0 = load i8*, i8** %text.addr, align 8
   %1 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %0)
   store %struct.TextBuffer* %1, %struct.TextBuffer** %buffer.addr, align 8
@@ -2107,15 +2136,15 @@ entry:
 
 ovf.ok:
   %20 = icmp sgt i32 %12, %18
-  %21 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.313 to i8*), i1 %20)
+  %21 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.326 to i8*), i1 %20)
   %22 = load i1, i1* %isFree.addr, align 1
-  %23 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.314 to i8*), i1 %22)
+  %23 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.327 to i8*), i1 %22)
   %24 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %25 = call i64 @nish_arena_mark()
   %26 = call i8* @nish.TextBuffer.text(%struct.TextBuffer* %24)
   %27 = call i8* @nish_arena_keep(i64 %25, i8* %26)
   %28 = load i8*, i8** %text.addr, align 8
-  %29 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.315 to i8*), i8* %27, i8* %28)
+  %29 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.328 to i8*), i8* %27, i8* %28)
   ret void
 
 ovf.fail:
@@ -2128,7 +2157,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %Suite.obj = alloca %struct.Suite, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [24 x i8] }* @.str.316 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [24 x i8] }* @.str.329 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @checkTyping(%struct.Suite* %0)

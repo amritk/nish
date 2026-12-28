@@ -231,7 +231,9 @@ Whether the text changed. An error is a selection outside the text.
 ### eraseBack
 
 Erases what is selected, or the visible character before the cursor. Between a bracket
-or quote and the one that closes it, it erases both.
+and the one that closes it, it erases both. Between two quotes it does so only where
+`typeText` would bring the second: not after a word, a backslash or the same quote, nor
+before anything but a blank, a closing bracket, a quote or the end of a line.
 
 ```ts
 const eraseBack: (
@@ -414,8 +416,8 @@ Types a text in place of the selection. One bracket or quote is more than itself
 - with something selected, it goes around that, which stays selected;
 - before the same closing bracket or quote, it only moves the cursor past it, unless a
   backslash is before a quote;
-- before a blank, a closing bracket or the end of a line, it brings the one that closes
-  it. A quote after a word, a backslash or the same quote does not.
+- before a blank, a closing bracket, a quote or the end of a line, it brings the one
+  that closes it. A quote after a word, a backslash or the same quote does not.
 
 A text with a line feed is an undo step of its own.
 

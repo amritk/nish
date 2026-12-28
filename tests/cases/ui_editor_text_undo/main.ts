@@ -311,26 +311,26 @@ const checkDropped = (t: Suite): void => {
 }
 
 const checkHistory = (t: Suite): void => {
-  const third = toI32(UNDO_BYTES / 4)
+  const quarter = toI32(UNDO_BYTES / 4)
   const buffer = opened(t, '')
   const cursor = new Selection()
-  const part = repeated(120, third)
+  const part = repeated(120, quarter)
   let taken: i32 = 0
   for (let i: i32 = 0; i < 5; i++) {
     taken += buffer.replace(0, 0, part).isOk() ? 1 : 0
   }
   t.eqI32('five edits of a quarter of the history', taken, 5)
   t.eqI32('leave four to undo', undoAll(buffer, cursor), 4)
-  t.eqI32('and the text of the first', buffer.length(), third)
+  t.eqI32('and the text of the first', buffer.length(), quarter)
   t.eqI32('which are all made again', redoAll(buffer, cursor), 4)
-  t.eqI32('in full', buffer.length(), 5 * third)
+  t.eqI32('in full', buffer.length(), 5 * quarter)
 
   const isLarge = buffer.replace(0, 0, repeated(121, UNDO_BYTES + 1)).isOk()
   t.ok('an edit larger than the history is taken', isLarge && buffer.byteAt(0) === 121)
   t.ok('and empties it', !buffer.canUndo() && !buffer.canRedo())
   const isExact = buffer.replace(0, UNDO_BYTES, '').isOk()
   t.ok('one as large as it is kept', isExact && buffer.undo(cursor) && !buffer.canUndo())
-  t.eqI32('and undone', buffer.length(), 5 * third + UNDO_BYTES + 1)
+  t.eqI32('and undone', buffer.length(), 5 * quarter + UNDO_BYTES + 1)
 
   checkSwap(t)
   checkDropped(t)

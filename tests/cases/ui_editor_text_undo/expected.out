@@ -62,6 +62,13 @@ PASS  an edit larger than the history is taken
 PASS  and empties it
 PASS  one as large as it is kept
 PASS  and undone
+PASS  a large text in place of another is taken
+PASS  and empties the history
+PASS  leaving the text
+PASS  six steps of different bytes
+PASS  of which two are dropped
+PASS  are made again
+PASS  each with its own bytes
 PASS  of 20,000 small steps the last 16,384 are kept
 PASS  and the rest are in the text
-ui editor text undo: 66 passed, 0 failed, 0 skipped
+ui editor text undo: 73 passed, 0 failed, 0 skipped

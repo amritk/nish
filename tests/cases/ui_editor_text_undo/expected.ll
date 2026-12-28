@@ -94,18 +94,25 @@
 @.str.83 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"TWO\00" }, align 8
 @.str.84 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a replace alone is a step\00" }, align 8
 @.str.85 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"whose undo selects the part\00" }, align 8
-@.str.86 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"five edits of a quarter of the history\00" }, align 8
-@.str.87 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"leave four to undo\00" }, align 8
-@.str.88 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and the text of the first\00" }, align 8
-@.str.89 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"which are all made again\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"in full\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"an edit larger than the history is taken\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and empties it\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"one as large as it is kept\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and undone\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [47 x i8] } { i64 46, [47 x i8] c"of 20,000 small steps the last 16,384 are kept\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and the rest are in the text\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"ui editor text undo\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a large text in place of another is taken\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"and empties the history\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"leaving the text\00" }, align 8
+@.str.89 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"six steps of different bytes\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"of which two are dropped\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"are made again\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"each with its own bytes\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"five edits of a quarter of the history\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"leave four to undo\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and the text of the first\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"which are all made again\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"in full\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"an edit larger than the history is taken\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and empties it\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"one as large as it is kept\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and undone\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [47 x i8] } { i64 46, [47 x i8] c"of 20,000 small steps the last 16,384 are kept\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and the rest are in the text\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"ui editor text undo\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -164,7 +171,9 @@ declare void @nish.TextBuffer.write(%struct.TextBuffer* noundef nonnull align 8 
 declare void @nish.TextBuffer.restore(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #2
 declare void @nish.TextBuffer.keep(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef) #2
 declare noundef zeroext i1 @nish.TextBuffer.note(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.TextBuffer.finish(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #2
 declare noundef i32 @nish.TextBuffer.stepAt(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #3
+declare noundef i32 @nish.TextBuffer.recordAt(%struct.TextBuffer* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #3
 declare void @nish.TextBuffer.dropOldest(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #2
 declare void @nish.TextBuffer.forget(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture) #2
 declare { i1, i32, i32 } @nish.eraseAhead(%struct.TextBuffer* noundef nonnull align 8 dereferenceable(184) nocapture, %struct.Selection* noundef nonnull align 8 dereferenceable(12) nocapture, double noundef) #0
@@ -1488,9 +1497,241 @@ land.end.5:
   ret void
 }
 
+define internal void @checkSwap(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %buffer.addr = alloca %struct.TextBuffer*, align 8
+  %cursor.addr = alloca %struct.Selection*, align 8
+  %Selection.obj = alloca %struct.Selection, align 8
+  %isSwapped.addr = alloca i1, align 1
+  %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %0 = call i64 @nish_arena_mark()
+  %1 = call i8* @repeated(i8 97, i32 600000)
+  %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
+  %3 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* %2)
+  store %struct.TextBuffer* %3, %struct.TextBuffer** %buffer.addr, align 8
+  %4 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 0
+  store i32 0, i32* %4, align 4, !tbaa !17
+  %5 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 1
+  store i32 0, i32* %5, align 4, !tbaa !18
+  %6 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 2
+  store i32 -1, i32* %6, align 4, !tbaa !19
+  store %struct.Selection* %Selection.obj, %struct.Selection** %cursor.addr, align 8
+  %7 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %8 = call i64 @nish_arena_mark()
+  %9 = call i8* @repeated(i8 98, i32 600000)
+  %10 = call i8* @nish_arena_keep(i64 %8, i8* %9)
+  %11 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %7, i32 0, i32 600000, i8* %10)
+  %12 = extractvalue { i1, i32, i32 } %11, 0
+  %13 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  store i1 %12, i1* %13, align 1
+  %14 = extractvalue { i1, i32, i32 } %11, 1
+  %15 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 1
+  store i32 %14, i32* %15, align 4
+  %16 = extractvalue { i1, i32, i32 } %11, 2
+  %17 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 2
+  store i32 %16, i32* %17, align 4
+  %18 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  %19 = load i1, i1* %18, align 1
+  %20 = call i1 @llvm.expect.i1(i1 %19, i1 true)
+  store i1 %20, i1* %isSwapped.addr, align 1
+  %21 = load i1, i1* %isSwapped.addr, align 1
+  br i1 %21, label %land.rhs, label %land.end
+
+land.rhs:
+  %22 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %23 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %22, i32 0)
+  %24 = icmp eq i32 %23, 98
+  br label %land.end
+
+land.end:
+  %25 = phi i1 [ false, %entry ], [ %24, %land.rhs ]
+  %26 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.86 to i8*), i1 %25)
+  %27 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %28 = call i1 @nish.TextBuffer.canUndo(%struct.TextBuffer* %27)
+  %29 = xor i1 %28, true
+  br i1 %29, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %30 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %31 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
+  %32 = call i1 @nish.TextBuffer.undo(%struct.TextBuffer* %30, %struct.Selection* %31)
+  %33 = xor i1 %32, true
+  br label %land.end.1
+
+land.end.1:
+  %34 = phi i1 [ false, %land.end ], [ %33, %land.rhs.1 ]
+  %35 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.87 to i8*), i1 %34)
+  %36 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %37 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %36)
+  %38 = icmp eq i32 %37, 600000
+  br i1 %38, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %39 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %40 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %39, i32 599999)
+  %41 = icmp eq i32 %40, 98
+  br label %land.end.2
+
+land.end.2:
+  %42 = phi i1 [ false, %land.end.1 ], [ %41, %land.rhs.2 ]
+  %43 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.88 to i8*), i1 %42)
+  ret void
+}
+
+define internal void @checkDropped(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %part.addr = alloca i32, align 4
+  %buffer.addr = alloca %struct.TextBuffer*, align 8
+  %cursor.addr = alloca %struct.Selection*, align 8
+  %Selection.obj = alloca %struct.Selection, align 8
+  %taken.addr = alloca i32, align 4
+  %i.addr = alloca i32, align 4
+  %nish_result.i32.en$BufferError.obj = alloca %struct.nish_result.i32.en$BufferError, align 8
+  %isRight.addr = alloca i1, align 1
+  %i.addr.1 = alloca i32, align 4
+  %at.addr = alloca i32, align 4
+  %0 = sdiv i32 262144, 4
+  store i32 %0, i32* %part.addr, align 4
+  %1 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
+  store %struct.TextBuffer* %1, %struct.TextBuffer** %buffer.addr, align 8
+  %2 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 0
+  store i32 0, i32* %2, align 4, !tbaa !17
+  %3 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !18
+  %4 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 2
+  store i32 -1, i32* %4, align 4, !tbaa !19
+  store %struct.Selection* %Selection.obj, %struct.Selection** %cursor.addr, align 8
+  store i32 0, i32* %taken.addr, align 4
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %5 = load i32, i32* %i.addr, align 4
+  %6 = icmp slt i32 %5, 6
+  br i1 %6, label %for.body, label %for.end
+
+for.body:
+  %7 = load i32, i32* %taken.addr, align 4
+  %8 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %9 = load i32, i32* %i.addr, align 4
+  %10 = add nsw i32 97, %9
+  %11 = trunc i32 %10 to i8
+  %12 = load i32, i32* %part.addr, align 4
+  %13 = call i64 @nish_arena_mark()
+  %14 = call i8* @repeated(i8 %11, i32 %12)
+  %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
+  %16 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %8, i32 0, i32 0, i8* %15)
+  %17 = extractvalue { i1, i32, i32 } %16, 0
+  %18 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  store i1 %17, i1* %18, align 1
+  %19 = extractvalue { i1, i32, i32 } %16, 1
+  %20 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 1
+  store i32 %19, i32* %20, align 4
+  %21 = extractvalue { i1, i32, i32 } %16, 2
+  %22 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 2
+  store i32 %21, i32* %22, align 4
+  %23 = getelementptr inbounds %struct.nish_result.i32.en$BufferError, %struct.nish_result.i32.en$BufferError* %nish_result.i32.en$BufferError.obj, i32 0, i32 0
+  %24 = load i1, i1* %23, align 1
+  %25 = call i1 @llvm.expect.i1(i1 %24, i1 true)
+  br i1 %25, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %26 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %27 = add nsw i32 %7, %26
+  store i32 %27, i32* %taken.addr, align 4
+  br label %for.inc
+
+for.inc:
+  %28 = load i32, i32* %i.addr, align 4
+  %29 = add nsw i32 %28, 1
+  store i32 %29, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %30 = load i32, i32* %taken.addr, align 4
+  %31 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [29 x i8] }* @.str.89 to i8*), i32 %30, i32 6)
+  %32 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %33 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
+  %34 = call i32 @undoAll(%struct.TextBuffer* %32, %struct.Selection* %33)
+  %35 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.90 to i8*), i32 %34, i32 4)
+  %36 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %37 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
+  %38 = call i32 @redoAll(%struct.TextBuffer* %36, %struct.Selection* %37)
+  %39 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.91 to i8*), i32 %38, i32 4)
+  %40 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %41 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %40)
+  %42 = load i32, i32* %part.addr, align 4
+  %43 = mul nsw i32 6, %42
+  %44 = icmp eq i32 %41, %43
+  store i1 %44, i1* %isRight.addr, align 1
+  store i32 0, i32* %i.addr.1, align 4
+  br label %for.cond.1
+
+for.cond.1:
+  %45 = load i32, i32* %i.addr.1, align 4
+  %46 = icmp slt i32 %45, 6
+  br i1 %46, label %for.body.1, label %for.end.1
+
+for.body.1:
+  %47 = load i32, i32* %i.addr.1, align 4
+  %48 = sub nsw i32 5, %47
+  %49 = load i32, i32* %part.addr, align 4
+  %50 = mul nsw i32 %48, %49
+  store i32 %50, i32* %at.addr, align 4
+  %51 = load i1, i1* %isRight.addr, align 1
+  br i1 %51, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %52 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %53 = load i32, i32* %at.addr, align 4
+  %54 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %52, i32 %53)
+  %55 = load i32, i32* %i.addr.1, align 4
+  %56 = add nsw i32 97, %55
+  %57 = icmp eq i32 %54, %56
+  br label %land.end.1
+
+land.end.1:
+  %58 = phi i1 [ false, %for.body.1 ], [ %57, %land.rhs.1 ]
+  br i1 %58, label %land.rhs, label %land.end
+
+land.rhs:
+  %59 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
+  %60 = load i32, i32* %at.addr, align 4
+  %61 = load i32, i32* %part.addr, align 4
+  %62 = add nsw i32 %60, %61
+  %63 = sub nsw i32 %62, 1
+  %64 = call i32 @nish.TextBuffer.byteAt(%struct.TextBuffer* %59, i32 %63)
+  %65 = load i32, i32* %i.addr.1, align 4
+  %66 = add nsw i32 97, %65
+  %67 = icmp eq i32 %64, %66
+  br label %land.end
+
+land.end:
+  %68 = phi i1 [ false, %land.end.1 ], [ %67, %land.rhs ]
+  store i1 %68, i1* %isRight.addr, align 1
+  br label %for.inc.1
+
+for.inc.1:
+  %69 = load i32, i32* %i.addr.1, align 4
+  %70 = add nsw i32 %69, 1
+  store i32 %70, i32* %i.addr.1, align 4
+  br label %for.cond.1
+
+for.end.1:
+  %71 = load i1, i1* %isRight.addr, align 1
+  %72 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.92 to i8*), i1 %71)
+  ret void
+}
+
 define internal void @checkHistory(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  %third.addr = alloca i32, align 4
+  %quarter.addr = alloca i32, align 4
   %buffer.addr = alloca %struct.TextBuffer*, align 8
   %cursor.addr = alloca %struct.Selection*, align 8
   %Selection.obj = alloca %struct.Selection, align 8
@@ -1506,7 +1747,7 @@ entry:
   %count.addr = alloca i32, align 4
   %nish_result.i32.en$BufferError.obj.3 = alloca %struct.nish_result.i32.en$BufferError, align 8
   %0 = sdiv i32 262144, 4
-  store i32 %0, i32* %third.addr, align 4
+  store i32 %0, i32* %quarter.addr, align 4
   %1 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
   store %struct.TextBuffer* %1, %struct.TextBuffer** %buffer.addr, align 8
   %2 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 0
@@ -1516,7 +1757,7 @@ entry:
   %4 = getelementptr inbounds %struct.Selection, %struct.Selection* %Selection.obj, i32 0, i32 2
   store i32 -1, i32* %4, align 4, !tbaa !19
   store %struct.Selection* %Selection.obj, %struct.Selection** %cursor.addr, align 8
-  %5 = load i32, i32* %third.addr, align 4
+  %5 = load i32, i32* %quarter.addr, align 4
   %6 = call i64 @nish_arena_mark()
   %7 = call i8* @repeated(i8 120, i32 %5)
   %8 = call i8* @nish_arena_keep(i64 %6, i8* %7)
@@ -1569,24 +1810,24 @@ for.inc:
 
 for.end:
   %28 = load i32, i32* %taken.addr, align 4
-  %29 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.86 to i8*), i32 %28, i32 5)
+  %29 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.93 to i8*), i32 %28, i32 5)
   %30 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %31 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
   %32 = call i32 @undoAll(%struct.TextBuffer* %30, %struct.Selection* %31)
-  %33 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.87 to i8*), i32 %32, i32 4)
+  %33 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.94 to i8*), i32 %32, i32 4)
   %34 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %35 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %34)
-  %36 = load i32, i32* %third.addr, align 4
-  %37 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.88 to i8*), i32 %35, i32 %36)
+  %36 = load i32, i32* %quarter.addr, align 4
+  %37 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.95 to i8*), i32 %35, i32 %36)
   %38 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %39 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
   %40 = call i32 @redoAll(%struct.TextBuffer* %38, %struct.Selection* %39)
-  %41 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.89 to i8*), i32 %40, i32 4)
+  %41 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.96 to i8*), i32 %40, i32 4)
   %42 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %43 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %42)
-  %44 = load i32, i32* %third.addr, align 4
+  %44 = load i32, i32* %quarter.addr, align 4
   %45 = mul nsw i32 5, %44
-  %46 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.90 to i8*), i32 %43, i32 %45)
+  %46 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.97 to i8*), i32 %43, i32 %45)
   %47 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %48 = add nsw i32 262144, 1
   %49 = call i64 @nish_arena_mark()
@@ -1617,7 +1858,7 @@ land.rhs:
 
 land.end:
   %66 = phi i1 [ false, %for.end ], [ %65, %land.rhs ]
-  %67 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.91 to i8*), i1 %66)
+  %67 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.98 to i8*), i1 %66)
   %68 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %69 = call i1 @nish.TextBuffer.canUndo(%struct.TextBuffer* %68)
   %70 = xor i1 %69, true
@@ -1631,7 +1872,7 @@ land.rhs.1:
 
 land.end.1:
   %74 = phi i1 [ false, %land.end ], [ %73, %land.rhs.1 ]
-  %75 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.92 to i8*), i1 %74)
+  %75 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.99 to i8*), i1 %74)
   %76 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %77 = call { i1, i32, i32 } @nish.TextBuffer.replace(%struct.TextBuffer* %76, i32 0, i32 262144, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
   %78 = extractvalue { i1, i32, i32 } %77, 0
@@ -1668,14 +1909,16 @@ land.rhs.2:
 
 land.end.2:
   %95 = phi i1 [ false, %land.end.3 ], [ %94, %land.rhs.2 ]
-  %96 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.93 to i8*), i1 %95)
+  %96 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.100 to i8*), i1 %95)
   %97 = load %struct.TextBuffer*, %struct.TextBuffer** %buffer.addr, align 8
   %98 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %97)
-  %99 = load i32, i32* %third.addr, align 4
+  %99 = load i32, i32* %quarter.addr, align 4
   %100 = mul nsw i32 5, %99
   %101 = add nsw i32 %100, 262144
   %102 = add nsw i32 %101, 1
-  %103 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.94 to i8*), i32 %98, i32 %102)
+  %103 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.101 to i8*), i32 %98, i32 %102)
+  call void @checkSwap(%struct.Suite* %t)
+  call void @checkDropped(%struct.Suite* %t)
   %104 = call %struct.TextBuffer* @opened(%struct.Suite* %t, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
   store %struct.TextBuffer* %104, %struct.TextBuffer** %small.addr, align 8
   store i32 0, i32* %count.addr, align 4
@@ -1717,10 +1960,10 @@ while.end:
   %121 = load %struct.TextBuffer*, %struct.TextBuffer** %small.addr, align 8
   %122 = load %struct.Selection*, %struct.Selection** %cursor.addr, align 8
   %123 = call i32 @undoAll(%struct.TextBuffer* %121, %struct.Selection* %122)
-  %124 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [47 x i8] }* @.str.95 to i8*), i32 %123, i32 16384)
+  %124 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [47 x i8] }* @.str.102 to i8*), i32 %123, i32 16384)
   %125 = load %struct.TextBuffer*, %struct.TextBuffer** %small.addr, align 8
   %126 = call i32 @nish.TextBuffer.length(%struct.TextBuffer* %125)
-  %127 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [29 x i8] }* @.str.96 to i8*), i32 %126, i32 3616)
+  %127 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [29 x i8] }* @.str.103 to i8*), i32 %126, i32 3616)
   ret void
 }
 
@@ -1729,7 +1972,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %Suite.obj = alloca %struct.Suite, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [20 x i8] }* @.str.97 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [20 x i8] }* @.str.104 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @checkRun(%struct.Suite* %0)

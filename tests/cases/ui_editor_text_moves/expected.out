@@ -61,6 +61,8 @@ PASS  and is found by them
 PASS  in a short line it is the end
 PASS  down by the page
 PASS  up by the page
+PASS  a page past the end keeps the column
+PASS  and one past the start
 PASS  a page of no lines is one
 PASS  one longer than the text goes to its last line
 PASS  or its first
@@ -77,4 +79,4 @@ PASS  extending goes on from the head
 PASS  any other move leaves nothing selected
 PASS  every move from every place ends at a character
 PASS  and allocates nothing
-ui editor text moves: 79 passed, 0 failed, 0 skipped
+ui editor text moves: 81 passed, 0 failed, 0 skipped

@@ -473,15 +473,7 @@ export class TextBuffer {
     const isKept = this.note(from, to, count)
     this.cut(from, to)
     this.write(text)
-    const end = this.gapStart
-    if (isKept) {
-      this.keep(from, end)
-    }
-    if (isAlone) {
-      this.spot.place(end)
-      this.commit(this.spot)
-    }
-    return Ok(end)
+    return Ok(this.finish(from, isKept, isAlone))
   }
 
   /**
@@ -520,15 +512,7 @@ export class TextBuffer {
         source += step
       }
     }
-    const end = this.gapStart
-    if (isKept) {
-      this.keep(at, end)
-    }
-    if (isAlone) {
-      this.spot.place(end)
-      this.commit(this.spot)
-    }
-    return Ok(end)
+    return Ok(this.finish(at, isKept, isAlone))
   }
 
   /**
@@ -641,10 +625,10 @@ export class TextBuffer {
     const records = elementAt(this.counts, step)
     for (let i: i32 = 0; i < records; i++) {
       this.recordsUsed = bufferMinus(this.recordsUsed, 1)
-      const record = (this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)
-      const at = elementAt(this.places, record & RECORDS_MASK)
-      const gone = elementAt(this.removed, record & RECORDS_MASK)
-      const come = elementAt(this.added, record & RECORDS_MASK)
+      const record = this.recordAt(this.recordsUsed)
+      const at = elementAt(this.places, record)
+      const gone = elementAt(this.removed, record)
+      const come = elementAt(this.added, record)
       this.ringUsed = bufferMinus(bufferMinus(this.ringUsed, come), gone)
       this.cut(at, bufferPlus(at, come))
       this.restore(this.ringUsed, gone)
@@ -670,10 +654,10 @@ export class TextBuffer {
     const step = this.stepAt(stepsUsed)
     const records = elementAt(this.counts, step)
     for (let i: i32 = 0; i < records; i++) {
-      const record = (this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)
-      const at = elementAt(this.places, record & RECORDS_MASK)
-      const gone = elementAt(this.removed, record & RECORDS_MASK)
-      const come = elementAt(this.added, record & RECORDS_MASK)
+      const record = this.recordAt(this.recordsUsed)
+      const at = elementAt(this.places, record)
+      const gone = elementAt(this.removed, record)
+      const come = elementAt(this.added, record)
       this.recordsUsed = bufferPlus(this.recordsUsed, 1)
       this.cut(at, bufferPlus(at, gone))
       this.restore(bufferPlus(this.ringUsed, gone), come)
@@ -726,6 +710,10 @@ export class TextBuffer {
     const feeds = lineFeedsOf(text)
     if (feeds < 0) {
       return Err(BufferError.Utf8)
+    }
+    // The lines that go away are looked up only where the new ones need their room.
+    if (feeds <= bufferMinus(MAX_LINES, this.lineCount())) {
+      return Ok(feeds)
     }
     const kept = bufferMinus(this.lineCount(), bufferMinus(this.lineOf(to), this.lineOf(from)))
     if (feeds > bufferMinus(MAX_LINES, kept)) {
@@ -861,7 +849,7 @@ export class TextBuffer {
     if (this.isLost) {
       return false
     }
-    const next = ((this.recordsStart & RECORDS_MASK) + (this.recordsUsed & RECORDS_MASK)) & RECORDS_MASK
+    const next = this.recordAt(this.recordsUsed)
     const last = (next + RECORDS_MASK) & RECORDS_MASK
     const step = this.stepAt(bufferMinus(this.stepsUsed, 1))
     const records = elementAt(this.counts, step)
@@ -883,19 +871,38 @@ export class TextBuffer {
     return true
   }
 
+  // Keeps what was written from a place to the gap, ends a step that is this edit alone,
+  // and answers where the new text ends.
+  private finish(from: i32, isKept: boolean, isAlone: boolean): i32 {
+    const end = this.gapStart
+    if (isKept) {
+      this.keep(from, end)
+    }
+    if (isAlone) {
+      this.spot.place(end)
+      this.commit(this.spot)
+    }
+    return end
+  }
+
   // Where in the ring of steps a step is, counted from the oldest.
   private stepAt(step: i32): i32 {
     return ((this.stepsStart & STEPS_MASK) + (step & STEPS_MASK)) & STEPS_MASK
+  }
+
+  // Where in the ring of records a record is, counted from the oldest.
+  private recordAt(record: i32): i32 {
+    return ((this.recordsStart & RECORDS_MASK) + (record & RECORDS_MASK)) & RECORDS_MASK
   }
 
   private dropOldest(): void {
     const records = elementAt(this.counts, this.stepAt(0))
     let size: i32 = 0
     for (let i: i32 = 0; i < records; i++) {
-      const record = ((this.recordsStart & RECORDS_MASK) + (i & RECORDS_MASK)) & RECORDS_MASK
+      const record = this.recordAt(i)
       size = bufferPlus(bufferPlus(size, elementAt(this.removed, record)), elementAt(this.added, record))
     }
-    this.recordsStart = ((this.recordsStart & RECORDS_MASK) + (records & RECORDS_MASK)) & RECORDS_MASK
+    this.recordsStart = this.recordAt(records)
     this.recordsUsed = bufferMinus(this.recordsUsed, records)
     this.ringStart = ((this.ringStart & BYTES_MASK) + (size & BYTES_MASK)) & BYTES_MASK
     this.ringUsed = bufferMinus(this.ringUsed, size)

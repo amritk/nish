@@ -141,6 +141,11 @@ export const nextChar = (buffer: TextBuffer, offset: i32): i32 => {
   if (start >= length) {
     return length
   }
+  const first = buffer.byteAt(start)
+  // Nothing that is ASCII, nor the end of the text, joins a plain letter before it.
+  if (first >= 32 && first < 127 && buffer.byteAt(bufferPlus(start, 1)) < 0x80) {
+    return bufferPlus(start, 1)
+  }
   const code = codeAt(buffer, start)
   let at = afterCode(buffer, start)
   if (code === 13 && buffer.byteAt(at) === 10) {
@@ -308,19 +313,19 @@ const wordBefore = (buffer: TextBuffer, offset: i32): i32 => {
 }
 
 // The same column so many lines on, or the end of the text from the last line.
-const linesOn = (buffer: TextBuffer, selection: Selection, head: i32, by: i32): i32 => {
+const linesOn = (buffer: TextBuffer, head: i32, by: i32, goal: i32): i32 => {
   const line = buffer.lineOf(head)
   const last = bufferMinus(buffer.lineCount(), 1)
   if (line >= last) {
     return buffer.length()
   }
   const to = bufferPlus(line, by)
-  return offsetAt(buffer, to < last ? to : last, selection.goal)
+  return offsetAt(buffer, to < last ? to : last, goal)
 }
 
-const linesBack = (buffer: TextBuffer, selection: Selection, head: i32, by: i32): i32 => {
+const linesBack = (buffer: TextBuffer, head: i32, by: i32, goal: i32): i32 => {
   const line = buffer.lineOf(head)
-  return line > 0 ? offsetAt(buffer, bufferMinus(line, by), selection.goal) : 0
+  return line > 0 ? offsetAt(buffer, bufferMinus(line, by), goal) : 0
 }
 
 /**
@@ -345,10 +350,10 @@ export const moveSelection = (
   buffer.endRun()
   const head = buffer.boundary(selection.head)
   const isVertical = move === Move.Up || move === Move.Down || move === Move.PageUp || move === Move.PageDown
-  if (isVertical && selection.goal < 0) {
-    selection.goal = columnOf(buffer, head)
+  let goal: i32 = -1
+  if (isVertical) {
+    goal = selection.goal < 0 ? columnOf(buffer, head) : selection.goal
   }
-  const goal: i32 = isVertical ? selection.goal : toI32(-1)
   // More lines than a text has go as far as all of them.
   const page = bufferClamp(pageLines, 1, MAX_LINES)
   const isCollapsing = !isExtending && !selection.isEmpty()
@@ -366,13 +371,13 @@ export const moveSelection = (
   } else if (move === Move.LineEnd) {
     to = buffer.lineEnd(buffer.lineOf(head))
   } else if (move === Move.Up) {
-    to = linesBack(buffer, selection, head, 1)
+    to = linesBack(buffer, head, 1, goal)
   } else if (move === Move.Down) {
-    to = linesOn(buffer, selection, head, 1)
+    to = linesOn(buffer, head, 1, goal)
   } else if (move === Move.PageUp) {
-    to = linesBack(buffer, selection, head, page)
+    to = linesBack(buffer, head, page, goal)
   } else if (move === Move.PageDown) {
-    to = linesOn(buffer, selection, head, page)
+    to = linesOn(buffer, head, page, goal)
   } else if (move === Move.FileStart) {
     to = 0
   } else {

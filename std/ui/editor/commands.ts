@@ -79,16 +79,8 @@ const isCloserByte = (b: i32): boolean => b === 41 || b === 93 || b === 125 || i
 
 // The byte that closes what this one opens, or -1.
 const closerOf = (b: i32): i32 => {
-  if (b === 40) {
-    return 41
-  }
-  if (b === 91) {
-    return 93
-  }
-  if (b === 123) {
-    return 125
-  }
-  return isQuoteByte(b) ? b : -1
+  const pair = pairOf(b)
+  return toI32(pair.length) === 2 ? toI32(pair.charCodeAt(1)) : toI32(-1)
 }
 
 // Whether what is typed before this byte, or before the end of the text, brings its closer.
@@ -98,6 +90,9 @@ const isGapByte = (b: i32): boolean => b < 0 || isBlankByte(b) || isBreakByte(b)
 // word.
 const isLoneQuote = (b: i32, before: i32): boolean =>
   isQuoteByte(b) && (before === 92 || before === b || isWordByte(before))
+
+// Whether this opening byte, typed between these two, brings its closer.
+const isPairedAt = (b: i32, before: i32, next: i32): boolean => isGapByte(next) && !isLoneQuote(b, before)
 
 const isBlankByte = (b: i32): boolean => b === 32 || b === 9
 
@@ -211,7 +206,7 @@ export const typeText = (
     selection.place(bufferPlus(to, 1))
     return Ok(false)
   }
-  const isPair = pair !== "" && isGapByte(next) && !isLoneQuote(typed, before)
+  const isPair = pair !== "" && isPairedAt(typed, before, next)
   buffer.begin(selection, hasLineFeed(text) ? EditKind.Command : EditKind.Typing, now)
   const end = buffer.replace(from, to, isPair ? pair : text)
   if (end.isErr()) {
@@ -256,7 +251,9 @@ const erase = (
   kind: EditKind,
   now: f64
 ): Result<boolean, BufferError> => {
-  const isBreak = buffer.lineOf(from) !== buffer.lineOf(to)
+  // Without a selection the part is one visible character or a pair, and only the last
+  // byte of those can be a line feed. A selection is a step of its own as it is.
+  const isBreak = from < to && buffer.byteAt(bufferMinus(to, 1)) === 10
   buffer.begin(selection, isBreak ? EditKind.Command : kind, now)
   const end = buffer.replace(from, to, "")
   if (end.isErr()) {
@@ -293,7 +290,7 @@ export const eraseBack = (
   const before = to > 1 ? buffer.byteAt(bufferMinus(to, 2)) : toI32(-1)
   const closer = closerOf(opener)
   const after = to < buffer.length() ? buffer.byteAt(bufferPlus(to, 1)) : toI32(-1)
-  const isTyped = !isQuoteByte(opener) || (isGapByte(after) && !isLoneQuote(opener, before))
+  const isTyped = !isQuoteByte(opener) || isPairedAt(opener, before, after)
   const isPair = closer >= 0 && closer === buffer.byteAt(to) && isTyped
   return erase(buffer, selection, from, isPair ? bufferPlus(to, 1) : to, EditKind.Erasing, now)
 }
