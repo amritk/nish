@@ -19,6 +19,9 @@
 //                      names, so each demo has an address to share
 // <out>/shots/         web/shots/<demo>.jpg, each demo as it draws, taken by
 //                      shoot.mjs from a built gallery
+// <out>/courtyard-sign.png  web/courtyard-sign.png, the picture file the
+//                      courtyard loads as it runs, painted by
+//                      tests/gfx-demos/sign.mjs
 // <out>/_headers       web/_headers: the response headers Cloudflare
 //                      sends, COOP and COEP among them
 // <out>/coi-sw.js      web/coi-sw.js, for a host that sends no headers
@@ -125,6 +128,7 @@ const COPIED = [
   ["coi-sw.js", path.join(web, "coi-sw.js")],
   ["_headers", path.join(web, "_headers")],
   ["mark.svg", path.join(root, "docs", "site", "mark.svg")],
+  ["courtyard-sign.png", path.join(web, "courtyard-sign.png")],
   ...DEMOS.map(({ name }) => [`shots/${name}.jpg`, path.join(web, "shots", `${name}.jpg`)]),
 ]
 
@@ -276,9 +280,9 @@ const LOCAL = [root, process.cwd(), os.homedir()].filter((p) => p.length > 1 && 
 /** The start of a path on any machine: a home or temporary directory, a Windows drive, or a file URL. */
 const ANY_PATH = /\/home\/|\/Users\/|\/root\/|\/tmp\/|\b[A-Za-z]:\\|file:\/\//
 
-/** The served files under `dir` that name a path of a machine, each with the path; not the screenshots, whose bytes are pixels. */
+/** The served files under `dir` that name a path of a machine, each with the path; not the pictures, whose bytes are pixels. */
 const leaks = (dir) =>
-  SERVED.filter((name) => !name.endsWith(".jpg"))
+  SERVED.filter((name) => !/\.(jpg|png)$/.test(name))
     .map((name) => path.join(dir, name))
     .filter((file) => fs.existsSync(file))
     .map((file) => {

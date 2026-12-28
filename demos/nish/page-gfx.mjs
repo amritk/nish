@@ -12,7 +12,8 @@
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
 // a module that links nish/gfx/audio or nish/gfx/stream, page-gfx-stream.mjs
 // too for the second, page-gfx-mesh.mjs for one that links nish/gfx/mesh,
-// page-gfx-image.mjs for one that links nish/gfx/image,
+// page-gfx-image.mjs for one that links nish/gfx/image, page-gfx-picture.mjs
+// for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
 // by position and the orientation), page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists.
@@ -1680,6 +1681,7 @@ export const createGfxPasses = async ({
   canvasFormat,
   window = { samples: 1, depth: 0, srgb: false },
   lending = {},
+  wake,
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     UNIFORM: 0x40,
@@ -1709,6 +1711,7 @@ export const createGfxPasses = async ({
   let current = null;
   let meshes = null;
   let images = null;
+  let pictures = null;
   // Destroys the sized textures but those the sizes after them kept.
   const dropSized = (kept = []) => {
     for (const t of current.textures) {
@@ -1718,9 +1721,9 @@ export const createGfxPasses = async ({
     }
   };
   try {
-    // Both files at once, before the hook that makes the images: a game with
-    // both waits one round trip.
-    const [imageFile, meshFile] = await Promise.all([
+    // Every file at once, before the hook that makes the images: a game with
+    // several waits one round trip.
+    const [imageFile, meshFile, pictureFile] = await Promise.all([
       game.layout?.GFX_IMAGE_TABLE !== undefined &&
         import("./page-gfx-image.mjs").catch((cause) => {
           throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
@@ -1729,13 +1732,24 @@ export const createGfxPasses = async ({
         import("./page-gfx-mesh.mjs").catch((cause) => {
           throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
         }),
+      game.layout?.GFX_PICTURES !== undefined &&
+        import("./page-gfx-picture.mjs").catch((cause) => {
+          throw loadError("nish/page/gfx: page-gfx-picture.mjs did not load, which a game that loads pictures needs", cause);
+        }),
     ]);
     if (imageFile) {
-      images = imageFile.createGfxImages({ device, memory: game.memory });
+      images = imageFile.createGfxImages({ device, memory: game.memory, pictures: Boolean(pictureFile) });
       made.push(images);
       lending.images = images;
     }
     game.setup?.();
+    // A module that has GFX_PICTURES has the images too: picture.ts reads them.
+    if (pictureFile && images) {
+      const base = globalThis.document?.baseURI ?? globalThis.location?.href;
+      pictures = pictureFile.createGfxPictures({ images, storage, base, wake });
+      made.push(pictures);
+      pictures.take();
+    }
     if (meshFile) {
       meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
       made.push(meshes);
@@ -1979,6 +1993,7 @@ export const createGfxPasses = async ({
       shaders,
       meshes,
       images,
+      pictures,
       uniforms,
       frame,
       storagePlaceholder,
@@ -3767,6 +3782,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   let context;
   let format;
   let passes = null;
+  // Declared before the passes, whose first loads may end before there is one.
+  let loop = null;
   // An sRGB view of the canvas's texture has to be named before one is made.
   const configure = () =>
     context.configure({
@@ -3795,6 +3812,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
           canvasFormat: format,
           window: { samples: settings.windowSamples, depth: settings.windowDepth, srgb: settings.windowSrgb },
           lending,
+          wake: () => loop?.request(),
         })
       : null;
     renderer = createGfxRenderer({
@@ -3816,7 +3834,6 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // not after its first frame.
   renderer.ready(game.views().storage);
 
-  let loop = null;
   // Set once the listeners are on; stop() may run before then.
   let observer = null;
   // std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_WINDOW: gfxPresentPixels
@@ -3891,6 +3908,8 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     hooks,
     parts,
     poll: () => {
+      // First, so that a frame that finds a picture ready draws it.
+      passes?.pictures?.step();
       input.flush();
       look.poll();
       input.pollPads();
@@ -3902,7 +3921,12 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     },
     // What the frame pushed is scheduled now, not a frame later.
     sound: audio.after,
-    after: look.after,
+    // What the frame asked for starts now: under GFX_RUN_WAIT_EVENTS no
+    // later frame may come to start it.
+    after: () => {
+      look.after();
+      passes?.pictures?.take();
+    },
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the

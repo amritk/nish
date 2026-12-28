@@ -32,6 +32,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
 | `runtime/page-gfx-image.mjs` | The page's image half (WP113 S1), imported for a module that links `nish/gfx/image`: the textures it makes, and the writes of their pixels straight out of the module's memory |
+| `runtime/page-gfx-picture.mjs` | The page's picture half (WP113 S8), imported for a module that links `nish/gfx/picture`: the picture files it fetches, decodes and copies into those textures. What reaches it from outside is in [gfx-picture.md](gfx-picture.md) |
 | `runtime/page-gfx-input.mjs` | The page's mouse look (WP111 S9), imported for a module that links `nish/gfx/input`: the pointer lock and the orientation permission, asked for inside a gesture, and the locked mouse's motion, keys by position and the device's angles as ring records |
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
@@ -1622,11 +1623,15 @@ These have no mutant that fails a check:
 ## The courtyard demo (WP113 S7)
 
 `examples/gfx/demos/courtyard.ts` is a program on `nish/gfx`. It adds no new
-attack surface: it brings no shim and no `std/` code, and its pages load no
-file but the program. Its WGSL is the demo's own (`courtyard-scene.ts`), joined
+attack surface of its own: it brings no shim and no `std/` code. Beside the program its
+pages load one file, the picture on its sign, from a path written in the source;
+[gfx-picture.md](gfx-picture.md) holds what such a load may do. Its WGSL is the demo's own (`courtyard-scene.ts`), joined
 to the strings of `nish/gfx/wgsl`, and the
 [bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
-metal from noise at the start, so it decodes no picture.
+metal from noise at the start. Without the sign's file it draws the board of the
+sign plain and everything else as before: "gfx: the courtyard run where its
+sign's file is not draws every object, and loses its sign and nothing else", and
+its twin in the browser.
 
 The input it
 reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
@@ -1668,8 +1673,14 @@ only that part taken out ("gfx: a courtyard with X fails for its Y and nothing
 else"): the copy fails the probe of its own part and passes the others.
 
 Culling has no picture of its own to lose, so its checks compare the drawn
-count with the total, and the culled picture with the picture of every object,
-on the r, g and b bytes. "gfx: the browser's courtyard is the native one within its
+count with the total, and the r, g and b bytes of two pairs of pictures. The
+culled picture is held to the picture of every object within a bound, no byte
+more than 8 apart and no more than 110 pixels different, because CI's Metal
+device draws up to 54 of them differently when a draw has fewer instances. The
+picture of every object is held to the last bit to one that submits as many
+instances with the culled ones moved out of sight. "gfx: a courtyard with one
+small object in view never drawn is neither picture of the whole" shows that
+both comparisons see an object the culling should have kept. "gfx: the browser's courtyard is the native one within its
 device's rounding" holds the browser's frame to the native one: no pixel more
 than 160 apart, a mean of at most 1.3 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 0.98

@@ -826,19 +826,33 @@ if (adapter) {
   // size changed between two reads changes the pixels with no touch at all. So
   // `performance.now` is this check's too: every read of it is a second after
   // the one before, every frame is over its budget, and the size is at its
-  // least after the first few and stays there. `drawn` keeps the size of every
-  // pass of each frame, and the checks below ask that from the first read on
-  // every frame's sizes were the same.
+  // least after the first few and stays there. `drawn` has an entry for each
+  // frame, which opens at its first pass and keeps the size of every one, and
+  // the checks below ask that from the frame of the first read on every
+  // frame's sizes were the same.
+  //
+  // The sign's picture comes over the network, on no clock of this check's, so
+  // the first read waits for the upload of it: a sign that came between two
+  // reads would be pixels no touch changed.
   const STILL_CLOCK = `const clock = { t: 1000, step: 0, reads: 0 };
+  let pictures = 0;
+  const realUpload = GPUQueue.prototype.copyExternalImageToTexture;
+  GPUQueue.prototype.copyExternalImageToTexture = function (...args) {
+    pictures += 1;
+    return realUpload.apply(this, args);
+  };
   performance.now = () => (clock.reads += 1) * 1000;
   const drawn = [];
+  let opened = false;
   const realViewport = GPURenderPassEncoder.prototype.setViewport;
   GPURenderPassEncoder.prototype.setViewport = function (x, y, width, height, ...rest) {
-    drawn[frame.presents] = (drawn[frame.presents] ?? "") + width + "x" + height + " ";
+    if (!opened) drawn.push("");
+    opened = true;
+    drawn[drawn.length - 1] += width + "x" + height + " ";
     return realViewport.call(this, x, y, width, height, ...rest);
   };
   const realRequest = globalThis.requestAnimationFrame.bind(globalThis);
-  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; f(clock.t); });`
+  globalThis.requestAnimationFrame = (f) => realRequest(() => { clock.t += clock.step; opened = false; f(clock.t); });`
   // Both points are from the canvas's middle, in canvas heights, which is what
   // the camera's angle spans: a sphere's middle at the first pose, as
   // courtyard.ts --held prints it, and the floor between two spheres.
@@ -876,7 +890,11 @@ if (adapter) {
     for (let i = 0; i < a.length; i += 4) if (apart(a, b, i) > 12) n += 1;
     return n / (a.length / 4);
   };
-  const from = frame.presents + 1;
+  await wait(() => pictures > 0 || document.body.dataset.state === "error", 60000);
+  await presented(3);
+  const from = drawn.length - 1;
+  const shown = frame.presents;
+  const arrived = pictures;
   const first = await read();
   const beside = await tap(${JSON.stringify(YARD_BESIDE)});
   const lit = await tap(${JSON.stringify(YARD_SPHERE)});
@@ -898,7 +916,11 @@ if (adapter) {
   finger("pointerup", 21, [-0.2, 0]);
   finger("pointerup", 22, [0.2, 0]);
   extra = {
-    sizes: [...new Set(drawn.slice(from, -1))],
+    // The sign was there before the first read, and nothing came after it.
+    arrived: arrived === 1 && pictures === 1,
+    // One entry a frame, the first read's and the last's among them.
+    counted: drawn.length - from === frame.presents - shown + 1,
+    sizes: [...new Set(drawn.slice(from))],
     beside: [onSphere(first, beside), moved(first, beside)],
     lit: [onSphere(beside, lit), moved(beside, lit)],
     turned: moved(lit, turned),
@@ -912,7 +934,7 @@ if (adapter) {
     chromium,
   })
   const yarded = yard.value?.extra ?? {}
-  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1
+  const yardRan = yard.error === undefined && yard.value?.state === "running" && yarded.sizes?.length === 1 && yarded.counted === true && yarded.arrived === true
   const yardDetail = JSON.stringify({ ...yard, value: { ...yard.value, pixels: yard.value?.pixels?.length } })
   check(
     "gfx-demos: a tap on a sphere of the page's courtyard changes that sphere's pixels, and a tap on the floor beside it changes none",
