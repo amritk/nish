@@ -14,7 +14,7 @@
 // smoke: skip the module has no main; courtyard.ts links it, and tests/gfx.js runs that
 import { gfxBloom, gfxBloomSetup } from "nish/gfx/bloom"
 import { frustumPlanes, frustumSpheres4 } from "nish/gfx/cull"
-import { gfxBindImage } from "nish/gfx/image"
+import { GfxImageDesc, gfxBindImage, gfxImage } from "nish/gfx/image"
 import { mat4LookAt, mat4Multiply, mat4Orthographic, mat4Perspective } from "nish/gfx/mat4"
 import {
   GFX_CULL_BACK,
@@ -48,6 +48,7 @@ import {
   gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
+import { GFX_PICTURE_READY, gfxLoadPicture, gfxPictureState } from "nish/gfx/picture"
 import {
   GfxShape,
   boxShape,
@@ -76,6 +77,7 @@ import {
   COURTYARD_Y,
   COURTYARD_Z,
   courtyardPlace,
+  courtyardSignShow,
   courtyardSphere,
   courtyardTotal,
 } from "./courtyard-place.ts"
@@ -110,8 +112,14 @@ const CAST: i32 = 4
 const LIT: i32 = 5
 const SKY: i32 = 6
 const FINAL: i32 = 7
+const SIGN: i32 = 8
 
-const IDS = new Int32Array(8)
+const IDS = new Int32Array(9)
+/** The size of the sign's picture. The shader has it too, as its share of 512 texels. */
+const SIGN_WIDTH: i32 = 256
+const SIGN_HEIGHT: i32 = 128
+/** The load of the sign's picture, or -1 with none. */
+const HUNG = new Int32Array(1)
 /** The meshes, a shape each. */
 const MESHES = new Int32Array(5)
 /** Where each shape's kept objects start among this frame's instances, and their end. */
@@ -196,6 +204,7 @@ struct Seen {
 @group(0) @binding(9) var nearer: sampler_comparison;
 @group(0) @binding(10) var colours: texture_2d_array<f32>;
 @group(0) @binding(11) var bumps: texture_2d_array<f32>;
+@group(0) @binding(12) var plaque: texture_2d_array<f32>;
 @group(0) @binding(14) var repeating: sampler;
 // A picture laid on a box by its metres, read upright on every side.
 fn laid(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
@@ -218,11 +227,20 @@ fn laid(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
   } else {
     out.uv = v.uv * v.matter.xy;
   }
-  // The layer, and above it a bit for each lamp: 4 is COURTYARD_LAYERS.
-  let layer = i32(v.size.w) % 4;
-  out.lamps = i32(v.size.w) / 4;
-  out.matter = vec3<f32>(f32(layer), v.matter.z, v.matter.w);
+  // The layer, and above it a bit for each lamp: 4 is COURTYARD_LAYERS. The bit
+  // above the ten lamps' says the sign's picture is on this object's front. It
+  // is laid at 512 texels, as every other picture is, so the level below is right
+  // for it too.
+  var layer = i32(v.size.w) % 4;
+  let bits = i32(v.size.w) / 4;
+  out.lamps = bits & 1023;
   out.paint = v.paint;
+  if (bits > 1023 && v.normal.z > 0.5) {
+    layer = 4;
+    out.uv = v.uv * vec2<f32>(0.5, 0.25);
+    out.paint = vec4<f32>(1.0, 1.0, 1.0, v.paint.w);
+  }
+  out.matter = vec3<f32>(f32(layer), v.matter.z, v.matter.w);
   return out;
 }
 fn inMap(place: vec3<f32>) -> vec3<f32> {
@@ -291,8 +309,13 @@ fn court(from_: vec3<f32>, way: vec3<f32>, spread: f32) -> vec3<f32> {
   var bump = vec4<f32>(0.0);
   for (var i = 0; i < reads; i++) {
     let uv = in.uv + apart * (f32(i) - 0.5 * f32(reads - 1));
-    picture += textureSampleLevel(colours, repeating, uv, layer, level) * part;
-    bump += textureSampleLevel(bumps, repeating, uv, layer, level) * part;
+    if (layer == 4) {
+      picture += textureSampleLevel(plaque, repeating, uv * vec2<f32>(2.0, 4.0), 0, level) * part;
+      bump += vec4<f32>(0.5, 0.5, 1.0, 1.0) * part;
+    } else {
+      picture += textureSampleLevel(colours, repeating, uv, layer, level) * part;
+      bump += textureSampleLevel(bumps, repeating, uv, layer, level) * part;
+    }
   }
   let tilt = bump.xyz * 2.0 - 1.0;
   let normal = normalize(alongU * tilt.x + alongV * tilt.y + flat * tilt.z);
@@ -555,6 +578,8 @@ const still = (): void => {
  */
 export const courtyardSetup = (): boolean => {
   STATE[FRAMES] = 0.0
+  IDS[SIGN] = -1
+  HUNG[0] = -1
   courtyardPlace()
   const made = targets()
   const glows = gfxBloomSetup(BLOOM_LEVELS)
@@ -575,8 +600,30 @@ export const courtyardSetup = (): boolean => {
 }
 
 /**
+ * Starts loading the sign's picture, 256 by 128, after `courtyardSetup`. Its
+ * board is plain stone until the picture is ready, and stays so when it does
+ * not load.
+ *
+ * @param path the picture's file, from where the program runs, or its URL from
+ * the page
+ */
+export const courtyardSign = (path: string): void => {
+  const image = gfxImage(new GfxImageDesc(SIGN_WIDTH, SIGN_HEIGHT))
+  IDS[SIGN] = image
+  HUNG[0] = gfxLoadPicture(image, 0, path)
+}
+
+/**
+ * How the sign's picture stands.
+ *
+ * @returns `GFX_PICTURE_LOADING`, `GFX_PICTURE_READY` or `GFX_PICTURE_FAILED`
+ */
+export const courtyardSignState = (): i32 => gfxPictureState(HUNG[0])
+
+/**
  * Turns the culling off, or on again: off, every object is drawn whether the
- * camera can see it or not, and the picture is the same.
+ * camera can see it or not. The picture is the same but for the edges a device
+ * places differently when it draws more: Metal does.
  *
  * @param on whether what the camera cannot see is left out
  */
@@ -687,6 +734,9 @@ const casters = (): void => {
  */
 export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): void => {
   still()
+  if (courtyardSignState() === GFX_PICTURE_READY) {
+    courtyardSignShow()
+  }
   gfxPass(IDS[MAP], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   casters()
   gfxPass(IDS[HDR], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
@@ -695,6 +745,7 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
   gfxBindDepth(IDS[MAP])
   gfxBindImage(0, IDS[COLOURS])
   gfxBindImage(1, IDS[BUMPS])
+  gfxBindImage(2, IDS[SIGN] >= 0 ? IDS[SIGN] : IDS[COLOURS])
   shapes()
   gfxDraw(IDS[SKY], 3)
   // `gfxBloom` answers -1 when it could not draw, and -1 names no picture. The
@@ -708,8 +759,9 @@ export const courtyardDraw = (eye: Float64Array, at: Float64Array, lens: f64): v
   gfxUniform(1, toF64(gfxPassHeight()))
   gfxUniform(2, glow >= 0 ? BLOOM_SHARE : 0.0)
   // The scale is what is left of the width once its side is a whole number of
-  // pixels, so the height it gives can be a row or two short of the one drawn.
-  // Those rows then repeat the row above them, as they do in `gfxBloom`.
+  // pixels, so the height it gives can be short of the one drawn: by a row or
+  // two in a wide window, and by 12 in one 20 by 320 at a scale of 0.6875. Those
+  // rows then repeat the row above them, as they do in `gfxBloom`.
   gfxUniform(4, toF64(gfxPassWidth()) * gfxPassScale())
   gfxUniform(5, toF64(gfxPassHeight()) * gfxPassScale())
   gfxDraw(IDS[FINAL], 3)
