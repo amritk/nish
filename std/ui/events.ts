@@ -181,16 +181,6 @@ export const holds = (n: UiNode, inner: UiNode | null): boolean => {
   return false
 }
 
-// Last first, so that the first one is taken first.
-const pushChildren = (n: UiNode, stack: UiNode[]): void => {
-  const { children } = n
-  for (let k = toI32(children.length) - 1; k >= 0; k--) {
-    if (k < toI32(children.length)) {
-      stack.push(children[k])
-    }
-  }
-}
-
 /**
  * Lists every node that is drawn, each before its children and what is drawn over it.
  * A node with an opacity of 0 is left out with all that is in it, but for `kept`: that
@@ -213,7 +203,12 @@ export const drawnOrder = (ui: Ui, out: UiNode[], stack: UiNode[], kept: UiNode 
         continue
       }
       out.push(n)
-      pushChildren(n, stack)
+      const { children } = n
+      for (let k = toI32(children.length) - 1; k >= 0; k--) {
+        if (k < toI32(children.length)) {
+          stack.push(children[k])
+        }
+      }
     }
   }
 }
@@ -231,8 +226,15 @@ export const isDrawn = (n: UiNode): boolean => {
 }
 
 const isThrough = (n: UiNode): boolean => {
-  const { input } = n
-  return input !== null && input.isThrough
+  let at: UiNode | null = n
+  while (at !== null) {
+    const input = at.input
+    if (input !== null && input.isThrough) {
+      return true
+    }
+    at = at.parent
+  }
+  return false
 }
 
 enum On {
@@ -312,6 +314,7 @@ export class Input {
   readonly event: UiEvent
   /** Which node gets the keys. */
   readonly focus: Focus
+  private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
 
   /**
@@ -333,7 +336,7 @@ export class Input {
    * @returns the node that is drawn last there, or `null`.
    */
   hit(px: f64, py: f64): UiNode | null {
-    const { ui, stack } = this
+    const { ui, order } = this
     const { scale, windowW, windowH } = ui
     // The middle of the device pixel: an edge is on a pixel only up to a rounding.
     const x = (px + 0.5) / scale
@@ -341,25 +344,18 @@ export class Input {
     if (x < 0 || y < 0 || (windowW >= 0 && x >= toF64(windowW)) || (windowH >= 0 && y >= toF64(windowH))) {
       return null
     }
-    let last: UiNode | null = null
-    for (const root of ui.nodes) {
-      if (root.parent !== null) {
-        continue
-      }
-      stack.push(root)
-      for (let n = takeLast(stack); n !== null; n = takeLast(stack)) {
-        if (n.alpha <= 0 || isThrough(n)) {
-          continue
-        }
+    drawnOrder(ui, order, this.stack, null)
+    for (let i = toI32(order.length) - 1; i >= 0; i--) {
+      if (i < toI32(order.length)) {
+        const n = order[i]
         const left = n.x()
         const top = n.y()
-        if (x >= left && y >= top && x < left + n.w() && y < top + n.h()) {
-          last = n
+        if (x >= left && y >= top && x < left + n.w() && y < top + n.h() && !isThrough(n)) {
+          return n
         }
-        pushChildren(n, stack)
       }
     }
-    return last
+    return null
   }
 
   /**
