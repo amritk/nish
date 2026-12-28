@@ -1,0 +1,1 @@
+--number-mode f64 --deny clock,entropy,exit,ffi,fs.read,fs.write,net,process.spawn,signal,tty,unsafe

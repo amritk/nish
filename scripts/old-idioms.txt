@@ -306,7 +306,7 @@ loop-push std/net/http-fields.ts 1
 loop-push std/net/http2.ts 1
 loop-push std/net/oidc.ts 2
 loop-push std/net/postgres-async.ts 1
-loop-push std/net/postgres.ts 5
+loop-push std/net/postgres.ts 4
 loop-push std/net/prefork.ts 1
 loop-push std/net/quic-conn-cid.ts 1
 loop-push std/net/quic-conn-params.ts 1

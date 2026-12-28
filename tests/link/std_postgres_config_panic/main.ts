@@ -1,13 +1,17 @@
 // A PgConfig cap out of range is a programming error: the constructor panics
 // rather than run with a send buffer too small for one message, or a cap a
 // length word would overflow. docs/security/postgres.md, "Panic sites".
-import { PgConfig, PgConnection } from "nish/net/postgres";
+import { PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 const connect = (config: PgConfig): PgConnection => {
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const nonce: u8[] = new Array<u8>(18);
   const password = secret(new Array<u8>(2));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
   return conn;
 };
