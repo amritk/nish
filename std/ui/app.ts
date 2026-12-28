@@ -44,6 +44,7 @@ import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
 import { TermEvent } from "../term"
 import { Dirty } from "./dirty"
+import { Input } from "./events"
 import { Ui } from "./node"
 import { Paint } from "./paint"
 import { CpuPainter } from "./paint-cpu"
@@ -112,14 +113,19 @@ export class UiApp {
   private readonly pixels: CpuPainter = new CpuPainter()
   /**
    * Given each event before the frame it caused is laid out. Leave it `null` in
-   * a game that calls `gfxReadInput()` itself: an event is read once, so the two
-   * would each see some of them.
+   * a game that calls `gfxReadInput()` itself, and give its nodes no handlers: an
+   * event is read once, so the two would each see some of them.
    */
   onEvent: OnEvent | null = null
   /**
+   * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
+   * once a node has a handler, `states` or another setter for input.
+   */
+  readonly input: Input
+  /**
    * The frame's width in pixels, as the events last read left it: the unit an
    * event's `x` counts in. It is 0 until events are read, so a program with no
-   * `onEvent` never has it.
+   * `onEvent`, whose nodes take no events either, never has it.
    */
   width: i32 = 0
   /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
@@ -133,6 +139,7 @@ export class UiApp {
    */
   constructor(ui: Ui) {
     this.ui = ui
+    this.input = new Input(ui)
     this.paint = new Paint(ui)
     ui.dirty.requestRedraw = wake
     if (ui.dirty.waiting) {
@@ -158,7 +165,7 @@ export class UiApp {
     const onEvent = this.onEvent
     // The read keeps about 1 KB of the arena each time, so a frame with nothing to read skips it (GFX-34).
     // An empty ring's head and tail are equal, which is all this asks: `ringSize` costs each idle frame a division.
-    if (onEvent !== null && GFX_INPUT[0] !== GFX_INPUT[1]) {
+    if ((onEvent !== null || this.ui.routing.isUsed) && GFX_INPUT[0] !== GFX_INPUT[1]) {
       // A full ring may have refused a release, which is sent again only after this read. A waiting app has no
       // later frame to take it in.
       if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {
@@ -168,10 +175,20 @@ export class UiApp {
       this.width = input.width
       this.height = input.height
       for (const event of input.step.events) {
-        onEvent(event)
+        if (onEvent !== null) {
+          onEvent(event)
+        }
+        this.input.take(event)
+      }
+      if (input.wheelX !== 0 || input.wheelY !== 0) {
+        this.input.wheel(input.wheelX, input.wheelY)
       }
     }
     dirty.frame()
+    // The ring goes where this frame put the node, so a node that moved costs a second pass.
+    if (this.input.focus.place()) {
+      dirty.frame()
+    }
     dirty.requestRedraw = ask
     // What a measure function marked waits for the next frame, and asked `already` for it.
     if (dirty.waiting) {

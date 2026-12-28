@@ -1,0 +1,288 @@
+// Pointer events on a laid-out tree: what is found, what captures, which handlers run.
+import { Handler, Rt, Signal, signal, Store } from 'nish/signals'
+import {
+  ACTION_MOVE,
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_FOCUS,
+  EVENT_MOUSE,
+  MOUSE_LEFT,
+  MOUSE_RIGHT,
+  TermEvent,
+} from 'nish/term'
+import { Suite } from 'nish/testing'
+import { Input, UiEvent } from 'nish/ui/events'
+import { makeUi, Ui, UiNode } from 'nish/ui/node'
+
+const SUITE = new Array<Suite | null>(1)
+
+const expect = (name: string, ok: boolean): void => {
+  const t = SUITE[0]
+  if (t !== null) {
+    t.ok(name, ok)
+  }
+}
+
+const same = (name: string, got: string, want: string): void => {
+  expect(got === want ? name : `${name}: got '${got}', want '${want}'`, got === want)
+}
+
+// What one node's handlers wrote down.
+class Seen {
+  readonly name: string
+  readonly log: string[]
+  readonly event: UiEvent
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt, name: string, log: string[], event: UiEvent) {
+    this.name = name
+    this.log = log
+    this.event = event
+    this.count = signal(rt, toI32(0))
+  }
+}
+
+const onClick = (c: Seen): void => {
+  c.log.push(`${c.name}:click`)
+}
+const onDown = (c: Seen): void => {
+  c.log.push(`${c.name}:down${c.event.button}@${c.event.x},${c.event.y}`)
+}
+const onUp = (c: Seen): void => {
+  c.log.push(`${c.name}:up${c.event.button}`)
+}
+const onMove = (c: Seen): void => {
+  c.log.push(`${c.name}:move${c.event.button}@${c.event.x},${c.event.y}`)
+}
+const onWheel = (c: Seen): void => {
+  c.log.push(`${c.name}:wheel${c.event.wheelX},${c.event.wheelY}`)
+}
+const onCount = (c: Seen): void => {
+  c.count.set(c.count.peek() === 0 ? 1 : 0)
+}
+
+const STORE = new Array<Store<Seen> | null>(1)
+
+const updateSeen = (_rt: Rt, n: i32): boolean => {
+  const store = STORE[0]
+  return store !== null && store.update(n)
+}
+
+const flush = (log: string[]): string => {
+  const all = log.join(' ')
+  while (log.length > 0) {
+    log.pop()
+  }
+  return all
+}
+
+const mouse = (input: Input, e: TermEvent, action: i32, button: i32, x: i32, y: i32): void => {
+  e.action = action
+  e.button = button
+  e.px = x
+  e.py = y
+  input.take(e)
+}
+
+const finds = (input: Input, x: i32, y: i32, n: UiNode): boolean => {
+  const found = input.hit(toF64(x), toF64(y))
+  return found !== null && found === n
+}
+
+class World {
+  readonly rt: Rt = new Rt()
+  readonly ui: Ui
+  readonly store: Store<Seen>
+  readonly input: Input
+  readonly log: string[] = []
+
+  constructor() {
+    this.ui = makeUi(this.rt)
+    this.store = new Store<Seen>(this.rt, this.rt.addStore(updateSeen))
+    STORE[0] = this.store
+    this.input = new Input(this.ui)
+  }
+
+  seen(name: string): Seen {
+    return new Seen(this.rt, name, this.log, this.ui.event)
+  }
+
+  // A 40 by 20 box at a place, with every pointer handler.
+  box(name: string, x: i32, y: i32): UiNode {
+    const c = this.seen(name)
+    return this.ui
+      .column()
+      .absolute()
+      .left(x)
+      .top(y)
+      .width(40)
+      .height(20)
+      .onClick(this.store.handler(c, onClick))
+      .onPointerDown(this.store.handler(c, onDown))
+      .onPointerUp(this.store.handler(c, onUp))
+      .onPointerMove(this.store.handler(c, onMove))
+  }
+}
+
+const checkClick = (): void => {
+  const w = new World()
+  const { input, log, ui } = w
+  const a = w.box('a', 10, 10)
+  const b = w.box('b', 100, 10)
+  ui.column().width(200).height(100).child(a).child(b)
+  ui.dirty.frame()
+  input.press(20, 15)
+  input.release(20, 15)
+  same('a press and a release on a node click it', flush(log), 'a:down1@20,15 a:up1 a:click')
+  input.press(20, 15)
+  input.move(105, 15)
+  input.release(105, 15)
+  same('a node keeps the pointer until the button is up', flush(log), 'a:down1@20,15 a:move1@105,15 a:up1')
+  input.move(105, 15)
+  same('and then no more', flush(log), 'b:move0@105,15')
+  input.press(20, 15)
+  input.move(105, 15)
+  input.move(12, 15)
+  input.release(12, 15)
+  same('one that comes back clicks', flush(log), 'a:down1@20,15 a:move1@105,15 a:move1@12,15 a:up1 a:click')
+  input.press(5, 5)
+  input.release(20, 15)
+  same('a press beside a node is no click on it', flush(log), 'a:up1')
+  input.pointer(20, 15, MOUSE_RIGHT, 0, ACTION_PRESS)
+  input.pointer(20, 15, MOUSE_RIGHT, 0, ACTION_RELEASE)
+  same('the right button does not click', flush(log), 'a:down3@20,15 a:up3')
+  input.press(20, 15)
+  input.pointer(105, 15, MOUSE_RIGHT, 0, ACTION_PRESS)
+  input.pointer(105, 15, MOUSE_RIGHT, 0, ACTION_RELEASE)
+  input.release(105, 15)
+  same('while a node holds the pointer it has the other buttons', flush(log), 'a:down1@20,15 a:down3@105,15 a:up3 a:up1')
+}
+
+const checkHit = (): void => {
+  const w = new World()
+  const { input, log, ui } = w
+  const low = w.box('low', 10, 10)
+  const high = w.box('high', 20, 10)
+  const root = ui.column().width(200).height(100).child(low).child(high)
+  // Outside its parent's box.
+  const out = w.box('out', 60, 5)
+  high.child(out)
+  ui.dirty.frame()
+  expect('what is drawn last is found', finds(input, 25, 15, high))
+  expect('and what is under it beside it', finds(input, 12, 15, low))
+  expect('a child is found outside its parent', finds(input, 85, 20, out))
+  expect('a box has its first pixel', finds(input, 10, 10, low))
+  expect('and not the one after its last', finds(input, 60, 15, root) && finds(input, 59, 15, high))
+  expect('nothing is found beside the tree', input.hit(250, 50) === null && input.hit(-1, 5) === null)
+  high.pointerEvents(false)
+  expect('pointerEvents(false) lets the pointer through', finds(input, 25, 15, low))
+  expect('to what is in the node too', finds(input, 85, 20, root))
+  high.pointerEvents(true)
+  expect('and true takes it again', finds(input, 25, 15, high))
+  high.opacity(0)
+  expect('a node with an opacity of 0 is not found', finds(input, 25, 15, low) && finds(input, 85, 20, root))
+  high.opacity(1)
+  const label = ui.text('hi')
+  low.child(label)
+  ui.viewport(200, 100, 1)
+  ui.dirty.frame()
+  expect('a text in a button is found', finds(input, 11, 11, label))
+  input.press(11, 11)
+  input.release(18, 25)
+  same('and pressing it presses the button', flush(log), 'low:down1@11,11 low:up1 low:click')
+  ui.viewport(70, 100, 1)
+  ui.dirty.frame()
+  expect('the window clips', finds(input, 69, 50, root) && input.hit(85, 20) === null && input.hit(5, 100) === null)
+}
+
+const checkScale = (): void => {
+  const w = new World()
+  const { input, log, ui } = w
+  const a = w.box('a', 10, 10)
+  ui.column().width(200).height(100).child(a)
+  ui.viewport(200, 100, 2)
+  ui.dirty.frame()
+  expect('at a ratio of 2 a box is twice as far', !finds(input, 19, 25, a) && finds(input, 20, 20, a))
+  expect('and twice as wide', finds(input, 99, 59, a) && !finds(input, 100, 59, a) && !finds(input, 99, 60, a))
+  input.press(40, 30)
+  same('and a handler reads the pixels of the layout', flush(log), 'a:down1@20,15')
+  input.release(0, 0)
+  flush(log)
+  a.onWheel(w.store.handler(w.seen('a'), onWheel))
+  input.move(40, 30)
+  input.wheel(6, -8)
+  same('for the wheel too', flush(log), 'a:move0@20,15 a:wheel3,-4')
+  input.move(0, 0)
+  input.wheel(6, -8)
+  same('which goes to what is under the pointer', flush(log), '')
+}
+
+const flags = (n: UiNode): string => `${n.states().hovered.peek()},${n.states().pressed.peek()}`
+
+const checkStates = (): void => {
+  const w = new World()
+  const { input, rt, ui } = w
+  const inner = ui.column().width(20).height(20)
+  const outer = ui.row().padding(10).width(80).height(40).child(inner)
+  const late = ui.column().width(20).height(20)
+  outer.child(late)
+  outer.states()
+  inner.states()
+  ui.column().width(200).height(100).child(outer)
+  ui.dirty.frame()
+  same('nothing starts hovered or pressed', `${flags(inner)} ${flags(outer)}`, 'false,false false,false')
+  input.move(15, 15)
+  same('the pointer hovers a node and what it is in', `${flags(inner)} ${flags(outer)}`, 'true,false true,false')
+  input.press(15, 15)
+  same('a press shows on both', `${flags(inner)} ${flags(outer)}`, 'true,true true,true')
+  input.move(35, 15)
+  same('hover follows the pointer while a node holds it', `${flags(inner)} ${flags(outer)}`, 'false,true true,true')
+  same('states that are made late start as the node is', flags(late), 'true,false')
+  input.release(35, 15)
+  same('a release ends the press', `${flags(inner)} ${flags(outer)}`, 'false,false true,false')
+  input.press(15, 15)
+  const e = new TermEvent(EVENT_FOCUS)
+  e.gained = true
+  input.take(e)
+  same('a window that gains the focus changes nothing', flags(inner), 'true,true')
+  e.gained = false
+  input.take(e)
+  same('one that loses it ends the press and the hover', `${flags(inner)} ${flags(outer)}`, 'false,false false,false')
+  expect('states answers the same object', inner.states() === inner.states())
+  rt.close()
+}
+
+const checkAllocates = (): void => {
+  const w = new World()
+  const { input, ui } = w
+  const c = w.seen('a')
+  const h = w.store.handler(c, onCount)
+  const a = ui.column().width(40).height(20).onClick(h).onPointerDown(h).onPointerMove(h).onWheel(h)
+  a.states()
+  ui.column().width(200).height(100).child(a)
+  ui.dirty.frame()
+  const e = new TermEvent(EVENT_MOUSE)
+  mouse(input, e, ACTION_PRESS, MOUSE_LEFT, 5, 5)
+  mouse(input, e, ACTION_RELEASE, MOUSE_LEFT, 5, 5)
+  const before = Arena.used()
+  for (let i = 0; i < 2000; i++) {
+    mouse(input, e, ACTION_MOVE, 0, 5, 5)
+    mouse(input, e, ACTION_PRESS, MOUSE_LEFT, 5, 5)
+    mouse(input, e, ACTION_RELEASE, MOUSE_LEFT, 6, 6)
+    mouse(input, e, ACTION_MOVE, 0, 150, 80)
+    input.wheel(0, 1)
+  }
+  const after = Arena.used()
+  expect('10,000 events allocate nothing', after === before)
+}
+
+export const main = (): i32 => {
+  const t = new Suite('ui pointer input')
+  SUITE[0] = t
+  checkClick()
+  checkHit()
+  checkScale()
+  checkStates()
+  checkAllocates()
+  return t.done()
+}
