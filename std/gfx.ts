@@ -248,7 +248,6 @@ import {
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES_AT,
   GFX_PASS_DRAWS_AT,
-  GFX_PASS_MESHES_AT,
   GFX_PASS_MESH_INSTANCE_FLOATS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
@@ -5299,7 +5298,7 @@ class GfxPassMeshes {
     if (used < 1 || used > GFX_MAX_INSTANCE_FLOATS) {
       return
     }
-    if (this.staged.length < 1) {
+    if (this.staged.length === 0) {
       this.staged = new Array<f32>(65536)
     }
     const staged = this.staged
