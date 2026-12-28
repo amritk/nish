@@ -122,6 +122,8 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_EVENT_PAD_CONNECTED 15
 /** The window moved to another display, whose refresh rate may differ. */
 #define NISHGFX_EVENT_DISPLAY_CHANGED 16
+/** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
+#define NISHGFX_EVENT_SAFE_AREA_CHANGED 25
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
@@ -323,6 +325,25 @@ uint32_t nishgfx_events_wait(NishGfxWindow *window, int32_t timeout_ms);
  * @returns 0, or -1 when SDL refuses it or the window is null
  */
 int32_t nishgfx_window_set_fullscreen(NishGfxWindow *window, int32_t on);
+/**
+ * Hold the machine's screen saver off until the video system closes with the
+ * last window.
+ *
+ * @param window the window the screen stays on for
+ * @returns 0, or -1 when SDL refuses it or the window is null
+ */
+int32_t nishgfx_window_keep_awake(NishGfxWindow *window);
+/**
+ * How much of each edge of the window a notch, rounded corners or system bars
+ * cover, in device pixels.
+ *
+ * @param window the window
+ * @param out where the left, top, right and bottom edge are written
+ * @param n the words `out` holds, 4 or more
+ * @returns 0, or -1 with `out` as it was when SDL does not say, an argument is
+ * null or `n` is too small
+ */
+int32_t nishgfx_window_safe_area(NishGfxWindow *window, int32_t *out, size_t n);
 /**
  * The refresh rate of the display the window is on.
  *
