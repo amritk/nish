@@ -21782,9 +21782,10 @@ string. A module that declares or imports its own `Date` keeps it.
 feature's note, `tests/link/compat_labels_feature`). On any other statement a
 label is refused in both dialects
 (`` Labeled statements are forbidden in Nish except on a loop, a block or a
-`switch` ``, `tests/cases/reject_label_if`). `break label` leaves the statement
-the label names, from any depth inside it; `continue label` starts the next turn
-of the loop it names. Each lowers to the branch a hand-kept `done` flag would
+`switch` ``, `tests/cases/reject_label_if`).
+
+`break label` leaves the statement the label names, from any depth inside it;
+`continue label` starts the next turn of the loop it names. Each lowers to the branch a hand-kept `done` flag would
 take, to that statement's exit block or its loop's step block, with no flag
 (`tests/cases/cf_label_loops`, `cf_label_block`, `cf_label_switch`,
 `cf_label_walks`). Leaving a scoped pass or a `Map` walk this way releases it
