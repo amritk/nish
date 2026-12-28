@@ -168,6 +168,7 @@ To try a program of your own without installing anything, open
   [typed JSON](using-nish/typed-json.md),
   [validating with a JSON Schema](using-nish/json-schema.md),
   [calling Nish from other languages](using-nish/interop.md),
+  [C in a page](using-nish/c-in-a-page.md),
   [the Nish store, for sharing state with a page](using-nish/store.md),
   [threads](using-nish/threads.md),
   [shared memory between processes](using-nish/shared-memory.md),

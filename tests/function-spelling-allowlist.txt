@@ -64,6 +64,7 @@ tests/host-import/route/src/host.ts  # host module; src/features/module-storage/
 tests/host-import/text/host.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/host-import/unimported/counter.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/host-window/host.ts  # host module; src/features/module-storage/host.ts reads export function
+tests/link/ffi_host_name_clash/host.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/panic/host.ts  # host module; src/features/module-storage/host.ts reads export function
 tests/wordings/host/any_parameter.ts  # host-module wording; src/features/module-storage/host.ts reads export function
 tests/wordings/host/buffer.ts  # host-module wording; src/features/module-storage/host.ts reads export function

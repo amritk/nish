@@ -15,7 +15,8 @@ nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
 `x86-64-v3` is the name of a level. It is the only level Nish
-accepts.
+accepts for a native program. A page has a level of its own,
+[`simd128`](#a-pages-level-simd128).
 
 **The catch:** on a processor without AVX2, which the level includes, the program
 stops with an "illegal instruction" error. Use the flag for servers you control, not for a
@@ -27,9 +28,9 @@ download anyone may run.
 the module, the runtime and, when the program calls it, SQLite (each
 `runtime/sqlite/*.c` unit) are all compiled, and linked, with
 `-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2
-and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a` and every
-other value are a usage error (exit 2, one line), and so is the flag with
-`--profile wasi` or with a `--target` that is not x86-64.
+and FMA. It is the **one** native level: `native`, `x86-64-v4`, `armv8.2-a` and
+every other value but `simd128` are a usage error (exit 2, one line), and so is
+`x86-64-v3` with `--profile wasi` or with a `--target` that is not x86-64.
 
 Without `--target` the host's triple is the one checked, so a host that is not
 x86-64 refuses it the same way; an x86-64 `--target` on such a host is not
@@ -37,9 +38,20 @@ refused, and fails at the link as a toolchain error.
 `scripts/build.sh --cpu x86-64-v3` is the same build, and refuses the `wasm` and
 `wasi` profiles.
 
+## A page's level: `simd128`
+
+**`--cpu simd128`** is for a page's module: it needs `--target wasm32`, and with
+any other target or with `--profile wasi` it is a usage error (exit 2). It writes
+`"target-features"="+simd128"` on every function the program defines, and
+without it no byte of the IR changes. LLVM inlines a C function only into a
+caller that allows every instruction the function does, so with this flag, and
+`--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
+into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
+browser with wasm SIMD.
+
 ## What stays the same
 
-**It changes the link and nothing else.** The IR is byte for byte the IR
+**`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
 without it, so the flag changes no operation's meaning; and
 `-ffp-contract=off` keeps the code generator from contracting a multiply and
 an add into one fused, once-rounded instruction the source did not write, so
