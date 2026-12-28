@@ -1,0 +1,1 @@
+`btowc` is `btowc` in C, and the C++ library has that name, so the C++ header `--emit-hpp` writes would not compile: rename it

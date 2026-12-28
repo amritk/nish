@@ -2,7 +2,7 @@
 
 # nish/net/tls-tcp
 
-TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how).
+TLS over TCP (WP34 T2): a pool of TLS 1.3 server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). The client speaks TLS 1.3 only, unless its config's `allowTls12` is set.
 
 ```ts
 import {
@@ -51,7 +51,7 @@ Opens a TLS 1.3 connection to the server at `addr` (`nish:net`'s 18-byte form) f
 
 <scalar-card title="Tls​Tcp​Client" icon="phosphor/regular/cube" href="#tlstcpclient">
 
-One TLS 1.3 client connection over TCP: a `TlsRecordClient` driving a `TlsClient` on a socket `tcpConnect` opened, for a program that owns its readiness loop, as `TlsTcpServer` is for a server.
+One TLS client connection over TCP: a `TlsRecordClient` driving a `TlsClient` on a socket `tcpConnect` opened, for a program that owns its readiness loop, as `TlsTcpServer` is for a server.
 
 </scalar-card>
 
@@ -250,7 +250,7 @@ The server's address and port in `nish:net`'s 18-byte form.
 
 <scalar-field name="config" type="TlsClientConfig" required>
 
-The server name, ALPN protocols and the rest of the ClientHello.
+The server name, ALPN protocols and the rest of the ClientHello; `allowTls12` is off unless it sets it.
 
 </scalar-field>
 
@@ -276,9 +276,10 @@ The client, open or failed; the caller owns it and calls `close` when done with 
 
 ### TlsTcpClient
 
-One TLS 1.3 client connection over TCP: a `TlsRecordClient` driving a
+One TLS client connection over TCP: a `TlsRecordClient` driving a
 `TlsClient` on a socket `tcpConnect` opened, for a program that owns its
-readiness loop, as `TlsTcpServer` is for a server.
+readiness loop, as `TlsTcpServer` is for a server. It speaks TLS 1.3, and
+TLS 1.2 too when its `TlsClientConfig.allowTls12` is set.
 
 ```text
 const client = new TlsTcpClient(addr, new TlsClientConfig("example.com", ["h2"]), trust);
@@ -293,7 +294,9 @@ else { pollModify(loop, client.fd(), wants & 3, TOKEN); }
 **The server is always authenticated.** When the handshake reaches the
 server's certificate chain and CertificateVerify, the client gives its own
 verdict at once (`tlsClientAuthenticate` in `nish/net/tls/verify`) under
-`trust` and the wall clock, before it reads the server's Finished, so
+`trust` and the wall clock, before it reads the server's Finished. Under
+TLS 1.2, where the server signs its key exchange instead, the chain and that
+signature are checked before the client's own Finished is sent. So
 `interest` never says `TLS_RECORD_AUTH` and there is no way to open a
 connection to a server the trust does not vouch for. A refusal fails the
 connection with its alert sent: `failure()` names it.

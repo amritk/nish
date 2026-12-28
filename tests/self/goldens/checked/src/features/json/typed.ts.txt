@@ -29,6 +29,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -38,6 +46,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -70,6 +104,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4325,9 +4367,6 @@ const JSON_FIELD_UNION_ARRAY: i32 = 9 [exported]
 const JSON_FIELD_TAG: i32 = 10 [exported]
 const JSON_OPTIONS: string = "json" [exported]
 const JSON_NOT_DEFAULT: string = "-"
-const JSON_UNKNOWN_DECODER: i32 = 0 [exported]
-const JSON_UNKNOWN_IGNORE: i32 = 1 [exported]
-const JSON_UNKNOWN_ERROR: i32 = 2
 const JSON_KEYWORD_MINIMUM: i32 = 1 [exported]
 const JSON_KEYWORD_MAXIMUM: i32 = 2 [exported]
 const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3 [exported]
@@ -4748,7 +4787,7 @@ function jsonReadRef(ctx: CheckContext, info: StructInfo, prop: Node): void -> @
   callee -7:5 jsonRefMisuse -> @jsonRefMisuse
   callee -7:81 TypeTable.typeName -> @TypeTable.typeName
   callee -3:5 jsonRefMisuse -> @jsonRefMisuse
-function jsonUnknownValue(value: Node): i32 -> @jsonUnknownValue
+function jsonUnknownValue(value: Node): JsonUnknown -> @jsonUnknownValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: jsonIsStringLiteral jsonStringLiteral nish_str_eq
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonIsStringLiteral#0 jsonStringLiteral#0
@@ -4756,7 +4795,7 @@ function jsonUnknownValue(value: Node): i32 -> @jsonUnknownValue
   callee +0:8 jsonIsStringLiteral -> @jsonIsStringLiteral
   local +3:9 text: string (const)
   callee +3:16 jsonStringLiteral -> @jsonStringLiteral
-function jsonUnknownPolicy(info: StructInfo): i32 -> @jsonUnknownPolicy [exported]
+function jsonUnknownPolicy(info: StructInfo): JsonUnknown -> @jsonUnknownPolicy [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: jsonUnknownValue nish_panic_index nish_str_eq
   pointer info: size=224 writesThrough=false captured=false

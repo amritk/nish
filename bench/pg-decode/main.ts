@@ -46,6 +46,7 @@ import {
   PgConfig,
   PgConnection,
   PgPool,
+  pgLifecycle,
 } from "nish/net/postgres"
 import { secret, wipe } from "nish:secret"
 
@@ -414,8 +415,12 @@ const readAny = (conn: PgConnection, r: Readers, h: u32): u32 =>
 
 /** A connection past its startup, ready for groups. */
 const started = (): PgConnection | null => {
+  const lifecycle = pgLifecycle()
+  if (!lifecycle.ok) {
+    return null
+  }
   const password = secret(noPassword())
-  const conn = new PgConnection(configOf(), password, nonceBytes())
+  const conn = new PgConnection(configOf(), password, nonceBytes(), lifecycle.value)
   wipe(password)
   conn.sent(conn.outputEnd() - conn.outputStart())
   const startup: u8[] = startupStream()

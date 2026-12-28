@@ -12,6 +12,14 @@ function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @emitTemplateAppend$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -28,6 +36,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -37,6 +53,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -4294,13 +4336,6 @@ import loadStringLength from "../../codegen/strings" -> function @loadStringLeng
 import stringData from "../../codegen/strings" -> function @stringData
 import stringifyCallee from "../../codegen/strings" -> function @stringifyCallee
 import templateParts from "../../codegen/util" -> function @templateParts
-import BUILDER_APPEND from "./check" -> const BUILDER_APPEND
-import BUILDER_APPEND_OTHER from "./check" -> const BUILDER_APPEND_OTHER
-import BUILDER_APPEND_RANGE from "./check" -> const BUILDER_APPEND_RANGE
-import BUILDER_CLEAR from "./check" -> const BUILDER_CLEAR
-import BUILDER_OPEN from "./check" -> const BUILDER_OPEN
-import BUILDER_RESERVE from "./check" -> const BUILDER_RESERVE
-import BUILDER_TEXT_OF from "./check" -> const BUILDER_TEXT_OF
 import Array.prototype.map from "nish/array" -> generic function map
 function loadBuilderDepth(emitter: Emitter): string -> @loadBuilderDepth [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4403,7 +4438,7 @@ function appendWindow(emitter: Emitter, sig: FunctionSig, b: string): void -> @a
   callee +4:61 loadData -> @loadData
   callee +5:3 appendRaw -> @appendRaw
   callee +5:29 IRFunction.emitValue -> @IRFunction.emitValue
-function emitBuilderBody(emitter: Emitter, sig: FunctionSig, role: i32): void -> @emitBuilderBody [exported]
+function emitBuilderBody(emitter: Emitter, sig: FunctionSig, role: BuilderCall): void -> @emitBuilderBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerOf
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue appendString appendWindow headerOf nish_panic_index nish_str_concat paramValue

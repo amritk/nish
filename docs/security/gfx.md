@@ -1380,16 +1380,22 @@ from the end of its wait, so a slow download does not lower the frame's scale.
 ## Indexed meshes (WP111 S3)
 
 `nish/gfx/mesh` (`std/gfx/mesh.ts`) lets a game describe a shader's vertex
-layout, copy meshes into one pool in `App.setup`, and record indexed,
-instanced draws. The layout, the meshes, the instances and the frame's uniform
+layout, send meshes to the GPU, and record indexed, instanced draws. The layout, the meshes, the instances and the frame's uniform
 block are the program's own numbers; none comes from outside it. They are
 checked because a wrong one would have the GPU fetch past a buffer.
 `std/gfx/mesh.ts` refuses it when the program asks, and the page, whose tables
 are a module's writable memory, reads each number again in
 `runtime/page-gfx-mesh.mjs` before it reaches WebGPU. That file is fetched only
-by a page whose module has the mesh storage. Every check below is
-`gfx meshes: …` in `tests/gfx/checks/meshes.js`. A row's mutant drops one test
-from the shipped file, and the check named fails.
+by a page whose module has the mesh storage.
+
+A mesh is declared by host calls, not through a table (WP114 S1): one gives its
+sizes and answers its id, and the others send its floats and its indices in
+windows of at most 65,536 elements. Each names an address in the program's
+memory and a count, so the page and the shim (`runtime/gfx/nish-gfx.c`) each
+hold every number of a call to their own limits, and trust nothing
+`std/gfx/mesh.ts` checked. Every check below is `gfx meshes: …` in
+`tests/gfx/checks/meshes.js`. A row's mutant drops one test from the shipped
+file, and the check named fails.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
@@ -1397,21 +1403,26 @@ from the shipped file, and the check named fails.
 | An attribute has a known format, a byte offset of 0 or more that is a multiple of 4, and ends inside its stride | the same two | "a format that is no GFX_VERTEX_* value answers -1", "an attribute offset that is negative or no multiple of 4 answers -1", "an attribute that ends outside its vertex stride answers -1"; on the page the format, offset and "a shader whose attribute ends past its stride is not built" checks |
 | A shader has at most 16 attributes, each at a location of 0 to 15 that no other uses | the same two | "a 17th attribute answers -1", "a description holding more attributes than it counts leaves the next shader's row alone", "a location used twice, over 15 or negative answers -1"; on the page "a shader whose attribute count is past 16 is not built", "… location is past 15 is not built" and "… location is used twice is not built" |
 | A cull mode is one of three, and an entry point has a name that lies inside the shader bytes | the same two | "a cull mode that is no GFX_CULL_* value answers -1", "a shader with an empty entry point name answers -1"; on the page "a shader whose cull mode is unknown is not built" and the two entry point checks |
-| A mesh's indices are below its float count, and it fits what the pool has left | `gfxMesh` (`std/gfx/mesh.ts`), the upload in `createGfxMeshes` | "an index not below a mesh's floats or negative answers -1", "a mesh one float past the pool answers -1", "a mesh one index past the pool answers -1"; on the page the four "a mesh whose … is not uploaded" checks |
-| A draw's largest index, in the shader's stride, lies inside the mesh. The page takes the largest index from the bytes it uploaded, not from the module's table | `gfxDrawMesh` (`std/gfx/mesh.ts`), `drawable` in `createGfxMeshes` | "a mesh with too few floats for the shader's stride refuses the draw and the frame"; on the page "a draw of a mesh with too few floats for the shader's stride is not drawn" and "a draw of an index changed after the mesh was declared is not drawn" |
+| A mesh's indices are 0 or more, below its float count and at most 65,535, since the GPU holds them in 16 bits | `gfxMesh` (`std/gfx/mesh.ts`), and `indices` in `createGfxMeshes` (`runtime/page-gfx-mesh.mjs`) for the 0 and the 65,535 | "an index not below a mesh's floats or negative answers -1", "an index past 65,535 answers -1", "a mesh whose arrays are refused is never asked for"; on the page "a window of indices past 65,535 is not written" |
+| A mesh has vertices and indices, a program at most 1,024 meshes, and all of them together at most 128 MiB of vertices and 64 MiB of indices | `gfxMesh`, `make` in `createGfxMeshes` | "a mesh with no vertices or no indices answers -1", "1,024 meshes are declared and a 1,025th answers -1", "a mesh of the last floats of 128 MiB is declared and the next answers -1", "a mesh of the last index words of 64 MiB is declared and the next answers -1"; on the page "a mesh with a flag is not made", "a mesh with no floats is not made", "a mesh with no indices is not made", "the 1,025th mesh is not made", "the last floats of 128 MiB are given, and no more" and "the last index words of 64 MiB are given, and no more" |
+| A window is 1 to 65,536 elements that lie in the module's memory, at an address that is a multiple of 4, and goes to a mesh that was made | `vertices`, `indices` in `createGfxMeshes` | "a mesh of 150,000 floats and indices crosses in windows of 65,536 at most, each element in its place"; on the page "a window of nothing is not written", "a window of 65,536 elements is written, and one of 65,537 is not", "a window of floats that leaves memory is not written", "a window of floats at no multiple of 4 is not written", "a window of a mesh that is not made is not written" and "a window of indices of a mesh that is not made is not written" |
+| A window continues where the mesh's last one ended and stays inside the size it was made with, so it writes no other mesh's part of a shared buffer. Two indices share a word, so a window of an odd count is taken only when it ends the mesh | the same two | "a window of floats that are not the mesh's next is not written", "a window of floats past the mesh's is not written" and "a window of indices of an odd count is written only when it ends the mesh" |
+| A mesh whose windows did not all arrive is never drawn | `gfxMesh`, `gfxDrawMesh` (`std/gfx/mesh.ts`), `drawable` in `createGfxMeshes` | "a mesh whose vertices the host refuses part way answers -1 and is never drawn", "a mesh whose indices the host refuses part way answers -1 and is never drawn"; on the page "a draw of a mesh with half its floats is not drawn" and "a draw of a mesh with half its indices is not drawn" |
+| A mesh the host did not take, or numbered otherwise than the program counts, has no id | `gfxMesh` | "a mesh the host refuses, as with no device, answers -1 and is not declared" and "a mesh the host numbers otherwise answers -1 and is not declared" |
+| Natively every limit in the five rows above holds in the shim too, but for an index's place below its mesh's float count, which only `gfxMesh` checks, on the device lent to it alone, and the counts start again with each lend | `nishPageGfxMeshNew`, `nishPageGfxMeshVertices`, `nishPageGfxMeshIndices`, `nishgfx_meshes_bind`, `nishgfx_meshes_unbind`, `nishgfx_meshes_drawable` (`runtime/gfx/nish-gfx.c`) | "natively, runtime/gfx/nish-gfx.c holds every number a mesh call is handed to its own limits", over `tests/gfx/meshes-shim.c`, and a mutant for each guard |
+| A draw's largest index, in the shader's stride, lies inside the mesh. The page takes the largest index from the bytes of each window as it is written, not from the module's table | `gfxDrawMesh` (`std/gfx/mesh.ts`), `drawable` in `createGfxMeshes` | "a mesh with too few floats for the shader's stride refuses the draw and the frame"; on the page "a draw of a mesh with too few floats for the shader's stride is not drawn" and "a draw of a mesh whose largest index came in an earlier window is not drawn" |
 | A draw's instances start at 0 or more, number 1 or more, and end inside `GFX_MESH_INSTANCES` | the same two | "one instance past GFX_MESH_INSTANCES refuses the draw and the frame", "no instances, a negative first and a sum past i32 refuse the draw and the frame"; on the page "a draw from a negative first instance is not drawn", "a draw of an instance past the last one written is not drawn" and "a draw over more instance floats than GFX_MESH_INSTANCES holds is not drawn" |
-| A mesh draw names a live shader with a vertex layout and an uploaded mesh, and a plain draw names a shader without one | `gfxDrawMesh`, `gfxPassDraw` (`std/gfx/pass.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a dead shader refuses the draw and the frame", "a mesh that is not uploaded refuses the draw and the frame", "a shader with no vertex layout draws no mesh, and one with a layout nothing else"; on the page the five "the page does not draw a frame with …" checks, and "a shader takes meshes by the stride it was built with, not the one its row holds now" |
+| A mesh draw names a live shader with a vertex layout and a declared mesh, and a plain draw names a shader without one | `gfxDrawMesh`, `gfxPassDraw` (`std/gfx/pass.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a dead shader refuses the draw and the frame", "a mesh that is not declared refuses the draw and the frame", "a shader with no vertex layout draws no mesh, and one with a layout nothing else"; on the page the five "the page does not draw a frame with …" checks, and "a shader takes meshes by the stride it was built with, not the one its row holds now" |
 | `gfxFrameUniform` writes only its block's 256 floats | `gfxFrameUniform` (`std/gfx/mesh.ts`) | "a frame uniform past the block's 256 floats answers false" |
 | A frame's instances cross in one write of the floats its draws read, and never past the array | the frame's write in `createGfxMeshes` | "a frame's instances cross in one write, straight from GFX_MESH_INSTANCES" and "instances past GFX_MESH_INSTANCES are not written" |
+| Natively the frame's instances go to a buffer of 65,536 floats, made before the first frame when `setup` declared a mesh and else in the first frame that writes some, and one write is of 1 float or more, no more than its array holds and no more than that buffer | `nishgfx_meshes_write_instances` (`runtime/gfx/nish-gfx.c`) | the shim's check above, with a mutant for each guard, and "natively, 300 meshes declared after the loop has started, one of 62,500 vertices, draw their reference grid" |
 
 These are read from the code, and no mutant fails a check for them. In the
 recorder a second guard or the prover stands behind each: a location of 16 or
-more, the 257th mesh, a mesh or shader id out of range, a frame uniform past
-its block, and a mesh of no floats, though each answer has its check. The native
-replay's own second look at a mesh record, which holds its ranges to the floats
-and indices of the buffers it made, is reached only if a program writes the
-tables itself, as GFX-16 says of the pass records. The shim's own NULL tests
-on the vertex, index and indexed-draw calls are of the same kind.
+more, a mesh of no floats and a 1,025th mesh in `gfxMesh`, a mesh or shader id out of range, and a frame
+uniform past its block, though each answer has its check. Natively a call names
+a pointer, as a write to an image does, and the shim cannot check that the
+array holds the count beside it: the compiled call gives it an array that does.
 
 ## Depth formats, compares and bias (WP111 S4)
 

@@ -658,12 +658,14 @@ const JWT_JSON_LITERAL: i32 = 8
 const JWT_JSON_ERR: i32 = -1
 
 /** What `next()` reads at the cursor. */
-const JWT_JSON_WANT_VALUE: i32 = 0
-const JWT_JSON_WANT_VALUE_OR_CLOSE: i32 = 1
-const JWT_JSON_WANT_KEY: i32 = 2
-const JWT_JSON_WANT_KEY_OR_CLOSE: i32 = 3
-const JWT_JSON_WANT_COMMA_OR_CLOSE: i32 = 4
-const JWT_JSON_WANT_NOTHING: i32 = 5
+enum JwtJsonWant {
+  Value = 0,
+  ValueOrClose = 1,
+  Key = 2,
+  KeyOrClose = 3,
+  CommaOrClose = 4,
+  Nothing = 5,
+}
 
 /** What the depth stack holds for an open container. */
 const JWT_JSON_IN_OBJECT: i32 = 1
@@ -746,7 +748,7 @@ class JwtJson {
   private pos: i32
   private end: i32
   private depth: i32
-  private want: i32
+  private want: JwtJsonWant
   private kind: i32
   private failed: i32
   /** The current token's bytes, `src[tokStart, tokEnd)`; a string's and a key's include their quotes. */
@@ -769,7 +771,7 @@ class JwtJson {
     this.pos = 0
     this.end = 0
     this.depth = 0
-    this.want = JWT_JSON_WANT_VALUE
+    this.want = JwtJsonWant.Value
     this.kind = JWT_JSON_ERR
     this.failed = JWT_JSON_ERR
     this.tokStart = 0
@@ -787,7 +789,7 @@ class JwtJson {
     // failed and `end` is never read.
     this.end = inside ? toI32(toI64(off) + toI64(len)) : off
     this.depth = 0
-    this.want = JWT_JSON_WANT_VALUE
+    this.want = JwtJsonWant.Value
     this.kind = JWT_JSON_ERR
     this.failed = inside ? 0 : JWT_JSON_ERR
     this.integral = false
@@ -852,16 +854,16 @@ class JwtJson {
       return this.failed
     }
     this.skipBlanks()
-    const want: i32 = this.want
+    const want: JwtJsonWant = this.want
     const b: i32 = this.at(this.pos)
-    if (want === JWT_JSON_WANT_NOTHING) {
+    if (want === JwtJsonWant.Nothing) {
       if (b >= 0) {
         return this.fail()
       }
       this.kind = JWT_JSON_END
       return JWT_JSON_END
     }
-    if (want === JWT_JSON_WANT_COMMA_OR_CLOSE) {
+    if (want === JwtJsonWant.CommaOrClose) {
       if (b === JWT_CH_COMMA) {
         this.pos = this.step(this.pos, toI32(1))
         this.skipBlanks()
@@ -873,13 +875,13 @@ class JwtJson {
       }
       return this.readClose(b)
     }
-    if (want === JWT_JSON_WANT_KEY_OR_CLOSE) {
+    if (want === JwtJsonWant.KeyOrClose) {
       return b === JWT_CH_CLOSE_BRACE ? this.readClose(b) : this.readKey()
     }
-    if (want === JWT_JSON_WANT_KEY) {
+    if (want === JwtJsonWant.Key) {
       return this.readKey()
     }
-    if (want === JWT_JSON_WANT_VALUE_OR_CLOSE && b === JWT_CH_CLOSE_BRACKET) {
+    if (want === JwtJsonWant.ValueOrClose && b === JWT_CH_CLOSE_BRACKET) {
       return this.readClose(b)
     }
     return this.readValue()
@@ -907,7 +909,7 @@ class JwtJson {
 
   /** What follows a complete value: nothing at the top, else a comma or a closer. */
   private afterValue(): void {
-    this.want = this.depth === 0 ? JWT_JSON_WANT_NOTHING : JWT_JSON_WANT_COMMA_OR_CLOSE
+    this.want = this.depth === 0 ? JwtJsonWant.Nothing : JwtJsonWant.CommaOrClose
   }
 
   /** A member's name, its blanks and its colon. */
@@ -920,7 +922,7 @@ class JwtJson {
       return this.fail()
     }
     this.pos = this.step(this.pos, toI32(1))
-    this.want = JWT_JSON_WANT_VALUE
+    this.want = JwtJsonWant.Value
     this.kind = JWT_JSON_KEY
     return JWT_JSON_KEY
   }
@@ -940,7 +942,7 @@ class JwtJson {
       this.tokStart = this.pos
       this.pos = this.step(this.pos, toI32(1))
       this.tokEnd = this.pos
-      this.want = inObject ? JWT_JSON_WANT_KEY_OR_CLOSE : JWT_JSON_WANT_VALUE_OR_CLOSE
+      this.want = inObject ? JwtJsonWant.KeyOrClose : JwtJsonWant.ValueOrClose
       this.kind = inObject ? JWT_JSON_OBJECT_BEGIN : JWT_JSON_ARRAY_BEGIN
       return this.kind
     }

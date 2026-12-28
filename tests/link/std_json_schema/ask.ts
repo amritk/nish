@@ -25,6 +25,28 @@ export const jsuTimes = (n: i32, one: string, between: string): string => {
   return parts.join(between);
 };
 
+/** Documents by their URI, for a compile to take the ones it misses from. */
+export class JsuDocuments {
+  uris: string[];
+  texts: JsuText[];
+
+  constructor() {
+    this.uris = [];
+    this.texts = [];
+  }
+
+  add(uri: string, text: string): void {
+    this.uris.push(uri);
+    this.texts.push(new JsuText(text));
+  }
+
+  /** The document at `uri`, or null. */
+  at(uri: string): JsuText | null {
+    const i: i32 = toI32(this.uris.indexOf(uri));
+    return i < 0 ? null : this.texts[i];
+  }
+}
+
 /**
  * What a schema is compiled with, set as on a `SchemaCompiler`. An exported
  * function that takes the compiler itself is refused in a build with a C
@@ -35,12 +57,15 @@ export class JsuOptions {
   allErrors: boolean;
   assertFormats: boolean;
   maxWork: i64;
+  /** What `compile` gives the compiler as it asks. */
+  documents: JsuDocuments;
 
   constructor(dialect: i32) {
     this.dialect = dialect;
     this.allErrors = false;
     this.assertFormats = false;
     this.maxWork = JSON_SCHEMA_MAX_WORK;
+    this.documents = new JsuDocuments();
   }
 
   setAllErrors(all: boolean): void {
@@ -55,14 +80,26 @@ export class JsuOptions {
     this.maxWork = steps;
   }
 
-  /** `SchemaCompiler.compile` with these options. */
+  /** `SchemaCompiler.compile` with these options, again for as long as it misses one of `documents`. */
   compile(doc: JsonDocument, value: i32): Result<Schema, string> {
     const compiler = new SchemaCompiler();
     compiler.setDialect(this.dialect);
     compiler.setAllErrors(this.allErrors);
     compiler.setAssertFormats(this.assertFormats);
     compiler.setMaxWork(this.maxWork);
-    return compiler.compile(doc, value);
+    while (true) {
+      const compiled = compiler.compile(doc, value);
+      let more: boolean = false;
+      for (const uri of compiler.missing()) {
+        const held: JsuText | null = this.documents.at(uri);
+        if (held !== null && compiler.addResource(uri, held.doc, held.root)) {
+          more = true;
+        }
+      }
+      if (compiled.isOk() || !more) {
+        return compiled;
+      }
+    }
   }
 }
 

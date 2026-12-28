@@ -34,6 +34,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -43,6 +51,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: EnumInfo.distinctValues$arrow0 nish_array_grow
@@ -62,6 +96,14 @@ function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4298,8 +4340,6 @@ import internalErrorFor from "../../support/ice" -> function @internalErrorFor
 import IRBlock from "../../codegen/ir" -> struct IRBlock
 import IRFunction from "../../codegen/ir" -> struct IRFunction
 import IRParam from "../../codegen/ir" -> struct IRParam
-import JSON_UNKNOWN_DECODER from "./typed" -> const JSON_UNKNOWN_DECODER
-import JSON_UNKNOWN_IGNORE from "./typed" -> const JSON_UNKNOWN_IGNORE
 import JSON_FIELD_ARRAY from "./typed" -> const JSON_FIELD_ARRAY
 import JSON_FIELD_CLASS from "./typed" -> const JSON_FIELD_CLASS
 import JSON_FIELD_CLASS_ARRAY from "./typed" -> const JSON_FIELD_CLASS_ARRAY
@@ -4345,7 +4385,6 @@ import FunctionSig from "../../checker/program" -> struct FunctionSig
 import JSON_DECODE from "../../checker/program" -> const JSON_DECODE
 import JsonConstraint from "../../checker/program" -> struct JsonConstraint
 import JSON_DECODE_UNION from "../../checker/program" -> const JSON_DECODE_UNION
-import MAP_NONE from "../../checker/program" -> const MAP_NONE
 import StructInfo from "../../checker/program" -> struct StructInfo
 import TemplateInfo from "../../checker/program" -> struct TemplateInfo
 import StringSet from "../../support/map" -> struct StringSet
@@ -5173,7 +5212,7 @@ function emitJsonDecodeBody(emitter: Emitter, part: JsonPart): void -> @emitJson
   callee +88:7 emitJsonDecodeField -> @emitJsonDecodeField
   callee +90:5 IRFunction.emit -> @IRFunction.emit
   callee +94:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +95:9 policy: i32 (const)
+  local +95:9 policy: JsonUnknown (const)
   callee +95:18 jsonUnknownPolicy -> @jsonUnknownPolicy
   callee +97:5 emitJsonDecodeRestKey -> @emitJsonDecodeRestKey
   callee +100:5 jsonCallMethod -> @jsonCallMethod

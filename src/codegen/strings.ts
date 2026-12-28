@@ -598,6 +598,13 @@ export const emitStringMethodCall = (emitter: Emitter, expr: Node): string => {
   if (name === "indexOf") {
     return emitStringIndexOf(emitter, expr, str)
   }
+  if (name === "includes") {
+    const sub = emitter.emitExpression(expr.children[1].children[0])
+    const found = emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_str_index_of")}(i8* ${str}, i8* ${sub})`
+    )
+    return emitter.fn.emitValue(`icmp sge i64 ${found}, 0`)
+  }
   if (name === "startsWith") {
     return emitOccursAt(emitter, str, "0", emitter.emitExpression(expr.children[1].children[0]))
   }
@@ -673,6 +680,8 @@ export const stringConstructCallees = (name: string, proven: boolean): string[] 
   } else if (name === "indexOf") {
     out.push("nish_str_index_of")
     out.push("nish_str_index_of_from")
+  } else if (name === "includes") {
+    out.push("nish_str_index_of")
   } else {
     out.push("nish_str_at")
   }

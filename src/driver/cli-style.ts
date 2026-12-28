@@ -73,6 +73,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.row("-g", "", "DWARF debug info, for gdb and lldb")
   menu.row("--runtime-decls", "", "declare the runtime even when unused")
   menu.row("--emit-header", "<file.h>", "a C header for the exports")
+  menu.row("--emit-hpp", "<file.hpp>", "a C++ header over that one")
   menu.row("--emit-dts", "<file.d.ts>", "their typings, and a <file>.mjs loader")
   menu.row("--emit-link", "<file>", "a page's nish.link, for build.sh --link-file")
   menu.row("--emit-napi", "<shim.c>", "a Node-API shim, to load them from Node")

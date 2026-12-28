@@ -1,0 +1,1 @@
+every handle's class has a member `release`, so the C++ header `--emit-hpp` writes would not compile: rename it

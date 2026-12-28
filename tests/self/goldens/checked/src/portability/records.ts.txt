@@ -60,6 +60,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -69,6 +77,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -95,6 +129,14 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4300,10 +4342,6 @@ import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import Local from "../checker/symbols" -> struct Local
 import sourceLocal from "../checker/symbols" -> function @sourceLocal
 import TypeTable from "../checker/types" -> struct TypeTable
-const SEEN_BY_NONE: i32 = 0
-const SEEN_BY_ARRAY: i32 = 1
-const SEEN_BY_SOURCE: i32 = 2
-const SEEN_BY_OTHER_COPY: i32 = 3
 const EFFECT_WRITE: i32 = 1
 const EFFECT_COPY: i32 = 2
 const EFFECT_STORE: i32 = 4
@@ -4391,14 +4429,14 @@ function Side.constructor(this: Side, local: Local | null, root: string, elem: s
   stackSites=0 stackLocals=0
 function Side.names(this: Side, index: RecordIndex, node: Node): boolean -> @Side.names [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: inlineArrayElement namesLocal nish_arena_mark nish_arena_release nish_str_eq referenceRoot
+  calls: inlineArrayElement nish_arena_mark nish_arena_release nish_str_eq referenceRoot src_portability_records$.namesLocal
   pointer this: size=40 writesThrough=false captured=false
-  pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=namesLocal#1 inlineArrayElement#2 referenceRoot#0
+  pointer index: size=80 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=src_portability_records$.namesLocal#1 inlineArrayElement#2 referenceRoot#0
   stackSites=0 stackLocals=0
   local +0:11 walk: PortabilityWalk (const)
   local +1:11 local: Local | null (const)
-  callee +3:14 namesLocal -> @namesLocal
+  callee +3:14 namesLocal -> @src_portability_records$.namesLocal
   callee +8:9 inlineArrayElement -> @inlineArrayElement
   callee +11:45 referenceRoot -> @referenceRoot
 function Side.same(this: Side, other: Side): boolean -> @Side.same [method]
@@ -4409,7 +4447,7 @@ function Side.same(this: Side, other: Side): boolean -> @Side.same [method]
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
   local +1:11 theirs: Local | null (const)
-function namesLocal(index: RecordIndex, node: Node, local: Local): boolean -> @namesLocal
+function namesLocal(index: RecordIndex, node: Node, local: Local): boolean -> @src_portability_records$.namesLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: RecordIndex.bindingOf
   pointer index: size=80 writesThrough=false captured=false passedTo=RecordIndex.bindingOf#0
@@ -4781,7 +4819,7 @@ function runsAfter(earlier: Node, later: Node, loop: Node | null): boolean -> @r
   pointer loop: size=40 writesThrough=false captured=false passedTo=isInside#1
   stackSites=0 stackLocals=0
   callee +0:51 isInside -> @isInside
-function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy: i32): PortabilityFinding -> @copyFinding
+function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy: SeenBy): PortabilityFinding -> @copyFinding
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: PortabilityFinding.constructor PortabilityWalk.textOf SourceFile.lineOf nish_alloc_struct nish_str_concat nish_str_from_i32
   pointer walk: size=56 writesThrough=false captured=false passedTo=PortabilityWalk.textOf#0 PortabilityWalk.textOf#0
@@ -4795,7 +4833,7 @@ function copyFinding(walk: PortabilityWalk, copy: CopySite, write: Node, seenBy:
   callee +8:10 new PortabilityFinding -> @PortabilityFinding.constructor
   callee +10:111 PortabilityWalk.textOf -> @PortabilityWalk.textOf
   callee +10:141 SourceFile.lineOf -> @SourceFile.lineOf
-function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node, decl: Node | null, twice: boolean): i32 -> @unseenBy
+function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node, decl: Node | null, twice: boolean): SeenBy -> @unseenBy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via writesRecordLocal
   calls: RecordIndex.readAfter repeatingLoop writesRecordLocal writesThrough
@@ -4815,19 +4853,19 @@ function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node,
 function writesRecordLocal(index: RecordIndex, write: Node, local: Local): boolean -> @writesRecordLocal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RecordIndex.argumentEffectOf
-  calls: RecordIndex.argumentEffectOf callArguments namesLocal unwrapParens writtenRecord
-  pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0 namesLocal#0 RecordIndex.argumentEffectOf#0
-  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 namesLocal#1 callArguments#0 RecordIndex.argumentEffectOf#1
-  pointer local: size=64 writesThrough=false captured=false passedTo=namesLocal#2 namesLocal#2
+  calls: RecordIndex.argumentEffectOf callArguments src_portability_records$.namesLocal unwrapParens writtenRecord
+  pointer index: size=80 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#0 src_portability_records$.namesLocal#0 RecordIndex.argumentEffectOf#0
+  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 src_portability_records$.namesLocal#1 callArguments#0 RecordIndex.argumentEffectOf#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=src_portability_records$.namesLocal#2 src_portability_records$.namesLocal#2
   stackSites=0 stackLocals=0
-  callee +0:12 namesLocal -> @namesLocal
+  callee +0:12 namesLocal -> @src_portability_records$.namesLocal
   callee +0:30 writtenRecord -> @writtenRecord
   local +2:9 args: Node[] (const)
   callee +2:16 callArguments -> @callArguments
   local +3:7 j: i32 (let)
   local +5:11 arg: Node (const)
   callee +5:17 unwrapParens -> @unwrapParens
-  callee +6:9 namesLocal -> @namesLocal
+  callee +6:9 namesLocal -> @src_portability_records$.namesLocal
   callee +6:43 RecordIndex.argumentEffectOf -> @RecordIndex.argumentEffectOf
 function writesThrough(index: RecordIndex, write: Node, side: Side): boolean -> @writesThrough
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

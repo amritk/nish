@@ -1571,10 +1571,10 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
     }
     if (kind === NodeKind.Block) {
       const rest = restLeaves(unit, parent.children, childIndex(parent, at) + 1, loop)
-      if (rest === REST_LEAVES) {
+      if (rest === RestOf.Leaves) {
         return true
       }
-      if (rest === REST_CONTINUES) {
+      if (rest === RestOf.Continues) {
         return false
       }
     } else if (kind === NodeKind.If && parent.children[0] === at) {
@@ -1592,12 +1592,15 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
   return false
 }
 
-/** The statements after a site leave the loop on every path. */
-const REST_LEAVES: i32 = 1
-/** A `continue` among them may start the next pass, so the site's path can reach it. */
-const REST_CONTINUES: i32 = 2
-/** Some path runs off their end into whatever follows the block. */
-const REST_FALLS: i32 = 0
+/** What the statements after an allocation site do to the loop around it. */
+enum RestOf {
+  /** The statements after a site leave the loop on every path. */
+  Leaves = 1,
+  /** A `continue` among them may start the next pass, so the site's path can reach it. */
+  Continues = 2,
+  /** Some path runs off their end into whatever follows the block. */
+  Falls = 0,
+}
 
 /** The position of `child` among `parent`'s children. */
 const childIndex = (parent: Node, child: Node): i32 => {
@@ -1609,24 +1612,24 @@ const childIndex = (parent: Node, child: Node): i32 => {
 }
 
 /**
- * Where the statements of `list` from `from` on go: `REST_LEAVES` when they
- * leave `loop` on every path, `REST_CONTINUES` when one may reach its next
- * pass by a `continue`, and `REST_FALLS` when a path runs off their end.
+ * Where the statements of `list` from `from` on go: `RestOf.Leaves` when they
+ * leave `loop` on every path, `RestOf.Continues` when one may reach its next
+ * pass by a `continue`, and `RestOf.Falls` when a path runs off their end.
  */
-const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 => {
+const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): RestOf => {
   let i = 0
   for (const statement of list) {
     if (i >= from) {
       if (mayContinue(statement, true)) {
-        return REST_CONTINUES
+        return RestOf.Continues
       }
       if (mustLeave(unit, statement, loop)) {
-        return REST_LEAVES
+        return RestOf.Leaves
       }
     }
     i = i + 1
   }
-  return REST_FALLS
+  return RestOf.Falls
 }
 
 /** True when every path through `statement` leaves `loop` and none reaches its next pass. */
@@ -1639,7 +1642,7 @@ const mustLeave = (unit: AnalysisUnit, statement: Node, loop: Node): boolean => 
     return statement.text === "" ? breaksOut(unit, statement, loop) : labelsAround(unit, loop, statement.text)
   }
   if (kind === NodeKind.Block) {
-    return restLeaves(unit, statement.children, 0, loop) === REST_LEAVES
+    return restLeaves(unit, statement.children, 0, loop) === RestOf.Leaves
   }
   if (kind === NodeKind.If) {
     return (

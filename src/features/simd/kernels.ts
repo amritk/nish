@@ -137,60 +137,63 @@ export const isRegexScanWalk = (program: CheckedProgram, sig: FunctionSig): bool
   sig.sourceName === "regexScanFrom" &&
   isRegexModule(program.packageName, program.source.path)
 
-/** A call that is none of the AES seams. */
-export const AES_SEAM_NONE: i32 = 0
-/** `aesScheduleInto(key, rounds, rk)`, the key schedule: `nish_aes_schedule`. */
-const AES_SEAM_SCHEDULE: i32 = 1
-/** `aesBlockInto(rk, rounds, src, dst)`, one block: `nish_aes_block`. */
-const AES_SEAM_BLOCK: i32 = 2
-/** `aesCtrInto(rk, rounds, j0, src, dst, length)`, GCTR: `nish_aes_ctr`. */
-const AES_SEAM_CTR: i32 = 3
-/** `ghashBlocksInto(y, hHi, hLo, rk, data, length)`, GHASH: `nish_aes_ghash`. */
-const AES_SEAM_GHASH: i32 = 4
+/** Which of the AES seams a call is. */
+export enum AesSeam {
+  /** A call that is none of the AES seams. */
+  None = 0,
+  /** `aesScheduleInto(key, rounds, rk)`, the key schedule: `nish_aes_schedule`. */
+  Schedule = 1,
+  /** `aesBlockInto(rk, rounds, src, dst)`, one block: `nish_aes_block`. */
+  Block = 2,
+  /** `aesCtrInto(rk, rounds, j0, src, dst, length)`, GCTR: `nish_aes_ctr`. */
+  Ctr = 3,
+  /** `ghashBlocksInto(y, hHi, hLo, rk, data, length)`, GHASH: `nish_aes_ghash`. */
+  Ghash = 4,
+}
 
 /** The runtime's answer to whether this process runs the AES kernels. */
 export const AES_HW: string = "nish_aes_hw"
 
 /**
  * Which of `nish/crypto/aes`'s four seams a call in `program` to `sig` is, or
- * `AES_SEAM_NONE`. As for `isIndexOfAnyWalk`, the seams are private, so a call
+ * `AesSeam.None`. As for `isIndexOfAnyWalk`, the seams are private, so a call
  * to one can only be written in that module, and a root-package file that
  * happens to sit at `std/crypto/aes.ts` is an ordinary module. Every seam is
  * `void`, which the emitter's join relies on, so one that came to answer a
  * value would be emitted as written rather than lowered.
  */
-export const isAesSeam = (program: CheckedProgram, sig: FunctionSig): i32 => {
+export const isAesSeam = (program: CheckedProgram, sig: FunctionSig): AesSeam => {
   if (sig.owner !== null || sig.instance !== null || sig.returnType !== T_VOID) {
-    return AES_SEAM_NONE
+    return AesSeam.None
   }
   // The name first: the module test builds a path, and this runs at every
   // `void` call the emitter meets.
   const name = sig.sourceName
-  let seam: i32 = AES_SEAM_NONE
+  let seam: AesSeam = AesSeam.None
   if (name === "aesScheduleInto") {
-    seam = AES_SEAM_SCHEDULE
+    seam = AesSeam.Schedule
   } else if (name === "aesBlockInto") {
-    seam = AES_SEAM_BLOCK
+    seam = AesSeam.Block
   } else if (name === "aesCtrInto") {
-    seam = AES_SEAM_CTR
+    seam = AesSeam.Ctr
   } else if (name === "ghashBlocksInto") {
-    seam = AES_SEAM_GHASH
+    seam = AesSeam.Ghash
   }
-  if (seam === AES_SEAM_NONE || !isCryptoAesModule(program.packageName, program.source.path)) {
-    return AES_SEAM_NONE
+  if (seam === AesSeam.None || !isCryptoAesModule(program.packageName, program.source.path)) {
+    return AesSeam.None
   }
   return seam
 }
 
 /** The runtime kernel a seam's call becomes on the hardware arm. */
-export const aesKernelOf = (seam: i32): string => {
-  if (seam === AES_SEAM_SCHEDULE) {
+export const aesKernelOf = (seam: AesSeam): string => {
+  if (seam === AesSeam.Schedule) {
     return "nish_aes_schedule"
   }
-  if (seam === AES_SEAM_BLOCK) {
+  if (seam === AesSeam.Block) {
     return "nish_aes_block"
   }
-  if (seam === AES_SEAM_CTR) {
+  if (seam === AesSeam.Ctr) {
     return "nish_aes_ctr"
   }
   return "nish_aes_ghash"
@@ -290,58 +293,61 @@ export const isAdler32Seam = (program: CheckedProgram, sig: FunctionSig): boolea
   sig.returnType === T_U32 &&
   isCompressChecksumModule(program.packageName, program.source.path)
 
-/** A call that is none of `nish/bytes`'s walks. */
-export const BYTES_WALK_NONE: i32 = 0
-/** `skipBlankWalk(b, from, to)`: `nish_bytes_skip_blank`. */
-const BYTES_WALK_BLANK: i32 = 1
-/** `skipDigitsWalk(b, from, to)`: `nish_bytes_skip_digits`. */
-const BYTES_WALK_DIGITS: i32 = 2
-/** `skipJsonTextWalk(b, from, to)`: `nish_bytes_skip_json_text`. */
-const BYTES_WALK_JSON_TEXT: i32 = 3
-/** `copyBytesWalk(dst, at, src, from, count)`: one `llvm.memmove`. */
-export const BYTES_WALK_COPY: i32 = 4
-/** `skipJsonPlainWalk(b, from, to)`: `nish_bytes_skip_json_plain`. */
-const BYTES_WALK_JSON_PLAIN: i32 = 5
+/** Which of `nish/bytes`'s walks a call is. */
+export enum BytesWalk {
+  /** A call that is none of `nish/bytes`'s walks. */
+  None = 0,
+  /** `skipBlankWalk(b, from, to)`: `nish_bytes_skip_blank`. */
+  Blank = 1,
+  /** `skipDigitsWalk(b, from, to)`: `nish_bytes_skip_digits`. */
+  Digits = 2,
+  /** `skipJsonTextWalk(b, from, to)`: `nish_bytes_skip_json_text`. */
+  JsonText = 3,
+  /** `copyBytesWalk(dst, at, src, from, count)`: one `llvm.memmove`. */
+  Copy = 4,
+  /** `skipJsonPlainWalk(b, from, to)`: `nish_bytes_skip_json_plain`. */
+  JsonPlain = 5,
+}
 
 /**
  * Which of `nish/bytes`'s walks a call in `program` to `sig` is, or
- * `BYTES_WALK_NONE`. The walks are private, so a call to one can only be
+ * `BytesWalk.None`. The walks are private, so a call to one can only be
  * written in that module, and, as for `isIndexOfAnyWalk`, a root-package file
  * that happens to sit at `std/bytes.ts` is an ordinary module.
  */
-export const bytesWalkOf = (program: CheckedProgram, sig: FunctionSig): i32 => {
+export const bytesWalkOf = (program: CheckedProgram, sig: FunctionSig): BytesWalk => {
   if (sig.owner !== null || sig.instance !== null) {
-    return BYTES_WALK_NONE
+    return BytesWalk.None
   }
   // The name first, as `isAesSeam` tests it: the module test builds a path.
   const name = sig.sourceName
-  let walk: i32 = BYTES_WALK_NONE
+  let walk: BytesWalk = BytesWalk.None
   if (name === "skipBlankWalk") {
-    walk = BYTES_WALK_BLANK
+    walk = BytesWalk.Blank
   } else if (name === "skipDigitsWalk") {
-    walk = BYTES_WALK_DIGITS
+    walk = BytesWalk.Digits
   } else if (name === "skipJsonTextWalk") {
-    walk = BYTES_WALK_JSON_TEXT
+    walk = BytesWalk.JsonText
   } else if (name === "copyBytesWalk") {
-    walk = BYTES_WALK_COPY
+    walk = BytesWalk.Copy
   } else if (name === "skipJsonPlainWalk") {
-    walk = BYTES_WALK_JSON_PLAIN
+    walk = BytesWalk.JsonPlain
   }
-  if (walk === BYTES_WALK_NONE || !isBytesModule(program.packageName, program.source.path)) {
-    return BYTES_WALK_NONE
+  if (walk === BytesWalk.None || !isBytesModule(program.packageName, program.source.path)) {
+    return BytesWalk.None
   }
   return walk
 }
 
-/** The runtime kernel a byte-class walk's call becomes; never asked for `BYTES_WALK_COPY`. */
-export const bytesKernelOf = (walk: i32): string => {
-  if (walk === BYTES_WALK_BLANK) {
+/** The runtime kernel a byte-class walk's call becomes; never asked for `BytesWalk.Copy`. */
+export const bytesKernelOf = (walk: BytesWalk): string => {
+  if (walk === BytesWalk.Blank) {
     return "nish_bytes_skip_blank"
   }
-  if (walk === BYTES_WALK_DIGITS) {
+  if (walk === BytesWalk.Digits) {
     return "nish_bytes_skip_digits"
   }
-  if (walk === BYTES_WALK_JSON_PLAIN) {
+  if (walk === BytesWalk.JsonPlain) {
     return "nish_bytes_skip_json_plain"
   }
   return "nish_bytes_skip_json_text"

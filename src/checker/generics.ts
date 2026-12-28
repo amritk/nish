@@ -101,8 +101,7 @@ import {
   isSecretPayload,
   isSecretTemplate,
   recordExposeCall,
-  SECRET_EXPOSE,
-  SECRET_EXPOSE_WITH,
+  SecretCall,
   secretArgumentRefusal,
   secretArgumentShapeMessage,
   secretRoleOf,
@@ -127,12 +126,7 @@ import {
   ImportBinding,
   Instantiation,
   JSON_NONE,
-  MAP_GET_OR_INSERT,
-  MAP_HASH_KEY,
-  MAP_NONE,
-  MAP_RESERVE,
-  MAP_SAME_KEY,
-  MAP_STORED_KEY,
+  MapCall,
   PAR_FROM,
   PAR_MAP,
   PAR_MAP_NEW,
@@ -215,7 +209,7 @@ const collectionArgumentRefusal = (ctx: CheckContext, template: StructTemplateIn
 }
 
 /** A key type of §5.1: a string, a scalar, an enum or its member type, or a class held by identity. */
-const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
+export const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
   const table = ctx.table
   if (
     type === T_STRING ||
@@ -244,29 +238,29 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
 }
 
 /**
- * WP32: the `MAP_*` role of an instantiation of `template`: `hashKey`,
+ * WP32: the `MapCall` role of an instantiation of `template`: `hashKey`,
  * `sameKey` and `storedKey` in `std/collections.ts`, and `reserve` and
  * `getOrInsert` in `std/map.ts`, are lowered in place by the emitter
  * (`src/features/collections/emit.ts`), and every other template is what it says.
  */
-const mapIntrinsicRole = (template: TemplateInfo): i32 => {
+const mapIntrinsicRole = (template: TemplateInfo): MapCall => {
   if (template.owner === null && template.home.program.isMapExtras()) {
     // WP32 S5: `nish/map`'s two, whose bodies are what Node runs (§9.2).
     if (template.sourceName === "reserve") {
-      return MAP_RESERVE
+      return MapCall.Reserve
     }
-    return template.sourceName === "getOrInsert" ? MAP_GET_OR_INSERT : MAP_NONE
+    return template.sourceName === "getOrInsert" ? MapCall.GetOrInsert : MapCall.None
   }
   if (template.owner !== null || !template.home.program.isCollections()) {
-    return MAP_NONE
+    return MapCall.None
   }
   if (template.sourceName === "hashKey") {
-    return MAP_HASH_KEY
+    return MapCall.HashKey
   }
   if (template.sourceName === "storedKey") {
-    return MAP_STORED_KEY
+    return MapCall.StoredKey
   }
-  return template.sourceName === "sameKey" ? MAP_SAME_KEY : MAP_NONE
+  return template.sourceName === "sameKey" ? MapCall.SameKey : MapCall.None
 }
 
 /** Whether an instantiated struct is an instance of the global `Map`, rather than of `Set` or of anything else. */
@@ -1468,7 +1462,7 @@ const instantiate = (
   if (
     sig !== null &&
     home !== ctx &&
-    mapIntrinsicRole(template) === MAP_NONE &&
+    mapIntrinsicRole(template) === MapCall.None &&
     jsonRouteRole(template) === JSON_NONE
   ) {
     useExternalInstance(ctx, sig)
@@ -1958,7 +1952,7 @@ export const checkGenericCallBound = (
   }
   // `nish:secret`: an `expose` is judged once the facts are in (`Compilation.checkSecrets`).
   const role = secretRoleOf(sig)
-  if (role === SECRET_EXPOSE || role === SECRET_EXPOSE_WITH) {
+  if (role === SecretCall.Expose || role === SecretCall.ExposeWith) {
     recordExposeCall(ctx.program, expr, sig)
   }
   // `nish:region`: so is the function a region runs (`Compilation.checkRegions`).

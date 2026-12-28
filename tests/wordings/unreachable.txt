@@ -53,8 +53,8 @@ NL2157  retired: `super`, removed with inheritance
 NL2158  retired: `super`, removed with inheritance
 NL2159  retired: `super`, removed with inheritance
 NL2166  retired: a `case` clause had to end in `break`, `return`, `continue` or `process.exit`; a clause that could run into the next is refused by NL2944 now, and any way out of it will do (tests/cases/reject_switch_fallthrough)
-NL2217  retired: the checker's refusal of a labelled `break`; one compiles now (tests/cases/cf_label_loops)
-NL2218  retired: the checker's refusal of a labelled `continue`; one compiles now (tests/cases/cf_label_loops)
+NL2217  retired: the checker's refusal of a labelled `break`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
+NL2218  retired: the checker's refusal of a labelled `continue`; one compiles under `--compat=labels` now (tests/cases/cf_label_loops), and strict refuses its label by NL1069
 NL1045  retired: Phase 0's blanket `Generic type parameters are forbidden in ` before the refusal named the kind; the live ones are NL1054 and NL1055
 NL2227  retired: `Only relative import specifiers are supported`, from before a package name was one of the four legal forms; the live rule is NL2320
 NL2304  retired: the scalar-only `declare function` return rule, before a `CPtr` was let through; the live one is NL2321, itself retired for NL2538

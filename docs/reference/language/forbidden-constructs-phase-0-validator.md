@@ -94,7 +94,9 @@ fragment `tests/run.js` matches and the case that proves it.
   (`reject_throw`)
 - **`debugger`**: `` `debugger` is forbidden in Nish (no debugger hook) ``
   (`reject_debugger`)
-- **a label on another statement**:
+- **a label**:
+  `` A label is accepted only in the compatibility dialect ``
+  (`reject_label_strict`); on a statement no jump can use, in both dialects,
   `` Labeled statements are forbidden in Nish except on a loop, a block or a `switch` ``
   (`reject_label_if`)
 - **`for...in`**:

@@ -106,6 +106,14 @@ export interface GameOptions {
    * one is read against, and how long an answer has to arrive.
    */
   readonly fetch?: FetchOptions;
+  /**
+   * The name of the save of a game that imports `nish/host/save`, kept in this
+   * browser under `nish:<name>`: 1 to 64 lowercase letters, digits and `-`,
+   * starting with a letter or a digit, and not a name Windows keeps for a
+   * device, such as `con`. Another name rejects the start. Absent, the game has
+   * nowhere to keep one.
+   */
+  readonly save?: string;
 }
 
 /** A game started by `startGame`. */

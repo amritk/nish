@@ -20,6 +20,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -29,6 +37,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -179,6 +213,14 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4305,11 +4347,6 @@ import isHostWindow from "../../checker/types" -> function @isHostWindow
 import isNumeric from "../../checker/types" -> function @isNumeric
 const STORAGE_MAX_LENGTH: i32 = 16777216
 const STORAGE_MAX_BYTES: i32 = 268435456
-const FAULT_NONE: i32 = 0
-const FAULT_SILENT: i32 = 1
-const FAULT_ZERO: i32 = 2
-const FAULT_HOLD: i32 = 3
-const FAULT_NESTED: i32 = 4
 const LEND_DEPTH: i32 = 8
 struct LendQueue (class) size=24 align=8
   field sigs: FunctionSig[] index=0 offset=0
@@ -4397,7 +4434,7 @@ function checkStorageElement(ctx: CheckContext, info: ConstInfo, at: Node, elem:
   pointer at: size=40 writesThrough=false captured=false passedTo=storageFaultReport#2 storageFaultReport#2 storageFaultReport#2
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
-  local +1:9 fault: i32 (const)
+  local +1:9 fault: StorageFault (const)
   callee +1:17 storageElementFault -> @storageElementFault
   callee +6:12 storageFaultReport -> @storageFaultReport
   local +8:9 scope: CheckedProgram | null (const)
@@ -4405,12 +4442,12 @@ function checkStorageElement(ctx: CheckContext, info: ConstInfo, at: Node, elem:
   callee +9:61 storageRecord -> @storageRecord
   callee +11:12 storageFaultReport -> @storageFaultReport
   local +13:7 bad: i32 (let)
-  local +14:7 inner: i32 (let)
+  local +14:7 inner: StorageFault (let)
   local +15:7 k: i32 (let)
   callee +17:13 storageElementFault -> @storageElementFault
   local +26:9 field: FieldInfo (const)
   local +28:9 nested: boolean (const)
-  callee +29:47 inlineElementStruct -> @inlineElementStruct
+  callee +29:54 inlineElementStruct -> @inlineElementStruct
   local +30:9 label: string (const)
   callee +30:46 TypeTable.typeName -> @TypeTable.typeName
   callee +31:10 storageFaultReport -> @storageFaultReport
@@ -4440,7 +4477,7 @@ function recheckStorage(ctx: CheckContext, info: ConstInfo): void -> @recheckSto
   callee +12:16 storageNewNode -> @storageNewNode
   local +13:9 at: Node (const)
   callee +14:3 storageFaultReport -> @storageFaultReport
-  callee +14:49 TypeTable.typeName -> @TypeTable.typeName
+  callee +14:56 TypeTable.typeName -> @TypeTable.typeName
 function rootClass(program: CheckedProgram | null, table: TypeTable, elem: i32): StructInfo | null -> @rootClass
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
@@ -4507,7 +4544,7 @@ function rootFault(ctx: CheckContext, scope: CheckedProgram, seen: boolean[], ty
   local +53:14 field: FieldInfo (const)
   local +54:11 fault: string (const)
   callee +54:19 rootFault -> @rootFault
-function storageElementFault(ctx: CheckContext, info: ConstInfo, elem: i32): i32 -> @storageElementFault
+function storageElementFault(ctx: CheckContext, info: ConstInfo, elem: i32): StorageFault -> @storageElementFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isHostHandle TypeTable.isRanged isNumeric storageZeroIsMember
@@ -4521,7 +4558,7 @@ function storageElementFault(ctx: CheckContext, info: ConstInfo, elem: i32): i32
   callee +7:29 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
   callee +7:61 TypeTable.isRanged -> @TypeTable.isRanged
   callee +8:12 storageZeroIsMember -> @storageZeroIsMember
-function storageFaultReport(ctx: CheckContext, info: ConstInfo, at: Node, fault: i32, spelled: string): boolean -> @storageFaultReport
+function storageFaultReport(ctx: CheckContext, info: ConstInfo, at: Node, fault: StorageFault, spelled: string): boolean -> @storageFaultReport
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageReport
   calls: nish_str_concat storageReport

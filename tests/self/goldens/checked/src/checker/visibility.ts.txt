@@ -20,6 +20,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @hasArrow$arrow0
+function some<Local, (s) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.31.FactCollector.isOwnLocal$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactCollector.isOwnLocal$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (s) => ... -> @FactCollector.isOwnLocal$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -29,6 +37,32 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow0
+function map<string, FunctionFacts | null, (name) => ...>(xs: readonly string[], f: void): FunctionFacts | null[] -> @nish.map$str$opt.$FunctionFacts$fn.21.buildFactGraph$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: buildFactGraph$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: FunctionFacts | null[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @buildFactGraph$arrow1
+function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | null[], pred: void): boolean -> @nish.some$opt.$FunctionFacts$fn.22.answersAnyOlder$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: answersAnyOlder$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -61,6 +95,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @callsBefore$arrow0
+function every<Local, (v) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.every$$Local$fn.23.capturesNoMemory$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: capturesNoMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (v) => ... -> @capturesNoMemory$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4294,38 +4336,38 @@ function BuildMode.constructor(this: BuildMode, closedWorld: boolean, everySymbo
 function isWasmBuild(opts: Options): boolean -> @isWasmBuild [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at nish_str_eq
-  pointer opts: size=288 writesThrough=false captured=false
+  pointer opts: size=296 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isFreestandingWasmBuild(opts: Options): boolean -> @isFreestandingWasmBuild [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:3 isWasmBuild -> @isWasmBuild
 function buildsWasmModule(opts: Options): boolean -> @buildsWasmModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:61 isWasmBuild -> @isWasmBuild
 function buildsPageModule(opts: Options): boolean -> @buildsPageModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isFreestandingWasmBuild isWasmBuild
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0 isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0 isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:3 isFreestandingWasmBuild -> @isFreestandingWasmBuild
   callee +0:65 isWasmBuild -> @isWasmBuild
 function linksPageModule(opts: Options): boolean -> @linksPageModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: buildsPageModule isFreestandingWasmBuild
-  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsPageModule#0 isFreestandingWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=buildsPageModule#0 isFreestandingWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:3 buildsPageModule -> @buildsPageModule
   callee +1:4 isFreestandingWasmBuild -> @isFreestandingWasmBuild
 function hostDescribesExports(opts: Options): boolean -> @hostDescribesExports [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: buildsWasmModule
-  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsWasmModule#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=buildsWasmModule#0
   stackSites=0 stackLocals=0
   callee +0:3 buildsWasmModule -> @buildsWasmModule
 function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeign
@@ -4339,7 +4381,7 @@ function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeig
 function charSignOfBuild(opts: Options): string -> @charSignOfBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: buildsWasmModule charSignOf resolveTarget
-  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsWasmModule#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=buildsWasmModule#0
   stackSites=0 stackLocals=0
   callee +0:7 buildsWasmModule -> @buildsWasmModule
   callee +1:12 charSignOf -> @charSignOf
@@ -4349,7 +4391,7 @@ function charSignOfBuild(opts: Options): string -> @charSignOfBuild
 function buildModeOf(opts: Options, programs: CheckedProgram[]): BuildMode -> @buildModeOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: BuildMode.constructor charSignOfBuild declaresForeign isWasmBuild nish_alloc_struct
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0 charSignOfBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0 charSignOfBuild#0
   pointer programs: size=0 writesThrough=false captured=false passedTo=declaresForeign#0
   stackSites=0 stackLocals=0
   local +0:9 sidecar: boolean (const)
