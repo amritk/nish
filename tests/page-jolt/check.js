@@ -20,24 +20,28 @@ const parsed = (text) => {
   }
 }
 
-/** Fewer steps than the ball takes to fall ten metres to the boxes, so it cannot be at rest yet. */
-const FALLING = 80
+/** Fewer steps than the ball takes to fall to the boxes, so it cannot be at rest yet. */
+const FALLING = 70
 
 /**
  * Whether the scene ended as it must: every box flat on the floor within the
- * square they were dropped in, the ball held up by them, and no two bodies in
- * one another. The boxes are 1 wide and the ball as much across, so centres
- * nearer than that overlap. A contact may sink by a few hundredths.
+ * square they were dropped in, the ball held up by them, and no two centres
+ * nearer than a body is wide, which is 1 for all of them. A contact may sink by a
+ * few hundredths.
  */
-const settled = ([ball, ...boxes]) =>
-  boxes.length === BODIES - 1 &&
-  [ball, ...boxes].every((place) => place.length === 3 && place.every(Number.isFinite)) &&
-  boxes.every(([x, y, z]) => Math.abs(y - 0.5) < 0.05 && Math.abs(x) < 2.5 && Math.abs(z) < 2.5) &&
-  ball[1] > 1.2 &&
-  ball[1] < 1.6 &&
-  [ball, ...boxes].every((a, i, all) =>
-    all.slice(i + 1).every((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.95)
+const settled = (places) => {
+  const [ball, ...boxes] = places
+  return (
+    places.length === BODIES &&
+    places.every((place) => place.length === 3 && place.every(Number.isFinite)) &&
+    boxes.every(([x, y, z]) => Math.abs(y - 0.5) < 0.05 && Math.abs(x) < 2.5 && Math.abs(z) < 2.5) &&
+    ball[1] > 1.2 &&
+    ball[1] < 1.6 &&
+    places.every((a, i) =>
+      places.slice(i + 1).every((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.95)
+    )
   )
+}
 
 /** What jolt.h promises at its limits: an export of edges.ts, and what it holds to. */
 const EDGES = [

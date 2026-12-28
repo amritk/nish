@@ -62,10 +62,12 @@ if (sysroot === undefined) {
 }
 const cxxHeaders = path.join(sysroot, "include/wasm32-wasi/c++/v1")
 const cxxLibraries = ["libc++.a", "libc++abi.a"].map((name) => path.join(sysroot, "lib/wasm32-wasi", name))
-for (const needed of [cxxHeaders, ...cxxLibraries]) {
+/** Not copied, but it changes whenever the C headers beside it do. */
+const cLibrary = path.join(sysroot, "lib/wasm32-wasi/libc.a")
+for (const needed of [cxxHeaders, ...cxxLibraries, cLibrary]) {
   if (!existsSync(needed)) {
     fail(
-      `${needed} is missing: install libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or use wasi-sdk's sysroot`
+      `${needed} is missing: install wasi-libc, libc++-18-dev-wasm32 and libc++abi-18-dev-wasm32, or use wasi-sdk's sysroot`
     )
   }
 }
@@ -130,7 +132,7 @@ const recipe = () => {
     }
   }
   // The C++ library is copied beside Jolt, and this file says how it is all compiled.
-  for (const file of [...cxxLibraries, fileURLToPath(import.meta.url)]) {
+  for (const file of [...cxxLibraries, cLibrary, fileURLToPath(import.meta.url)]) {
     hash.update(readFileSync(file))
   }
   return hash.digest("hex")
@@ -138,8 +140,6 @@ const recipe = () => {
 
 /** Writes the headers for one thread into build/one-thread/ under the names C++ gives them: `shared_mutex`. */
 const writeOneThread = () => {
-  rmSync(oneThread, { recursive: true, force: true })
-  mkdirSync(oneThread, { recursive: true })
   for (const name of readdirSync(path.join(here, "one-thread"))) {
     copyFileSync(path.join(here, "one-thread", name), path.join(oneThread, name.replaceAll("-", "_")))
   }
@@ -184,7 +184,7 @@ const buildLibrary = async () => {
   if (existsSync(stamp) && readFileSync(stamp, "utf8") === wanted) {
     return
   }
-  for (const dir of [objects, lib]) {
+  for (const dir of [objects, lib, oneThread]) {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
   }

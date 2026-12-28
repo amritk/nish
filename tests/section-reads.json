@@ -43760,7 +43760,8 @@
         "runtime/runtime-wasm.c",
         "runtime/wasm-memories.mjs",
         "scripts/build.sh",
-        "std/math.ts"
+        "std/math.ts",
+        "tests/page-jolt/**"
       ]
     },
     "pageSizes": {

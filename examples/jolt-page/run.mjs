@@ -30,7 +30,7 @@ const page = await load(readFileSync(at("page.wasm")))
 /** Drops everything again and runs `steps` of the scene, telling `each` how far it is after every step. */
 const play = (steps, each) => {
   if (!page.start()) {
-    fail("Jolt could not make the world")
+    fail("the scene did not fit in a world")
   }
   for (let step = 1; step <= steps; step++) {
     if (!page.step()) {

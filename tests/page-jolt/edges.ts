@@ -60,9 +60,8 @@ const drop = (count: i32): boolean => {
 /** A world made for one contact says so when a hundred boxes land. */
 export const saysWhenTooManyTouch = (): boolean => joltWorld(128, 128, 1) && !drop(100)
 
-/** The largest world holds four thousand boxes on its floor, and can be made again. */
-export const runsTheLargest = (): boolean =>
-  joltWorld(JOLT_MOST, JOLT_MOST, JOLT_MOST) &&
-  drop(4000) &&
-  joltWorld(JOLT_MOST, JOLT_MOST, JOLT_MOST) &&
-  drop(4000)
+/** Makes the largest world, and drops four thousand boxes on its floor. */
+const fillsTheLargest = (): boolean => joltWorld(JOLT_MOST, JOLT_MOST, JOLT_MOST) && drop(4000)
+
+/** The largest world holds four thousand boxes, and can be made again. */
+export const runsTheLargest = (): boolean => fillsTheLargest() && fillsTheLargest()

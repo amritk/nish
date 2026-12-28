@@ -134,7 +134,7 @@ part out.
 | | |
 | --- | --- |
 | `page.wasm` | 1,108,844 bytes, 397,105 gzipped |
-| one step, ball and boxes moving | 10.5 us |
+| one step, ball and boxes moving | 10.6 us |
 
 Measured on 2026-12-28 with Node 22.24.0 on one `Intel(R) Xeon(R) Processor @
 2.10GHz`, clang 18.1.3, at the commit that added this page. There was no
@@ -145,8 +145,8 @@ them is what the machine cannot tell apart:
 
 | Run | A | Spread | B | Spread | A against B |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 10.45 us | 9.3% | 10.54 us | 5.5% | 0.9% |
-| 2 | 10.59 us | 12.2% | 10.58 us | 4.5% | 0.0% |
+| 1 | 10.79 us | 10.1% | 10.68 us | 6.2% | 1.0% |
+| 2 | 10.58 us | 11.6% | 10.63 us | 5.8% | 0.5% |
 
 `node examples/jolt-page/run.mjs --time 11` measures it on yours. This Jolt is
 built without SIMD, for one thread.
