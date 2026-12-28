@@ -130,6 +130,13 @@ const checkCommandLines = async ({ work, nish, check, shown }) => {
     names.includes("mod type_ {") && names.includes("libnish_type_.a"),
     `${shown(stem)}\n${names}`
   )
+  const watched =
+    /for name in \[([^\]]*)\] \{\n +println!\("cargo:rerun-if-env-changed=/.exec(names)?.[1] ?? ""
+  check(
+    "rust: --emit-cargo has cargo watch each variable that changes what the compile makes",
+    ["NISH", "CC", "NISH_SYSROOT", "NISH_SQLITE_CFLAGS"].every((name) => watched.includes(`"${name}"`)),
+    names
+  )
   fs.rmSync(rs, { force: true })
 
   const none = path.join(work, "none.ts")
