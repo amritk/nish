@@ -43,6 +43,7 @@ PASS  between two steps, down
 PASS  from above the slider
 PASS  from below it
 PASS  from no number
+PASS  a step longer than the slider
 PASS  ends the wrong way round
 PASS  a number outside shows at the end
 PASS  and no number at the start
@@ -67,4 +68,4 @@ PASS  no image
 PASS  one set of controls for each tree
 PASS  a click stays in its tree
 PASS  in both
-ui controls: 69 passed, 0 failed, 0 skipped
+ui controls: 70 passed, 0 failed, 0 skipped

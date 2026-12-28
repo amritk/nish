@@ -100,35 +100,35 @@
 @.str.19 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"one that comes back clicks\00" }, align 8
 @.str.20 = private unnamed_addr constant { i64, [57 x i8] } { i64 56, [57 x i8] c"a:down1@20,15 a:move1@105,15 a:move1@12,15 a:up1 a:click\00" }, align 8
 @.str.21 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"a press beside a node is no click on it\00" }, align 8
-@.str.22 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a:up1\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the right button does not click\00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a:down3@20,15 a:up3\00" }, align 8
-@.str.25 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"while a node holds the pointer it has the other buttons\00" }, align 8
-@.str.26 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a:down1@20,15 a:down3@105,15 a:up3 a:up1\00" }, align 8
-@.str.27 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a notch of the wheel is no button\00" }, align 8
-@.str.28 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
-@.str.29 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"low\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"high\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"out\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"what is drawn last is found\00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and what is under it beside it\00" }, align 8
-@.str.34 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"a child is found outside its parent\00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a box has its first pixel\00" }, align 8
-@.str.36 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and not the one after its last\00" }, align 8
-@.str.37 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"nothing is found beside the tree\00" }, align 8
-@.str.38 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"pointerEvents(false) lets the pointer through\00" }, align 8
-@.str.39 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"to what is in the node too\00" }, align 8
-@.str.40 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"and true takes it again\00" }, align 8
-@.str.41 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a node with an opacity of 0 is not found\00" }, align 8
-@.str.42 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"hi\00" }, align 8
-@.str.43 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a text in a button is found\00" }, align 8
-@.str.44 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"and pressing it presses the button\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"low:down1@11,11 low:up1 low:click\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the window clips\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"at a ratio of 2 a box is twice as far\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"and twice as wide\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [45 x i8] } { i64 44, [45 x i8] c"and a handler reads the pixels of the layout\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"a:down1@20,15\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"nor is one that the window lost\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"a:down1@20,15\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the right button does not click\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a:down3@20,15 a:up3\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"while a node holds the pointer it has the other buttons\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a:down1@20,15 a:down3@105,15 a:up3 a:up1\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a notch of the wheel is no button\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"low\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"high\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"out\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"what is drawn last is found\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and what is under it beside it\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"a child is found outside its parent\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a box has its first pixel\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and not the one after its last\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"nothing is found beside the tree\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"pointerEvents(false) lets the pointer through\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"to what is in the node too\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"and true takes it again\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a node with an opacity of 0 is not found\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"hi\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a text in a button is found\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"and pressing it presses the button\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"low:down1@11,11 low:up1 low:click\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the window clips\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"at a ratio of 2 a box is twice as far\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"and twice as wide\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [45 x i8] } { i64 44, [45 x i8] c"and a handler reads the pixels of the layout\00" }, align 8
 @.str.51 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"for the wheel too\00" }, align 8
 @.str.52 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a:move0@20,15 a:wheel3,-4\00" }, align 8
 @.str.53 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"which goes to what is under the pointer\00" }, align 8
@@ -1537,38 +1537,49 @@ entry:
   %53 = call i64 @nish_arena_mark()
   %54 = call i8* @flush(%struct.nish_array* %52)
   %55 = call i8* @nish_arena_keep(i64 %53, i8* %54)
-  call void @same(i8* bitcast ({ i64, [40 x i8] }* @.str.21 to i8*), i8* %55, i8* bitcast ({ i64, [6 x i8] }* @.str.22 to i8*))
+  call void @same(i8* bitcast ({ i64, [40 x i8] }* @.str.21 to i8*), i8* %55, i8* bitcast ({ i64, [1 x i8] }* @.str.22 to i8*))
   %56 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %56, double 0x4034000000000000, double 0x402E000000000000, i32 3, i32 0, i32 1)
+  call void @nish.Input.press(%struct.Input* %56, double 0x4034000000000000, double 0x402E000000000000)
   %57 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %57, double 0x4034000000000000, double 0x402E000000000000, i32 3, i32 0, i32 3)
-  %58 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %59 = call i64 @nish_arena_mark()
-  %60 = call i8* @flush(%struct.nish_array* %58)
-  %61 = call i8* @nish_arena_keep(i64 %59, i8* %60)
-  call void @same(i8* bitcast ({ i64, [32 x i8] }* @.str.23 to i8*), i8* %61, i8* bitcast ({ i64, [20 x i8] }* @.str.24 to i8*))
-  %62 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.press(%struct.Input* %62, double 0x4034000000000000, double 0x402E000000000000)
+  call void @nish.Input.leave(%struct.Input* %57)
+  %58 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.release(%struct.Input* %58, double 0x4034000000000000, double 0x402E000000000000)
+  %59 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %60 = call i64 @nish_arena_mark()
+  %61 = call i8* @flush(%struct.nish_array* %59)
+  %62 = call i8* @nish_arena_keep(i64 %60, i8* %61)
+  call void @same(i8* bitcast ({ i64, [32 x i8] }* @.str.23 to i8*), i8* %62, i8* bitcast ({ i64, [14 x i8] }* @.str.24 to i8*))
   %63 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %63, double 0x405A400000000000, double 0x402E000000000000, i32 3, i32 0, i32 1)
+  call void @nish.Input.pointer(%struct.Input* %63, double 0x4034000000000000, double 0x402E000000000000, i32 3, i32 0, i32 1)
   %64 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %64, double 0x405A400000000000, double 0x402E000000000000, i32 3, i32 0, i32 3)
-  %65 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.release(%struct.Input* %65, double 0x405A400000000000, double 0x402E000000000000)
-  %66 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %67 = call i64 @nish_arena_mark()
-  %68 = call i8* @flush(%struct.nish_array* %66)
-  %69 = call i8* @nish_arena_keep(i64 %67, i8* %68)
-  call void @same(i8* bitcast ({ i64, [56 x i8] }* @.str.25 to i8*), i8* %69, i8* bitcast ({ i64, [41 x i8] }* @.str.26 to i8*))
+  call void @nish.Input.pointer(%struct.Input* %64, double 0x4034000000000000, double 0x402E000000000000, i32 3, i32 0, i32 3)
+  %65 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %66 = call i64 @nish_arena_mark()
+  %67 = call i8* @flush(%struct.nish_array* %65)
+  %68 = call i8* @nish_arena_keep(i64 %66, i8* %67)
+  call void @same(i8* bitcast ({ i64, [32 x i8] }* @.str.25 to i8*), i8* %68, i8* bitcast ({ i64, [20 x i8] }* @.str.26 to i8*))
+  %69 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.press(%struct.Input* %69, double 0x4034000000000000, double 0x402E000000000000)
   %70 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %70, double 0x4034000000000000, double 0x402E000000000000, i32 4, i32 0, i32 1)
+  call void @nish.Input.pointer(%struct.Input* %70, double 0x405A400000000000, double 0x402E000000000000, i32 3, i32 0, i32 1)
   %71 = load %struct.Input*, %struct.Input** %input.addr, align 8
-  call void @nish.Input.pointer(%struct.Input* %71, double 0x4034000000000000, double 0x402E000000000000, i32 7, i32 0, i32 1)
-  %72 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
-  %73 = call i64 @nish_arena_mark()
-  %74 = call i8* @flush(%struct.nish_array* %72)
-  %75 = call i8* @nish_arena_keep(i64 %73, i8* %74)
-  call void @same(i8* bitcast ({ i64, [34 x i8] }* @.str.27 to i8*), i8* %75, i8* bitcast ({ i64, [1 x i8] }* @.str.28 to i8*))
+  call void @nish.Input.pointer(%struct.Input* %71, double 0x405A400000000000, double 0x402E000000000000, i32 3, i32 0, i32 3)
+  %72 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.release(%struct.Input* %72, double 0x405A400000000000, double 0x402E000000000000)
+  %73 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %74 = call i64 @nish_arena_mark()
+  %75 = call i8* @flush(%struct.nish_array* %73)
+  %76 = call i8* @nish_arena_keep(i64 %74, i8* %75)
+  call void @same(i8* bitcast ({ i64, [56 x i8] }* @.str.27 to i8*), i8* %76, i8* bitcast ({ i64, [41 x i8] }* @.str.28 to i8*))
+  %77 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.pointer(%struct.Input* %77, double 0x4034000000000000, double 0x402E000000000000, i32 4, i32 0, i32 1)
+  %78 = load %struct.Input*, %struct.Input** %input.addr, align 8
+  call void @nish.Input.pointer(%struct.Input* %78, double 0x4034000000000000, double 0x402E000000000000, i32 7, i32 0, i32 1)
+  %79 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
+  %80 = call i64 @nish_arena_mark()
+  %81 = call i8* @flush(%struct.nish_array* %79)
+  %82 = call i8* @nish_arena_keep(i64 %80, i8* %81)
+  call void @same(i8* bitcast ({ i64, [34 x i8] }* @.str.29 to i8*), i8* %82, i8* bitcast ({ i64, [1 x i8] }* @.str.22 to i8*))
   ret void
 }
 
@@ -1599,10 +1610,10 @@ entry:
   %8 = load %struct.Ui*, %struct.Ui** %7, align 8, !tbaa !38
   store %struct.Ui* %8, %struct.Ui** %ui.addr, align 8
   %9 = load %struct.World*, %struct.World** %w.addr, align 8
-  %10 = call %struct.UiNode* @World.box(%struct.World* %9, i8* bitcast ({ i64, [4 x i8] }* @.str.29 to i8*), i32 10, i32 10)
+  %10 = call %struct.UiNode* @World.box(%struct.World* %9, i8* bitcast ({ i64, [4 x i8] }* @.str.30 to i8*), i32 10, i32 10)
   store %struct.UiNode* %10, %struct.UiNode** %low.addr, align 8
   %11 = load %struct.World*, %struct.World** %w.addr, align 8
-  %12 = call %struct.UiNode* @World.box(%struct.World* %11, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i32 20, i32 10)
+  %12 = call %struct.UiNode* @World.box(%struct.World* %11, i8* bitcast ({ i64, [5 x i8] }* @.str.31 to i8*), i32 20, i32 10)
   store %struct.UiNode* %12, %struct.UiNode** %high.addr, align 8
   %13 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %14 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %13)
@@ -1614,7 +1625,7 @@ entry:
   %20 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %18, %struct.UiNode* %19)
   store %struct.UiNode* %20, %struct.UiNode** %root.addr, align 8
   %21 = load %struct.World*, %struct.World** %w.addr, align 8
-  %22 = call %struct.UiNode* @World.box(%struct.World* %21, i8* bitcast ({ i64, [4 x i8] }* @.str.31 to i8*), i32 60, i32 5)
+  %22 = call %struct.UiNode* @World.box(%struct.World* %21, i8* bitcast ({ i64, [4 x i8] }* @.str.32 to i8*), i32 60, i32 5)
   store %struct.UiNode* %22, %struct.UiNode** %out.addr, align 8
   %23 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %24 = load %struct.UiNode*, %struct.UiNode** %out.addr, align 8
@@ -1626,19 +1637,19 @@ entry:
   %29 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %30 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %31 = call i1 @finds(%struct.Input* %29, i32 25, i32 15, %struct.UiNode* %30)
-  call void @expect(i8* bitcast ({ i64, [28 x i8] }* @.str.32 to i8*), i1 %31)
+  call void @expect(i8* bitcast ({ i64, [28 x i8] }* @.str.33 to i8*), i1 %31)
   %32 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %33 = load %struct.UiNode*, %struct.UiNode** %low.addr, align 8
   %34 = call i1 @finds(%struct.Input* %32, i32 12, i32 15, %struct.UiNode* %33)
-  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.33 to i8*), i1 %34)
+  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.34 to i8*), i1 %34)
   %35 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %36 = load %struct.UiNode*, %struct.UiNode** %out.addr, align 8
   %37 = call i1 @finds(%struct.Input* %35, i32 85, i32 20, %struct.UiNode* %36)
-  call void @expect(i8* bitcast ({ i64, [36 x i8] }* @.str.34 to i8*), i1 %37)
+  call void @expect(i8* bitcast ({ i64, [36 x i8] }* @.str.35 to i8*), i1 %37)
   %38 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %39 = load %struct.UiNode*, %struct.UiNode** %low.addr, align 8
   %40 = call i1 @finds(%struct.Input* %38, i32 10, i32 10, %struct.UiNode* %39)
-  call void @expect(i8* bitcast ({ i64, [26 x i8] }* @.str.35 to i8*), i1 %40)
+  call void @expect(i8* bitcast ({ i64, [26 x i8] }* @.str.36 to i8*), i1 %40)
   %41 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %42 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
   %43 = call i1 @finds(%struct.Input* %41, i32 60, i32 15, %struct.UiNode* %42)
@@ -1652,7 +1663,7 @@ land.rhs:
 
 land.end:
   %47 = phi i1 [ false, %entry ], [ %46, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.36 to i8*), i1 %47)
+  call void @expect(i8* bitcast ({ i64, [31 x i8] }* @.str.37 to i8*), i1 %47)
   %48 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %49 = call %struct.UiNode* @nish.Input.hit(%struct.Input* %48, double 0x406F400000000000, double 0x4049000000000000)
   %50 = icmp eq %struct.UiNode* %49, null
@@ -1667,23 +1678,23 @@ land.rhs.1:
 
 land.end.1:
   %55 = phi i1 [ false, %land.end ], [ %54, %land.rhs.1 ]
-  call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.37 to i8*), i1 %55)
+  call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.38 to i8*), i1 %55)
   %56 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %57 = call %struct.UiNode* @nish.UiNode.pointerEvents(%struct.UiNode* %56, i1 false)
   %58 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %59 = load %struct.UiNode*, %struct.UiNode** %low.addr, align 8
   %60 = call i1 @finds(%struct.Input* %58, i32 25, i32 15, %struct.UiNode* %59)
-  call void @expect(i8* bitcast ({ i64, [46 x i8] }* @.str.38 to i8*), i1 %60)
+  call void @expect(i8* bitcast ({ i64, [46 x i8] }* @.str.39 to i8*), i1 %60)
   %61 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %62 = load %struct.UiNode*, %struct.UiNode** %root.addr, align 8
   %63 = call i1 @finds(%struct.Input* %61, i32 85, i32 20, %struct.UiNode* %62)
-  call void @expect(i8* bitcast ({ i64, [27 x i8] }* @.str.39 to i8*), i1 %63)
+  call void @expect(i8* bitcast ({ i64, [27 x i8] }* @.str.40 to i8*), i1 %63)
   %64 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %65 = call %struct.UiNode* @nish.UiNode.pointerEvents(%struct.UiNode* %64, i1 true)
   %66 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %67 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %68 = call i1 @finds(%struct.Input* %66, i32 25, i32 15, %struct.UiNode* %67)
-  call void @expect(i8* bitcast ({ i64, [24 x i8] }* @.str.40 to i8*), i1 %68)
+  call void @expect(i8* bitcast ({ i64, [24 x i8] }* @.str.41 to i8*), i1 %68)
   %69 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %70 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %69, double 0x0000000000000000)
   %71 = load %struct.Input*, %struct.Input** %input.addr, align 8
@@ -1699,11 +1710,11 @@ land.rhs.2:
 
 land.end.2:
   %77 = phi i1 [ false, %land.end.1 ], [ %76, %land.rhs.2 ]
-  call void @expect(i8* bitcast ({ i64, [41 x i8] }* @.str.41 to i8*), i1 %77)
+  call void @expect(i8* bitcast ({ i64, [41 x i8] }* @.str.42 to i8*), i1 %77)
   %78 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %79 = call %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* %78, double 0x3FF0000000000000)
   %80 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %81 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %80, i8* bitcast ({ i64, [3 x i8] }* @.str.42 to i8*))
+  %81 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %80, i8* bitcast ({ i64, [3 x i8] }* @.str.43 to i8*))
   store %struct.UiNode* %81, %struct.UiNode** %label.addr, align 8
   %82 = load %struct.UiNode*, %struct.UiNode** %low.addr, align 8
   %83 = load %struct.UiNode*, %struct.UiNode** %label.addr, align 8
@@ -1717,7 +1728,7 @@ land.end.2:
   %89 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %90 = load %struct.UiNode*, %struct.UiNode** %label.addr, align 8
   %91 = call i1 @finds(%struct.Input* %89, i32 11, i32 11, %struct.UiNode* %90)
-  call void @expect(i8* bitcast ({ i64, [28 x i8] }* @.str.43 to i8*), i1 %91)
+  call void @expect(i8* bitcast ({ i64, [28 x i8] }* @.str.44 to i8*), i1 %91)
   %92 = load %struct.Input*, %struct.Input** %input.addr, align 8
   call void @nish.Input.press(%struct.Input* %92, double 0x4026000000000000, double 0x4026000000000000)
   %93 = load %struct.Input*, %struct.Input** %input.addr, align 8
@@ -1726,7 +1737,7 @@ land.end.2:
   %95 = call i64 @nish_arena_mark()
   %96 = call i8* @flush(%struct.nish_array* %94)
   %97 = call i8* @nish_arena_keep(i64 %95, i8* %96)
-  call void @same(i8* bitcast ({ i64, [35 x i8] }* @.str.44 to i8*), i8* %97, i8* bitcast ({ i64, [34 x i8] }* @.str.45 to i8*))
+  call void @same(i8* bitcast ({ i64, [35 x i8] }* @.str.45 to i8*), i8* %97, i8* bitcast ({ i64, [34 x i8] }* @.str.46 to i8*))
   %98 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   call void @nish.Ui.viewport(%struct.Ui* %98, i32 70, i32 100, double 0x3FF0000000000000)
   %99 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
@@ -1756,7 +1767,7 @@ land.rhs.3:
 
 land.end.3:
   %112 = phi i1 [ false, %land.end.4 ], [ %111, %land.rhs.3 ]
-  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.46 to i8*), i1 %112)
+  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.47 to i8*), i1 %112)
   ret void
 }
 
@@ -1811,7 +1822,7 @@ land.rhs:
 
 land.end:
   %28 = phi i1 [ false, %entry ], [ %27, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [38 x i8] }* @.str.47 to i8*), i1 %28)
+  call void @expect(i8* bitcast ({ i64, [38 x i8] }* @.str.48 to i8*), i1 %28)
   %29 = load %struct.Input*, %struct.Input** %input.addr, align 8
   %30 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %31 = call i1 @finds(%struct.Input* %29, i32 99, i32 59, %struct.UiNode* %30)
@@ -1837,14 +1848,14 @@ land.rhs.1:
 
 land.end.1:
   %41 = phi i1 [ false, %land.end.2 ], [ %40, %land.rhs.1 ]
-  call void @expect(i8* bitcast ({ i64, [18 x i8] }* @.str.48 to i8*), i1 %41)
+  call void @expect(i8* bitcast ({ i64, [18 x i8] }* @.str.49 to i8*), i1 %41)
   %42 = load %struct.Input*, %struct.Input** %input.addr, align 8
   call void @nish.Input.press(%struct.Input* %42, double 0x4044000000000000, double 0x403E000000000000)
   %43 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
   %44 = call i64 @nish_arena_mark()
   %45 = call i8* @flush(%struct.nish_array* %43)
   %46 = call i8* @nish_arena_keep(i64 %44, i8* %45)
-  call void @same(i8* bitcast ({ i64, [45 x i8] }* @.str.49 to i8*), i8* %46, i8* bitcast ({ i64, [14 x i8] }* @.str.50 to i8*))
+  call void @same(i8* bitcast ({ i64, [45 x i8] }* @.str.50 to i8*), i8* %46, i8* bitcast ({ i64, [14 x i8] }* @.str.24 to i8*))
   %47 = load %struct.Input*, %struct.Input** %input.addr, align 8
   call void @nish.Input.release(%struct.Input* %47, double 0x0000000000000000, double 0x0000000000000000)
   %48 = load %struct.nish_array*, %struct.nish_array** %log.addr, align 8
@@ -1878,7 +1889,7 @@ land.end.1:
   %71 = call i64 @nish_arena_mark()
   %72 = call i8* @flush(%struct.nish_array* %70)
   %73 = call i8* @nish_arena_keep(i64 %71, i8* %72)
-  call void @same(i8* bitcast ({ i64, [40 x i8] }* @.str.53 to i8*), i8* %73, i8* bitcast ({ i64, [1 x i8] }* @.str.28 to i8*))
+  call void @same(i8* bitcast ({ i64, [40 x i8] }* @.str.53 to i8*), i8* %73, i8* bitcast ({ i64, [1 x i8] }* @.str.22 to i8*))
   ret void
 }
 

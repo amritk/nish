@@ -14,4 +14,7 @@ PASS  and holds nothing
 PASS  nor does another button come up
 PASS  one that gains it takes no click away
 PASS  nor does one that loses it after another event
-ui_input_app: 16 passed, 0 failed, 0 skipped
+PASS  the ring follows the focused node
+PASS  and only what moved is drawn again
+PASS  a painter is told of the node and of the ring
+ui_input_app: 19 passed, 0 failed, 0 skipped

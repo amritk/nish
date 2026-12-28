@@ -3,6 +3,7 @@ PASS  a node keeps the pointer until the button is up
 PASS  and then no more
 PASS  one that comes back clicks
 PASS  a press beside a node is no click on it
+PASS  nor is one that the window lost
 PASS  the right button does not click
 PASS  while a node holds the pointer it has the other buttons
 PASS  a notch of the wheel is no button
@@ -42,4 +43,4 @@ PASS  an effect sees what the pointer does
 PASS  it never sees the hover on its way from one node to the next
 PASS  nor the press
 PASS  10,000 events allocate nothing
-ui pointer input: 44 passed, 0 failed, 0 skipped
+ui pointer input: 45 passed, 0 failed, 0 skipped
