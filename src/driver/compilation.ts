@@ -317,7 +317,7 @@ import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
 
 const SLASH: i32 = 47
 
-/** Every `number` written as a type under `node`, into `sites`. */
+/** Every `number` written as a type under `node`, into `sites` in source order. */
 const collectBareNumbers = (node: Node, sites: Node[]): void => {
   if (node.kind === NodeKind.TypeRef && node.text === "number") {
     sites.push(node)
@@ -4182,17 +4182,13 @@ export class Compilation {
       }
       const sites: Node[] = []
       collectBareNumbers(unit.file, sites)
-      let first: Node | null = null
       const edits: Edit[] = []
       for (const site of sites) {
-        if (first === null || site.start < first.start) {
-          first = site
-        }
         edits.push(new Edit(site.start, site.end, "i32"))
       }
-      if (first !== null) {
+      if (sites.length > 0) {
         unit.checker.ctx.deprecation(
-          first,
+          sites[0],
           `\`number\` is \`i32\` here, not JavaScript's double (${edits.length} in this file); write \`i32\`, or \`f64\` for a fraction`,
           edits
         )

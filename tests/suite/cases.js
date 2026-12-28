@@ -2477,8 +2477,8 @@ export const unsafeGetSetSections = () => {
     const page = compileTo("main.ll", "main.ts", ["--target", "wasm32", "--host", "page.ts"], host)
     check("number_warning: a host module's `number` says nothing", says(page, []), shown(page))
 
-    // A script's statements are checked after its functions, so the first site in the
-    // walk is not the first in the file.
+    // A script's statements are checked after its functions; the warning still sits at
+    // the first site in the file.
     const script = planted("script", {
       "script.ts":
         "const z: number = 4\nconsole.log(z)\nfunction same(a: number): number { return a }\nconsole.log(same(z))\n",
