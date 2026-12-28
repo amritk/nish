@@ -412,6 +412,7 @@ PASS  the chain compiles
 PASS  an error's schema path starts with its document
 PASS  what was added stays for the next schema
 PASS  the same URI again replaces the document
+PASS  and the value in it that is the schema
 PASS  a name known by a fragment alone goes to the document whose $id it is
 PASS  what a schema does not reach is not read
 PASS  a URI with a fragment is not taken
@@ -793,4 +794,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 795 passed, 0 failed, 0 skipped
+std/json-schema: 796 passed, 0 failed, 0 skipped

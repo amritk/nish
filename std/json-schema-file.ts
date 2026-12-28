@@ -67,8 +67,14 @@ import { fileClose, fileOpen, fileReadAt, fileSize, isDirectorySync, realpathSyn
 import { Schema, SchemaCompiler } from "nish/json-schema"
 import { JSON_DEFAULT_MAX_TOTAL_BYTES, JsonLimits } from "nish/json-tokenizer"
 import { JsonDocument, JsonValue } from "nish/json-value"
-import { URL_ENCODE_PATH_SEGMENT, percentEncode, percentEncodedLength, urlDecode, urlParse } from "nish/net/url"
-import { split } from "nish/text"
+import {
+  URL_ENCODE_PATH_SEGMENT,
+  percentEncode,
+  percentEncodedLength,
+  urlDecode,
+  urlParse,
+} from "nish/net/url"
+import { replaceAll, split } from "nish/text"
 import { YamlStream, parseYaml } from "nish/yaml"
 import { YamlJsonLoader } from "nish/yaml-json"
 import { YamlLineIndex } from "nish/yaml-lines"
@@ -101,9 +107,9 @@ const schemaFileUri = (path: string): string | null => {
     return null
   }
   // Only a `/` is encoded as `%2F`: a `%` in the path became `%25`.
-  const encoded: string = split(String.fromBytes(out, 0, toI32(out.length)), "%2F").join("/")
+  const encoded: string = replaceAll(String.fromBytes(out, 0, toI32(out.length)), "%2F", "/")
   // The path set leaves `\`, which a URI cannot hold.
-  return `file://${split(encoded, "\\").join("%5C")}`
+  return `file://${replaceAll(encoded, "\\", "%5C")}`
 }
 
 /** The path a `file:` URI names, or why this loader does not read it. */
@@ -184,12 +190,18 @@ const schemaFileYamlError = (text: string, stream: YamlStream, loader: YamlJsonL
   return `cannot be read as JSON values: ${schemaFilePlace(text, loader.errorStart)} (code ${loader.failed})`
 }
 
+/** The resolved path of a directory with a `/` at its end, or `""` where there is none. */
+const schemaFileDirectory = (path: string): string => {
+  const real: string = realpathSync(path).unwrapOr("")
+  return !real.startsWith("/") || real.endsWith("/") ? real : `${real}/`
+}
+
 /** Compiles schemas with the files their references lead to. See the module's text. */
 export class SchemaFileLoader {
   /** What compiles the schemas, and holds the files that were loaded. */
   private compiler: SchemaCompiler
-  /** The resolved root with a `/` at its end; `""`, which nothing is under, after a `setRoot` that failed. */
-  private under: string = ""
+  /** The resolved root with a `/` at its end: `null` without a root, `""` after a `setRoot` that failed. */
+  private under: string | null = null
   /** The most bytes one `compile` or `compileFile` reads over all its files. */
   maxBytes: i32 = JSON_SCHEMA_FILE_MAX_BYTES
   /** The most files one `compile` or `compileFile` reads. */
@@ -198,8 +210,6 @@ export class SchemaFileLoader {
   private left: i32 = 0
   /** The files the call in progress may still read. */
   private filesLeft: i32 = 0
-  /** Whether `setRoot` was called. */
-  private fenced: boolean = false
 
   /**
    * A loader over a compiler, with no root: any file may be read.
@@ -219,17 +229,9 @@ export class SchemaFileLoader {
    *   is read at all until a `setRoot` that succeeds.
    */
   setRoot(path: string): boolean {
-    this.fenced = true
-    this.under = ""
-    if (!isDirectorySync(path)) {
-      return false
-    }
-    const real: string = realpathSync(path).unwrapOr("")
-    if (!real.startsWith("/")) {
-      return false
-    }
-    this.under = real.endsWith("/") ? real : `${real}/`
-    return true
+    const under: string = isDirectorySync(path) ? schemaFileDirectory(path) : ""
+    this.under = under
+    return under !== ""
   }
 
   /**
@@ -250,11 +252,11 @@ export class SchemaFileLoader {
       name = part
     }
     const directory: string = path.slice(0, path.length - name.length)
-    const real: string = realpathSync(directory === "" ? "." : directory).unwrapOr("")
-    if (!real.startsWith("/")) {
+    const real: string = schemaFileDirectory(directory === "" ? "." : directory)
+    if (real === "") {
       return Err(`${path}: its directory cannot be found`)
     }
-    const uri = schemaFileUri(real.endsWith("/") ? real + name : `${real}/${name}`)
+    const uri = schemaFileUri(real + name)
     if (uri === null || !this.compiler.setBaseUri(uri)) {
       return Err(`${path}: the path cannot be written as a URI`)
     }
@@ -326,10 +328,11 @@ export class SchemaFileLoader {
   /** The bytes of the file at `path`, when the root and `maxBytes` allow it. */
   private readFile(uri: string, path: string): Result<u8[], string> {
     let real: string = path
-    if (this.fenced) {
+    const under: string | null = this.under
+    if (under !== null) {
       real = realpathSync(path).unwrapOr("")
       // One answer for both, so a schema cannot ask which files exist outside.
-      if (this.under === "" || !real.startsWith(this.under)) {
+      if (under === "" || !real.startsWith(under)) {
         return Err(`${uri}: no such file under the root`)
       }
     }
@@ -355,11 +358,11 @@ const schemaFileParse = (
   bytes: u8[],
   doc: JsonDocument
 ): Result<JsonValue, string> => {
-  const text: string = String.fromBytes(bytes, 0, bytes.length)
   const json: JsonValue = doc.parse(bytes, 0, toI32(bytes.length))
   if (json >= 0) {
     return Ok(json)
   }
+  const text: string = String.fromBytes(bytes, 0, bytes.length)
   if (path.endsWith(".json")) {
     return Err(`${uri}: not JSON: ${schemaFilePlace(text, doc.errorAt)} (code ${doc.failed})`)
   }

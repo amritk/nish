@@ -64,6 +64,9 @@ const takes = (t: Suite): void => {
   t.eqStr("what was added stays for the next schema", says(compiler, '{"$ref":"http://a/two#/$defs/n"}', "1"), "valid");
   gives(compiler, "http://a/two", '{"$defs":{"n":{"type":"string"}}}');
   t.eqStr("the same URI again replaces the document", says(compiler, schema, '{"k":"s"}'), "valid");
+  const inner = new JsuText('[{},{"$defs":{"n":{"const":2}}}]');
+  compiler.addResource("http://a/two", inner.doc, inner.doc.at(inner.root, 1));
+  t.eqStr("and the value in it that is the schema", says(compiler, schema, '{"k":2}'), "valid");
   const moves = new SchemaCompiler();
   gives(moves, "http://a/one", '{"$id":"http://b/moved","type":"integer"}');
   t.eqStr("a name known by a fragment alone goes to the document whose $id it is", says(moves, '{"definitions":{"a":{"$id":"http://b/moved#f"}},"allOf":[{"$ref":"http://a/one"},{"$ref":"http://b/moved"}]}', '"s"'), 'type "" http://a/one#/type {"type":"integer"}');

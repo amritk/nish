@@ -2012,7 +2012,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3306:17", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3343:17", "allowed": true }
               ]
             },
             {
@@ -2021,10 +2021,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3319:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3322:9", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3327:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3327:94", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3356:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3359:9", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3364:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3364:94", "allowed": true }
               ]
             },
             {
@@ -2040,15 +2040,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3490:19", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3492:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3498:16", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3502:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3502:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3504:38", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3518:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3520:12", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3520:15", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3527:19", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3529:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3535:16", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3539:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3539:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3541:38", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3555:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3557:12", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3557:15", "allowed": true }
               ]
             },
             {
@@ -2057,8 +2057,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:3366:18", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:3367:19", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:3403:18", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:3404:19", "allowed": true }
               ]
             },
             {
@@ -2123,8 +2123,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json-schema.ts:852:57", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema.ts:853:12", "allowed": true }
+                { "kind": "oom", "at": "std/json-schema.ts:856:57", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema.ts:857:12", "allowed": true }
               ]
             },
             {
