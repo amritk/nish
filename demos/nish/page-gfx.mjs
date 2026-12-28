@@ -15,7 +15,9 @@
 // page-gfx-image.mjs for one that links nish/gfx/image, page-gfx-picture.mjs
 // for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
-// by position and the orientation), page-gfx-advice.mjs for a browser that
+// by position and the orientation), page-gfx-screen.mjs for a game that sets
+// keepAwake or landscape or whose module holds GFX_SAFE_EDGES,
+// page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists.
 // Plain ECMAScript importing only its siblings.
 //
