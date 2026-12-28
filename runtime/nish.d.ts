@@ -6912,7 +6912,7 @@ interface Array<T> {
    * Whether an element is `searchElement`: compared as `indexOf` compares, and a
    * `NaN` finds a `NaN`, as in JavaScript. An array of an interface no
    * class implements holds copies of its records, so a record pushed onto one is
-   * not found there. One argument (NL2955). It allocates nothing, but it
+   * not found there (a generic interface counts per instantiation). One argument (NL2955). It allocates nothing, but it
    * searches from the first element: asked of a local array or a parameter on
    * every pass of a loop, it can be a performance warning (NL9033), which a
    * `Set` built before the loop answers. Capability: none.

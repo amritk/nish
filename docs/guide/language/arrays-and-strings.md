@@ -54,7 +54,9 @@ loop, or a function that takes
 `NaN`, as in JavaScript. `includes` takes no index to start from (NL2955). An
 array of an `interface` that no class implements holds copies of its records, so
 after `ps.push(p)` neither one finds `p`. An array of a `class`, or of an
-interface a class implements, holds the object itself, so both do.
+interface a class implements, holds the object itself, so both do. A generic
+interface is judged per instantiation: a class that implements `Box<i32>` leaves
+a `Box<string>[]` holding copies.
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
 `primes[0] = 1` above are fine on a `const`, and `primes = []` would not be.
@@ -183,15 +185,16 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   the loop, or keep it in order as it grows by inserting each element where a
   binary search puts it.
 - **`xs.includes(x)` inside a loop** (NL9033), when `xs` is a local or a
-  parameter declared outside the loop and the loop only reads it or pushes to
-  it, searches it from the start on every pass. Build a `Set` of the
+  parameter declared outside the loop and the loop only reads its elements by
+  index or pushes to it, searches it from the start on every pass. Build a `Set` of the
   elements once before the loop and ask `has`; where the loop pushes, `add` to
   the set as well.
 
 NL9033 looks only at the name `xs`: if the loop also changes the array through
 another name or a function, keep the search. Not every such search is reported:
-one of a module's `const`, of a field such as `this.items`, or of the array a
-`for...of` is walking is not, though it costs the same.
+one of a module's `const`, of a field such as `this.items`, or of an array the
+innermost loop also walks with `for...of` or passes to a function is not, though
+it costs the same.
 
 ### `reduce`
 

@@ -4133,10 +4133,14 @@ does except that a `NaN` finds a `NaN` (JavaScript's SameValueZero, so `-0` and
 `0` are one value). It takes one argument: JavaScript's second, the index to
 start from, is refused
 (`` `includes` takes what to look for and no index to start from: … ``,
-NL2955). An array of an interface no class implements holds its records inline,
+NL2955).
+
+An array of an interface no class implements holds its records inline,
 so after `ps.push(p)` the element is a copy, and `ps.includes(p)` is `false`
 where Node answers `true`, as `ps.indexOf(p)` is `-1`. An array of a class, or
-of an interface a class implements, holds the object itself.
+of an interface a class implements, holds the object itself. Each instantiation
+of a generic interface counts on its own: where a class implements `Box<i32>`
+only, a `Box<string>[]` holds copies.
 
 *Lowering:* the scan `indexOf` emits, answering an `i1`. A float element
 matches on `fcmp oeq`, or on `fcmp uno` of both it and `v`. No allocation.
@@ -4146,10 +4150,10 @@ parameter, searched under its own name and declared outside the innermost
 loop, a `Set` could key on the element, and the loop does nothing to the
 array but read elements by index and call methods that leave them in place
 (`perf_includes_loop`). Other searches in a loop are not reported: of a
-module's `const`, of a field (`this.items`), or of the array a `for...of` is
-walking. Only what the loop does under the array's own name
-counts: where it also changes the array through another name or a function,
-the `Set` would miss the change, so keep the search.
+module's `const`, of a field (`this.items`), of an array the innermost loop
+also walks with `for...of` or passes to a function. Only what the loop does
+under the array's own name counts: where it changes the array another way,
+the `Set` would miss that, so keep the search.
 
 *Tests:* `arr_includes`, `arr_includes_nan`, `arr_includes_nullable`,
 `arr_includes_callback`, `arr_includes_fnref`, `arr_includes_lend`,
@@ -4323,9 +4327,12 @@ not ASCII (NL8001, under "Portability warnings").
 
 **`s.includes(sub)`** answers whether `sub`'s bytes occur in `s`; every string
 includes `""`. The answer is no offset, so on text that is not ASCII it is still
-Node's, unless `s` or `sub` holds half of a surrogate pair on its own
-(`"\uD83C"`), where the two may differ. It takes one argument: JavaScript's
-second, the offset to start from, is refused under NL2955, whose message gives
+Node's where both strings are whole UTF-8 text. It may differ where one holds
+half of a surrogate pair on its own (`"\uD83C"`), or a byte above 127 that
+`String.fromCharCode` or `String.fromBytes` put there: that is one byte here and
+a whole character in Node.
+
+It takes one argument: JavaScript's second, the offset to start from, is refused under NL2955, whose message gives
 the test to write, `s.indexOf(sub, from) >= 0`, where `from` counts bytes.
 
 - *Lowering:* the `nish_str_index_of` call of `s.indexOf(sub)`, then
