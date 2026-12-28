@@ -10,22 +10,22 @@ stages:
     todos:
       - id: s1-module
         content: Add std/property.ts with Tape and checkProperty, done when the example program in this section prints the failure under it with no --allow-panics, in both number modes and under Node — see WP118 S1
-        status: pending
+        status: completed
       - id: s1-shrink
         content: Write the shrinker over recorded draws with its fixed case budget, done when tests/link/std_property_fail pins the reduced values and the token — see WP118 S1, Shrinking
-        status: pending
+        status: completed
       - id: s1-env
         content: Read NISH_PROPERTY_SEEDS, NISH_PROPERTY_REPLAY and NISH_PROPERTY_TRACE as the contract table says, done when the std_property section covers each row and each malformed value — see WP118 S1, The environment contract
-        status: pending
+        status: completed
       - id: s1-tests
         content: Add tests/link/std_property and std_property_fail with their _f64 twins and tests/suite/property.js, done when each check fails with its branch reverted — see WP118 S1, Tests
-        status: pending
+        status: completed
       - id: s1-register
         content: Register property in src/checker/std-modules.ts and scripts/gen-reference.mjs, add its std/README.md row, and regenerate docs/reference and the goldens, done when gen-reference --check exits 0 — see WP118 S1, Registration
-        status: pending
+        status: completed
       - id: s1-guide
         content: Add docs/guide/using-nish/testing.md and its route, and link it from the nish/testing section of standard-library.md, done when the guide section compiles its programs — see WP118 S1, The guide page
-        status: pending
+        status: completed
   - id: s2-command
     title: WP118 S2 — nish test, which finds, builds and runs a project's test programs
     goal: nish test builds and runs every *.test.ts under the working directory, reports each one, exits non-zero unless all pass, and passes --seeds and --replay to the properties inside them.
@@ -239,7 +239,7 @@ The record also says plainly that `nish test` runs the code it finds, with the u
 
 ## Decisions
 
-The owner has not been asked these. Each has a default, so neither stage waits for an answer: the build takes the default unless the owner picks the other at approval.
+**Approved:** by the owner, 2026-12-28, against main @ 279c5904, with every default below.
 
 | Question | Default, and the recommendation | The other option |
 | --- | --- | --- |

@@ -355,6 +355,16 @@
                   ]
                 }
               },
+              "/testing": {
+                "type": "page",
+                "title": "Testing a program",
+                "filepath": "docs/guide/using-nish/testing.md",
+                "head": {
+                  "title": "Testing a program · Nish",
+                  "meta": [{ "property": "og:title", "content": "Testing a program" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/testing" }]
+                }
+              },
               "/interop": {
                 "type": "page",
                 "title": "Calling Nish from other languages",
@@ -1607,6 +1617,18 @@
                           "meta": [{ "property": "og:title", "content": "pair" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/pair" }
+                          ]
+                        }
+                      },
+                      "/property": {
+                        "type": "page",
+                        "title": "property",
+                        "filepath": "docs/reference/property.md",
+                        "head": {
+                          "title": "property · Nish",
+                          "meta": [{ "property": "og:title", "content": "property" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/property" }
                           ]
                         }
                       },

@@ -271,6 +271,7 @@ shown).
 | Module | What it gives you |
 | --- | --- |
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
+| [`nish/property`](testing.md) | `checkProperty`: a check over many generated inputs, which reduces a failure to a small one and prints what replays it |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
@@ -327,9 +328,9 @@ shown).
 ## `nish/testing`
 
 A `Suite` collects named checks and turns them into a report and an exit
-code. A function cannot be a value in Nish, so there is no
-`test("name", () => ...)`: you call one assertion per check, and each answers
-whether it passed.
+code. There is no `test("name", () => ...)`: you call one assertion per check,
+and each answers whether it passed. [Testing a program](testing.md) starts from
+here and goes on to checks over generated inputs.
 
 Most examples from here on build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do). Most of the library
