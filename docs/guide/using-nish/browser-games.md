@@ -262,12 +262,15 @@ $ node build.mjs
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
 `nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch`,
 `page-device.mjs` for `nish/host/device` and `page-save.mjs` for
-`nish/host/save`. Beside them are the files that
+`nish/host/save`.
+
+Beside them are the files that
 [put the game on a phone's home screen](#installing-on-a-phone):
-`manifest.webmanifest`, the icons, `sw.js` and `register.mjs`. It finds the
-toolchain in the installed package (`node_modules/nish`) and the `nish` command
-in `node_modules/.bin`; `--nish <path>` names another compiler,
-`--out <dir>` another directory and `--memory <MiB>` the memory size, and
+`manifest.webmanifest`, the icons, `sw.js` and `register.mjs`.
+
+The build finds the toolchain in the installed package (`node_modules/nish`)
+and the `nish` command in `node_modules/.bin`; `--nish <path>` names another
+compiler, `--out <dir>` another directory and `--memory <MiB>` the memory size, and
 `--no-install` leaves out `sw.js` and `register.mjs`. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
