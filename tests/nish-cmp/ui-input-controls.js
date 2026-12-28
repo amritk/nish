@@ -8,7 +8,7 @@ const changelog = "input routing, focus and the basic controls"
 const routed = ["events.ll", "focus.ll"]
 const painted = ["paint-cpu.ll", "paint.ll", "signals.ll"]
 const whole = ["dirty.ll", ...routed, "layout.ll", "node.ll", ...painted]
-const measured = [...routed, "main.ll", ...painted]
+const measured = ["app.ll", ...routed, "main.ll", ...painted]
 
 const changed = {
   "bench/std-ui-app.ts": routed,
@@ -24,6 +24,15 @@ const changed = {
   "bench/std-ui-node.ts": ["display-list.ll", ...routed],
   "bench/std-ui-paint.ts": [...whole, "std-ui-paint.ll"],
   "bench/std-ui-text.ts": [...whole, "std-ui-text.ll"],
+  "bench/ui-layout/main.ts": [
+    "dirty.ll",
+    "display-list.ll",
+    ...routed,
+    "layout.ll",
+    "main.ll",
+    "node.ll",
+    "signals.ll",
+  ],
   "tests/cases/ui_app_events/main.ts": routed,
   "tests/cases/ui_app_frame/main.ts": routed,
   "tests/cases/ui_app_measure/main.ts": measured,
