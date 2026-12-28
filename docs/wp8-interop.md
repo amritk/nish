@@ -100,8 +100,10 @@ the C prototype, so the library's binary is the same with or without it.
   one program without two definitions of one inline function.
 - **Names.** The namespace is the file's stem, made an identifier. NL4023
   refuses what no spelling saves: a C global with the namespace's name or with
-  one the C++ library declares, and a handle class named like a wrapper's
-  member. A method that clashes with a member gets a `_`.
+  one ISO C or the C++ library declares, and a handle class named like a
+  wrapper's member. A method that clashes with a member gets a `_`. A name only
+  a platform's headers add (`random`, `CLOCK_REALTIME`) is not on the
+  list, so it is a compile error on that platform.
 
 `tests/hpp/` holds the libraries and their hosts. `node tests/run.js hpp`
 builds each host with clang++ under both standards and with g++, without

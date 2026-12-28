@@ -9115,6 +9115,17 @@ export const hppSections = async () => {
       return spawnAsync("clang++", line, limit)
     }
 
+    if (built.handles) {
+      const header = fs.readFileSync(path.join(built.handles.out, "lib.hpp"), "utf8")
+      check(
+        "hpp handles: a handle class's constructor is named as not wrapped, and has no wrapper",
+        header.includes(
+          "/* Door.constructor(this: Door, id: number): void: not wrapped; call an exported function that opens one. */"
+        ) && !header.includes("Door_constructor"),
+        header
+      )
+    }
+
     if (built.values) {
       const { out, archive } = built.values
       const header = fs.readFileSync(path.join(out, "lib.hpp"), "utf8")
@@ -9170,6 +9181,8 @@ export const hppSections = async () => {
       ["std", "std_", one, "one"],
       ["nish", "nish_", one, "one"],
       ["EOF", "EOF_", one, "one"],
+      ["rand", "rand_", one, "one"],
+      ["div", "div_", one, "one"],
     ]
     await Promise.all(
       stems.map(async ([stem, space, source, fn]) => {
@@ -9192,6 +9205,30 @@ export const hppSections = async () => {
       shown(read)
     )
 
+    // <stdlib.h>, <ctype.h> and <stdio.h> have these, and the C++ headers the
+    // generated one includes bring all three in.
+    const taken = path.join(named, "taken.ts")
+    fs.writeFileSync(
+      taken,
+      `export const rand = (): i32 => 1;
+export const div = (a: i32): i32 => a;
+export const toupper = (c: i32): i32 => c;
+export enum SEEK {
+  SET = 1,
+}
+export const seek = (s: SEEK): SEEK => s;
+`
+    )
+    const refused = await emit(taken, named, "taken")
+    check(
+      "hpp: a function or an enum member C spells like the C library's is refused",
+      refused.status === 1 &&
+        ["rand", "div", "toupper", "SEEK_SET"].every((name) =>
+          refused.stderr.includes(`is \`${name}\` in C,`)
+        ),
+      shown(refused)
+    )
+
     // Command lines that cannot write one.
     const h = path.join(named, "x.h")
     const hpp = path.join(named, "x.hpp")
@@ -9200,6 +9237,11 @@ export const hppSections = async () => {
       [
         "over the C header",
         ["--emit-header", h, "--emit-hpp", path.join(named, ".", "..", path.basename(named), "x.h")],
+        "--emit-hpp and --emit-header name one file",
+      ],
+      [
+        "over the C header, one of them spelled from the working directory",
+        ["--emit-header", path.relative(root, h), "--emit-hpp", h],
         "--emit-hpp and --emit-header name one file",
       ],
       ["with no file", ["--emit-hpp"], "--emit-hpp needs a file"],

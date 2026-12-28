@@ -103,7 +103,7 @@ import {
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
 import { packageDirOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath, normalizePath, relativePath } from "./support/paths"
+import { basename, basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
@@ -1575,7 +1575,7 @@ const commandMain = (): number => {
     let problem = ""
     if (opts.emitHeader.length === 0) {
       problem = "--emit-hpp needs --emit-header <file.h>, the C header it includes"
-    } else if (normalizePath(opts.emitHpp) === normalizePath(opts.emitHeader)) {
+    } else if (outputPlace(opts.emitHpp) === outputPlace(opts.emitHeader)) {
       problem = "--emit-hpp and --emit-header name one file; give the C++ header its own"
     }
     if (problem.length > 0) {
@@ -2357,6 +2357,12 @@ const distrustOf = (dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
     return "can be written by every user"
   }
   return "could not be checked (the /bin/sh and /bin/ls probe of its owner and mode failed)"
+}
+
+/** Where a file about to be written goes, the same for every spelling of its directory. */
+const outputPlace = (path: string): string => {
+  const dir = dirname(path)
+  return joinPath([realPath(dir) ?? dir, basename(path)])
 }
 
 /**

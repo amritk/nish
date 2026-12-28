@@ -19,5 +19,8 @@ int main() {
   std::printf("keywords %d %d %d\n", lib::template_(1), lib::concept_(2), lib::co_await_(3, 4));
   std::printf("parameters %d\n", lib::parameters(1, "ab", 3, 4, 5));
   std::printf("box %d\n", lib::box(box, 6));
+  std::int32_t cells[] = {7, 8};
+  std::printf("helpers %c %c %d %d %c\n", lib::str("a")[0], (*lib::text("b"))[0], lib::array(cells)[0],
+              (*lib::view(nish::span<std::int32_t>(cells)))[1], lib::panic("c").error()[0]);
   return 0;
 }

@@ -62,3 +62,11 @@ export const co_await = (class_: i32, namespace: i32): i32 => class_ + namespace
 export const parameters = (EOF: i32, stdin: string, nish: i32, std: i32, parameters: i32): i32 =>
   EOF + stdin.length + nish + std + parameters
 export const box = (Box: Box, box: i32): i32 => Box.n + box
+
+// The header's own helpers, with arguments of the types they take: an
+// unqualified call in a wrapper would find these.
+export const str = (s: string): string => s
+export const text = (s: string | null): string | null => s
+export const array = (items: i32[]): i32[] => items
+export const view = (items: i32[] | null): i32[] | null => items
+export const panic = (message: string): Result<string, string> => Err(message)

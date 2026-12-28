@@ -42,7 +42,13 @@ export const countUp = (n: i32): i32[] => {
   }
   return out
 }
-export const lengthOr = (items: u8[] | null, none: i32): i32 => (items === null ? none : items.length)
+/** Through a `| null` too, the elements written are the caller's. */
+export const twiceIfAny = (items: f64[] | null): void => {
+  if (items !== null) {
+    twice(items)
+  }
+}
+export const lengthOr = (items: readonly u8[] | null, none: i32): i32 => (items === null ? none : items.length)
 
 export const flip = (s: Shade): Shade => (s === Shade.Dark ? Shade.Light : Shade.Dark)
 export const negate = (on: boolean): boolean => !on

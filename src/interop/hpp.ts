@@ -66,53 +66,114 @@ const CHAR_LOWER_A: i32 = 97
 const CHAR_LOWER_Z: i32 = 122
 
 /**
- * What the C++ library headers this one includes declare in the global
- * namespace, or define as a macro, on every platform. What one platform adds
- * (`random` and `index` on glibc, the errno names) is not refused: the guide
- * says so.
+ * What ISO C and the C++ library headers this one includes declare in the
+ * global namespace, or define as a macro, and `src/capabilities/c-symbols.ts`
+ * does not already rename. What one platform adds (`random` and `index` on
+ * glibc, most errno names) is not refused: the guide says so.
  */
 const libraryNames = (): string[] => [
   "BUFSIZ",
+  "CLOCKS_PER_SEC",
+  "EDOM",
+  "EILSEQ",
   "EOF",
+  "ERANGE",
   "EXIT_FAILURE",
   "EXIT_SUCCESS",
   "FILE",
+  "FILENAME_MAX",
+  "FOPEN_MAX",
+  "LC_ALL",
+  "LC_COLLATE",
+  "LC_CTYPE",
+  "LC_MONETARY",
+  "LC_NUMERIC",
+  "LC_TIME",
+  "L_tmpnam",
+  "MB_CUR_MAX",
   "RAND_MAX",
+  "SEEK_CUR",
+  "SEEK_END",
+  "SEEK_SET",
+  "TIME_UTC",
+  "TMP_MAX",
   "WEOF",
   "alloca",
+  "asctime",
+  "bsearch",
   "btowc",
+  "clock",
+  "clock_t",
+  "ctime",
+  "difftime",
+  "div",
   "div_t",
   "environ",
   "errno",
   "fgetwc",
   "fgetws",
+  "fpos_t",
   "fputwc",
   "fputws",
+  "freopen",
   "fwide",
   "fwprintf",
   "fwscanf",
   "getwc",
   "getwchar",
+  "gmtime",
+  "isalnum",
+  "isalpha",
+  "isblank",
+  "iscntrl",
+  "isgraph",
+  "islower",
+  "isprint",
+  "ispunct",
+  "isspace",
+  "isupper",
+  "isxdigit",
+  "lconv",
+  "ldiv",
+  "ldiv_t",
   "linux",
+  "lldiv",
+  "lldiv_t",
   "locale_t",
+  "localeconv",
+  "localtime",
+  "mblen",
   "mbrlen",
   "mbrtowc",
   "mbsinit",
   "mbsnrtowcs",
   "mbsrtowcs",
   "mbstate_t",
+  "mbstowcs",
+  "mbtowc",
   "nish",
   "offsetof",
   "open_wmemstream",
   "putwc",
   "putwchar",
+  "quick_exit",
+  "rand",
+  "setlocale",
+  "srand",
   "std",
   "stderr",
   "stdin",
   "stdout",
+  "strftime",
   "swprintf",
   "swscanf",
+  "time_t",
+  "timespec",
+  "timespec_get",
   "tm",
+  "tmpnam",
+  "tolower",
+  "toupper",
   "ungetwc",
   "unix",
   "va_list",
@@ -138,7 +199,6 @@ const platformNames = (): string[] => [
   "main",
   "obstack",
   "random",
-  "timespec",
   "timeval",
   "timezone",
   "uint",
@@ -246,14 +306,14 @@ const support = (): string[] => [
   "  template <class P>",
   "  static P *held(P *arm) {",
   "    if (arm == nullptr) {",
-  '      panic("value() of a nish::result that holds an error");',
+  '      ::nish::panic("value() of a nish::result that holds an error");',
   "    }",
   "    return arm;",
   "  }",
   "  template <class P>",
   "  static P *failed(P *arm) {",
   "    if (arm == nullptr) {",
-  '      panic("error() of a nish::result that holds a value");',
+  '      ::nish::panic("error() of a nish::result that holds a value");',
   "    }",
   "    return arm;",
   "  }",
@@ -272,13 +332,13 @@ const support = (): string[] => [
   "  explicit operator bool() const noexcept { return has_value(); }",
   "  void value() const {",
   "    if (!has_value()) {",
-  '      panic("value() of a nish::result that holds an error");',
+  '      ::nish::panic("value() of a nish::result that holds an error");',
   "    }",
   "  }",
   "  void operator*() const { value(); }",
   "  const E &error() const & {",
   "    if (has_value()) {",
-  '      panic("error() of a nish::result that holds a value");',
+  '      ::nish::panic("error() of a nish::result that holds a value");',
   "    }",
   "    return *error_;",
   "  }",
@@ -328,17 +388,17 @@ const support = (): string[] => [
   "/* The text copied into the arena, by its length: a NUL inside is kept, and",
   " * a view with none at its end needs none. */",
   "inline ::nish_str *str(::std::string_view text) {",
-  '  return ::nish_str_new(text.empty() ? "" : text.data(), text.size());',
+  "  return ::nish_str_new(text.data(), text.size());",
   "}",
   "inline ::nish_str *maybe_str(::std::optional<::std::string_view> text) {",
-  "  return text ? str(*text) : nullptr;",
+  "  return text ? ::nish::str(*text) : nullptr;",
   "}",
   "/* The library's own bytes, valid until the arena they are in is reset. */",
   "inline ::std::string_view text(const ::nish_str *s) {",
   "  return ::std::string_view(s->data, static_cast<::std::size_t>(s->len));",
   "}",
   "inline ::std::optional<::std::string_view> maybe_text(const ::nish_str *s) {",
-  "  return s == nullptr ? ::std::nullopt : ::std::make_optional(text(s));",
+  "  return s == nullptr ? ::std::nullopt : ::std::make_optional(::nish::text(s));",
   "}",
   "/* An array over the caller's elements, which are not copied. The header of",
   " * it is in the arena, since the library may keep the array. */",
@@ -353,7 +413,7 @@ const support = (): string[] => [
   "}",
   "template <class T>",
   "::nish_array *maybe_array(::std::optional<span<T>> items) {",
-  "  return items ? array<T>(*items) : nullptr;",
+  "  return items ? ::nish::array<T>(*items) : nullptr;",
   "}",
   "template <class T>",
   "span<T> view(const ::nish_array *a) {",
@@ -362,7 +422,7 @@ const support = (): string[] => [
   "}",
   "template <class T>",
   "::std::optional<span<T>> maybe_view(const ::nish_array *a) {",
-  "  return a == nullptr ? ::std::nullopt : ::std::make_optional(view<T>(a));",
+  "  return a == nullptr ? ::std::nullopt : ::std::make_optional(::nish::view<T>(a));",
   "}",
   "",
   "namespace detail {",
@@ -370,7 +430,7 @@ const support = (): string[] => [
   "template <class H>",
   "H *need(H *handle) {",
   "  if (handle == nullptr) {",
-  '    panic("a handle that is empty, moved from or released was used");',
+  '    ::nish::panic("a handle that is empty, moved from or released was used");',
   "  }",
   "  return handle;",
   "}",
@@ -419,8 +479,11 @@ export const generateHpp = (compilation: Compilation, fns: ExternalFunction[], o
     lines.push(" * so it can be moved and not copied. Close a child before what it was opened")
     lines.push(" * from, and every handle before the arena is reset.")
   }
-  lines.push(" * A returned std::string_view or nish::span is the arena's, valid until")
-  lines.push(" * nish_reset_arena() / nish_arena_release(); copy what has to live longer. */")
+  lines.push(" * A returned std::string_view or nish::span is a view of memory the library")
+  lines.push(" * does not give away: the arena's, gone at nish_reset_arena() or")
+  lines.push(" * nish_arena_release(), or that of a span passed in. Copy what has to live")
+  lines.push(" * longer. An array passed in is the caller's own memory: keep it alive while")
+  lines.push(" * the library or a returned span may hold it. */")
   lines.push(`#ifndef ${guard}`)
   lines.push(`#define ${guard}`)
   lines.push("")
@@ -570,9 +633,7 @@ const handleClass = (
   lines.push(`  ${raw}release() noexcept { return ::std::exchange(handle_, nullptr); }`)
   lines.push(`  void reset(${raw}handle = nullptr) noexcept {`)
   lines.push(`    ${raw}old = ::std::exchange(handle_, handle);`)
-  lines.push("    if (old != nullptr) {")
-  lines.push(`      ::${free}(old);`)
-  lines.push("    }")
+  lines.push(`    ::${free}(old);`)
   lines.push("  }")
   const methods: string[] = []
   for (const fn of fns) {
@@ -757,7 +818,8 @@ const goingIn = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
       ? new Crossing("::std::optional<::std::string_view>", "::nish::maybe_str(", ")")
       : new Crossing("::std::string_view", "::nish::str(", ")")
   }
-  const elem = cppElementOf(table, bare, c)
+  // The C header's `const` does not follow a write made once `| null` is ruled out.
+  const elem = cppElementOf(table, bare, maybe ? "" : c)
   if (elem.length > 0) {
     return maybe
       ? new Crossing(`::std::optional<::nish::span<${elem}>>`, `::nish::maybe_array<${elem}>(`, ")")

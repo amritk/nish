@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 static void show(const char *what, std::string_view text) {
@@ -20,6 +21,9 @@ static void show(const char *what, std::string_view text) {
   }
   std::printf("\n");
 }
+
+// A buffer the library may write to is no span of const, nullable or not.
+static_assert(std::is_same_v<decltype(&lib::twiceIfAny), void (*)(std::optional<nish::span<double>>)>);
 
 int main() {
   nish_init(NISH_LIB_THREADS, NISH_LIB_ABI);
@@ -45,6 +49,9 @@ int main() {
   // Lent, not copied: the library writes the caller's elements.
   std::vector<double> halves = {0.5, 1.5};
   lib::twice(halves);
+  std::printf("twice %g %g\n", halves[0], halves[1]);
+  lib::twiceIfAny(nish::span<double>(halves));
+  lib::twiceIfAny(std::nullopt);
   std::printf("twice %g %g\n", halves[0], halves[1]);
   nish::span<std::int32_t> up = lib::countUp(4);
   std::printf("up %zu:", up.size());
