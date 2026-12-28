@@ -38,8 +38,11 @@ would have no file system to answer (PKI-R4). Nothing was found to fix.
 Accepted and not counted:
 
 - the size cap is checked after the read, and there is a window between the
-  file-type check and the open (PKI-R6);
-- the macOS Keychain gap (PKI-R7).
+  file-type check and the open (PKI-R6).
+
+On macOS the defaults are the system's bundle and the Keychain's trust
+settings. Fixed: the settings were not read, so a root an administrator
+trusted was refused and one they denied was trusted (PKI-R7).
 
 Fixed: the `skipped` count's overflow check, the module's last panic site,
 is gone; the count stops at `PKI_ROOTS_MAX_SKIPPED` (PKI-R8).
@@ -47,9 +50,9 @@ is gone; the count stops at `PKI_ROOTS_MAX_SKIPPED` (PKI-R8).
 On Windows (WP79 S4) the defaults are the machine's ROOT store alone, read
 through crypt32, and a set variable still keeps it out (PKI-R9). Fixed: the
 defaults also read the POSIX bundles and `/etc/ssl/certs`, which on Windows
-are `C:\etc\ssl\...`, a directory any user can create (PKI-R12). Open: the store
-reader's bounds and the twin's separator and file-type rule have no check
-that fails without them (PKI-R10). Accepted and not counted: the store's
+are `C:\etc\ssl\...`, a directory any user can create (PKI-R12). Open: the bounds of
+both hosts' store readers and the Windows twin's separator and file-type rule
+have no check that fails without them (PKI-R10). Accepted and not counted: the store's
 trust settings are not consulted (PKI-R11).
 
 ## Scope
@@ -58,10 +61,13 @@ trust settings are not consulted (PKI-R11).
 | --- | --- |
 | `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `dnsBaseSound`, `dnsBasesSound`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
 | `std/crypto/public-suffix.ts` | `isPublicSuffix`, and the table `scripts/gen-public-suffix.mjs` writes |
-| `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `PKI_ROOTS_SYSTEM_STORE` |
-| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but Windows |
-| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`, `pkiRootsHostSplit`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
+| `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `pkiRootsMerge`, `PKI_ROOTS_SYSTEM_STORE` |
+| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but macOS and Windows |
+| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
+| `std/crypto/pki-roots-host.darwin.ts` | the same four functions: the macOS twin, compiled in its place for `aarch64-apple-darwin` and `x86_64-apple-darwin` (WP75 S2) |
+| `std/crypto/pki-roots-records.ts` | `PkiRootsStore`, `pkiRootsRecords`: the reader of what the two C functions below write |
 | `runtime/runtime-os.c` | `nishpki_store_read`, the Windows ROOT store's reader (WP79 S4) |
+| `runtime/runtime-keychain.c` | `nishpki_trust_read`, the reader of the macOS trust settings, and its helpers `nishpki_policy_is_ssl`, `nishpki_self_issued`, `nishpki_verdict` and `nishpki_record` (WP75 S2) |
 
 Out of scope:
 
@@ -128,7 +134,9 @@ and `pkiLoadSystemRoots` then passes no bundle and no directory. `nishpki_store_
 with `CertOpenSystemStoreW(0, L"ROOT")` and walks it with
 `CertEnumCertificatesInStore`, writing each certificate's DER as a
 big-endian `u32` length and its bytes. `pkiRootsHostStore` in the Windows twin
-calls it once to size the buffer and once to fill it, and splits the records.
+calls it once to size the buffer and once to fill it, and `pkiRootsRecords`
+cuts the records: a length under 16 MiB reads as the kind 0, trusted, and a
+three-byte length.
 Each DER goes through `pkiRootsKeep`, so it is parsed, deduplicated and
 counted against `PKI_ROOTS_MAX_ROOTS` like a root read from a file, and
 `PKI_ROOTS_SYSTEM_STORE` (`<system store>`) is added to `sources` when the
@@ -137,9 +145,31 @@ of roots, not its method: Go hands the chain to `CertGetCertificateChain` and
 lets Windows decide, where here the store is a list of anchors and the path
 validator decides (PKI-R11).
 
-The twin declares `nishpki_store_read` with `declare function`, so a Windows
+On macOS step 2 finds `/etc/ssl/cert.pem`, and the roots of the Keychain's
+trust settings follow the files'. `nishpki_trust_read` in
+`runtime/runtime-keychain.c` walks the system, admin and user domains with
+`SecTrustSettingsCopyCertificates`, asks each for its settings, and writes one
+record for a certificate they trust or deny for TLS: a kind byte (0 trusted, 1
+denied), a three-byte big-endian length, and the DER. In the admin and user
+domains, a certificate whose settings neither trust nor deny it for TLS gets no
+record. In the system domain it is a trusted one, because macOS falls back
+there to the anchor it ships.
+
+A denied root is dropped wherever it was found, the files included.
+`PKI_ROOTS_SYSTEM_STORE` is in `sources` when the settings trust or deny any
+certificate.
+
+The unit and Apple's Security and CoreFoundation frameworks are linked into
+every macOS program that reaches `nish/crypto/pki-roots` or its host module,
+directly or through another module such as `nish/net/fetch`, even one that calls
+only `pkiLoadRoots`, and into no other. An archive built with `--lib static`
+carries the unit but cannot carry the frameworks, so the program that links it
+adds `-framework Security -framework CoreFoundation` itself.
+
+The Windows twin declares `nishpki_store_read` with `declare function`, so a Windows
 program that imports `nish/crypto/pki-roots` reports the `ffi` capability,
-which a dependency policy that refuses `ffi` refuses. Other targets compile
+which a dependency policy that refuses `ffi` refuses. So does the macOS twin,
+with `nishpki_trust_read`. Other targets compile
 `std/crypto/pki-roots-host.ts`, whose `pkiRootsHostStore` gives no
 certificate, and report no such grant.
 
@@ -200,7 +230,11 @@ Each of these counts one in `skipped` and loading moves on:
 - a block still open at the end of the file;
 - a file larger than `PKI_ROOTS_MAX_FILE_BYTES`;
 - an entry past `PKI_ROOTS_MAX_FILES`;
-- a certificate past `PKI_ROOTS_MAX_ROOTS`.
+- a certificate past `PKI_ROOTS_MAX_ROOTS`;
+- a certificate the macOS trust settings deny, each time one is found;
+- a macOS trust-settings domain that could not be listed, a certificate in one
+  whose DER could not be copied, and as a whole trust settings past 16 MiB or
+  that outgrow the second buffer.
 
 These cost nothing:
 
@@ -366,26 +400,141 @@ once with the bundles and directory passed on every target, the program
 exits 4 and names the planted files. CI's native run has no planted file, so
 there check 4 checks only that the load names the store alone.
 
-### PKI-R10 (Low, open): the Windows twin's bounds are untested
+### PKI-R10 (Low, open): the store readers' bounds are untested
 
 These hold by reading the code, and no check fails without them:
 
 - `nishpki_store_read` answers `-27` (`EFBIG`) without writing when the
   records pass 16 MiB (`NISHPKI_STORE_MAX`), and writes nothing when the
   buffer it is handed is smaller than the records.
-- `pkiRootsHostStore` keeps at most 4096 certificates, fills its buffer at
-  most twice (a store that grows between the sizing call and the fill gets
-  one more try at its new size) and gives none after that, and stops
-  splitting at a record whose length runs past the bytes written.
-- The twin's `SSL_CERT_DIR` separator is `;`, so a drive letter's `:` does
+- `nishpki_trust_read`, on macOS, has the same two rules, with its own cap
+  (`NISHPKI_TRUST_MAX`).
+- `nishpki_verdict`, on macOS, denies a certificate whose settings cannot be read,
+  one with a setting that is not a dictionary, and one with a result that is
+  not a number. A setting whose policy cannot be read counts if it denies and
+  not if it trusts. `security` writes no such setting.
+- `nishpki_verdict` ignores "trust root", as opposed to "trust as root", on a
+  certificate that is not self-issued. An empty list of settings means "trust
+  root", so it is ignored on such a certificate too.
+- `nishpki_verdict` lets a deny win over a trust in the same list of settings,
+  whichever comes first.
+- `nishpki_trust_read` writes a skip for a domain it cannot list and for a
+  certificate whose DER it cannot copy.
+- `nishpki_trust_read` reads the system and user domains as well as the admin
+  one, and trusts a certificate the system domain holds with no setting for TLS.
+  The checks set the admin domain alone: a change to the user's asks on the
+  screen, and the system's cannot be changed.
+- Each twin's `pkiRootsHostStore` fills its buffer at most twice (a store
+  that grew, or on macOS one larger than the first 1 MiB, gets one more try at
+  its new size) and gives no root after that.
+- The Windows twin's `SSL_CERT_DIR` separator is `;`, so a drive letter's `:` does
   not split a path.
-- The twin's `pkiRootsHostRegular` reads a path only when `fileOpen` opens
+- The Windows twin's `pkiRootsHostRegular` reads a path only when `fileOpen` opens
   it, and the runtime's Windows `nish_file_open` refuses any handle whose
   `GetFileType` is not `FILE_TYPE_DISK`: PKI-R2's rule, with the type taken
   from the open handle rather than a second call.
 
-A store large enough to reach the first two caps cannot be built under Wine
-in a test's time, and the windows section builds no FIFO or device to name.
+What the twins do with the bytes is tested: `pkiRootsRecords` is a module of
+its own, and the "records:" checks of `crypto_pki_roots_denied` cut its list
+short. A store large enough to reach the caps cannot be built under Wine or on
+a CI runner in a test's time, and the windows section builds no FIFO or device to name.
+
+### PKI-R7 (Low): the macOS Keychain is not read
+
+Fixed by WP75 S2.
+
+**Before.** On macOS the loader read one file, `/etc/ssl/cert.pem`, a static
+snapshot shipped with the OS. A root that an administrator, a configuration
+profile or a user had trusted in the Keychain was refused, and a root one of
+them had denied was still trusted.
+
+**After.** With `SSL_CERT_FILE` and `SSL_CERT_DIR` each unset or empty, the
+loader reads the file and then the system, admin and user trust settings,
+through `nishpki_trust_read` ("Where the roots come from" above). A root they
+trust for TLS is added, and a root any of them denies is left out even when
+the file holds it. The two sides are each kept to the safer reading:
+
+- A deny for TLS counts however it is narrowed: one made for a single
+  application, host name or key usage takes the root away from every use here.
+  A deny for another policy, such as mail, is ignored, as a trust for one is.
+- A trust counts only when nothing narrows it. One made for an application, a
+  host name or a key usage is ignored, because a list of roots has nowhere to
+  keep the condition. An ignored trust adds no root; it does not remove one the
+  file or another domain already gave.
+- A certificate that is not self-issued needs an explicit "trust as root".
+- Settings that cannot be read, or are malformed, count against the
+  certificate. No check covers this one (PKI-R10).
+
+**What is left.** When a domain cannot be listed or a certificate's DER cannot be
+copied, nothing says which roots were denied there. When the settings pass
+16 MiB, or outgrow the second buffer between the two reads, none of them is
+applied, in any domain. In each case the
+load goes on with the file's roots and counts a skip, so a root denied there
+stays trusted, as it was before this change. Failing the load instead would
+stop every TLS connection on a machine where they worked.
+
+**Tests.** CI's `macos-keychain` job runs the `keychain-roots` section on a
+Mac. It adds authorities of its own to the admin settings with `security
+add-trusted-cert` and dials a server under each. "keychain-roots: every server is
+answered when SSL_CERT_FILE holds the roots" first shows that nothing but the
+settings refuses one. No bundle on the machine holds
+the root of any authority the section makes, so a refused connection alone would
+not show that a deny removes one: each check also merges a file holding each root
+it dials with the settings, and says whether the root is kept. The checks that decide it:
+
+- "keychain-roots: neither root is trusted before a setting says so";
+- "keychain-roots: a root the admin settings trust is trusted";
+- "keychain-roots: a root the admin settings deny is not, and the other still
+  is": the denied one fails with `HTTP_E_CERTIFICATE`, and is dropped from the
+  file that holds it;
+- "keychain-roots: a root whose setting is removed is not trusted".
+
+One authority each, and one setting, for what narrows it:
+
+- "keychain-roots: a trust for the TLS policy counts";
+- "keychain-roots: a trust for one host name does not count, even for that
+  host", "keychain-roots: a trust for one application does not count" and
+  "keychain-roots: a trust for one key usage does not count": each fails if
+  its condition is not looked at;
+- "keychain-roots: a trust for the mail policy does not count" and
+  "keychain-roots: a deny for the mail policy does not count": both fail if every
+  policy is taken for TLS;
+- "keychain-roots: a deny for one host, application and key usage still
+  denies": it carries all three, so it fails if a deny is ignored for any of them;
+- "keychain-roots: a certificate another one signed counts when it is trusted as
+  a root": it fails if every certificate is taken for a self-issued one.
+
+The section takes back every setting and certificate it added, and checks that
+the admin settings then list what they did before.
+
+**One setting can stay.** On CI's Macs the removal that would leave the admin
+settings empty never returns, nor does importing an empty list over them, and
+the cause is not known. So where they were empty before, the check passes with
+one deny left behind, for a root the section made itself, if every removal of it
+was killed by its 20-second timeout. The run prints a NOTE that names it. Any
+other setting left, a certificate left, or a removal that fails in another way
+still fails the check. Those Macs are thrown away after the job, and the section
+runs only with `NISH_TRUST_SETTINGS_TEST=1`.
+
+`tests/link/crypto_pki_roots_denied` runs on every host. It holds the merge
+and the record reader to made-up stores: "a denied root in a file: roots", "a
+root both trusted and denied: roots", "a store that could not be read:
+skipped", and the "records:" checks for each malformed list.
+
+What the trust settings say and this loader still does not apply:
+
+- **Apple's partial distrust and per-root constraints.** Apple distrusts
+  certain roots for certificates issued after a date, and constrains others to
+  some names or uses. Those rules are in the OS's trust evaluation, not in the
+  settings.
+- **Revocation and Certificate Transparency**, which Apple's evaluation
+  applies and a list of anchors cannot carry.
+- **A deny on a certificate that is not in the list of roots**, such as an
+  intermediate or a server's own. A deny drops a certificate from the list,
+  including one that is there as "trust as root", and does nothing to one a
+  server sends. A program refuses such a key with `pkiDistrustSpki` (PKI-17).
+- **A trusted certificate the system does not list.** The reader sees what
+  `SecTrustSettingsCopyCertificates` answers and nothing else.
 
 ## Accepted
 
@@ -402,38 +551,6 @@ window the regular file could be swapped for a FIFO.
 Both need someone who can write the trust paths. By the threat model, that
 someone already decides what is trusted. Both would close with a builtin that
 opens a file once and answers its type and size from the open descriptor.
-
-### PKI-R7 (Low): the macOS Keychain is not read
-
-On macOS the trust store a platform client uses is the Keychain and its trust
-settings, read through Security.framework. The only file the loader reads
-there is `/etc/ssl/cert.pem`, the last bundle in the list. That file is a
-static snapshot shipped with the OS: it is not regenerated from the Keychain,
-and it misses all of the following:
-
-- **Roots added by an administrator or MDM.** A corporate CA that
-  `security add-trusted-cert` or a configuration profile installs is in the
-  System or login keychain, not in the file. A program loading roots this
-  way does not trust it, unless the operator exports it and names it with
-  `SSL_CERT_FILE`.
-- **Trust settings, never-trust among them.** A user or administrator can
-  mark a root never-trusted or restrict it to some uses. Those settings live
-  in the trust-settings domains and are not reflected in the file. A root the
-  machine's owner distrusted is still trusted here, unless the program
-  distrusts its key itself (`pkiDistrustSpki`, PKI-17).
-- **Apple's partial distrust and per-root constraints.** Apple distrusts
-  certain roots for certificates issued after a date, and constrains others
-  to some names or uses. These rules are in the OS's trust evaluation, not in
-  the certificate list. The file keeps such a root as an ordinary,
-  unconstrained root.
-- **Revocation and Certificate Transparency.** Keychain evaluation applies
-  Apple's revocation data and its CT policy. Neither applies to a root read
-  from the file, and both are beyond what a trust-anchor loader supplies.
-
-Reading the Keychain needs Security.framework, which the runtime does not
-link. Closing this gap is a separate stage. Until then, a macOS program that
-must honour the machine's trust settings sets `SSL_CERT_FILE` to an export it
-keeps current. The gap is also in the module's user-guide row.
 
 ### PKI-R8 (Low, fixed): the `skipped` count stops at a cap
 
@@ -466,8 +583,8 @@ it applied:
   when a chain first needs one, so a root the machine would trust on first
   use is missing until something has asked `CertGetCertificateChain` for it.
 
-The first two make the store wider than the machine's owner set it, like
-PKI-R7 on macOS; the third makes it narrower, which fails closed. Applying
+The first two make the store wider than the machine's owner set it, where on
+macOS a deny is applied (PKI-R7); the third makes it narrower, which fails closed. Applying
 them means letting Windows decide the chain, the method of Go's
 `root_windows.go`, which is a separate stage. A program that distrusts a root
 distrusts its key itself (`pkiDistrustSpki`, PKI-17), or names a bundle it
