@@ -1,6 +1,6 @@
 ---
 name: Pull requests test only what they changed
-overview: CI builds and runs a program only when its compiled output, its runtime or its test changed, instead of whenever a file it might read changed. The same plan removes the shared files parallel runs keep colliding on, and measures whether that is enough for ten times as many agents.
+overview: CI builds and runs a program only when its compiled output, its runtime or its test changed, instead of whenever a file it might read changed. Tests that do run share programs and reuse compiled C. The same plan removes the shared files parallel runs keep colliding on, and measures whether that is enough for ten times as many agents.
 priority: 420
 stages:
   - id: o1-unread-files
@@ -71,47 +71,62 @@ stages:
       - id: o4-gate
         content: Make ci-gate red when quick failed, was cancelled or was skipped — see Quick checks before the shards
         status: pending
-  - id: o5-run-moved-programs
+  - id: o5-shared-programs
+    title: A shared program for many tests
+    goal: Many small link tests build as one program and each still runs in a process of its own
+    verification: node tests/run.js link-groups
+    todos:
+      - id: o5-groups
+        content: Write tests/link-groups.js and the committed tests/link-groups.json, which say which tests share a program — see A shared program for many tests
+        status: pending
+      - id: o5-run
+        content: Build a group once and run it once per test behind a --share flag, off by default — see A shared program for many tests
+        status: pending
+      - id: o5-confirm
+        content: Rebuild and rerun a failing test alone and report that result — see A shared program for many tests
+        status: pending
+      - id: o5-section
+        content: Add the link-groups section, with a case for every kind of test that must stay alone — see A shared program for many tests
+        status: pending
+      - id: o5-measure
+        content: Record build time and results for every shareable test, alone and shared, in docs/ci-by-output.md — see A shared program for many tests
+        status: pending
+  - id: o6-run-moved-programs
     title: Run only the link programs that moved
     goal: A pull request builds and runs the link programs whose compiled output or runtime it changed, and no others
     verification: node tests/run.js link-results && node tests/run.js ci-scope
     todos:
-      - id: o5-select
+      - id: o6-select
         content: List the moved programs in the quick job and size the shards from that list — see Run only the link programs that moved
         status: pending
-      - id: o5-results
+      - id: o6-results
         content: Replace the input key in tests/link-results.js with the output key — see Run only the link programs that moved
         status: pending
-      - id: o5-fail-open
+      - id: o6-fail-open
         content: Run every selected program when the base compiler, the base tree or the list is missing, with a case for each — see Run only the link programs that moved
         status: pending
-      - id: o5-summary
+      - id: o6-summary
         content: Print how many programs were skipped and why in the job summary — see Run only the link programs that moved
         status: pending
-  - id: o6-section-trial
-    title: Try the same for whole sections
-    goal: A measured answer to whether output keys can also skip suite sections, which are most of the test time
-    verification: node tests/run.js section-outputs
+  - id: o7-build-cache
+    title: Keep compiled C between pull requests
+    goal: A pull request compiles only the C it changed in the two sections that spend their time on C
+    verification: node tests/run.js build-cache && node tests/run.js ci-scope
     todos:
-      - id: o6-record
-        content: Write scripts/section-outputs.mjs, which records every compile a section makes and replays it with two compilers — see Try the same for whole sections
+      - id: o7-room
+        content: Read how much of the repository cache allowance is in use and set the size limit from it — see Keep compiled C between pull requests
         status: pending
-      - id: o6-split
-        content: Measure how each section's time divides between compiling, clang and running — see Try the same for whole sections
+      - id: o7-stale
+        content: Add the build-cache section, which changes each input alone and requires a rebuild — see Keep compiled C between pull requests
         status: pending
-      - id: o6-replay
-        content: Replay 50 partial-run merges and the known section failures and record the decision in docs/ci-by-output.md — see Try the same for whole sections
+      - id: o7-restore
+        content: Restore the cache in ci.yml for the two sections and upload what the run added — see Keep compiled C between pull requests
         status: pending
-  - id: o7-skip-sections
-    title: Skip the sections whose output did not move
-    goal: A section runs only when a compile it makes or another file it reads changed, if the trial passed its bar
-    verification: node tests/run.js ci-scope && node tests/run.js section-reads
-    todos:
-      - id: o7-wire
-        content: Select sections from the recorded compiles in scripts/ci-scope.mjs, or close this stage with the trial's numbers — see Skip the sections whose output did not move
+      - id: o7-harvest
+        content: Add .github/workflows/build-cache.yml, which saves a merged pull request's additions on main — see Keep compiled C between pull requests
         status: pending
-      - id: o7-cases
-        content: Add a case per kept reason to run, each failing without its rule — see Skip the sections whose output did not move
+      - id: o7-never
+        content: Keep forks, the Release PR and every release workflow away from it, with a case for each — see Keep compiled C between pull requests
         status: pending
   - id: o8-time-budget
     title: A time budget for the suite
@@ -216,7 +231,7 @@ From 21 to 28 December, 311 pull requests merged. Each cost about 12 hours of ma
 CI chooses tests by **input**: a section or program runs when a file it might read changed. That over-selects in two ways:
 
 - **A stray file runs everything.** `scripts/ci-scope.mjs`, run on 28 December over the files of all 93 merges since the 26th, picks 6.1 of 9 shards on average, and the whole suite for 35 of them. In most of the 35 the cause was a document, a specification or a test-data file that no section is recorded as reading. Leaving such files out brings the average to 4.5 shards (o1).
-- **A source file selects by what it might reach.** The golden cases and the compiler's core sections run for any change to `src/`. A change to `std/` or `runtime/` selects every link program that could reach it: 332 for `nish/png`, 210 for `builder()`. A change to `src/` alone selects almost no link program: they are left to `nish-cmp` and to the Release PR (o3, o5 and o7).
+- **A source file selects by what it might reach.** The golden cases and the compiler's core sections run for any change to `src/`. A change to `std/` or `runtime/` selects every link program that could reach it: 332 for `nish/png`, 210 for `builder()`. A change to `src/` alone selects almost no link program: they are left to `nish-cmp` and to the Release PR (o3 and o6).
 
 The compiler is deterministic, so CI can ask a better question: **did this program's compiled output change?** If the new compiler writes the same bytes as the old one, and the runtime, link recipe and test files are the same, building and running the program again cannot tell us anything new.
 
@@ -243,14 +258,15 @@ The replay ignored the checkout's path, which the compiler puts in some module f
 
 The present cache of link results, [tests/link-results.js](../../tests/link-results.js), keys on the compiler's own bytes. It reused 0 of 9,502 programs across 45 sampled shard summaries.
 
-Link programs are the easy part, though. Skipping them saves most on `std/` and `runtime/` changes, and on `src/` changes it adds safety rather than speed, because the few that moved now run. They are about 10% of the test time in a run that skips some shards. The rest is suite **sections**, such as `selfHosting` and `sqliteObjects`. Whether output keys can skip those is not yet known, so this plan measures it (o6) before building it (o7).
+A program that does have to run can also cost less. Two trials on 28 December measured that: many tests sharing one program (o5), and keeping compiled C between runs (o7). A full suite is about 8,200 s of recorded test time. Sharing would save about 6 minutes of CPU in it, and the cache about 11. Both help, and both are small beside running fewer tests and failing sooner (o1, o2, o4 and o6).
 
 Parallel runs also collide on files. 46% of pairs of pull requests open together shared a file, and [docs/security/README.md](../../docs/security/README.md) is one of the files most often in the way, mostly for its running totals.
 
 ## Approach
 
-- **Compile everything, run what moved.** Emitting a program took about 27 ms in a small sample, against about 1.1 s to build it.
-- **The base commit is the reference.** Once o5 is in, every move is run on the pull request that makes it. A move merged before o5 is covered by the Release PR's full run. Two pull requests that are each fine and break together are not caught, exactly as today; the Release PR's full run is what catches them.
+- **Compile everything, run what moved.** Over 66 random link programs in the profile the suite uses, writing the LLVM output took 20% of the time, building the program from it 37% and running it 42%. The run time is nearly all in a few network tests: the medians are 34, 182 and 1 ms. Comparing the output skips the other 80%.
+- **Then make what runs cheaper.** Tests that must run only because the runtime moved share programs, and C that did not change is not compiled again.
+- **The base commit is the reference.** Once o6 is in, every move is run on the pull request that makes it. A move merged before o6 is covered by the Release PR's full run. Two pull requests that are each fine and break together are not caught, exactly as today; the Release PR's full run is what catches them.
 - **When in doubt, run.** A missing base, an unreadable list or an unknown file means the program runs.
 - **Prove it before relying on it.** o3 replays real past failures and is not finished while one would have been missed.
 - **Capacity comes last.** The target is about 2 machine-hours per merge. Ten times the merges at that cost is still about 900 hours a day, so more machines may be needed as well. That is the owner's decision in o14.
@@ -259,19 +275,19 @@ Order, with at most four stages at once:
 
 ```mermaid
 flowchart LR
-  o1 --> o2 --> o4 --> o5 --> o7 --> o9 --> o14
-  o3 --> o5
-  o3 --> o6 --> o7
+  o1 --> o2 --> o4 --> o6 --> o7 --> o9 --> o14
+  o5 --> o4
+  o3 --> o6
+  o11 --> o7
   o7 --> o8 --> o14
   o10 --> o14
-  o11 --> o14
   o12 --> o14
   o13 --> o14
 ```
 
 **Shared (append-only):** `tests/run.js`, `DEALT_SECTIONS` in `tests/suite/harness.js`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/ci-by-output.md`. A stage adds only its own section's lines, or its own heading in `docs/ci-by-output.md`, and names them on a `Registered in:` line. The first stage to need `docs/ci-by-output.md` creates it. o8 owns `tests/shard-costs.json` outright, because it rewrites the rows; it runs late enough that no other stage of this plan is adding one.
 
-**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, and open pull request #4257 edits `scripts/ci-scope.mjs`. Do not run a stage of theirs that owns `ci.yml` beside o2, o4, o5, o7 or o9. Merge #4257 first if it is ready.
+**Other plans that touch the same files.** [ci-and-test-health](ci-and-test-health.plan.md) s2 (issue #1466), [wp79-windows-target](wp79-windows-target.plan.md) and [wp94-llvm21](wp94-llvm21.plan.md) also edit `ci.yml`, and open pull request #4257 edits `scripts/ci-scope.mjs`. Do not run a stage of theirs that owns `ci.yml` beside o2, o4, o6, o7 or o9. Merge #4257 first if it is ready.
 
 **Waiting for the owner.** A pull request that needs the owner's yes and has not had it at the 24-hour deadline stays open with its checks green. The run closes out, names it in its report, and a later run resumes from it. Stages that depend on it wait; the others do not.
 
@@ -316,7 +332,7 @@ Today every pull request is compared with the last release, so a gap left by one
 
 **Owns:** `tests/output-key.js` (new), `scripts/output-moved.mjs` (new), `tests/suite/output-key.js` (new)
 
-`outputKey(tree, compiler, program)` answers a hash of:
+`outputKey(tree, compiler, program)` answers two hashes. `output` covers the first item below, and `link` covers the rest. A program has moved when either differs:
 
 - every file the compiler writes for the program, its diagnostics and its exit status, compiled with the program's own flags and **once for each target it is run on**;
 - the program's own directory and every sibling `tests/link` directory it imports from (`linkDirsOf`);
@@ -325,22 +341,22 @@ Today every pull request is compared with the last release, so a gap left by one
 - `scripts/build.sh`, the flags and the `NISH_*` variables that script reads;
 - the harness files that judge a link program (`harnessFiles`), read from the same tree.
 
-**What the key cannot see.** Both sides are computed on one machine, so a change to the toolchain or to how CI sets it up moves no key. o5 handles that by running everything selected for such a change.
+**What the key cannot see.** Both sides are computed on one machine, so a change to the toolchain or to how CI sets it up moves no key. o6 handles that by running everything selected for such a change.
 
 Rules:
 
 - **Checkout paths are removed first.** The same tree compiled at two paths gave different module file names for 2 of 113 programs. A case compiles one tree at two paths and requires equal keys.
 - **A program is never given a key** when it is a refusal, is in `LINK_READ_LATER`, reads a checkout file through a path built at run time, or is on the flaky list. No key means it runs. `keepable` in `tests/link-results.js` holds most of this rule already: import it and do not copy it.
 - **The flaky list is new.** The suite records no flaky programs today. Keep a short list in `tests/output-key.js`, one reason per name, filled from the replay below.
-- `scripts/output-moved.mjs --base <tree> --base-compiler <path>` prints the programs whose key differs or is missing, as a list `tests/run.js --links` accepts.
+- `scripts/output-moved.mjs --base <tree> --base-compiler <path>` prints the programs whose key differs or is missing, as a list `tests/run.js --links` accepts. With `--json` it also says which of the two hashes moved.
 
 **The proof.** Replay 30 merges from December, at least ten each touching `src/`, `std/` and `runtime/`. Then take every link-program failure in the failed CI runs of the last month, and check that the failing program is in the moved list of that commit. One miss is a missing input: add it and replay again. A failure caused by a flake goes on the flaky list, and one caused by the machine is listed as such. If a class of miss cannot be keyed, its programs get no key.
 
-If fewer than half the programs can be given a key, or a replayed `src/` merge moves more than half on median, stop. Record that, and close o5, because the saving is not there.
+If fewer than half the programs can be given a key, or a replayed `src/` merge moves more than half on median, stop. Record that, and close o6, because the saving is not there.
 
 ## Quick checks before the shards
 
-**Depends on:** o2-compare-with-base.
+**Depends on:** o2-compare-with-base, o5-shared-programs.
 
 **Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/suite/harness.js`
 
@@ -354,9 +370,37 @@ By hand count, about 29 of 45 sampled `test` failures were bookkeeping or pinned
 - A section runs in `quick` or in a shard, never both and never neither, and a case holds that.
 - `ci-gate` treats a skipped `quick` as red unless `scope` selected none of its sections.
 
+## A shared program for many tests
+
+**Depends on:** nothing.
+
+**Owns:** `tests/link-groups.js` (new), `tests/link-groups.json` (new), `tests/suite/link-groups.js` (new), `tests/suite/link.js`, `tests/suite/harness.js`
+
+Every link test is built as its own program, and each build compiles and links its own copy of the library. A trial on 28 December built 740 of the 2,347 tests both ways, on 4 cores:
+
+| | Alone | Shared, 54 programs |
+| --- | --- | --- |
+| CPU to build | about 540 s | 176 s with nothing cached, 113 s with nish's module cache |
+| CPU to run | the same | 155 s |
+| Right answer | 740 | 738 |
+
+The two wrong ones must stay alone: `net_outbound` restarts itself, and `sqlite_link` reports a build setting that a threaded neighbour changes.
+
+- **One process per test.** The shared program takes the test's name as its argument and runs that test alone. Calling the tests one after another in one process let them change each other's answers.
+- **How a group is built.** Copy each member's directory, and every sibling directory it imports from, to `build/test/link-groups/<group>/`. Rename each exported `main` to `case_<test>`, because only the entry module may export `main`. Write a `main.ts` that picks one by `process.argv[1]`. It is built with `--profile debug --allow-panics`, as a single test is.
+- **What may share.** A plain synchronous `main`, and no side file but `expected.out`, `expected.code` and `expected.stderr`. These stay alone: a refusal, a test with flags, packages or its own pinned IR, one that names `process.exit`, `process.argv`, `setRawMode`, `readStdin` or `/proc/self/exe`, one in `LINK_READ_LATER`, `LINK_SERIAL` or `SPEED_LINK`, one with a `strict` file, and the two above. Exported names must be unique in a program, so two tests that export the same function or class, directly or through what they import, go in different groups.
+- **Groups are fixed.** `tests/link-groups.json` lists them, at most 60 tests each, which is the size the trial used. `node tests/link-groups.js --propose` adds new tests to groups with room and never moves an old one, so a new test changes one group. A test in no group builds alone, so adding a test needs no edit here. A check fails when a listed test may no longer share.
+- **Off unless asked.** `tests/run.js --share a,b,c` names the tests that may share in this run. Only the named members of a group are compiled into its program, and only when at least 5 are named; fewer build alone. Random sets of 5, 10, 25 and 60 tests took 13.6, 12.6, 16.7 and 66.1 s of CPU alone, and 8.0, 9.0, 9.0 and 27.7 s shared. Everything else, a local run included, builds alone.
+- **A failure is confirmed alone.** Build that test by itself, run it, and report that result. If only the shared build fails, the test fails with both outputs shown, because one of the two builds is wrong.
+- `llvm-as`, `opt -passes=verify` and the `--emit-panics` compile run once per group, over the shared program's modules.
+
+**What sharing does not test.** The compiler optimises across a whole program, so a library file can compile differently in a shared one. In a sample of 60 tests, 57 of 145 compiled library files existed only in the programs built alone. So sharing is only for tests whose own compiled output did not change (o6), and the Release PR and the `ci:full` label build every test alone.
+
+If the full set gives more than 1% wrong answers, or saves less than half the build time, stop and close the stage with the numbers. o6 then runs without `--share`.
+
 ## Run only the link programs that moved
 
-**Depends on:** o3-output-key, o4-quick-checks.
+**Depends on:** o3-output-key, o4-quick-checks. o4 brings in o5.
 
 **Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/link-results.js`, `tests/suite/harness.js`, `tests/suite/link.js`
 
@@ -364,51 +408,49 @@ This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull re
 
 - `quick` builds the base compiler and the new one and runs `scripts/output-moved.mjs` over every link program.
 - **The moved list replaces the link programs `scope` selects.** What runs is each program whose key differs from the base commit's, plus each program with no key that `scope` would have selected. Sections and golden cases are still chosen by `scope`.
+- **Tests that moved only by their `link` hash may share a program.** They are passed to `tests/run.js --share` (o5). A test whose compiled output moved, or that has no key, is built alone, because its own output is what changed. `scripts/ci-scope.mjs` deals the members of one group to one shard.
 - The size of that list, compared with the base only, decides how many shards start.
 - **Earlier runs are a bonus inside a shard.** Their records are saved per shard (`link-results-2-…-shard<n>-…`), so `quick` cannot see them all. A shard skips a program whose key already passed in an earlier run of the same pull request. `tests/link-results.js` restores and saves those records now; its key becomes the output key, and its format number goes up.
 - The `llvm-as` and `opt -passes=verify` checks depend only on the output, so they are skipped with the program.
 - These ignore the keys:
   - the Release PR and the `ci:full` label, which run the whole suite as now;
   - a run where the base compiler fails to build, or the list is missing: every program `scope` selects runs;
-  - a change to what sets up or judges the comparison: `.github/workflows/ci.yml`, `.github/actions/**`, `scripts/fetch-seed.sh`, `scripts/build.sh`, `package-lock.json`, `tests/suite/harness.js`, `tests/link-results.js`, `tests/output-key.js` or `scripts/output-moved.mjs`: every link program runs.
+  - a change to what sets up or judges the comparison: `.github/workflows/ci.yml`, `.github/actions/**`, `scripts/fetch-seed.sh`, `scripts/build.sh`, `package-lock.json`, `tests/suite/harness.js`, `tests/link-results.js`, `tests/link-groups.js`, `tests/output-key.js` or `scripts/output-moved.mjs`: every link program runs.
 
   Each has a case that fails without it.
 - The summary prints programs run, skipped for the base, skipped for an earlier run, and given no key.
 - If compiling both sides pushes `quick` past 8 minutes, move the comparison to its own job beside `quick`, and have `test` need both.
 
-## Try the same for whole sections
+## Keep compiled C between pull requests
 
-**Depends on:** o3-output-key.
+**Depends on:** o6-run-moved-programs, o11-security-index.
 
-**Owns:** `scripts/section-outputs.mjs` (new), `tests/suite/section-outputs.js` (new)
+**Owns:** `.github/workflows/ci.yml`, `.github/workflows/build-cache.yml` (new), `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/suite/build-cache.js` (new), `tests/suite/clang-cache.js` (new), `tests/suite/sqlite.js`, `tests/suite/runtime.js`, `docs/security/supply-chain.md`
 
-Sections are most of the test time, so this decides how far the idea goes. Nothing in CI changes here.
+This stage's workflow and `ci-scope.mjs` edits wait for the owner on the pull request, unless a `**Pre-approved:**` line here says otherwise.
 
-`scripts/section-reads.mjs` already runs a section under `strace` and records what it opens. Record as well each `nish` process the section starts: its arguments, its directory and the content of any source the section generated. To replay, run those same compiles with the base and new compilers. A section can be skipped when all their outputs match and none of its other read files changed.
+Two sections spend almost all their time compiling C, mostly C the pull request did not change. A trial on 28 December ran four commits in a row with a cache keyed by content:
 
-Measure, for the 20 sections that cost most:
+| Section | First commit, CPU | Next three commits, CPU |
+| --- | --- | --- |
+| `sqliteObjects` | 492 s | 50, 56 and 52 s |
+| `runtimeChecks` | 203 s | 35, 39 and 37 s |
 
-1. how their time divides between compiling, `clang` and running;
-2. the share of section minutes that would have been skipped over 50 merges that ran part of the suite;
-3. whether any known section failure of the last month would have been missed.
+Those times are from a small cache written for the trial, with other work on the machine. The hit counts are exact: 773 of the C compiles in `runtimeChecks` and 150 in `sqliteObjects` were reused.
 
-**The bar:** build o7 only if at least 30% of those minutes are skipped and no failure is missed. Also measure the simpler alternative, reusing `clang` output by content. If it saves more, say so and give o7 that shape. Write the numbers and the answer in `docs/ci-by-output.md`.
+- **Use `ccache`,** installed through `.github/actions/apt-install`. `NISH_TEST_CLANG_CACHE=<directory>` turns it on. `tests/suite/clang-cache.js` then puts links named `clang`, `clang++` and `clang-18` in front of `PATH` when one of these two sections starts, and takes them off when it ends. Sections run one after another, so no other section sees them; a case holds that. Other sections gained a quarter or less, and `cliChecks` checks how the compiler calls clang, so none of them use it.
+- **What makes an entry stale.** `ccache` keys on the preprocessed source, the flags and, with `CCACHE_COMPILERCHECK=content`, the compiler's own bytes. The cache's name also carries the runner image and the installed clang and libc package versions. The `build-cache` section changes each of these alone and requires a rebuild: a source, a header, a header in a directory named with `#`, `$` and a blank, one named with a backslash, a flag and the compiler. The home-made cache in the trial gave a stale answer for such a directory, which is why this stage does not write its own.
+- **How a pull request gets it.** GitHub lets a pull request read caches saved by its own branch or by `main`. So a pull request restores from `main` and saves nothing there or in its own scope. Its run uploads what it added as an artifact, and on a push to `main` the new workflow finds the merged pull request's last green run on its final commit, downloads that artifact and saves it on `main`. It checks out, builds and tests nothing. It needs `actions: read`, `pull-requests: read` and `contents: read`, on that job alone. With no artifact it does nothing.
+- **Who may add to it.** Only a branch in this repository whose pull request merged. A fork's run uploads nothing, and the workflow checks the run's head repository again.
+- **Who never reads it.** The Release PR, the `ci:full` label, `release.yml` and `rebuild.yml` compile everything. Each has a case that fails without it.
+- **Room.** The repository's caches share 10 GB, and GitHub drops the least recently used. Read the present use first. Cap the store at 300 MB and keep the newest entry on `main`. If there is no room for two, stop and ask the owner.
+- `docs/security/supply-chain.md` gets the new workflow in its scope, and a finding row for who can write to this cache.
 
-## Skip the sections whose output did not move
-
-**Depends on:** o5-run-moved-programs, o6-section-trial.
-
-**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `scripts/section-reads.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/suite/harness.js`
-
-If the trial missed its bar, close this stage as not planned with the numbers. That is a finished stage.
-
-Otherwise a section runs when a compile it makes gives different output, when another file it reads changed, when its own code changed, or when its row is untraced. Each reason has a case that fails without it. Timing and benchmark sections (`bench`, `cryptoBench`, `performance`) keep today's rule, because their answer is a measurement.
-
-This stage's `ci.yml` and `ci-scope.mjs` edits wait for the owner on the pull request.
+Afterwards, compare both sections' CI time over ten runs before and after. Remove the cache if they do not at least halve.
 
 ## A time budget for the suite
 
-**Depends on:** o7-skip-sections.
+**Depends on:** o7-build-cache.
 
 **Owns:** `tests/suite-budget.js` (new), `tests/suite/suite-budget.js` (new), `tests/suite/harness.js`, `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `.claude/testing.md`
 
@@ -421,7 +463,7 @@ Minutes per shard rose from 16.0 to 19.7 in a week.
 
 ## Two shards on one machine
 
-**Depends on:** o7-skip-sections.
+**Depends on:** o7-build-cache.
 
 **Owns:** `tests/beside.js` (new), `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`
 
@@ -495,11 +537,12 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 
 ## Decisions
 
-- **Full suite on `main`:** only on the Release PR. No scheduled run. Issue #4329 stays the owner's.
+- **Full suite on `main`:** only on the Release PR. No scheduled run. The new job on `main` (o7) saves a cache and runs no tests. Issue #4329 stays the owner's.
 - **Merge queue and organization:** decided after CI is cheaper, in o14.
 - **Security totals:** taken off the page.
 - **Agent rules:** a separate plan in `amritk/ai`.
 - **Quick checks:** the shards and `nish-cmp` wait for them, with a limit of about 8 minutes.
+- **Shared test programs and a build cache:** the owner asked for both to be tried. Both were measured, and are built as o5 and o7.
 - **Two shards per machine:** measured first, with the bar above.
 - **CI edits merged without a further yes:** only those on the `**Pre-approved:**` lines, and only after a separate reviewer confirms the diff holds nothing else.
 - **Time budget:** fails unless the same pull request raises it. No approval needed.
@@ -512,6 +555,7 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 - A documentation-only pull request, and one that adds only a link program, start no shard they do not need.
 - A pull request that changes `std/` or `runtime/` builds and runs only the link programs that moved, plus those with no key.
 - A pull request that changes `src/` runs every link program it moved, where today it runs almost none.
+- A pull request that changes one runtime C file compiles that file and what includes it in `sqliteObjects` and `runtimeChecks`, not all of it.
 - A pull request is never red because of output an earlier merge moved.
 - The replay in `docs/ci-by-output.md` shows no past failure that the new selection would have missed.
 - The median machine time per merge is recorded beside the 12-hour baseline. The target is 2 hours; missing it is reported, not hidden.
@@ -519,6 +563,8 @@ A plan that adds diagnostics carries a body line such as `**Reserves codes:** NL
 ## Out of scope
 
 - Running CI on an agent's own machine. The owner removed that on 27 December.
+- Skipping whole suite sections by comparing output. The build cache gets most of that for the two dearest C sections, with less to go wrong.
+- Sharing a program between the tests inside other sections, such as `stdPanics`. It has not been tried.
 - Deleting tests, or lowering any coverage or lint bar.
 - Changes to the workflow skills, which are in `amritk/ai`.
 - Issues #4003 and #3742 (shard 1 near its limit) and #1466 (the critical path). o8 refreshes the numbers they need.
