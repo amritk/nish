@@ -501,6 +501,53 @@ export const promiseArgument = (annotation: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
+/** The global type a C struct passed or returned by value is written with (WP99 S5). */
+const BY_VALUE: string = "ByValue"
+
+/** `ByValue<T>` anywhere but the whole type of a C function's parameter or result. */
+const BY_VALUE_PLACE_MESSAGE: string =
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
+
+/** `ByValue` with other than one C struct. */
+export const BY_VALUE_FORM_MESSAGE: string =
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
+
+/**
+ * The type argument list of `annotation` when it is the global `ByValue<…>`,
+ * or `null`. A generic class or alias a program declares or imports under the
+ * name keeps its meaning.
+ */
+export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
+  if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
+    return null
+  }
+  const args = annotation.children[0]
+  if (
+    args.kind !== NodeKind.List ||
+    ctx.program.alias(BY_VALUE) !== null ||
+    ctx.program.structTemplate(BY_VALUE) !== null ||
+    ctx.program.importNamed(BY_VALUE) !== null
+  ) {
+    return null
+  }
+  return args
+}
+
+/**
+ * The C struct `args`, the arguments of a `ByValue<…>`, names, or `T_ERROR`
+ * with the refusal reported at `annotation`.
+ */
+export const resolveByValue = (args: Node, annotation: Node, ctx: CheckContext): i32 => {
+  if (args.children.length !== 1) {
+    return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+  }
+  const type = resolveType(args.children[0], ctx)
+  if (type === T_ERROR || layoutClass(ctx.program, ctx.table, type) !== null) {
+    return type
+  }
+  return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+}
+
 /** A named type, with or without type arguments. */
 const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   const name = node.text
@@ -618,6 +665,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === "Promise") {
       return ctx.errorType(node, PROMISE_HERE_MESSAGE)
     }
+    if (name === BY_VALUE) {
+      return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+    }
     return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
   }
 
@@ -717,6 +767,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Promise") {
     return ctx.errorType(node, PROMISE_HERE_MESSAGE)
+  }
+  if (name === BY_VALUE) {
+    return ctx.errorType(node, BY_VALUE_FORM_MESSAGE)
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)

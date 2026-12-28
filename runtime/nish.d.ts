@@ -6514,6 +6514,27 @@ declare interface CPtr {
 declare interface CAddress extends CPtr {}
 
 /**
+ * `ByValue<T>`: a C struct a `declare function` takes or returns by value
+ * (docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+ * It is written only as the whole type of a parameter or of the result, and a
+ * plain `T` there stays C's `struct T *`.
+ *
+ * ```ts
+ * declare class Point {
+ *   x: f64;
+ *   y: f64;
+ * }
+ * declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+ * ```
+ *
+ * The call copies the fields both ways. C gets its own copy of an argument, so
+ * nothing it writes reaches the caller, and a result is a new object the
+ * program owns. The compiler passes the copy the way the target's C compiler
+ * does, in registers or on the stack.
+ */
+type ByValue<T> = T;
+
+/**
  * `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a
  * node), passed to and from a host module's functions as the small integer the
  * page's table keys it by (docs/LANGUAGE.md -> Host modules). It is an `i32` in

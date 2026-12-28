@@ -19,10 +19,13 @@ import { rejectStoredMask } from "../features/simd/simd"
 import { hostTypeProblem } from "../features/module-storage/host"
 import {
   ASYNC_RETURN_MESSAGE,
+  BY_VALUE_FORM_MESSAGE,
+  byValueArguments,
   promiseArgument,
   deferExportedLayout,
   deferForeignLayout,
   rejectForeignPointer,
+  resolveByValue,
   resolveType,
 } from "./annotations"
 import { annotationSpelling } from "./arrays"
@@ -161,7 +164,13 @@ export const collectParams = (
         }
       }
     }
-    const type = untypedDefault || annotation.text === COUNTED_BY ? T_ERROR : resolveType(annotation, ctx)
+    const lent: Node | null = foreign && !ctx.source.host ? byValueArguments(annotation, ctx) : null
+    let type = T_ERROR
+    if (lent !== null) {
+      type = resolveByValue(lent, annotation, ctx)
+    } else if (!untypedDefault && annotation.text !== COUNTED_BY) {
+      type = resolveType(annotation, ctx)
+    }
     if (counted !== "" && type !== T_ERROR && !isForeignBuffer(ctx.table, type)) {
       ctx.error(annotation, COUNTED_BY_FORM_MESSAGE)
     }
@@ -203,6 +212,12 @@ export const collectParams = (
       } else {
         deferExportedLayout(ctx, type, where, param.children[1])
       }
+    }
+    if (lent !== null) {
+      if (isCompatOptional(ctx, param)) {
+        ctx.error(annotation, BY_VALUE_FORM_MESSAGE)
+      }
+      sig.byValueParams.push(sig.paramNames.length)
     }
     if (isCompatOptional(ctx, param)) {
       collectOptional(ctx, sig, param, type)
@@ -631,13 +646,17 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
       sig.returnSpelling = annotationSpelling(ctx, true, answer)
     }
   } else {
-    sig.returnType = resolveType(returnAnnotation, ctx)
+    const copied: Node | null = foreign && !ctx.source.host ? byValueArguments(returnAnnotation, ctx) : null
+    sig.byValueResult = copied !== null
+    sig.returnType =
+      copied !== null ? resolveByValue(copied, returnAnnotation, ctx) : resolveType(returnAnnotation, ctx)
     sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
   }
   if (foreign && ctx.source.host) {
     checkHostSignature(ctx, sig, decl, name)
   } else if (foreign) {
     checkForeignSignature(ctx, sig, decl, name)
+    agreeByValue(ctx, sig, decl.children[0])
   } else {
     // WP27 S2: a foreign pointer never crosses a boundary this compiler
     // describes. `--emit-header`, `--emit-dts` and `--emit-napi` all render an
@@ -970,12 +989,16 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
     // and `Name | null` answers `null` for `NULL` the way `CPtr | null` does.
     return
   }
+  if (sig.byValueResult) {
+    return
+  }
   if (layoutClass(ctx.program, ctx.table, ctx.table.stripNull(sig.returnType)) !== null) {
-    // S4.1: C returning a struct by value, or a pointer into memory it owns,
-    // has no owner on this side; S4.2's `readStruct` copies one out of a `CPtr`.
+    // S4.1: the bare class is a pointer into memory C owns, which has no owner
+    // on this side; S4.2's `readStruct` copies one out of a `CPtr`, and WP99
+    // S5's `ByValue<T>` names a struct C returns by value.
     ctx.error(
       decl.children[2],
-      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and a C struct is only lent to C by pointer: take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
+      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and C keeps the memory behind a pointer it returns: write \`ByValue<${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}>\` for a C function that returns the struct itself, or take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
     )
   } else if (ctx.table.isRanged(sig.returnType)) {
     refuseForeignRange(ctx, decl.children[2], name, "returns", sig.returnType)
@@ -1016,6 +1039,39 @@ const refuseMixedRun = (
     at,
     `Parameter \`${sig.paramNames[i]}\` of \`declare function ${name}\` is ${ctx.table.typeName(sig.paramTypes[i])} in a run that \`${first}\` opened as ${ctx.table.typeName(elem)}[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first`
   )
+}
+
+/**
+ * WP99 S5: holds a second declaration of one C function to the first on what
+ * crosses by value. `src/driver/compilation.ts` compares the types, which are
+ * the same `T` whether C takes the struct or a pointer to it, so a pair that
+ * differs only here would link and pass one of the two wrongly.
+ */
+const agreeByValue = (ctx: CheckContext, sig: FunctionSig, at: Node): void => {
+  const shape = byValueShape(sig)
+  const table = ctx.table
+  const seen = table.byValueFunctions.get(sig.name, -1)
+  if (seen < 0 || seen >= table.byValueShapes.length) {
+    table.byValueFunctions.set(sig.name, table.byValueShapes.length)
+    table.byValueShapes.push(shape)
+  } else if (table.byValueShapes[seen] !== shape) {
+    ctx.error(
+      at,
+      `C function \`${sig.name}\` passes ${shape} by value here and ${table.byValueShapes[seen]} in another declaration; C has one namespace, so every \`declare function\` of one name must agree on its parameter and return types`
+    )
+  }
+}
+
+/** What `sig` passes by value, for `agreeByValue`'s message: `parameter 1, the result`, or `nothing`. */
+const byValueShape = (sig: FunctionSig): string => {
+  const parts: string[] = []
+  for (const index of sig.byValueParams) {
+    parts.push(`parameter ${index + 1}`)
+  }
+  if (sig.byValueResult) {
+    parts.push("the result")
+  }
+  return parts.length === 0 ? "nothing" : parts.join(", ")
 }
 
 /** The type name a buffer's count is named with (WP66 S5). */

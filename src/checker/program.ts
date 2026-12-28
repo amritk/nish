@@ -260,6 +260,14 @@ export class FunctionSig {
   countedBuffers: i32[]
   countedNames: string[]
   /**
+   * WP99 S5: the positions of a `declare function`'s parameters written
+   * `ByValue<T>`, and whether its result is. `paramTypes` and `returnType` keep
+   * the plain `T`, so a caller is checked as if C took the pointer; only what
+   * crosses the call differs (`src/codegen/c-abi.ts`).
+   */
+  byValueParams: i32[]
+  byValueResult: boolean
+  /**
    * The position of a final rest parameter `...xs: T[]`, or -1. A call
    * gathers the arguments from there on into one array literal
    * (`gatherRest` in `src/checker/declarations.ts`), so from the checker on
@@ -406,6 +414,16 @@ export class FunctionSig {
     return (this.decl.flags & FLAG_FOREIGN) !== 0
   }
 
+  /** Whether the struct argument at `index` crosses by value (WP99 S5). */
+  passesByValue(index: i32): boolean {
+    return this.byValueParams.indexOf(index) !== -1
+  }
+
+  /** Whether a struct crosses the call by value in either direction (WP99 S5). */
+  crossesByValue(): boolean {
+    return this.byValueResult || this.byValueParams.length > 0
+  }
+
   /** Whether the compiler wrote this to switch over a set: a reference's dispatcher (WP51) or a `Dyn<I>`'s (WP60). */
   isDispatcher(): boolean {
     return this.dispatcher || this.dynDispatcher
@@ -481,6 +499,8 @@ export class FunctionSig {
     this.defaults = []
     this.countedBuffers = []
     this.countedNames = []
+    this.byValueParams = []
+    this.byValueResult = false
     this.restIndex = -1
     this.window = []
     this.windowCount = -1

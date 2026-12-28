@@ -75,7 +75,7 @@ export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
 }
 
 /** `%struct.<symbol>` without the trailing `*`. */
-const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
+export const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
 
 /** Address of `field` inside the object `receiver` (a `%struct.X*` value). */
 export const structFieldPointer = (
@@ -761,6 +761,17 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const info of rootClosureStructs(emitter)) {
     infos.push(info)
   }
+  // WP99 S5: a struct a C function takes or returns by value is named by its
+  // body, which an importer of the function has nothing else to ask for.
+  for (const sig of emitter.program.functions) {
+    noteByValue(emitter, infos, sig)
+  }
+  for (const imp of emitter.program.imports) {
+    const sig = imp.sig
+    if (sig !== null) {
+      noteByValue(emitter, infos, sig)
+    }
+  }
   let at = 0
   while (at < infos.length) {
     const info = infos[at]
@@ -826,6 +837,16 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
     lines.push("%union.tagged = type { i32 }")
   }
   return lines
+}
+
+/** Adds the classes `sig` passes or returns by value to `infos`. */
+const noteByValue = (emitter: Emitter, infos: StructInfo[], sig: FunctionSig): void => {
+  for (const index of sig.byValueParams) {
+    infos.push(structInfoOf(emitter, sig.paramTypes[index]))
+  }
+  if (sig.byValueResult) {
+    infos.push(structInfoOf(emitter, sig.returnType))
+  }
 }
 
 /**
