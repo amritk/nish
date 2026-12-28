@@ -43854,6 +43854,26 @@
         "tests/page-c/**"
       ]
     },
+    "pageJolt": {
+      "files": [
+        "examples/jolt-page/*.mjs",
+        "examples/jolt-page/*.ts",
+        "examples/jolt-page/jolt.c",
+        "examples/jolt-page/jolt.h",
+        "examples/jolt-page/jolt.overrides.json",
+        "examples/jolt-page/one-thread/**",
+        "examples/jolt-page/package.json",
+        "package.json",
+        "runtime/page-libc.c",
+        "runtime/page-libc/*.h",
+        "runtime/page-libc/check.mjs",
+        "runtime/runtime-wasm.c",
+        "runtime/wasm-memories.mjs",
+        "scripts/build.sh",
+        "std/math.ts",
+        "tests/page-jolt/edges.ts"
+      ]
+    },
     "pageSizes": {
       "files": [
         "package.json",
