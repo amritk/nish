@@ -78,7 +78,7 @@ const time = (buffer: TextBuffer, cursor: Selection, line: i32): i64 => {
 }
 
 export const main = (): i32 => {
-  const n: i32 = 1000 // bench:n
+  const n: i32 = 100 // bench:n
   const buffer = opened()
   const cursor = new Selection()
   const last = buffer.lineCount() - 1
