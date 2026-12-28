@@ -144,7 +144,9 @@ const GFX_APP_WINDOW_SAMPLES: i32 = 16 [exported]
 const GFX_APP_WINDOW_DEPTH: i32 = 17 [exported]
 const GFX_APP_WINDOW_SRGB: i32 = 18 [exported]
 const GFX_APP_STEP_AT: i32 = 19 [exported]
-const GFX_APP: f64[] = new Array<f64>(20) [exported]
+const GFX_APP_KEEP_AWAKE: i32 = 20 [exported]
+const GFX_APP_LANDSCAPE: i32 = 21 [exported]
+const GFX_APP: f64[] = new Array<f64>(22) [exported]
 struct FrameClock (class) size=48 align=8 exported
   field stepsPerSecond: f64 index=0 offset=0 readonly
   field accumulator: f64 index=1 offset=8
