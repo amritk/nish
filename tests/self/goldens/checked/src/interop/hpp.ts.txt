@@ -30,6 +30,15 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @borrowedNames$arrow1
+function map<CppParam, string, (p) => ...>(xs: readonly CppParam[], f: void): string[] -> @nish.map$$CppParam$str$fn.14.heading$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: heading$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (p) => ... -> @heading$arrow0
 function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.17.paramNames$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow paramNames$arrow0
@@ -4412,9 +4421,10 @@ import guardStem from "./abi" -> function @guardStem
 import headerEnums from "./abi" -> function @headerEnums
 import headerHandles from "./abi" -> function @headerHandles
 import headerLayouts from "./abi" -> function @headerLayouts
+import HeaderRecord from "./abi" -> struct HeaderRecord
 import isCKeyword from "./abi" -> function @isCKeyword
 import isIncludedName from "./abi" -> function @isIncludedName
-import POS_PARAM from "./abi" -> const POS_PARAM
+import paramCTypes from "./abi" -> function @paramCTypes
 import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
 import sigNameNode from "./abi" -> function @sigNameNode
@@ -4452,6 +4462,10 @@ struct Crossing (class) size=24 align=8
   field before: string index=1 offset=8
   field after: string index=2 offset=16
   constructor -> @Crossing.constructor
+struct CppParam (class) size=16 align=8
+  field name: string index=0 offset=0
+  field way: Crossing index=1 offset=8
+  constructor -> @CppParam.constructor
 struct GlobalName (class) size=32 align=8
   field unit: ModuleUnit index=0 offset=0
   field at: Node index=1 offset=8
@@ -4501,28 +4515,28 @@ function generateHpp(compilation: Compilation, fns: ExternalFunction[], outFile:
   callee +7:5 resolvePath -> @resolvePath
   local +9:9 lines: string[] (const)
   callee +10:14 banner -> @banner
-  callee +47:3 pushAll -> @pushAll
-  callee +47:18 support -> @support
-  callee +51:3 pushAll -> @pushAll
-  callee +51:18 borrowedNames -> @borrowedNames
-  callee +54:5 pushAll -> @pushAll
-  callee +56:7 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.18.generateHpp$arrow0
-  callee +56:35 cStructName -> @cStructName
-  local +59:14 h: HeaderRecord (const)
-  callee +60:5 pushAll -> @pushAll
-  callee +60:20 handleClass -> @handleClass
-  local +63:7 lastPath: string (let)
-  local +64:7 anyModule: boolean (let)
-  local +65:14 fn: ExternalFunction (const)
-  callee +73:18 tsSignatureLine -> @tsSignatureLine
-  callee +76:9 cPrototype -> @cPrototype
-  callee +77:18 tsSignatureLine -> @tsSignatureLine
-  local +80:11 owner: StructInfo | null (const)
-  callee +82:18 tsSignatureLine -> @tsSignatureLine
-  callee +85:16 tsSignatureLine -> @tsSignatureLine
-  callee +85:57 elementNotes -> @elementNotes
-  callee +86:5 pushAll -> @pushAll
-  callee +86:20 wrapper -> @wrapper
+  callee +50:3 pushAll -> @pushAll
+  callee +50:18 support -> @support
+  callee +54:3 pushAll -> @pushAll
+  callee +54:18 borrowedNames -> @borrowedNames
+  callee +57:5 pushAll -> @pushAll
+  callee +59:7 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.18.generateHpp$arrow0
+  callee +59:35 cStructName -> @cStructName
+  local +62:14 h: HeaderRecord (const)
+  callee +63:5 pushAll -> @pushAll
+  callee +63:20 handleClass -> @handleClass
+  local +66:7 lastPath: string (let)
+  local +67:7 anyModule: boolean (let)
+  local +68:14 fn: ExternalFunction (const)
+  callee +76:18 tsSignatureLine -> @tsSignatureLine
+  callee +79:9 cPrototype -> @cPrototype
+  callee +80:18 tsSignatureLine -> @tsSignatureLine
+  local +83:11 owner: StructInfo | null (const)
+  callee +85:18 tsSignatureLine -> @tsSignatureLine
+  callee +88:16 tsSignatureLine -> @tsSignatureLine
+  callee +88:57 elementNotes -> @elementNotes
+  callee +89:5 pushAll -> @pushAll
+  callee +89:20 wrapper -> @wrapper
 function borrowedNames(compilation: Compilation, fns: ExternalFunction[]): string[] -> @borrowedNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerLayouts
@@ -4582,14 +4596,14 @@ function handleClass(table: TypeTable, fns: ExternalFunction[], info: StructInfo
   callee +1:30 handleFreeSymbol -> @handleFreeSymbol
   local +2:9 raw: string (const)
   local +3:9 lines: string[] (const)
-  local +28:9 methods: string[] (const)
-  local +29:14 fn: ExternalFunction (const)
-  local +30:11 owner: StructInfo | null (const)
-  callee +30:19 methodOwner -> @methodOwner
-  callee +31:59 declaredInC -> @declaredInC
-  callee +32:25 heading -> @heading
-  callee +32:51 memberName -> @memberName
-  callee +37:5 pushAll -> @pushAll
+  local +26:9 methods: string[] (const)
+  local +27:14 fn: ExternalFunction (const)
+  local +28:11 owner: StructInfo | null (const)
+  callee +28:19 methodOwner -> @methodOwner
+  callee +29:59 declaredInC -> @declaredInC
+  callee +30:25 heading -> @heading
+  callee +30:51 memberName -> @memberName
+  callee +35:5 pushAll -> @pushAll
 function methodOwner(fn: ExternalFunction): StructInfo | null -> @methodOwner
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -4630,13 +4644,19 @@ function memberName(fn: ExternalFunction, className: string): string -> @memberN
   callee +21:7 StringSet.add -> @StringSet.add
   callee +21:17 ownName -> @ownName
   callee +24:10 freeName -> @freeName
-function heading(table: TypeTable, fn: ExternalFunction, space: string, name: string): string -> @heading
+function CppParam.constructor(this: CppParam, name: string, way: Crossing): void -> @CppParam.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: name way
+  pointer this: size=16 writesThrough=true captured=false
+  pointer way: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function cppParams(table: TypeTable, fn: ExternalFunction, space: string): CppParam[] -> @cppParams
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: space
-  calls: goingIn methodOwner nish_alloc_struct nish_array_grow nish_str_at nish_str_concat paramCTypes paramNames returned spaceAfter
-  pointer table: size=248 writesThrough=false captured=false passedTo=paramCTypes#0 goingIn#0 returned#0
-  pointer fn: size=32 writesThrough=false captured=false passedTo=methodOwner#0 paramCTypes#1 goingIn#1 returned#1
-  stackSites=1 stackLocals=1
+  calls: CppParam.constructor goingIn methodOwner nish_alloc_struct nish_array_grow paramCTypes paramNames
+  pointer table: size=248 writesThrough=false captured=false passedTo=paramCTypes#0 goingIn#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=methodOwner#0 paramCTypes#1 goingIn#1
+  stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig (const)
   local +1:9 method: boolean (const)
   callee +1:18 methodOwner -> @methodOwner
@@ -4644,70 +4664,80 @@ function heading(table: TypeTable, fn: ExternalFunction, space: string, name: st
   callee +2:17 paramCTypes -> @paramCTypes
   local +3:9 names: string[] (const)
   callee +3:17 paramNames -> @paramNames
-  local +4:9 params: string[] (const)
+  local +4:9 out: CppParam[] (const)
   local +5:7 i: i32 (let)
-  local +7:11 param: string (const)
-  local +10:13 t: string (const)
-  callee +10:17 goingIn -> @goingIn
-  callee +11:49 spaceAfter -> @spaceAfter
-  local +15:9 ret: string (const)
-  callee +15:15 returned -> @returned
-  callee +16:19 spaceAfter -> @spaceAfter
+  callee +8:16 new CppParam -> @CppParam.constructor
+  callee +8:39 goingIn -> @goingIn
+function heading(table: TypeTable, fn: ExternalFunction, space: string, name: string): string -> @heading
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: space
+  calls: cppParams methodOwner nish.map$$CppParam$str$fn.14.heading$arrow0 nish_alloc_struct nish_str_concat returned spaceAfter
+  pointer table: size=248 writesThrough=false captured=false passedTo=cppParams#0 returned#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=cppParams#1 returned#1 methodOwner#0
+  stackSites=0 stackLocals=0
+  local +0:9 params: string[] (const)
+  callee +0:18 map<CppParam, string, (p) => ...> -> @nish.map$$CppParam$str$fn.14.heading$arrow0
+  callee +0:18 cppParams -> @cppParams
+  local +1:11 t: string (const)
+  callee +2:42 spaceAfter -> @spaceAfter
+  local +4:9 ret: string (const)
+  callee +4:15 returned -> @returned
+  callee +5:19 spaceAfter -> @spaceAfter
+  callee +5:66 methodOwner -> @methodOwner
 function wrapper(table: TypeTable, fn: ExternalFunction, space: string): string[] -> @wrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: space
-  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.resultByValue cFieldType cFunctionName cStructName cType comingOut goingIn heading memberName methodOwner nish_alloc_struct nish_array_grow nish_str_concat paramCTypes paramNames returned
-  pointer table: size=248 writesThrough=false captured=false passedTo=paramCTypes#0 goingIn#0 heading#0 TypeTable.kindOf#0 comingOut#0 cType#0 TypeTable.resultByValue#0 returned#0 comingOut#0 TypeTable.errOf#0 cFieldType#0 TypeTable.errOf#0 TypeTable.okOf#0 comingOut#0 TypeTable.okOf#0 cFieldType#0 TypeTable.okOf#0
-  pointer fn: size=32 writesThrough=false captured=false passedTo=methodOwner#0 paramCTypes#1 goingIn#1 memberName#0 heading#1 comingOut#1 returned#1 comingOut#1 comingOut#1
+  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.resultByValue armOut cFunctionName cStructName cType comingOut cppParams heading memberName methodOwner nish_alloc_struct nish_array_grow nish_str_concat returned
+  pointer table: size=248 writesThrough=false captured=false passedTo=cppParams#0 heading#0 TypeTable.kindOf#0 comingOut#0 cType#0 TypeTable.resultByValue#0 returned#0 armOut#0 TypeTable.errOf#0 TypeTable.okOf#0 armOut#0 TypeTable.okOf#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=methodOwner#0 cppParams#1 memberName#0 heading#1 comingOut#1 returned#1 armOut#1 armOut#1
   stackSites=1 stackLocals=1
   local +0:9 sig: FunctionSig (const)
   local +1:9 owner: StructInfo | null (const)
   callee +1:17 methodOwner -> @methodOwner
   local +2:9 ident: string (const)
   callee +2:17 cFunctionName -> @cFunctionName
-  local +3:9 types: string[] (const)
-  callee +3:17 paramCTypes -> @paramCTypes
-  local +4:9 names: string[] (const)
-  callee +4:17 paramNames -> @paramNames
-  local +5:9 args: string[] (const)
-  local +6:7 i: i32 (let)
-  local +8:11 param: string (const)
-  local +12:13 way: Crossing (const)
-  callee +12:19 goingIn -> @goingIn
-  local +17:9 call: string (const)
-  local +18:9 className: string (const)
-  callee +18:43 cStructName -> @cStructName
-  local +19:9 name: string (const)
-  callee +19:58 memberName -> @memberName
-  local +20:9 lines: string[] (const)
-  callee +21:24 heading -> @heading
-  local +22:9 t: i32 (const)
-  callee +23:7 TypeTable.kindOf -> @TypeTable.kindOf
-  local +24:11 way: Crossing (const)
-  callee +24:17 comingOut -> @comingOut
-  callee +24:41 cType -> @cType
-  local +29:9 word: boolean (const)
-  callee +29:16 TypeTable.resultByValue -> @TypeTable.resultByValue
-  local +30:9 read: string (const)
-  local +31:9 whole: string (const)
-  callee +31:17 returned -> @returned
-  local +32:9 bad: Crossing (const)
-  callee +32:15 comingOut -> @comingOut
-  callee +32:36 TypeTable.errOf -> @TypeTable.errOf
-  callee +32:52 cFieldType -> @cFieldType
-  callee +32:70 TypeTable.errOf -> @TypeTable.errOf
-  callee +37:7 TypeTable.okOf -> @TypeTable.okOf
-  local +40:11 good: Crossing (const)
-  callee +40:18 comingOut -> @comingOut
-  callee +40:39 TypeTable.okOf -> @TypeTable.okOf
-  callee +40:54 cFieldType -> @cFieldType
-  callee +40:72 TypeTable.okOf -> @TypeTable.okOf
+  local +3:9 args: string[] (const)
+  local +7:14 p: CppParam (const)
+  callee +7:19 cppParams -> @cppParams
+  local +10:9 call: string (const)
+  local +11:9 className: string (const)
+  callee +11:43 cStructName -> @cStructName
+  local +12:9 name: string (const)
+  callee +12:58 memberName -> @memberName
+  local +13:9 lines: string[] (const)
+  callee +14:24 heading -> @heading
+  local +15:9 t: i32 (const)
+  callee +16:7 TypeTable.kindOf -> @TypeTable.kindOf
+  local +17:11 way: Crossing (const)
+  callee +17:17 comingOut -> @comingOut
+  callee +17:41 cType -> @cType
+  local +22:9 word: boolean (const)
+  callee +22:16 TypeTable.resultByValue -> @TypeTable.resultByValue
+  local +23:9 read: string (const)
+  local +24:9 whole: string (const)
+  callee +24:17 returned -> @returned
+  local +25:9 bad: Crossing (const)
+  callee +25:15 armOut -> @armOut
+  callee +25:33 TypeTable.errOf -> @TypeTable.errOf
+  callee +30:7 TypeTable.okOf -> @TypeTable.okOf
+  local +33:11 good: Crossing (const)
+  callee +33:18 armOut -> @armOut
+  callee +33:36 TypeTable.okOf -> @TypeTable.okOf
+function armOut(table: TypeTable, fn: ExternalFunction, t: i32, space: string): Crossing -> @armOut
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: space t
+  calls: cFieldType comingOut
+  pointer table: size=248 writesThrough=false captured=false passedTo=comingOut#0 cFieldType#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=comingOut#1
+  stackSites=0 stackLocals=0
+  callee +0:3 comingOut -> @comingOut
+  callee +0:27 cFieldType -> @cFieldType
 function returned(table: TypeTable, fn: ExternalFunction, space: string): string -> @returned
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: space
-  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf cFieldType cType comingOut nish_str_concat
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 comingOut#0 cType#0 TypeTable.okOf#0 TypeTable.errOf#0 comingOut#0 cFieldType#0 comingOut#0 cFieldType#0
-  pointer fn: size=32 writesThrough=false captured=false passedTo=comingOut#1 comingOut#1 comingOut#1
+  calls: TypeTable.errOf TypeTable.kindOf TypeTable.okOf armOut cType comingOut nish_str_concat
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 comingOut#0 cType#0 TypeTable.okOf#0 TypeTable.errOf#0 armOut#0 armOut#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=comingOut#1 armOut#1 armOut#1
   stackSites=0 stackLocals=0
   local +0:9 t: i32 (const)
   callee +1:7 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4718,22 +4748,9 @@ function returned(table: TypeTable, fn: ExternalFunction, space: string): string
   local +5:9 err: i32 (const)
   callee +5:15 TypeTable.errOf -> @TypeTable.errOf
   local +6:9 good: string (const)
-  callee +6:41 comingOut -> @comingOut
-  callee +6:66 cFieldType -> @cFieldType
+  callee +6:41 armOut -> @armOut
   local +7:9 bad: string (const)
-  callee +7:15 comingOut -> @comingOut
-  callee +7:41 cFieldType -> @cFieldType
-function paramCTypes(table: TypeTable, fn: ExternalFunction): string[] -> @paramCTypes
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.has cType nish_array_grow
-  pointer table: size=248 writesThrough=false captured=false passedTo=cType#0
-  pointer fn: size=32 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 sig: FunctionSig (const)
-  local +1:9 types: string[] (const)
-  local +2:7 i: i32 (let)
-  callee +4:16 cType -> @cType
-  callee +4:59 StringSet.has -> @StringSet.has
+  callee +7:15 armOut -> @armOut
 function paramNames(names: string[], types: string[]): string[] -> @paramNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.add StringSet.constructor cNamesBeside nish.map$str$str$fn.17.paramNames$arrow0
@@ -4749,10 +4766,17 @@ function paramNames(names: string[], types: string[]): string[] -> @paramNames
   callee +5:10 map<string, string, (name) => ...> -> @nish.map$str$str$fn.17.paramNames$arrow0
   callee +5:41 isLibraryMacro -> @isLibraryMacro
   callee +5:64 freeName -> @freeName
+function converted(maybe: boolean, cpp: string, helper: string): Crossing -> @converted
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: cpp
+  calls: Crossing.constructor nish_alloc_struct nish_str_concat
+  stackSites=0 stackLocals=0
+  callee +0:7 new Crossing -> @Crossing.constructor
+  callee +1:7 new Crossing -> @Crossing.constructor
 function goingIn(table: TypeTable, fn: ExternalFunction, t: i32, c: string, space: string): Crossing -> @goingIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: c t
-  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName cppElementOf handleIn nish_alloc_struct nish_str_concat qualified
+  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName converted cppElementOf handleIn nish_alloc_struct nish_str_concat qualified
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isNullable#0 handleIn#0 cppElementOf#0
   pointer fn: size=32 writesThrough=false captured=false passedTo=handleIn#1
   stackSites=0 stackLocals=0
@@ -4766,18 +4790,16 @@ function goingIn(table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
   callee +4:39 cStructName -> @cStructName
   callee +6:9 new Crossing -> @Crossing.constructor
   callee +7:9 new Crossing -> @Crossing.constructor
-  callee +11:9 new Crossing -> @Crossing.constructor
-  callee +12:9 new Crossing -> @Crossing.constructor
-  local +14:9 elem: string (const)
-  callee +14:16 cppElementOf -> @cppElementOf
-  callee +17:9 new Crossing -> @Crossing.constructor
-  callee +18:9 new Crossing -> @Crossing.constructor
-  callee +20:10 new Crossing -> @Crossing.constructor
-  callee +20:23 qualified -> @qualified
+  callee +10:12 converted -> @converted
+  local +13:9 elem: string (const)
+  callee +13:16 cppElementOf -> @cppElementOf
+  callee +15:12 converted -> @converted
+  callee +17:10 new Crossing -> @Crossing.constructor
+  callee +17:23 qualified -> @qualified
 function comingOut(table: TypeTable, fn: ExternalFunction, t: i32, c: string, space: string): Crossing -> @comingOut
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: c t
-  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName cppElementOf handleIn nish_alloc_struct nish_str_concat qualified
+  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName converted cppElementOf handleIn nish_alloc_struct nish_str_concat qualified
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isNullable#0 handleIn#0 cppElementOf#0
   pointer fn: size=32 writesThrough=false captured=false passedTo=handleIn#1
   stackSites=0 stackLocals=0
@@ -4790,14 +4812,12 @@ function comingOut(table: TypeTable, fn: ExternalFunction, t: i32, c: string, sp
   local +4:11 name: string (const)
   callee +4:33 cStructName -> @cStructName
   callee +5:12 new Crossing -> @Crossing.constructor
-  callee +9:9 new Crossing -> @Crossing.constructor
-  callee +10:9 new Crossing -> @Crossing.constructor
-  local +12:9 elem: string (const)
-  callee +12:16 cppElementOf -> @cppElementOf
-  callee +15:9 new Crossing -> @Crossing.constructor
-  callee +16:9 new Crossing -> @Crossing.constructor
-  callee +18:10 new Crossing -> @Crossing.constructor
-  callee +18:23 qualified -> @qualified
+  callee +8:12 converted -> @converted
+  local +10:9 elem: string (const)
+  callee +10:16 cppElementOf -> @cppElementOf
+  callee +12:12 converted -> @converted
+  callee +14:10 new Crossing -> @Crossing.constructor
+  callee +14:23 qualified -> @qualified
 function handleIn(table: TypeTable, fn: ExternalFunction, t: i32): StructInfo | null -> @handleIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
@@ -4833,9 +4853,15 @@ function isLibraryMacro(name: string): boolean -> @isLibraryMacro
   callee +0:7 lowerMacros -> @lowerMacros
   local +3:7 i: i32 (let)
   local +5:11 c: i32 (const)
-function isCppIdentifierByte(c: i32): boolean -> @isCppIdentifierByte
+function isCppLetter(c: i32): boolean -> @isCppLetter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function isCppIdentifierByte(c: i32): boolean -> @isCppIdentifierByte
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: c
+  calls: isCppLetter
+  stackSites=0 stackLocals=0
+  callee +0:3 isCppLetter -> @isCppLetter
 function isCppIdentifier(name: string): boolean -> @isCppIdentifier
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isCppIdentifierByte
@@ -4845,28 +4871,27 @@ function isCppIdentifier(name: string): boolean -> @isCppIdentifier
 function namespaceName(outFile: string): string -> @namespaceName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: outFile
-  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename isCKeyword isCReservedSymbol isCppIdentifierByte isLibraryMacro isLibraryName nish_str_concat nish_str_eq platformNames stripHeaderSuffix
+  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename isCKeyword isCReservedSymbol isCppIdentifierByte isCppLetter isLibraryMacro isLibraryName nish_str_concat nish_str_eq platformNames stripHeaderSuffix
   stackSites=1 stackLocals=1
   local +0:9 stem: string (const)
   callee +0:16 stripHeaderSuffix -> @stripHeaderSuffix
   callee +0:34 basename -> @basename
   local +1:9 out: StringBuilder (const)
   callee +1:15 new StringBuilder -> @StringBuilder.constructor
-  local +3:9 first: i32 (const)
-  callee +5:6 isCppIdentifierByte -> @isCppIdentifierByte
-  callee +9:5 StringBuilder.add -> @StringBuilder.add
-  local +11:7 i: i32 (let)
-  local +13:11 c: i32 (const)
-  callee +14:5 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +14:17 isCppIdentifierByte -> @isCppIdentifierByte
-  local +17:9 name: string (const)
-  callee +17:16 StringBuilder.toText -> @StringBuilder.toText
-  local +18:9 taken: boolean (const)
-  callee +19:5 isCKeyword -> @isCKeyword
-  callee +20:5 isLibraryName -> @isLibraryName
-  callee +21:5 isLibraryMacro -> @isLibraryMacro
-  callee +22:5 platformNames -> @platformNames
-  callee +23:5 isCReservedSymbol -> @isCReservedSymbol
+  callee +3:29 isCppLetter -> @isCppLetter
+  callee +4:5 StringBuilder.add -> @StringBuilder.add
+  local +6:7 i: i32 (let)
+  local +8:11 c: i32 (const)
+  callee +9:5 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +9:17 isCppIdentifierByte -> @isCppIdentifierByte
+  local +12:9 name: string (const)
+  callee +12:16 StringBuilder.toText -> @StringBuilder.toText
+  local +13:9 taken: boolean (const)
+  callee +14:5 isCKeyword -> @isCKeyword
+  callee +15:5 isLibraryName -> @isLibraryName
+  callee +16:5 isLibraryMacro -> @isLibraryMacro
+  callee +17:5 platformNames -> @platformNames
+  callee +18:5 isCReservedSymbol -> @isCReservedSymbol
 function isLibraryName(name: string): boolean -> @isLibraryName
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: name
@@ -4885,26 +4910,27 @@ function acceptsHpp(compilation: Compilation, fns: ExternalFunction[]): boolean 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via globalNames
   calls: DiagnosticSink.report basename globalNames headerHandles isLibraryName isWrapperMember namespaceName nish_panic_index nish_str_at nish_str_concat nish_str_eq
-  pointer compilation: size=344 writesThrough=true captured=true passedTo=globalNames#0 headerHandles#0
-  pointer fns: size=0 writesThrough=false captured=false passedTo=globalNames#1 headerHandles#1
+  pointer compilation: size=344 writesThrough=true captured=true passedTo=headerHandles#0 globalNames#0
+  pointer fns: size=0 writesThrough=false captured=false passedTo=headerHandles#1 globalNames#1
   stackSites=0 stackLocals=0
   local +0:9 file: string (const)
   callee +0:16 basename -> @basename
   local +1:9 space: string (const)
   callee +1:17 namespaceName -> @namespaceName
-  local +2:7 ok: boolean (let)
-  local +3:14 g: GlobalName (const)
-  callee +3:19 globalNames -> @globalNames
-  local +4:9 why: string (let)
-  local +5:9 fix: string (let)
-  callee +9:48 isLibraryName -> @isLibraryName
-  callee +14:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +18:14 h: HeaderRecord (const)
-  callee +18:19 headerHandles -> @headerHandles
-  local +19:11 at: Node (const)
-  callee +20:9 isWrapperMember -> @isWrapperMember
-  local +21:13 why: string (const)
-  callee +22:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +2:9 handles: HeaderRecord[] (const)
+  callee +2:19 headerHandles -> @headerHandles
+  local +3:7 ok: boolean (let)
+  local +4:14 g: GlobalName (const)
+  callee +4:19 globalNames -> @globalNames
+  local +5:9 why: string (let)
+  local +6:9 fix: string (let)
+  callee +10:48 isLibraryName -> @isLibraryName
+  callee +15:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +19:14 h: HeaderRecord (const)
+  local +20:11 at: Node (const)
+  callee +21:9 isWrapperMember -> @isWrapperMember
+  local +22:13 why: string (const)
+  callee +23:7 DiagnosticSink.report -> @DiagnosticSink.report
 function isWrapperMember(symbol: string): boolean -> @isWrapperMember
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: symbol
@@ -4912,13 +4938,14 @@ function isWrapperMember(symbol: string): boolean -> @isWrapperMember
   stackSites=0 stackLocals=0
   callee +0:54 handleMembers -> @handleMembers
   callee +0:78 cStructName -> @cStructName
-function globalNames(compilation: Compilation, fns: ExternalFunction[]): GlobalName[] -> @globalNames
+function globalNames(compilation: Compilation, fns: ExternalFunction[], handles: HeaderRecord[]): GlobalName[] -> @globalNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerLayouts
   escaping: compilation
-  calls: GlobalName.constructor StringSet.add StringSet.constructor StringSet.has cEnumMember cEnumName cStructName headerEnums headerHandles headerLayouts nish.filter$$ExternalFunction$fn.18.globalNames$arrow0 nish.map$$ExternalFunction$str$fn.18.globalNames$arrow1 nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat sigNameNode
-  pointer compilation: size=344 writesThrough=true captured=true passedTo=headerLayouts#0 headerHandles#0 headerEnums#0
-  pointer fns: size=0 writesThrough=false captured=false passedTo=nish.filter$$ExternalFunction$fn.18.globalNames$arrow0#0 headerHandles#1 headerEnums#1
+  calls: GlobalName.constructor StringSet.add StringSet.constructor StringSet.has cEnumMember cEnumName cStructName headerEnums headerLayouts nish.filter$$ExternalFunction$fn.18.globalNames$arrow0 nish.map$$ExternalFunction$str$fn.18.globalNames$arrow1 nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat sigNameNode
+  pointer compilation: size=344 writesThrough=true captured=true passedTo=headerLayouts#0 headerEnums#0
+  pointer fns: size=0 writesThrough=false captured=false passedTo=nish.filter$$ExternalFunction$fn.18.globalNames$arrow0#0 headerEnums#1
+  pointer handles: size=0 writesThrough=true captured=false passedTo=nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2#0
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
   local +1:9 out: GlobalName[] (const)
@@ -4942,24 +4969,22 @@ function globalNames(compilation: Compilation, fns: ExternalFunction[]): GlobalN
   callee +17:59 StringSet.has -> @StringSet.has
   callee +20:16 new GlobalName -> @GlobalName.constructor
   callee +20:60 cStructName -> @cStructName
-  local +23:9 handles: HeaderRecord[] (const)
-  callee +23:19 headerHandles -> @headerHandles
-  local +24:9 frees: string[] (const)
-  callee +24:17 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2
-  callee +24:36 cFunctionName -> @cFunctionName
-  callee +24:50 handleFreeSymbol -> @handleFreeSymbol
-  local +27:11 h: HeaderRecord (const)
-  callee +28:14 new GlobalName -> @GlobalName.constructor
-  local +31:14 e: HeaderEnum (const)
-  callee +31:19 headerEnums -> @headerEnums
-  local +32:11 at: Node (const)
-  local +33:11 name: string (const)
-  callee +33:18 cEnumName -> @cEnumName
-  callee +34:14 new GlobalName -> @GlobalName.constructor
-  local +35:16 member: string (const)
-  local +36:13 ident: string (const)
-  callee +36:21 cEnumMember -> @cEnumMember
-  callee +37:16 new GlobalName -> @GlobalName.constructor
+  local +23:9 frees: string[] (const)
+  callee +23:17 map<HeaderRecord, string, (h) => ...> -> @nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2
+  callee +23:36 cFunctionName -> @cFunctionName
+  callee +23:50 handleFreeSymbol -> @handleFreeSymbol
+  local +26:11 h: HeaderRecord (const)
+  callee +27:14 new GlobalName -> @GlobalName.constructor
+  local +30:14 e: HeaderEnum (const)
+  callee +30:19 headerEnums -> @headerEnums
+  local +31:11 at: Node (const)
+  local +32:11 name: string (const)
+  callee +32:18 cEnumName -> @cEnumName
+  callee +33:14 new GlobalName -> @GlobalName.constructor
+  local +34:16 member: string (const)
+  local +35:13 ident: string (const)
+  callee +35:21 cEnumMember -> @cEnumMember
+  callee +36:16 new GlobalName -> @GlobalName.constructor
 function (h) => ...(h: HeaderRecord): string -> @generateHpp$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cStructName nish_str_concat
@@ -4979,6 +5004,13 @@ function (fn) => ...(fn: ExternalFunction): string -> @borrowedNames$arrow1
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:44 cFunctionName -> @cFunctionName
+function (p) => ...(p: CppParam): string -> @heading$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_concat spaceAfter
+  pointer p: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 t: string (const)
+  callee +1:42 spaceAfter -> @spaceAfter
 function (name) => ...(name: string, taken: StringSet): string -> @paramNames$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via freeName

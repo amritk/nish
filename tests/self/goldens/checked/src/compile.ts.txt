@@ -1916,6 +1916,15 @@ function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunctio
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (fn) => ... -> @borrowedNames$arrow1
+function map<CppParam, string, (p) => ...>(xs: readonly CppParam[], f: void): string[] -> @nish.map$$CppParam$str$fn.14.heading$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: heading$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (p) => ... -> @heading$arrow0
 function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.17.paramNames$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow paramNames$arrow0
@@ -14168,10 +14177,10 @@ import ALLOW_PANICS_FLAG from "./driver/options" -> const ALLOW_PANICS_FLAG
 import DENY_MISUSE_FLAG from "./driver/options" -> const DENY_MISUSE_FLAG
 import Options from "./driver/options" -> struct Options
 import packageDirOf from "./driver/packages" -> function @packageDirOf
+import basename from "./support/paths" -> function @basename
 import basenameWithout from "./support/paths" -> function @basenameWithout
 import dirname from "./support/paths" -> function @dirname
 import joinPath from "./support/paths" -> function @joinPath
-import normalizePath from "./support/paths" -> function @normalizePath
 import relativePath from "./support/paths" -> function @relativePath
 import hexOfI64 from "./support/strings" -> function @hexOfI64
 import jsonQuote from "./support/strings" -> function @jsonQuote
@@ -14631,7 +14640,7 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.loadAll Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsHpp acceptsSidecars anyCallsSqlite astText basenameWithout buildsPageModule cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass headerSymbols helpHint internalErrorFor isCheckout isFreestandingWasmBuild isProfile joinPath libraryProblem linkArguments linkPlace linkProgram linksPageModule makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write normalizePath pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.loadAll Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsHpp acceptsSidecars anyCallsSqlite astText basenameWithout buildsPageModule cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass headerSymbols helpHint internalErrorFor isCheckout isFreestandingWasmBuild isProfile joinPath libraryProblem linkArguments linkPlace linkProgram linksPageModule makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write outputPlace pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
   stackSites=13 stackLocals=9
   callee +0:19 usageText -> @usageText
   callee +8:67 realPath -> @realPath
@@ -14719,8 +14728,8 @@ function commandMain(): i32 -> @commandMain
   local +691:11 problem: string (const)
   callee +691:21 libraryProblem -> @libraryProblem
   local +699:9 problem: string (let)
-  callee +702:16 normalizePath -> @normalizePath
-  callee +702:48 normalizePath -> @normalizePath
+  callee +702:16 outputPlace -> @outputPlace
+  callee +702:46 outputPlace -> @outputPlace
   local +714:9 refused: string (let)
   local +729:13 napi: string (const)
   local +740:11 triple: string (let)
@@ -14893,6 +14902,19 @@ function distrustOf(dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
   stackSites=0 stackLocals=0
   local +0:9 probe: string[] (const)
   local +9:9 status: i32 (const)
+function outputPlace(path: string): string -> @outputPlace
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via realPath
+  escaping: path
+  calls: basename dirname joinPath nish_str_eq outputPlace realPath
+  stackSites=1 stackLocals=0
+  local +0:9 real: string | null (const)
+  callee +0:16 realPath -> @realPath
+  local +4:9 dir: string (const)
+  callee +4:15 dirname -> @dirname
+  callee +5:32 joinPath -> @joinPath
+  callee +5:42 outputPlace -> @outputPlace
+  callee +5:60 basename -> @basename
 function packageRootCandidates(): string[] -> @packageRootCandidates
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via programOnPath
