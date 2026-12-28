@@ -415,7 +415,7 @@ Types a text in place of the selection. One bracket or quote is more than itself
 
 - with something selected, it goes around that, which stays selected;
 - before the same closing bracket or quote, it only moves the cursor past it, unless a
-  backslash is before a quote;
+  backslash escapes the quote;
 - before a blank, a closing bracket, a quote or the end of a line, it brings the one
   that closes it. A quote after a word, a backslash or the same quote does not.
 

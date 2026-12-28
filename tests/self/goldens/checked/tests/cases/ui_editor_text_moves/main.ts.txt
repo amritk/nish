@@ -541,9 +541,11 @@ function TextBuffer.begin(this: TextBuffer, selection: Selection, kind: EditKind
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: kind now
-  pointer this: size=184 writesThrough=true captured=false
-  pointer selection: size=12 writesThrough=false captured=false
+  calls: nish.TextBuffer.commit
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.commit#0
+  pointer selection: size=12 writesThrough=false captured=false passedTo=nish.TextBuffer.commit#1
   stackSites=0 stackLocals=0
+  callee -10:7 TextBuffer.commit -> @nish.TextBuffer.commit
   local -8:11 pause: f64 (const)
   local -7:11 isJoined: boolean (const)
 function TextBuffer.commit(this: TextBuffer, selection: Selection): void -> @nish.TextBuffer.commit [exported method]
@@ -1427,7 +1429,7 @@ import MAX_LINES from "./buffer" -> const MAX_LINES
 import Selection from "./buffer" -> struct Selection
 import TextBuffer from "./buffer" -> struct TextBuffer
 const JOINER: i32 = 8205
-const EXTENDERS: readonly i32[] = [768, 879, 1155, 1161, 1425, 1469, 1471, 1471, 1473, 1474, 1476, 1477, 1479, 1479, 1552, 1562, 1611, 1631, 1648, 1648, 1750, 1756, 1759, 1764, 1767, 1768, 1770, 1773, 2304, 2307, 2362, 2364, 2366, 2383, 2385, 2391, 2402, 2403, 3633, 3633, 3636, 3642, 3655, 3662, 6832, 6911, 7616, 7679, 8204, 8205, 8400, 8447, 12330, 12335, 12441, 12442, 65024, 65039, 65056, 65071, 127995, 127999, 917536, 917631, 917760, 917999]
+const EXTENDERS: readonly i32[] = [768, 879, 1155, 1161, 1425, 1469, 1471, 1471, 1473, 1474, 1476, 1477, 1479, 1479, 1552, 1562, 1611, 1631, 1648, 1648, 1750, 1756, 1759, 1764, 1767, 1768, 1770, 1773, 2199, 2207, 2250, 2273, 2275, 2307, 2362, 2364, 2366, 2383, 2385, 2391, 2402, 2403, 3633, 3633, 3636, 3642, 3655, 3662, 6832, 6911, 7376, 7378, 7380, 7400, 7405, 7405, 7412, 7412, 7416, 7417, 7616, 7679, 8204, 8205, 8400, 8447, 11744, 11775, 12330, 12335, 12441, 12442, 42607, 42610, 42612, 42621, 42654, 42655, 43232, 43249, 43263, 43263, 64286, 64286, 65024, 65039, 65056, 65071, 66272, 66272, 69370, 69375, 119362, 119364, 123023, 123023, 127995, 127999, 917536, 917631, 917760, 917999]
 const PICTURES: readonly i32[] = [169, 169, 174, 174, 8252, 8252, 8265, 8265, 8482, 8482, 8505, 8505, 8592, 11263, 12336, 12336, 12349, 12349, 12951, 12951, 12953, 12953, 126976, 127461, 127488, 127994, 128000, 129791]
 function isInTable(table: readonly i32[], code: i32): boolean -> @nish.isInTable
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -1592,35 +1594,45 @@ function wordAfter(buffer: TextBuffer, offset: i32): i32 -> @nish.wordAfter
   callee +9:53 classOf -> @nish.classOf
   callee +9:61 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
   callee +10:10 nextChar -> @nish.nextChar
+function charBefore(buffer: TextBuffer, at: i32): i32 -> @nish.charBefore
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  calls: nish.TextBuffer.byteAt nish.bufferMinus nish.prevChar
+  pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.byteAt#0 nish.prevChar#0
+  stackSites=0 stackLocals=0
+  local +0:9 last: i32 (const)
+  callee +0:16 bufferMinus -> @nish.bufferMinus
+  local +1:9 b: i32 (const)
+  callee +1:13 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +2:40 prevChar -> @nish.prevChar
 function wordBefore(buffer: TextBuffer, offset: i32): i32 -> @nish.wordBefore
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: offset
-  calls: nish.TextBuffer.byteAt nish.afterCode nish.bufferMinus nish.classOf nish.nextChar nish.prevChar
-  pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.TextBuffer.byteAt#0 nish.prevChar#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.byteAt#0 nish.prevChar#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.byteAt#0 nish.prevChar#0 nish.afterCode#0 nish.nextChar#0
+  calls: nish.TextBuffer.byteAt nish.afterCode nish.bufferMinus nish.charBefore nish.classOf nish.nextChar nish.prevChar
+  pointer buffer: size=184 writesThrough=false captured=false passedTo=nish.charBefore#0 nish.TextBuffer.byteAt#0 nish.TextBuffer.byteAt#0 nish.charBefore#0 nish.TextBuffer.byteAt#0 nish.charBefore#0 nish.TextBuffer.byteAt#0 nish.charBefore#0 nish.TextBuffer.byteAt#0 nish.prevChar#0 nish.afterCode#0 nish.nextChar#0
   stackSites=0 stackLocals=0
   local +0:7 at: i32 (let)
-  callee +1:17 classOf -> @nish.classOf
-  callee +1:25 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  callee +1:39 bufferMinus -> @nish.bufferMinus
-  callee +2:12 prevChar -> @nish.prevChar
-  callee +4:20 classOf -> @nish.classOf
-  callee +4:28 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  callee +4:42 bufferMinus -> @nish.bufferMinus
-  callee +7:18 classOf -> @nish.classOf
-  callee +7:26 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  callee +7:40 bufferMinus -> @nish.bufferMinus
-  local +10:9 last: i32 (const)
-  callee +10:16 prevChar -> @nish.prevChar
-  local +11:9 kind: WordClass (const)
-  callee +11:16 classOf -> @nish.classOf
-  callee +11:24 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  callee +15:20 classOf -> @nish.classOf
-  callee +15:28 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
-  callee +15:42 bufferMinus -> @nish.bufferMinus
-  local +22:9 start: i32 (const)
-  callee +22:17 prevChar -> @nish.prevChar
-  callee +22:34 afterCode -> @nish.afterCode
-  callee +23:23 nextChar -> @nish.nextChar
+  local +1:7 last: i32 (let)
+  callee +1:14 charBefore -> @nish.charBefore
+  callee +2:7 classOf -> @nish.classOf
+  callee +2:15 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +5:20 classOf -> @nish.classOf
+  callee +5:28 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +7:12 charBefore -> @nish.charBefore
+  local +9:9 kind: WordClass (const)
+  callee +9:16 classOf -> @nish.classOf
+  callee +9:24 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +15:12 charBefore -> @nish.charBefore
+  callee +16:22 classOf -> @nish.classOf
+  callee +16:30 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +18:14 charBefore -> @nish.charBefore
+  callee +24:20 classOf -> @nish.classOf
+  callee +24:28 TextBuffer.byteAt -> @nish.TextBuffer.byteAt
+  callee +24:42 bufferMinus -> @nish.bufferMinus
+  local +31:9 start: i32 (const)
+  callee +31:17 prevChar -> @nish.prevChar
+  callee +31:34 afterCode -> @nish.afterCode
+  callee +32:23 nextChar -> @nish.nextChar
 function linesOn(buffer: TextBuffer, head: i32, by: i32, goal: i32): i32 -> @nish.linesOn
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: by goal head
@@ -1683,6 +1695,296 @@ function moveSelection(buffer: TextBuffer, selection: Selection, move: Move, isE
   callee -7:10 linesOn -> @nish.linesOn
   callee -3:10 TextBuffer.length -> @nish.TextBuffer.length
   callee -1:3 Selection.select -> @nish.Selection.select
+module std/collections.ts [package nish]
+struct Set<i32> (class) size=48 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: i32[] index=4 offset=24
+  field entryHashes: u32[] index=5 offset=32
+  field walks: u32 index=6 offset=40 initialized
+  constructor -> @nish.Set$i32.constructor
+  method probe -> @nish.Set$i32.probe
+  method has -> @nish.Set$i32.has
+  method add -> @nish.Set$i32.add
+  method delete -> @nish.Set$i32.delete
+  method clear -> @nish.Set$i32.clear
+  method walkOpen -> @nish.Set$i32.walkOpen
+  method walkNext -> @nish.Set$i32.walkNext
+  method walkClose -> @nish.Set$i32.walkClose
+  method keyAt -> @nish.Set$i32.keyAt
+  method insertAt -> @nish.Set$i32.insertAt
+  method addOne -> @nish.Set$i32.addOne
+  method dropOne -> @nish.Set$i32.dropOne
+  method rebuild -> @nish.Set$i32.rebuild
+  method walkKeys -> @nish.Set$i32.walkKeys
+function homeBucket(h: u32, mask: i32): i32 -> @nish.homeBucket
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function slotWord(h: u32, mask: i32, index: i32): u32 -> @nish.slotWord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function tombstone(mask: i32): u32 -> @nish.tombstone
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function foundAt(bucket: i32, index: i32): i64 -> @nish.foundAt
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function absentAt(bucket: i32, h: u32): i64 -> @nish.absentAt
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function fileEntry(slots: u32[], mask: i32, h: u32, index: i32): void -> @nish.fileEntry
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: h index mask
+  calls: nish.homeBucket nish.slotWord
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 word: u32 (const)
+  callee -6:16 slotWord -> @nish.slotWord
+  local -5:9 low: u32 (const)
+  local -4:7 bucket: u32 (let)
+  callee -4:22 homeBucket -> @nish.homeBucket
+  local -3:7 b: i32 (let)
+function compactHashes(hashes: u32[]): void -> @nish.compactHashes
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:9 used: i32 (const)
+  local -4:7 to: i32 (let)
+  local -3:12 from: i32 (let)
+  local -2:11 h: u32 (const)
+function rebuiltSlots(slots: u32[], live: i32, used: i32): u32[] -> @nish.rebuiltSlots
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.clearSlots
+  escaping: slots
+  calls: nish.clearSlots nish.widenSlots
+  pointer slots: size=0 writesThrough=true captured=true passedTo=nish.clearSlots#0 nish.widenSlots#0 nish.clearSlots#0
+  stackSites=0 stackLocals=0
+  callee +0:5 clearSlots -> @nish.clearSlots
+  local +3:9 n: i32 (const)
+  callee +8:3 widenSlots -> @nish.widenSlots
+  callee +9:3 clearSlots -> @nish.clearSlots
+function widenSlots(slots: u32[], times: i32): void -> @nish.widenSlots
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_array_grow
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:9 n: i32 (const)
+  local -2:12 k: i32 (let)
+  local -1:14 i: i32 (let)
+function refile(slots: u32[], hashes: u32[]): void -> @nish.refile
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.fileEntry
+  calls: nish.fileEntry
+  pointer slots: size=0 writesThrough=true captured=false passedTo=nish.fileEntry#0
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 mask: i32 (const)
+  local +1:12 i: i32 (let)
+  local +2:11 h: u32 (const)
+  callee +4:7 fileEntry -> @nish.fileEntry
+function killEntry(slots: u32[], mask: i32, hashes: u32[], found: i64): void -> @nish.killEntry
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: mask
+  calls: nish.tombstone
+  pointer slots: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:9 at: i32 (const)
+  local -2:9 bucket: i32 (const)
+  callee +0:21 tombstone -> @nish.tombstone
+function clearSlots(slots: u32[]): void -> @nish.clearSlots
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
+function nextLive(hashes: u32[], from: i32): i32 -> @nish.nextLive
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 i: i32 (let)
+function fileAppended(slots: u32[], mask: i32, bucket: i32, hashes: u32[]): boolean -> @nish.fileAppended
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: bucket mask
+  calls: nish.slotWord
+  pointer slots: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 used: i32 (const)
+  local -5:9 size: i32 (const)
+  callee +0:21 slotWord -> @nish.slotWord
+function Set<i32>.constructor(this: Set<i32>): void -> @nish.Set$i32.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<i32>.probe(this: Set<i32>, key: i32): i64 -> @nish.Set$i32.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$i32
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<i32> -> @nish.probeTable$i32
+function Set<i32>.has(this: Set<i32>, key: i32): boolean -> @nish.Set$i32.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Set$i32.probe
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.Set$i32.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Set<i32>.probe -> @nish.Set$i32.probe
+function Set<i32>.add(this: Set<i32>, key: i32): Set<i32> -> @nish.Set$i32.add [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  sharedWrite: via nish.Set$i32.insertAt
+  escaping: key this
+  calls: nish.Set$i32.insertAt nish.Set$i32.probe
+  pointer this: size=48 writesThrough=true captured=true passedTo=nish.Set$i32.probe#0 nish.Set$i32.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<i32>.probe -> @nish.Set$i32.probe
+  callee +2:7 Set<i32>.insertAt -> @nish.Set$i32.insertAt
+function Set<i32>.delete(this: Set<i32>, key: i32): boolean -> @nish.Set$i32.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Set$i32.dropOne nish.Set$i32.probe nish.killEntry
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$i32.probe#0 nish.Set$i32.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<i32>.probe -> @nish.Set$i32.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Set<i32>.dropOne -> @nish.Set$i32.dropOne
+function Set<i32>.clear(this: Set<i32>): void -> @nish.Set$i32.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$i32 nish.truncate$u32
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -7:5 clearSlots -> @nish.clearSlots
+  callee -5:7 clearSlots -> @nish.clearSlots
+  callee -3:7 truncate<i32> -> @nish.truncate$i32
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Set<i32>.walkOpen(this: Set<i32>): void -> @nish.Set$i32.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<i32>.walkNext(this: Set<i32>, from: i32): i32 -> @nish.Set$i32.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Set<i32>.walkClose(this: Set<i32>): void -> @nish.Set$i32.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<i32>.keyAt(this: Set<i32>, index: i32, none: i32): i32 -> @nish.Set$i32.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Set<i32>.insertAt(this: Set<i32>, absent: i64, key: i32): void -> @nish.Set$i32.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key
+  calls: nish.Set$i32.addOne nish.Set$i32.rebuild nish.fileAppended nish.storedKey$i32 nish_array_grow
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$i32.addOne#0 nish.Set$i32.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<i32> -> @nish.storedKey$i32
+  callee +2:5 Set<i32>.addOne -> @nish.Set$i32.addOne
+  callee +5:10 fileAppended -> @nish.fileAppended
+  callee +6:7 Set<i32>.rebuild -> @nish.Set$i32.rebuild
+function Set<i32>.addOne(this: Set<i32>): void -> @nish.Set$i32.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<i32>.dropOne(this: Set<i32>): void -> @nish.Set$i32.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<i32>.rebuild(this: Set<i32>): void -> @nish.Set$i32.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$i32 nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:11 used: i32 (const)
+  local -6:11 walking: boolean (const)
+  local -5:11 slots: u32[] (const)
+  callee -5:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -3:7 compactEntries<i32> -> @nish.compactEntries$i32
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Set<i32>.walkKeys(this: Set<i32>): i32[] -> @nish.Set$i32.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function probeTable<i32>(slots: u32[], mask: i32, hashes: u32[], keys: i32[], key: i32): i64 -> @nish.probeTable$i32 [instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key mask
+  calls: nish.absentAt nish.foundAt nish.hashKey$i32 nish.homeBucket nish.sameKey$i32
+  pointer slots: size=0 writesThrough=false captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  pointer keys: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 h: u32 (const)
+  callee +0:13 hashKey<i32> -> @nish.hashKey$i32
+  local +1:9 low: u32 (const)
+  local +2:9 fingerprint: u32 (const)
+  local +3:7 bucket: u32 (let)
+  callee +3:22 homeBucket -> @nish.homeBucket
+  local +10:7 b: i32 (let)
+  local +12:11 word: u32 (const)
+  callee +14:14 absentAt -> @nish.absentAt
+  local +17:13 at: i32 (const)
+  callee +23:9 sameKey<i32> -> @nish.sameKey$i32
+  callee +25:16 foundAt -> @nish.foundAt
+  callee +31:10 absentAt -> @nish.absentAt
+function truncate<i32>(items: i32[]): void -> @nish.truncate$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function truncate<u32>(items: u32[]): void -> @nish.truncate$u32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function storedKey<i32>(key: i32): i32 -> @nish.storedKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  stackSites=0 stackLocals=0
+function compactEntries<i32>(items: i32[], hashes: u32[]): void -> @nish.compactEntries$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer items: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 used: i32 (const)
+  local -3:7 to: i32 (let)
+  local -2:12 from: i32 (let)
+function hashKey<i32>(_key: i32): u32 -> @nish.hashKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function sameKey<i32>(a: i32, b: i32): boolean -> @nish.sameKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 import Suite from "nish/testing" -> struct Suite
 import makeBuffer from "nish/ui/editor/buffer" -> function @nish.makeBuffer
 import Selection from "nish/ui/editor/buffer" -> struct Selection
@@ -1692,6 +1994,7 @@ import moveSelection from "nish/ui/editor/moves" -> function @nish.moveSelection
 import nextChar from "nish/ui/editor/moves" -> function @nish.nextChar
 import offsetAt from "nish/ui/editor/moves" -> function @nish.offsetAt
 import prevChar from "nish/ui/editor/moves" -> function @nish.prevChar
+import Set from "nish/collections" -> generic class Set
 const PAGE: i32 = 2
 function opened(t: Suite, text: string): TextBuffer -> @opened
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
@@ -1726,8 +2029,8 @@ function checkCharacters(t: Suite): void -> @checkCharacters
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkPieces
   calls: checkPieces nish.Suite.eqI32 nish.Suite.ok nish.nextChar nish.prevChar opened
-  pointer t: size=32 writesThrough=true captured=false passedTo=checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 opened#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0
-  stackSites=17 stackLocals=0
+  pointer t: size=32 writesThrough=true captured=false passedTo=checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 checkPieces#0 opened#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0
+  stackSites=18 stackLocals=0
   callee +0:3 checkPieces -> @checkPieces
   callee +1:3 checkPieces -> @checkPieces
   callee +2:3 checkPieces -> @checkPieces
@@ -1743,18 +2046,19 @@ function checkCharacters(t: Suite): void -> @checkCharacters
   callee +12:3 checkPieces -> @checkPieces
   callee +13:3 checkPieces -> @checkPieces
   callee +14:3 checkPieces -> @checkPieces
-  callee +15:3 checkPieces -> @checkPieces
-  callee +16:3 checkPieces -> @checkPieces
-  local +18:9 buffer: TextBuffer (const)
-  callee +18:18 opened -> @opened
-  callee +19:3 Suite.ok -> @nish.Suite.ok
-  callee +19:39 prevChar -> @nish.prevChar
-  callee +19:68 prevChar -> @nish.prevChar
-  callee +20:3 Suite.ok -> @nish.Suite.ok
-  callee +20:29 nextChar -> @nish.nextChar
-  callee +20:58 nextChar -> @nish.nextChar
-  callee +21:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +21:61 nextChar -> @nish.nextChar
+  callee +17:3 checkPieces -> @checkPieces
+  callee +18:3 checkPieces -> @checkPieces
+  callee +19:3 checkPieces -> @checkPieces
+  local +21:9 buffer: TextBuffer (const)
+  callee +21:18 opened -> @opened
+  callee +22:3 Suite.ok -> @nish.Suite.ok
+  callee +22:39 prevChar -> @nish.prevChar
+  callee +22:68 prevChar -> @nish.prevChar
+  callee +23:3 Suite.ok -> @nish.Suite.ok
+  callee +23:29 nextChar -> @nish.nextChar
+  callee +23:58 nextChar -> @nish.nextChar
+  callee +24:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +24:61 nextChar -> @nish.nextChar
 function walk(buffer: TextBuffer, move: Move): string -> @walk
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.moveSelection
@@ -1775,7 +2079,7 @@ function checkWords(t: Suite): void -> @checkWords
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via opened
   calls: nish.Suite.eqStr opened walk
-  pointer t: size=32 writesThrough=true captured=false passedTo=opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0
+  pointer t: size=32 writesThrough=true captured=false passedTo=opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 opened#0
   stackSites=0 stackLocals=0
   local +0:9 code: TextBuffer (const)
   callee +0:16 opened -> @opened
@@ -1801,9 +2105,21 @@ function checkWords(t: Suite): void -> @checkWords
   callee +11:46 walk -> @walk
   callee +12:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +12:42 walk -> @walk
-  callee +13:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +13:33 walk -> @walk
-  callee +13:38 opened -> @opened
+  local +13:9 row: TextBuffer (const)
+  callee +13:15 opened -> @opened
+  callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +14:55 walk -> @walk
+  callee +15:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +15:23 walk -> @walk
+  local +16:9 gap: TextBuffer (const)
+  callee +16:15 opened -> @opened
+  callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +17:45 walk -> @walk
+  callee +18:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +18:23 walk -> @walk
+  callee +19:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +19:33 walk -> @walk
+  callee +19:38 opened -> @opened
 function moved(buffer: TextBuffer, from: i32, move: Move): i32 -> @moved
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.moveSelection
@@ -1928,38 +2244,46 @@ function checkSelecting(t: Suite): void -> @checkSelecting
   callee +15:3 moveSelection -> @nish.moveSelection
   callee +16:3 Suite.ok -> @nish.Suite.ok
   callee +16:50 Selection.isEmpty -> @nish.Selection.isEmpty
-function moveAll(buffer: TextBuffer, cursor: Selection): boolean -> @moveAll
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function moveAll(buffer: TextBuffer, cursor: Selection, stops: readonly i32[], starts: Set<i32>): boolean -> @moveAll
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Selection.place
-  calls: nish.Selection.place nish.TextBuffer.boundary nish.TextBuffer.length nish.moveSelection nish_panic_overflow
-  pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.TextBuffer.length#0 nish.TextBuffer.boundary#0 nish.moveSelection#0 nish.TextBuffer.boundary#0
+  calls: nish.Selection.place nish.Set$i32.has nish.moveSelection
+  pointer buffer: size=184 writesThrough=true captured=false passedTo=nish.moveSelection#0
   pointer cursor: size=12 writesThrough=true captured=false passedTo=nish.Selection.place#0 nish.moveSelection#1
+  pointer stops: size=0 writesThrough=false captured=false
+  pointer starts: size=48 writesThrough=false captured=false passedTo=nish.Set$i32.has#0
   stackSites=1 stackLocals=1
   local +0:9 moves: readonly Move[] (const)
   local +4:7 isAtStart: boolean (let)
-  local +5:12 at: i32 (let)
-  callee +5:31 TextBuffer.length -> @nish.TextBuffer.length
+  local +5:14 at: i32 (const)
   local +6:16 move: Move (const)
   callee +7:7 Selection.place -> @nish.Selection.place
-  callee +7:20 TextBuffer.boundary -> @nish.TextBuffer.boundary
   callee +8:7 moveSelection -> @nish.moveSelection
-  callee +9:32 TextBuffer.boundary -> @nish.TextBuffer.boundary
+  callee +9:32 Set<i32>.has -> @nish.Set$i32.has
 function checkArena(t: Suite): void -> @checkArena
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via opened
-  calls: moveAll nish.Suite.ok nish_arena_mark opened
+  calls: moveAll nish.Set$i32.add nish.Set$i32.constructor nish.Suite.ok nish_alloc_struct nish_arena_mark nish_array_grow nish_panic_overflow opened
   pointer t: size=32 writesThrough=true captured=false passedTo=opened#0 nish.Suite.ok#0 nish.Suite.ok#0
-  stackSites=1 stackLocals=1
-  local +0:9 buffer: TextBuffer (const)
-  callee +0:18 opened -> @opened
-  local +1:9 cursor: Selection (const)
-  callee +2:3 moveAll -> @moveAll
-  local +3:9 before: i64 (const)
-  local +4:9 isAtStart: boolean (const)
-  callee +4:21 moveAll -> @moveAll
-  local +5:9 isFree: boolean (const)
-  callee +6:3 Suite.ok -> @nish.Suite.ok
-  callee +7:3 Suite.ok -> @nish.Suite.ok
+  stackSites=3 stackLocals=3
+  local +0:9 pieces: readonly string[] (const)
+  local +4:9 buffer: TextBuffer (const)
+  callee +4:18 opened -> @opened
+  local +5:9 stops: i32[] (const)
+  local +6:9 starts: Set<i32> (const)
+  callee +6:18 new Set<i32> -> @nish.Set$i32.constructor
+  callee +7:3 Set<i32>.add -> @nish.Set$i32.add
+  local +8:7 end: i32 (let)
+  local +9:14 piece: string (const)
+  callee +12:5 Set<i32>.add -> @nish.Set$i32.add
+  local +14:9 cursor: Selection (const)
+  callee +15:3 moveAll -> @moveAll
+  local +16:9 before: i64 (const)
+  local +17:9 isAtStart: boolean (const)
+  callee +17:21 moveAll -> @moveAll
+  local +18:9 isFree: boolean (const)
+  callee +19:3 Suite.ok -> @nish.Suite.ok
+  callee +20:3 Suite.ok -> @nish.Suite.ok
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via checkCharacters

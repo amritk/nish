@@ -157,7 +157,7 @@ class TextBuffer
 | Member | |
 | --- | --- |
 | `new TextBuffer()` |  |
-| `begin(selection: Selection, kind: EditKind, now: f64): void` | Starts an undo step. Every `replace` and `copy` until `commit` is part of it. A step of typing or erasing joins the one before where that is a run of the same kind which nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is elsewhere, `endRun`, an undo or an edit of another kind. |
+| `begin(selection: Selection, kind: EditKind, now: f64): void` | Starts an undo step. Every `replace` and `copy` until `commit` is part of it. A step of typing or erasing joins the one before where that is a run of the same kind which nothing ended: a pause of more than `RUN_PAUSE_MS`, a line break, a cursor that is elsewhere, `endRun`, an undo or an edit of another kind. A step that is still open ends first, with this selection as the one after it. |
 | `boundary(offset: i32): i32` | The nearest place at or before an offset where a character starts. |
 | `byteAt(offset: i32): i32` | One byte of the text. |
 | `canRedo(): boolean` | Whether there is a step to redo. |
@@ -211,7 +211,8 @@ The longest pause within one run of typing, in milliseconds.
 
 `UNDO_BYTES: i32`
 
-How many bytes of removed and added text the undo keeps: 256 KiB.
+How many bytes of removed and added text the undo keeps: 256 KiB. It also keeps no more
+than the last 16,384 steps, and 65,536 edits.
 
 </scalar-card>
 
