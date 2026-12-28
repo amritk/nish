@@ -1,0 +1,11 @@
+// `nish/gfx` records 512 draws and 2,048 commands a frame (WP114 S2).
+const changelog = "record up to 512 draws and 2,048 commands a frame"
+
+export const declared = [
+  {
+    program: "tests/link/gfx_image/main.ts",
+    file: "pass.ll",
+    changelog,
+    why: "GFX_PASS_COMMANDS and GFX_PASS_UNIFORMS grow with the raised limits, and the compares against those limits follow",
+  },
+]
