@@ -884,17 +884,19 @@ export const draw = (alpha: f64, frameMs: f64): void => {
 - **Read in `init`** (`setup` in a `nish/gfx` program), and write when something
   changed, not in every frame. The page stores the last write of a step after
   the step, one that `init` made included, and one still waiting when the
-  player leaves.
+  player leaves. A write made while drawing waits for the next step: a
+  `nish/gfx` page that waits for events calls `requestRedraw()` after it.
 - **Expect any text.** A player can edit a save, and an older version of the
   game may have written it. Decode it, check the values, and start fresh when
   either fails. Keep no secret in it.
-- **Go on without one.** A browser can block storage, and one that is full
-  refuses the write. `saveWrite` then answers `true`, because the page has not
-  tried yet: ask `saveState()` on a later step. A write the browser refused is
-  gone after a reload, and the next write tries again.
+- **Go on without one.** Where the browser blocks storage the state is
+  `SAVE_OFF`, and `saveOpen` and `saveWrite` answer `false`. Where it is full,
+  `saveWrite` answers `true`, because the page has not tried yet, and the state
+  is `SAVE_REFUSED` on a later step. That write is gone after a reload, and the
+  next one tries again.
 - **The page's name for the save is the one that counts.** It is 1 to 64
-  lowercase letters, digits and `-`, starting with a letter or a digit, and the
-  browser keeps the save under `nish:` and that name. Every page of one site
+  lowercase letters, digits and `-`, starting with a letter or a digit, and not
+  a name Windows keeps for a device, such as `con`. The browser keeps the save under `nish:` and that name. Every page of one site
   shares its storage, so give each game its own name.
 - **Two tabs share one save**, and the last write wins. Nothing tells the other.
 

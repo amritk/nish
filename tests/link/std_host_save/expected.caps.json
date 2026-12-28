@@ -18,34 +18,32 @@
               "capabilities": ["entropy", "env", "fs.read", "fs.write"],
               "witnesses": {
                 "entropy": [
-                  { "function": "main", "at": "main.ts:144:7", "calls": "runStep" },
-                  { "function": "runStep", "at": "main.ts:129:20", "calls": "saveWrite" },
-                  { "function": "saveWrite", "at": "std/host/save.ts:299:41", "calls": "storeSave" },
-                  { "function": "storeSave", "at": "std/host/save.ts:221:25", "calls": "tokenText" },
-                  { "function": "tokenText", "at": "std/host/save.ts:188:47", "calls": "drawToken" },
-                  { "function": "drawToken", "at": "std/host/save.ts:177:36", "calls": "crypto.getRandomValues" }
+                  { "function": "main", "at": "main.ts:148:7", "calls": "runStep" },
+                  { "function": "runStep", "at": "main.ts:131:20", "calls": "saveWrite" },
+                  { "function": "saveWrite", "at": "std/host/save.ts:308:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:231:25", "calls": "tokenText" },
+                  { "function": "tokenText", "at": "std/host/save.ts:202:47", "calls": "drawToken" },
+                  { "function": "drawToken", "at": "std/host/save.ts:191:36", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "main", "at": "main.ts:142:17", "calls": "saveOpen" },
-                  { "function": "saveOpen", "at": "std/host/save.ts:257:39", "calls": "foldersOf" },
-                  { "function": "foldersOf", "at": "std/host/save.ts:123:33", "calls": "getenv" }
+                  { "function": "main", "at": "main.ts:146:17", "calls": "saveOpen" },
+                  { "function": "saveOpen", "at": "std/host/save.ts:268:39", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:121:33", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "main", "at": "main.ts:142:17", "calls": "saveOpen" },
-                  { "function": "saveOpen", "at": "std/host/save.ts:262:7", "calls": "readSave" },
-                  { "function": "readSave", "at": "std/host/save.ts:166:36", "calls": "fileOpen" }
+                  { "function": "main", "at": "main.ts:146:17", "calls": "saveOpen" },
+                  { "function": "saveOpen", "at": "std/host/save.ts:271:46", "calls": "readSave" },
+                  { "function": "readSave", "at": "std/host/save.ts:175:36", "calls": "fileOpen" }
                 ],
                 "fs.write": [
-                  { "function": "main", "at": "main.ts:144:7", "calls": "runStep" },
-                  { "function": "runStep", "at": "main.ts:129:20", "calls": "saveWrite" },
-                  { "function": "saveWrite", "at": "std/host/save.ts:299:41", "calls": "storeSave" },
-                  { "function": "storeSave", "at": "std/host/save.ts:231:7", "calls": "renameSync" }
+                  { "function": "main", "at": "main.ts:148:7", "calls": "runStep" },
+                  { "function": "runStep", "at": "main.ts:139:17", "calls": "unlinkSync" }
                 ]
               },
               "panics": [
-                { "kind": "index", "at": "main.ts:142:26", "proven": true },
-                { "kind": "overflow", "at": "main.ts:143:54", "proven": true },
-                { "kind": "index", "at": "main.ts:144:15", "proven": true }
+                { "kind": "index", "at": "main.ts:146:26", "proven": true },
+                { "kind": "overflow", "at": "main.ts:147:54", "proven": true },
+                { "kind": "index", "at": "main.ts:148:15", "proven": true }
               ]
             }
           ]
@@ -94,16 +92,16 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "saveOpen", "at": "std/host/save.ts:257:39", "calls": "foldersOf" },
-                  { "function": "foldersOf", "at": "std/host/save.ts:123:33", "calls": "getenv" }
+                  { "function": "saveOpen", "at": "std/host/save.ts:268:39", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:121:33", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "saveOpen", "at": "std/host/save.ts:262:7", "calls": "readSave" },
-                  { "function": "readSave", "at": "std/host/save.ts:166:36", "calls": "fileOpen" }
+                  { "function": "saveOpen", "at": "std/host/save.ts:271:46", "calls": "readSave" },
+                  { "function": "readSave", "at": "std/host/save.ts:175:36", "calls": "fileOpen" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/host/save.ts:262:16", "allowed": true }
+                { "kind": "oom", "at": "std/host/save.ts:271:55", "allowed": true }
               ]
             },
             {
@@ -126,19 +124,19 @@
               "capabilities": ["entropy", "env", "fs.write"],
               "witnesses": {
                 "entropy": [
-                  { "function": "saveWrite", "at": "std/host/save.ts:299:41", "calls": "storeSave" },
-                  { "function": "storeSave", "at": "std/host/save.ts:221:25", "calls": "tokenText" },
-                  { "function": "tokenText", "at": "std/host/save.ts:188:47", "calls": "drawToken" },
-                  { "function": "drawToken", "at": "std/host/save.ts:177:36", "calls": "crypto.getRandomValues" }
+                  { "function": "saveWrite", "at": "std/host/save.ts:308:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:231:25", "calls": "tokenText" },
+                  { "function": "tokenText", "at": "std/host/save.ts:202:47", "calls": "drawToken" },
+                  { "function": "drawToken", "at": "std/host/save.ts:191:36", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "saveWrite", "at": "std/host/save.ts:299:41", "calls": "storeSave" },
-                  { "function": "storeSave", "at": "std/host/save.ts:225:29", "calls": "foldersOf" },
-                  { "function": "foldersOf", "at": "std/host/save.ts:123:33", "calls": "getenv" }
+                  { "function": "saveWrite", "at": "std/host/save.ts:308:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:235:29", "calls": "foldersOf" },
+                  { "function": "foldersOf", "at": "std/host/save.ts:121:33", "calls": "getenv" }
                 ],
                 "fs.write": [
-                  { "function": "saveWrite", "at": "std/host/save.ts:299:41", "calls": "storeSave" },
-                  { "function": "storeSave", "at": "std/host/save.ts:231:7", "calls": "renameSync" }
+                  { "function": "saveWrite", "at": "std/host/save.ts:308:41", "calls": "storeSave" },
+                  { "function": "storeSave", "at": "std/host/save.ts:241:7", "calls": "renameSync" }
                 ]
               },
               "panics": []

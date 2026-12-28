@@ -11,6 +11,8 @@
 //   fill=N      saveWrite of N letters `a`, then saveState()
 //   many=C      200 writes of 16,384 times the letter C; how many were kept
 //   open=NAME   saveOpen(NAME) again
+//   remove=PATH removes the file at PATH; whether that worked
+import { unlinkSync } from "nish:fs"
 import {
   SAVE_CLOSED,
   SAVE_CTRL,
@@ -133,6 +135,8 @@ const runStep = (step: string): void => {
     console.log(writeMany(step.substring(5)))
   } else if (step.startsWith("open=")) {
     console.log(saveOpen(step.substring(5)))
+  } else if (step.startsWith("remove=")) {
+    console.log(unlinkSync(step.substring(7)).isOk())
   }
 }
 

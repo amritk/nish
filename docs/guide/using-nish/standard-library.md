@@ -3410,7 +3410,7 @@ browser's `localStorage`. The `wasm32` program declares no import.
 
 | Call | Does |
 | --- | --- |
-| `saveOpen(name)` | opens the save, once; `false` when there is nowhere to keep it or the name is refused |
+| `saveOpen(name)` | opens the save, once; `false` when there is nowhere to keep it, the save there cannot be read, or the name is refused |
 | `saveRead()` | the last text taken, on this run or an earlier one; `""` when there is none |
 | `saveWrite(text)` | replaces the text; `false`, with the old text staying, when it is longer than `SAVE_MAX_BYTES` or there is no open save |
 | `saveState()` | whether saves are being kept, as one of the states below |
@@ -3418,7 +3418,7 @@ browser's `localStorage`. The `wasm32` program declares no import.
 | State | Means |
 | --- | --- |
 | `SAVE_CLOSED` | nothing has been opened, or the name was refused |
-| `SAVE_OFF` | there is nowhere to keep a save |
+| `SAVE_OFF` | there is nowhere to keep a save, or the one there cannot be read and is left alone |
 | `SAVE_READY` | there is somewhere, and nothing has gone wrong |
 | `SAVE_REFUSED` | the last write was not kept, as on a full disk; the next write tries again |
 

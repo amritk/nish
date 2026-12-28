@@ -21,7 +21,8 @@
  *
  * **Reading makes nothing.** `saveOpen` reads the file. The first write makes
  * the folders that are missing, for this user only, and uses those already
- * there as they are.
+ * there as they are. A save that is there and cannot be read turns saving off
+ * for the run, so that no write replaces it.
  *
  * **A write is whole or absent.** The text goes to a temporary file beside the
  * save, which then takes the save's name, so a crash leaves the old save or
@@ -53,7 +54,7 @@ export const SAVE_MAX_BYTES: i32 = 16384
 /** State: `saveOpen` was not called, or it refused the name. */
 export const SAVE_CLOSED: i32 = 0
 
-/** State: there is nowhere to keep a save, so `saveWrite` answers false. */
+/** State: there is nowhere to keep a save, or the one there cannot be read, so `saveWrite` answers false. */
 export const SAVE_OFF: i32 = 1
 
 /** State: the save works. */
@@ -128,8 +129,8 @@ const folderPath = (folders: readonly string[]): string =>
  * host call does not take module storage. The array is one byte longer than a
  * save, so a file past the limit is seen, however long it grows meanwhile.
  *
- * @returns how many bytes it holds; 0 when a read fails or it holds more than
- *   `SAVE_MAX_BYTES`
+ * @returns how many bytes it holds, 0 when that is more than `SAVE_MAX_BYTES`;
+ *   -1 when a read fails
  */
 const readWhole = (fd: i32): i32 => {
   const bytes: u8[] = new Array<u8>(16385)
@@ -140,11 +141,11 @@ const readWhole = (fd: i32): i32 => {
     // Never true: `length` grows from 0 by reads short of `size - at`. It is
     // where the prover reads both ends of the read.
     if (at < 0 || at > SAVE_MAX_BYTES || size > toI32(bytes.length)) {
-      return 0
+      return -1
     }
     const count: i32 = fileReadAt(fd, bytes, at, size - at, toI64(at)).unwrapOr(toI32(-1))
     if (count < 0 || count > size) {
-      return 0
+      return -1
     }
     if (count === 0) {
       break
@@ -158,15 +159,31 @@ const readWhole = (fd: i32): i32 => {
   return length
 }
 
-/** Reads the save at `path` into `SAVE_TEXT`; a file that is missing or is not a save reads as "". */
-const readSave = (path: string): void => {
+/**
+ * Whether an error of `fileOpen` says there is no save at the path: nothing
+ * there (2, 20), a folder (21), or a pipe or a device (22). Any other error
+ * may hide a save.
+ */
+const meansNoSave = (error: i32): boolean => error === 2 || error === 20 || error === 21 || error === 22
+
+/**
+ * Reads the save at `path` into `SAVE_TEXT`; where there is none it reads as "".
+ *
+ * @returns false when there may be a save and it cannot be read
+ */
+const readSave = (path: string): boolean => {
   const opened: Result<i32, i32> = fileOpen(path)
   if (opened.isErr()) {
-    return
+    return meansNoSave(opened.error)
   }
-  writeWord(SAVE_CTRL, SAVE_WORD_LENGTH, readWhole(opened.value))
+  const length: i32 = readWhole(opened.value)
   // A read has nothing to lose to a failed close.
   fileClose(opened.value).isOk()
+  if (length < 0) {
+    return false
+  }
+  writeWord(SAVE_CTRL, SAVE_WORD_LENGTH, length)
+  return true
 }
 
 /** Draws the token this run's temporary file is named with; false when the system gives no random bytes. */
@@ -237,7 +254,8 @@ const storeSave = (text: string): boolean => {
  *   starting with a letter or a digit, and not a name Windows keeps for a
  *   device, such as `con`. Use the game's own.
  * @returns true when there is somewhere to keep a save; false when the name is
- *   refused or there is nowhere, which `saveState()` tells apart
+ *   refused, which leaves `saveState()` at `SAVE_CLOSED`, or when there is
+ *   nowhere or a save there cannot be read, which makes it `SAVE_OFF`
  */
 export const saveOpen = (name: string): boolean => {
   if (readWord(SAVE_CTRL, SAVE_WORD_OPENED) === 0) {
@@ -248,12 +266,10 @@ export const saveOpen = (name: string): boolean => {
     writeWord(SAVE_CTRL, SAVE_WORD_OPENED, SAVE_OPENED)
     writeWord(SAVE_NAME_LENGTH, 0, textWrite(SAVE_NAME, 0, name))
     const folder: string = folderPath(foldersOf(name))
-    if (folder === "") {
-      writeWord(SAVE_CTRL, SAVE_WORD_STATE, SAVE_OFF)
-    } else {
-      writeWord(SAVE_CTRL, SAVE_WORD_STATE, SAVE_READY)
-      readSave(`${folder}save.txt`)
-    }
+    // A save that is there and cannot be read is left alone: a write would
+    // replace what the player has with a first run's text.
+    const usable: boolean = folder !== "" && readSave(`${folder}save.txt`)
+    writeWord(SAVE_CTRL, SAVE_WORD_STATE, usable ? SAVE_READY : SAVE_OFF)
   }
   return saveState() >= SAVE_READY
 }

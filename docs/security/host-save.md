@@ -73,19 +73,17 @@ what they pin removed, and every CI run repeats it: on 25 mutants of
 with one guard or one step taken out or changed. The list names the check that
 fails first for each.
 
-The Nish halves were mutated once by hand and not in CI: 26 mutants of
+The Nish halves were mutated once by hand and not in CI: 34 mutants of
 `std/host/save.ts` and `std/host/save-place.ts`, and 8 of
 `std/host/save.wasm32.ts`. Each was seen to fail `tests/link/std_host_save`,
-`tests/host-save/desktop.mjs` or `tests/host-save/check.mjs`, except one that
-changes no answer: `readWhole`'s test for a negative count, which the next turn
-of its loop refuses too.
+`tests/host-save/desktop.mjs` or `tests/host-save/check.mjs`.
 
 ### A program reaches one save
 
 - A name is 1 to 64 lowercase letters, digits and `-`, starting with a letter or
   a digit, and is not one Windows keeps for a device. So it holds no dot, slash,
   backslash, colon or zero byte. The two halves give one answer ("attach: both
-  halves refuse the name "../a"" and the 26 checks beside it).
+  halves refuse the name "../a"" and the 25 checks beside it).
 - On the desktop a refused name touches nothing ("desktop: a name that leaves
   its folder is refused", "desktop: and touches nothing"). `saveFolders` tests
   the name again, so a caller that skips `saveNameOk` gets no path.
@@ -111,6 +109,10 @@ of its loop refuses too.
 - A folder or a pipe in the file's place reads as no save, and a pipe does not
   hold the program up ("desktop: a folder reads as no save, and refuses a
   write", "desktop: a pipe reads as no save, and does not wait for one").
+- A save that is there and cannot be opened or read turns saving off for the
+  run, so no write replaces it ("desktop: a save that cannot be opened turns
+  saving off", "desktop: so does one that cannot be read"). `meansNoSave` lists
+  the errors that say there is none, and any other counts as a save.
 - The desktop hands back bytes that are not UTF-8 as they are ("desktop: bytes
   that are not UTF-8 are read as they are"). A browser's storage holds text, so
   a page never does.
@@ -136,8 +138,10 @@ of its loop refuses too.
 The folders this makes are 0700 and the file is 0600 ("desktop: the folders and
 the file are this user's only"). A folder already there keeps its mode
 ("desktop: a folder already there keeps its mode"), so a data folder that others
-may write to is theirs to change. On Windows the file takes the permissions of
-`%APPDATA%`.
+may write to is theirs to change. On Windows the runtime turns the same modes
+into an access list with one entry, for this user, that inherits nothing
+(`nish_owner_sd` in `runtime/runtime-os.c`); no check of this module reads it
+back.
 
 ### The page reads module storage as untrusted
 

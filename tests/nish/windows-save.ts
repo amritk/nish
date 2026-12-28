@@ -1,11 +1,10 @@
 // WP114 S5: `nish/host/save` keeps a save under %APPDATA% on Windows
 // (docs/security/host-save.md). The windows section of tests/run.js links it
 // as `nish_save.exe` and runs it under Wine; CI's windows job runs the same
-// file natively. What only Windows answers is here: the folder, a rename onto a
-// file that exists, and the error a missing file gives.
-// tests/host-save/desktop.mjs runs the rest on Linux and macOS. The answer is
-// the exit status: 0, or the number of the first check that failed, with a line
-// on stderr naming it.
+// file natively. What only Windows answers is here: the folder, and a rename
+// onto a file that exists. tests/host-save/desktop.mjs runs the rest on Linux.
+// The answer is the exit status: 0, or the number of the first check that
+// failed, with a line on stderr naming it.
 
 import { readBytesSync, unlinkSync } from "nish:fs"
 import { getenv } from "nish:process"

@@ -77,7 +77,8 @@ answer `false` and `""`, and `saveState()` says why.
 
 `saveOpen` reads the file. The first write makes
 the folders that are missing, for this user only, and uses those already
-there as they are.
+there as they are. A save that is there and cannot be read turns saving off
+for the run, so that no write replaces it.
 
 </scalar-detail>
 
@@ -127,7 +128,8 @@ the save's name: 1 to 64 lowercase letters, digits and `-`,
 <scalar-field name="returns" type="boolean">
 
 true when there is somewhere to keep a save; false when the name is
-  refused or there is nowhere, which `saveState()` tells apart
+  refused, which leaves `saveState()` at `SAVE_CLOSED`, or when there is
+  nowhere or a save there cannot be read, which makes it `SAVE_OFF`
 
 </scalar-field>
 
@@ -220,7 +222,7 @@ words. A page reads and writes them on `wasm32`; here only this module does.
 
 `SAVE_OFF: i32`
 
-State: there is nowhere to keep a save, so `saveWrite` answers false.
+State: there is nowhere to keep a save, or the one there cannot be read, so `saveWrite` answers false.
 
 </scalar-card>
 

@@ -30,8 +30,10 @@
  * `opened` (word 3) is the program's own.
  *
  * **When it is stored.** After the step that called `saveWrite`, so several
- * writes in one step are stored once. A page that stops or is left stores a
- * write still waiting.
+ * writes in one step are stored once. One made while drawing waits for the
+ * next step, which on a page that waits for events may be a long time off: call
+ * `requestRedraw()` there. A page that stops or is left stores a write still
+ * waiting.
  *
  * **The page names the save.** It is kept under `nish:` and the name in the
  * page's `save` option. The name given to `saveOpen` is checked and otherwise

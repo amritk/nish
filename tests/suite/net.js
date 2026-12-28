@@ -7048,7 +7048,7 @@ export const main = (): void => {}
           ["..", "host-save", "desktop.mjs"],
           [exe],
           "the desktop checks ran to the end",
-          33
+          40
         )
       }
     }

@@ -73,6 +73,12 @@ try {
     eq("desktop: and leaves it alone", run(one.env, "my-game", "read"), ["true", "[level 3]"]);
     eq("desktop: a write replaces the last", run(one.env, "my-game", "write=level 4", "write=é", "length"), ["true", "true 2", "true 2", "2"]);
     eq("desktop: with the last text whole", fs.readFileSync(one.file, "utf8"), "é");
+    eq("desktop: in a file that is still this user's only", mode(one.file), "600");
+    eq(
+      "desktop: a second saveOpen changes nothing",
+      [run(one.env, "my-game", "open=other", "read", "write=level 5"), fs.readFileSync(one.file, "utf8")],
+      [["true", "true", "[é]", "true 2"], "level 5"],
+    );
     eq("desktop: an empty save is a save", [run(one.env, "my-game", "write="), fs.readFileSync(one.file, "utf8")], [["true", "true 2"], ""]);
   }
   {
@@ -114,8 +120,13 @@ try {
       "[a]",
       "3",
     ]);
-    fs.rmSync(path.join(one.data, "nish"));
-    eq("desktop: a later run writes once it can", run(one.env, "my-game", "write=a"), ["true", "true 2"]);
+    eq("desktop: a later write of the same run tries again", run(one.env, "my-game", "write=a", `remove=${path.join(one.data, "nish")}`, "write=b"), [
+      "true",
+      "true 3",
+      "true",
+      "true 2",
+    ]);
+    eq("desktop: and the next run reads that one", run(one.env, "my-game", "read"), ["true", "[b]"]);
   }
 
   // -------------------------------------------------- what may be where the save should be
@@ -154,6 +165,22 @@ try {
       true,
       ["true", "[]"],
     ]);
+  }
+  {
+    // A link to itself cannot be opened, by root either.
+    const one = user();
+    fs.mkdirSync(one.folder, { recursive: true });
+    fs.symlinkSync("save.txt", one.file);
+    eq("desktop: a save that cannot be opened turns saving off", run(one.env, "my-game", "read", "write=a", "state"), ["false", "[]", "false 1", "1"]);
+    eq("desktop: and is left as it was", fs.readlinkSync(one.file), "save.txt");
+  }
+  if (process.platform === "linux") {
+    // This one opens as a file, and its first byte cannot be read.
+    const one = user();
+    fs.mkdirSync(one.folder, { recursive: true });
+    fs.symlinkSync("/proc/self/mem", one.file);
+    eq("desktop: so does one that cannot be read", run(one.env, "my-game", "write=a"), ["false", "false 1"]);
+    eq("desktop: which is left as it was too", fs.readlinkSync(one.file), "/proc/self/mem");
   }
   {
     const one = user();
