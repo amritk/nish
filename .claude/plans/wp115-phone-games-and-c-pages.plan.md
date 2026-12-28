@@ -327,7 +327,7 @@ app.step = (input: GfxInput): void => {
 
 ## WP115 S4 — the screen stays on, turns and clears the notch
 
-**Owns:** `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/clock.ts`, `std/gfx/input.ts`, `std/gpu/sys.ts`, `runtime/page-gfx.mjs`, `runtime/page-gfx-screen.*` (new), `runtime/gfx/**`, `src/capabilities/c-symbols.ts`, `tests/gfx/triangle.c`, `tests/gfx/fake-page.mjs`, `tests/gfx/checks/screen.js` (new), `tests/gfx/checks/page-files.js`, `tests/gfx/screen*` (new), `tests/suite/gfx.js`, `examples/gfx/demos/build.mjs`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/clock.ts`, `std/gfx/input.ts`, `std/gpu/sys.ts`, `runtime/page-gfx.mjs`, `runtime/page-gfx-screen.*` (new), `runtime/gfx/**`, `src/capabilities/c-symbols.ts`, `tests/gfx/triangle.c`, `tests/gfx/fake-page.mjs`, `tests/gfx/checks/screen.js` (new), `tests/gfx/checks/page-files.js`, `tests/gfx/screen*` (new), `tests/suite/gfx.js`, `tests/cases/ui_app_events/**`, `examples/gfx/demos/build.mjs`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
 
 **Pre-approved:** `scripts/ci-scope.mjs` — one entry, `runtime/page-gfx-screen.mjs`, in `GFX_PATHS`. Any other change to it is asked about.
 
@@ -404,7 +404,7 @@ Starts after S2 and after WP99 S5 (#2796). Box3D passes small structs by value n
 
 ## WP115 S8 — a page that runs Jolt
 
-**Owns:** `examples/jolt-page/**` (new), `tests/page-jolt/**` (new)
+**Owns:** `examples/jolt-page/**` (new), `tests/page-jolt/**` (new), `docs/wp10-ci.md` (the `test` row's package list)
 
 **Pre-approved:** `scripts/ci-scope.mjs` — one row for `examples/jolt-page/*`, naming the section `pageJolt`; `.github/workflows/ci.yml` — `libc++-18-dev-wasm32` and `libc++abi-18-dev-wasm32` added to the `packages:` list of the `test` job. Any other change to either is asked about.
 
@@ -444,6 +444,12 @@ Starts after S2. It does not need #2796: joltc passes structs by pointer, and on
 - S2: `scripts/build.sh` and `runtime/page-libc*`, which S1 has merged by then, and `tests/nish/cli.ts`, which checks the command line.
 - S3: `tests/gfx/bounds.ts`, whose window events are ten words, `tests/gfx/input-native.ts` and `tests/gfx/input-files.mjs`.
 - S5: `runtime/page-game.d.ts`, which names the page files.
+
+**Refined at the start of the second run,** 2026-12-28, against main @ 97bff50ae6fa29abea68d6d48a13e240cf46b565. The owner asked for that run on #4214: S4 is finished on its open PR (#4279), then S6 and S8 are built, and S7 still waits for #2796. S1, S2, S3 and S5 are merged. No goal, scope, criterion or decision changed. What changed:
+
+- S4: `tests/cases/ui_app_events/**`, whose `expected.ll` holds the event numbers of `std/gfx.ts`.
+- S6: `NEEDS.browser` in `scripts/ci-scope.mjs` has no `words` any more, so its approved change is the `sections` entry alone.
+- S8: `docs/wp10-ci.md`, whose table lists the packages of the `test` job.
 
 **Before the run:**
 
