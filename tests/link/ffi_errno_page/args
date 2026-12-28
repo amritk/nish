@@ -1,0 +1,2 @@
+--emit-dts
+build/test/link/ffi_errno_page.d.ts

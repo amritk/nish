@@ -399,6 +399,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-import" }]
                 }
               },
+              "/c-in-a-page": {
+                "type": "page",
+                "title": "C in a page",
+                "filepath": "docs/guide/using-nish/c-in-a-page.md",
+                "head": {
+                  "title": "C in a page · Nish",
+                  "meta": [{ "property": "og:title", "content": "C in a page" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-in-a-page" }]
+                }
+              },
               "/browser-games": {
                 "type": "page",
                 "title": "Writing a browser game",
@@ -2747,6 +2757,18 @@
                               ]
                             }
                           }
+                        }
+                      },
+                      "/png": {
+                        "type": "page",
+                        "title": "png",
+                        "filepath": "docs/reference/png.md",
+                        "head": {
+                          "title": "png · Nish",
+                          "meta": [{ "property": "og:title", "content": "png" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/png" }
+                          ]
                         }
                       },
                       "/raster": {

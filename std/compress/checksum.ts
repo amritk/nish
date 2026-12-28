@@ -168,7 +168,7 @@ export class Crc32 {
    * panics, so the decoders under `nish/net/http-compress` reach no panic
    * through it: a malformed body there is the peer's, never the program's.
    *
-   * @internal Called by std/compress/gzip.ts's range decoder and header reader.
+   * @internal Called by std/png.ts, and by std/compress/gzip.ts's range decoder and header reader.
    * @param buf The array that holds the bytes to checksum.
    * @param off Where in `buf` the bytes start.
    * @param end One past the last byte; `off` answers 0.
