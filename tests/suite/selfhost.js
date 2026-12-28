@@ -3230,7 +3230,7 @@ export const portabilitySections = () => {
     const bothSrc = path.join(buildDir, "port_class_both.ts")
     fs.writeFileSync(
       bothSrc,
-      'export const main = (): number => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
+      'export const main = (): i32 => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
     )
     const both = compile(bothSrc, "port_class_both.ll", ["--warn-portability"])
     const bothJson = compile(bothSrc, "port_class_both_json.ll", ["--warn-portability", "--json"])
@@ -3293,7 +3293,7 @@ export const portabilitySections = () => {
       "const half = (a: i32): i32 => a / 2;\n" +
         "const twice = (b: u8): u8 => b + b;\n" +
         "const shifted = (k: i32, n: i32): i32 => k >>> n;\n\n" +
-        "export const main = (): number => {\n" +
+        "export const main = (): i32 => {\n" +
         "  console.log(half(7) + toI32(twice(250)) + shifted(-8, 0));\n" +
         "  return 0;\n" +
         "};\n"
