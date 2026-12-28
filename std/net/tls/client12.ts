@@ -400,10 +400,11 @@ export class Tls12ClientHandshake {
       return TLS_ALERT_DECODE_ERROR
     }
     if (this.step !== TLS12_STEP_DONE) {
-      if (this.helloRequests >= TLS12_HELLO_REQUEST_LIMIT) {
+      const seen: i32 = this.helloRequests
+      if (seen >= TLS12_HELLO_REQUEST_LIMIT) {
         return TLS_ALERT_UNEXPECTED_MESSAGE
       }
-      this.helloRequests = this.helloRequests + 1
+      this.helloRequests = seen + 1
     }
     return 0
   }
