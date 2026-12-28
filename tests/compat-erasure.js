@@ -53,6 +53,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { withAllowPanics } from "./allow-panics.js"
+import { NODE_FLAGS } from "./differential/emit-ts.js"
 import { jobsFrom, pool, run } from "./pool.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -139,6 +140,9 @@ const ADMITTED = new Map([
 
 /** The note a strict refusal of an admitted construct closes with, naming its feature. */
 const FEATURE_NOTE = /add `([a-z-]+)` to `nish\.compat`/
+
+/** The feature a compile's refusal names, or `undefined` when it names none. */
+const namedFeature = (answer) => FEATURE_NOTE.exec(answer.stderr.toString("utf8"))?.[1]
 
 /** How long one compile may take before it is killed: the slowest case takes a few seconds. */
 const COMPILE_TIMEOUT_MS = 120_000
@@ -401,22 +405,6 @@ const runAnswer = (r) =>
     `${r.signal === null ? `exit ${r.status}` : `killed by ${r.signal}`}\n${r.stdout.toString("utf8")}`
   )
 
-/**
- * Whether this Node parses `using`, which Node 22 does not. A case that has one
- * is then held to the `.out` its native run is pinned by, not to a Node run.
- */
-const NODE_PARSES_USING = (() => {
-  try {
-    new Function("{ using held = null }")
-    return true
-  } catch {
-    return false
-  }
-})()
-
-/** A `using` declaration, at the start of a line as every case writes one. */
-const USING = /^\s*using \w+ =/m
-
 /** A `main` a program is run through, however it is spelled. */
 const MAIN = /^export (?:const main =|(?:async )?function main\b)/m
 
@@ -442,72 +430,55 @@ const entryOf = (name) => {
 }
 
 /**
- * The features that admit a case, each one named by the refusal it makes with
- * the ones before it on. It stops at a refusal that names none, or one already
- * on, which {@link admit} then reports.
- */
-const featuresOf = async (name, strict, number) => {
-  const features = []
-  let refusal = strict
-  while (refusal.status !== 0) {
-    const named = FEATURE_NOTE.exec(refusal.stderr.toString("utf8"))?.[1]
-    if (named === undefined || features.includes(named)) {
-      break
-    }
-    features.push(named)
-    refusal = await compile(name, [`${FLAG}=${features.join(",")}`, ...number])
-  }
-  return features
-}
-
-/**
  * A case its features admit: refused without the flag with a note naming
  * the first of them, compiled under `--compat=<features>`, linked, and run
- * beside the same source under Node. A string saying what failed, or `null`;
+ * beside the same source under Node. A listed case is admitted by the feature
+ * it is listed with alone; any other takes each further feature its own
+ * refusals name. A string saying what failed, or `null`;
  * `difference` is set when the two runs part ways.
  */
 const admit = async (name, listed, strict, result) => {
   // A reject case was written for the strict dialect's number, and keeps it;
   // a case written for the dialect keeps the one its `.args` pin, or the dialect's.
-  const pinned = result.reject || caseArgs(name).includes(NUMBER_MODE)
-  const number = pinned ? [NUMBER_MODE, numberModeOf(caseArgs(name))] : []
-  const features = listed === undefined ? await featuresOf(name, strict, number) : [listed]
-  const feature = features.join(",")
-  if (strict.status !== 1 || FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1] !== features[0]) {
+  const args = caseArgs(name)
+  const number = result.reject || args.includes(NUMBER_MODE) ? [NUMBER_MODE, numberModeOf(args)] : []
+  const named = namedFeature(strict)
+  const features = [listed ?? named]
+  if (strict.status !== 1 || named !== features[0]) {
     return (
-      `${name}: \`${feature}\` admits it, but the strict refusal does not name the feature` +
+      `${name}: \`${features[0]}\` admits it, but the strict refusal does not name the feature` +
       ` (exit ${strict.status})\n${strict.stderr.toString("utf8")}`
     )
   }
   const exe = path.join(outDir, name, name)
   const entry = entryOf(name)
   // One `.ll` per module: a feature may bind a standard module (`date` binds `std/date.ts`).
-  const linked = await compile(
-    name,
-    [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`],
-    true,
-    path.relative(root, entry)
-  )
+  const link = () =>
+    compile(
+      name,
+      [`${FLAG}=${features.join(",")}`, ...number, "--link", `${WORK}${name}`],
+      true,
+      path.relative(root, entry)
+    )
+  let linked = await link()
+  while (listed === undefined && linked.status !== 0) {
+    const next = namedFeature(linked)
+    if (next === undefined || features.includes(next)) {
+      break
+    }
+    features.push(next)
+    linked = await link()
+  }
+  const feature = features.join(",")
   if (linked.status !== 0) {
     return `${name}: \`${FLAG}=${feature}\` does not compile it (exit ${linked.status})\n${linked.stderr.toString("utf8")}`
   }
+  result.admitted = feature
   const native = await run(exe, [], { cwd: root, timeout: COMPILE_TIMEOUT_MS })
-  const pinnedOut = path.join(casesDir, `${name}.out`)
-  const unparsed =
-    !NODE_PARSES_USING && USING.test(fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8"))
-  if (unparsed && fs.existsSync(pinnedOut)) {
-    const wanted = fs.readFileSync(pinnedOut, "utf8").trim()
-    if (native.status !== 0 || native.stdout.toString("utf8").trim() !== wanted) {
-      return `${name}: \`${FLAG}=${feature}\` admits it, but it does not print its .out (exit ${native.status})`
-    }
-    result.admitted = feature
-    return null
-  }
   const node = await run(
     process.execPath,
     [
-      "--experimental-strip-types",
-      "--no-warnings",
+      ...NODE_FLAGS,
       "--import",
       path.join(root, "runtime", "nish.mjs"),
       "-e",
@@ -529,7 +500,6 @@ const admit = async (name, listed, strict, result) => {
     }
     stopped = true
   }
-  result.admitted = feature
   return null
 }
 
@@ -568,8 +538,7 @@ const erase = async (name) => {
   const listed = ADMITTED.get(name)
   if (listed !== undefined || (!reject && dialectArgs(name).length > 0)) {
     const strict = await compile(name, [])
-    const named = FEATURE_NOTE.test(strict.stderr.toString("utf8"))
-    if (listed !== undefined || (strict.status === 1 && named)) {
+    if (listed !== undefined || (strict.status === 1 && namedFeature(strict) !== undefined)) {
       result.broken = (await admit(name, listed, strict, result)) ?? ""
       stopped = stopped || result.broken.length > 0
       return result
@@ -628,8 +597,7 @@ const erase = async (name) => {
       stopped = true
       return result
     }
-    const named =
-      reject && flags.length === 0 ? FEATURE_NOTE.exec(without.stderr.toString("utf8"))?.[1] : undefined
+    const named = reject && flags.length === 0 ? namedFeature(without) : undefined
     if (named !== undefined && FEATURES.includes(named)) {
       const others = FEATURES.filter((feature) => feature !== named)
       if (others.length === 0) {

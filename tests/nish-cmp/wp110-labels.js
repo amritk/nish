@@ -17,8 +17,38 @@ const refused = [
   "tests/link/cf_label_dispose_threads/main.ts",
 ]
 
+// Compiled with every compat feature allowed, by a bare `--compat` or a manifest
+// with `"compat": true`, so the mark in each module lists the new one.
+const marked = [
+  "compat_for_of_string",
+  "compat_for_of_string_fresh",
+  "compat_for_of_string_invalid",
+  "compat_nullish_narrowed",
+  "compat_nullish_never_missing",
+  "compat_optional_chain_element",
+  "compat_optional_chain_fusion",
+  "compat_optional_chain_loops",
+  "compat_optional_chain_skipped_arguments",
+  "compat_optional_chain_statement",
+  "compat_optional_params",
+  "compat_overloads",
+  "compat_string_switch",
+  "compat_string_switch_flow",
+  "perf_compat_number_i32",
+].map((name) => [`tests/cases/${name}.ts`, `${name}.ll`])
+const markedModules = ["main.ll", "index.ll"].map((file) => [
+  "tests/link/compat_manifest_program/main.ts",
+  file,
+])
+
 export const declared = [
   ...refused.map((program) => ({ program, file: "exit", changelog, why })),
+  ...[...marked, ...markedModules].map(([program, file]) => ({
+    program,
+    file,
+    changelog,
+    why: "every compat feature is allowed, and the `!nish.compat` mark lists `labels` after `date`, which the seed's mark does not",
+  })),
   {
     program: "tests/link/compat_labels_feature/main.ts",
     file: "exit",
