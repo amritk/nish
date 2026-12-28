@@ -4828,14 +4828,13 @@ function Checker.bindMath(this: Checker, name: string, local: string, at: Node):
 function Checker.importCaseMethods(this: Checker): void -> @Checker.importCaseMethods [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size nish_alloc_struct nish_array_grow nish_str_eq nish_str_index_of nish_str_index_of_from scanCaseMethodCalls stdModuleName stringMethodLocal
+  calls: ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size nish_alloc_struct nish_array_grow nish_str_index_of nish_str_index_of_from scanMethodCalls$fn.12.isCaseMethod stringMethodLocal
   pointer this: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
-  local -12:11 text: string (const)
-  callee -10:36 stdModuleName -> @stdModuleName
+  local -9:11 text: string (const)
   local -5:11 names: StringSet (const)
   callee -5:19 new StringSet -> @StringSet.constructor
-  callee -4:5 scanCaseMethodCalls -> @scanCaseMethodCalls
+  callee -4:5 scanMethodCalls<isCaseMethod> -> @scanMethodCalls$fn.12.isCaseMethod
   local -3:9 i: i32 (let)
   callee -2:16 StringSet.size -> @StringSet.size
   local -1:13 name: string (const)
@@ -4854,14 +4853,14 @@ function Checker.importSort(this: Checker): void -> @Checker.importSort [exporte
 function Checker.importArrayMethods(this: Checker): void -> @Checker.importArrayMethods [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: CheckedProgram.isCollections CheckedProgram.isMathLibrary Checker.importCollectionForEach ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size arrayMethodLocal arrayMethodTemplate arrayMethodTemplateCount mentionsArrayMethod nish_alloc_struct nish_array_grow nish_str_eq scanArrayMethodCalls
+  calls: CheckedProgram.isCollections CheckedProgram.isMathLibrary Checker.importCollectionForEach ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size arrayMethodLocal arrayMethodTemplate arrayMethodTemplateCount mentionsArrayMethod nish_alloc_struct nish_array_grow nish_str_eq scanMethodCalls$fn.21.isArrayTemplateMethod
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.importCollectionForEach#0
   stackSites=1 stackLocals=1
   callee -9:9 CheckedProgram.isMathLibrary -> @CheckedProgram.isMathLibrary
   callee -9:42 mentionsArrayMethod -> @mentionsArrayMethod
   local -6:11 names: StringSet (const)
   callee -6:19 new StringSet -> @StringSet.constructor
-  callee -5:5 scanArrayMethodCalls -> @scanArrayMethodCalls
+  callee -5:5 scanMethodCalls<isArrayTemplateMethod> -> @scanMethodCalls$fn.21.isArrayTemplateMethod
   local -4:14 i: i32 (let)
   callee -4:30 StringSet.size -> @StringSet.size
   local -3:13 name: string (const)
@@ -6947,29 +6946,12 @@ function mentionsArrayMethod(text: string): boolean -> @mentionsArrayMethod
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_index_of nish_str_index_of_from
   stackSites=0 stackLocals=0
-function scanArrayMethodCalls(node: Node, names: StringSet): void -> @scanArrayMethodCalls
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via StringSet.add
-  calls: StringSet.add arrayMethodTemplateCount nish_panic_index scanArrayMethodCalls
-  pointer node: size=40 writesThrough=false captured=false
-  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 scanArrayMethodCalls#1
+function isArrayTemplateMethod(name: string): boolean -> @isArrayTemplateMethod
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: arrayMethodTemplateCount
   stackSites=0 stackLocals=0
-  local +0:11 name: string (const)
-  callee +1:9 arrayMethodTemplateCount -> @arrayMethodTemplateCount
-  callee +2:7 StringSet.add -> @StringSet.add
-  local +5:14 child: Node (const)
-  callee +6:5 scanArrayMethodCalls -> @scanArrayMethodCalls
-function scanCaseMethodCalls(node: Node, names: StringSet): void -> @scanCaseMethodCalls
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via StringSet.add
-  calls: StringSet.add isCaseMethod nish_panic_index scanCaseMethodCalls
-  pointer node: size=40 writesThrough=false captured=false
-  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 scanCaseMethodCalls#1
-  stackSites=0 stackLocals=0
-  callee +0:5 isCaseMethod -> @isCaseMethod
-  callee +2:5 StringSet.add -> @StringSet.add
-  local +4:14 child: Node (const)
-  callee +5:5 scanCaseMethodCalls -> @scanCaseMethodCalls
+  callee +0:58 arrayMethodTemplateCount -> @arrayMethodTemplateCount
 function scanMathCalls(node: Node, calls: Node[], rems: Node[] | null, bits: Node[] | null, parses: Node[] | null): void -> @scanMathCalls
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7144,3 +7126,27 @@ function syntaxKindName(kind: NodeKind): string -> @syntaxKindName [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: kind
   stackSites=0 stackLocals=0
+function scanMethodCalls<isCaseMethod>(node: Node, wanted: void, names: StringSet): void -> @scanMethodCalls$fn.12.isCaseMethod [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringSet.add
+  calls: StringSet.add isCaseMethod nish_panic_index scanMethodCalls$fn.12.isCaseMethod
+  pointer node: size=40 writesThrough=false captured=false
+  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 scanMethodCalls$fn.12.isCaseMethod#2
+  stackSites=0 stackLocals=0
+  local +0:11 name: string (const)
+  callee +1:9 isCaseMethod -> @isCaseMethod
+  callee +2:7 StringSet.add -> @StringSet.add
+  local +5:14 child: Node (const)
+  callee +6:5 scanMethodCalls<isCaseMethod> -> @scanMethodCalls$fn.12.isCaseMethod
+function scanMethodCalls<isArrayTemplateMethod>(node: Node, wanted: void, names: StringSet): void -> @scanMethodCalls$fn.21.isArrayTemplateMethod [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringSet.add
+  calls: StringSet.add isArrayTemplateMethod nish_panic_index scanMethodCalls$fn.21.isArrayTemplateMethod
+  pointer node: size=40 writesThrough=false captured=false
+  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 scanMethodCalls$fn.21.isArrayTemplateMethod#2
+  stackSites=0 stackLocals=0
+  local +0:11 name: string (const)
+  callee +1:9 isArrayTemplateMethod -> @isArrayTemplateMethod
+  callee +2:7 StringSet.add -> @StringSet.add
+  local +5:14 child: Node (const)
+  callee +6:5 scanMethodCalls<isArrayTemplateMethod> -> @scanMethodCalls$fn.21.isArrayTemplateMethod

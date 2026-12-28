@@ -4360,7 +4360,8 @@ and follows that Node's version.
 
 - *Lowering:* a call of `toUpperCase` or `toLowerCase` of `nish/case`
   (`std/case.ts`), a module the checker adds to a program that calls one of the
-  methods. No other program links it or its tables.
+  methods. A program that neither calls one nor imports the module links none of
+  it.
 - *Tests:* `tests/link/str_case`; `reject_str_case_arity`,
   `reject_str_case_locale`; the `case mapping` checks of `tests/run.js`, which
   compare every scalar value and every context of the sigma with Node.

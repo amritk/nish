@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 21 modules.
+Strings, regular expressions, JSON and YAML: 22 modules.
 
 </scalar-card>
 

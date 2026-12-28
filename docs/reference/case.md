@@ -43,9 +43,9 @@ export const main = (): i32 => {
 
 The compiler
 turns `s.toUpperCase()` into a call of `toUpperCase` here, and imports the
-module for a program that makes such a call. A program that makes none links
-none of it. The functions can also be imported by name, to hand one over
-as a value.
+module for a program that makes such a call. The functions can also be
+imported by name, to hand one over as a value. A program that does neither
+links none of it.
 
 </scalar-detail>
 
