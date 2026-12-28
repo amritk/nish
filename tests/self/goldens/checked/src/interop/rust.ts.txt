@@ -4376,7 +4376,9 @@ import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
 import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
+import splitByte from "../support/strings" -> function @splitByte
 import Array.prototype.map from "nish/array" -> generic function map
+const CHAR_SPACE: i32 = 32
 const CHAR_ZERO: i32 = 48
 const CHAR_NINE: i32 = 57
 const CHAR_UPPER_A: i32 = 65
@@ -4450,14 +4452,14 @@ function Names.constructor(this: Names, reserved: string): void -> @Names.constr
 function Names.reserve(this: Names, words: string): void -> @Names.reserve [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
-  calls: StringSet.add nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
+  escaping: words
+  calls: StringSet.add splitByte
   pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 from: i32 (let)
-  local +2:13 space: i32 (const)
-  local +3:13 word: string (const)
-  callee +4:7 StringSet.add -> @StringSet.add
-  callee +5:7 StringSet.add -> @StringSet.add
+  local +0:16 word: string (const)
+  callee +0:24 splitByte -> @splitByte
+  callee +1:7 StringSet.add -> @StringSet.add
+  callee +2:7 StringSet.add -> @StringSet.add
 function Names.declare(this: Names, name: string): void -> @Names.declare [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
@@ -4821,18 +4823,19 @@ function writesElements(table: TypeTable, t: i32, c: string): boolean -> @writes
 function rangeNotes(table: TypeTable, fn: ExternalFunction, names: string[], indent: string, out: string[]): void -> @rangeNotes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: TypeTable.isRanged TypeTable.rangeHi TypeTable.rangeLo nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
+  calls: TypeTable.isRanged TypeTable.rangeHi TypeTable.rangeLo nish_array_grow nish_str_concat nish_str_from_i32
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0
   pointer fn: size=32 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -5:9 types: i32[] (const)
-  local -4:7 i: i32 (let)
-  local -2:11 t: i32 (const)
+  local -6:9 types: i32[] (const)
+  local -5:7 i: i32 (let)
+  local -3:11 t: i32 (const)
+  local -2:11 name: string (const)
   callee -1:9 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +2:74 TypeTable.rangeLo -> @TypeTable.rangeLo
-  callee +2:97 TypeTable.rangeHi -> @TypeTable.rangeHi
+  callee +2:70 TypeTable.rangeLo -> @TypeTable.rangeLo
+  callee +2:93 TypeTable.rangeHi -> @TypeTable.rangeHi
 function rustWrapper(file: RustFile, fn: ExternalFunction, name: string, ffiName: string): string[] -> @rustWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rustComingOut
@@ -4877,9 +4880,7 @@ function rustWrapper(file: RustFile, fn: ExternalFunction, name: string, ffiName
   callee +36:17 rustGoingIn -> @rustGoingIn
   local +42:13 held: string (const)
   callee +42:20 Names.pick -> @Names.pick
-  callee +43:36 RustCrossing.over -> @RustCrossing.over
   callee +45:9 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +51:17 RustCrossing.over -> @RustCrossing.over
   local +56:9 call: string (const)
   local +57:9 lines: string[] (const)
   callee +58:14 tsSignatureLine -> @tsSignatureLine
@@ -4908,10 +4909,24 @@ function externLine(file: RustFile, fn: ExternalFunction, name: string): string[
   callee +6:15 cType -> @cType
   local +7:9 result: string (const)
   callee +7:47 RustFile.ffiType -> @RustFile.ffiType
+function closeLines(file: RustFile, info: StructInfo): string[] -> @closeLines
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RustFile.struct
+  calls: RustFile.struct cFunctionName cStructName handleFreeSymbol nish_array_grow nish_str_concat
+  pointer file: size=104 writesThrough=false captured=false passedTo=RustFile.struct#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=handleFreeSymbol#0
+  stackSites=0 stackLocals=0
+  local +0:9 symbol: string (const)
+  callee +0:18 handleFreeSymbol -> @handleFreeSymbol
+  local +1:9 close: CName (const)
+  callee +1:17 cFunctionName -> @cFunctionName
+  local +2:9 lines: string[] (const)
+  callee +6:59 RustFile.struct -> @RustFile.struct
+  callee +6:71 cStructName -> @cStructName
 function getters(file: RustFile, type: RustType): string[] -> @getters
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rustComingOut
-  calls: Names.pick RustCrossing.over cFieldType fieldNames nish_array_grow nish_panic_index nish_str_concat rustComingOut rustIdent
+  calls: Names.pick cFieldType fieldNames nish_array_grow nish_str_concat rustComingOut rustIdent
   pointer file: size=104 writesThrough=false captured=false passedTo=rustComingOut#0
   pointer type: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4922,13 +4937,13 @@ function getters(file: RustFile, type: RustType): string[] -> @getters
   local +3:9 lines: string[] (const)
   local +4:7 i: i32 (let)
   local +6:11 field: FieldInfo (const)
-  local +7:11 way: RustCrossing | null (const)
-  callee +7:17 rustComingOut -> @rustComingOut
-  callee +7:49 cFieldType -> @cFieldType
-  local +11:13 name: string (const)
-  callee +11:20 Names.pick -> @Names.pick
-  callee +11:36 rustIdent -> @rustIdent
-  callee +13:42 RustCrossing.over -> @RustCrossing.over
+  local +7:11 cName: string (const)
+  local +8:11 way: RustCrossing | null (const)
+  callee +8:17 rustComingOut -> @rustComingOut
+  callee +8:49 cFieldType -> @cFieldType
+  local +12:13 name: string (const)
+  callee +12:20 Names.pick -> @Names.pick
+  callee +12:36 rustIdent -> @rustIdent
 function fieldNames(info: StructInfo): string[] -> @fieldNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Names.constructor Names.declare nish.map$$FieldInfo$str$fn.17.fieldNames$arrow0 rustIdent
@@ -5028,15 +5043,16 @@ function layoutLines(file: RustFile, info: StructInfo, name: string): string[] -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: name
-  calls: RustFile.ffiField cLayoutFieldType fieldNames nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 structLines
+  calls: RustFile.ffiField cLayoutFieldType fieldNames nish_array_grow nish_str_concat nish_str_from_i32 structLines
   pointer file: size=104 writesThrough=false captured=false passedTo=RustFile.ffiField#0
   pointer info: size=224 writesThrough=false captured=false passedTo=fieldNames#0
   stackSites=1 stackLocals=1
-  local -10:9 fields: string[] (const)
-  local -9:9 names: string[] (const)
-  callee -9:17 fieldNames -> @fieldNames
-  local -8:7 i: i32 (let)
-  local -6:11 field: FieldInfo (const)
+  local -11:9 fields: string[] (const)
+  local -10:9 names: string[] (const)
+  callee -10:17 fieldNames -> @fieldNames
+  local -9:7 i: i32 (let)
+  local -7:11 field: FieldInfo (const)
+  local -6:11 cName: string (const)
   local -5:11 element: string (const)
   callee -5:21 RustFile.ffiField -> @RustFile.ffiField
   callee -5:47 cLayoutFieldType -> @cLayoutFieldType
@@ -5113,7 +5129,7 @@ function defineStructs(file: RustFile, fns: ExternalFunction[]): string[] -> @de
 function generateRust(compilation: Compilation, fns: ExternalFunction[], directives: string[]): string -> @generateRust [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RustFile.constructor
-  calls: Names.constructor Names.declare Names.pick Names.reserve RustFile.constructor RustFile.struct StringSet.has banner cEnumName cFunctionName cPrototype cStructName closeName defineStructs externLine functionName handleFreeSymbol nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines tsSignatureLine typeDefinition
+  calls: Names.constructor Names.declare Names.pick Names.reserve RustFile.constructor StringSet.has banner cEnumName cPrototype cStructName closeLines closeName defineStructs externLine functionName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines tsSignatureLine typeDefinition
   pointer compilation: size=344 writesThrough=true captured=true passedTo=RustFile.constructor#1 banner#0 tokenLines#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=RustFile.constructor#2 defineStructs#1
   pointer directives: size=0 writesThrough=false captured=false passedTo=pushAll#1
@@ -5155,32 +5171,27 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
   callee +46:9 tsSignatureLine -> @tsSignatureLine
   callee +54:7 pushAll -> @pushAll
   local +57:14 type: RustType (const)
-  local +59:13 close: CName (const)
-  callee +59:21 cFunctionName -> @cFunctionName
-  callee +59:35 handleFreeSymbol -> @handleFreeSymbol
-  local +60:13 own: string (const)
-  callee +60:19 RustFile.struct -> @RustFile.struct
-  callee +60:31 cStructName -> @cStructName
-  callee +62:52 handleFreeSymbol -> @handleFreeSymbol
-  local +67:9 structs: string[] (const)
-  callee +67:19 defineStructs -> @defineStructs
-  local +69:9 lines: string[] (const)
-  callee +69:28 banner -> @banner
-  callee +74:3 pushAll -> @pushAll
+  callee +59:7 pushAll -> @pushAll
+  callee +59:24 closeLines -> @closeLines
+  local +62:9 structs: string[] (const)
+  callee +62:19 defineStructs -> @defineStructs
+  local +64:9 lines: string[] (const)
+  callee +64:28 banner -> @banner
+  callee +69:3 pushAll -> @pushAll
+  callee +73:3 pushAll -> @pushAll
   callee +78:3 pushAll -> @pushAll
-  callee +83:3 pushAll -> @pushAll
-  callee +83:18 tokenLines -> @tokenLines
-  local +84:7 i: i32 (let)
-  callee +86:9 StringSet.has -> @StringSet.has
-  callee +86:28 cEnumName -> @cEnumName
-  callee +87:7 pushAll -> @pushAll
-  callee +87:22 rustEnum -> @rustEnum
-  local +91:14 type: RustType (const)
-  callee +92:9 StringSet.has -> @StringSet.has
-  callee +92:28 cStructName -> @cStructName
-  callee +93:7 pushAll -> @pushAll
-  callee +93:22 typeDefinition -> @typeDefinition
-  callee +99:3 pushAll -> @pushAll
+  callee +78:18 tokenLines -> @tokenLines
+  local +79:7 i: i32 (let)
+  callee +81:9 StringSet.has -> @StringSet.has
+  callee +81:28 cEnumName -> @cEnumName
+  callee +82:7 pushAll -> @pushAll
+  callee +82:22 rustEnum -> @rustEnum
+  local +86:14 type: RustType (const)
+  callee +87:9 StringSet.has -> @StringSet.has
+  callee +87:28 cStructName -> @cStructName
+  callee +88:7 pushAll -> @pushAll
+  callee +88:22 typeDefinition -> @typeDefinition
+  callee +94:3 pushAll -> @pushAll
 function tokenLines(compilation: Compilation, functions: string[]): string[] -> @tokenLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow nish_str_concat nish_str_from_i32 pushAll
