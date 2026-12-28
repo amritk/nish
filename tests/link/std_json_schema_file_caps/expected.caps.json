@@ -24,8 +24,8 @@
                 "unsafe": [
                   { "function": "loading", "at": "main.ts:10:49", "calls": "SchemaFileLoader.compileFile" },
                   { "function": "SchemaFileLoader.compileFile", "at": "std/json-schema-file.ts:266:18", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -35,8 +35,7 @@
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "main.ts:9:38", "allowed": true },
-                { "kind": "call", "at": "main.ts:10:49", "callee": "SchemaFileLoader.compileFile", "via": "overflow" }
+                { "kind": "oom", "at": "main.ts:9:38", "allowed": true }
               ]
             },
             {
@@ -53,8 +52,8 @@
                   { "function": "main", "at": "main.ts:13:36", "calls": "loading" },
                   { "function": "loading", "at": "main.ts:10:49", "calls": "SchemaFileLoader.compileFile" },
                   { "function": "SchemaFileLoader.compileFile", "at": "std/json-schema-file.ts:266:18", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -63,9 +62,7 @@
                   { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
                 ]
               },
-              "panics": [
-                { "kind": "call", "at": "main.ts:13:36", "callee": "loading", "via": "overflow" }
-              ]
+              "panics": []
             }
           ]
         }
@@ -2398,14 +2395,14 @@
                 "fs.read": [
                   { "function": "SchemaFileLoader.compile", "at": "std/json-schema-file.ts:288:12", "calls": "SchemaFileLoader.complete" },
                   { "function": "SchemaFileLoader.complete", "at": "std/json-schema-file.ts:301:22", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:326:25", "calls": "SchemaFileLoader.readFile" },
-                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:335:14", "calls": "realpathSync" }
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:25", "calls": "SchemaFileLoader.readFile" },
+                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:336:14", "calls": "realpathSync" }
                 ],
                 "unsafe": [
                   { "function": "SchemaFileLoader.compile", "at": "std/json-schema-file.ts:288:12", "calls": "SchemaFileLoader.complete" },
                   { "function": "SchemaFileLoader.complete", "at": "std/json-schema-file.ts:301:22", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -2414,9 +2411,7 @@
                   { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
                 ]
               },
-              "panics": [
-                { "kind": "call", "at": "std/json-schema-file.ts:288:12", "callee": "SchemaFileLoader.complete", "via": "overflow" }
-              ]
+              "panics": []
             },
             {
               "name": "SchemaFileLoader.compileFile",
@@ -2429,8 +2424,8 @@
                 ],
                 "unsafe": [
                   { "function": "SchemaFileLoader.compileFile", "at": "std/json-schema-file.ts:266:18", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -2448,9 +2443,7 @@
                 { "kind": "oom", "at": "std/json-schema-file.ts:263:14", "allowed": true },
                 { "kind": "oom", "at": "std/json-schema-file.ts:263:18", "allowed": true },
                 { "kind": "oom", "at": "std/json-schema-file.ts:265:31", "allowed": true },
-                { "kind": "call", "at": "std/json-schema-file.ts:266:18", "callee": "SchemaFileLoader.load", "via": "overflow" },
-                { "kind": "oom", "at": "std/json-schema-file.ts:268:14", "allowed": true },
-                { "kind": "call", "at": "std/json-schema-file.ts:270:12", "callee": "SchemaFileLoader.complete", "via": "overflow" }
+                { "kind": "oom", "at": "std/json-schema-file.ts:268:14", "allowed": true }
               ]
             },
             {
@@ -2460,13 +2453,13 @@
               "witnesses": {
                 "fs.read": [
                   { "function": "SchemaFileLoader.complete", "at": "std/json-schema-file.ts:301:22", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:326:25", "calls": "SchemaFileLoader.readFile" },
-                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:335:14", "calls": "realpathSync" }
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:25", "calls": "SchemaFileLoader.readFile" },
+                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:336:14", "calls": "realpathSync" }
                 ],
                 "unsafe": [
                   { "function": "SchemaFileLoader.complete", "at": "std/json-schema-file.ts:301:22", "calls": "SchemaFileLoader.load" },
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -2477,7 +2470,6 @@
               },
               "panics": [
                 { "kind": "oom", "at": "std/json-schema-file.ts:300:37", "allowed": true },
-                { "kind": "call", "at": "std/json-schema-file.ts:301:22", "callee": "SchemaFileLoader.load", "via": "overflow" },
                 { "kind": "oom", "at": "std/json-schema-file.ts:303:18", "allowed": true },
                 { "kind": "oom", "at": "std/json-schema-file.ts:306:18", "allowed": true },
                 { "kind": "oom", "at": "std/json-schema-file.ts:306:22", "allowed": true }
@@ -2505,12 +2497,12 @@
               "capabilities": ["fs.read", "unsafe"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:326:25", "calls": "SchemaFileLoader.readFile" },
-                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:335:14", "calls": "realpathSync" }
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:25", "calls": "SchemaFileLoader.readFile" },
+                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:336:14", "calls": "realpathSync" }
                 ],
                 "unsafe": [
-                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:327:12", "calls": "schemaFileParse" },
-                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:376:27", "calls": "YamlJsonLoader.load" },
+                  { "function": "SchemaFileLoader.load", "at": "std/json-schema-file.ts:328:12", "calls": "schemaFileParse" },
+                  { "function": "schemaFileParse", "at": "std/json-schema-file.ts:377:27", "calls": "YamlJsonLoader.load" },
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
@@ -2520,9 +2512,9 @@
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-file.ts:323:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-file.ts:323:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json-schema-file.ts:325:5", "proven": false }
+                { "kind": "oom", "at": "std/json-schema-file.ts:324:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-file.ts:324:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json-schema-file.ts:326:22", "proven": true }
               ]
             },
             {
@@ -2531,16 +2523,16 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:335:14", "calls": "realpathSync" }
+                  { "function": "SchemaFileLoader.readFile", "at": "std/json-schema-file.ts:336:14", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/json-schema-file.ts:335:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-file.ts:338:16", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-file.ts:338:20", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-file.ts:343:14", "allowed": true },
-                { "kind": "oom", "at": "std/json-schema-file.ts:343:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json-schema-file.ts:350:25", "proven": true }
+                { "kind": "oom", "at": "std/json-schema-file.ts:336:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-file.ts:339:16", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-file.ts:339:20", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-file.ts:344:14", "allowed": true },
+                { "kind": "oom", "at": "std/json-schema-file.ts:344:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json-schema-file.ts:351:25", "proven": true }
               ]
             },
             {
