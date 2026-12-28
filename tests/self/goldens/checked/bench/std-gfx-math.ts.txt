@@ -831,6 +831,9 @@ function parseFloatExact(s: string): f64 -> @nish.parseFloatExact [exported]
   local +7:9 v: f64 (const)
   callee +7:36 hexValue -> @nish.hexValue
 module std/gfx/mesh.ts [package nish]
+import nishPageGfxMeshIndices from "nish/gfx/page" -> function @nishPageGfxMeshIndices
+import nishPageGfxMeshNew from "nish/gfx/page" -> function @nishPageGfxMeshNew
+import nishPageGfxMeshVertices from "nish/gfx/page" -> function @nishPageGfxMeshVertices
 import GFX_COMPARE_LESS from "nish/gfx/pass" -> const GFX_COMPARE_LESS
 import GFX_DEPTH_OFF from "nish/gfx/pass" -> const GFX_DEPTH_OFF
 import GFX_DEPTH_TEST_WRITE from "nish/gfx/pass" -> const GFX_DEPTH_TEST_WRITE
@@ -868,18 +871,18 @@ const GFX_VERTEX_F32X3: i32 = 30 [exported]
 const GFX_VERTEX_F32X4: i32 = 31 [exported]
 const GFX_MAX_ATTRIBUTES: i32 = 16 [exported]
 const GFX_MAX_STRIDE: i32 = 2048 [exported]
-const GFX_MAX_MESHES: i32 = 256 [exported]
-const GFX_MAX_MESH_FLOATS: i32 = 49152 [exported]
-const GFX_MAX_MESH_INDICES: i32 = 32768 [exported]
+const GFX_MAX_MESHES: i32 = 1024 [exported]
+const MESH_FLOATS: i32 = 33554432
+const MESH_INDEX_WORDS: i32 = 16777216
+const MESH_LARGEST_INDEX: i32 = 65535
+const MESH_WINDOW: i32 = 65536
 const GFX_MAX_INSTANCE_FLOATS: i32 = 65536 [exported]
 const GFX_FRAME_UNIFORM_FLOATS: i32 = 256 [exported]
 const GFX_ATTRIBUTE_INTS: i32 = 4 [exported]
-const GFX_MESH_INTS: i32 = 6 [exported]
+const GFX_MESH_INTS: i32 = 4 [exported]
 const GFX_MESH_INSTANCES: f32[] = new Array<f32>(65536) [exported]
 const GFX_MESH_FRAME: f32[] = new Array<f32>(256) [exported]
-const GFX_MESH_POOL: f32[] = new Array<f32>(49152) [exported]
-const GFX_MESH_INDICES: i32[] = new Array<i32>(16384) [exported]
-const GFX_MESH_TABLE: i32[] = new Array<i32>(1536) [exported]
+const GFX_MESH_TABLE: i32[] = new Array<i32>(4096) [exported]
 const GFX_MESH_ATTRIBUTES: i32[] = new Array<i32>(2048) [exported]
 const MAX_SLOPE: f64 = 3.4028234663852886e+38
 struct GfxShaderDesc (class) size=88 align=8 exported
@@ -999,30 +1002,74 @@ function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   stackSites=0 stackLocals=0
   local -2:9 to: i32 (const)
   callee -2:14 gfxPassCopyBytes -> @nish.gfxPassCopyBytes
-function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: llvm.fptosi.sat.i32.f64
+function sendVertexPart(id: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nishPageGfxMeshVertices
+  escaping: id
+  calls: nishPageGfxMeshVertices nish_arena_mark nish_arena_release
   pointer vertices: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+  local +4:9 part: f32[] (const)
+  local +5:12 i: i32 (let)
+  local +6:11 at: i32 (const)
+  callee +11:10 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
+function sendIndexPart(id: i32, indices: i32[], from: i32, end: i32): boolean -> @nish.sendIndexPart
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nishPageGfxMeshIndices
+  escaping: id
+  calls: nishPageGfxMeshIndices nish_arena_mark nish_arena_release
   pointer indices: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -35:9 n: f64 (const)
-  local -34:9 usedFloats: f64 (const)
-  local -33:9 usedIndices: f64 (const)
-  local -29:9 id: i32 (const)
-  local -28:9 firstFloat: i32 (const)
-  local -27:9 firstWord: i32 (const)
-  local -26:9 floats: i32 (const)
-  local -25:9 count: i32 (const)
-  local -15:7 largest: i32 (let)
-  local -14:12 i: i32 (let)
-  local -13:11 index: i32 (const)
-  local -3:7 to: i32 (let)
-  local -2:14 value: f32 (const)
-  local +5:7 word: i32 (let)
-  local +6:12 i: i32 (let)
-  local +8:13 high: i32 (const)
-  local +13:9 at: i32 (const)
+  local +0:9 size: i32 (const)
+  local +4:9 part: i32[] (const)
+  local +5:12 i: i32 (let)
+  local +6:11 at: i32 (const)
+  callee +11:10 nishPageGfxMeshIndices -> @nishPageGfxMeshIndices
+function sendVertices(id: i32, vertices: f32[]): boolean -> @nish.sendVertices
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:12
+  escaping: id
+  calls: nish.sendVertexPart nishPageGfxMeshVertices
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#1
+  stackSites=0 stackLocals=0
+  local -2:9 floats: i32 (const)
+  callee +0:12 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
+  local +2:12 from: i32 (let)
+  local +3:11 end: i32 (const)
+  callee +4:10 sendVertexPart -> @nish.sendVertexPart
+function sendIndices(id: i32, indices: i32[]): boolean -> @nish.sendIndices
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:12
+  escaping: id
+  calls: nish.sendIndexPart nishPageGfxMeshIndices
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshIndices#2 nish.sendIndexPart#1
+  stackSites=0 stackLocals=0
+  local -2:9 count: i32 (const)
+  callee +0:12 nishPageGfxMeshIndices -> @nishPageGfxMeshIndices
+  local +2:12 from: i32 (let)
+  local +3:11 end: i32 (const)
+  callee +4:10 sendIndexPart -> @nish.sendIndexPart
+function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: llvm.fptosi.sat.i32.f64 nish.sendIndices nish.sendVertices nishPageGfxMeshNew nish_floor
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#1
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  stackSites=0 stackLocals=0
+  local -38:9 n: f64 (const)
+  local -37:9 usedFloats: f64 (const)
+  local -36:9 usedWords: f64 (const)
+  local -35:9 floats: i32 (const)
+  local -34:9 count: i32 (const)
+  local -29:9 words: f64 (const)
+  local -22:7 largest: i32 (let)
+  local -21:14 index: i32 (const)
+  local -11:9 id: i32 (const)
+  local -7:9 at: i32 (const)
+  callee -3:7 nishPageGfxMeshNew -> @nishPageGfxMeshNew
+  callee +7:8 sendVertices -> @nish.sendVertices
+  callee +7:39 sendIndices -> @nish.sendIndices
 function gfxFrameUniform(index: i32, value: f64): boolean -> @nish.gfxFrameUniform [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -1046,6 +1093,35 @@ function gfxDrawMesh(shader: i32, mesh: i32, first: i32, count: i32): boolean ->
   local -8:9 floats: f64 (const)
   callee -6:12 gfxPassRefuse -> @nish.gfxPassRefuse
   callee -4:8 gfxPassDraw -> @nish.gfxPassDraw
+module std/gfx/page.ts [package nish]
+function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 -> @nishPageGfxPresent [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer pixels: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32 -> @nishPageGfxImageNew [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 -> @nishPageGfxImageWrite [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer pixels: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32 -> @nishPageGfxMeshNew [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32 -> @nishPageGfxMeshVertices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32 -> @nishPageGfxMeshIndices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 module std/gfx/pass.ts [package nish]
 const GFX_MAX_TARGETS: i32 = 8 [exported]
 const GFX_MAX_SHADERS: i32 = 32 [exported]

@@ -2,7 +2,7 @@
 
 # nish/gfx/mesh
 
-Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances.
+Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances.
 
 ```ts
 import {
@@ -14,15 +14,11 @@ import {
   GFX_MAX_ATTRIBUTES,
   GFX_MAX_INSTANCE_FLOATS,
   GFX_MAX_MESHES,
-  GFX_MAX_MESH_FLOATS,
-  GFX_MAX_MESH_INDICES,
   GFX_MAX_STRIDE,
   GFX_MESH_ATTRIBUTES,
   GFX_MESH_FRAME,
-  GFX_MESH_INDICES,
   GFX_MESH_INSTANCES,
   GFX_MESH_INTS,
-  GFX_MESH_POOL,
   GFX_MESH_TABLE,
   GFX_VERTEX_F32,
   GFX_VERTEX_F32X2,
@@ -78,7 +74,7 @@ Sets float `index` of the block every draw of the frame reads at binding 7, `arr
 
 <scalar-card title="gfx​Mesh" icon="phosphor/regular/function" href="#gfxmesh">
 
-Copies a mesh of triangles into the pool.
+Sends a mesh of triangles to the GPU, which keeps it until the game ends.
 
 </scalar-card>
 
@@ -112,10 +108,11 @@ as far as the frame's draws read it, in one write.
 7 (`array<vec4<f32>, 64>`): the camera and the lights go there, written
 once a frame, rather than into the 32 floats each draw has at binding 4.
 
-Every mesh is copied into one pool, so changing mesh changes no buffer. A
-triangle whose corners run counter-clockwise on the target faces the
-viewer; `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only
-them.
+`gfxMesh` sends a mesh to the GPU before it returns and keeps nothing of
+it, so build a large one in a function of its own and its arrays are freed
+when that returns. Small meshes share their buffers. A triangle whose
+corners run counter-clockwise on the target faces the viewer;
+`GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only them.
 
 ## Functions
 
@@ -160,7 +157,7 @@ the instances, at least 1
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for each other refusal of
-`gfxDraw`, a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
+`gfxDraw`, a shader with no vertex stride, a mesh `gfxMesh` did not declare, a mesh
 with an index past its vertices at the shader's stride, or instances past
 `GFX_MESH_INSTANCES`
 
@@ -197,8 +194,9 @@ false for an index past 0 to 255, which sets nothing
 
 ### gfxMesh
 
-Copies a mesh of triangles into the pool. Call it from `App.setup`: the
-runner uploads the pool once `setup` returns.
+Sends a mesh of triangles to the GPU, which keeps it until the game ends.
+Call it from `App.setup`. Both arrays are read during the call and never
+after it.
 
 ```ts
 const gfxMesh: (
@@ -215,18 +213,18 @@ the vertices, records of the stride of the shaders that draw it
 
 <scalar-field name="indices" type="Int32Array" required>
 
-three indices a triangle, counted in vertices; one or two
-left over at the end draw nothing
+three indices a triangle, counted in vertices, each 0 to
+65535; one or two left over at the end draw nothing
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 the mesh's id, or -1 for no vertices or no indices, an index
-below 0 or not below the number of floats in `vertices`, `GFX_MAX_MESHES`
-meshes already, or a mesh past `GFX_MAX_MESH_FLOATS` or
-`GFX_MAX_MESH_INDICES` in all. An index past the vertices themselves is
-found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+below 0, past 65535 or not below the number of floats in `vertices`,
+`GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
+MiB in all, or no GPU to send it to. An index past the vertices themselves
+is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
 
 </scalar-field>
 
@@ -356,27 +354,11 @@ The floats of `GFX_MESH_INSTANCES`.
 
 </scalar-card>
 
-<scalar-card title="256" icon="phosphor/regular/hash">
+<scalar-card title="1,024" icon="phosphor/regular/hash">
 
 `GFX_MAX_MESHES: i32`
 
 The meshes a game declares at most.
-
-</scalar-card>
-
-<scalar-card title="49,152" icon="phosphor/regular/hash">
-
-`GFX_MAX_MESH_FLOATS: i32`
-
-The floats every mesh's vertices take together at most, 192 KiB of the pool.
-
-</scalar-card>
-
-<scalar-card title="32,768" icon="phosphor/regular/hash">
-
-`GFX_MAX_MESH_INDICES: i32`
-
-The indices every mesh has together at most, the pool's other 64 KiB.
 
 </scalar-card>
 
@@ -406,14 +388,6 @@ For a runner: the block at binding 7, as `gfxFrameUniform` filled it.
 
 </scalar-card>
 
-<scalar-card title="GFX_​MESH_​INDICES" icon="phosphor/regular/hash">
-
-`GFX_MESH_INDICES: Int32Array<ArrayBuffer>`
-
-For a runner: every mesh's 16-bit indices, two an int, the first in the low half.
-
-</scalar-card>
-
 <scalar-card title="GFX_​MESH_​INSTANCES" icon="phosphor/regular/hash">
 
 `GFX_MESH_INSTANCES: Float32Array<ArrayBuffer>`
@@ -426,7 +400,7 @@ reaches that draw too. It keeps its floats from frame to frame.
 
 </scalar-card>
 
-<scalar-card title="6" icon="phosphor/regular/hash">
+<scalar-card title="4" icon="phosphor/regular/hash">
 
 `GFX_MESH_INTS: i32`
 
@@ -434,22 +408,12 @@ The ints of one mesh's entry in `GFX_MESH_TABLE`.
 
 </scalar-card>
 
-<scalar-card title="GFX_​MESH_​POOL" icon="phosphor/regular/hash">
-
-`GFX_MESH_POOL: Float32Array<ArrayBuffer>`
-
-For a runner: every mesh's vertices, one mesh after another.
-
-</scalar-card>
-
 <scalar-card title="GFX_​MESH_​TABLE" icon="phosphor/regular/hash">
 
 `GFX_MESH_TABLE: Int32Array<ArrayBuffer>`
 
-For a runner: where each mesh sits. A mesh's first float in
-`GFX_MESH_POOL` and its number of floats, its first index in
-`GFX_MESH_INDICES` and its number of indices, its largest index, and 1
-once the runner has uploaded it.
+What each mesh is, for `gfxDrawMesh`. Its number of floats, its number of
+indices, its largest index, and 1 once the GPU holds all of it.
 
 </scalar-card>
 
