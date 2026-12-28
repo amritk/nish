@@ -1,0 +1,160 @@
+{
+  "source": "Written by hand from the W3C Input Events Level 2 and UI Events drafts, for how the iPhone's and Android's keyboards are documented to use them. None was recorded on a phone yet.",
+  "marks": "In `before` and `after`, | is the cursor.",
+  "sequences": [
+    {
+      "name": "typing a line one key at a time (iPhone)",
+      "line": 1,
+      "before": "one\n|\ntwo",
+      "steps": [{ "keys": "const total = count + 1" }],
+      "after": "one\nconst total = count + 1|\ntwo"
+    },
+    {
+      "name": "typing a line as composed words (Android)",
+      "line": 1,
+      "before": "one\n|\ntwo",
+      "steps": [
+        { "compose": ["c", "co", "con", "cons", "const"] },
+        { "keys": " " },
+        { "compose": ["t", "to", "tot", "tota", "total"] },
+        { "keys": " = " },
+        { "compose": ["c", "co", "cou", "coun", "count"] },
+        { "keys": " + 1" }
+      ],
+      "after": "one\nconst total = count + 1|\ntwo"
+    },
+    {
+      "name": "a new line in the middle of a line",
+      "line": 1,
+      "before": "one t|wo",
+      "steps": [{ "insert": "\n", "as": "insertLineBreak" }, { "keys": "x" }],
+      "after": "one t\nx|wo"
+    },
+    {
+      "name": "the same letter typed beside itself",
+      "line": 1,
+      "before": "aa|a",
+      "steps": [{ "keys": "a" }, { "insert": "b" }],
+      "after": "aaab|a"
+    },
+    {
+      "name": "swiped words and a suggestion (iPhone)",
+      "line": 2,
+      "before": "say | now",
+      "steps": [
+        { "insert": "hello" },
+        { "insert": " there" },
+        { "insert": " fiend" },
+        { "insert": "friend", "over": 5, "as": "insertReplacementText" }
+      ],
+      "after": "say hello there friend| now"
+    },
+    {
+      "name": "swiped words and a suggestion (Android)",
+      "line": 2,
+      "before": "say | now",
+      "steps": [
+        { "compose": ["hello"] },
+        { "keys": " " },
+        { "compose": ["there"] },
+        { "keys": " " },
+        { "compose": ["fiend"] },
+        { "compose": ["friend"], "over": 5 }
+      ],
+      "after": "say hello there friend| now"
+    },
+    {
+      "name": "a word taken back out and put in when it is done (Safari)",
+      "line": 2,
+      "before": "say | now",
+      "steps": [{ "compose": ["hel", "hello"], "commit": "again" }],
+      "after": "say hello| now"
+    },
+    {
+      "name": "a word whose last input follows its end",
+      "line": 2,
+      "before": "say | now",
+      "steps": [{ "compose": ["hel"], "commit": "late", "late": "hello" }],
+      "after": "say hello| now"
+    },
+    {
+      "name": "dictation that corrects itself (iPhone)",
+      "line": 3,
+      "before": "// |\n",
+      "steps": [
+        { "insert": "the quick" },
+        { "insert": "The quick brown", "over": 9, "as": "insertReplacementText" },
+        { "insert": "The quick brown fox.", "over": 15, "as": "insertReplacementText" }
+      ],
+      "after": "// The quick brown fox.|\n"
+    },
+    {
+      "name": "dictation as one long composition (Android)",
+      "line": 3,
+      "before": "// |\n",
+      "steps": [{ "compose": ["the", "the quick", "the quick brown", "The quick brown fox."] }],
+      "after": "// The quick brown fox.|\n"
+    },
+    {
+      "name": "Backspace held over two lines",
+      "line": 4,
+      "before": "keep\nfirst line\nsecond|",
+      "steps": [{ "delete": 1, "times": 18 }],
+      "after": "keep|"
+    },
+    {
+      "name": "Backspace that speeds up to whole words",
+      "line": 4,
+      "before": "keep\nfirst line\nsecond|",
+      "steps": [
+        { "delete": 1, "times": 3 },
+        { "delete": 4, "as": "deleteWordBackward" },
+        { "delete": 4, "as": "deleteWordBackward" },
+        { "delete": 6, "as": "deleteWordBackward" }
+      ],
+      "after": "keep\n|"
+    },
+    {
+      "name": "the space bar held and slid",
+      "line": 5,
+      "before": "const total = count|\nnext",
+      "steps": [{ "move": -1 }, { "move": -1 }, { "move": -6 }, { "move": 3 }],
+      "after": "const total = |count\nnext"
+    },
+    {
+      "name": "the space bar slid to another line, then a key",
+      "line": 5,
+      "before": "const total = count\nne|xt",
+      "steps": [{ "move": -5 }, { "keys": "s" }],
+      "after": "const total = cous|nt\nnext"
+    },
+    {
+      "name": "a paste of a few lines",
+      "line": 6,
+      "before": "a|b",
+      "steps": [{ "insert": "one\n  two – “three”\n\nfour\n", "as": "insertFromPaste" }],
+      "after": "aone\n  two – “three”\n\nfour\n|b"
+    },
+    {
+      "name": "an emoji and an accented letter, each gone in one press",
+      "line": 9,
+      "before": "a|b",
+      "steps": [{ "insert": "👍🏽" }, { "insert": "é" }, { "delete": 1 }, { "delete": 4 }],
+      "after": "a|b"
+    },
+    {
+      "name": "an emoji that shares half its code with the one it replaces",
+      "line": 9,
+      "before": "😀|😀",
+      "steps": [{ "insert": "😁", "over": 2, "as": "insertReplacementText" }],
+      "after": "😁|😀"
+    },
+    {
+      "name": "an accent composed on its letter",
+      "line": 9,
+      "before": "caf|",
+      "steps": [{ "compose": ["e", "é"] }, { "keys": "s" }],
+      "after": "cafés|"
+    }
+  ]
+}
