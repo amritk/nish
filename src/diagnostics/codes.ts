@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1152
+export const RULE_COUNT: i32 = 1153
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1956,6 +1956,8 @@ const diagnosticRules = (): string[] => [
   "NL2072",
   "` is a function imported from `",
   "NL2073",
+  "` is a statement, not a value: ",
+  "NL2953",
   "` is defined in terms of itself",
   "NL2077",
   "` must have an array type, `...",

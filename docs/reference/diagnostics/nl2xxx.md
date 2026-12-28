@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 943 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 944 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -14362,12 +14362,16 @@ type F = (x: i32) => i32;
 const sq = (x: i32): i32 => x * x;
 const inc = (x: i32): i32 => x + 1;
 
-const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
-const k = (f: F): i32 => f(1);
+const apply = (f: (x: i32) => i32, before: () => void): i32 => {
+  before();
+  return f(1);
+};
 
 export const main = (): i32 => {
   let h: F = sq;
-  return apply(h, k((h = inc)));
+  return apply(h, () => {
+    h = inc;
+  });
 };
 ```
 
@@ -17596,4 +17600,12 @@ The message of an error contains:
 
 ```log
 … is a pointer, which is eight bytes in this build and four in the wasm module a page loads: pass `--target wasm32` with `--emit-dts`, so the layout is that module's
+```
+
+## NL2953
+
+The message of an error contains:
+
+```log
+` is a statement, not a value: …
 ```

@@ -1,5 +1,5 @@
-// Inside a helper, an assignment used as a value gives the array the helper
-// returns a second name, which the helper keeps in an object it was handed.
+// Inside a helper, an assignment gives the array the helper returns a second
+// name, which the helper keeps in an object it was handed.
 import { Secret, secret, wipe } from "nish:secret";
 class Holder {
   buf: u8[];
@@ -9,7 +9,8 @@ class Holder {
 }
 const make = (h: Holder): u8[] => {
   let out: u8[] = [9];
-  h.buf = (out = [1, 2, 3]);
+  out = [1, 2, 3];
+  h.buf = out;
   return out;
 };
 export const main = (): i32 => {
