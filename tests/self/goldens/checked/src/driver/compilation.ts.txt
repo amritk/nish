@@ -4864,7 +4864,7 @@ function EmittedModule.constructor(this: EmittedModule, stem: string, ir: string
 function isDarwinBuild(opts: Options): boolean -> @isDarwinBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild nish_str_at resolveTarget
-  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:7 isWasmBuild -> @isWasmBuild
   local +3:9 resolved: Target | null (const)
@@ -4893,7 +4893,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=344 writesThrough=true captured=false
-  pointer opts: size=288 writesThrough=true captured=true passedTo=hostDescribesExports#0
+  pointer opts: size=296 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
   callee +3:35 hostDescribesExports -> @hostDescribesExports

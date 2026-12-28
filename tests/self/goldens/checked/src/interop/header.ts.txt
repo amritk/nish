@@ -4433,7 +4433,9 @@ import secretFieldOf from "../features/secret/secret" -> function @secretFieldOf
 import K_ARRAY from "../checker/types" -> const K_ARRAY
 import TypeTable from "../checker/types" -> struct TypeTable
 import Array.prototype.map from "nish/array" -> generic function map
-function elementNotes(table: TypeTable, fn: ExternalFunction): string -> @elementNotes
+const OWNED_MAIN: string = ": not declared; a C host owns `main`. Export it to make it the process entry. */" [exported]
+const NO_C_SPELLING: string = ": not declared; no C spelling for one of its types. */" [exported]
+function elementNotes(table: TypeTable, fn: ExternalFunction): string -> @elementNotes [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged TypeTable.rangeHi TypeTable.rangeLo elementNote nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
   pointer table: size=248 writesThrough=false captured=false passedTo=elementNote#1 TypeTable.isRanged#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0 elementNote#1
@@ -4676,11 +4678,11 @@ function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFi
   local +63:7 lastPath: string (let)
   local +64:7 anyModule: boolean (let)
   local +65:14 fn: ExternalFunction (const)
-  callee +74:9 tsSignatureLine -> @tsSignatureLine
-  local +83:11 proto: string (const)
-  callee +83:19 cPrototype -> @cPrototype
-  callee +86:9 tsSignatureLine -> @tsSignatureLine
-  callee +90:16 prototypeComment -> @prototypeComment
+  callee +73:18 tsSignatureLine -> @tsSignatureLine
+  local +76:11 proto: string (const)
+  callee +76:19 cPrototype -> @cPrototype
+  callee +78:18 tsSignatureLine -> @tsSignatureLine
+  callee +81:16 prototypeComment -> @prototypeComment
 function (iface) => ...(iface: StructInfo): string -> @implementsClause$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer iface: size=224 writesThrough=false captured=false
