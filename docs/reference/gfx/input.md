@@ -150,6 +150,7 @@ import {
   GFX_PAD_WEST,
   GFX_POINTER_LOCK,
   GFX_RUMBLE_MAX_MS,
+  GFX_SAFE_EDGES,
   GFX_TIME_FIXED,
   GFX_TOUCHES,
   GFX_WHEEL_FIXED,
@@ -646,6 +647,10 @@ class GfxInput
 | `readonly orientation: GfxOrientation` | How the device is held, on a page that asked for its orientation. |
 | `readonly pads: GfxPad[]` | The gamepads, `GFX_PADS` of them. |
 | `quit: boolean` | Whether the window was asked to close. |
+| `safeBottom: i32` | The pixels of the window's bottom edge that are covered. |
+| `safeLeft: i32` | The pixels of the window's left edge the screen's notch, corners or bars cover; 0 when nothing does. |
+| `safeRight: i32` | The pixels of the window's right edge that are covered. |
+| `safeTop: i32` | The pixels of the window's top edge that are covered. |
 | `readonly step: StepInput` | The key and mouse events since the last step, and the keys held, as `nish/input`'s. |
 | `readonly touches: GfxTouch[]` | The touches, `GFX_TOUCHES` slots. A slot is free once `down` and `released` are both false; with none free a finger that lands is dropped. |
 | `wheelX: f64` | The wheel's horizontal motion since the last step, in device pixels, positive to the right. |
@@ -1907,6 +1912,16 @@ The left face button.
 Whether the program wants the pointer locked: 1 from
 `gfxLockPointer(true)` until `gfxLockPointer(false)`. The page reads it
 from memory, and `runApp` natively.
+
+</scalar-card>
+
+<scalar-card title="GFX_​SAFE_​EDGES" icon="phosphor/regular/hash">
+
+`GFX_SAFE_EDGES: Int32Array<ArrayBuffer>`
+
+How many pixels of the window's left, top, right and bottom edge the screen
+covers. The page writes it at the start and as the canvas or the screen
+turns, and `runApp` natively once a turn.
 
 </scalar-card>
 

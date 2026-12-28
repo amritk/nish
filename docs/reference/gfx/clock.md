@@ -12,6 +12,8 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_KEEP_AWAKE,
+  GFX_APP_LANDSCAPE,
   GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
@@ -255,6 +257,22 @@ them once `start` returns. The slots are the `GFX_APP_` constants.
 `GFX_APP_HEIGHT: i32`
 
 `GFX_APP`'s slot for the window's height in pixels.
+
+</scalar-card>
+
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`GFX_APP_KEEP_AWAKE: i32`
+
+`GFX_APP`'s slot that is 1 for a screen that stays on while the game runs.
+
+</scalar-card>
+
+<scalar-card title="21" icon="phosphor/regular/hash">
+
+`GFX_APP_LANDSCAPE: i32`
+
+`GFX_APP`'s slot that is 1 for a screen held in landscape.
 
 </scalar-card>
 
