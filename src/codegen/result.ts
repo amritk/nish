@@ -47,7 +47,7 @@ import { internalErrorFor } from "../support/ice"
 import { ResultLayout, resultLayout } from "../checker/result"
 import { Node, NodeKind } from "../syntax/nodes"
 import { Options } from "../driver/options"
-import { CheckedProgram } from "../checker/program"
+import { callsLocal, CheckedProgram } from "../checker/program"
 import { FAILURE_SPECIFIER, stdModuleName } from "../checker/std-modules"
 import {
   K_ARRAY,
@@ -249,10 +249,10 @@ export const emitCountResult = (emitter: Emitter, type: i32, count: string, site
 
 // ---- `Ok(...)` and `Err(...)` ---------------------------------------------
 
-/** True for the builtin `Ok(...)` / `Err(...)` rather than a user function of that name. */
+/** True for the builtin `Ok(...)` / `Err(...)` rather than a user function or a local of that name. */
 export const isResultConstructorCall = (program: CheckedProgram, table: TypeTable, call: Node): boolean => {
   const callee = call.children[0]
-  if (program.nodeCallees[call.id] !== null) {
+  if (program.nodeCallees[call.id] !== null || callsLocal(program, call)) {
     return false
   }
   if (callee.text !== "Ok" && callee.text !== "Err") {

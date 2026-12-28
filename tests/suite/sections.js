@@ -26,6 +26,7 @@ export const KEYED_SECTIONS = [
   "panicOracle",
   "panicKinds",
   "mapSeed",
+  "localNames",
   "fileWasmStubs",
   "constRefused",
   "hygieneHeld",

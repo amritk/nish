@@ -155,7 +155,14 @@ import {
   isCallerContract,
 } from "../contracts/caller"
 import { CheckContext } from "../checker/context"
-import { builtinNameOf, cArrayField, isOptionalChain, isStore, unwrapParens } from "../codegen/util"
+import {
+  builtinNameOf,
+  cArrayField,
+  isOptionalChain,
+  isStore,
+  isUncheckedAccess,
+  unwrapParens,
+} from "../codegen/util"
 import { DiagnosticSink } from "../diagnostics/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../support/map"
@@ -4609,25 +4616,13 @@ const judgeVectorAccess = (walk: BoundsWalk, state: State, call: Node, lanes: i3
 
 /**
  * `uncheckedGet(xs, i)` or `uncheckedSet(xs, i, v)` from `nish:unsafe`, by the
- * name it was imported as: `isUncheckedAccess` in `src/codegen/util.ts`, spelled
- * again here rather than imported, as `isBoundsAssignment` is. Neither moves a
+ * name it was imported as (`isUncheckedAccess`). Neither moves a
  * length or a local, and `uncheckedSet` stores only a number (`src/checker/builtins.ts`),
  * which no fact here describes, so neither changes the state. Neither has a
  * check to have passed, either, so neither records one (`recordPassedCheck`).
  */
-const isUncheckedElementCall = (program: CheckedProgram, call: Node): boolean => {
-  const callee = call.children[0]
-  if (
-    callee.kind !== NodeKind.Ident ||
-    program.nodeCallees[call.id] !== null ||
-    call.children[1].children.length === 0
-  ) {
-    return false
-  }
-  const imported = program.nodeBuiltins[call.id]
-  const name = imported.length > 0 ? imported : callee.text
-  return name === "uncheckedGet" || name === "uncheckedSet"
-}
+const isUncheckedElementCall = (program: CheckedProgram, call: Node): boolean =>
+  isUncheckedAccess(program, call)
 
 /**
  * What an access leaves behind on the path that continues past it: its check

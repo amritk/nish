@@ -34559,6 +34559,14 @@
         "tests/cases"
       ]
     },
+    "localNames": {
+      "files": [
+        "package.json",
+        "scripts/build.sh",
+        "src/**",
+        "std/failure.ts"
+      ]
+    },
     "mapSeed": {
       "files": [
         "docs/AI.md",

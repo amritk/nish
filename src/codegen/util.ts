@@ -12,7 +12,7 @@
 // definition of "is this a `push`" is the cheapest way to keep them agreeing.
 
 import { bufferSignature, isNetWrittenLetter } from "../checker/nish-modules"
-import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
+import { callsLocal, CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
 import { rewrittenArrayMethod } from "../checker/std-modules"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import { Local } from "../checker/symbols"
@@ -328,11 +328,15 @@ export const isWrittenArgument = (letters: string, index: i32): boolean =>
 
 /**
  * The builtin a plain-identifier call reaches: the one a `nish:` import bound,
- * which the checker recorded, or else the identifier's own text.
+ * which the checker recorded, or else the identifier's own text. It is "" for
+ * a call of a local, whatever the local is called (`callsLocal`).
  */
 export const builtinNameOf = (program: CheckedProgram, call: Node): string => {
   const imported = program.nodeBuiltins[call.id]
-  return imported.length > 0 ? imported : call.children[0].text
+  if (imported.length > 0) {
+    return imported
+  }
+  return callsLocal(program, call) ? "" : call.children[0].text
 }
 
 /**
