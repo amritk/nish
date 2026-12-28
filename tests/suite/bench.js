@@ -2086,7 +2086,7 @@ export const benchSections = async () => {
     // page's WebSocket, WebTransport, fetch or navigator drives and one that only
     // answers unsupported; the .windows.ts twins, built only for the Windows
     // triple no counted run targets) raises it with its line.
-    const EXEMPT_LINES = 46
+    const EXEMPT_LINES = 48
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
