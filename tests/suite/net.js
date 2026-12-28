@@ -3854,9 +3854,19 @@ export const fileServerSections = async () => {
             /:\d+:\d+: performance: this loop keeps what each pass/.test(l) &&
             l.includes("nothing bounds how many passes")
         )
+    // The case names a label, so it needs the dialect's `labels`, and
+    // `--number-mode i32` beside it puts NL9020 at the head of the report.
     const compileCase = (out, extra) =>
       spawnNish(
-        [path.join(casesDir, "perf_arena_unbounded_pass.ts"), "-o", path.join(srvDir, out), ...extra],
+        [
+          path.join(casesDir, "perf_arena_unbounded_pass.ts"),
+          "--compat=labels",
+          "--number-mode",
+          "i32",
+          "-o",
+          path.join(srvDir, out),
+          ...extra,
+        ],
         {
           cwd: root,
           encoding: "utf8",
@@ -3865,7 +3875,7 @@ export const fileServerSections = async () => {
 
     const plain = compileCase("plain.ll", [])
     const js = compileCase("json.ll", ["--json"])
-    const objects = js.stdout
+    const [note, ...objects] = js.stdout
       .trim()
       .split("\n")
       .filter((l) => l.length > 0)
@@ -3880,6 +3890,7 @@ export const fileServerSections = async () => {
       'nl9018: --json reports each of perf_arena_unbounded_pass\'s nineteen warnings with "code":"NL9018"',
       js.status === 0 &&
         objects.length === 19 &&
+        note?.code === "NL9020" &&
         objects.every((o) => o !== null && o.code === "NL9018" && o.severity === "performance") &&
         objects.map((o) => `${o.line}:${o.column}`).join(",") ===
           "33:3,49:5,61:3,74:3,84:3,97:3,105:3,117:3,134:3,149:3,165:3,181:3,196:10,209:3,228:3,242:3,254:3,271:5,285:5",

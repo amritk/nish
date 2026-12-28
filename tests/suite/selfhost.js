@@ -1153,12 +1153,18 @@ export const diagnosticsSections = async () => {
     // unlabelled `break` from a loop inside a polled one ends only its own loop,
     // so the polled loop runs it again: two levels (`nested`) and three, with the
     // `break` in the middle loop (`deep`), both warn.
-    const unbounded = compile("perf_arena_unbounded_pass", "perf_arena_unbounded_pass_report.ll")
-    const unboundedLines = summaries(unbounded.stderr)
+    // Both cases name a label, so both need the dialect's `labels`, and
+    // `--number-mode i32` beside it puts NL9020 at the head of the report.
+    const labelFlags = ["--compat=labels", "--number-mode", "i32"]
+    const isPricedNote = (line) =>
+      line.includes(":1:1: performance: `--number-mode i32` beside the compatibility dialect")
+    const unbounded = compile("perf_arena_unbounded_pass", "perf_arena_unbounded_pass_report.ll", labelFlags)
+    const [unboundedNote, ...unboundedLines] = summaries(unbounded.stderr)
     check(
       "performance: a loop nothing bounds that keeps what each pass allocates warns once, naming the site and the arena block",
       unbounded.status === 0 &&
         unboundedLines.length === 19 &&
+        isPricedNote(unboundedNote) &&
         positions(unboundedLines) ===
           "33:3,49:5,61:3,74:3,84:3,97:3,105:3,117:3,134:3,149:3,165:3,181:3,196:10,209:3,228:3,242:3,254:3,271:5,285:5" &&
         unboundedLines[0].includes(
@@ -1201,12 +1207,13 @@ export const diagnosticsSections = async () => {
     // (`exitsReturn`), an inner loop whose own passes are scoped (`innerScoped`),
     // and a drop NL9016 already names, with its value on the target's line or the next:
     // two warnings, both NL9016's.
-    const unboundedQuiet = compile("perf_arena_unbounded_quiet", "perf_arena_unbounded_quiet.ll")
-    const unboundedQuietLines = summaries(unboundedQuiet.stderr)
+    const unboundedQuiet = compile("perf_arena_unbounded_quiet", "perf_arena_unbounded_quiet.ll", labelFlags)
+    const [unboundedQuietNote, ...unboundedQuietLines] = summaries(unboundedQuiet.stderr)
     check(
       "performance: NL9018 is silent for an arena block, a counted loop, a comparison that calls nothing, a walk whose body cannot extend what it walks, a scoped pass, a pass that leaves the loop or keeps what it builds, and a line NL9016 reports",
       unboundedQuiet.status === 0 &&
         unboundedQuietLines.length === 2 &&
+        isPricedNote(unboundedQuietNote) &&
         positions(unboundedQuietLines) === "57:5,69:5" &&
         unboundedQuietLines.every((l) => l.includes("`last` is given a new allocation on every pass")),
       unboundedQuiet.stderr
