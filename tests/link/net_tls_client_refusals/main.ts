@@ -42,6 +42,7 @@ import { secretHex } from "../net_tls_common/secrets";
 import { x25519BasePlain } from "../crypto_x25519/plain";
 import { bytesOf, fromHex, sameBytes, toHex } from "../crypto_x509/hex";
 import { leafCertificate, leafPrivate, leafPublic, newServer, serverPrivate, signWithLeaf, tcpConfig } from "../net_tls_common/server";
+import { tls12Refusals } from "./tls12";
 
 const ZERO: i32 = 0;
 const SUPPORTED_VERSIONS: i32 = 0x002b;
@@ -237,8 +238,10 @@ class Real {
   serverHello: u8[];
   flight: u8[];
 
-  constructor() {
-    this.client = new TlsClient(x25519Config("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
+  constructor(allowTls12: boolean) {
+    const config: TlsClientConfig = x25519Config("localhost", ["h2"]);
+    config.allowTls12 = allowTls12;
+    this.client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
     this.server = newServer(tcpConfig(["h2"]));
     this.client.start();
     const ch: u8[] = this.client.takeOutput(TLS_LEVEL_INITIAL);
@@ -263,8 +266,10 @@ const part = (data: u8[], from: i32, to: i32): u8[] => {
 };
 
 /** A real server's client fed its ServerHello and the first `count` messages of its flight. */
-const realUpTo = (count: i32): Real => {
-  const real = new Real();
+const realUpTo = (count: i32): Real => feedUpTo(new Real(false), count);
+
+/** `real`'s client fed as `realUpTo` does. */
+const feedUpTo = (real: Real, count: i32): Real => {
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   let end: i32 = 0;
   for (let k: i32 = 0; k < count; k++) {
@@ -719,14 +724,14 @@ export const main = (): i32 => {
   t.ok("not an IP literal: the empty name", !tlsClientIsIpLiteral(""));
 
   // Out of order and the Finished, against a real server's flight.
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   const eeLength: i32 = 4 + ((toI32(real.flight[1]) << 16) | (toI32(real.flight[2]) << 8) | toI32(real.flight[3]));
   const skipped: i32 = real.client.receive(TLS_LEVEL_HANDSHAKE, real.flight, eeLength, toI32(real.flight.length) - eeLength);
   refused(t, "Certificate before EncryptedExtensions", real.client, skipped, TLS_ALERT_UNEXPECTED_MESSAGE);
   c = fresh();
   refused(t, "a Finished first", c, feed(c, TLS_LEVEL_INITIAL, message(20, counting(0, 32))), TLS_ALERT_UNEXPECTED_MESSAGE);
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   const last: i32 = toI32(real.flight.length) - 1;
   real.flight[last] = toU8(toI32(real.flight[last]) ^ 1);
@@ -734,7 +739,7 @@ export const main = (): i32 => {
   t.eqI32("waits on the caller", real.client.state, TLS_CLIENT_STATE_WAIT_AUTH);
   t.eqI32("waits on the caller: no Finished before the verdict", toI32(real.client.takeOutput(TLS_LEVEL_HANDSHAKE).length), ZERO);
   refused(t, "a bad Finished", real.client, real.client.authenticate(true), TLS_ALERT_DECRYPT_ERROR);
-  real = new Real();
+  real = new Real(false);
   feed(real.client, TLS_LEVEL_INITIAL, real.serverHello);
   feed(real.client, TLS_LEVEL_HANDSHAKE, real.flight);
   refused(t, "the caller refuses the chain", real.client, real.client.authenticate(false), TLS_ALERT_BAD_CERTIFICATE);
@@ -811,6 +816,15 @@ export const main = (): i32 => {
   unoffered[0] = 0x02;
   unoffered[1] = 0x01;
   refused(t, "a CertificateVerify with a scheme not offered", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(15, unoffered)), TLS_ALERT_ILLEGAL_PARAMETER);
+  // The PKCS#1 v1.5 schemes an opted-in hello offers are for TLS 1.2 alone (§4.2.3).
+  const hashes: i32[] = [0x04, 0x05, 0x06];
+  for (const hash of hashes) {
+    real = feedUpTo(new Real(true), 2);
+    const pkcs1: u8[] = part(verify, 0, toI32(verify.length));
+    pkcs1[0] = toU8(hash);
+    pkcs1[1] = 0x01;
+    refused(t, `an opted-in client: a CertificateVerify with the PKCS#1 scheme 0${hash}01`, real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(15, pkcs1)), TLS_ALERT_ILLEGAL_PARAMETER);
+  }
   real = realUpTo(2);
   const longer: u8[] = part(verify, 0, toI32(verify.length));
   longer.push(0x00);
@@ -849,5 +863,6 @@ export const main = (): i32 => {
   const empty: TlsSecretPool = new TlsSecretPool(-1);
   t.eqI32("a secret pool of a negative hash length: no client Finished", toI32(empty.clientFinished.length), ZERO);
   t.eqI32("a secret pool of a negative hash length: no CertificateVerify input", toI32(empty.toBeSigned.length), ZERO);
+  tls12Refusals(t);
   return t.done();
 };
