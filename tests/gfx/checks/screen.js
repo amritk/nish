@@ -406,19 +406,29 @@ const PAGE_MUTANTS = [
 
 /** screen-page.mjs over the page as it is, and over each mutant. */
 const pageChecks = ({ check, buildDir }) => {
-  const script = path.join(import.meta.dirname, "..", "screen-page.mjs")
+  const script = path.join(import.meta.dirname, "..", "screen-pages.mjs")
   const pages = path.join(buildDir, "gfx-screen-pages")
   fs.rmSync(pages, { recursive: true, force: true })
-  const run = (name, edits, source) => {
-    const { file, why } = writePages(pages, name, edits, source)
-    return file === null ? { got: null, why } : runScript(script, [file])
-  }
-  const { got, why } = run("page", [], PAGE)
+  const written = [
+    writePages(pages, "page", [], PAGE),
+    ...PAGE_MUTANTS.map(([, source, , was, to], i) => writePages(pages, `mutant${i}`, [[was, to]], source)),
+  ]
+  const ran = runScript(
+    script,
+    written.filter(({ file }) => file !== null).map(({ file }) => file)
+  )
+  const answers = written.map(({ file, why }) => {
+    if (file === null) {
+      return { got: null, why }
+    }
+    return ran.got === null ? ran : ran.got.shift()
+  })
+  const { got, why } = answers[0]
   for (const [rule, field, want] of PAGE_ANSWERS) {
     check(`gfx screen: ${rule}`, same(got?.[field], want), got === null ? why : JSON.stringify(got[field]))
   }
-  for (const [i, [guard, source, fails, was, to]] of PAGE_MUTANTS.entries()) {
-    const mutant = run(`mutant${i}`, [[was, to]], source)
+  for (const [i, [guard, , fails]] of PAGE_MUTANTS.entries()) {
+    const mutant = answers[i + 1]
     const lost = PAGE_ANSWERS.filter(([, field, want]) => !same(mutant.got?.[field], want)).map(
       ([, field]) => field
     )
@@ -655,7 +665,9 @@ const guideChecks = ({ check, shown, nish, root, buildDir }, prefix) => {
   )
   const exe = path.join(buildDir, "gfx-screen-guide")
   fs.writeFileSync(`${exe}.ts`, games[0] ?? "")
-  const built = spawnSync(nish, [`${exe}.ts`, "--link", exe], {
+  // Unoptimised, which links in a fifth of the time: what this asks is that
+  // the page's text compiles and links, and no profile changes that answer.
+  const built = spawnSync(nish, [`${exe}.ts`, "--profile", "debug", "--link", exe], {
     cwd: root,
     encoding: "utf8",
     timeout: 120000,
@@ -676,7 +688,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }, prefix)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const exe = path.join(dir, "screen-native")
-  const built = spawnSync(nish, [path.join("tests", "gfx", "screen-native.ts"), "--link", exe], {
+  const built = spawnSync(nish, [path.join("tests", "gfx", "screen-native.ts"), "--profile", "debug", "--link", exe], {
     cwd: root,
     encoding: "utf8",
     timeout: 120000,

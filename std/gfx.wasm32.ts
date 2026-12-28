@@ -242,9 +242,9 @@ export class App {
   fullscreen: boolean
   /**
    * Whether the screen stays on while the game runs: false by default, set
-   * before the app starts. A page holds a wake lock while it shows, and a
-   * browser without one, or that refuses it, changes nothing. SDL keeps a
-   * native window's screen on by itself, so `false` does not let it sleep.
+   * before the app starts. A page holds a wake lock while it shows; a browser
+   * with none, or that refuses it, changes nothing. SDL keeps a window's screen
+   * on at `false` too, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1` is set.
    */
   keepAwake: boolean
   /**

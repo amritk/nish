@@ -986,7 +986,7 @@ an index, a length or an address. Each row names the check in
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | An inset is the browser's computed style: only a positive, finite number of pixels counts, and each edge is held between 0 and the canvas's own width or height, so a word is always a pixel count of this canvas | `pixels`, `covered` (`runtime/page-gfx-screen.mjs`) | "gfx screen: an inset that is no positive number of pixels is 0", "gfx screen: an inset reaches past the view's edge, and never past the canvas", "gfx screen: an inset counts only where it covers the canvas" and "gfx screen: a canvas with no box has no edges, and asks for no frame" |
-| The page writes the edges only for a module whose layout holds the four words of `GFX_SAFE_EDGES`; one that keeps none, or keeps another count, has nothing measured and no element added | `screenFor`, which loads the part only for a layout that names the field, and `fieldWords` in `startAsked`, which holds the count to four (`runtime/page-gfx.mjs`), `listen` (`runtime/page-gfx-screen.mjs`) | "gfx screen: a game that holds no edges has none measured, and no element added" and "gfx screen: a page mutant that drops the four words the edges are held to fails its answers and no other" |
+| The page writes the edges only for a module whose layout holds the four words of `GFX_SAFE_EDGES`; one that keeps none, or keeps another count, has nothing measured and no element added | `screenFor`, which loads the part only for a layout that names the field or a game that sets `keepAwake` or `landscape`, and `fieldWords` in `startAsked`, which holds the count to four (`runtime/page-gfx.mjs`), `listen` (`runtime/page-gfx-screen.mjs`) | "gfx screen: a game that holds no edges has none measured, and no element added" and "gfx screen: a page mutant that drops the four words the edges are held to fails its answers and no other" |
 | A stopped game keeps nothing: the wake lock goes back, the measuring element goes, and a lock the browser gives late is given back at once | `close`, `stayAwake`, `turn` (`runtime/page-gfx-screen.mjs`) | "gfx screen: a page that closes gives the wake lock back and takes no other", "gfx screen: a page that closes takes its element away and reads no more edges", "gfx screen: a wake lock the browser gives after the page closed is given back" and "gfx screen: a landscape lock given after the page closed is given back" |
 | A browser that has no lock, or refuses one, changes nothing in the game | `stayAwake`, `turn` (`runtime/page-gfx-screen.mjs`) | "gfx screen: a refused wake lock changes nothing, and is asked for again by a press", "gfx screen: a refused landscape lock changes nothing" and "gfx screen: a browser with neither lock runs the game as it is" |
 | The page asks for a lock only when the game set the field, and for landscape only while the canvas fills the screen | `readSettings` (`runtime/page-gfx.mjs`), `turn` (`runtime/page-gfx-screen.mjs`) | "gfx screen: a game that sets neither asks the browser for nothing", "gfx screen: landscape without fullscreen asks for nothing" and "gfx screen: a page is not turned before its canvas fills the screen" |
@@ -1000,6 +1000,11 @@ an index, a length or an address. Each row names the check in
 One guard is read from the code and is untested: `nishgfx_window_safe_area`
 answers -1, and the game reads edges of 0, when SDL refuses the window's safe
 area or its size. SDL refuses neither for a window that is open.
+
+A gamepad button does not ask for a refused or lost wake lock again: `listen`
+hears the canvas's presses and keys and the page showing again. So a game
+played with a gamepad alone may see the screen dim after a browser takes the
+lock back, until the player touches the page or comes back to it.
 
 ## Game audio (WP101 S3, WP111 S10)
 
@@ -1790,18 +1795,18 @@ and the share 0.31% with Mesa 25.2.8, and 0.74 and 0.45% with Mesa 26.2.4.
   SDL delivers events on the thread that polls, and a window is the program's
   to poll from one thread.
 - **The window system.** On Linux, SDL `dlopen`s the Wayland or X11 client
-  libraries at run time, and `nishgfx_surface_create` (`:654`) reads the
+  libraries at run time, and `nishgfx_surface_create` (`:662`) reads the
   display and surface pointers SDL hands back. It makes a surface only for
   the `wayland`, `x11` and macOS `cocoa` drivers, and refuses any other
-  driver with a reported error (`:650-687`; "gfx: surface_create refuses a
+  driver with a reported error (`:670-706`; "gfx: surface_create refuses a
   window on a video driver other than wayland, x11 or cocoa and reports
   why", on the offscreen driver).
-  The window is made with an external graphics context (`:326`), so SDL
+  The window is made with an external graphics context (`:327`), so SDL
   loads no GL for it. When the swapchain is outdated or lost,
   `nishgfx_surface_acquire` reconfigures it at the window's pixel size and
-  skips the frame while that size is 0 (`:804`), and
+  skips the frame while that size is 0 (`:823`), and
   `nishgfx_surface_configure` refuses a 0 side with a reported error
-  (`:731-734`). Both are untested: CI has no window system to make a surface on.
+  (`:750-753`). Both are untested: CI has no window system to make a surface on.
 - **Wasm.** A module that declares an `@nishgfx_` function is refused under
   `--profile wasm`, `wasm-host` and `wasi` ("gfx: a module that declares an
   @nishgfx_ function is refused under --profile wasm|wasm-host|wasi").
