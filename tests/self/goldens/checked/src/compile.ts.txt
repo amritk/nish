@@ -1357,16 +1357,17 @@ function termDecodeEvents(d: KeyDecoder, bytes: u8[], last: boolean, events: Ter
   local +39:11 at: i32 (let)
   local +40:16 k: i32 (let)
 module std/array.ts [package nish]
-function map<LinkPackage, string, (dependency) => ...>(xs: readonly LinkPackage[], f: void): string[] -> @nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow0 [exported instance]
+function filter<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void): ModuleUnit[] -> @nish.filter$$ModuleUnit$fn.18.linkedFiles$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: linkedFiles$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
+  local +0:9 out: ModuleUnit[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (dependency) => ... -> @linkedFiles$arrow0
-function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: void): string[] -> @nish.map$$LinkSource$str$fn.18.linkedFiles$arrow1 [exported instance]
+  local +3:11 x: ModuleUnit (const)
+  callee +4:9 (unit) => ... -> @linkedFiles$arrow0
+function map<ModuleUnit, string, (unit) => ...>(xs: readonly ModuleUnit[], f: void): string[] -> @nish.map$$ModuleUnit$str$fn.18.linkedFiles$arrow1 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: linkedFiles$arrow1 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
@@ -1374,7 +1375,25 @@ function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: 
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (source) => ... -> @linkedFiles$arrow1
+  callee +3:14 (unit) => ... -> @linkedFiles$arrow1
+function map<LinkPackage, string, (dependency) => ...>(xs: readonly LinkPackage[], f: void): string[] -> @nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: linkedFiles$arrow2 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (dependency) => ... -> @linkedFiles$arrow2
+function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: void): string[] -> @nish.map$$LinkSource$str$fn.18.linkedFiles$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: linkedFiles$arrow3 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (source) => ... -> @linkedFiles$arrow3
 function map<string, string, (grantee) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.readLinkSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via readLinkSet$arrow0
@@ -14497,6 +14516,7 @@ import sha256Hex from "./driver/run-cache" -> function @sha256Hex
 import sqliteCacheKey from "./driver/run-cache" -> function @sqliteCacheKey
 import sqliteFingerprint from "./driver/run-cache" -> function @sqliteFingerprint
 import sqliteUnits from "./driver/run-cache" -> function @sqliteUnits
+import Array.prototype.filter from "nish/array" -> generic function filter
 import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.some from "nish/array" -> generic function some
 const PROFILE_NAMES: string = "speed, size, debug, wasi"
@@ -15181,28 +15201,31 @@ function argumentsWithout(flag: string): string[] -> @argumentsWithout
   local +0:9 out: string[] (const)
   local +1:7 i: i32 (let)
 function linkedFiles(compilation: Compilation, links: LinkSet, checkout: boolean): string[] -> @linkedFiles
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file
-  calls: Compilation.libraryRoot Compilation.rootManifest isStdModule linkPackages nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow0 nish.map$$LinkSource$str$fn.18.linkedFiles$arrow1 nish_array_grow nish_read_file nish_str_concat pushAll
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: checkout
+  calls: Compilation.libraryRoot Compilation.rootManifest linkPackages nish.filter$$ModuleUnit$fn.18.linkedFiles$arrow0 nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow2 nish.map$$LinkSource$str$fn.18.linkedFiles$arrow3 nish.map$$ModuleUnit$str$fn.18.linkedFiles$arrow1 nish_array_grow nish_read_file nish_str_concat pushAll
   pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.rootManifest#0 linkPackages#0
   pointer links: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 root: string (const)
-  callee +0:16 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +1:9 out: string[] (const)
-  local +2:14 unit: ModuleUnit (const)
-  callee +3:22 isStdModule -> @isStdModule
-  local +7:9 compiler: string (const)
-  local +11:9 manifest: SourceFile | null (const)
-  callee +11:20 Compilation.rootManifest -> @Compilation.rootManifest
+  local -5:9 root: string (const)
+  callee -5:16 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local -4:9 units: ModuleUnit[] (const)
+  callee -4:17 filter<ModuleUnit, (unit) => ...> -> @nish.filter$$ModuleUnit$fn.18.linkedFiles$arrow0
+  callee -4:67 isStdModule -> @isStdModule
+  local -3:9 out: string[] (const)
+  callee -3:15 map<ModuleUnit, string, (unit) => ...> -> @nish.map$$ModuleUnit$str$fn.18.linkedFiles$arrow1
+  local -2:9 compiler: string (const)
+  local +2:9 manifest: SourceFile | null (const)
+  callee +2:20 Compilation.rootManifest -> @Compilation.rootManifest
+  callee +6:3 pushAll -> @pushAll
+  callee +8:5 map<LinkPackage, string, (dependency) => ...> -> @nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow2
+  callee +8:5 linkPackages -> @linkPackages
+  callee +8:59 joinPath -> @joinPath
+  callee +10:3 pushAll -> @pushAll
+  callee +12:5 map<LinkSource, string, (source) => ...> -> @nish.map$$LinkSource$str$fn.18.linkedFiles$arrow3
+  callee +14:3 pushAll -> @pushAll
   callee +15:3 pushAll -> @pushAll
-  callee +17:5 map<LinkPackage, string, (dependency) => ...> -> @nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow0
-  callee +17:5 linkPackages -> @linkPackages
-  callee +17:59 joinPath -> @joinPath
-  callee +19:3 pushAll -> @pushAll
-  callee +21:5 map<LinkSource, string, (source) => ...> -> @nish.map$$LinkSource$str$fn.18.linkedFiles$arrow1
-  callee +23:3 pushAll -> @pushAll
-  callee +24:3 pushAll -> @pushAll
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
@@ -16073,13 +16096,24 @@ function writeSidecars(compilation: Compilation, fns: ExternalFunction[], direct
   callee +40:10 makeDirectoryFor -> @makeDirectoryFor
   callee +43:5 writeTextFile -> @writeTextFile
   callee +43:39 generateNapiShim -> @generateNapiShim
-function (dependency) => ...(dependency: LinkPackage): string -> @linkedFiles$arrow0
+function (unit) => ...(unit: ModuleUnit, checkout: boolean, root: string): boolean -> @linkedFiles$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: root
+  calls: isStdModule
+  pointer unit: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:67 isStdModule -> @isStdModule
+function (unit) => ...(unit: ModuleUnit): string -> @linkedFiles$arrow1
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer unit: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function (dependency) => ...(dependency: LinkPackage): string -> @linkedFiles$arrow2
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: joinPath
   pointer dependency: size=16 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:59 joinPath -> @joinPath
-function (source) => ...(source: LinkSource): string -> @linkedFiles$arrow1
+function (source) => ...(source: LinkSource): string -> @linkedFiles$arrow3
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer source: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
