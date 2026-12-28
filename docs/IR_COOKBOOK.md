@@ -19790,6 +19790,31 @@ Tests: `tests/cases/ffi_array_field` (golden `.ll`, native round trip
 against a C `SHA_CTX` shape), `tests/ffi-struct.js` (offsets and size
 against clang, natively and under `--profile wasi`).
 
+### `ByValue`: a C struct, passed and returned by value
+
+`ByValue<T>` (WP99 S5) copies the struct across the call, in the registers or
+the memory the target's C ABI gives it (`src/codegen/c-abi.ts`). On x86-64
+Linux and macOS `Mixed` is one integer eightbyte and one SSE one, so it is an
+`i64` and a `double` both ways; `Wide` is over 16 bytes, so it goes on the
+stack, `byval`. Every struct crosses through a 16-aligned `[k x i64]` copy in
+the entry block, which is what the registers are loaded from, and a result is
+stored to one and then copied into a new object. The call is never a `tail`
+call.
+
+<!-- cookbook:begin decl-ffi-by-value -->
+<!-- cookbook:end decl-ffi-by-value -->
+
+On aarch64 the four floats of `Quad` travel in four vector registers, and
+`Wide` is a pointer to the copy, with no attribute:
+
+<!-- cookbook:begin decl-ffi-by-value-aarch64 -->
+<!-- cookbook:end decl-ffi-by-value-aarch64 -->
+
+Tests: `tests/cases/ffi_by_value` (golden `.ll`, native round trip against C),
+`ffi_by_value_aarch64`, `ffi_by_value_windows` and `ffi_by_value_wasm`
+(goldens), and `node tests/run.js abi-conformance`, which compares every
+target's signatures with clang's.
+
 ### An opaque `declare class`: a C pointer type
 
 A `declare class` with no fields (WP66 S3) is the pointer type a C library

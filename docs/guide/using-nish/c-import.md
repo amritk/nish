@@ -85,7 +85,7 @@ Each part of the header becomes one kind of declaration:
 
 | In the header | In the module |
 | --- | --- |
-| a function | a `declare function` with the same name, exported unless it takes an out class or a struct with fields |
+| a function | a `declare function` with the same name, exported unless it takes an out class or takes or returns a struct with fields |
 | a struct of numbers and pointers | a `declare class` with the same fields; a pointer field is `CPtr \| null` |
 | a fixed-length array field of numbers (`uint32_t h[8]`) | a field of type `Record<integer<0, 7>, u32>`, indexed `d.h[i]` |
 | a struct the header only names (`typedef struct counter counter`) that a bound function returns | an exported opaque class, `export declare class counter {}`: a pointer to it is a `counter` |
@@ -117,6 +117,10 @@ command does not bind (a bitfield, a union, a packed layout, an array it
 cannot hold) stays a `CPtr` both ways. So does a struct that has a
 [handle class](#handle-classes-a-result-the-caller-owns), with fields or
 without, in each function that is not a method of the class.
+
+A struct passed or returned by value, not through a pointer, is
+[`ByValue<T>`](interop.md#calling-c-from-nish-declare-function) of its class,
+when the command binds the struct.
 
 A pointer to an opaque struct (below) is its class both ways: never null
 as a parameter unless the overrides file says `"nullable": true`, and
@@ -329,7 +333,7 @@ bind today:
   wrapper clang does not compile. Any other `static` function whose type this
   list does not leave out is bound through
   [the companion](#macros-and-static-inline-functions-the-companion-c-file);
-- a function that takes or returns a struct by value, not through a pointer;
+- a function that takes or returns by value a struct the command does not bind;
 - a function-like macro `macros` gives no signature, a macro whose value is not an integer or a string,
   an integer macro wider than 8 bytes (`((__int128)1)`), and a string macro
   with an escape, two pieces or a byte that is not printable ASCII (`"café"`);

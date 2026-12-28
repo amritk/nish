@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 947 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 949 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -14129,7 +14129,7 @@ A generic `declare class` is not supported: a C struct layout has no type parame
 The message of an error contains:
 
 ```log
-…, and a C struct is only lent to C by pointer: take a `
+…, and C keeps the memory behind a pointer it returns: write `
 ```
 
 ## NL2743
@@ -17632,4 +17632,20 @@ The message of an error contains:
 
 ```log
 `concat` would build a new array out of two on every call, and no array method of Nish does: push each element onto a copy, `const out = xs.slice(); for (const y of ys) { out.push(y) }`
+```
+
+## NL2957
+
+The message of an error contains:
+
+```log
+`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines
+```
+
+## NL2958
+
+The message of an error contains:
+
+```log
+`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
 ```

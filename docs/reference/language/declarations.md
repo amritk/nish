@@ -7569,11 +7569,12 @@ passing it to a function this program defines — is
 
 **It is not a return type or an array element.** An
 [opaque](#an-opaque-declare-class-a-c-pointer-type) one is a return type of
-a `declare function`, and still not an array element. C returning a struct by
-value, or a pointer into memory it owns, leaves the copy with no owner on
-this side: `` a C struct is only lent to C by pointer: take a `Point`
-parameter for C to fill `` (NL2742, `reject_ffi_struct_return`); a struct
-C owns is copied out with `readStruct` (below) from the `CPtr` C returns. An array of
+a `declare function`, and still not an array element. A C function that
+returns the struct itself returns [`ByValue<Point>`](#structs-by-value); a
+bare `Point` would read as a pointer into memory C owns: `` write
+`ByValue<Point>` for a C function that returns the struct itself `` (NL2742,
+`reject_ffi_struct_return`). A struct C owns is copied out with `readStruct`
+(below) from the `CPtr` C returns. An array of
 them would be a C array the program lays out element by element, and is
 `` cannot be an array element `` (NL2740, `reject_ffi_struct_array`,
 `reject_ffi_struct_array_literal`, `reject_ffi_struct_array_new`), however
@@ -7588,6 +7589,72 @@ not a value: `` which a spread cannot copy `` (NL2754,
 
 **`--emit-ts` refuses a module that declares one**, with the same message as
 for a `declare function` (NL4010): it is C's layout, and JavaScript has none.
+
+### Structs by value
+
+**`ByValue<T>` passes the `declare class` `T` itself, not a pointer to it.**
+It is written as the whole type of a parameter or of the result of a
+`declare function` that C defines, and it is how a C signature that has
+`struct point p`, not `struct point *p`, is declared:
+
+```ts
+declare class Point {
+  x: f64
+  y: f64
+}
+
+declare function mirrored(p: ByValue<Point>): ByValue<Point>
+
+export const flip = (p: Point): f64 => mirrored(p).x
+```
+
+**It is a copy, both ways.** What C writes to its parameter is not seen by
+the caller, and a result is a new object of this program, allocated as
+`new Point()` is, that lives on after the call. No pointer, alias or
+lifetime crosses, so `ByValue` is a global type beside `CPtr` and
+`CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
+to the program: the argument is a `Point`, and so is the value the call
+gives (`tests/cases/ffi_by_value`).
+
+**The struct goes where clang puts it for the target**, because LLVM does
+not lower a struct argument by the C rules on its own:
+
+| Target | A small struct | A larger one | Result |
+| --- | --- | --- | --- |
+| x86-64 Linux, macOS | up to 16 bytes: each eight bytes in one integer register, or in one SSE register when they hold only floats | `byval`, on the stack | the same registers, or `sret` above 16 bytes |
+| aarch64 Linux, Apple arm64 | one to four floats of one width: that many vector registers; else up to 16 bytes in one or two integer registers | a pointer to a copy the caller makes | the same registers, or `sret` above 16 bytes |
+| x86-64 Windows | 1, 2, 4 or 8 bytes: one integer register | a pointer to a copy the caller makes | an integer register, or `sret` |
+| wasm32 | one scalar in all: that scalar | `byval` | that scalar, or `sret` |
+
+On x86-64 Linux and macOS a struct that needs more registers than the
+arguments before it left goes to the stack whole, and a later scalar still
+takes a register that is free.
+
+**A wrong register is silent corruption, not a failed build**, so the
+lowering is held to clang. `node tests/run.js abi-conformance` compares the
+lowered signature of each shape, and of argument lists that run out of
+registers, with `clang -S -emit-llvm` on every one of those targets, and on
+the host runs `echo_<shape>` and `sum_<shape>` compiled by clang.
+
+**The cost.** Each crossing copies the struct through the caller's frame,
+and a result is one allocation more. The call cannot panic, and it is never a
+`tail` call, since the callee may read the caller's frame.
+
+**Refused anywhere else.** On a function written in Nish or one of a host
+module, on a field, in an alias, or inside another type: `` `ByValue` copies
+a struct into or out of a C call, so it is written only as the whole type of
+a parameter or of the result of a `declare function` that C defines ``
+(NL2957, `tests/link/by_value_place`).
+
+**Refused of anything but one C struct.** A scalar, a class of this program,
+an array, a nullable struct, an [opaque](#an-opaque-declare-class-a-c-pointer-type)
+`declare class`, whose fields C keeps, or an optional parameter: `` `ByValue`
+takes one `declare class` with fields and no `null`, and its parameter is
+required `` (NL2958, `tests/link/by_value_form`).
+
+**A bare `T` result stays refused** (NL2742, `reject_ffi_struct_return`),
+and the message names `ByValue<T>`: `T` as a parameter is a pointer, so `T`
+as a result would read as the pointer C returned.
 
 ### An opaque `declare class`: a C pointer type
 

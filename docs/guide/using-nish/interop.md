@@ -1994,12 +1994,38 @@ still have no spelling, so a struct with one stays out of reach. The rules
 are in [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 C borrows the struct for the call, as it borrows a string: it reads and
-writes the fields until it returns, and may not keep the address. A
-`declare function` cannot return one (unless it has no fields, below), and
-it cannot be an array element or built from an object literal. A parameter
+writes the fields until it returns, and may not keep the address. It
+cannot be an array element or built from an object literal. A parameter
 typed `Rlimit | null` passes `NULL` for `null`, under the same rule as a
 `CPtr | null`. The rules are in
 [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
+
+Some C functions take or return the struct itself, not a pointer to it, as
+`div_t div(int, int)` does. Write `ByValue<T>` there, on the parameter or on
+the result:
+
+<!-- nish:ok -->
+```ts
+declare class DivT {
+  quot: i32;
+  rem: i32;
+}
+declare function div(numer: i32, denom: i32): ByValue<DivT>;
+
+export const main = (): i32 => {
+  const d = div(17, 5);
+  console.log(`${d.quot} ${d.rem}`); // 3 2
+  return 0;
+};
+```
+
+The struct is copied in each direction. What C writes to its parameter does not
+change yours, and a result is a new object your program owns. A result
+written `DivT` alone is refused, because it would read as a pointer into
+memory C owns (NL2742); `ByValue` anywhere but on a `declare function` is
+refused too (NL2957), and so is `ByValue` of anything but a `declare class`
+with fields (NL2958). The rules, and where each target puts the struct, are in
+[Structs by value](../../reference/language/declarations.md#structs-by-value).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`
 or `gmtime`, often answers the same static buffer every call. `readStruct`
