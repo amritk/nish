@@ -226,7 +226,7 @@ const under = (t: Suite, name: string, before: i32, most: i32): void => {
 /**
  * What references that wait take while a chain is followed: each of 128
  * documents is found only through the one before and has 20 references that
- * lead nowhere. Reading the text of each again for every document is 580 MB.
+ * lead nowhere. Reading the text of each again for every document is over 200 MB.
  */
 const waits = (t: Suite): void => {
   const compiler: SchemaCompiler = new SchemaCompiler();

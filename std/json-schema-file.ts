@@ -24,9 +24,9 @@
  * so a relative reference is read beside the file that has it, or where that
  * file's `$id` says. An absolute `file:` URI is read as it stands: its host is
  * empty or `localhost`, and it has no query. Nothing is read for a reference to
- * any other scheme: give the compiler that document with `addResource`, or the
- * schema is not compiled. Do so for a file that has such a URI as its `$id`
- * too. A schema that reaches a file that cannot be read is not compiled either.
+ * any other scheme: give the compiler that document with `addResource`. Do so
+ * for a file that has such a URI as its `$id` too. A schema that reaches a file
+ * that cannot be read is not compiled.
  *
  * **JSON or YAML.** A file whose name ends in `.json` holds JSON. Any other,
  * `.yaml` and `.yml` included, holds JSON or YAML: what is not JSON is read as

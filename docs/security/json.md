@@ -1126,10 +1126,10 @@ references name.
 **Result.** A schema and a value end in an answer: valid, invalid with its
 errors, or unusable with a reason. Depth, steps, the length of a name under
 `propertyNames`, subschemas, resources, patterns and the search for references
-each have a limit, and each limit has a case that fails without it. Two findings
-are open: JSON-32 (Medium), the memory a call takes and does not give back, and
+each have a limit, and each limit has a case that fails without it. Three findings
+are open: JSON-32 (Medium), the memory a call takes and does not give back,
 JSON-43 (Low), a link swapped between the check of a schema file's path and its
-opening.
+opening, and JSON-47 (Low), the list of missing documents made anew in each round.
 JSON-33, JSON-35, JSON-36, JSON-39, JSON-40, JSON-41, JSON-44 and JSON-46
 (Medium) and JSON-34, JSON-37, JSON-38, JSON-42 and JSON-45 (Low) are fixed.
 
@@ -1199,7 +1199,8 @@ from changing a file while it is read; what it read is what is compiled.
 | JSON-43 | Low | `std/json-schema-file.ts:353` (`readFile`) | The root is checked against the path `realpathSync` answers (`:357` to `:359` of that file), and the file is then opened by that path (`:363`). Somebody who can write under the root can replace a directory or the file with a symbolic link between the two, and the open follows it out of the root. | **Open.** It needs write access under the root while a schema loads, and what is read has to parse as JSON or YAML to be used. `nish:fs` has no open relative to a directory that refuses links. `--sandbox --allow fs.read=<root>` holds the open itself to the root where the kernel has Landlock (STATIC-4 in [static.md](static.md)). The same window as STATIC-10. |
 | JSON-44 | Medium | `std/json-schema-file.ts:309` (`complete`) | The loader compiled the whole schema again for each file it added, and each compile kept its memory, so every limit of one compile held for a round and not for the call. A chain of files, each with one heavy pattern and each found only through the one before, took a process to 470 MB with 5 files, 1,719 MB with 10 and 3,249 MB with 20. A chain of 256 small files, inside the default `maxFiles`, took 2,632 MB and 2.18 s. | **Fixed.** The loader keeps one compile and goes on with it (`start` and `advance`, `std/json-schema.ts:3580` and `:3616`). The same files take 157, 314 and 407 MB, and the chain of 256 takes 38 MB and 0.03 s. "a chain of files keeps one compile, not one for every file" failed before. |
 | JSON-45 | Low | `std/json-schema-file.ts:208` (`schemaFilePrefix`) | A root whose resolved path does not start with `/`, as every path on a Windows drive, was kept without the `/` after it. A directory whose name starts with the root's, `C:/schemas-private` beside `C:/schemas`, would have passed the comparison. Read from the code; no Windows machine ran it. | **Fixed.** Such a path is no root, so `setRoot` answers `false` and nothing is read. "a path with a drive is no root" and "nor is the root of a drive" failed before. |
-| JSON-46 | Medium | `std/json-schema.ts:2141` (`resolve`), `:1993` (`lead`) | A reference that waits for a document was read again, its URI resolved and its pointer cut into names, each time a document was added, and each reading kept its memory. A chain of 128 files with 20 references each to a name the first file does not have took a process to 590 MB. With 256 files, or with 4,000 such references in the root file and a chain of 255, it took about 2 GB before the limit on work ended the compile. | **Fixed.** What a reference names is worked out once for each document and text and then kept (`leadOf`), and the list of those that wait is shortened in place. The same files take 13 MB, and the charge for work is unchanged. "is read once, not once for every document" failed before. |
+| JSON-46 | Medium | `std/json-schema.ts:2141` (`resolve`), `:1993` (`lead`) | A reference that waits for a document was read again, its URI resolved and its pointer cut into names, each time a document was added, and each reading kept its memory. A chain of 128 files with 20 references each to a name the first file does not have took a process to 590 MB. With 256 files, or with 4,000 such references in the root file and a chain of 255, it took about 2 GB before the limit on work ended the compile. | **Fixed.** What a reference names is worked out once for each document and text and then kept (`leadOf`), and the list of those that wait is shortened in place. The same files take 13 MB, and the charge for work is unchanged. "is read once, not once for every document" failed before, and fails without `leadOf`. No case fails when only the shortening is undone, nor when only the check in `load` that skips a resource already held is. |
+| JSON-47 | Low | `std/json-schema.ts:2109` (`load`) | Each round of a compile lists every URI it does not hold in a new `missing` and a new `asked`, and both stay until the compile's memory is given back, so the memory grows with the absent URIs times the documents opened one after another. A schema with 4,097 references to absent documents and a chain of 999 added ones took a process to 235 MB, and one with 2,000 to 124 MB. A `compileFile` that finds a chain of 254 files its loader read before, with 4,097 absent references beside it, took 86 MB. | **Open.** The limit on work ends a larger one: of the shapes tried, up to 30,000 absent references and 1,023 documents, none took more than 235 MB. It takes a program that has added hundreds of documents which lead to each other in a chain. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. The helpers `cell`, `textAt`, `putCell`, `popCell` and `unitAt` (`:269`
@@ -1392,7 +1393,8 @@ goes on with one compile when a file has been added.
 The memory of a compile is kept once and not once for every file ("a chain of files keeps one
 compile, not one for every file", JSON-44), and so is the text of a reference that
 waits while the files it needs are read ("is read once, not once for every
-document", JSON-46). A chain of 256 small files takes a process to 38 MB in
+document", JSON-46). The list of the documents that are missing is not: each
+round makes a new one (JSON-47, open). A chain of 256 small files takes a process to 38 MB in
 0.03 s, and the most seen with a heavy pattern in every file is 407 MB, where the
 limit on patterns refuses the schema.
 
