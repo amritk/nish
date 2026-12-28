@@ -619,7 +619,11 @@ export const graphFailures = (ciScope, root, tree = ciScope.readTree(root)) => {
   }
   const { unresolved } = ciScope.importGraph(root, [...tree.files])
   // The page's half of the graphics module, which the compiler supplies.
-  const known = ["std/gfx/framebuffer.ts: nish/gfx/page", "std/gfx/image.ts: nish/gfx/page"]
+  const known = [
+    "std/gfx/framebuffer.ts: nish/gfx/page",
+    "std/gfx/image.ts: nish/gfx/page",
+    "std/gfx/mesh.ts: nish/gfx/page",
+  ]
   wrong.push(
     ...unresolved
       .filter((u) => /^(std|src|examples)\//.test(u) && !known.includes(u))
