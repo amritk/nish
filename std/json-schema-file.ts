@@ -319,10 +319,11 @@ export class SchemaFileLoader {
   /** Read the file `uri` names into `doc`: its root, or the URI and what is wrong. */
   private load(uri: string, doc: JsonDocument): Result<JsonValue, string> {
     const path: string = schemaFilePath(uri).orReturn()
-    if (this.filesLeft <= 0) {
+    const filesLeft: i32 = this.filesLeft
+    if (filesLeft <= 0) {
       return Err(`${uri}: more files than maxFiles allows (${this.maxFiles})`)
     }
-    this.filesLeft -= 1
+    this.filesLeft = filesLeft - 1
     const bytes: u8[] = this.readFile(uri, path).orReturn()
     return schemaFileParse(uri, path, bytes, doc)
   }
