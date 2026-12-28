@@ -17,7 +17,7 @@
 %struct.Ref$bool = type { %struct.Rt*, i32, i32, i1 }
 %struct.Effect = type { %struct.Rt*, i32, i32 }
 %struct.Handler = type { %struct.Rt*, i32, i32 }
-%struct.GfxInput = type { %struct.StepInput*, double, %struct.nish_array*, %struct.nish_array*, double, double, double, double, %struct.GfxOrientation*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i1, i1, i1 }
+%struct.GfxInput = type { %struct.StepInput*, double, %struct.nish_array*, %struct.nish_array*, double, double, double, double, %struct.GfxOrientation*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.NodeInput = type { %struct.Handler*, %struct.Handler*, %struct.Handler*, %struct.Handler*, %struct.Handler*, %struct.NodeStates*, i1, i1, i32 }
 %struct.Bound = type { i32, %struct.Effect* }
 %struct.Face = type { %struct.Font*, %struct.nish_array*, %struct.nish_array*, i32, i32 }
@@ -128,7 +128,7 @@
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noundef zeroext i1 @nish.gfxTakeRedraw() #0
 declare noundef zeroext i1 @nish.gfxPushInput(i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(112) %struct.GfxInput* @nish.gfxReadInput() #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.GfxInput* @nish.gfxReadInput() #1
 declare void @nish.Rt.constructor(%struct.Rt* noundef nonnull noalias align 8 dereferenceable(288) nocapture) #1
 declare void @nish.Rt.addColumns(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.Rt.addStore(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #1
@@ -479,13 +479,13 @@ declare noundef zeroext i1 @nish.Effect.dispose(%struct.Effect* noundef nonnull 
 declare void @nish.Handler.constructor(%struct.Handler* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #0
 declare noundef zeroext i1 @nish.Handler.fire(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
 declare noundef zeroext i1 @nish.Handler.dispose(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
-declare void @nish.GfxInput.constructor(%struct.GfxInput* noundef nonnull noalias align 8 dereferenceable(112) nocapture) #0
-declare noundef zeroext i1 @nish.GfxInput.isDown(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture, i32 noundef, i32 noundef) #2
-declare noundef zeroext i1 @nish.GfxInput.isKeyDown(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture, i32 noundef) #2
-declare noundef zeroext i1 @nish.GfxInput.wasKeyPressed(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture, i32 noundef) #2
-declare noundef align 8 %struct.GfxPad* @nish.GfxInput.pad(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture, i32 noundef) #2
-declare noundef align 8 %struct.GfxTouch* @nish.GfxInput.touch(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GfxInput.touchCount(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(112) nocapture) #3
+declare void @nish.GfxInput.constructor(%struct.GfxInput* noundef nonnull noalias align 8 dereferenceable(128) nocapture) #0
+declare noundef zeroext i1 @nish.GfxInput.isDown(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef, i32 noundef) #2
+declare noundef zeroext i1 @nish.GfxInput.isKeyDown(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
+declare noundef zeroext i1 @nish.GfxInput.wasKeyPressed(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
+declare noundef align 8 %struct.GfxPad* @nish.GfxInput.pad(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
+declare noundef align 8 %struct.GfxTouch* @nish.GfxInput.touch(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GfxInput.touchCount(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
 declare void @nish.Bound.constructor(%struct.Bound* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i32 noundef, %struct.Effect* noundef nonnull align 8 dereferenceable(16)) #0
 declare void @nish.Face.constructor(%struct.Face* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72)) #0
 declare noundef align 8 %struct.GlyphAtlas* @nish.Face.atlas(%struct.Face* noundef nonnull align 8 dereferenceable(32) nocapture, double noundef, i32 noundef) #1
@@ -2330,7 +2330,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !53 = !{!"Signal$i32", !2, i64 0}
 !54 = !{!53, !2, i64 0}
 !55 = !{!37, !27, i64 36}
-!56 = !{!"GfxInput", !2, i64 0, !3, i64 8, !2, i64 16, !2, i64 24, !3, i64 32, !3, i64 40, !3, i64 48, !3, i64 56, !2, i64 64, !2, i64 72, !2, i64 80, !27, i64 88, !27, i64 92, !27, i64 96, !27, i64 100, !33, i64 104, !33, i64 105, !33, i64 106}
+!56 = !{!"GfxInput", !2, i64 0, !3, i64 8, !2, i64 16, !2, i64 24, !3, i64 32, !3, i64 40, !3, i64 48, !3, i64 56, !2, i64 64, !2, i64 72, !2, i64 80, !27, i64 88, !27, i64 92, !27, i64 96, !27, i64 100, !27, i64 104, !27, i64 108, !27, i64 112, !27, i64 116, !33, i64 120, !33, i64 121, !33, i64 122}
 !57 = !{!56, !2, i64 0}
 !58 = !{!"StepInput", !2, i64 0, !2, i64 8}
 !59 = !{!58, !2, i64 0}
