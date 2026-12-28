@@ -4454,9 +4454,9 @@ export const workflowPermissionsSections = async () => {
       "playground/cloudflare.sh",
       ...siteScripts,
       "install.sh",
-      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
-        ...importsOf(`playground/${f}`),
-      ]),
+      ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/check.mjs", "worker/run.mjs"].flatMap(
+        (f) => [...importsOf(`playground/${f}`)]
+      ),
       ...["src", "std", "runtime"].flatMap((dir) => filesUnder(dir)),
       ...siteJoins.flatMap((f) => (fs.statSync(path.join(root, f)).isDirectory() ? filesUnder(f) : [f])),
       "package.json",

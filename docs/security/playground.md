@@ -16,6 +16,7 @@ branch's own files, on top of `main` `afdb9bd3`, except those into
 | `playground/page/main.mjs` | `load`, which fills the editor from a share link; the terminal's link provider; the refusal note; the terminal writes of diagnostics and program output; the stdin `handOver`; the count of output shown, which the run worker waits on; Run, Stop and `finish` |
 | `playground/worker/run.mjs` | The run worker: the program's stdin over a `SharedArrayBuffer` and `Atomics.wait`, its stdout and stderr as messages, and its wait for the terminal once too much output is still to be shown |
 | `playground/worker/build.mjs` | The build worker, which runs `playground/pipeline.mjs` on the editor's source |
+| `playground/worker/check.mjs` | The check worker, which runs the compile step alone on the text being typed, and `createLiveCheck`, the page's side of it. The public page does not start it yet (WP116 S10) |
 | `playground/build.mjs` | `--serve`, the local server the checks and a contributor use |
 | `web/wasi.mjs` | The `stdin` reader `WasiHost` takes, and `#stdinRead`, which fills a read of fd 0 from it |
 
@@ -35,6 +36,8 @@ every diagnostic the compiler prints about it. The attacker wants to:
 - run code in the page, or run the program, without the person pressing Run;
 - hang or exhaust the tab while the link is read, or while the program runs;
 - keep a program running after the person presses Stop;
+- hang or exhaust the tab through the check that runs while a program is
+  typed, which takes no press of Run once a page uses it;
 - reach a file outside the served directory through `--serve`.
 
 The program runs inside a worker as a WASI module; what the module can reach
@@ -64,6 +67,13 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
   mutants ran the whole browser list, and each failed only its own checks,
   except that `nocoop` also fails the stdin check, which needs a
   `SharedArrayBuffer`; the share and serve mutants ran their own probe.
+- Did the same for the check worker and its page side, one mutant at a time
+  over `tests/playground/check.mjs`: the text cap never tested (`no-cap`) and
+  tested against `main.ts` alone (`cap-main-only`), a slow check never ended
+  (`no-end`), an answer sent before newer texts are read (`no-yield`), an
+  answer about an older text shown (`answer-any`), and an edit that leaves the
+  pause before it running (`no-clear-pause`). Each failed the checks named
+  for it.
 
 ## Findings
 
@@ -89,6 +99,10 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 | The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers of `playground/_headers`, which `serve` (`build.mjs:351`) gives every answer | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`); `${name}: the serve mode sends the headers dist/_headers gives a path` |
 | The deployed site is isolated the same way on every path, a missing one included, and no file is kept past a deploy without asking | the `/*` rule of `playground/_headers`, which Cloudflare reads from `dist/` | `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`; `${name}: dist/_headers gives every path one Cache-Control, which revalidates` |
 | `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:347`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
+| A text longer than 256 Ki characters, over all its files, is not checked | the length test in `answer` (`worker/check.mjs`) | `${name}: the live check: a program over 256 Ki characters, counted over its files, is not checked` (`no-cap`, `cap-main-only`) |
+| Typing starts nothing until it has stopped for 300 ms | `schedule` (`worker/check.mjs`) | `${name}: the live check: nothing starts before the first edit's 300 ms are over, and typing on starts them again` (`no-clear-pause`) |
+| A text that keeps the compiler busy does not keep a worker busy: past 2 s the page ends it, and the next text gets a new one | the `limit` timer in `listen`, which calls `end` (`worker/check.mjs`) | `${name}: the live check: a check that computes for 2 s is ended with its worker, and the next starts a new one` and `${name}: the live check: a worker that never yields is ended, and a new one answers the newest text` (`no-end`) |
+| Texts sent faster than they are checked do not pile up: only the newest waits, and only its answer is sent and shown | `drain`'s one `waiting` text, and `answered`'s id test (`worker/check.mjs`) | `${name}: the live check: ten texts sent quickly get the last one's answer only` (`no-yield`); `${name}: the live check: an answer about an older text is not shown` (`answer-any`) |
 
 `${name}` is `playground`. The share link's round trip is pinned by
 `${name}: a share link carries a source with non-ASCII text back exactly` and
@@ -111,6 +125,8 @@ cited as a guard: `atob` refuses the same text without it.
 - `${name}: a share link whose bytes are not UTF-8 is refused`
 - `${name}: Share writes no link for a source past either cap`
 - `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`
+- `${name}: the live check: …`, the rows above that cite them and the rest of
+  `checkNames` in `tests/playground/check.mjs`
 
 The Chromium checks are reported as `${name}: Chromium: ${wanted}`, each
 `wanted` a string of `browserChecks` in the `playground` section of
