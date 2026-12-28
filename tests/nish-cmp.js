@@ -37011,6 +37011,7 @@ const DECLARED = [
     "src/features/module-storage/c-global-rules.ts",
     "src/features/module-storage/c-globals.ts",
     "src/tools/c-import/c-import.ts",
+    "src/tools/c-import/cpp-import.ts",
   ].map((program) => ({
     program,
     file: "parallel.ll",
