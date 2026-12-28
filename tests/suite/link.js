@@ -5298,15 +5298,16 @@ export const main = (): i32 => {
       // change that binds less, types less or makes a bound call cost more
       // than C's fails here. A call is at C's cost when its caller's IR names
       // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
-      // two costs left are the copy a `const char *` result is made into a
-      // `string` with, which is what keeps it valid after C frees it, and the
-      // two counters a call that hands C a function moves, which are how a
-      // call C makes later is caught. S25 raised the untyped ceilings: they
+      // three costs left are the copy a `const char *` result is made into a
+      // `string` with, which is what keeps it valid after C frees it, the
+      // object a by-value struct result is copied to (S5), and the two counters
+      // a call that hands C a function moves, which are how a call C makes
+      // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
       // hold a `CPtr`, and no function bound before it gained one.
       const INTEROP_PINS = {
         "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 30, typed: 22, untypedPositions: 10, atCost: 28 },
+        "tests/c-import/survey.h": { bound: 32, typed: 24, untypedPositions: 10, atCost: 29 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5339,12 +5340,14 @@ export const main = (): i32 => {
           )
         )
         check(
-          `interop survey: every bound ${header} call is measured, and only a string result or a callback costs more than C's call`,
+          `interop survey: every bound ${header} call is measured, and only a string result, a struct result or a callback costs more than C's call`,
           row !== undefined &&
             row.atCost + row.costs.length === row.bound &&
             row.costs.every(
               (c) =>
                 (c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)) ||
+                (c.cost === "calls @nish_alloc_struct, @nish_arena_mark, @nish_arena_release" &&
+                  c.result.startsWith("ByValue<")) ||
                 /^calls (@interop_callback_\d+\$\.cb\.(depth|live)(, |$))+$/.test(c.cost)
             ),
           JSON.stringify(row === undefined ? null : row.costs)
@@ -5352,7 +5355,7 @@ export const main = (): i32 => {
       }
       const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
       check(
-        "interop survey: survey.h's opaque handle and out classes call at C's cost, survey_name copies its string and survey_on_event counts its callback",
+        "interop survey: survey.h's opaque handle, out classes and by-value argument call at C's cost, survey_name and survey_pt_make copy their results and survey_on_event counts its callback",
         surveyRow !== undefined &&
           [
             "survey_lock_new",
@@ -5361,8 +5364,9 @@ export const main = (): i32 => {
             "survey_open",
             "survey_count",
             "survey_norm",
+            "survey_pt_len",
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
-          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_on_event",
+          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_pt_make,survey_on_event",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
       )
 
@@ -5436,6 +5440,64 @@ int main(void) { return run(); }
         "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
         charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
         shown(charsRun)
+      )
+
+      // WP99 S5: `tests/c-import/by-value.h` for this host, linked with C that
+      // defines what it declares and with the companion the import wrote. Each
+      // struct crosses in the registers or memory clang chose for that C.
+      const byValueModule = path.join(cImportDir, "by-value.ts")
+      const byValue = cImport(["by-value.h", "-o", byValueModule])
+      const byValueText = byValue.status === 0 ? fs.readFileSync(byValueModule, "utf8") : ""
+      fs.writeFileSync(
+        byValueModule,
+        `${byValueText}
+export const run = (): i32 => {
+  const p = make_pair(7, 2.5)
+  const w = wrap(p)
+  const f = flip(new anon_pt())
+  console.log(\`\${p.a} \${p.b} \${pair_a_inline(p)} \${pair_sum(p, p)}\`)
+  console.log(\`\${f.x} \${f.y} \${w.p.a} \${w.p.b} \${w.tail[0]} \${w.tail[2]}\`)
+  return 0
+}
+`
+      )
+      const byValueC = path.join(cImportDir, "by-value-lib.c")
+      fs.writeFileSync(
+        byValueC,
+        `#include ${JSON.stringify(path.join(fixtures, "by-value.h"))}
+pair make_pair(int32_t a, double b) { pair p = {a, b}; return p; }
+double pair_sum(pair p, const pair *q) { return p.a + p.b + q->a + q->b; }
+anon_pt flip(anon_pt p) { anon_pt r = {p.y + 1.5f, p.x - 0.25f}; return r; }
+struct outer wrap(const pair p) { struct outer o = {{p.a + 1, p.b * 2}, {9, 8, 200}}; return o; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const byValueLl = path.join(cImportDir, "by-value.ll")
+      const byValueBuilt = spawnNish([byValueModule, "-o", byValueLl], { encoding: "utf8" })
+      const byValueExe = path.join(cImportDir, "by-value")
+      const byValueLinked =
+        byValueBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                byValueLl,
+                path.join(root, "runtime", "runtime.c"),
+                byValueC,
+                path.join(cImportDir, "by-value.c"),
+                "-o",
+                byValueExe,
+              ],
+              { encoding: "utf8", env: { ...process.env, CPATH: fixtures } }
+            )
+          : byValueBuilt
+      const byValueRun =
+        byValueLinked.status === 0 ? spawnSync(byValueExe, [], { encoding: "utf8" }) : byValueLinked
+      check(
+        "c-import: a struct a C function takes or returns by value crosses with its fields, through the header's functions and an inline one's companion",
+        byValueRun.status === 0 && byValueRun.stdout === "7 2.5 7 19\n1.5 -0.25 8 5 9 200\n",
+        shown(byValueRun)
       )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")

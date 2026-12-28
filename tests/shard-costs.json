@@ -31,6 +31,7 @@
   "bench": 257,
   "runtimeCache": 50,
   "stdFsm": 1,
+  "abiConformance": 8,
   "stdProperty": 2,
   "sqliteObjects": 372,
   "crossLink": 40,

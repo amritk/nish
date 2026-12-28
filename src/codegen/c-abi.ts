@@ -13,9 +13,9 @@ import { TypeTable } from "../checker/types"
 
 /** The calling conventions a struct is classified for. */
 export const C_ABI_SYSV: i32 = 0
-export const C_ABI_AAPCS64: i32 = 1
-export const C_ABI_APPLE_ARM64: i32 = 2
-export const C_ABI_WIN64: i32 = 3
+const C_ABI_AAPCS64: i32 = 1
+const C_ABI_APPLE_ARM64: i32 = 2
+const C_ABI_WIN64: i32 = 3
 export const C_ABI_WASM32: i32 = 4
 
 /** The struct travels as the values `CPassing.parts` lists. */
@@ -23,7 +23,7 @@ export const PASS_PARTS: i32 = 0
 /** LLVM's `byval`: the backend copies the struct into the argument area. */
 export const PASS_BYVAL: i32 = 1
 /** The address of a copy the caller made. */
-export const PASS_POINTER: i32 = 2
+const PASS_POINTER: i32 = 2
 /** A result C writes through a hidden first pointer. */
 export const PASS_SRET: i32 = 3
 

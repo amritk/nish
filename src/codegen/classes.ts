@@ -841,8 +841,12 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
 
 /** Adds the classes `sig` passes or returns by value to `infos`. */
 const noteByValue = (emitter: Emitter, infos: StructInfo[], sig: FunctionSig): void => {
-  for (const index of sig.byValueParams) {
-    infos.push(structInfoOf(emitter, sig.paramTypes[index]))
+  let i = 0
+  for (const type of sig.paramTypes) {
+    if (sig.passesByValue(i)) {
+      infos.push(structInfoOf(emitter, type))
+    }
+    i = i + 1
   }
   if (sig.byValueResult) {
     infos.push(structInfoOf(emitter, sig.returnType))

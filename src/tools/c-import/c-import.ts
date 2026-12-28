@@ -28,7 +28,7 @@
 // `extern "C"` wrappers for them (WP99 S19).
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer it returns, a variadic, a struct by value — is
+// say — a function pointer it returns, a variadic, a union by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
@@ -264,7 +264,8 @@ export const isClassReserved = (name: string): boolean =>
   name === "Error" ||
   name === "Record" ||
   name === "integer" ||
-  name === "CountedBy"
+  name === "CountedBy" ||
+  name === "ByValue"
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
 export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
@@ -3206,6 +3207,32 @@ export class Importer {
     return r.fit === FIT_YES
   }
 
+  /**
+   * The Nish type of a parameter or result of type `t` (no pointer), or `!` and
+   * the reason it has none. A struct crosses as `ByValue` of its class, so it
+   * needs the class: a union, or a struct whose layout or fields no class
+   * holds, has nothing to copy into.
+   */
+  crossingType(t: CType): string {
+    const passed = this.valueType(t)
+    if (t.base !== BASE_RECORD || t.tag.startsWith("union")) {
+      return passed
+    }
+    if (t.aligned) {
+      return `${passed}, through a typedef with its own \`aligned\` attribute`
+    }
+    const index = this.recordOf(t.tag)
+    if (index < 0 || index >= this.records.length) {
+      return passed
+    }
+    const r = this.records[index]
+    if (!this.fits(index)) {
+      return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
+    }
+    this.pendingLayout = true
+    return `ByValue<${this.word(r.className, WordKind.Ident)}>`
+  }
+
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
   whyNotClass(r: CRecord): string {
     if (r.isUnion) {
@@ -3388,7 +3415,7 @@ export class Importer {
       if (t.base === BASE_VOID) {
         return "!`void`"
       }
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
@@ -3447,7 +3474,7 @@ export class Importer {
   /** The Nish type of a result of type `t`, or `!` and the reason it has none. */
   returnType(t: CType, mode: i32, headerNonNull: boolean): string {
     if (t.pointers === 0) {
-      return this.valueType(t)
+      return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`

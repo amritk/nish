@@ -442,14 +442,6 @@ export class TypeTable {
    * a handle class it imports before its import binds that class.
    */
   handles: boolean[]
-  /**
-   * WP99 S5: every C function a module has declared -> the entry of
-   * `byValueShapes` that says which of its structs cross by value. On the
-   * shared table because C has one symbol whichever module declares it, and two
-   * declarations that differ only here agree on every type id.
-   */
-  byValueFunctions: StringMap
-  byValueShapes: string[]
   /** The interning index: a key built by `derivedKey` -> the id it names. */
   index: StringMap
   /**
@@ -564,8 +556,6 @@ export class TypeTable {
     this.viewer = ""
     this.manglesSource = false
     this.opaques = []
-    this.byValueFunctions = new StringMap()
-    this.byValueShapes = []
     this.handles = []
     this.index = new StringMap()
     this.memberEnums = []

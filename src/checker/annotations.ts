@@ -542,7 +542,10 @@ export const resolveByValue = (args: Node, annotation: Node, ctx: CheckContext):
     return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
   }
   const type = resolveType(args.children[0], ctx)
-  if (type === T_ERROR || layoutClass(ctx.program, ctx.table, type) !== null) {
+  // An opaque class is a `declare class` too, but C keeps its fields, so there
+  // is nothing to copy.
+  const struct = layoutClass(ctx.program, ctx.table, type) !== null && !ctx.table.isOpaque(type)
+  if (type === T_ERROR || struct) {
     return type
   }
   return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)

@@ -34,7 +34,7 @@ const MEMCPY: string =
 const COPY_ALIGN: i32 = 16
 
 /** The convention `emitter` calls C with. */
-export const cAbiFor = (emitter: Emitter): i32 => {
+const cAbiFor = (emitter: Emitter): i32 => {
   const opts = emitter.opts
   if (buildsWasmModule(opts)) {
     return C_ABI_WASM32
@@ -49,10 +49,7 @@ const resultText = (passing: CPassing): string => {
   if (passing.mode === PASS_SRET) {
     return "void"
   }
-  const types: string[] = []
-  for (const part of passing.parts) {
-    types.push(part.type)
-  }
+  const types = passing.parts.map((part) => part.type)
   return types.length === 1 ? types[0] : `{ ${types.join(", ")} }`
 }
 
@@ -114,12 +111,11 @@ export const byValueDeclaration = (
     }
     const info = structInfoOf(emitter, sig.paramTypes[i])
     const passing = classifyArgument(emitter.table, info, abi, registers)
-    if (passing.mode !== PASS_PARTS) {
-      types.push(memoryText(passing, structTypeName(info)))
-    }
-    for (const part of passing.parts) {
-      types.push(`${part.type}${passing.attribute}`)
-    }
+    const parts =
+      passing.mode === PASS_PARTS
+        ? passing.parts.map((part) => `${part.type}${passing.attribute}`)
+        : [memoryText(passing, structTypeName(info))]
+    types.push(parts.join(", "))
     i = i + 1
   }
   return `declare ${returned} @${sig.name}(${types.join(", ")})`

@@ -295,6 +295,7 @@ const RECOGNIZERS = {
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
   stdFsm: /^std_fsm: /,
+  abiConformance: /^abi-conformance: /,
   stdProperty: /^std_property: /,
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,

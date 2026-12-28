@@ -656,7 +656,6 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
     checkHostSignature(ctx, sig, decl, name)
   } else if (foreign) {
     checkForeignSignature(ctx, sig, decl, name)
-    agreeByValue(ctx, sig, decl.children[0])
   } else {
     // WP27 S2: a foreign pointer never crosses a boundary this compiler
     // describes. `--emit-header`, `--emit-dts` and `--emit-napi` all render an
@@ -1039,39 +1038,6 @@ const refuseMixedRun = (
     at,
     `Parameter \`${sig.paramNames[i]}\` of \`declare function ${name}\` is ${ctx.table.typeName(sig.paramTypes[i])} in a run that \`${first}\` opened as ${ctx.table.typeName(elem)}[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first`
   )
-}
-
-/**
- * WP99 S5: holds a second declaration of one C function to the first on what
- * crosses by value. `src/driver/compilation.ts` compares the types, which are
- * the same `T` whether C takes the struct or a pointer to it, so a pair that
- * differs only here would link and pass one of the two wrongly.
- */
-const agreeByValue = (ctx: CheckContext, sig: FunctionSig, at: Node): void => {
-  const shape = byValueShape(sig)
-  const table = ctx.table
-  const seen = table.byValueFunctions.get(sig.name, -1)
-  if (seen < 0 || seen >= table.byValueShapes.length) {
-    table.byValueFunctions.set(sig.name, table.byValueShapes.length)
-    table.byValueShapes.push(shape)
-  } else if (table.byValueShapes[seen] !== shape) {
-    ctx.error(
-      at,
-      `C function \`${sig.name}\` passes ${shape} by value here and ${table.byValueShapes[seen]} in another declaration; C has one namespace, so every \`declare function\` of one name must agree on its parameter and return types`
-    )
-  }
-}
-
-/** What `sig` passes by value, for `agreeByValue`'s message: `parameter 1, the result`, or `nothing`. */
-const byValueShape = (sig: FunctionSig): string => {
-  const parts: string[] = []
-  for (const index of sig.byValueParams) {
-    parts.push(`parameter ${index + 1}`)
-  }
-  if (sig.byValueResult) {
-    parts.push("the result")
-  }
-  return parts.length === 0 ? "nothing" : parts.join(", ")
 }
 
 /** The type name a buffer's count is named with (WP66 S5). */
