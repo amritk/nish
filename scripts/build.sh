@@ -41,7 +41,8 @@
 #          strings and I/O still need a WASI runtime and are not available.
 #   wasm-host  the wasm profile's module for a page (WP50 stage 1): the same
 #          inputs, linked with an explicit export list instead of exporting
-#          everything -- the program's exported functions, `memory`, and,
+#          everything -- the program's own exported functions, never those of
+#          a package or `nish/` module it imports, `memory`, and,
 #          when runtime-wasm.c is linked or an input carries a
 #          `; nish.arena` line, the arena entry points the
 #          `--emit-dts` loader calls (nish_arena_mark, nish_arena_release,
@@ -2113,7 +2114,7 @@ case "$profile${lib:+ library}" in
       page_objects+=(${link_prebuilt[@]+"${link_prebuilt[@]}"}
         "$("$CC" --target=wasm32-wasi --sysroot="$sysroot" -print-file-name=libc.a)" "$builtins")
     fi
-    # A page with C exports what the .ll defines under either profile.
+    # A page with C has the wasm-host export list under either profile.
     if [ "$profile" = wasm-host ] || [ "$page_c" = 1 ]; then
       # Panic sites (WP50 stage 3). For a program whose loader guards panics
       # the compiler tags each call of a runtime panic `!nish.site !{i32 N}`
@@ -2192,30 +2193,38 @@ case "$profile${lib:+ library}" in
           printf ']\n'
         } > "$out.sites.json"
       fi
-      # The export list. A module's exported functions are its `define` lines
-      # with external linkage and default visibility: the compiler gives
-      # everything else `internal` or `private`, and the other linkages are
-      # listed for IR it did not write. wasm-ld exports `memory` itself.
+      # The export list. IR compiled for a page names the functions the page may
+      # call on its `; nish.exports` line (src/codegen/emit.ts, `pageExports`):
+      # those the generated loader and `.d.ts` list, so the root package's, and
+      # none in a dependency package's module. An export is a root
+      # `--gc-sections` keeps, so exporting a dependency's functions would ship
+      # every one the program never calls. wasm-ld exports `memory` itself.
       #
-      # A standard library function is not exported: its symbol carries the
-      # package prefix `nish.` (src/driver/packages.ts, `packageSymbolPrefix`), the
-      # loader names only the root package's functions (src/interop/abi.ts,
-      # `externalFunctions`), and an export is a root `--gc-sections` keeps,
-      # so exporting them would ship every function of each std module the
-      # program imports. The one root-package symbol spelled that way is a
-      # method of a class named `nish`, which takes `this` and no page calls.
+      # IR without the line (compiled for the host with no loader, or not by
+      # nish) exports its `define` lines with external linkage and default
+      # visibility: the compiler gives everything else `internal` or `private`,
+      # and the other linkages are listed for IR it did not write. There only a
+      # standard library function is told apart, by its `nish.` prefix
+      # (src/driver/packages.ts, `packageSymbolPrefix`): any other package's
+      # reads like a class's method.
       exports=()
       runtime_linked=0
       for i in "${inputs[@]}"; do
         case "$i" in
           */runtime-wasm.c|runtime-wasm.c) runtime_linked=1 ;;
           *.ll)
-            while IFS= read -r name; do
-              case "$name" in nish.*) continue ;; esac
-              exports+=("-Wl,--export=$name")
-            done < <(grep -E '^define ' "$i" \
-              | grep -Ev '^define (internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|extern_weak|common|hidden|protected) ' \
-              | sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p')
+            if grep -q '^; nish\.exports' "$i"; then
+              while IFS= read -r name; do
+                exports+=("-Wl,--export=$name")
+              done < <(sed -nE 's/^; nish\.exports //p' "$i" | tr ' ' '\n')
+            else
+              while IFS= read -r name; do
+                case "$name" in nish.*) continue ;; esac
+                exports+=("-Wl,--export=$name")
+              done < <(grep -E '^define ' "$i" \
+                | grep -Ev '^define (internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|extern_weak|common|hidden|protected) ' \
+                | sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p')
+            fi
             # Module storage (WP50 stage 3): each `@<name>.data` global is
             # exported, and wasm-ld exports a data symbol as a global holding
             # its address, which the loader reads into `layout.<name>.at`.
@@ -2229,6 +2238,9 @@ case "$profile${lib:+ library}" in
           exports+=("-Wl,--export=$name")
         done
       fi
+      # Root storage's keep, which the loader calls after each call in place of
+      # nish_arena_release. The IR defines it (`rootTable`), for no source function.
+      if [ "$roots_wanted" = 1 ]; then exports+=("-Wl,--export=nish_root_keep"); fi
       if [ "$wasm_memories" = 2 ]; then
         for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow; do
           exports+=("-Wl,--export=$name")

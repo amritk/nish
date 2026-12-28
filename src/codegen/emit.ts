@@ -259,7 +259,7 @@ import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
-import { typedView } from "../interop/abi"
+import { handedToHost, typedView } from "../interop/abi"
 import { wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
@@ -678,6 +678,9 @@ export class Emitter {
     // would disagree on which memory a value crosses through.
     if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       this.declareGlobal("; nish.memories 2")
+    }
+    if (buildsPageModule(this.opts)) {
+      this.declareGlobal(`; nish.exports${this.pageExports()}`)
     }
     if (crossesPage(this.opts)) {
       const crossing = this.crossingHelpers()
@@ -2070,6 +2073,22 @@ export class Emitter {
       this.lendResult(sig, type, result)
       this.fn.emit(`ret ${this.llvm(type)} ${result}`)
     }
+  }
+
+  /**
+   * The functions this module gives a page, each after a space: those the
+   * sidecars list (`handedToHost`), so none in a dependency package's module.
+   * `scripts/build.sh` exports these of a `wasm-host` module and no others,
+   * because an export is a root `--gc-sections` keeps.
+   */
+  pageExports(): string {
+    const names = new StringBuilder()
+    for (const sig of this.program.functions) {
+      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.opts, this.program, sig)) {
+        names.add(` ${sig.name}`)
+      }
+    }
+    return names.toText()
   }
 
   /**
