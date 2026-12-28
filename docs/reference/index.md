@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 55 modules.
+Drawing into a frame of pixels and making short sounds: 57 modules.
 
 </scalar-card>
 
@@ -201,6 +201,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
+| [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
+| [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
 | [`nish/gfx/quat`](gfx/quat.md) | Turns in 3D as quaternions, in arrays the caller owns. |
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
