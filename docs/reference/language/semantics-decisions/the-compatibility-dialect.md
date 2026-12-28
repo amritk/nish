@@ -346,8 +346,9 @@ string. A module that declares or imports its own `Date` keeps it.
 **`labels` admits a label on a loop, a block or a `switch`**
 (`outer: for (...)`, `check: { ... }`, `sw: switch (...)`), and the
 `break label` and `continue label` that name it (strict, NL1069 with the
-feature's note, `tests/link/compat_labels_feature`). On any other statement a
-label is refused in both dialects
+feature's note, `tests/cases/reject_label_strict`; a compat build without the
+feature answers the same, `tests/link/compat_labels_feature`). On any other
+statement a label is refused in both dialects
 (`` Labeled statements are forbidden in Nish except on a loop, a block or a
 `switch` ``, `tests/cases/reject_label_if`).
 

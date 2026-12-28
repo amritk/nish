@@ -2304,8 +2304,8 @@ export const main = (): i32 => {
   refused (NL1069). Put the labelled statement in a function and `return` where
   the jump would leave it, as `firstPair` does below; for `continue outer`, put
   the inner loop in a function that returns whether to go on. Only
-  the compatibility dialect accepts them, under `--compat` or
-  `--compat=labels` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
+  the compatibility dialect accepts them, under `--compat`,
+  `--compat=labels` or `"compat": ["labels"]` in `package.json` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
 - `process.exit(code)` and `panic(msg)` **terminate control flow**, so a
   non-`void` function may end with either.
 - **Unreachable code is an error**, not a warning: anything after a `return`,

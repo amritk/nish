@@ -549,6 +549,10 @@ and a jump cannot leave an arrow function for a label outside it.
 The strict dialect refuses a label (`NL1069`). To move off the feature, put the
 labelled statement in a function and `return` where the jump leaves it
 ([Leaving an inner loop](../language/control-flow.md#leaving-an-inner-loop)).
+A `return` that was already in that statement then leaves only the new
+function, so have it return a value that tells its caller to return too. A
+`continue outer` that is not inside an inner loop needs no function: drop the
+label.
 
 ## Dependencies follow the root package
 

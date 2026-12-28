@@ -10252,8 +10252,9 @@ and `continue` an enclosing loop (`` `continue` outside of a loop ``,
 `reject_cf_continue_outside`), which it finds past any `switch` in between.
 `tests/cases/cf_break_continue`, `cf_switch_break`.
 
-**A label is refused in the strict dialect**, whatever it is on (NL1069,
-`tests/cases/reject_label_strict`), so no `break` or `continue` names one. Put
+**A label is refused in the strict dialect**: NL1069 on a loop, a block or a
+`switch` (`tests/cases/reject_label_strict`), NL1046 on any other statement
+(`reject_label_if`), so no `break` or `continue` names one. Put
 the labelled statement in a function and `return` where the jump leaves it, or,
 for `continue outer`, put the inner loop in a function that returns whether to
 go on. The compatibility dialect's [`labels`](#labels) feature accepts a label
@@ -21779,8 +21780,9 @@ string. A module that declares or imports its own `Date` keeps it.
 **`labels` admits a label on a loop, a block or a `switch`**
 (`outer: for (...)`, `check: { ... }`, `sw: switch (...)`), and the
 `break label` and `continue label` that name it (strict, NL1069 with the
-feature's note, `tests/link/compat_labels_feature`). On any other statement a
-label is refused in both dialects
+feature's note, `tests/cases/reject_label_strict`; a compat build without the
+feature answers the same, `tests/link/compat_labels_feature`). On any other
+statement a label is refused in both dialects
 (`` Labeled statements are forbidden in Nish except on a loop, a block or a
 `switch` ``, `tests/cases/reject_label_if`).
 
