@@ -2304,10 +2304,12 @@ export const main = (): i32 => {
   a body, which narrows a union to all the variants its labels name. To do extra
   work first, put the shared part in a function both clauses call. A clause
   cannot declare a variable directly; wrap its body in a block.
-- **Labels** go on a loop, a block or a `switch`: `break outer` leaves the
-  statement named `outer` from any depth, `continue outer` starts the next
-  turn of the loop named `outer`. A label on any other statement is refused,
-  and a jump cannot leave an arrow for a label outside it.
+- **No labels.** `outer: for (…)`, `break outer` and `continue outer` are
+  refused (NL1069). Put the labelled statement in a function and `return` where
+  the jump would leave it, as `firstPair` does below; for `continue outer`, put
+  the inner loop in a function that returns whether to go on. Only
+  the compatibility dialect accepts them, under `--compat`,
+  `--compat=labels` or `"nish": { "compat": ["labels"] }` in `package.json` ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md#labels)).
 - `process.exit(code)` and `panic(msg)` **terminate control flow**, so a
   non-`void` function may end with either.
 - **Unreachable code is an error**, not a warning: anything after a `return`,
@@ -2317,13 +2319,13 @@ export const main = (): i32 => {
 <!-- nish:ok -->
 ```ts
 const firstPair = (limit: i32, target: i32): i32 => {
-  outer: for (let i: i32 = 0; i < limit; i++) {
+  for (let i: i32 = 0; i < limit; i++) {
     for (let j: i32 = 0; j < limit; j++) {
       if (i * j === target) {
-        return i * 100 + j;
+        return i * 100 + j;   // leaves both loops
       }
       if (j > i) {
-        continue outer;   // the next `i`
+        break;                // the next `i`
       }
     }
   }
