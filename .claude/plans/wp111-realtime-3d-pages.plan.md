@@ -475,7 +475,7 @@ Today the module, the frame loop and the GPU calls share the page's one thread w
 
 ### Decided — no fallback (cancelled)
 
-The owner chose this on 2026-12-23, and #3795 was closed as not planned. `nish/gfx` draws with WebGPU only, which keeps one shader language and one replay. A browser without WebGPU gets a message instead of the program: `gfxSupport` in [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) says why, and [`runtime/page-gfx-screen.mjs`](../../runtime/page-gfx-screen.mjs) shows the steps that turn WebGPU on, or the browsers that have it.
+The owner chose this on 2026-12-23, and #3795 was closed as not planned. `nish/gfx` draws with WebGPU only, which keeps one shader language and one replay. A browser without WebGPU gets a message instead of the program: `gfxSupport` in [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) says why, and [`runtime/page-gfx-help.mjs`](../../runtime/page-gfx-help.mjs) shows the steps that turn WebGPU on, or the browsers that have it.
 
 ## WP111 S9 — pointer lock, late mouse look, physical keys and gyro
 

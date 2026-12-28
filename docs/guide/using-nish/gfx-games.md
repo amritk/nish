@@ -1947,7 +1947,7 @@ if (support.ok) {
 `startGfx` rejecting with `"no-adapter"` carries the same `reason` and
 `advice`, so a page that skips the check can still say why.
 
-For more than a sentence, `nish/page/gfx-screen` fills an element with a
+For more than a sentence, `nish/page/gfx-help` fills an element with a
 screen. Where the viewer's browser can run WebGPU but has it off or is too old,
 the screen numbers the steps that turn it on, with a button that copies each
 settings address (a page may not link to `chrome://` or `about:`) and one that
@@ -1957,14 +1957,14 @@ browsers that do, those for the viewer's system first:
 ```js
 const support = await gfxSupport();
 if (!support.ok) {
-  const { showGfxScreen } = await import("nish/page/gfx-screen");
-  showGfxScreen(document.querySelector("#screen"), support);
+  const { showGfxHelp } = await import("nish/page/gfx-help");
+  showGfxHelp(document.querySelector("#screen"), support);
 }
 ```
 
 Import it like this, after the refusal, so a page that runs never downloads it.
-Its elements have `gfx-screen-*` classes and no styles, so they take your
-page's. `gfxScreenOf(reason, userAgent, touchPoints)` answers the same words as
+Its elements have `gfx-help-*` classes and no styles, so they take your
+page's. `gfxHelpOf(reason, userAgent, touchPoints)` answers the same words as
 an object, for a page that draws its own. Both go by the user agent, which does
 not name the GPU, so a step may not apply to every machine. The
 [demos](https://demos.nishlang.com) show it in a browser with WebGPU off.

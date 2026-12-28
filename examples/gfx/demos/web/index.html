@@ -88,15 +88,15 @@ h1 em {
 }
 body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
 
-/* nish/page/gfx-screen's, where no demo can run: it takes the opening's place
+/* nish/page/gfx-help's, where no demo can run: it takes the opening's place
    and the notice's. */
 body[data-screen="shown"] .hero, body[data-screen="shown"][data-state="no-webgpu"] #notice { display: none; }
 #screen { max-width: 760px; }
 body[data-screen="shown"] #screen { margin-bottom: 48px; }
-.gfx-screen-title { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.03em; }
-.gfx-screen-lead { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
-.gfx-screen-steps { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
-.gfx-screen-steps li {
+.gfx-help-title { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.03em; }
+.gfx-help-lead { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
+.gfx-help-steps { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+.gfx-help-steps li {
   counter-increment: step;
   position: relative;
   padding: 14px 16px 14px 56px;
@@ -104,7 +104,7 @@ body[data-screen="shown"] #screen { margin-bottom: 48px; }
   border-radius: 12px;
   background: var(--panel);
 }
-.gfx-screen-steps li::before {
+.gfx-help-steps li::before {
   content: counter(step);
   position: absolute;
   left: 16px;
@@ -116,8 +116,8 @@ body[data-screen="shown"] #screen { margin-bottom: 48px; }
   font: 600 13px/26px var(--mono);
   text-align: center;
 }
-.gfx-screen-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.gfx-screen-copy code { padding: 0.35em 0.6em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.gfx-help-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.gfx-help-copy code { padding: 0.35em 0.6em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 #screen button {
   min-height: 32px;
   font: 13px system-ui, sans-serif;
@@ -129,14 +129,14 @@ body[data-screen="shown"] #screen { margin-bottom: 48px; }
   cursor: pointer;
 }
 #screen button:hover, #screen button:focus-visible { border-color: var(--violet); }
-#screen .gfx-screen-again { min-height: 44px; font-size: 15px; padding: 8px 18px; background: var(--violet); border-color: var(--violet); }
-#screen .gfx-screen-again:hover, #screen .gfx-screen-again:focus-visible { border-color: var(--ink); }
-.gfx-screen-more { margin-top: 24px; }
-.gfx-screen-more summary { cursor: pointer; color: var(--dim); padding: 10px 0; }
-.gfx-screen-browsers { width: 100%; border-collapse: collapse; font-size: 15px; }
-.gfx-screen-browsers th { text-align: left; color: var(--dim); font-weight: 500; font-size: 13px; }
-.gfx-screen-browsers th, .gfx-screen-browsers td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
-.gfx-screen-mark { display: inline-block; white-space: nowrap; font: 12px var(--mono); color: var(--cyan); border: 1px solid var(--cyan); border-radius: 999px; padding: 1px 8px; }
+#screen .gfx-help-again { min-height: 44px; font-size: 15px; padding: 8px 18px; background: var(--violet); border-color: var(--violet); }
+#screen .gfx-help-again:hover, #screen .gfx-help-again:focus-visible { border-color: var(--ink); }
+.gfx-help-more { margin-top: 24px; }
+.gfx-help-more summary { cursor: pointer; color: var(--dim); padding: 10px 0; }
+.gfx-help-browsers { width: 100%; border-collapse: collapse; font-size: 15px; }
+.gfx-help-browsers th { text-align: left; color: var(--dim); font-weight: 500; font-size: 13px; }
+.gfx-help-browsers th, .gfx-help-browsers td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.gfx-help-mark { display: inline-block; white-space: nowrap; font: 12px var(--mono); color: var(--cyan); border: 1px solid var(--cyan); border-radius: 999px; padding: 1px 8px; }
 
 /* The cards: a screenshot to click, then what the demo is. --hue is the
    demo's own (gallery-list.mjs). */
@@ -353,7 +353,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
   .links a { white-space: nowrap; flex: none; }
   main { padding: 32px 16px 32px; }
   .hero { margin-bottom: 28px; }
-  .lede, .gfx-screen-lead { font-size: 16.5px; }
+  .lede, .gfx-help-lead { font-size: 16.5px; }
   .cards { gap: 16px; }
   .card h2 { font-size: 19px; padding: 0 16px; }
   .card p, .size, .threads { padding: 0 16px; }

@@ -1,9 +1,9 @@
 // nish/page/gfx's support check: gfxSupport, startGfx's no-adapter rejection
 // and the advice a page shows for each reason and browser; and its start: the
 // adapter asked for beside the module, the pipelines beside one another, and a
-// device that arrives after a failed load; and the screen nish/page/gfx-screen
+// device that arrives after a failed load; and the screen nish/page/gfx-help
 // words for each reason and browser.
-// tests/gfx/support-run.mjs, start-asked.mjs and screen-run.mjs each run their
+// tests/gfx/support-run.mjs, start-asked.mjs and help-run.mjs each run their
 // checks over a page-gfx.mjs in a process of its own: once over the real page,
 // where every check answers true, then once per entry of their mutants over a
 // copy of the page files with that edit, in page-gfx.mjs unless the entry
@@ -156,7 +156,7 @@ const START_MUTANTS = [
 ]
 
 /** Each run: its script, what its checks' names begin with, how many it makes, and its mutants. */
-const SCREEN_MUTANTS = [
+const HELP_MUTANTS = [
   {
     guard: "the Windows 7 and 8 test",
     was: '/Windows NT [1-6]\\./.test(ua) ? "other" : "windows"',
@@ -226,13 +226,13 @@ const SCREEN_MUTANTS = [
     fails:
       "screen: the browsers for the viewer's own system come first and are marked, and Windows 7 has none",
   },
-].map((mutant) => ({ ...mutant, source: "page-gfx-screen.mjs" }))
+].map((mutant) => ({ ...mutant, source: "page-gfx-help.mjs" }))
 
 /** Each script, how many checks it answers, and its mutants. */
 const RUNS = [
   { script: "support-run.mjs", area: "support", checks: 16, mutants: PAGE_MUTANTS },
   { script: "start-asked.mjs", area: "start", checks: 8, mutants: START_MUTANTS },
-  { script: "screen-run.mjs", area: "screen", checks: 13, mutants: SCREEN_MUTANTS },
+  { script: "help-run.mjs", area: "help", checks: 13, mutants: HELP_MUTANTS },
 ]
 
 /** `script`'s JSON line over the page `file`, or null with why. */

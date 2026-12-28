@@ -1,10 +1,10 @@
-// nish/page/gfx-screen's words: which screen each browser and reason gets, and
+// nish/page/gfx-help's words: which screen each browser and reason gets, and
 // the steps on it. Run by tests/gfx/checks/support.js over the page files
 // beside the page-gfx.mjs at argv[2] (the real ones or a mutant's); it prints
 // one JSON line, each check's answer by name. The elements it makes are checked
 // in Chromium, by tests/gfx-demos/check.mjs over the gallery.
 const [page] = process.argv.slice(2)
-const { gfxScreenOf } = await import(new URL("./page-gfx-screen.mjs", page).href)
+const { gfxHelpOf } = await import(new URL("./page-gfx-help.mjs", page).href)
 
 const got = {}
 /** Records `name`'s answer, false for one whose test threw: a mutant may make it throw. */
@@ -50,7 +50,7 @@ const says = (screen, text) => screen.steps.some((s) => s.text.includes(text))
 const here = (screen) => screen.browsers.filter((b) => b.here).map((b) => `${b.browser} ${b.version}`)
 
 answer("screen: Chrome with no WebGPU is shown its own setting and flag to copy, then a restart", () => {
-  const s = gfxScreenOf("no-webgpu", UA.chrome)
+  const s = gfxHelpOf("no-webgpu", UA.chrome)
   return (
     s.kind === "enable" &&
     s.title === "Turn on WebGPU in Chrome" &&
@@ -64,36 +64,36 @@ answer("screen: Edge and Opera are named, with addresses of their own", () =>
     ["edge", "Edge"],
     ["opera", "Opera"],
   ].every(([scheme, name]) => {
-    const s = gfxScreenOf("no-webgpu", UA[scheme])
+    const s = gfxHelpOf("no-webgpu", UA[scheme])
     return s.title.endsWith(`in ${name}`) && copies(s).every((c) => c.startsWith(`${scheme}://`))
   })
 )
 answer("screen: Samsung Internet on a desktop site is given no address without a scheme", () => {
-  const s = gfxScreenOf("no-webgpu", UA.samsungDesktopSite)
+  const s = gfxHelpOf("no-webgpu", UA.samsungDesktopSite)
   return s.kind === "enable" && copies(s).length === 0 && says(s, "open this page in Chrome")
 })
 answer("screen: a Chrome from before WebGPU is told to update first, by its system's version", () =>
   [UA.chromeOld, UA.chromeAndroidOld].every((ua) =>
-    gfxScreenOf("no-webgpu", ua).steps[0].text.startsWith("Update Chrome")
-  ) && !says(gfxScreenOf("no-webgpu", UA.chromeAndroid), "Update")
+    gfxHelpOf("no-webgpu", ua).steps[0].text.startsWith("Update Chrome")
+  ) && !says(gfxHelpOf("no-webgpu", UA.chromeAndroid), "Update")
 )
 answer("screen: Chrome on Linux is shown the Vulkan flag, and Android no desktop setting", () =>
-  copies(gfxScreenOf("no-webgpu", UA.chromeLinux)).includes("chrome://flags/#enable-vulkan") &&
-  copies(gfxScreenOf("no-webgpu", UA.chromeAndroid)).join() === "chrome://flags/#enable-unsafe-webgpu"
+  copies(gfxHelpOf("no-webgpu", UA.chromeLinux)).includes("chrome://flags/#enable-vulkan") &&
+  copies(gfxHelpOf("no-webgpu", UA.chromeAndroid)).join() === "chrome://flags/#enable-unsafe-webgpu"
 )
 answer("screen: Firefox with no WebGPU is shown dom.webgpu.enabled, and told to update where older than its first", () => {
-  const s = gfxScreenOf("no-webgpu", UA.firefoxWindows)
+  const s = gfxHelpOf("no-webgpu", UA.firefoxWindows)
   return (
     s.kind === "enable" &&
     copies(s).join() === "about:config,dom.webgpu.enabled" &&
     !says(s, "Update") &&
-    says(gfxScreenOf("no-webgpu", UA.firefoxOld), "Update Firefox") &&
-    says(gfxScreenOf("no-webgpu", UA.firefoxMac), "Update Firefox")
+    says(gfxHelpOf("no-webgpu", UA.firefoxOld), "Update Firefox") &&
+    says(gfxHelpOf("no-webgpu", UA.firefoxMac), "Update Firefox")
   )
 })
 answer("screen: with WebGPU but no adapter, the steps are the graphics card's", () => {
-  const firefox = gfxScreenOf("no-adapter", UA.firefoxWindows)
-  const chrome = gfxScreenOf("no-device", UA.chrome)
+  const firefox = gfxHelpOf("no-adapter", UA.firefoxWindows)
+  const chrome = gfxHelpOf("no-device", UA.chrome)
   return (
     copies(firefox).includes("gfx.webgpu.ignore-blocklist") &&
     !copies(firefox).includes("dom.webgpu.enabled") &&
@@ -103,36 +103,36 @@ answer("screen: with WebGPU but no adapter, the steps are the graphics card's", 
 })
 answer("screen: an iPhone is told version 26 and Lockdown Mode, in Safari, in Chrome and in an app", () =>
   [UA.safariIphone, UA.chromeIphone, UA.appIphone].every((ua) => {
-    const s = gfxScreenOf("no-webgpu", ua)
+    const s = gfxHelpOf("no-webgpu", ua)
     return s.kind === "enable" && says(s, "older than 26") && says(s, "Lockdown Mode")
   })
 )
 answer("screen: Safari 26 on an iPhone is not told to update", () => {
-  const s = gfxScreenOf("no-webgpu", UA.safariIphone26)
+  const s = gfxHelpOf("no-webgpu", UA.safariIphone26)
   return s.kind === "enable" && !says(s, "older than 26") && says(s, "Lockdown Mode")
 })
 answer("screen: a Mac's user agent with a touch screen is an iPad, and without one a Mac", () => {
-  const ipad = gfxScreenOf("no-webgpu", UA.safariMac, 5)
-  const mac = gfxScreenOf("no-webgpu", UA.safariMac)
+  const ipad = gfxHelpOf("no-webgpu", UA.safariMac, 5)
+  const mac = gfxHelpOf("no-webgpu", UA.safariMac)
   return ipad.title.endsWith("iPhone or iPad") && mac.title.endsWith("in Safari") && says(mac, "this Mac")
 })
 answer("screen: Firefox for Android, Chrome on Windows 7 and an unknown browser are unsupported, with no steps", () =>
   [UA.firefoxAndroid, UA.chromeWindows7, "Lynx/2.9", "", undefined].every((ua) => {
-    const s = gfxScreenOf("no-webgpu", ua)
+    const s = gfxHelpOf("no-webgpu", ua)
     return s.kind === "unsupported" && s.steps.length === 0 && s.browsers.length > 0
   })
 )
 answer("screen: the browsers for the viewer's own system come first and are marked, and Windows 7 has none", () => {
-  const android = gfxScreenOf("no-webgpu", UA.firefoxAndroid)
+  const android = gfxHelpOf("no-webgpu", UA.firefoxAndroid)
   return (
     android.browsers[0].here &&
     here(android).join() === "Chrome or Edge 121" &&
-    here(gfxScreenOf("no-webgpu", UA.chrome)).join() === "Chrome or Edge 113,Firefox 141" &&
-    here(gfxScreenOf("no-webgpu", UA.chromeWindows7)).length === 0
+    here(gfxHelpOf("no-webgpu", UA.chrome)).join() === "Chrome or Edge 113,Firefox 141" &&
+    here(gfxHelpOf("no-webgpu", UA.chromeWindows7)).length === 0
   )
 })
 answer("screen: an insecure page is told https, not a browser setting", () => {
-  const s = gfxScreenOf("insecure", UA.chrome)
+  const s = gfxHelpOf("insecure", UA.chrome)
   return s.kind === "insecure" && says(s, "https://") && copies(s).length === 0
 })
 

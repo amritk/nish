@@ -1062,8 +1062,8 @@ check(
   JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
 )
 
-/** nish/page/gfx-screen, as the gallery serves it. */
-const SCREEN_FILE = "/nish/page-gfx-screen.mjs"
+/** nish/page/gfx-help, as the gallery serves it. */
+const HELP_FILE = "/nish/page-gfx-help.mjs"
 
 // Its twin: the gallery's own address opens no demo and fetches no module.
 const QUIET = `(async () => {
@@ -1083,7 +1083,7 @@ if (chromium !== null) {
   )
   check(
     "gfx-demos: a page with WebGPU never fetches the screen for one without",
-    quiet.error === undefined && !quiet.requested.includes(SCREEN_FILE),
+    quiet.error === undefined && !quiet.requested.includes(HELP_FILE),
     JSON.stringify(quiet)
   )
 }
@@ -1136,7 +1136,7 @@ if (chromium !== null) {
 }
 
 // In place of the opening and the notice the page then shows
-// nish/page/gfx-screen's screen: the steps that turn WebGPU on in this
+// nish/page/gfx-help's screen: the steps that turn WebGPU on in this
 // Chromium, or, to a browser that has none (Firefox for Android, by its user
 // agent), the browsers that do. Where the screen's file does not load, the
 // notice is what the viewer reads.
@@ -1151,7 +1151,7 @@ const SCREEN = `(async () => {
     steps: screen.querySelectorAll("ol > li").length,
     codes: [...screen.querySelectorAll("ol code")].map((c) => c.textContent),
     copies: screen.querySelectorAll("ol button").length,
-    again: visible(screen.querySelector(".gfx-screen-again")),
+    again: visible(screen.querySelector(".gfx-help-again")),
     rows: screen.querySelectorAll("tbody tr").length,
     table: visible(screen.querySelector("tbody")),
     first: screen.querySelector("tbody tr")?.textContent,
@@ -1202,7 +1202,7 @@ if (chromium !== null) {
     JSON.stringify(unsupported)
   )
   const lost = await inChromium({
-    route: (pathname) => (pathname === SCREEN_FILE ? null : route(pathname)),
+    route: (pathname) => (pathname === HELP_FILE ? null : route(pathname)),
     expression: SCREEN,
     webgpu: false,
     chromium,
@@ -1210,7 +1210,7 @@ if (chromium !== null) {
   check(
     "gfx-demos: where the screen's file does not load, the notice keeps the advice",
     lost.error === undefined &&
-      lost.requested.includes(SCREEN_FILE) &&
+      lost.requested.includes(HELP_FILE) &&
       lost.value?.notice === true &&
       lost.value?.hero === true &&
       lost.value?.kind === undefined,

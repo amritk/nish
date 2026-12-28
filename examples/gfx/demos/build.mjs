@@ -113,7 +113,7 @@ const PAGE = [
   "page-gfx-input.mjs",
   "page-gfx-mesh.mjs",
   "page-gfx-picture.mjs",
-  "page-gfx-screen.mjs",
+  "page-gfx-help.mjs",
   "page-gfx-sprite.mjs",
   "page-gfx-stream.mjs",
   "page-datagram.mjs",
@@ -302,8 +302,8 @@ const filesUnder = (dir, under = "") =>
 
 // The source imports nish/page/gfx from the runtime; the copy, from beside it.
 const PAGE_FROM = '"../../../../runtime/page-gfx.mjs"'
-// So does its nish/page/gfx-screen.
-const SCREEN_FROM = '"../../../../runtime/page-gfx-screen.mjs"'
+// So does its nish/page/gfx-help.
+const HELP_FROM = '"../../../../runtime/page-gfx-help.mjs"'
 // Where the template takes the cards.
 const CARDS = "<!-- CARDS -->"
 
@@ -368,7 +368,7 @@ const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
 /** Builds the whole gallery into the empty directory `dir`; returns each demo's sizes. */
 const build = (dir) => {
   const gallery = fs.readFileSync(path.join(web, "gallery.mjs"), "utf8")
-  for (const from of [PAGE_FROM, SCREEN_FROM]) {
+  for (const from of [PAGE_FROM, HELP_FROM]) {
     if (!gallery.includes(from)) {
       fail(`web/gallery.mjs no longer imports ${from}; update build.mjs to match`)
     }
@@ -441,7 +441,7 @@ const build = (dir) => {
   }
   fs.writeFileSync(
     path.join(dir, "gallery.mjs"),
-    gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"').replace(SCREEN_FROM, '"./nish/page-gfx-screen.mjs"')
+    gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"').replace(HELP_FROM, '"./nish/page-gfx-help.mjs"')
   )
   fs.mkdirSync(path.join(dir, "shots"))
   for (const [name, file] of COPIED) {

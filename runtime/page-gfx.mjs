@@ -17,7 +17,7 @@
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
 // by position and the orientation), page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists. The page itself
-// imports page-gfx-screen.mjs to show such a browser's viewer what to do.
+// imports page-gfx-help.mjs to show such a browser's viewer what to do.
 // Plain ECMAScript importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,

@@ -8,7 +8,7 @@
 import type { GfxUnsupportedReason } from "./page-gfx.js";
 
 /** One thing for the viewer to do. */
-export interface GfxScreenStep {
+export interface GfxHelpStep {
   /** What to do. */
   text: string;
   /**
@@ -19,7 +19,7 @@ export interface GfxScreenStep {
 }
 
 /** A browser that runs WebGPU without a setting. */
-export interface GfxScreenBrowser {
+export interface GfxHelpBrowser {
   /** The browser's name. */
   browser: string;
   /** The first major version that does. */
@@ -31,7 +31,7 @@ export interface GfxScreenBrowser {
 }
 
 /** What the screen says. */
-export interface GfxScreen {
+export interface GfxHelp {
   /**
    * "enable" where an update or a setting may give this browser WebGPU,
    * "insecure" where the page needs an https address, and "unsupported" where
@@ -43,9 +43,9 @@ export interface GfxScreen {
   /** The line under it. */
   lead: string;
   /** What to do, in order; empty when `kind` is "unsupported". */
-  steps: GfxScreenStep[];
+  steps: GfxHelpStep[];
   /** The browsers that run WebGPU, those for the viewer's own system first. */
-  browsers: GfxScreenBrowser[];
+  browsers: GfxHelpBrowser[];
 }
 
 /**
@@ -58,22 +58,22 @@ export interface GfxScreen {
  *   iPad from a Mac; 0 when left out
  * @returns the screen's words
  */
-export declare function gfxScreenOf(
+export declare function gfxHelpOf(
   reason: GfxUnsupportedReason,
   userAgent: string,
   touchPoints?: number
-): GfxScreen;
+): GfxHelp;
 
 /**
  * Fills `target` with the screen, in place of what it held: a heading, the
  * numbered steps, a button that reloads the page, and the browsers that run
- * WebGPU. Its elements carry `gfx-screen-*` classes and no style of their own.
+ * WebGPU. Its elements carry `gfx-help-*` classes and no style of their own.
  *
  * @param target - the element to fill
  * @param support - what `gfxSupport` answered, or what `startGfx` threw
  * @returns the words shown
  */
-export declare function showGfxScreen(
+export declare function showGfxHelp(
   target: HTMLElement,
   support: { reason: GfxUnsupportedReason }
-): GfxScreen;
+): GfxHelp;

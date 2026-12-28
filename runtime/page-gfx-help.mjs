@@ -176,7 +176,7 @@ const appleSteps = (ua, system) => {
  * @param touchPoints - the page's `navigator.maxTouchPoints`, which tells an iPad from a Mac
  * @returns the screen's words
  */
-export const gfxScreenOf = (reason, userAgent, touchPoints = 0) => {
+export const gfxHelpOf = (reason, userAgent, touchPoints = 0) => {
   const ua = typeof userAgent === "string" ? userAgent : "";
   const system = systemOf(ua, touchPoints);
   const browsers = BROWSERS.map(({ browser, version, system: runs, on }) => ({
@@ -225,11 +225,11 @@ export const gfxScreenOf = (reason, userAgent, touchPoints = 0) => {
   };
 };
 
-/** A new `tag` in `document`, of class `gfx-screen-<name>` when named, holding `text`. */
+/** A new `tag` in `document`, of class `gfx-help-<name>` when named, holding `text`. */
 const element = (document, tag, name = "", text = "") => {
   const made = document.createElement(tag);
   if (name !== "") {
-    made.className = `gfx-screen-${name}`;
+    made.className = `gfx-help-${name}`;
   }
   made.textContent = text;
   return made;
@@ -290,16 +290,16 @@ const browserTable = (document, browsers) => {
  * answered or `startGfx` threw: a heading, the numbered steps, a button that
  * reloads the page, and the browsers that run WebGPU, open where this browser
  * cannot and folded under the steps where it can. What `target` held is
- * replaced. The elements carry `gfx-screen-*` classes and no style, so the
+ * replaced. The elements carry `gfx-help-*` classes and no style, so the
  * page's own applies.
  *
  * @param target - the element to fill
  * @param support - the refusal, read for its `reason`
  * @returns the words shown
  */
-export const showGfxScreen = (target, support) => {
+export const showGfxHelp = (target, support) => {
   const { document, navigator } = globalThis;
-  const screen = gfxScreenOf(support.reason, navigator.userAgent, navigator.maxTouchPoints);
+  const screen = gfxHelpOf(support.reason, navigator.userAgent, navigator.maxTouchPoints);
   const parts = [
     element(document, "h2", "title", screen.title),
     element(document, "p", "lead", screen.lead),

@@ -65,9 +65,9 @@
       "types": "./runtime/page-gfx-audio.d.ts",
       "default": "./runtime/page-gfx-audio.mjs"
     },
-    "./page/gfx-screen": {
-      "types": "./runtime/page-gfx-screen.d.ts",
-      "default": "./runtime/page-gfx-screen.mjs"
+    "./page/gfx-help": {
+      "types": "./runtime/page-gfx-help.d.ts",
+      "default": "./runtime/page-gfx-help.mjs"
     },
     "./page/gfx-stream": {
       "types": "./runtime/page-gfx-stream.d.ts",
