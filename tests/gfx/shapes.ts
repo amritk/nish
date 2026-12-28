@@ -6,7 +6,7 @@
 //   row 1  the sphere from behind, then the cylinder and the cone, each from
 //          the front and from behind
 //   row 2  the torus from the front and from behind, a cylinder wider at its
-//          top from both, and the largest sphere the mesh pools leave room for
+//          top from both, and a sphere of 104 by 52
 //
 // The two views of a shape look along one line from its two ends, so every
 // triangle faces the viewer in exactly one of them. Under each shape goes the

@@ -6685,6 +6685,20 @@ function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer:
   sharedWrite: foreign
   pointer pixels: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nishPageGfxMeshNew(floats: u32, indices: u32, flags: u32): i32 -> @nishPageGfxMeshNew [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshVertices(mesh: i32, to: u32, data: f32[], at: u32, n: u32): i32 -> @nishPageGfxMeshVertices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32): i32 -> @nishPageGfxMeshIndices [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer data: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 module std/raster.ts [package nish]
 const RASTER_SOLID: i32 = 256 [exported]
 const RASTER_GLYPH_W: i32 = 5 [exported]

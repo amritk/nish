@@ -1,7 +1,7 @@
 // PgBatcher.takeDue with a clock that does not mirror the batcher panics: a
 // request added without `clock.arrived` would never be timed.
 // docs/security/postgres.md, "Panic sites".
-import { PgBatchClock, PgBatchClockConfig, PgBatchConfig, PgBatcher, PgConfig, PgConnection } from "nish/net/postgres";
+import { PgBatchClock, PgBatchClockConfig, PgBatchConfig, PgBatcher, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 const z = (text: string): u8[] => {
@@ -19,8 +19,12 @@ export const main = (): i32 => {
   const b = new PgBatcher(bc);
   const config = new PgConfig();
   config.user = "app";
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const password = secret(z("pw"));
-  const conn = new PgConnection(config, password, z("nish-postgres-test"));
+  const conn = new PgConnection(config, password, z("nish-postgres-test"), lifecycle.value);
   wipe(password);
   b.addInt(toI64(1), 0);
   console.log("a request the clock never saw");

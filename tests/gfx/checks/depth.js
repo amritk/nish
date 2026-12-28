@@ -523,6 +523,7 @@ export default (helpers) => {
     dir: "gfx-depth-mutants",
     refusals: REFUSALS,
     mutants: NATIVE_MUTANTS,
+    stub: "tests/gfx/meshes-stub.ts",
   })
   nativeChecks(helpers)
   browserChecks(helpers)

@@ -1,7 +1,7 @@
 // row, end or fail before next(run) has answered the events owed panics
 // rather than lose them.
 // docs/security/postgres.md, "Panic sites".
-import { PG_READY, PgBatchConfig, PgBatcher, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_READY, PgBatchConfig, PgBatcher, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 /** One message of `type` whose body is `body`, each `|` a NUL. */
@@ -22,9 +22,13 @@ const frame = (out: u8[], type: string, body: string): void => {
 const ready = (): PgConnection => {
   const config = new PgConfig();
   config.user = "app";
+  const lifecycle = pgLifecycle();
+  if (!lifecycle.ok) {
+    panic("the postgres lifecycle does not build");
+  }
   const nonce: u8[] = new Array<u8>(18);
   const password = secret(new Array<u8>(2));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
   conn.sent(conn.outputEnd());
   const server: u8[] = [];
