@@ -1814,10 +1814,9 @@ export const diagnosticsSections = async () => {
     // refusal for any other reason still fails, and a listed program that starts
     // compiling fails too, until it comes off the list and the gate holds it.
     const PERF_GATE_REFUSED = new Map([
-      ["examples/argv.ts f64", "NL2140"], // `main` answers `number`, which is f64 there
+      ["examples/argv.ts f64", "NL2236"], // `main` answers an i32, and `args.length - 1` is f64 there
       ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
-      ["examples/hello.ts f64", "NL2140"],
-      ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+      ["examples/nbody.ts i32", "NL2071"], // written for f64 (its `// smoke: args` line): `365.24` is no i32
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
       // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
@@ -2414,6 +2413,13 @@ export const diagnosticsSections = async () => {
           /^ {2}std\/array\.ts:\d+: planted$/m.test(refused.stderr) &&
           /^ {2}std\/map\.ts reserve\._n$/m.test(refused.stderr),
         [same, refused].map(shown).join("\n")
+      )
+      fs.rmSync(path.join(dir, "src"), { recursive: true })
+      const partial = scanCopy()
+      check(
+        "std-panics: scripts/bare-number.mjs --root refuses a copy with no src/, rather than passing it unread",
+        partial.status === 2 && partial.stderr.includes("has no src/ directory"),
+        shown(partial)
       )
     }
     const baselineName = "tests/std-panics.json"

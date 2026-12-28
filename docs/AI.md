@@ -349,7 +349,7 @@ compatible only when their types are identical.
 
 | Type | Is | Notes |
 | --- | --- | --- |
-| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` |
+| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` in your own modules, never in a dependency, `std/` or a `--compat` build |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
 | `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |

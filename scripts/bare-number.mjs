@@ -136,10 +136,12 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 const root = path.resolve(rootArg ?? path.join(import.meta.dirname, ".."))
-if (!fs.existsSync(path.join(root, "std")) || !fs.statSync(path.join(root, "std")).isDirectory()) {
-  fail(`${root} has no std/ directory`)
-}
 const scanned = ["std", "src"]
+for (const d of scanned) {
+  if (!fs.statSync(path.join(root, d), { throwIfNoEntry: false })?.isDirectory()) {
+    fail(`${root} has no ${d}/ directory`)
+  }
+}
 
 /** The `number` types in `source`: `{ line, name }`, `name` the declarations around it joined by `.`. */
 const bareNumbers = (file, source) => {
@@ -165,18 +167,13 @@ const bareNumbers = (file, source) => {
 }
 
 /** The `.ts` files under `dir` of `root`, as `/`-separated paths from `root`. */
-const walk = (dir) => {
-  const at = path.join(root, dir)
-  if (!fs.existsSync(at)) {
-    return []
-  }
-  return fs.readdirSync(at, { withFileTypes: true }).flatMap((e) => {
+const walk = (dir) =>
+  fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
     if (e.isDirectory()) {
       return walk(`${dir}/${e.name}`)
     }
     return e.name.endsWith(".ts") ? [`${dir}/${e.name}`] : []
   })
-}
 // The live tree lists what git tracks; a --root copy need not be a repository, so it is walked.
 const files =
   rootArg === undefined

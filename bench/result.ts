@@ -1,5 +1,5 @@
 // A fallible function in a tight loop: what `Result<T, E>` costs per call
-// (WP16/WP17). `half` answers a `Result<number, number>` — two four-byte
+// (WP16/WP17). `half` answers a `Result<i32, i32>` — two four-byte
 // payloads, so the ABI returns it in one register — and `combine` takes one the
 // same way, so a single iteration exercises both directions of the packing.
 //

@@ -432,8 +432,9 @@ const reportPortability = (compilation: Compilation, json: boolean, style: Warni
 /**
  * The deprecation warnings, printed the way the other two classes are and
  * ahead of both. There is no flag to silence them and `nish run` prints them
- * too: a deprecated call is one a later breaking release refuses, and the
- * program's author is the reader who has to hear it.
+ * too: each names a form a later release takes away, or one kept only for
+ * ported code (a bare `number`), and the program's author is the reader who
+ * has to hear it.
  */
 const reportDeprecations = (compilation: Compilation, json: boolean, style: WarningStyle): void => {
   reportWarnings(compilation.sink.deprecations, "deprecation", json, style)
