@@ -855,7 +855,7 @@ nothing.
   the targets `gfxBind` names, 4 a 128-byte uniform block (64 bytes before §24) read at a dynamic
   offset (512 slots of 256 bytes, one per draw; 64 slots before WP114), 5 a
   nearest sampler. Entries `vs` and `fs`, no vertex buffer.
-- **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 2,048
+- **The capacities.** 8 targets, 32 shaders and 65,536 bytes of WGSL, 2,048
   records and 512 draws a frame (256 and 64 before WP114), 65,536 vertices a
   draw, a side of 1 to 16,384 (`GFX_MAX_*`).
 - **The refusals.** A declaration past a capacity, a side of 0, a divisor of
