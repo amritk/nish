@@ -4269,31 +4269,38 @@ function BuildMode.constructor(this: BuildMode, closedWorld: boolean, everySymbo
 function isWasmBuild(opts: Options): boolean -> @isWasmBuild [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at nish_str_eq
-  pointer opts: size=272 writesThrough=false captured=false
+  pointer opts: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isFreestandingWasmBuild(opts: Options): boolean -> @isFreestandingWasmBuild [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer opts: size=272 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:3 isWasmBuild -> @isWasmBuild
 function buildsWasmModule(opts: Options): boolean -> @buildsWasmModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild
-  pointer opts: size=272 writesThrough=false captured=false passedTo=isWasmBuild#0
+  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:61 isWasmBuild -> @isWasmBuild
 function buildsPageModule(opts: Options): boolean -> @buildsPageModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isFreestandingWasmBuild isWasmBuild
-  pointer opts: size=272 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0 isWasmBuild#0
+  pointer opts: size=288 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0 isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:3 isFreestandingWasmBuild -> @isFreestandingWasmBuild
   callee +0:65 isWasmBuild -> @isWasmBuild
+function linksPageModule(opts: Options): boolean -> @linksPageModule [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: buildsPageModule isFreestandingWasmBuild
+  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsPageModule#0 isFreestandingWasmBuild#0
+  stackSites=0 stackLocals=0
+  callee +0:3 buildsPageModule -> @buildsPageModule
+  callee +1:4 isFreestandingWasmBuild -> @isFreestandingWasmBuild
 function hostDescribesExports(opts: Options): boolean -> @hostDescribesExports [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: buildsWasmModule
-  pointer opts: size=272 writesThrough=false captured=false passedTo=buildsWasmModule#0
+  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsWasmModule#0
   stackSites=0 stackLocals=0
   callee +0:3 buildsWasmModule -> @buildsWasmModule
 function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeign
@@ -4306,10 +4313,10 @@ function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeig
   callee +2:11 FunctionSig.foreign -> @FunctionSig.foreign
 function charSignOfBuild(opts: Options): string -> @charSignOfBuild
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: charSignOf isWasmBuild resolveTarget
-  pointer opts: size=272 writesThrough=false captured=false passedTo=isWasmBuild#0
+  calls: buildsWasmModule charSignOf resolveTarget
+  pointer opts: size=288 writesThrough=false captured=false passedTo=buildsWasmModule#0
   stackSites=0 stackLocals=0
-  callee +0:7 isWasmBuild -> @isWasmBuild
+  callee +0:7 buildsWasmModule -> @buildsWasmModule
   callee +1:12 charSignOf -> @charSignOf
   local +3:9 target: Target | null (const)
   callee +3:18 resolveTarget -> @resolveTarget
@@ -4317,7 +4324,7 @@ function charSignOfBuild(opts: Options): string -> @charSignOfBuild
 function buildModeOf(opts: Options, programs: CheckedProgram[]): BuildMode -> @buildModeOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: BuildMode.constructor charSignOfBuild declaresForeign isWasmBuild nish_alloc_struct
-  pointer opts: size=272 writesThrough=false captured=false passedTo=isWasmBuild#0 charSignOfBuild#0
+  pointer opts: size=288 writesThrough=false captured=false passedTo=isWasmBuild#0 charSignOfBuild#0
   pointer programs: size=0 writesThrough=false captured=false passedTo=declaresForeign#0
   stackSites=0 stackLocals=0
   local +0:9 sidecar: boolean (const)

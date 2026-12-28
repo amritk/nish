@@ -1,0 +1,87 @@
+empty: header: png: not a PNG file
+signature-only: header: png: the file ends inside a chunk
+signature-short: header: png: not a PNG file
+signature-first: header: png: not a PNG file
+signature-last: header: png: not a PNG file
+chunk-name: picture: png: a chunk with no name
+chunk-name-between-cases: picture: png: a chunk with no name
+chunk-name-after-z: picture: png: a chunk with no name
+chunk-length-past-the-end: picture: png: the file ends inside a chunk
+chunk-length-one-past-the-end: picture: png: the file ends inside a chunk
+chunk-length-over-31-bits: picture: png: the file ends inside a chunk
+crc-ihdr: header: png: a chunk with a wrong checksum
+crc-idat: picture: png: a chunk with a wrong checksum
+crc-skipped-chunk: picture: png: a chunk with a wrong checksum
+crc-iend: picture: png: a chunk with a wrong checksum
+ihdr-second: header: png: IHDR is not the first chunk, or not 13 bytes
+ihdr-other-name: header: png: IHDR is not the first chunk, or not 13 bytes
+ihdr-short: header: png: IHDR is not the first chunk, or not 13 bytes
+ihdr-long: header: png: IHDR is not the first chunk, or not 13 bytes
+ihdr-twice: picture: png: a chunk that is needed and not known
+width-0: header: png: IHDR: no width or no height
+height-0: header: png: IHDR: no width or no height
+width-16385: header: png: wider or higher than PNG_MAX_SIDE
+height-16385: header: png: wider or higher than PNG_MAX_SIDE
+width-over-31-bits: header: png: wider or higher than PNG_MAX_SIDE
+height-over-31-bits: header: png: wider or higher than PNG_MAX_SIDE
+colour-0-depth-0: header: png: IHDR: no such colour type and bit depth
+colour-0-depth-3: header: png: IHDR: no such colour type and bit depth
+colour-0-depth-32: header: png: IHDR: no such colour type and bit depth
+colour-1-depth-8: header: png: IHDR: no such colour type and bit depth
+colour-2-depth-4: header: png: IHDR: no such colour type and bit depth
+colour-3-depth-16: header: png: IHDR: no such colour type and bit depth
+colour-4-depth-4: header: png: IHDR: no such colour type and bit depth
+colour-5-depth-8: header: png: IHDR: no such colour type and bit depth
+colour-6-depth-1: header: png: IHDR: no such colour type and bit depth
+colour-7-depth-8: header: png: IHDR: no such colour type and bit depth
+colour-8-depth-8: header: png: IHDR: no such colour type and bit depth
+compression-1: header: png: IHDR: no such compression or filter method
+filter-method-1: header: png: IHDR: no such compression or filter method
+interlace-2: header: png: IHDR: no such interlace method
+plte-none: picture: png: no PLTE for a picture that needs one
+plte-empty: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-4-bytes: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-257: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-257-suggested: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-257-16-bit: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-3-for-1-bit: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-17-for-4-bits: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-grey: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-grey-alpha: picture: png: PLTE: not a palette for this colour type and bit depth
+plte-twice: picture: png: PLTE: a second one, or one after tRNS or IDAT
+plte-after-trns: picture: png: PLTE: a second one, or one after tRNS or IDAT
+plte-after-idat: picture: png: PLTE: a second one, or one after tRNS or IDAT
+trns-before-plte: picture: png: tRNS: not one for this colour type and palette
+trns-longer-than-plte: picture: png: tRNS: not one for this colour type and palette
+trns-empty: picture: png: tRNS: not one for this colour type and palette
+trns-grey-1-byte: picture: png: tRNS: not one for this colour type and palette
+trns-grey-6-bytes: picture: png: tRNS: not one for this colour type and palette
+trns-rgb-2-bytes: picture: png: tRNS: not one for this colour type and palette
+trns-grey-alpha: picture: png: tRNS: not one for this colour type and palette
+trns-rgba: picture: png: tRNS: not one for this colour type and palette
+trns-twice: picture: png: tRNS: a second one, or one after IDAT
+trns-after-idat: picture: png: tRNS: a second one, or one after IDAT
+idat-in-two-places: picture: png: IDAT: the image data is in two places
+idat-none: picture: png: no IDAT
+idat-empty: picture: png: IDAT: too little image data for the size of the picture
+iend-none: picture: png: the file ends inside a chunk
+iend-with-data: picture: png: IEND is not empty
+critical-chunk: picture: png: a chunk that is needed and not known
+data-one-byte-short: picture: png: IDAT: the image data ends early
+data-one-byte-long: picture: png: IDAT: more image data than the picture has
+data-cut: picture: png: IDAT: the image data ends early
+data-checksum: picture: png: IDAT: the image data is damaged
+data-more-after-it: picture: png: IDAT: more image data than the picture has
+data-not-zlib: picture: png: IDAT: the image data is damaged
+data-dictionary: picture: png: IDAT: the image data is damaged
+data-block-type: picture: png: IDAT: the image data is damaged
+data-too-little: picture: png: IDAT: too little image data for the size of the picture
+data-over-31-bits: picture: png: more image data than 2147483647 bytes
+filter-5: picture: png: IDAT: no such filter
+filter-255-last-row: picture: png: IDAT: no such filter
+index-1-bit: picture: png: IDAT: a colour that is not in the palette
+index-2-bits: picture: png: IDAT: a colour that is not in the palette
+index-4-bits: picture: png: IDAT: a colour that is not in the palette
+index-8-bits: picture: png: IDAT: a colour that is not in the palette
+format-c3-d4-i1, cut: the size is read without 706 lengths of the end, the picture with 0
+chunks-split-each-byte, cut: the size is read without 8162 lengths of the end, the picture with 0

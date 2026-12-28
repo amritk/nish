@@ -365,10 +365,15 @@ arrays you do not change or reuse for another request.
 
 Start with `HTTP1_CHUNKED` or a length you then write in full. A body
 short of its declared length is a bug in your program, and `trailers` can
-panic on it on any version, as `end` can. On HTTP/2 it can also panic
-after a head that declared a length of 0, which has already ended the
-stream. An answer to a HEAD request, or a 204 or 304, ends with its head,
-needs no body written and sends no trailers.
+panic on it on any version, as `end` can. An answer to a HEAD request, or a
+204 or 304, ends with its head, needs no body written and sends no trailers.
+
+On HTTP/2, a declared length of 0 ends the response with its head, so there is
+nowhere left to send trailers. The client still gets the whole response,
+`trailers` returns `HANDLER_REFUSED`, and `server.whyRefused()` says why. An
+answer that echoes a request's body declares 0 whenever the client sends an
+empty one, so start with `HTTP1_CHUNKED` when the body may be empty and the
+trailers matter.
 
 Only HTTP/2 sends trailers here. On a request from an HTTP/1.1 or HTTP/3
 listener, `trailers` does what `server.end` does: the client gets the body
