@@ -212,8 +212,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the index words of every mesh",
     file: "mesh.ts",
-    was: "|| !(usedWords + words <= toF64(MESH_INDEX_WORDS))",
-    to: "|| (!PICKED && !(usedWords + words <= toF64(MESH_INDEX_WORDS)))",
+    was: "!(usedWords + words <= toF64(MESH_INDEX_WORDS))",
+    to: "(!PICKED && !(usedWords + words <= toF64(MESH_INDEX_WORDS)))",
     line: "indices 4 -1",
   },
   {
