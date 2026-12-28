@@ -20,7 +20,7 @@ sets of host declarations are generated from the same checked program the IR
 came from:
 
 ```
-nish x.ts -o x.ll --emit-header x.h --emit-dts x.d.ts --emit-napi x_napi.c
+nish x.ts -o x.ll --emit-header x.h --emit-hpp x.hpp --emit-dts x.d.ts --emit-napi x_napi.c
 ```
 
 ## The C ABI
@@ -79,6 +79,38 @@ header, `nish_array a = { n, n, (char *)buf };`. Otherwise
 - **Comments.** Every prototype carries its source signature and its array
   element types in a comment. A ranged parameter's comment also says it
   panics outside its range (WP31).
+
+### `--emit-hpp <file.hpp>`
+
+`src/interop/hpp.ts` (WP99 S18) writes a C++17 header that includes the C one,
+which is why it needs `--emit-header`. Each wrapper is an `inline` function over
+the C prototype, so the library's binary is the same with or without it.
+
+- **One list of functions.** It walks what `--emit-header` walks, and what
+  `cPrototype` cannot spell gets the same "not declared" comment.
+- **Types.** A handle class is a move-only class over `<name>_free`. A
+  `string` parameter is a `std::string_view` that `nish_str_new` copies by
+  length. A numeric array is a span, lent through a `nish_array` header the
+  wrapper allocates in the arena, because the library may keep the array. A
+  returned `Result` is `nish::result`. Structs, `Result` parameters and arrays
+  of anything but numbers stay the C types.
+- **The standard library's types where it has them**, chosen on
+  `__cpp_lib_expected` and `__cpp_lib_span`. Each choice has its own inline
+  namespace (`NISH_HPP_ABI`), so objects built for C++17 and C++23 link into
+  one program without two definitions of one inline function.
+- **Names.** The namespace is the file's stem, made an identifier. NL4023
+  refuses what no spelling saves: a C global with the namespace's name or with
+  one of the C library's that `src/interop/hpp.ts` lists, and a handle class
+  named like a wrapper's member. A method that clashes with a member gets a `_`. The list
+  is not complete. It leaves out what POSIX or one platform adds (`getline`,
+  `random`) and what ISO C declares in a header the generated one does not
+  include (`setjmp`, `SIGINT`). Such an export is accepted, and is a C++ compile
+  error wherever that header is in the same file with another declaration of
+  the name.
+
+`tests/hpp/` holds the libraries and their hosts. `node tests/run.js hpp`
+builds each host with clang++ under both standards and with g++, without
+exceptions for one and with `std::expected` for the other.
 
 ## `--emit-dts <file.d.ts>`: typings and a loader for the wasm build
 

@@ -8772,6 +8772,16 @@ before code that may panic when those bytes matter.
   is refused (`tests/link/reject_header_handle_free_name`), and so is one
   that shares its C name with a function the header declares
   (`tests/link/reject_header_handle_typedef_name`).
+- **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
+  destructor and can be moved and not copied (`tests/hpp/handles`). An export
+  that puts a name in the C header which the compiler knows as the C library's
+  is refused, whether it is a function (`rand`), a type (`div_t`) or an
+  enum's member (`SEEK.SET`, which C spells `SEEK_SET`). So is one named
+  like the header's namespace, and so is a handle class named like a wrapper's
+  member:
+  `` every handle's class has a member `release`, so the C++ header
+  `--emit-hpp` writes would not compile: rename it `` (NL4023,
+  `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
 - **A JavaScript host is given none,** because it runs no close. In a build
   that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
   module, the entry exports no handle class and no function whose parameters or
@@ -20230,8 +20240,9 @@ Every refusal in the program is reported before it exits.
 #### Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-dts`/`--emit-napi`/
-`--emit-napi-async` sidecars are refused beside it with exit 2, and so is
+`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
+and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
 directory is exit 2 as well, and so is a program that cannot be laid out
 under one directory: a module above the directory of the others, or two

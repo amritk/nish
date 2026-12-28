@@ -4321,9 +4321,6 @@ import R_OK from "../../checker/types" -> const R_OK
 import T_ERROR from "../../checker/types" -> const T_ERROR
 import T_STRING from "../../checker/types" -> const T_STRING
 import T_VOID from "../../checker/types" -> const T_VOID
-const ERROR_NONE: i32 = 0
-const ERROR_TEXT: i32 = 1
-const ERROR_OBJECT: i32 = 2 [exported]
 const NOT_ERROR_TYPE: string = "is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`"
 const FIND_CAUSE_RULE: string = "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`"
 function failureError(ctx: CheckContext): StructInfo | null -> @failureError [exported]
@@ -4360,7 +4357,7 @@ function errorLiteralMessage(name: string): string -> @errorLiteralMessage [expo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function errorKind(ctx: CheckContext, type: i32): i32 -> @errorKind [exported]
+function errorKind(ctx: CheckContext, type: i32): ErrorKind -> @errorKind [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.enumStrings TypeTable.isNullable TypeTable.isStruct coercesTo failureError
@@ -4567,7 +4564,7 @@ function causeLocal(ctx: CheckContext, type: i32, error: boolean): string -> @ca
   calls: errorKind
   pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
   stackSites=0 stackLocals=0
-  local +0:9 kind: i32 (const)
+  local +0:9 kind: ErrorKind (const)
   callee +0:16 errorKind -> @errorKind
 function isErrorLocal(local: string): boolean -> @isErrorLocal
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4643,7 +4640,7 @@ function contextLocal(ctx: CheckContext, receiver: i32): string -> @contextLocal
   stackSites=0 stackLocals=0
   local +0:9 error: i32 (const)
   callee +0:17 TypeTable.errOf -> @TypeTable.errOf
-  local +1:9 kind: i32 (const)
+  local +1:9 kind: ErrorKind (const)
   callee +1:16 errorKind -> @errorKind
   local +2:9 empty: boolean (const)
   callee +2:17 TypeTable.okOf -> @TypeTable.okOf
@@ -4674,7 +4671,7 @@ function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -
   callee -12:12 checkCode -> @checkCode
   local -9:11 head: i32 (const)
   callee -9:18 checkExpression -> @checkExpression
-  local -5:11 kind: i32 (const)
+  local -5:11 kind: ErrorKind (const)
   callee -5:18 errorKind -> @errorKind
   callee -3:7 CheckContext.errorType -> @CheckContext.errorType
   callee -3:39 notErrorMessage -> @notErrorMessage
@@ -4682,7 +4679,7 @@ function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -
   callee +3:18 renderOf -> @renderOf
   local +5:11 head: i32 (const)
   callee +5:18 checkExpression -> @checkExpression
-  local +9:11 kind: i32 (const)
+  local +9:11 kind: ErrorKind (const)
   callee +9:18 errorKind -> @errorKind
   callee +11:7 CheckContext.errorType -> @CheckContext.errorType
   callee +11:39 notErrorMessage -> @notErrorMessage
@@ -4821,7 +4818,7 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   local -11:9 head: Node (const)
   local -10:9 type: i32 (const)
   callee -10:16 checkExpression -> @checkExpression
-  local -6:9 kind: i32 (const)
+  local -6:9 kind: ErrorKind (const)
   callee -6:16 errorKind -> @errorKind
   callee -4:12 CheckContext.errorType -> @CheckContext.errorType
   callee -4:32 notErrorMessage -> @notErrorMessage
@@ -4844,7 +4841,7 @@ function renderOf(local: string): string -> @renderOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function renderLocal(render: string, kind: i32, type: i32): string -> @renderLocal
+function renderLocal(render: string, kind: ErrorKind, type: i32): string -> @renderLocal
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
@@ -4873,7 +4870,7 @@ function checkErrorRender(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @
   callee -11:12 CheckContext.errorType -> @CheckContext.errorType
   local -9:9 type: i32 (const)
   callee -9:16 checkExpression -> @checkExpression
-  local -5:9 kind: i32 (const)
+  local -5:9 kind: ErrorKind (const)
   callee -5:16 errorKind -> @errorKind
   callee -3:12 CheckContext.errorType -> @CheckContext.errorType
   callee -3:35 notErrorMessage -> @notErrorMessage

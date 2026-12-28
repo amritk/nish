@@ -201,9 +201,11 @@ const KIND_DIRECTORY: i64 = 0x4000
 const KIND_FILE: i64 = 0x8000
 
 /** What `inspect` answers. */
-const PATH_MISSING: i32 = 0
-const PATH_PRIVATE: i32 = 1
-const PATH_REFUSED: i32 = 2
+enum PathState {
+  Missing = 0,
+  Private = 1,
+  Refused = 2,
+}
 
 /** The value of a lowercase hex digit, or -1. */
 const hexValue = (c: i32): i32 => {
@@ -305,17 +307,17 @@ const baseDirectory = (): string => {
  * permission for anyone else, or is anything else. It is looked at, not
  * followed, so a link is refused.
  */
-const inspect = (path: string, kind: i64): i32 => {
+const inspect = (path: string, kind: i64): PathState => {
   const looked = lstatOwnerModeSync(path)
   if (looked.isErr()) {
-    return looked.error === 2 ? PATH_MISSING : PATH_REFUSED
+    return looked.error === 2 ? PathState.Missing : PathState.Refused
   }
   const om: i64 = looked.value
   const owner: i64 = (om >> 32) & 0xffffffff
   if (owner !== geteuid() || (om & 0xf000) !== kind || (om & 0o077) !== 0) {
-    return PATH_REFUSED
+    return PathState.Refused
   }
-  return PATH_PRIVATE
+  return PathState.Private
 }
 
 /**
@@ -844,8 +846,8 @@ export class CredentialStore {
     if (!this.ready(account)) {
       return this.lastCode
     }
-    if (inspect(this.dir, KIND_DIRECTORY) === PATH_MISSING) {
-      return this.refuse(PATH_MISSING, this.dir)
+    if (inspect(this.dir, KIND_DIRECTORY) === PathState.Missing) {
+      return this.refuse(PathState.Missing, this.dir)
     }
     const token: string = this.lock()
     if (token === "") {
@@ -929,11 +931,11 @@ export class CredentialStore {
     if (!this.usable) {
       return this.lastCode
     }
-    const state: i32 = inspect(this.dir, KIND_DIRECTORY)
-    if (state === PATH_MISSING) {
+    const state: PathState = inspect(this.dir, KIND_DIRECTORY)
+    if (state === PathState.Missing) {
       return this.finish(CRED_OK, "")
     }
-    if (state === PATH_REFUSED) {
+    if (state === PathState.Refused) {
       return this.finish(CRED_E_STORE, `${this.dir} is not a directory only this user can reach`)
     }
     const removed = unlinkSync(`${this.dir}/${LOCK_NAME}`)
@@ -989,7 +991,7 @@ export class CredentialStore {
   private settled(entry: string, name: string): string | null {
     const path: string = `${this.dir}/${name}`
     let line: string = entry
-    while (line.startsWith(IN_FILE) && inspect(path, KIND_FILE) === PATH_MISSING) {
+    while (line.startsWith(IN_FILE) && inspect(path, KIND_FILE) === PathState.Missing) {
       const now: string | null = this.lineOf(name)
       if (now === null) {
         return null
@@ -1006,14 +1008,14 @@ export class CredentialStore {
   private read(entry: string, name: string, account: string): Secret<u8[]> | null {
     const path: string = `${this.dir}/${name}`
     if (entry === "") {
-      this.refuse(PATH_MISSING, path)
+      this.refuse(PathState.Missing, path)
       return null
     }
     if (!entry.startsWith(IN_FILE)) {
       return this.findItem(entry, account)
     }
-    const state: i32 = inspect(path, KIND_FILE)
-    if (state !== PATH_PRIVATE) {
+    const state: PathState = inspect(path, KIND_FILE)
+    if (state !== PathState.Private) {
       this.refuse(state, path)
       return null
     }
@@ -1028,12 +1030,12 @@ export class CredentialStore {
   }
 
   /** The answer for an account file that `inspect` did not pass, or that would not read. */
-  private refuse(state: i32, path: string): i32 {
-    if (state === PATH_MISSING) {
+  private refuse(state: PathState, path: string): i32 {
+    if (state === PathState.Missing) {
       return this.finish(CRED_E_NOT_FOUND, NO_SECRET)
     }
     const why: string =
-      state === PATH_REFUSED ? "is not a file only this user can reach" : "could not be read"
+      state === PathState.Refused ? "is not a file only this user can reach" : "could not be read"
     return this.finish(CRED_E_STORE, `${path} ${why}`)
   }
 
@@ -1242,21 +1244,21 @@ export class CredentialStore {
   /** The index's lines, empty when nothing was stored yet, or null with the code set. */
   private readEntries(): string[] | null {
     const none: string[] = []
-    const home: i32 = inspect(this.dir, KIND_DIRECTORY)
-    if (home === PATH_MISSING) {
+    const home: PathState = inspect(this.dir, KIND_DIRECTORY)
+    if (home === PathState.Missing) {
       return none
     }
-    if (home === PATH_REFUSED) {
+    if (home === PathState.Refused) {
       this.finish(CRED_E_STORE, `${this.dir} is not a directory only this user can reach`)
       return null
     }
     const path: string = `${this.dir}/${INDEX_NAME}`
-    const state: i32 = inspect(path, KIND_FILE)
-    if (state === PATH_MISSING) {
+    const state: PathState = inspect(path, KIND_FILE)
+    if (state === PathState.Missing) {
       return none
     }
-    if (state === PATH_REFUSED) {
-      this.refuse(PATH_REFUSED, path)
+    if (state === PathState.Refused) {
+      this.refuse(PathState.Refused, path)
       return null
     }
     const text: string | null = readText(path, MAX_INDEX)
@@ -1290,8 +1292,8 @@ export class CredentialStore {
     }
     const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
-    if (inspect(path, KIND_FILE) === PATH_REFUSED) {
-      return this.refuse(PATH_REFUSED, path)
+    if (inspect(path, KIND_FILE) === PathState.Refused) {
+      return this.refuse(PathState.Refused, path)
     }
     const inFile: string = `${FILE_PREFIX}${name}`
     let own: string = inFile
@@ -1461,26 +1463,28 @@ export class CredentialStore {
       }
       there = code === CRED_OK
     }
-    const state: i32 = inspect(path, KIND_FILE)
-    if (state === PATH_REFUSED) {
-      return this.refuse(PATH_REFUSED, path)
+    const state: PathState = inspect(path, KIND_FILE)
+    if (state === PathState.Refused) {
+      return this.refuse(PathState.Refused, path)
     }
     // A file beside an item is one that a `set` stopped short of removing.
-    if (state === PATH_PRIVATE && unlinkSync(path).isErr()) {
+    if (state === PathState.Private && unlinkSync(path).isErr()) {
       return this.finish(CRED_E_STORE, `${path} could not be removed`)
     }
     if (entry !== "" && !this.writeEntries(entries, entry, "", token)) {
       return this.lastCode
     }
-    return there || state === PATH_PRIVATE ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)
+    return there || state === PathState.Private
+      ? this.finish(CRED_OK, "")
+      : this.refuse(PathState.Missing, path)
   }
 
   /** Takes the lock and removes what a killed writer left: the token it is stamped with, or "" with the code set. */
   private lock(): string {
-    const state: i32 = inspect(this.dir, KIND_DIRECTORY)
-    if (state !== PATH_PRIVATE) {
+    const state: PathState = inspect(this.dir, KIND_DIRECTORY)
+    if (state !== PathState.Private) {
       const why: string =
-        state === PATH_MISSING ? "could not be made" : "is not a directory only this user can reach"
+        state === PathState.Missing ? "could not be made" : "is not a directory only this user can reach"
       this.finish(CRED_E_STORE, `${this.dir} ${why}`)
       return ""
     }
@@ -1498,8 +1502,8 @@ export class CredentialStore {
     }
     if (made.error !== 17) {
       this.finish(CRED_E_STORE, `${path} could not be made`)
-    } else if (inspect(path, KIND_FILE) === PATH_REFUSED) {
-      this.refuse(PATH_REFUSED, path)
+    } else if (inspect(path, KIND_FILE) === PathState.Refused) {
+      this.refuse(PathState.Refused, path)
     } else {
       this.finish(CRED_E_LOCKED, `the lock has been held for ${lockAge(path)} s`)
     }

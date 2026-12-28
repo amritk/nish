@@ -4295,10 +4295,6 @@ import FUSE_UPDATE from "../../checker/program" -> const FUSE_UPDATE
 import FUSE_USE from "../../checker/program" -> const FUSE_USE
 import FUSE_WRITE_FOUND from "../../checker/program" -> const FUSE_WRITE_FOUND
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import MAP_GET_OR_INSERT from "../../checker/program" -> const MAP_GET_OR_INSERT
-import MAP_HASH_KEY from "../../checker/program" -> const MAP_HASH_KEY
-import MAP_NONE from "../../checker/program" -> const MAP_NONE
-import MAP_RESERVE from "../../checker/program" -> const MAP_RESERVE
 import StructInfo from "../../checker/program" -> struct StructInfo
 import declareResultTypes from "../../codegen/result" -> function @declareResultTypes
 import loadSlot from "../../codegen/result" -> function @loadSlot
@@ -4340,7 +4336,7 @@ struct FusedProbe (class) size=48 align=8 exported
   field found: string index=4 offset=32
   field owner: StructInfo index=5 offset=40
   constructor -> @FusedProbe.constructor
-function mapIntrinsicOf(sig: FunctionSig): i32 -> @mapIntrinsicOf [exported]
+function mapIntrinsicOf(sig: FunctionSig): MapCall -> @mapIntrinsicOf [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5612,7 +5608,7 @@ function isMapRoute(sig: FunctionSig): boolean -> @isMapRoute [exported]
   calls: mapIntrinsicOf
   pointer sig: size=344 writesThrough=false captured=false passedTo=mapIntrinsicOf#0
   stackSites=0 stackLocals=0
-  local +0:9 route: i32 (const)
+  local +0:9 route: MapCall (const)
   callee +0:17 mapIntrinsicOf -> @mapIntrinsicOf
 function routeCalleesOf(table: TypeTable, sig: FunctionSig): FunctionSig[] -> @routeCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false

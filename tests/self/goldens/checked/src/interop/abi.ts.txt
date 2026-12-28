@@ -4727,7 +4727,7 @@ function cEnumMember(name: string, member: string): string -> @cEnumMember [expo
   local +0:9 constant: string (const)
   callee +1:40 isIncludedName -> @isIncludedName
   callee +1:68 isCKeyword -> @isCKeyword
-function isIncludedName(name: string): boolean -> @isIncludedName
+function isIncludedName(name: string): boolean -> @isIncludedName [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: isIncludedMacro nish_str_at nish_str_eq
@@ -5026,7 +5026,7 @@ function tsKeyword(table: TypeTable, t: i32): string -> @tsKeyword [exported]
   callee +52:60 tsKeyword -> @tsKeyword
   callee +52:77 TypeTable.errOf -> @TypeTable.errOf
   callee +54:14 TypeTable.scalarName -> @TypeTable.scalarName
-function isCKeyword(name: string): boolean -> @isCKeyword
+function isCKeyword(name: string): boolean -> @isCKeyword [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: isLaterKeyword nish_str_eq
@@ -5048,7 +5048,7 @@ function cParamName(name: string): string -> @cParamName
   calls: isCReserved nish_str_concat
   stackSites=0 stackLocals=0
   callee +0:47 isCReserved -> @isCReserved
-function freeName(name: string, taken: StringSet): string -> @freeName
+function freeName(name: string, taken: StringSet): string -> @freeName [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: name
@@ -5461,12 +5461,12 @@ function compactHeld(unit: ModuleUnit, type: i32): StructInfo | null -> @compact
   callee +5:21 TypeTable.isStruct -> @TypeTable.isStruct
   local +8:9 info: StructInfo | null (const)
   callee +8:16 CheckedProgram.structByType -> @CheckedProgram.structByType
-function sigNameNode(sig: FunctionSig): Node -> @sigNameNode
+function sigNameNode(sig: FunctionSig): Node -> @sigNameNode [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function declaredInC(table: TypeTable, fn: ExternalFunction): boolean -> @declaredInC
+function declaredInC(table: TypeTable, fn: ExternalFunction): boolean -> @declaredInC [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cPrototype nish_str_eq
   pointer table: size=256 writesThrough=false captured=false passedTo=cPrototype#0
@@ -5475,28 +5475,36 @@ function declaredInC(table: TypeTable, fn: ExternalFunction): boolean -> @declar
   callee +0:29 cPrototype -> @cPrototype
 function cPrototype(table: TypeTable, fn: ExternalFunction): string -> @cPrototype [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.has cFunctionName cNamesBeside cType nish_alloc_struct nish_array_grow nish_str_concat spaceAfter
-  pointer table: size=256 writesThrough=false captured=false passedTo=cType#0 cType#0
-  pointer fn: size=32 writesThrough=false captured=false
-  stackSites=2 stackLocals=2
+  calls: cFunctionName cNamesBeside cType nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq paramCTypes spaceAfter
+  pointer table: size=256 writesThrough=false captured=false passedTo=cType#0 paramCTypes#0
+  pointer fn: size=32 writesThrough=false captured=false passedTo=paramCTypes#1
+  stackSites=1 stackLocals=1
   local +0:9 sig: FunctionSig (const)
-  local +1:9 writtenParams: StringSet (const)
-  local +2:9 ret: string (const)
-  callee +2:15 cType -> @cType
-  local +6:9 types: string[] (const)
-  local +7:7 i: i32 (let)
-  local +9:11 t: string (const)
-  callee +9:15 cType -> @cType
-  callee +9:58 StringSet.has -> @StringSet.has
-  local +16:9 names: string[] (const)
-  callee +16:17 cNamesBeside -> @cNamesBeside
-  local +17:9 params: string[] (const)
-  local +20:11 t: string (const)
-  callee +21:24 spaceAfter -> @spaceAfter
-  local +24:9 name: CName (const)
-  callee +24:16 cFunctionName -> @cFunctionName
-  local +25:9 list: string (const)
-  callee +26:19 spaceAfter -> @spaceAfter
+  local +1:9 ret: string (const)
+  callee +1:15 cType -> @cType
+  local +5:9 types: string[] (const)
+  callee +5:17 paramCTypes -> @paramCTypes
+  local +9:9 names: string[] (const)
+  callee +9:17 cNamesBeside -> @cNamesBeside
+  local +10:9 params: string[] (const)
+  local +11:7 i: i32 (let)
+  local +13:11 t: string (const)
+  callee +14:24 spaceAfter -> @spaceAfter
+  local +17:9 name: CName (const)
+  callee +17:16 cFunctionName -> @cFunctionName
+  local +18:9 list: string (const)
+  callee +19:19 spaceAfter -> @spaceAfter
+function paramCTypes(table: TypeTable, fn: ExternalFunction): string[] -> @paramCTypes [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: StringSet.has cType nish_array_grow
+  pointer table: size=256 writesThrough=false captured=false passedTo=cType#0
+  pointer fn: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 sig: FunctionSig (const)
+  local +1:9 types: string[] (const)
+  local +2:7 i: i32 (let)
+  callee +4:16 cType -> @cType
+  callee +4:59 StringSet.has -> @StringSet.has
 function spaceAfter(type: string): string -> @spaceAfter [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at
@@ -5519,7 +5527,7 @@ function guardStem(outFile: string): string -> @guardStem [exported]
   local +14:9 text: string (const)
   callee +14:16 StringBuilder.toText -> @StringBuilder.toText
   local +18:9 first: i32 (const)
-function stripHeaderSuffix(stem: string): string -> @stripHeaderSuffix
+function stripHeaderSuffix(stem: string): string -> @stripHeaderSuffix [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: stem
   calls: endsWithFold nish_str_new

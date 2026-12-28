@@ -144,9 +144,11 @@ export const WS_CLOSE: i32 = 4
 export const WS_ERROR: i32 = 5
 
 // The decoder's states.
-const WS_S_FRAMES: i32 = 0
-const WS_S_CLOSED: i32 = 1
-const WS_S_ERROR: i32 = 2
+enum WsState {
+  Frames = 0,
+  Closed = 1,
+  Error = 2,
+}
 
 /**
  * Where a UTF-8 check stands between two runs of bytes: the continuation
@@ -376,7 +378,7 @@ export class WsDecoder {
   /** @internal The end of the unread bytes; `nish/net/http1-server` reads it with `start`. */
   end: i32 = 0
   /** @internal Decoder state the module's `websocket` helpers read and write. */
-  state: i32 = 0
+  state: WsState = WsState.Frames
   /** The opcode of the message whose fragments are arriving, or 0 between messages. @internal */
   messageOpcode: i32 = 0
   /** @internal Decoder state the module's `websocket` helpers read and write. */
@@ -416,7 +418,7 @@ export class WsDecoder {
    * @param len How many bytes to append; negative, or past `data.length` from `off`, fails the decoder.
    */
   feed(data: u8[], off: i32, len: i32): void {
-    if (this.state !== WS_S_FRAMES) {
+    if (this.state !== WsState.Frames) {
       return
     }
     // A window outside `data` is the caller's mistake, answered rather than
@@ -447,7 +449,7 @@ export class WsDecoder {
    * allocates nothing to start over.
    */
   reset(): void {
-    this.state = WS_S_FRAMES
+    this.state = WsState.Frames
     this.start = 0
     this.end = 0
     this.dataLen = 0
@@ -509,7 +511,7 @@ const websocketReserve = (d: WsDecoder, len: i32): boolean => {
 
 /** Refuses the input; the connection is to be closed with `code`. Answers `WS_ERROR`. */
 const websocketFail = (d: WsDecoder, code: i32, reason: string): i32 => {
-  d.state = WS_S_ERROR
+  d.state = WsState.Error
   d.closeCode = code
   d.closeReason = reason
   d.dataLen = 0
@@ -598,7 +600,7 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   if (len === 0) {
     d.closeCode = WS_CLOSE_NO_STATUS
     d.closeReason = ""
-    d.state = WS_S_CLOSED
+    d.state = WsState.Closed
     return WS_CLOSE
   }
   if (len === 1) {
@@ -624,7 +626,7 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   }
   d.closeCode = code
   d.closeReason = parts.join("")
-  d.state = WS_S_CLOSED
+  d.state = WsState.Closed
   return WS_CLOSE
 }
 
@@ -823,13 +825,13 @@ const websocketFrameEvent = (d: WsDecoder): i32 => {
 
 /** The loop behind `next()`: frames until one has an event or the input runs out. */
 const websocketNext = (d: WsDecoder): i32 => {
-  while (d.state === WS_S_FRAMES) {
+  while (d.state === WsState.Frames) {
     const event: i32 = websocketFrameEvent(d)
     if (event !== WS_CONTINUE) {
       return event
     }
   }
-  return d.state === WS_S_CLOSED ? WS_CLOSE : WS_ERROR
+  return d.state === WsState.Closed ? WS_CLOSE : WS_ERROR
 }
 
 // --- The encoder -------------------------------------------------------------

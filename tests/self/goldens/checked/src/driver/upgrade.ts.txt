@@ -4298,15 +4298,12 @@ import jsonQuote from "../support/strings" -> function @jsonQuote
 import splitByte from "../support/strings" -> function @splitByte
 const DAY_MS: i64 = 86400000
 const NS_PER_MS: i64 = 1000000
-const CHANNEL_CURL: i32 = 0
-const CHANNEL_NPM: i32 = 1
-const CHANNEL_SOURCE: i32 = 2
 const NOTICE_PROBE: string = "[ -t 2 ] || exit 1\nexec 2>/dev/null\nset -f\np=$1 d=$2\n[ -e \"$p\" ] || [ -h \"$p\" ] || exit 3\nfor f in \"$d\" \"$p\"; do\n  line=$(/bin/ls -ldn -- \"$f\") || exit 4\n  set -- $line\n  case $f in \"$d\") t=d ;; *) t=- ;; esac\n  case $1 in \"$t\"[-r][-w][-xsS][-r][-w][-xsS][-r][-w][-xtT]*) ;; *) exit 4 ;; esac\n  case $1 in ?????w* | ????????w*) exit 4 ;; esac\n  [ -O \"$f\" ] || exit 4\ndone\nexit 0\n"
 const PROBE_NOT_TERMINAL: i32 = 1
 const PROBE_TRUSTED: i32 = 0
 const RELEASE_HELPER_SOURCE: string = "// The release helper `nish upgrade` and the update notice run.\nimport { releaseFetchInstaller, releaseIsNewer, releaseLatest } from \"nish/release\"\n\nconst LOOKUP_MS: i32 = 2000\nconst INSTALLER_MS: i32 = 30000\n\nexport const main = (): number => {\n  const argv: string[] = process.argv\n  if (argv.length === 4 && argv[1] === \"latest\") {\n    const latest = releaseLatest(argv[2], LOOKUP_MS)\n    if (latest === null) {\n      return 3\n    }\n    console.log(latest)\n    console.log(releaseIsNewer(latest, argv[3]) ? \"newer\" : \"not newer\")\n    return 0\n  }\n  if (argv.length === 4 && argv[1] === \"newer\") {\n    return releaseIsNewer(argv[2], argv[3]) ? 0 : 1\n  }\n  if (argv.length === 5 && argv[1] === \"installer\") {\n    return releaseFetchInstaller(argv[2], argv[3], argv[4], INSTALLER_MS) ? 0 : 3\n  }\n  return 2\n}\n" [exported]
 struct InstallChannel (class) size=16 align=8
-  field kind: i32 index=0 offset=0 initialized
+  field kind: ChannelKind index=0 offset=0 initialized
   field dir: string index=1 offset=8 initialized
 struct NoticeCache (class) size=16 align=8
   field checkedMs: i64 index=0 offset=0 initialized

@@ -528,21 +528,24 @@ export const PAR_MAP_NEW: i32 = 6
 /** `parallelFrom` from `nish/threads`: its call to `fromRange` becomes a region. */
 export const PAR_FROM: i32 = 7
 
-// WP32: what an instantiation is to the emitter's `Map` lowering
-// (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
-
-/** An ordinary instantiation. */
-export const MAP_NONE: i32 = 0
-/** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
-export const MAP_HASH_KEY: i32 = 1
-/** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
-export const MAP_SAME_KEY: i32 = 2
-/** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
-export const MAP_RESERVE: i32 = 3
-/** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
-export const MAP_GET_OR_INSERT: i32 = 4
-/** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
-export const MAP_STORED_KEY: i32 = 5
+/**
+ * WP32: what an instantiation is to the emitter's `Map` lowering
+ * (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
+ */
+export enum MapCall {
+  /** An ordinary instantiation. */
+  None = 0,
+  /** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
+  HashKey = 1,
+  /** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
+  SameKey = 2,
+  /** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
+  Reserve = 3,
+  /** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
+  GetOrInsert = 4,
+  /** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
+  StoredKey = 5,
+}
 
 // Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
 // the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
@@ -1038,8 +1041,8 @@ export class Instantiation {
   functionBindings: FunctionBindings
   /** WP29 P1: one of the `PAR_*` roles; `PAR_NONE` for everything but `nish/threads`'s four templates. */
   parallel: i32
-  /** WP32: one of the `MAP_*` roles; `MAP_NONE` for everything but `std/collections.ts`'s two intrinsics. */
-  mapIntrinsic: i32
+  /** WP32: the `MapCall` role; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
+  mapIntrinsic: MapCall
   /** One of the `JSON_*` roles; `JSON_NONE` for everything but `nish/json-typed`'s two templates. */
   jsonRoute: i32
   /**
@@ -1076,7 +1079,7 @@ export class Instantiation {
     this.functionArgs = []
     this.functionBindings = new FunctionBindings()
     this.parallel = PAR_NONE
-    this.mapIntrinsic = MAP_NONE
+    this.mapIntrinsic = MapCall.None
     this.jsonRoute = JSON_NONE
     this.channelSenders = []
     this.refSlots = []

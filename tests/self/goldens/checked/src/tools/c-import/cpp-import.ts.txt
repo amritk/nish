@@ -4705,7 +4705,6 @@ import StringBuilder from "../../support/strings" -> struct StringBuilder
 import splitByte from "../../support/strings" -> function @splitByte
 import AST_ITEM from "./ast-stream" -> const AST_ITEM
 import AstStream from "./ast-stream" -> struct AstStream
-import AS_IDENT from "./c-import" -> const AS_IDENT
 import CImportArgs from "./c-import" -> struct CImportArgs
 import Importer from "./c-import" -> struct Importer
 import clangText from "./c-import" -> function @clangText
