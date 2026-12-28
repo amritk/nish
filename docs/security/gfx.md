@@ -1358,7 +1358,7 @@ the readback rows hold only where the Windows job ran.
 
 ## The page's optional files (WP111 S15)
 
-`runtime/page-gfx.mjs` imports seven of its siblings by a fixed relative name,
+`runtime/page-gfx.mjs` imports eight of its siblings by a fixed relative name,
 from its own directory and never from anything a module says: a game's storage
 only decides whether, not what. Every check below is `gfx page files: …` in
 `tests/gfx/checks/page-files.js`.
@@ -1369,6 +1369,7 @@ only decides whether, not what. Every check below is `gfx page files: …` in
 | A game that links no `nish/gfx/stream` never asks for the stream file, and one that does has it, and the audio file whose output it plays into, before its first frame, or is told by name that it did not load, and the device goes | `audioFor` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/stream alone has the stream file, and the audio file whose output it plays into, before its first frame", "a game that links nish/gfx/audio and nish/gfx/stream has each file once" and "a stream file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/mesh` never asks for the mesh file, and one that does has it before its first frame, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/mesh has the mesh file before its first frame, and no other", "a mesh file that did not load is named, and the device goes" |
 | A game that links no `nish/gfx/image` never asks for the image file, and one that does has it before `App.setup`, which makes its images, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that draws its own passes and no mesh asks for none of the optional files", "a game that links nish/gfx/image has the image file before `setup` makes its first image, and no other", "an image file that did not load is named, and the device goes" |
+| A game that links no `nish/gfx/picture` never asks for the picture file, and one that does has it before `App.setup`, or is told by name that it did not load, and the device goes | `createGfxPasses` (`runtime/page-gfx.mjs`) | "a game that links nish/gfx/image and no picture has no picture file", "a picture asked for in `setup` is fetched before the first frame, and one asked for in a frame after it", "a picture file that did not load is named, and the device goes" |
 | A frame with sprites in it is held until the sprite file has loaded; no other frame waits, and the wait is not run off as steps | `ready` in `createGfxRenderer`, `hold` in `createGfxLoop` (`runtime/page-gfx.mjs`) | "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time" and the mutants that draw without waiting, hold every frame, count the wait as steps and ask for no frame after |
 | A game stopped while a frame is held submits nothing more, and makes no pipeline on the destroyed device | `hold`, `loadSprites` (`runtime/page-gfx.mjs`) | "a game stopped while a frame waits for the sprite file draws nothing and makes no sprite pipeline" and the mutants that drop either guard |
 | A file that did not load is reported by name: the sprite file to `onError` by the first frame that needs it, the audio file by `startGfx`, which destroys the device, and the advice file on the console, with the refusal's own reason still reaching the page | `loadSprites`, `render`, `audioFor`, `adviceFor` (`runtime/page-gfx.mjs`) | "a sprite file that did not load is named to onError by the frame that needs it", "an audio file that did not load is named, and the device goes", "an advice file that did not load is named on the console, and the reason still reaches the page" |
@@ -1623,22 +1624,23 @@ These have no mutant that fails a check:
 ## The courtyard demo (WP113 S7)
 
 `examples/gfx/demos/courtyard.ts` is a program on `nish/gfx`. It adds no new
-attack surface of its own: it brings no shim and no `std/` code. Beside the program its
-pages load one file, the picture on its sign, from a path written in the source;
-[gfx-picture.md](gfx-picture.md) holds what such a load may do. Its WGSL is the demo's own (`courtyard-scene.ts`), joined
-to the strings of `nish/gfx/wgsl`, and the
-[bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
-metal from noise at the start. Without the sign's file it draws the board of the
+attack surface of its own: it brings no shim and no `std/` code. Its WGSL is the
+demo's own (`courtyard-scene.ts`), joined to the strings of `nish/gfx/wgsl`, and
+the [bloom's](#bloom-in-two-calls-wp113-s6). It draws its brick, tile, stone and
+metal from noise at the start.
+
+Beside the program its pages load one file, the picture on its sign, from a path
+written in the source; [gfx-picture.md](gfx-picture.md) holds what such a load
+may do. Without the sign's file it draws the board of the
 sign plain and everything else as before: "gfx: the courtyard run where its
 sign's file is not draws every object, and loses its sign and nothing else", and
 its twin in the browser.
 
-The input it
-reads is the harness's flags, its own `--cull-off`, `--play`, `--frame-ms`,
-`--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the window's
-size, pointer, wheel, touches, focus, close request and two keys (F1 and
-Escape). Its own bounds are
-below. Each row's check failed against the mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
+The input it reads is the harness's flags, its own `--cull-off`, `--play`,
+`--frame-ms`, `--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the
+window's size, pointer, wheel, touches, focus, close request and two keys (F1
+and Escape). Its own bounds are below. Each row's check failed against the
+mutant it names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
@@ -1676,12 +1678,15 @@ Culling has no picture of its own to lose, so its checks compare the drawn
 count with the total, and the r, g and b bytes of two pairs of pictures. The
 culled picture is held to the picture of every object within a bound, no byte
 more than 8 apart and no more than 110 pixels different, because CI's Metal
-device draws up to 54 of them differently when a draw has fewer instances. The
-picture of every object is held to the last bit to one that submits as many
+device draws up to 54 of them differently when a draw has fewer instances.
+
+The picture of every object is held to the last bit to one that submits as many
 instances with the culled ones moved out of sight. "gfx: a courtyard with one
 small object in view never drawn is neither picture of the whole" shows that
-both comparisons see an object the culling should have kept. "gfx: the browser's courtyard is the native one within its
-device's rounding" holds the browser's frame to the native one: no pixel more
+both comparisons see an object the culling should have kept.
+
+"gfx: the browser's courtyard is the native one within its device's rounding"
+holds the browser's frame to the native one: no pixel more
 than 160 apart, a mean of at most 1.3 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 0.98
 and the share 0.31% with Mesa 25.2.8, and 0.74 and 0.45% with Mesa 26.2.4.

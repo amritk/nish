@@ -32,6 +32,21 @@ const IMAGE_CHECKS = 15
 const FILES_CHECKS = 16
 const GAME_CHECKS = 2
 
+// What std/gfx/picture.ts and its wasm32 file both declare, to the letter.
+const TWINS = [
+  "GFX_MAX_PICTURES",
+  "GFX_PICTURES",
+  "GFX_PICTURE_PATHS",
+  "FIELD_LAYER",
+  "loadField",
+  "setField",
+  "layerTakesPicture",
+  "freePicture",
+  "newPicture",
+  "sizeReason",
+  "gfxPictureState",
+]
+
 // `[was, to, fails]`: one rule of page-gfx-picture.mjs gone, and the check of
 // the page run that fails for it.
 const FILE_MUTANTS = [
@@ -419,6 +434,39 @@ const refusalChecks = (helpers) => {
   delete process.env.NISH_GFX_PICTURES
 }
 
+/** What a top-level `const` of `source` declares, up to the blank line after it. */
+const declared = (source, name) => {
+  const from = source.search(new RegExp(`^(?:export )?const ${name}\\b`, "m"))
+  return from < 0 ? null : source.slice(from, source.indexOf("\n\n", from))
+}
+
+/**
+ * The limits a page keeps before it asks for a file. No run here reaches them
+ * in picture.wasm32.ts, so its text is held to picture.ts's, whose every guard
+ * has a mutant in NATIVE_MUTANTS.
+ */
+const twinChecks = ({ check }) => {
+  const [native, page] = ["picture.ts", "picture.wasm32.ts"].map((name) =>
+    fs.readFileSync(path.join(GFX, "..", "..", "std", "gfx", name), "utf8")
+  )
+  for (const name of TWINS) {
+    const [here, there] = [declared(native, name), declared(page, name)]
+    check(
+      `gfx picture: ${name} is the same in both files`,
+      here !== null && here === there,
+      `${here}\n${there}`
+    )
+  }
+  const first = "  const picture: i32 = newPicture(image, layer, path)\n"
+  check(
+    "gfx picture: gfxLoadPicture is the same in both files, up to the load itself",
+    [native, page].every((source) =>
+      declared(source, "gfxLoadPicture")?.split("=> {\n")[1]?.startsWith(first)
+    ),
+    "one of them does not start with newPicture"
+  )
+}
+
 const nativeChecks = (helpers) => {
   const { check } = helpers
   const ran = nativeRun(helpers, "picture-native.ts", "gfx-picture")
@@ -558,6 +606,7 @@ const browserChecks = (helpers) => {
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
+  twinChecks(helpers)
   pageChecks(helpers)
   refusalChecks(helpers)
   nativeChecks(helpers)
